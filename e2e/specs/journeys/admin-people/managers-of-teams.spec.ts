@@ -77,6 +77,8 @@ test('a manager of one team is told of no role over another', async ({
 
   await people.showOnly('Learners');
   await expect(page).toHaveURL(/role=none/);
-  await expect(people.results.locator(`a[href$="${elsewhere}"]`)).toBeVisible();
+  // The table and the phone's list are both in the page, and one of them is drawn.
+  const theirs = people.results.locator(`a[href$="${elsewhere}"]`).filter({ visible: true });
+  await expect(theirs).toHaveCount(1);
   await expect(people.results.locator(`a[href$="${here}"]`)).toHaveCount(0);
 });

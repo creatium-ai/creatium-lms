@@ -45,6 +45,8 @@ export interface TableError {
 export interface TableSelection {
   selected: readonly string[];
   onChange: (selected: string[]) => void;
+  /** Why a row cannot be ticked, or undefined for one that can. "Select all" leaves those out. */
+  unavailable?: (id: string) => string | undefined;
 }
 
 export interface TableProps<Row> {

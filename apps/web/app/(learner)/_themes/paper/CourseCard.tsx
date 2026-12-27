@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { useCardTitle } from '../../_ui/useCardTitle';
+import { canPick } from '../../_courses/path-groups';
 import type { CourseRow } from '../../_courses/course-row';
 import { Cover } from './Cover';
 import styles from './courses.module.css';
@@ -20,9 +21,16 @@ interface CourseCardProps extends Activity {
 
 function MakeActive({ row, active, onMakeActive }: Activity & { row: CourseRow }) {
   if (row.key === active?.key) {
-    return <span className={styles.now}>Active</span>;
+    return (
+      <span className={styles.now} data-active>
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m5.5 12.5 4.2 4.2 8.8-9.4" />
+        </svg>
+        <span>Active</span>
+      </span>
+    );
   }
-  return row.state === 'completed' || row.href === null ? null : (
+  return !canPick(row) ? null : (
     <button
       type="button"
       className={styles.pick}
@@ -68,10 +76,12 @@ export function CourseCard(props: CourseCardProps): JSX.Element {
                 {heading}
               </ShellLink>,
             )}
-        <p className={styles.status}>{children}</p>
-        {row === null || row.percent === null ? null : <Progress percent={row.percent} />}
+        <div className={styles.facts}>
+          <p className={styles.status}>{children}</p>
+          {row === null || row.percent === null ? null : <Progress percent={row.percent} />}
+        </div>
+        {row === null ? null : <MakeActive {...{ row, active, onMakeActive }} />}
       </div>
-      {row === null ? null : <MakeActive {...{ row, active, onMakeActive }} />}
     </li>
   );
 }

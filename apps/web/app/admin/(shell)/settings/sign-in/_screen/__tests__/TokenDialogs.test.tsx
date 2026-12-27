@@ -124,7 +124,7 @@ describe('making a token', () => {
     expect(document.body.innerHTML).not.toContain(SECRET);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getAllByText('The token was made.').length).toBeGreaterThan(0);
-    expect(document.activeElement).toBe(button('Create token'));
+    await waitFor(() => expect(document.activeElement).toBe(button('Create token')));
     await actor.click(button('Create token'));
     expect(dialog().getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('');
     expect(document.body.innerHTML).not.toContain(SECRET);
@@ -135,7 +135,9 @@ describe('making a token', () => {
     show();
     await make('Okta');
     expect(await dialog().findByText(/^Keep the name to 200 characters/)).toBeTruthy();
-    expect(document.activeElement).toBe(dialog().getByRole('textbox', { name: 'Name' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(dialog().getByRole('textbox', { name: 'Name' })),
+    );
   });
 
   it('says why no token was made, and stays open', async () => {

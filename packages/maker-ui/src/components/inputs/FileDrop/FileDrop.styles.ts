@@ -45,6 +45,9 @@ export const DropIcon = styled('span')(({ theme }) => ({
   color: theme.maker.input.color.icon,
 }));
 
+// Nobody drags a file on a touch screen, and the button below says what to do there.
+export const DropText = styled('span')({ '@media (pointer: coarse)': { display: 'none' } });
+
 // Selected file: thumbnail slot, name over size, Remove.
 export const FileRow = styled('div')(({ theme }) => {
   const { surface, border, corner, space } = theme.maker;

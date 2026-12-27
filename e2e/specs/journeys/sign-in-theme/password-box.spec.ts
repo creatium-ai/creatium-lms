@@ -40,7 +40,7 @@ test.describe('a password and its eye', () => {
     await page.getByRole('textbox', { name: 'Password' }).focus();
     const typing = await look(page);
     expect(typing.ring).toContain('3px');
-    expect(typing.radius).toBe('14px');
+    expect(typing.radius).toBe('12px');
     expect(typing.ringOnInputOnly).toBe('none');
     expect(typing.left).not.toBe(calm.left);
     expect(new Set([typing.left, ...typing.right]).size).toBe(1);

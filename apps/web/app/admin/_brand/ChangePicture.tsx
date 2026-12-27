@@ -15,7 +15,7 @@ const Glass = styled('button')(({ theme }) => ({
   minHeight: 34,
   padding: '0 14px',
   border: `1px solid ${theme.maker.scale.paper.white}`,
-  borderRadius: 999,
+  borderRadius: 8,
   background: `color-mix(in srgb, ${theme.maker.scale.paper.white} 82%, transparent)`,
   backdropFilter: 'blur(14px)',
   color: theme.maker.scale.teal['700'],

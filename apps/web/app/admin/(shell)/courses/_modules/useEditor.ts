@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Choice } from './_add/choices';
 import { isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
 import {
   emptyModule,
@@ -17,7 +18,8 @@ import { pageItem } from './page-item';
 
 /** What is being asked, in a dialog over the list. */
 export type Asking =
-  | { kind: 'add'; moduleKey: string }
+  /** `as`: what is added, where the page asked that already. */
+  | { kind: 'add'; moduleKey: string; as?: Choice }
   /** `key`: of the page to go on with, or the one a new page gets. */
   | { kind: 'write'; moduleKey: string; key: string }
   | { kind: 'change' | 'move' | 'remove_item' | 'replace'; key: string }
@@ -34,11 +36,12 @@ function useFocusAfter(draft: Draft, asking: Asking | null) {
   const find = () =>
     wanted.current ? (list.current?.querySelector<HTMLElement>(wanted.current) ?? null) : null;
   useEffect(() => {
-    if (!isDue.current || asking) {
+    if (!isDue.current || !wanted.current || asking) {
       return;
     }
     isDue.current = false;
-    find()?.focus();
+    // Without a list, what asks for the first lesson stands in for its module.
+    (find() ?? document.querySelector<HTMLElement>(wanted.current))?.focus();
   }, [draft, asking]);
   // A dialog asks for it as it closes. Null: the button that opened it.
   const back = useMemo(

@@ -13,10 +13,9 @@ import * as C from '../_copy/screen';
 import { giveBlockedFor } from '../_rules/holders';
 import { nameOfPerson } from '../../people/_pick/people-search';
 import { PersonPicker } from '../../people/_pick/PersonPicker';
+import { EveryoneNote } from './EveryoneNote';
 import * as S from './styles';
-
-/** What a change did, and whether someone still has something to do for it. */
-export type Say = (message: string, leftToDo?: boolean) => void;
+import type { Say } from './useAnnouncement';
 
 interface ConfirmProps {
   person: Person;
@@ -100,6 +99,7 @@ export function GiveRole({ role, viewer, changes, onDone }: GiveRoleProps): JSX.
         onPick={choose}
         error={block ? C.BLOCK_COPY[block] : null}
       />
+      {role === 'manager' ? <EveryoneNote /> : null}
       {picked && block === null ? (
         <GiveConfirm
           key={picked.person.id}

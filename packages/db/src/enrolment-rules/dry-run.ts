@@ -1,11 +1,12 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
+import { circleOf, type Circle } from './circle.js';
 import { missingOf, type Missing } from './target.js';
 import { type RuleOfCourse } from './types.js';
 
 export type RuleDryRun =
-  { status: 'counted'; people: number; alreadyEnrolled: number } | { status: Missing };
+  { status: 'counted'; people: number; alreadyEnrolled: number } | { status: Missing } | Circle;
 
 // The same people as the matching branch of the view "enrolment_rule_matches".
 function coveredBy({ organisationId, target }: RuleOfCourse): SQL {
@@ -16,6 +17,11 @@ function coveredBy({ organisationId, target }: RuleOfCourse): SQL {
     return sql`select m.user_id from org_unit_ancestors a
       join org_unit_members m on m.org_unit_id = a.descendant_id
       where a.ancestor_id = ${target.orgUnitId} and (${target.includeDescendants} or a.depth = 0)`;
+  }
+  if (target.kind === 'course') {
+    return sql`select a.user_id from enrolments a
+      where a.course_id = ${target.afterCourseId} and a.completed_at is not null
+        and (a.removed_at is null or a.completed_at <= a.removed_at)`;
   }
   return sql`select u.id as user_id from users u where u.organisation_id = ${organisationId}`;
 }
@@ -28,6 +34,10 @@ export async function dryRunEnrolmentRule(db: Database, rule: RuleOfCourse): Pro
   const missing = await missingOf(db, rule);
   if (missing) {
     return { status: missing };
+  }
+  const circle = await circleOf(db, rule);
+  if (circle) {
+    return circle;
   }
   const [counted] = await rowsOf<{ people: number; enrolled: number }>(
     db,

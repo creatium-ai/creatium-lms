@@ -31,6 +31,9 @@ export const READ_ONLY_NOTE =
 export const memberCount = (count: number): string =>
   count === 1 ? '1 person' : `${count} people`;
 
+export const MEMBERS_MOVED =
+  'The people in this group were changed after you opened it, so the group was not deleted. Look at who is in it now, then decide again.';
+
 /** Why a change to a group did not happen, in plain words. */
 export const GROUP_REASONS = {
   name_taken: 'Another group already has this name. Choose a different one.',
@@ -74,6 +77,7 @@ export const ADD_HINT = 'They also get any courses that enroll this group.';
 const COURSES_LEFT =
   'If they leave the group, courses they have only through it are taken away. Their progress is kept.';
 
+export const REMOVE = 'Remove from group';
 /** What removing one person does. Only a group kept by hand can take them back by hand. */
 export const removeText = (canAddBack: boolean): string =>
   `They stay in your organization${canAddBack ? ', and you can add them again at any time' : ''}. ${COURSES_LEFT}`;

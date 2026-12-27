@@ -1,7 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { GROUND_SIZE } from '../../../_look/ground';
+import { paperGround } from '../../../_look/ground';
 import makerGround from '../../../_ui/maker-ground.webp';
 
 const SHEET = 820;
@@ -14,7 +14,7 @@ export const ring = (theme: Theme): CSSObject => ({
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 1 },
 });
 const ground = (theme: Theme): string =>
-  `${theme.maker.surface.page} url(${makerGround.src}) center top / ${GROUND_SIZE} fixed`;
+  `${paperGround(theme.maker.surface.page, `url(${makerGround.src})`)} fixed`;
 
 /** Over everything, on the admin area's own ground. */
 export const Screen = styled('div')(({ theme }) => ({
@@ -148,7 +148,7 @@ export const Title = styled('textarea')(({ theme }) => ({
   fontSize: 36,
   fontWeight: 500,
   lineHeight: 1.2,
-  letterSpacing: '-0.04em',
+  letterSpacing: '-0.03em',
   color: theme.maker.scale.teal['700'],
   '&::placeholder': { color: theme.maker.text.secondary, opacity: 0.6 },
   [theme.breakpoints.down('sm')]: { fontSize: 28 },

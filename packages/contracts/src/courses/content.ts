@@ -33,12 +33,15 @@ function isOpenableByABrowser(value: string): boolean {
   return url.username === '' && url.password === '';
 }
 
+/** An address as it is stored: the way the URL parser writes it out. */
+export const storedAddress = (value: string): string => parsed(value)?.href ?? value;
+
 /** An http or https address with no name or password, stored as the URL parser writes it out. */
 export const ContentUrl = z
   .string({ error: ({ input }) => (input === undefined ? 'Give an address' : undefined) })
   .max(MAX_URL_LENGTH)
   .refine(isOpenableByABrowser, 'Give a full http or https address, without a name or password')
-  .transform((value) => new URL(value).href)
+  .transform(storedAddress)
   .pipe(z.string().max(MAX_URL_LENGTH));
 
 /** A link opens somewhere the LMS cannot see into, so it is done when opened or when confirmed. */
@@ -122,11 +125,11 @@ const VideoInput = z.strictObject({
   completionPercent: Percent.default(DEFAULT_WATCHED_PERCENT),
 });
 
-const LtiInput = z.strictObject({
+export const LtiInput = z.strictObject({
   kind: z.literal('lti'),
-  /** A registered LTI tool; the tool reports completion. */
+  /** A registered LTI tool of the organisation; the tool reports completion. */
   toolId: z.guid(),
-  /** Where in the tool this course starts. Unset: the tool's own target link. */
+  /** Where in the tool this course or lesson starts. Unset: the tool's own target link. */
   url: ContentUrl.optional(),
 });
 
@@ -155,12 +158,13 @@ export const PageInput = z.strictObject({ kind: z.literal('page'), pageId: z.gui
  */
 export const PackagedPageInput = z.strictObject({ kind: z.literal('scorm'), pageId: z.guid() });
 
-/** For one item of a course made of modules. An LTI tool is still a whole course only. */
+/** For one item of a course made of modules. */
 export const ItemContentInput = z.discriminatedUnion('kind', [
   ItemLinkInput,
   VideoInput,
   PageInput,
   PackagedPageInput,
+  LtiInput,
 ]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;
 

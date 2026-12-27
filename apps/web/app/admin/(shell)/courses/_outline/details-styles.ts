@@ -44,7 +44,7 @@ export const Name = styled('h2')(({ theme }) => ({
 export const Text = styled('p')(({ theme }) => ({
   ...theme.typography.bodySm,
   margin: 0,
-  fontSize: 14.5,
+  fontSize: 16,
   lineHeight: 1.45,
   whiteSpace: 'pre-line',
 }));
@@ -62,7 +62,7 @@ export const Category = styled('span')(({ theme }) => ({
 export const Rows = styled('dl')(({ theme }) => ({
   ...theme.typography.bodySm,
   margin: 0,
-  fontSize: 14.5,
+  fontSize: 15,
   '& > div': {
     display: 'flex',
     justifyContent: 'space-between',

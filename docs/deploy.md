@@ -1,4 +1,15 @@
-# Install Open LMS
+# Install the LMS
+
+This page has every way to install and every setting. For the short version of one of them, see
+[all guides](README.md).
+
+**On this page**
+
+- **Install:** [Compose](#compose), [Render](#render), [One container](#one-container), [Railway](#railway), [Google Cloud](#google-cloud), [CapRover](#caprover), [Coolify and Dokploy](#coolify-and-dokploy), [Vercel](#vercel)
+- **Right after:** [Check the installation](#check-the-installation), [Create the first admin](#create-the-first-admin), [Web sign-in](#web-sign-in), [Email (invites)](#email-invites)
+- **Sign-in:** [Sign in with an emailed code](#sign-in-with-an-emailed-code), [Forgotten passwords](#forgotten-passwords), [Two-step sign-in for admins](#two-step-sign-in-for-admins), [Sign-in settings](#sign-in-settings), [Session length](#session-length)
+- **Courses:** [Uploaded videos](#uploaded-videos), [SCORM and cmi5 courses](#scorm-and-cmi5-courses), [Learning tools (LTI)](#learning-tools-lti)
+- **Also:** [AI assistants (MCP)](#ai-assistants-mcp), [Encryption keys](#encryption-keys), [Install time](#install-time)
 
 | Platform                                    | What you install                                                                       |
 | ------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -28,7 +39,7 @@ instead. The issuer is then that address plus `/realms/lms`.
 
 ## Compose
 
-Follow the [new install steps](../README.md#run-it-on-one-server-development-setup) through
+Follow the [new install steps](development.md#run-it-on-one-server-development-setup) through
 [creating the first admin](#create-the-first-admin). For an existing install, keep `.env`
 and [upgrade first](upgrade.md). Never add `KEYCLOAK_DB` by hand during an upgrade.
 
@@ -82,7 +93,7 @@ one for the LMS and one for sign-in.
    The last two keep the plain HTTP ports on the server itself. Leave them in: Docker opens
    published ports even when a firewall such as `ufw` blocks them.
 
-4. Run the start command from the [install steps](../README.md#run-it-on-one-server-development-setup)
+4. Run the start command from the [install steps](development.md#run-it-on-one-server-development-setup)
    again. On a new install it is the only time you run it.
 5. Open `https://learn.example.org`. The first certificate can take a minute.
 
@@ -584,7 +595,7 @@ Step 4 is only for an install that [requires a one-time code](#require-it-of-eve
    - On Coolify and Dokploy, remove the `FIRST_ADMIN_PASSWORD` line from `auth` and the
      `BOOTSTRAP_ADMIN_EMAIL` lines from `auth` and `api` in the Compose file. Clear
      `SERVICE_PASSWORD_FIRSTADMIN` and `BOOTSTRAP_ADMIN_EMAIL` in the project and redeploy.
-   - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and rerun the [start command](../README.md#run-it-on-one-server-development-setup).
+   - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and rerun the [start command](development.md#run-it-on-one-server-development-setup).
    - For one container, [turn off the first login](#first-sign-in-on-all-four-platforms).
    - For Helm, [update the Secret and restart the API](../deploy/helm/README.md#remove-the-bootstrap-email).
 7. [Replace the temporary Keycloak administrator](#replace-the-temporary-administrator)
@@ -950,6 +961,8 @@ positive whole number, or the API names the setting and stops before migrating.
 
 The same limits apply separately to every company, including companies without an address.
 Lowering a limit keeps existing people and files. It blocks additions until there is room.
+The files of a deleted course count until it is deleted for good: after 30 days, or when an admin
+does it sooner.
 An invitation reserves a place, so opening its link and signing in use that same place.
 Reactivating someone needs a free place. A bulk invitation that would exceed the limit
 adds nobody. A CSV preview shows how many new people will not fit. If any rows are
@@ -997,6 +1010,47 @@ provider follows that provider's settings.
 The company keeps its address, emails, accounts, files and history. Reopening restores
 access, subject to the usual permissions and expiry times. Permanent deletion of company
 data is a separate, future change.
+
+### Continue with Google
+
+Puts one button on the sign-in, sign-up and invite pages. It does what an emailed code does, for
+people whose Google account proves their email. It is off until both settings are on the API:
+
+| Setting                | What it is                                                       |
+| ---------------------- | ---------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`     | The ID of your OAuth client, which every browser sees            |
+| `GOOGLE_CLIENT_SECRET` | Its secret. Only the API has it. Keep it with your other secrets |
+
+1. Set up [accounts made by an invite](#accounts-made-by-an-invite), and
+   [emailed codes](#sign-in-with-an-emailed-code) with our Keycloak image.
+2. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), set up the consent
+   screen and create an OAuth client of type **Web application**.
+3. Under **Authorized redirect URIs**, add `LMS_WEB_URL` followed by `/auth/google/callback`:
+
+```text
+https://learn.example.org/auth/google/callback
+```
+
+4. Set both settings on the API and restart it. With Helm, both go in the API's Secret, not in `config`. The button shows within a minute or two.
+
+What to know:
+
+- **Nobody is let into a company they were not invited to.** On a sign-in page the button makes no
+  account.
+- **Only Google's own mailboxes count as proof:** Gmail and Google Workspace. A Google account with
+  another address gets an emailed code.
+- **The first time, the two accounts are tied together** by the ID Google has for the person. No
+  Google token is kept. A different Google account with the same address gets an emailed code.
+- **A company's own sign-in comes first.** While a person is in a company with a
+  [service of its own](#give-each-sign-in-service-its-company), Google is refused, and the button is not on that
+  company's page.
+- **Two-step sign-in still applies.** An admin who has a password and still has to set up an
+  authenticator gets the usual sign-in.
+- **People see and end that tie** under **Your account** in the admin area, or under **Settings** as a
+  learner. A new or reset LMS password ends it too. The next time, Google has to prove the email
+  again.
+- With half of the settings the button stays hidden, and the API log names the one that is missing.
+- If Google is [set up in Keycloak](sign-in-providers.md) already, that button stays the only one.
 
 ### Let a company sign itself up
 
@@ -1330,7 +1384,26 @@ either has to let these requests through:
   video for whoever holds the address, for a few hours at most. Keep both paths out of the proxy's
   access log, and out of any cache.
 
+Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept
+in the database, not in the bucket, and count toward the storage of a company. They belong to the
+uploaded file, so they move and are deleted with it, and a new file in its place starts without any.
+
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
+
+## Due dates in a calendar
+
+A person can give their calendar app a link to their due dates, under **Settings**. The app reads
+`/learner-api/calendar/<key>.ics` on the web app without signing in, so that address is a key: only its
+digest is stored, and it works until the person turns it off or is deactivated. There is nothing to set
+up besides `LMS_WEB_URL`, but:
+
+- Keep that path out of your proxy's access log and error log, and out of any cache. The HTTPS proxy of
+  the Compose file does this with a `log` of its own, so `CADDY_GLOBAL_OPTIONS` must not hold another
+  unnamed one: the proxy may not start with two. The API leaves the key out of its logs and traces.
+- Do not put a sign-in of your own in front of it, or the calendar app gets a page in place of the file.
+- One link may be read 60 times an hour. An address that asks for 300 links that open nothing is
+  refused further ones for up to 15 minutes; a link that works opens for it all the while. Each API
+  replica counts for itself.
 
 ## SCORM and cmi5 courses
 
@@ -1466,6 +1539,11 @@ stop once the old one is gone.
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
+People who make courses can also have it read the courses of your company, drafts too. People
+who can view others, such as admins, managers and auditors, can have it find people, groups and
+teams, with names and emails, and read their progress and scores: a manager of a team only of their
+own. The tools for people and those for progress start off: an admin turns them on under
+**Settings → Connections → Claude and ChatGPT**.
 That data goes to the assistant's provider, so this is off until you turn it on. Leave it off
 where data must not leave your network. [How it works](architecture/mcp-server.md).
 
@@ -1496,7 +1574,6 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
 
    **To save people typing a client ID,** send the API two more addresses. HTTPS on one server does
    this too:
-
    - `/mcp/register`, on the same host.
    - `/.well-known/oauth-authorization-server/realms/lms`, on the sign-in host. If your realm isn't
      `lms`, end it with your realm's path. Send only this one there, and leave the rest to Keycloak.
@@ -1508,10 +1585,12 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    along with what to enter in the assistant. With the two extra addresses in step 2, the URL is
    enough. Otherwise a new connector needs the client ID, `lms-claude` or `lms-chatgpt`: with the
    URL alone it tries to register itself, which Keycloak refuses.
-4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
-   server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
-   what you don't want. The address to enter in the assistant is on the same page, under
-   **Connection link**.
+   If you registered them with an earlier version,
+   [update the consent text](architecture/mcp-server.md#update-the-consent-text), so that people who
+   manage courses or can view other people read what they share.
+4. **Choose what your organisation allows.** An admin opens **Settings → Connections → Claude and ChatGPT**
+   in the LMS. Once the server allows them, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
+   what you don't want. The link for the assistant and the steps to connect it are on the same page.
 
 After that each learner connects and agrees on their own. The learner app does not show the
 address or the steps, so pass them on yourself.
@@ -1549,6 +1628,9 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 **Forgot password?** and [emailed sign-in codes](#sign-in-with-an-emailed-code) come from
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
+
+With email set up, an admin can also [email learners about new courses](course-emails.md) and
+[remind them of due dates](due-reminders.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in
@@ -1758,7 +1840,7 @@ Give Keycloak the [same mail settings as the API](#email-invites). `SMTP_HOST`,
 | One container             | Set the mail settings once on the app for both the API and Keycloak, then redeploy                                                |
 
 1. Restart Keycloak with the new settings. On Compose, run the
-   [start command](../README.md#run-it-on-one-server-development-setup) again. On Coolify and Dokploy,
+   [start command](development.md#run-it-on-one-server-development-setup) again. On Coolify and Dokploy,
    redeploy the Compose project. On Render, Railway and CapRover, redeploy `auth`.
    Wait for `LMS password reset turned on.` in the Keycloak log. Keycloak adds the steps one by
    one. The first start takes a minute or more, longer on a small server. People can sign in
@@ -2075,7 +2157,7 @@ and enables the offline maximum. Include every override you want to keep. Unset 
 use the defaults above.
 
 - **Compose** reads the root `.env` when creating `keycloak`. [Upgrade older installs](upgrade.md)
-  first. Rerun the [start command](../README.md#run-it-on-one-server-development-setup) after edits.
+  first. Rerun the [start command](development.md#run-it-on-one-server-development-setup) after edits.
 - **Render, Railway and CapRover** use the settings on `auth`. Redeploy after editing them.
 - **Helm** uses external Keycloak. After editing `keycloakSession`, [run `helm upgrade`](../deploy/helm/README.md#upgrade-and-migrate)
   **before** `helm get notes open-lms -n lms`. Run the command in the new notes from

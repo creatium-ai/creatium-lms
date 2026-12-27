@@ -6,6 +6,7 @@ import {
   UnitProgressQuery,
   type LearningDay,
   type LearningSummary,
+  type OrgUnit,
 } from '@open-lms/contracts';
 import { completionNow, courseFailureNow, teamEnrolments } from './admin-courses.ts';
 import { failure, type Answer } from './answers.ts';
@@ -140,8 +141,8 @@ function units(token: string, scope: Scope, url: URL): Answer {
     return failure('validation_failed', [{ path: 'query.q', message: 'mock: bad query' }]);
   }
   const page = listUnits(treeNow(token), scope, query.data);
-  const countsOf = (id: string) => {
-    const rows = rowsFor(token, scope, id);
+  const countsOf = ({ id, memberCount, childCount }: OrgUnit) => {
+    const rows = memberCount + childCount === 0 ? [] : rowsFor(token, scope, id);
     return rows ? standing(rows) : standingOf(id);
   };
   return page === null
@@ -149,7 +150,10 @@ function units(token: string, scope: Scope, url: URL): Answer {
     : {
         status: 200,
         body: {
-          items: page.items.map(({ id, name, path }) => ({ id, name, path, ...countsOf(id) })),
+          items: page.items.map((found) => {
+            const { id, name, path } = found;
+            return { id, name, path, ...countsOf(found) };
+          }),
           nextCursor: page.nextCursor,
         },
       };

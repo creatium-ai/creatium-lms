@@ -89,7 +89,7 @@ describe('an import that gives roles which need a one-time code', () => {
       ].join('\n'),
     );
 
-    expect(answer).toMatchObject({ added: 5, existing: 0, skipped: 0 });
+    expect(answer).toMatchObject({ added: 5, changed: 0, existing: 0, skipped: 0 });
     expect(answer.signInCode).toEqual({
       serverRole: 'lms-admin',
       asked: 2,
@@ -161,7 +161,7 @@ describe('an import that gives roles which need a one-time code', () => {
 
     const answer = await importing('email,role\nsomeone@example.org,admin', { on: false });
 
-    expect(answer).toEqual({ added: 1, existing: 0, skipped: 0 });
+    expect(answer).toEqual({ added: 1, changed: 0, existing: 0, skipped: 0 });
     expect(server.requests).toEqual([]);
   });
 
@@ -172,7 +172,7 @@ describe('an import that gives roles which need a one-time code', () => {
 
     const again = await importing(file);
 
-    expect(again).toEqual({ added: 0, existing: 1, skipped: 0, signInCode: NOBODY });
+    expect(again).toEqual({ added: 0, changed: 0, existing: 1, skipped: 0, signInCode: NOBODY });
     expect(server.requests).toEqual([]);
   });
 });

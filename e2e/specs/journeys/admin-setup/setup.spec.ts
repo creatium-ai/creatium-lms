@@ -37,7 +37,7 @@ test('setup opens by itself, can be put off, and is finished in three steps', as
   await expect(heading(page)).toHaveText('Make it yours');
   await expectNoA11yViolations(page);
   await page.getByLabel('Company name').fill('North School');
-  await page.getByRole('radio', { name: 'Ink' }).check();
+  await page.getByRole('radio', { name: 'Black' }).check();
   await press(page, 'Continue', 'Start with a course');
   for (const width of [1440, 768, 375, 320]) {
     await page.setViewportSize({ width, height: 800 });

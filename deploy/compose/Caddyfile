@@ -3,6 +3,16 @@
 # See "HTTPS on one server" in docs/deploy.md.
 {
 	{$CADDY_GLOBAL_OPTIONS}
+	# A request that fails is logged with its address. Some addresses are keys: a calendar, an
+	# invite, a video and a course package open for whoever has them.
+	# Whatever is as long as such a key goes too, wherever it stands: an address with a typing
+	# mistake opens nothing, but shows the key all the same.
+	log {
+		format filter {
+			request>uri regexp "((?:/|%2[Ff])(?:calendar|invite|s|media(?:/|%2[Ff])videos|cmi5(?:/|%2[Ff])(?:play|fetch))(?:/|%2[Ff]|%[01][0-9A-Fa-f]|%20)+)(?:[^/?#&%]|%(?:2[Dd]|5[Ff]|3[0-9]|[46][1-9A-Fa-f]|[57][0-9Aa]))+|(?:[A-Za-z0-9_-]|%(?:2[Dd]|5[Ff]|3[0-9]|[46][1-9A-Fa-f]|[57][0-9Aa])){43,}" "${1}REDACTED"
+			request>headers>Referer delete
+		}
+	}
 }
 
 (site) {

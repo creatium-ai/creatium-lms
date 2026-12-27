@@ -57,7 +57,7 @@ export const CourseModules = z.object({
   modules: z.array(CourseModule),
   /**
    * False while a save is refused, for a course that was never divided: people have started it, or
-   * it plays something that cannot be an item yet, such as an LTI tool.
+   * it plays something that cannot become an item, such as a course that is an LTI tool as a whole.
    */
   canChange: z.boolean(),
 });

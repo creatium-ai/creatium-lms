@@ -11,7 +11,7 @@ import { applyChange } from '../../changes';
 import { draftOf, FIRST_DRAFT, type Draft } from '../../draft';
 import { EDITOR_COPY, LIMIT_COPY } from '../../editor-copy';
 import { ModulesEditor } from '../../ModulesEditor';
-import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, TILE, TITLE } from '../add-copy';
+import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, ROW, TILE, TITLE } from '../add-copy';
 import type { LinkedKind, Tiled } from '../choices';
 
 const library = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
@@ -69,7 +69,8 @@ describe('the first step', () => {
     const tiles = [...document.querySelectorAll('[data-choice]')].map((one) => one.textContent);
     expect(tiles).toEqual([
       ...Object.values(TILE).map(({ name, format }) => name + format),
-      TITLE.library,
+      ROW.tool,
+      ROW.library,
     ]);
     expect(screen.queryByRole('textbox', { name: C.link })).toBeNull();
     expect(screen.queryByRole('button', { name: C.back })).toBeNull();
@@ -161,6 +162,23 @@ describe('a lesson by its link or embed code', () => {
     });
   });
 
+  it.each(['coach', 'roleplay'] as const)(
+    'asks for the microphone of a %s right under its link, and starts without it',
+    async (kind) => {
+      await openAt(kind);
+      await userEvent.click(box(C.link));
+      await userEvent.paste(CODE);
+      expect(isOn(C.mayRecord)).toBe(false);
+      expect(told()).toContain(C.mayRecordHint);
+      const { DOCUMENT_POSITION_FOLLOWING: after } = Node;
+      const name = box(C.name);
+      expect(box(C.embed).compareDocumentPosition(flip(C.mayRecord)) & after).toBeTruthy();
+      expect(flip(C.mayRecord).compareDocumentPosition(name) & after).toBeTruthy();
+      await press(ADD_LABEL[kind]);
+      expect(lessons()[0]?.content).not.toHaveProperty('mayRecord');
+    },
+  );
+
   it('keeps what was typed on each side of the switch', async () => {
     await openAt('coach');
     type(C.link, CALL);
@@ -180,6 +198,7 @@ describe('a lesson by its link or embed code', () => {
     await press(C.back);
     await userEvent.click(tile('simulation'));
     expect(isOn(C.mayRecord)).toBe(false);
+    expect(told()).not.toContain(C.mayRecordHint);
   });
 
   it.each<[LinkedKind, string, string]>([

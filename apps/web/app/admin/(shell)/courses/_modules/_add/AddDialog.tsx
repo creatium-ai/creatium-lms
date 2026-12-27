@@ -1,6 +1,5 @@
 'use client';
 
-import { ChevronLeftIcon, IconButton } from '@open-lms/maker-ui';
 import { useId, type FormEvent, type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
@@ -12,14 +11,16 @@ import { ModuleField } from '../ModuleField';
 import { useClosing } from '../PackagePart';
 import { inModule, usePackageItem, type PackageHost } from '../usePackageItem';
 import { Actions } from './Actions';
-import { ADD_COPY as C, TITLE } from './add-copy';
+import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
 import { isLinked, type Choice } from './choices';
 import { LessonFields } from './LessonFields';
 import { PackageStep } from './PackageStep';
+import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
 import { useAddForm, type AddForm } from './useAddForm';
+import { useAddTool, type AddTool } from './useAddTool';
 import { usePicking, type Picking } from './usePicking';
 import { useSteps, type Steps } from './useSteps';
 
@@ -27,6 +28,8 @@ export interface AddDialogProps {
   draft: Draft;
   /** The module it goes to. */
   module: DraftModule;
+  /** The step it opens at, where the page asked already what is added. */
+  start?: Choice;
   onSave: (item: DraftItem, module: DraftModule) => void;
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
@@ -70,6 +73,7 @@ interface BodyProps extends AddDialogProps {
   steps: Steps;
   form: AddForm;
   upload: PackageUpload;
+  tool: AddTool;
   picking: Picking;
   limit: string | null;
   onChoose: (choice: Choice) => void;
@@ -86,6 +90,9 @@ function Step(props: BodyProps): JSX.Element | null {
   }
   if (choice === 'package') {
     return <PackageStep {...{ upload, into }} note={packages.note} isFull={limit !== null} />;
+  }
+  if (choice === 'tool') {
+    return <ToolLessonFields lesson={props.tool} into={into} />;
   }
   return isLinked(choice) ? <LessonFields form={form} into={into} /> : into;
 }
@@ -106,21 +113,6 @@ function Body(props: BodyProps): JSX.Element {
     </>
   );
 }
-
-const titleOf = (choice: Choice | null): string =>
-  choice === null || choice === 'page' ? C.ask : TITLE[choice];
-
-const Title = ({ steps: { title, choice } }: { steps: Steps }): JSX.Element => (
-  <S.Title ref={title} tabIndex={-1}>
-    {titleOf(choice)}
-  </S.Title>
-);
-
-const Back = ({ onClick }: { onClick: () => void }): JSX.Element => (
-  <IconButton size="md" variant="secondary" aria-label={C.back} onClick={onClick}>
-    <ChevronLeftIcon size={18} />
-  </IconButton>
-);
 
 interface MovesProps {
   form: AddForm;
@@ -155,18 +147,21 @@ function movesOf({ form, steps, upload, onWrite }: MovesProps) {
 
 /** Everything the dialog is made of, and what its buttons do. */
 function useAdding(props: AddDialogProps) {
-  const { draft, module, onWrite } = props;
+  const { draft, module, start = null, onWrite } = props;
   const formId = useId();
   const upload = useNewPackage(props);
   const closing = useClosing(upload, props.onClose);
   const save = (item: DraftItem) => props.onSave(item, module);
-  const form = useAddForm({ draft, into: module.title, onSave: save });
+  const form = useAddForm({ draft, start, into: module.title, onSave: save });
   const picking = usePicking({ draft, form, onSave: save });
-  const steps = useSteps();
+  const steps = useSteps(start);
+  const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (isLinked(steps.choice)) {
       form.submit();
+    } else if (steps.choice === 'tool') {
+      tool.submit();
     }
   };
   const limit = limitOf(draft, module);
@@ -175,6 +170,7 @@ function useAdding(props: AddDialogProps) {
     upload,
     closing,
     form,
+    tool,
     picking,
     steps,
     limit,
@@ -187,7 +183,7 @@ function useAdding(props: AddDialogProps) {
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
   const { formId, upload, closing, form, steps } = adding;
-  const { title, choice } = steps;
+  const { choice } = steps;
   const canGoBack = choice !== null && upload.stage.kind === 'choosing';
   const hasFoot = closing.isIdle && (choice !== null || form.added.length > 0);
   return (
@@ -200,7 +196,7 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
         title={<Title steps={steps} />}
         headerActions={canGoBack ? <Back onClick={adding.toStart} /> : undefined}
         onClose={closing.close}
-        initialFocus={title}
+        initialFocus={steps.first}
         returnFocus={props.returnFocus}
         actions={
           hasFoot ? (

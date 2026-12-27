@@ -72,7 +72,7 @@ export const NO_COURSES = 'No courses';
 export const NAME = 'Name';
 export const ROLE = 'Role';
 export const TEAM = 'Team';
-export const LAST_ACTIVE = 'Last active';
+export const LAST_LEARNED = 'Last learned';
 /** Never opened a course. They may well have signed in. */
 export const NEVER = 'Never';
 export const STATUS = 'Status';

@@ -88,6 +88,10 @@ test('a course people are enrolled in gets another tool after a question', async
   await expect(tool(page)).toContainText(NEW);
 });
 
+/** The page reads itself again after a save. A reload before that would cancel the request. */
+const nextRead = (page: Page) =>
+  page.waitForEvent('requestfinished', (request) => /[?&]_rsc=/.test(request.url()));
+
 test('nothing is asked for a draft without people, or for another link in the same tool', async ({
   page,
   signInAs,
@@ -97,8 +101,10 @@ test('nothing is asked for a draft without people, or for another link in the sa
   const { courses } = await opened({ page, request, token });
   await courses.button(CHANGE).click();
   await chooseNew(page);
+  const isRead = nextRead(page);
   await save(page).click();
   await expect(courses.main.getByText(DONE)).toBeVisible();
+  await isRead;
 
   const enrolled = await opened({ page, request, token }, [FIXTURES.plain]);
   await enrolled.courses.button(CHANGE).click();
@@ -107,8 +113,10 @@ test('nothing is asked for a draft without people, or for another link in the sa
   await expect(form(page)).toContainText('Enter a full web address that starts with https://.');
   await expectSound(page);
   await link(page).fill('https://quiz.example.org/part-2');
+  const isReadAgain = nextRead(page);
   await save(page).click();
   await expect(courses.main.getByText(DONE)).toBeVisible();
+  await isReadAgain;
   await page.reload();
   await courses.openTab('Details');
   await courses.button(CHANGE).click();

@@ -64,6 +64,21 @@ describe('attemptCap', () => {
     expect(cap.waitMs('invite-1')).toBe(0);
   });
 
+  it('counts no more keys than it was told, and lets go of the oldest', () => {
+    const time = clock();
+    const cap = attemptCap({ most: 1, windowMs: 15 * MINUTE_MS, keys: 3 }, time.now);
+    for (const key of ['a', 'b', 'c', 'b']) {
+      cap.take(key);
+    }
+    expect(cap.size()).toBe(3);
+
+    cap.take('d');
+
+    expect(cap.size()).toBe(3);
+    expect(['b', 'c', 'd'].map((key) => cap.take(key))).toEqual([false, false, false]);
+    expect(cap.take('a')).toBe(true);
+  });
+
   it('forgets a key whose time is over, so it holds no more than is waiting', () => {
     const { cap, time } = capOf(1);
     for (let n = 0; n < 50; n += 1) {

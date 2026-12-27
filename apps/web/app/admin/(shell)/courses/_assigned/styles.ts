@@ -5,8 +5,13 @@ import { CardTitle, PanelCard } from '../_course/panel-styles';
 
 export const Stack = styled('div')(({ theme }) => ({
   display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
   gap: theme.maker.space.lg,
   minWidth: 0,
+  overflowWrap: 'anywhere',
+  '& [role="radio"]': {
+    '@media (pointer: coarse)': { minHeight: 44, alignItems: 'center' },
+  },
 }));
 
 /** One card, the same as the one of the course's details beside it. */
@@ -42,8 +47,8 @@ export const List = styled('div')(({ theme }) => ({
   minWidth: 0,
   overflowWrap: 'anywhere',
   '& > ul': { width: '100%' },
-  '& > ul b': { fontSize: 15.5, lineHeight: 1.3 },
-  '& > ul small': { fontSize: 13.5 },
+  '& > ul b': { fontSize: 16, lineHeight: 1.3 },
+  '& > ul small': { fontSize: 14 },
   '& > :not(ul)': { marginBlock: theme.maker.space.xs },
   '&:focus': { outline: 'none' },
 }));
@@ -53,6 +58,9 @@ export const Text = styled('p')(({ theme }) => ({
   margin: 0,
   color: theme.maker.text.secondary,
 }));
+
+/** Belongs to the field above it. */
+export const DueNote = styled(Text)(({ theme }) => ({ marginTop: theme.maker.space.sm }));
 
 export const Count = styled('p')(({ theme }) => ({
   ...theme.typography.label,

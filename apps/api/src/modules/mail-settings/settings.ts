@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { type MailSettings, type MailSettingsBody } from '@open-lms/contracts';
 import {
   findMailSettings,
@@ -53,6 +54,21 @@ export function toStore(
   };
 }
 
+/**
+ * Whether `row` is what saving `body` made. Only the person who saved it is told whether a password
+ * is the saved one: anyone else could try passwords against a colleague's.
+ */
+export function isSavedBy(
+  actorId: string,
+  body: MailSettingsBody,
+  box?: SecretBox,
+): (row: MailSettingsRow) => boolean {
+  const hasPassword = (row: MailSettingsRow): boolean =>
+    row.updatedBy === actorId && openedPassword(row, box) === body.password;
+  return (row) =>
+    isDeepStrictEqual(fieldsOf(row), fieldsOf(body)) && (!body.password || hasPassword(row));
+}
+
 /** What an admin may see. A password that no longer opens has to be typed in again. */
 export function describeMail(row?: MailSettingsRow, box?: SecretBox): MailSettings {
   const needsKey = box ? {} : { needsKey: true as const };
@@ -63,7 +79,12 @@ export function describeMail(row?: MailSettingsRow, box?: SecretBox): MailSettin
   const passwordLost = row.sealedPassword !== null && !hasPassword;
   return {
     source: 'saved',
-    settings: { ...fieldsOf(row), hasPassword, ...(passwordLost && { passwordLost }) },
+    settings: {
+      ...fieldsOf(row),
+      hasPassword,
+      ...(passwordLost && { passwordLost }),
+      savedAt: row.updatedAt.toISOString(),
+    },
     ...needsKey,
   };
 }

@@ -7,7 +7,7 @@ type AddressColumns = Record<
   AnyPgColumn
 >;
 
-export const addressChecks = (t: AddressColumns) => [
+const addressChecks = (t: AddressColumns) => [
   check('courses_content_url_http', httpAddress(t.contentUrl)),
   check('courses_thumbnail_url_http', httpAddress(t.thumbnailUrl)),
   check(
@@ -19,7 +19,7 @@ export const addressChecks = (t: AddressColumns) => [
 ];
 
 /** An LTI course names a tool of its own organisation, and no other kind names one. */
-export const ltiCourseRules = (t: Record<'kind' | 'ltiToolId' | 'organisationId', AnyPgColumn>) => [
+const ltiCourseRules = (t: Record<'kind' | 'ltiToolId' | 'organisationId', AnyPgColumn>) => [
   check(
     'courses_lti_tool_fits_kind',
     sql`coalesce(${t.kind} = 'lti', false) = (${t.ltiToolId} is not null)`,
@@ -44,7 +44,7 @@ type ContentColumns = Record<
 >;
 
 /** What each kind of course needs, and what it must not have. */
-export const contentChecks = (t: ContentColumns) => [
+const contentChecks = (t: ContentColumns) => [
   check('courses_kind_known', isKnownKind(t.kind)),
   // Which kinds need an address is said per kind below: an uploaded file or package has none.
   check(
@@ -71,4 +71,54 @@ export const contentChecks = (t: ContentColumns) => [
           and ${t.contentUrl} is not null and ${t.videoId} is null
           and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
   ),
+];
+
+const deletionRules = (t: Record<'deletedAt' | 'deletedBy' | 'published', AnyPgColumn>) => [
+  index('courses_deleted')
+    .on(t.deletedAt)
+    .where(sql`${t.deletedAt} is not null`),
+  // For the person who goes: the database takes them out of what they deleted.
+  index('courses_deleted_by')
+    .on(t.deletedBy)
+    .where(sql`${t.deletedBy} is not null`),
+  // A server from before knows nothing of `deleted_at`: this keeps it from publishing one.
+  check('courses_deleted_is_draft', sql`${t.deletedAt} is null or not ${t.published}`),
+];
+
+type CourseColumns = Parameters<typeof addressChecks>[0] &
+  Parameters<typeof contentChecks>[0] &
+  Parameters<typeof deletionRules>[0] &
+  Parameters<typeof ltiCourseRules>[0];
+
+export const courseRules = (t: CourseColumns) => [
+  ...contentChecks(t),
+  ...addressChecks(t),
+  ...ltiCourseRules(t),
+  ...deletionRules(t),
+];
+
+type MarkColumns = Record<
+  'completedAt' | 'completedReason' | 'completedDay' | 'completedBy',
+  AnyPgColumn
+>;
+
+/** An enrolment marked as completed by hand has a day and a reason, and is completed. */
+export const markRules = (t: MarkColumns) => [
+  // For the delete of a person, which looks for the marks they made.
+  index('enrolments_completed_by')
+    .on(t.completedBy)
+    .where(sql`${t.completedBy} is not null`),
+  check(
+    'enrolments_mark_is_completed',
+    sql`${t.completedReason} is null or ${t.completedAt} is not null`,
+  ),
+  check(
+    'enrolments_mark_has_day',
+    sql`(${t.completedReason} is null) = (${t.completedDay} is null)`,
+  ),
+  check(
+    'enrolments_mark_has_reason',
+    sql`${t.completedBy} is null or ${t.completedReason} is not null`,
+  ),
+  check('enrolments_reason_length', sql`char_length(${t.completedReason}) between 1 and 200`),
 ];

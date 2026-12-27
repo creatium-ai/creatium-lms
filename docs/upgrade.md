@@ -168,6 +168,9 @@ Before a completed backup, the script exits without changing the stack. After a 
 it stops at the first failure and prints recovery commands. A failed pull alone leaves the
 running containers and database intact. Check what failed before replacing any data.
 
+If the API says `canceling statement due to lock timeout`, something else held on to the database
+for too long. Nothing was changed. Stop other tools that use the database, then upgrade again.
+
 Keep writes paused. Run the printed commands in order in the same shell and directory,
 stopping if any command fails. If the copy failed, restart the original container as shown.
 API and web are still unchanged.

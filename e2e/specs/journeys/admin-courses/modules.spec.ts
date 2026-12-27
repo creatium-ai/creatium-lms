@@ -28,8 +28,8 @@ test('an author makes a course of two modules, puts them in order and saves it',
   await courses.startCourse('Sales onboarding');
 
   await test.step('modules are named and filled where they stand', async () => {
+    await courses.addPage(`${SITE}/role-plays`, 'Untitled', 'Role plays');
     await modules.name(1).fill('Practice');
-    await courses.addPage(`${SITE}/role-plays`, 'Practice', 'Role plays');
     await courses.button('New module').click();
     await expect(modules.name(2)).toBeFocused();
     await page.keyboard.type('The basics');
@@ -137,9 +137,13 @@ test('what people have opened goes only after a word about their progress', asyn
   await signInAs('author');
   await modules.open(COURSES.divided);
   await modules.choose(modules.moduleMenu(1, D.basics), 'Remove');
+  const behind = courses.main.locator('[inert] [data-module]');
+  await expect(behind.first()).toBeAttached();
   await expect(question).toContainText('People who finished a lesson in it may see their progress');
   await courses.confirm('Cancel').click();
+  await expect(behind).toHaveCount(0);
   await modules.choose(modules.itemMenu(D.welcome), 'Remove');
+  await expect(behind.first()).toBeAttached();
   await expect(question).toContainText('People who finished it may see their progress go down.');
   await expectSound(page);
   await courses.confirm('Remove').click();

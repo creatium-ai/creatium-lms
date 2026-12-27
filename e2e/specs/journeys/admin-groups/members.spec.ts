@@ -43,15 +43,15 @@ test.describe('the people in a group', () => {
     });
 
     await test.step('Cancel keeps the person, and focus returns to their button', async () => {
-      await groups.button('Remove Li Wei').click();
+      await groups.askRemove('Li Wei');
       await expect(groups.dialog).toContainText('Remove Li Wei from this group?');
       await expectSound(page);
       await groups.dialogButton('Cancel').click();
-      await expect(groups.button('Remove Li Wei')).toBeFocused();
+      await expect(groups.memberMenu('Li Wei')).toBeFocused();
     });
 
     await test.step('removing takes them out, and focus stays in the list', async () => {
-      await groups.button('Remove Li Wei').click();
+      await groups.askRemove('Li Wei');
       await groups.dialogButton('Remove').click();
       await expect(groups.main.getByText('Li Wei was removed from this group.')).toBeVisible();
       await expect(groups.members).toHaveCount(3);
@@ -65,19 +65,23 @@ test.describe('the people in a group', () => {
     await groups.openGroup(GROUP_FIXTURES.large);
     await expect(groups.main.getByText('120 people · Made by hand')).toBeVisible();
     await expect(groups.members).toHaveCount(PAGE_SIZE);
+    await expect(groups.pages('members')).toContainText('1\u201350 of 120');
     const first = (await groups.members.first().textContent()) ?? '';
 
-    await groups.button('Next').click();
+    await groups.button('Next page').click();
     await expect(page).toHaveURL(/after=/);
     await expect(groups.memberResults).toBeFocused();
     await expect(groups.members.first()).not.toHaveText(first);
-    await groups.button('Next').click();
-    await expect(groups.button('Next')).toBeDisabled();
+    await groups.button('Next page').click();
+    await expect(groups.button('Next page')).toBeDisabled();
     await expect(groups.members).toHaveCount(20);
+    await expect(groups.pages('members')).toContainText('Page 3 of 3');
 
     await groups.memberSearch.fill('sato');
     await expect(page).toHaveURL(/\?q=sato$/);
     await expect(groups.members.first()).toHaveText(/Sato/);
+    const found = await groups.members.count();
+    await expect(groups.pages('members')).toContainText(new RegExp(`of ${found}$`));
     await groups.memberSearch.fill('nobody here');
     await expect(groups.main.getByText('No members match that search')).toBeVisible();
     await expectSound(page);
@@ -102,20 +106,30 @@ test.describe('the people in a group', () => {
       await expectSound(page);
     });
 
+    await test.step('a row says only what is unusual', async () => {
+      const row = (name: string) =>
+        groups.memberResults
+          .getByRole('listitem')
+          .filter({ has: page.getByRole('link', { name, exact: true }) });
+      await expect(row('Grace Mbeki')).not.toContainText(/active|sync/i);
+      await expect(row('Farid Haddad')).toContainText('Added by hand');
+      await expect(row('Ben Carter')).toContainText('Not signed in yet');
+    });
+
     await test.step('only people added by hand can be removed', async () => {
       await expect(groups.members).toHaveCount(4);
-      await expect(groups.button('Remove Grace Mbeki')).toHaveCount(0);
-      await groups.button('Remove Ben Carter').click();
+      await expect(groups.memberMenu('Grace Mbeki')).toHaveCount(0);
+      await groups.askRemove('Ben Carter');
       await groups.dialogButton('Remove').click();
       await expect(groups.members).toHaveCount(3);
     });
 
     await test.step('a person the sync also holds stays, and the page says why', async () => {
-      await groups.button('Remove Farid Haddad').click();
+      await groups.askRemove('Farid Haddad');
       await groups.dialogButton('Remove').click();
       await expect(groups.alert).toContainText('a sync still keeps them in this group');
       await expect(groups.member('Farid Haddad')).toBeVisible();
-      await expect(groups.button('Remove Farid Haddad')).toHaveCount(0);
+      await expect(groups.memberMenu('Farid Haddad')).toHaveCount(0);
     });
   });
 });

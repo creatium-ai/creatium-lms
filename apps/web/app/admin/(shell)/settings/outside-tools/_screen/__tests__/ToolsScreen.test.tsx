@@ -177,6 +177,49 @@ describe('adding a tool', () => {
 });
 
 describe('editing a tool', () => {
+  it('does not give back a personal field that a colleague took away meanwhile', async () => {
+    vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
+    const { rerender } = list([aTool({ allowedFields: ['name', 'email'] })]);
+    await choose('Edit');
+    await actor.type(field('Name'), ' 2');
+    const view: ToolsView = { kind: 'list', tools: [aTool()], sharesPersonData: true };
+    rerender(<ToolsScreen entry={ENTRY} view={view} canMakeCourse={false} />);
+    await press('Save');
+    expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).toEqual({ name: 'Practice coach 2' });
+  });
+
+  it('says with a change of the personal fields what they were when it opened', async () => {
+    vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
+    list([aTool({ allowedFields: ['name', 'email'] })]);
+    await choose('Edit');
+    await actor.click(dialog().getByRole('checkbox', { name: 'Role' }));
+    await press('Save');
+    const sent = { allowedFields: ['name', 'email', 'roles'] };
+    expect(changeToolAction).toHaveBeenCalledWith(TOOL_ID, sent, ['name', 'email']);
+  });
+
+  it('takes a personal field back that a save without an answer may have given', async () => {
+    const lost = { kind: 'refused', reason: 'unreachable', requestId: null } as const;
+    vi.mocked(changeToolAction).mockResolvedValue(lost);
+    list();
+    await choose('Edit');
+    const email = dialog().getByRole('checkbox', { name: 'Email address' });
+    await actor.click(email);
+    await press('Save');
+    expect(await dialog().findByRole('alert')).toBeTruthy();
+    await actor.click(email);
+    await press('Save');
+    expect(changeToolAction).toHaveBeenLastCalledWith(TOOL_ID, { allowedFields: [] }, ['email']);
+  });
+
+  it('closes and sends nothing when nothing was changed', async () => {
+    list();
+    await choose('Edit');
+    await press('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(changeToolAction).not.toHaveBeenCalled();
+  });
+
   it('keeps a pasted key, which is not shown', async () => {
     vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
     list([aTool({ keyUrl: null })]);
@@ -185,13 +228,63 @@ describe('editing a tool', () => {
     expect(dialog().getByText(/^A key is saved, and is not shown again/)).toBeTruthy();
     await actor.click(dialog().getByRole('checkbox', { name: 'Name' }));
     await press('Save');
-    expect(changeToolAction).toHaveBeenCalledWith(
-      TOOL_ID,
-      expect.objectContaining({ allowedFields: ['name'] }),
-    );
+    expect(changeToolAction).toHaveBeenCalledWith(TOOL_ID, { allowedFields: ['name'] }, []);
     expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).not.toHaveProperty('key');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getAllByText('The tool was changed.').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the custom parameters of a tool', () => {
+  const box = () => field('Custom parameters');
+
+  it('are sent as names and values', async () => {
+    vi.mocked(addToolAction).mockResolvedValue({ kind: 'added', tool: aTool() });
+    list([]);
+    await fill();
+    await actor.type(box(), 'level=beginner{Enter}courseId=7');
+    await press('Add tool');
+    expect(addToolAction).toHaveBeenCalledWith(
+      expect.objectContaining({ custom: { level: 'beginner', courseId: '7' } }),
+    );
+  });
+
+  it.each([
+    ['level', 'Line 1 has no =. Write it like level=beginner.'],
+    [
+      'level=1{Enter}my-unit=3',
+      'Line 2: a name can have letters from A to Z, digits and _, up to 64 in all.',
+    ],
+    ['level=1{Enter}level=2', 'Line 2 has a name that is there already.'],
+  ])('are not sent when a line is wrong, which is named: %s', async (typed, said) => {
+    list([]);
+    await fill();
+    await actor.type(box(), typed);
+    await press('Add tool');
+    expect(dialog().getByText(said)).toBeTruthy();
+    expect(document.activeElement).toBe(box());
+    expect(addToolAction).not.toHaveBeenCalled();
+  });
+
+  it('say that a value with a variable is sent as it is written', async () => {
+    list([aTool({ custom: { level: 'one' } })]);
+    await choose('Edit');
+    const said = () => dialog().getByRole('status').textContent;
+    expect(box().value).toBe('level=one');
+    expect(said()).toBe('');
+    await actor.type(box(), '{Enter}who=$Person.name.full');
+    expect(said()).toMatch(/^A value that starts with \$ is sent as it is written/);
+  });
+
+  it('are kept, and not shown, when they do not fit on lines', async () => {
+    vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
+    list([aTool({ custom: { note: 'one\ntwo' } })]);
+    await choose('Edit');
+    expect(dialog().queryByRole('textbox', { name: 'Custom parameters' })).toBeNull();
+    expect(dialog().getByText(/set through the API.*are kept/)).toBeTruthy();
+    await actor.type(field('Name'), ' 2');
+    await press('Save');
+    expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).not.toHaveProperty('custom');
   });
 });
 
@@ -253,6 +346,8 @@ describe('the rest of the menu', () => {
     const asked = within(screen.getByRole('alertdialog', { name: 'Remove Practice coach?' }));
     await actor.click(asked.getByRole('button', { name: 'Remove tool' }));
     expect(removeToolAction).toHaveBeenCalledWith(TOOL_ID);
-    expect((await screen.findByRole('alert')).textContent).toMatch(/because a course opens it/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(
+      /because a course or the library opens it/,
+    );
   });
 });

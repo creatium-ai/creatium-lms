@@ -10,11 +10,11 @@ import { PackageUploadPage } from '../../../pages/package-upload-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const INSTALLS = [
-  { name: 'takes packages', isOffered: true, empty: 'Add a page, PDF, video or package.' },
-  { name: 'takes no packages', isOffered: false, empty: 'Add a page, PDF or video.' },
+  { name: 'takes packages', isOffered: true },
+  { name: 'takes no packages', isOffered: false },
 ];
 
-for (const { name, isOffered, empty } of INSTALLS) {
+for (const { name, isOffered } of INSTALLS) {
   test(`an LMS that ${name} ${isOffered ? 'offers' : 'does not offer'} to upload one`, async ({
     page,
     request,
@@ -30,8 +30,7 @@ for (const { name, isOffered, empty } of INSTALLS) {
 
     await test.step('when a lesson is added to a new course', async () => {
       await courses.startCourse('Working safely at height');
-      await expect(courses.main.getByText(empty)).toBeVisible();
-      await courses.button('Add lesson to Untitled').click();
+      await courses.askForItem();
       await expect(courses.tile('Video')).toBeVisible();
       await expect(courses.tile('SCORM or cmi5')).toHaveCount(count);
       await expectSound(page);

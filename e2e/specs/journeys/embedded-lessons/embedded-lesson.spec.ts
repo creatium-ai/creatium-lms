@@ -63,11 +63,13 @@ test('a labelled link of the library is found with its type', async ({ page, sig
   await library.dialogButton('Add to library').click();
   await expect(library.cards.first()).toContainText('Video, not in a course yet');
   await library.chooseType('Videos');
+  // The one card was first before too. Only the address says the filtered list is here.
+  await expect(page).toHaveURL(/\?type=video$/);
   await expect(library.cards.first()).toContainText(TITLE);
 
   const courses = new CoursesPage(page);
   await courses.startCourse('From the library');
-  await courses.startItem('Untitled', 'From the library');
+  await courses.button('Pick from library').click();
   await expect(courses.dialog.getByRole('listitem').first()).toContainText('Video');
 });
 

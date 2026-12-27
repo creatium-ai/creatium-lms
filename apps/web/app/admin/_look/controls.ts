@@ -1,10 +1,13 @@
 import type { CSSObject, Theme } from '@mui/material/styles';
 import type { MakerSkin } from '@open-lms/maker-ui';
+import { WARNING } from '../../_brand/warning';
 
-const PILL = 999;
+const CONTROL_CORNER = 10;
 const LIVE = '&:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"])';
-const HEIGHT = { sm: 34, md: 40, lg: 44 } as const;
+const HEIGHT = { sm: 34, md: 40, lg: 48 } as const;
 const SIDES = { sm: 14, md: 20, lg: 24 } as const;
+/** A larger button has slightly rounder corners. */
+const CORNER = { sm: 8, md: 10, lg: 12 } as const;
 
 function main({ maker }: Theme): CSSObject {
   const { action } = maker.surface;
@@ -27,14 +30,13 @@ function quiet({ maker }: Theme): CSSObject {
 }
 
 // What cannot be taken back is brown, not red: a warning without the alarm.
-function warn({ maker }: Theme): CSSObject {
-  const brown = maker.scale.gold['800'];
+function warn(): CSSObject {
   return {
-    backgroundColor: brown,
+    backgroundColor: WARNING.strong,
     backgroundImage: 'none',
     borderColor: 'transparent',
-    [LIVE]: { backgroundColor: maker.scale.gold['700'], backgroundImage: 'none' },
-    '&:active': { backgroundColor: brown, backgroundImage: 'none', boxShadow: 'none' },
+    [LIVE]: { backgroundColor: WARNING.words, backgroundImage: 'none' },
+    '&:active': { backgroundColor: WARNING.strong, backgroundImage: 'none', boxShadow: 'none' },
   };
 }
 
@@ -54,7 +56,7 @@ const button: MakerSkin['button'] = (theme, { variant, size }) => {
   return {
     ...paint,
     height: HEIGHT[key],
-    borderRadius: PILL,
+    borderRadius: CORNER[key],
     ...(variant === 'tertiary' ? {} : { paddingInline: SIDES[key] }),
     [OFF]: {
       backgroundColor: variant === 'tertiary' ? 'transparent' : surface.disabled,
@@ -71,7 +73,7 @@ const tabs: MakerSkin['tabs'] = ({ maker, breakpoints }) => ({
   margin: 0,
   padding: 4,
   maxWidth: '100%',
-  borderRadius: PILL,
+  borderRadius: CONTROL_CORNER,
   background: `color-mix(in srgb, ${maker.scale.teal['700']} 7%, transparent)`,
   // Few enough to share a phone's width do; more than that scroll.
   [breakpoints.down('sm')]: {
@@ -80,7 +82,7 @@ const tabs: MakerSkin['tabs'] = ({ maker, breakpoints }) => ({
   },
   '&[data-variant="segmented"]': {
     width: 'auto',
-    borderRadius: 20,
+    borderRadius: CONTROL_CORNER,
     background: `color-mix(in srgb, ${maker.scale.teal['700']} 7%, transparent)`,
   },
 });
@@ -96,6 +98,7 @@ const tab: MakerSkin['tab'] = ({ maker, typography }) => {
     ...typography.bodySm,
     fontWeight: 500,
     height: 34,
+    borderRadius: CONTROL_CORNER,
     padding: '0 16px',
     background: 'transparent',
     boxShadow: 'none',
@@ -107,13 +110,17 @@ const tab: MakerSkin['tab'] = ({ maker, typography }) => {
     // The check beside the chosen one: the plate already says it.
     '&[aria-selected="true"] > svg': { display: 'none' },
     '&[aria-disabled="true"]': { background: 'transparent' },
-    '[data-variant="segmented"] > &': { borderRadius: 16, height: 'auto', minHeight: 34 },
+    '[data-variant="segmented"] > &': {
+      borderRadius: CONTROL_CORNER,
+      height: 'auto',
+      minHeight: 34,
+    },
     '[data-variant="segmented"] > &[aria-selected="true"]': chosen,
   };
 };
 
-const IN_TOOLBAR = '[role="search"] &&';
-const PILLED = { borderRadius: PILL };
+/** Where the text of every field starts, so that fields under each other line up. */
+const TEXT_START = 16;
 
 export const controlSkin: MakerSkin = {
   button,
@@ -124,10 +131,11 @@ export const controlSkin: MakerSkin = {
     minHeight: 36,
     padding: '0 15px',
     border: `1px solid ${maker.border.default}`,
-    borderRadius: PILL,
+    borderRadius: CONTROL_CORNER,
     background: maker.surface.card,
     '&[aria-pressed="true"]': { borderColor: 'transparent', fontWeight: 600 },
   }),
-  field: () => ({ paddingInline: 16, [IN_TOOLBAR]: PILLED }),
-  select: () => ({ paddingInline: '16px 12px', [IN_TOOLBAR]: PILLED }),
+  field: () => ({ borderRadius: CONTROL_CORNER, paddingInline: TEXT_START }),
+  select: () => ({ borderRadius: CONTROL_CORNER, paddingInline: `${TEXT_START}px 12px` }),
+  textArea: () => ({ paddingInlineStart: TEXT_START }),
 };

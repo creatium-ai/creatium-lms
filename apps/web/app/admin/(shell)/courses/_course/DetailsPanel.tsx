@@ -11,12 +11,14 @@ import { toolNameOf } from '../_tool/tool-name';
 import { useChangeTool, type Learners } from '../_tool/useChangeTool';
 import { DETAILS_COPY, factsOf } from '../_outline/DetailsCard';
 import { EditLink, Rows } from '../_outline/details-styles';
+import { CopyCourse, CopyMessage } from './CopyCourse';
 import { DeleteCourse, DeleteMessage } from './DeleteCourse';
 import { editPath, type CourseState } from './model';
 import * as S from './panel-styles';
 import { PublishControl, PublishMessage } from './PublishControl';
 import { partsOf } from './SavedOutline';
 import { Messages } from './styles';
+import { useCopyCourse } from './useCopyCourse';
 import { useDeleteCourse } from './useDeleteCourse';
 import type { Publishing } from './usePublish';
 
@@ -62,6 +64,7 @@ function Facts({
 /** The facts about a course with the ways to change them, and who gets it. */
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   const { course, state, content, publishing, mayRead, assigned } = props;
+  const copying = useCopyCourse(course);
   const deleting = useDeleteCourse(course, props.onLeaving);
   const changing = useChangeTool(course, props.learners);
   const tool = toolNameOf(course, props.tools);
@@ -76,6 +79,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           <Facts {...{ course, state, content, tool }} />
           <S.Changes>
             <EditLink href={editPath(course.id)}>Edit details</EditLink>
+            <CopyCourse copying={copying} />
             {props.tools ? <ChangeTool view={props.tools} changing={changing} /> : null}
             {state === 'published' ? (
               <PublishControl id={course.id} state={state} publishing={publishing} />
@@ -86,6 +90,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           <Messages>
             <PublishMessage outcome={publishing.outcome} state={state} />
             {props.tools ? <ToolChanged isDone={changing.isDone} tool={tool} /> : null}
+            <CopyMessage refused={copying.refused} />
             <DeleteMessage refused={deleting.refused} />
           </Messages>
         </S.PanelCard>

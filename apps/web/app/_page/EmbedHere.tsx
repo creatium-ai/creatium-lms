@@ -35,7 +35,12 @@ export function EmbedHere({ url, title, height, isStill = false }: EmbedHereProp
       {/* Nothing tells this page when a site refuses to be framed: the way out is always there. */}
       {isStill ? null : (
         <S.Elsewhere>
-          <a href={tabAddress(url)} target="_blank" rel="noopener noreferrer">
+          <a
+            href={tabAddress(url)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open in a new tab, ${title}`}
+          >
             Open in a new tab
           </a>
         </S.Elsewhere>

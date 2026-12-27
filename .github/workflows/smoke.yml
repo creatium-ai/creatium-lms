@@ -1,22 +1,5 @@
 name: Clean-install smoke test
 on:
-  pull_request:
-    paths:
-      - 'apps/**'
-      - 'packages/**'
-      - 'deploy/**'
-      - 'scripts/smoke.sh'
-      - 'scripts/__tests__/web-sign-in-test.py'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - 'scripts/register-mcp-client.mjs'
-      - 'pnpm-lock.yaml'
-      - 'render.yaml'
-      - '.do/deploy.template.yaml'
-      - 'app.json'
-      - 'Dockerfile.heroku'
-      - 'heroku.yml'
-      - 'fly.toml'
-      - '.github/workflows/smoke.yml'
   workflow_call:
 permissions:
   contents: read
@@ -252,6 +235,10 @@ jobs:
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:4000/health
           status() { curl -sS -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer invalid' http://127.0.0.1:4000/me; }
           test "$(status)" = 503
+          # The API starts this file on its own, so nothing else tells when an image lacks it.
+          docker exec api node -e "import('/app/dist/website-brand/in-child.js')
+            .then(({ inChild }) => inChild('page', { url: 'https://a.example/', text: '<style>a{}</style>' }))
+            .then((page) => process.exit(page?.style.trim() === 'a{}' ? 0 : 1))"
 
           export KC_BOOTSTRAP_ADMIN_PASSWORD
           KC_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -hex 16)

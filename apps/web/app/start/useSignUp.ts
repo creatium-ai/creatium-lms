@@ -1,13 +1,22 @@
 import { CheckCompanySignUpBody, RESERVED_COMPANY_SLUGS } from '@open-lms/contracts';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ApiFailure } from '../_api/call';
-import { checkCode, confirmCompany, forgetSignUpProof, sendCode } from './actions';
+import {
+  checkCode,
+  confirmCompany,
+  forgetSignUpProof,
+  makeGoogleCompany,
+  sendCode,
+} from './actions';
 import { forgetSignUp, keepSignUp, keptSignUp } from './kept';
 import { problemOf, type Problem } from './problems';
 import { useAddress } from './useAddress';
 
-/** `send` mails a code, `check` trades it for a proof, `confirm` makes the company. */
-type Job = 'send' | 'check' | 'confirm';
+/**
+ * `send` mails a code, `check` trades it for a proof, `confirm` makes the company. `google` makes it
+ * at once, for an address Google has proved.
+ */
+type Job = 'send' | 'check' | 'confirm' | 'google';
 export type SignUpStep = 'details' | 'code' | 'password';
 
 interface Fields {
@@ -57,8 +66,18 @@ function refused(failure: ApiFailure, job: Job, slug: string): Changes {
     : { problem };
 }
 
+async function makeWithGoogle(name: string, slug: string): Promise<Changes> {
+  const result = await makeGoogleCompany({ name, slug });
+  return result.ok
+    ? { created: { signInPass: result.data.signInPass }, email: result.data.email }
+    : refused(result.failure, 'google', slug);
+}
+
 async function submit(job: Job, fields: Fields, slug: string): Promise<Changes> {
   const { name, email, id, code, proof, password } = fields;
+  if (job === 'google') {
+    return makeWithGoogle(name, slug);
+  }
   if (job === 'send') {
     const result = await sendCode({ name, email, slug });
     return result.ok
@@ -91,6 +110,9 @@ const digitsOf = (text: string): string => text.replace(/\D/g, '').slice(0, CODE
 const isWhole = (code: string): boolean =>
   CheckCompanySignUpBody.shape.code.safeParse(code).success;
 
+/** What is known already of someone who comes back from Google. */
+export type Proven = Pick<Fields, 'email' | 'name'>;
+
 type Address = ReturnType<typeof useAddress>;
 type Update = (changes: Changes) => void;
 
@@ -98,7 +120,8 @@ type Update = (changes: Changes) => void;
 function useKept(fields: Fields, address: Address, update: Update) {
   const restore = useEffectEvent(() => {
     const kept = keptSignUp();
-    if (kept) {
+    // Someone back from Google has begun anew.
+    if (kept && !fields.email) {
       const { id, name, email, checked } = kept;
       address.edit(kept.slug);
       update({ id, name, email, checked });
@@ -140,8 +163,8 @@ function useRun(fields: Fields, address: Address, update: Update) {
 }
 
 /** Keeps what is typed between the steps. The code and the password are kept nowhere else. */
-export function useSignUp() {
-  const [fields, setFields] = useState<Fields>(EMPTY);
+export function useSignUp(proven?: Proven) {
+  const [fields, setFields] = useState<Fields>({ ...EMPTY, ...proven });
   const address = useAddress(fields.name, !fields.id && !fields.busy);
   const update: Update = (changes) =>
     setFields((before) => ({ ...before, problem: undefined, ...changes }));

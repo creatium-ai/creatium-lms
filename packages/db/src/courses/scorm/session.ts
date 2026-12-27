@@ -3,9 +3,13 @@ import { and, eq, gt, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { enrolmentOfAttempt, holdAccess, stillOpen } from '../access.js';
 import { holdAttempt } from '../items/total.js';
 import { itemOfAttempt, playedKind } from '../played.js';
+import { refusalOf, type ScormRefusal } from './refusal.js';
 import { type ScormVersionName } from './packages.js';
+
+export type { ScormRefusal } from './refusal.js';
 
 const {
   attempts,
@@ -18,10 +22,6 @@ const {
   scormPackages,
   users,
 } = schema;
-
-/** `no_session`: the address is wrong or ran out. The others say why its owner may not go on. */
-export type ScormRefusal =
-  'no_session' | 'superseded' | 'not_enrolled' | 'not_published' | 'deactivated';
 
 /** One session of SCORM content, as stored. */
 export interface ScormSession {
@@ -83,6 +83,7 @@ const columns = {
   unreportedSeconds: scormAttempts.unreportedSeconds,
   elapsedSeconds: sql<number>`extract(epoch from now() - ${scormAttempts.openedAt})::float8`,
   removedAt: enrolments.removedAt,
+  open: sql<boolean>`${stillOpen(sql`${enrolments}`)}`,
   published: courses.published,
   kind: playedKind,
   personStatus: users.status,
@@ -108,29 +109,6 @@ export async function findScormAttemptId(
   return launch?.attemptId;
 }
 
-interface Standing {
-  currentLaunchId: string;
-  launchId: string;
-  removedAt: Date | null;
-  published: boolean;
-  kind: string | null;
-  personStatus: string;
-}
-
-// Checked again on every request: a launch does not outlive its owner's right to learn.
-function refusalOf(row: Standing): ScormRefusal | undefined {
-  if (row.personStatus !== 'active') {
-    return 'deactivated';
-  }
-  if (row.removedAt !== null) {
-    return 'not_enrolled';
-  }
-  if (!row.published || row.kind !== 'scorm') {
-    return 'not_published';
-  }
-  return row.currentLaunchId === row.launchId ? undefined : 'superseded';
-}
-
 const sessionQuery = (db: Database, address: ScormAddress) =>
   db
     .select(columns)
@@ -148,8 +126,12 @@ const sessionQuery = (db: Database, address: ScormAddress) =>
  * Holds the attempt a token is for. Taken before the session is read: a launch or a commit that
  * had it has then ended, and the session is read as that left it.
  */
-export const holdLaunched = (tx: Transaction, tokenHash: string): Promise<void> =>
-  holdAttempt(tx, sql`(select attempt_id from scorm_launches where token_hash = ${tokenHash})`);
+export async function holdLaunched(tx: Transaction, tokenHash: string): Promise<void> {
+  const attemptId = sql`(select attempt_id from scorm_launches where token_hash = ${tokenHash})`;
+  await holdAttempt(tx, attemptId);
+  // The session read next then says whether the person may go on, and it stays so.
+  await holdAccess(tx, enrolmentOfAttempt(attemptId));
+}
 
 /** The session a launch's address opens. */
 export async function findScormSession(
@@ -169,6 +151,7 @@ export async function findScormSession(
     displayName,
     currentLaunchId: _launch,
     removedAt: _removed,
+    open: _open,
     published: _published,
     kind: _kind,
     personStatus: _status,
@@ -222,6 +205,7 @@ export async function findScormFile(
       and(
         isAt(address),
         sql`${enrolments.removedAt} is null and ${courses.published} and ${playedKind} = 'scorm'`,
+        stillOpen(sql`${enrolments}`),
         eq(users.status, 'active'),
       ),
     );

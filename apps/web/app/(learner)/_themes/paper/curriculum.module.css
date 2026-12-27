@@ -5,10 +5,10 @@
 
 .sheet h2 {
   margin-bottom: 6px;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 24px;
-  letter-spacing: -0.025em;
+  line-height: 26px;
+  letter-spacing: -0.02em;
   color: var(--teal);
 }
 
@@ -167,6 +167,10 @@
   outline-offset: 2px;
 }
 
+.waits {
+  display: block;
+}
+
 .done {
   flex: none;
   color: var(--teal-mid);
@@ -183,7 +187,7 @@
 
   .sheet h2 {
     margin-bottom: 8px;
-    font-size: 20px;
+    font-size: 24px;
   }
 
   .module button,
@@ -215,11 +219,11 @@
 
   .title,
   .name b {
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .module small {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .lesson {
@@ -246,7 +250,8 @@
     color: var(--number);
   }
 
-  .name small {
+  /* What a locked lesson waits for is said on a phone too: the picture alone does not tell. */
+  .name small:not(.waits) {
     position: absolute;
     width: 1px;
     height: 1px;

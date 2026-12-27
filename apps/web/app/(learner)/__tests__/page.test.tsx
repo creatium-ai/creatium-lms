@@ -8,6 +8,7 @@ import { navigation, resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
 import { readAiCoach } from '../../_api/ai-coach';
 import type { ApiFailure } from '../../_api/call';
+import { readCalendarLink } from '../../_api/calendar-link';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyCourse, readMyProfile, readMySummary } from '../../_api/learning';
 import { loadMe } from '../../_api/me';
@@ -33,6 +34,9 @@ vi.mock('../../_api/ai-coach', async (load) => ({
 }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
+vi.mock('../../_api/calendar-link', () => ({
+  readCalendarLink: vi.fn(async () => ({ ok: true, data: undefined })),
+}));
 vi.mock('../../_api/learning', () => ({
   listMyCourses: vi.fn(),
   readMyCourse: vi.fn(),
@@ -103,6 +107,7 @@ describe('with sample data', () => {
     expect(listMyCourses).not.toHaveBeenCalled();
     await open('/settings', await SettingsPage({ searchParams: NO_QUERY }));
     expect(listMyConnections).not.toHaveBeenCalled();
+    expect(readCalendarLink).not.toHaveBeenCalled();
     await open('/analytics', await analytics());
     await open('/skills/closing-deals', await upskill('closing-deals'));
     expect(readMyCourse).not.toHaveBeenCalled();
@@ -176,12 +181,6 @@ describe('in production, even with the sample setting on', () => {
 
   it.each([
     ['/learner', () => HomePage({}), 'Home', /^Your first course will/],
-    [
-      '/settings',
-      () => SettingsPage({ searchParams: NO_QUERY }),
-      'Settings',
-      'Your admin has not turned on any connectors yet.',
-    ],
     ['/coach', () => CoachPage({}), 'Your coach', /not connected yet/],
     ['/play', () => PlayPage({}), 'Your course', /not connected yet/],
   ])('says what is missing on %s, with the real person', async (path, page, heading, text) => {
@@ -191,6 +190,14 @@ describe('in production, even with the sample setting on', () => {
     expect(screen.getByText(text)).toBeTruthy();
     expect(screen.getByText('Someone Example, open menu')).toBeTruthy();
     expect(screen.queryByText(/Your logo|Your company/)).toBeNull();
+  });
+
+  it('has the real person in Settings, and no apps where none are turned on', async () => {
+    await open('/settings', await SettingsPage({ searchParams: NO_QUERY }));
+    expect(title()).toBe('Settings');
+    const card = within(screen.getByRole('region', { name: 'Your profile' }));
+    expect(card.getByRole('heading', { name: 'Someone Example' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Your apps' })).toBeNull();
   });
 
   it('shows the course with the coach from the settings below it', async () => {

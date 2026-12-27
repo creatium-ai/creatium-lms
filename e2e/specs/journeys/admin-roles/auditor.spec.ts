@@ -38,7 +38,7 @@ test.describe('an auditor', () => {
       await expect(shell.settingsTabs).toHaveCount(0);
       await expect(shell.heading('Audit log')).toBeVisible();
       await expect(
-        shell.main.getByText('Gave a role').filter({ visible: true }).first(),
+        shell.main.getByRole('listitem').filter({ hasText: 'the Manager role' }).first(),
       ).toBeVisible();
       await expectNoA11yViolations(page);
       await expectNoHorizontalOverflow(page);
@@ -84,13 +84,18 @@ test('the roles page says what an auditor may do, and offers the role to nobody 
   await signInAs('admin');
   await new AdminShellPage(page).openShell('/admin/roles?role=auditor');
   const main = page.getByRole('main');
-  const cards = main.getByRole('list', { name: 'Who can do what' });
-  await expect(cards.getByRole('button', { name: /^Auditor.*can do 4 of 7/ })).toBeVisible();
+  await expect(main.getByRole('link', { name: /^Auditor/ })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(
+    main.getByRole('list', { name: 'What Auditor may do' }).getByRole('listitem'),
+  ).toHaveText(['Take courses', 'See progress', /^People, teams and roles.*Read$/, 'Audit log']);
   if (!isMobile) {
     await main.getByText('More about roles').click();
     const heads = main.getByRole('table', { name: 'Who can do what' }).getByRole('columnheader');
     await expect(heads.last()).toContainText('Auditor');
   }
   await expect(main.getByRole('button', { name: /^Remove the Auditor role/ })).toHaveCount(1);
-  await expect(main.getByRole('button', { name: /^Give the Auditor role/ })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Give this role' })).toHaveCount(0);
 });

@@ -25,7 +25,8 @@ const EMPTY = ['Details', '2Content', '3Review and publish'];
 /** The buttons end where the page's own column does; on a phone held sideways, in the window. */
 async function expectInColumn(page: Page, courses: CoursesPage): Promise<void> {
   // Sideways the bar is laid out as part of the page and has no box of its own.
-  const bar = await page.locator('[data-step-buttons]').boundingBox();
+  // While the page arrives, the browser can hold the next version of it hidden beside this one.
+  const bar = await courses.main.locator('[data-step-buttons]').boundingBox();
   const column = bar ?? { x: 0, y: 0, height: 0, width: page.viewportSize()?.width ?? 0 };
   const button = await courses.button('Add content').boundingBox();
   expect(rightOf(button)).toBeLessThanOrEqual(rightOf(column) + WHOLE_PIXEL);
@@ -46,13 +47,13 @@ test('a new course with nothing in it asks for content first', async ({ page, si
   await signInAs('author');
   await courses.startCourse(NAME);
   // Between two presses, as the second of a quick pair counts as a double tap.
-  await courses.heading(NAME).click();
-  await courses.toPreview(NAME);
+  await courses.heading('What comes first?').click();
+  await courses.button('Review and publish').click();
   await expectAddFirst(page, courses);
 
   await courses.details.getByText(NAME, { exact: true }).click();
   await courses.button('Add content').click();
-  await expect(courses.heading(NAME)).toBeFocused();
+  await expect(courses.heading('What comes first?')).toBeFocused();
   await courses.addPage('https://learn.example.org/tour');
   await courses.toPreview(NAME);
   await expect(stepsOf(page)).toHaveText(['Details', 'Content', '3Review and publish']);

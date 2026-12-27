@@ -24,7 +24,7 @@ Only proceed where the organisation permits that sharing.
 1. In **Organization settings → Connectors**, use **Add → Custom → Web**.
 2. Enter the full HTTPS URL from the LMS connection response, including `/mcp`.
    Continue and confirm the display name learners will see.
-3. If the installation [gives out client IDs](deploy.md#ai-assistants-mcp), leave the client
+3. If the installation [gives out client IDs](architecture/mcp-server.md#connector-setup), leave the client
    settings as they are. Otherwise select **OAuth**, then **Your own OAuth client**. Enter `lms-claude` and leave the
    secret blank. Keep individual sign-in enabled. Do not supply a shared credential.
 4. Add the connector and tell learners its name. For role requirements and current controls,

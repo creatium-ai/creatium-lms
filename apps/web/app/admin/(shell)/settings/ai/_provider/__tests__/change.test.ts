@@ -1,4 +1,4 @@
-import type { AiCheckResult, AiProviderSettings } from '@open-lms/contracts';
+import type { AiCheckResult, AiProviderSettings, SavedAiKey } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../../../../../_api/ai-provider';
 import { runAiProvider } from '../change';
@@ -11,7 +11,8 @@ vi.mock('../../../../../../_api/ai-provider');
 
 const settings: AiProviderSettings = { status: 'ready', inUse: null, providers: [] };
 const ok = { ok: true, data: settings } as const;
-const body = { model: 'm1', key: 'test-key-0001' };
+const SEEN = '2026-12-19T20:00:00.123Z';
+const body = { model: 'm1', key: 'test-key-0001', seenChangedAt: SEEN };
 
 const checkSays = (result: AiCheckResult['result']) =>
   vi.mocked(api.checkAiProvider).mockResolvedValue({ ok: true, data: { result } });
@@ -30,10 +31,12 @@ describe('an action of the section', () => {
     const saved = { kind: 'saved', settings };
     expect(await runAiProvider({ do: 'save', provider: 'openai', body })).toEqual(saved);
     expect(await runAiProvider({ do: 'use', provider: 'google' })).toEqual(saved);
-    expect(await runAiProvider({ do: 'remove', provider: 'anthropic' })).toEqual(saved);
+    expect(
+      await runAiProvider({ do: 'remove', provider: 'anthropic', seenChangedAt: SEEN }),
+    ).toEqual(saved);
     expect(api.saveAiProvider).toHaveBeenCalledWith('openai', body);
     expect(api.chooseAiProvider).toHaveBeenCalledWith('google');
-    expect(api.removeAiProvider).toHaveBeenCalledWith('anthropic');
+    expect(api.removeAiProvider).toHaveBeenCalledWith('anthropic', SEEN);
     expect(revalidatePath).toHaveBeenCalledTimes(3);
   });
 
@@ -119,6 +122,84 @@ describe('an action of the section', () => {
     vi.mocked(api.checkAiProvider).mockResolvedValue(lost);
     const answer = await runAiProvider({ do: 'check', provider: 'openai', body });
     expect(answer).toEqual({ kind: 'failed' });
+  });
+});
+
+describe('removing a key that is gone already, as after an answer that was lost', () => {
+  const notFound = { ok: false, kind: 'not_found' } as const;
+  const remove = { do: 'remove', provider: 'openai', seenChangedAt: SEEN };
+  const stored = (key: SavedAiKey | null): AiProviderSettings => ({
+    ...settings,
+    providers: [{ provider: 'openai', model: 'm1', endpoint: null, key }],
+  });
+  const KEY: SavedAiKey = {
+    lastFour: '0001',
+    changedAt: '2026-12-19T20:00:00.000Z',
+    changedBy: null,
+    unreadable: false,
+  };
+
+  beforeEach(() => {
+    vi.mocked(api.removeAiProvider).mockResolvedValue(notFound);
+  });
+
+  it('says that it is removed, with the settings as they are now', async () => {
+    vi.mocked(api.fetchAiProviders).mockResolvedValue({ ok: true, data: stored(null) });
+    expect(await runAiProvider(remove)).toEqual({ kind: 'saved', settings: stored(null) });
+    expect(revalidatePath).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say so when a key is there again, or when nobody can tell', async () => {
+    vi.mocked(api.fetchAiProviders).mockResolvedValue({ ok: true, data: stored(KEY) });
+    expect(await runAiProvider(remove)).toEqual({ kind: 'stale' });
+    vi.mocked(api.fetchAiProviders).mockResolvedValue({ ok: false, kind: 'forbidden' });
+    expect(await runAiProvider(remove)).toEqual({ kind: 'stale' });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('looks only for a key that was to be removed', async () => {
+    vi.mocked(api.chooseAiProvider).mockResolvedValue(notFound);
+    vi.mocked(api.fetchAiProviders).mockResolvedValue({ ok: true, data: stored(null) });
+    const use = { do: 'use', provider: 'openai' };
+    expect(await runAiProvider(use)).toEqual({ kind: 'stale' });
+    expect(api.fetchAiProviders).not.toHaveBeenCalled();
+  });
+});
+
+describe('a key that was changed since the page was opened', () => {
+  const moved = { ok: false as const, kind: 'conflict' as const, paths: ['seenChangedAt'] };
+  const now: AiProviderSettings = { ...settings, inUse: 'openai' };
+  const sent = {
+    save: { do: 'save', provider: 'openai', body },
+    check: { do: 'check', provider: 'openai', body },
+    remove: { do: 'remove', provider: 'openai', seenChangedAt: SEEN },
+  } as const;
+
+  beforeEach(() => {
+    vi.mocked(api.checkAiProvider).mockResolvedValue(moved);
+    vi.mocked(api.saveAiProvider).mockResolvedValue(moved);
+    vi.mocked(api.removeAiProvider).mockResolvedValue(moved);
+    vi.mocked(api.fetchAiProviders).mockResolvedValue({ ok: true, data: now });
+  });
+
+  it.each(['save', 'check', 'remove'] as const)(
+    'is said of a %s, with what is there now and never what was typed',
+    async (what) => {
+      const answer = await runAiProvider(sent[what]);
+      expect(answer).toEqual({ kind: 'moved', what, settings: now });
+      expect(JSON.stringify(answer)).not.toContain(body.key);
+    },
+  );
+
+  it('is said without what is there now when that could not be read', async () => {
+    vi.mocked(api.fetchAiProviders).mockResolvedValue({ ok: false, kind: 'forbidden' });
+    expect(await runAiProvider(sent.save)).toEqual({ kind: 'stale' });
+  });
+
+  it('is not removed without saying which one was seen', async () => {
+    const answer = await runAiProvider({ do: 'remove', provider: 'openai' });
+    expect(answer).toEqual({ kind: 'invalid', fields: [] });
+    expect(api.removeAiProvider).not.toHaveBeenCalled();
   });
 });
 

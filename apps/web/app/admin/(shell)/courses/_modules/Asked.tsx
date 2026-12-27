@@ -12,6 +12,7 @@ import { MoveDialog } from './MoveDialog';
 import { PackInPage } from './PackInPage';
 import { ReplaceDialog } from './ReplaceDialog';
 import type { PackageAsk, Packing } from '../_write/packing';
+import { ToolItemDialog } from './ToolItemDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
 import type { PackageHost } from './usePackageItem';
@@ -106,7 +107,11 @@ function AboutItem(props: ItemProps): JSX.Element {
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
-      return <ItemDialog {...dialog} onSave={editor.changeItem} />;
+      return item.content.kind === 'lti' ? (
+        <ToolItemDialog {...dialog} onSave={editor.changeItem} />
+      ) : (
+        <ItemDialog {...dialog} onSave={editor.changeItem} />
+      );
     case 'move':
       return (
         <MoveDialog
@@ -138,6 +143,7 @@ function AboutModule(props: ModuleProps): JSX.Element {
       return (
         <AddDialog
           {...{ draft, module, packages }}
+          start={asking.as}
           onSave={editor.addItem}
           onInto={editor.addInto}
           onUploaded={editor.uploaded}
@@ -152,7 +158,7 @@ function AboutModule(props: ModuleProps): JSX.Element {
 }
 
 /** The dialog that is open over the list, if one is. */
-export function Asked(props: AskedProps): JSX.Element | null {
+export function dialogFor(props: AskedProps): JSX.Element | null {
   const { draft, editor } = props;
   const { asking } = editor;
   if (asking === null) {

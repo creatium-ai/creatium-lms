@@ -2,8 +2,8 @@ import 'server-only';
 import { GroupParams, type Group, type GroupMember } from '@open-lms/contracts';
 import { fetchGroupMembers, loadGroup } from '../../../../../_api/groups';
 import { loadPage, type PageLoad } from '../../../../_list/load-page';
+import type { NumberedSearch } from '../../../../_list/numbered-search';
 import { problemOf, type ListProblem } from '../../../../_list/problem';
-import type { SearchState } from '../../../../_list/search-state';
 import { membersApiQuery } from '../_list/list-state';
 
 /** What the list draws for one member. */
@@ -14,7 +14,7 @@ export interface MemberRow {
   status: GroupMember['status'];
   sources: string[];
 }
-export type MembersView = PageLoad<SearchState, MemberRow>;
+export type MembersView = PageLoad<NumberedSearch, MemberRow>;
 
 export type GroupView =
   | { kind: 'group'; group: Group; members: MembersView }
@@ -30,13 +30,13 @@ const toRow = ({ id, displayName, email, status, sources }: GroupMember): Member
   sources,
 });
 
-async function loadMembers(id: string, state: SearchState): Promise<MembersView> {
+async function loadMembers(id: string, state: NumberedSearch): Promise<MembersView> {
   const view = await loadPage(state, (asked) => fetchGroupMembers(id, membersApiQuery(asked)));
   return view.kind === 'rows' ? { ...view, rows: view.rows.map(toRow) } : view;
 }
 
 /** One group and a page of its members, or the reason there is none. */
-export async function loadGroupView(rawId: unknown, state: SearchState): Promise<GroupView> {
+export async function loadGroupView(rawId: unknown, state: NumberedSearch): Promise<GroupView> {
   const params = GroupParams.safeParse({ id: rawId });
   if (!params.success) {
     return { kind: 'missing' };

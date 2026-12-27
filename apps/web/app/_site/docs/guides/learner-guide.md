@@ -19,6 +19,10 @@ A short tour you can send to your people.
 
 It works the same on a phone.
 
+## Get a copy of your data
+
+Open **Settings** and choose **Download my data**. You get one ZIP file. Open `index.html` in it to read your details, courses, scores and more. Your admin can see in the audit log that you made it.
+
 ## If something is wrong
 
 | What you see                  | What to do                                                         |

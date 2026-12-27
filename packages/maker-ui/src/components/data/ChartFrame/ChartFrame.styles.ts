@@ -98,7 +98,8 @@ export const DataTable = styled('table')(({ theme }) => {
       borderBottom: edge,
       textAlign: 'right',
     },
-    '& th:first-of-type, & td:first-of-type': { textAlign: 'left' },
+    // Not `td:first-of-type`: that is a row's first number, after its heading.
+    '& th:first-of-type': { textAlign: 'left' },
     '& th': { fontWeight: theme.typography.fontWeightMedium, color: text.secondary },
     '& td': { fontVariantNumeric: 'tabular-nums' },
   };

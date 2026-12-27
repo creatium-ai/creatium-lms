@@ -51,7 +51,7 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.ltiLineItems,
-    moves: columns('id organisation_id tool_id course_id score_maximum created_at'),
+    moves: columns('id organisation_id tool_id course_id item_id score_maximum created_at'),
   },
   {
     table: schema.ltiResults,

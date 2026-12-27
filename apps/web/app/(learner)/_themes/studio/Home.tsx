@@ -27,9 +27,11 @@ const countOf = ({ skills, courses }: LearnerHome): number =>
 
 /** The skills, or the courses while there are none. */
 function Cards({ home }: { home: LearnerHome }): JSX.Element {
-  const { skills, courses, hasFinishedAll } = home;
+  const { skills, courses, hasFinishedAll, hasHistory } = home;
   if (skills.length === 0) {
-    return <HomeCourses courses={courses} hasFinishedAll={hasFinishedAll} />;
+    return (
+      <HomeCourses courses={courses} hasFinishedAll={hasFinishedAll} hasHistory={hasHistory} />
+    );
   }
   const cards = skills.map((skill) => <SkillCard key={skill.id} skill={skill} />);
   return <CardPages label="Your skills" cards={cards} />;

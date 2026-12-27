@@ -6,10 +6,13 @@ import { changeCourseAction, sendPictureAction } from '../_actions/actions';
 import type { SaveResult } from '../_actions/change';
 import { addressOf } from '../_cover/own-picture';
 import { defaultPhotoOf, loadedPictureOf, type Pictured } from '../_cover/picture';
-import { rulesToSave, type FormRules, type FormValues } from './course-form';
+import { rulesToSave, type FormValues } from './course-form';
+import type { SeenForm } from './seen-form';
+import { isUncertain, type useSeenForm } from './useSeenForm';
+import { useShownCategory } from './useShownCategory';
 
 /** A saved course, with the picture it has now. */
-export type SavedCourse = Pictured & { id: string };
+export type SavedCourse = Pictured & { id: string; updatedAt: string };
 
 const UNANSWERED: SaveResult = { kind: 'unreachable' };
 
@@ -20,8 +23,15 @@ function shownPhoto(course: SavedCourse, values: FormValues): string | undefined
 }
 
 /** The picture of a saved course while it is changed, and saving it with the rest. */
-export function useSavedCover(course: SavedCourse, rules: FormRules, initial: FormValues) {
+export function useSavedCover(
+  { course, rules, initial }: SeenForm,
+  opened: ReturnType<typeof useSeenForm>['asked'],
+) {
+  const [knownAt, setKnownAt] = useState(course.updatedAt);
+  const category = useShownCategory(initial.category, knownAt);
   const [upload, setUpload] = useState<PictureBody | null>(null);
+  const [isPictureLost, setIsPictureLost] = useState(false);
+  const asked = isPictureLost ? { ...opened, coverBefore: course.coverVersion ?? null } : opened;
   const own = addressOf(upload) ?? loadedPictureOf(course);
   /** What is chosen now: here, or before. */
   const photoOf = ({ coverPhoto }: FormValues): string =>
@@ -30,17 +40,30 @@ export function useSavedCover(course: SavedCourse, rules: FormRules, initial: Fo
   const save = async (values: FormValues): Promise<SaveResult> => {
     const result = await changeCourseAction(course.id, {
       values,
-      rules: rulesToSave(rules, initial, values),
+      rules: rulesToSave(rules, [initial, ...opened.unanswered], values),
       shownPhoto: shownPhoto(course, values),
-    });
+      ...category.asked,
+      opened: asked,
+    }).catch(() => UNANSWERED);
+    category.hear(result, values.category);
+    if (result.kind === 'saved') {
+      setKnownAt((before) => result.updatedAt ?? before);
+    }
+    // What they saved is seen now. While a category of ours may be stored, it still has to be asked.
+    if (result.kind === 'changed_meanwhile' && category.asked.unansweredSince === undefined) {
+      setKnownAt((before) => result.now?.course.updatedAt ?? before);
+    }
     if (result.kind !== 'saved' || upload === null || values.coverPhoto !== '') {
       return result;
     }
     const sent = await sendPictureAction(course.id, upload).catch(() => UNANSWERED);
+    // Refused the next time, the one before may be stored all the same.
+    setIsPictureLost((before) => before || isUncertain(sent));
     if (sent.kind === 'saved') {
       return result;
     }
-    return sent.kind === 'no_picture' ? sent : { kind: 'no_picture' };
+    const { updatedAt } = result;
+    return { kind: 'no_picture', ...(sent.kind === 'no_picture' ? sent : {}), updatedAt };
   };
   return { own, photoOf, setUpload, hasUpload: upload !== null, save };
 }

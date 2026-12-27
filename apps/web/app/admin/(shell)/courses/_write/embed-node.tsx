@@ -2,14 +2,14 @@
 
 import { mergeAttributes, Node } from '@tiptap/core';
 import { ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
-import { EMBED_HEIGHTS, MAX_EMBED_TITLE_LENGTH, type PageEmbed } from '@open-lms/contracts';
+import { EMBED_HEIGHTS, type PageEmbed } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { EmbedHere } from '../../../../_page/EmbedHere';
 import { embedOf } from './addresses';
 import { Frame } from './NodeFrame';
 import { SizeChoice } from './SizeChoice';
 import { WRITE_COPY as C } from './write-copy';
-import { Field } from './write-styles';
+import { NodeField } from './NodeField';
 
 const EMBED = 'data-embed';
 
@@ -18,15 +18,7 @@ function EmbedView(view: ReactNodeViewProps): JSX.Element {
   const attrs = view.node.attrs as PageEmbed['attrs'];
   const field = (
     <>
-      <Field
-        aria-label={C.embedName}
-        placeholder={C.embedName}
-        maxLength={MAX_EMBED_TITLE_LENGTH}
-        defaultValue={attrs.title}
-        onChange={({ target }) =>
-          target.value.trim() ? view.updateAttributes({ title: target.value }) : undefined
-        }
-      />
+      <NodeField view={view} name="title" />
       <SizeChoice
         label={C.height}
         names={EMBED_HEIGHTS}

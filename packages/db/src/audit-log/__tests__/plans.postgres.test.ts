@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditPlanSuite, BUSY_ACTOR, loadAuditLog } from '../../__tests__/audit-plans.js';
 import { MIGRATIONS_FOLDER } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
-import { listAuditEvents } from '../index.js';
+import { countAuditEvents, listAuditEvents } from '../index.js';
 
 // These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -83,6 +83,11 @@ describe.skipIf(!url)(
       expect(await listAuditEvents(db, org, broad, { timeoutMs: 1 })).toEqual({
         refused: 'too_broad',
       });
+    });
+
+    it('is counted only as long as its own limit lets it, and the list goes on without', async () => {
+      expect(await countAuditEvents(db, org, { limit: 50 }, { timeoutMs: 1 })).toBeUndefined();
+      expect(await countAuditEvents(db, org, { limit: 50 })).toBe(300_000);
     });
 
     it('leaves the connection fit for the next search, with the usual time limit', async () => {

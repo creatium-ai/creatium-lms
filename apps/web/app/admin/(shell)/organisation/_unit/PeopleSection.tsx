@@ -58,6 +58,7 @@ function MemberList(props: MemberListProps): JSX.Element {
             key={member.id}
             person={member}
             linked={linked}
+            learning={member.learning}
             notes={[
               asked.below ? memberPlaces(member, unit, state.units) : null,
               givenBy(

@@ -1,15 +1,21 @@
-import { AUDIT_LIMITS, AuditEventsQuery, laterThan } from '@open-lms/contracts';
+import { AuditEventsQuery, laterThan } from '@open-lms/contracts';
 import { z } from 'zod';
+import {
+  firstPage,
+  numberEntries,
+  readNumbers,
+  USUAL_SIZE,
+  type Numbered,
+} from '../../../../_list/page-numbers';
 import { readParam, type AddressParams } from '../../../../_list/search-state';
 import { ACTION_GROUPS, GROUP_KEYS, type ActionGroup } from '../_copy/actions';
 
 export const AUDIT_PATH = '/admin/settings/audit-log';
-export const PAGE_SIZE = AUDIT_LIMITS.defaultPageSize;
 /** Stands for the directory sync in the "who" filter, which takes a person's id otherwise. */
 export const DIRECTORY = 'directory';
 
 /** What decides which records the log shows. It lives in the address. */
-export interface AuditState {
+export interface AuditState extends Numbered {
   group: ActionGroup | null;
   /** A person's id, or `directory` for every change the directory sync made. */
   who: string | null;
@@ -18,8 +24,6 @@ export interface AuditState {
   /** Inclusive start and exclusive end, with an offset, as the API takes them. */
   from: string | null;
   to: string | null;
-  /** The API's cursor for this page; null on the first page. */
-  after: string | null;
 }
 
 const { shape } = AuditEventsQuery;
@@ -36,12 +40,14 @@ function range(from: string | null, to: string | null): Pick<AuditState, 'from' 
 
 /** A mistyped address still shows the log: anything the API would refuse is dropped. */
 export function parseAuditState(params: AddressParams): AuditState {
+  const after = readParam(shape.cursor.unwrap(), params.after);
   return {
     group: readParam(Group, params.group),
     who: readParam(Who, params.who),
     about: readParam(Id, params.about),
     ...range(readParam(Time, params.from), readParam(Time, params.to)),
-    after: readParam(shape.cursor.unwrap(), params.after),
+    after,
+    ...readNumbers(params, after),
   };
 }
 
@@ -53,7 +59,7 @@ export function auditHref(state: AuditState): string {
     const value = state[key];
     return value === null ? [] : [[key, value] as [string, string]];
   });
-  const query = new URLSearchParams(kept).toString();
+  const query = new URLSearchParams([...kept, ...numberEntries(state)]).toString();
   return query === '' ? AUDIT_PATH : `${AUDIT_PATH}?${query}`;
 }
 
@@ -91,19 +97,19 @@ export function toApiQuery(state: AuditState): string {
   if (state.after !== null) {
     query.set('cursor', state.after);
   }
-  query.set('limit', String(PAGE_SIZE));
+  query.set('limit', String(state.size));
+  query.set('total', 'true');
   return query.toString();
 }
 
 /** Where the page gets the file of what its filters leave. */
 export const exportHref = (state: AuditState): string =>
-  auditHref({ ...state, after: null }).replace(AUDIT_PATH, `${AUDIT_PATH}/export`);
+  auditHref({ ...firstPage(state), size: USUAL_SIZE }).replace(AUDIT_PATH, `${AUDIT_PATH}/export`);
 
 /** A new filter starts again at the first page. */
 export const withFilters = (state: AuditState, change: Partial<AuditState>): AuditState => ({
-  ...state,
+  ...firstPage(state),
   ...change,
-  after: null,
 });
 
 export const NO_FILTERS: AuditState = {
@@ -113,7 +119,12 @@ export const NO_FILTERS: AuditState = {
   from: null,
   to: null,
   after: null,
+  page: null,
+  size: USUAL_SIZE,
 };
 
+/** The log with no filter, with as many records to a page as now. */
+export const clearHref = ({ size }: AuditState): string => auditHref({ ...NO_FILTERS, size });
+
 export const hasFilters = (state: AuditState): boolean =>
-  auditHref({ ...state, after: null }) !== AUDIT_PATH;
+  auditHref(firstPage(state)) !== clearHref(state);

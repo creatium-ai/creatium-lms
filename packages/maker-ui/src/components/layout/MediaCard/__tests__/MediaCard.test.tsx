@@ -49,6 +49,20 @@ describe('MediaCard', () => {
     }
   });
 
+  it('ends a long title after so many lines when asked, with all of it in its tip', () => {
+    renderMaker(<MediaCard {...BASE} titleLines={2} href="/courses/1" />);
+    const name = screen.getByText('Pricing certification');
+    expect(getComputedStyle(name).webkitLineClamp).toBe('2');
+    expect(name).toHaveAttribute('title', 'Pricing certification');
+  });
+
+  it('cuts no title otherwise', () => {
+    renderMaker(<MediaCard {...BASE} href="/courses/1" />);
+    const name = screen.getByText('Pricing certification');
+    expect(getComputedStyle(name).webkitLineClamp).toBe('');
+    expect(name).not.toHaveAttribute('title');
+  });
+
   it('names the link by its type, state and note too', () => {
     renderMaker(
       <MediaCard {...BASE} label="Video" meta="Draft" note="2 learners · 50% done" href="/c/1" />,

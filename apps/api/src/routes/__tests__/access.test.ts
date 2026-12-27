@@ -17,7 +17,10 @@ const OVER_UNITS = overUnits('progress.read');
 const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/sample', 'courses.manage'],
   ['post', '/courses', 'courses.manage'],
+  ['post', '/courses/spreadsheet/check', 'courses.manage'],
+  ['post', '/courses/spreadsheet', 'courses.manage'],
   ['get', '/courses', 'courses.manage'],
+  ['post', '/courses/:courseId/copy', 'courses.manage'],
   ['get', '/courses/:courseId', 'courses.manage'],
   ['patch', '/courses/:courseId', 'courses.manage'],
   ['post', '/courses/:courseId/publish', 'courses.manage'],
@@ -28,14 +31,19 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/me/courses/:courseId/picture', 'signed-in'],
   ['put', '/courses/:courseId/picture', 'courses.manage'],
   ['delete', '/courses/:courseId/picture', 'courses.manage'],
+  ['get', '/courses/:courseId/export', 'courses.manage'],
+  ['post', '/courses/import', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
+  ['get', '/courses/:courseId/content', 'courses.manage'],
   // What is written around a package, and a picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
   ['get', '/me/courses/:courseId/items/:itemId/page', 'signed-in'],
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
+  ['put', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
+  ['delete', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
   ['get', '/packages/status', 'courses.manage'],
   ['put', '/courses/:courseId/scorm-package', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/scorm-package', 'courses.manage'],
@@ -45,13 +53,17 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/courses/:courseId/items/:itemId/cmi5-package', 'courses.manage'],
   ['get', '/me/courses', 'signed-in'],
   ['get', '/me/courses/:courseId', 'signed-in'],
+  ['put', '/me/active-course', 'signed-in'],
   ['get', '/me/courses/:courseId/outline', 'signed-in'],
+  ['get', '/me/lesson-search', 'signed-in'],
   ['post', '/me/courses/:courseId/launch', 'signed-in'],
   ['post', '/me/courses/:courseId/items/:itemId/launch', 'signed-in'],
   ['post', '/me/attempts/:attemptId/progress', 'signed-in'],
   ['post', '/me/attempts/:attemptId/complete', 'signed-in'],
   ['get', '/progress/courses', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/learners/export', OVER_UNITS],
+  ['get', '/progress/learners/export', OVER_UNITS],
   ['get', '/progress/people/:id/courses', OVER_UNITS],
   ['get', '/progress/summary', OVER_UNITS],
   ['get', '/progress/units', OVER_UNITS],
@@ -90,7 +102,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/mail|courses|learning-paths|packages|video-uploads|me\/(courses|learning-paths|attempts)|progress)(\/|$)/;
+  /^\/(admin\/mail|courses|learning-paths|packages|video-uploads|me\/(active-course|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

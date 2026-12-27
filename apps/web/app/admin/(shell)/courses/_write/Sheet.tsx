@@ -5,6 +5,7 @@ import { EditorContent } from '@tiptap/react';
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import type { JSX, KeyboardEvent } from 'react';
 import { AddMenu } from './AddMenu';
+import { StartFrom } from './StartFrom';
 import type { AddMenuState } from './useAddMenu';
 import type { Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
@@ -44,6 +45,7 @@ export function Sheet({ editor, writing, menu }: SheetProps): JSX.Element {
       />
       <Words onKeyDownCapture={menu.onTyping}>
         <EditorContent editor={editor} />
+        {menu.way === null ? <StartFrom editor={editor} /> : null}
         <AddMenu editor={editor} menu={menu} />
       </Words>
     </S.Sheet>

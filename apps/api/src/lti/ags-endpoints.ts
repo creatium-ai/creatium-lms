@@ -11,7 +11,7 @@ import {
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { requestLog } from '../http/request-context.js';
-import { logLearned } from '../learning/log-events.js';
+import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from './context.js';
 import { bearerOf, hashOf, UUID } from './http.js';
 import { logScoreRefused, logScoreResult } from './log-lines.js';
@@ -54,7 +54,7 @@ function lineItemOf(ctx: LtiContext, row: LineItemRow) {
     id: `${ctx.settings.publicUrl}/lti/line-items/${row.id}`,
     label: row.label,
     scoreMaximum: row.scoreMaximum,
-    resourceLinkId: row.courseId,
+    resourceLinkId: row.resourceLinkId,
   };
 }
 
@@ -64,16 +64,16 @@ async function listItems(ctx: LtiContext, req: Request, res: Response): Promise<
     res.status(400).json({ error: 'invalid_request' });
     return;
   }
-  // The container is the context's: the course, which is also the one resource link in it. This
-  // platform keeps one line item per course and tool, and no resource ids or tags on them.
+  // The container is the context's: the course. This platform keeps one line item for each lesson
+  // that opens the tool, or one for a course that is the tool, and no resource ids or tags on them.
   const contextId = req.params.contextId as string;
   const { resource_link_id: resourceLinkId, resource_id: resourceId, tag, limit } = query.data;
-  const none =
-    !UUID.test(contextId) || resourceId || tag || (resourceLinkId ?? contextId) !== contextId;
+  const none = !UUID.test(contextId) || resourceId || tag;
   const rows = none
     ? []
     : await listLtiLineItems(ctx.db(), accessOf(res), {
-        resourceLinkId: contextId,
+        contextId,
+        resourceLinkId,
         limit: limit ?? DEFAULT_LIMIT,
       });
   res.type(lti.MEDIA_TYPES.lineItems).send(JSON.stringify(rows.map((row) => lineItemOf(ctx, row))));
@@ -95,7 +95,9 @@ const SCORE_ANSWER: Record<ScoreRecordResult, [number, string?]> = {
   stale: [204],
   no_line_item: [404, 'There is no such line item'],
   unknown_person: [400, 'userId is not a person this tool was launched for'],
-  not_enrolled: [403, 'The person is no longer enrolled in this course'],
+  // One answer for a person who never opened it, was taken out, or whose access has ended: which of
+  // them it is, is not for the tool.
+  not_enrolled: [403, 'The person has not opened this, or can no longer take it'],
 };
 
 const recordOf = (lineItemId: string, score: lti.Score): ScoreRecord => ({
@@ -132,7 +134,7 @@ async function postScore(ctx: LtiContext, req: Request, res: Response): Promise<
     return;
   }
   const result = await recordLtiScore(ctx.db(), accessOf(res), recordOf(id, score), (events) =>
-    logLearned(requestLog(ctx.log, res), events),
+    afterLearning(requestLog(ctx.log, res), events, giveNextIn(ctx.db())),
   );
   const [status, error] = SCORE_ANSWER[result];
   logScoreResult(ctx, req, res, { result, subject: score.userId });

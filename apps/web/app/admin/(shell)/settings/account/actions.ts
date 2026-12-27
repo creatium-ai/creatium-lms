@@ -1,6 +1,6 @@
 'use server';
 
-import { MyPasswordBody, type MySignIn } from '@open-lms/contracts';
+import { CHANGE_CUT_OFF, MyPasswordBody, type MySignIn } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type { ApiFailure, ApiResult } from '../../../../_api/call';
 import { reasonOf } from '../../../../_api/admin-call';
@@ -29,8 +29,12 @@ const PROBLEM: Readonly<Partial<Record<ApiFailure['code'], ChangeProblem>>> = {
   unauthenticated: 'signed_out',
 };
 
+/** The API got no answer to the change from the sign-in server, or the page none from the API. */
+const noClearAnswer = (failure: ApiFailure, method: string): boolean =>
+  failure.paths?.includes(CHANGE_CUT_OFF) === true || mayBeDone(reasonOf(failure, method));
+
 const problemOf = (failure: ApiFailure, method: string): ChangeProblem =>
-  PROBLEM[failure.code] ?? (mayBeDone(reasonOf(failure, method)) ? 'unreachable' : 'failed');
+  PROBLEM[failure.code] ?? (noClearAnswer(failure, method) ? 'unreachable' : 'failed');
 
 function outcomeOf(answer: ApiResult<MySignIn>, method: 'PUT' | 'DELETE'): ChangeResult {
   if (!answer.ok) {

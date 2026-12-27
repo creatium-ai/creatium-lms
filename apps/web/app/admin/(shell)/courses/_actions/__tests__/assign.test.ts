@@ -112,6 +112,22 @@ describe('assigning a course', () => {
     vi.mocked(dryRunRule).mockResolvedValue({ ok: false, kind: 'forbidden' });
     expect(await countAssignment(COURSE_ID, TARGET)).toEqual({ kind: 'forbidden' });
   });
+
+  it('names the courses of a circle, when counting and when saving', async () => {
+    const after = { kind: 'course', afterCourseId: UNIT_ID };
+    const circle = ['Sales basics', 'Objections', 'Sales basics'];
+    const refused = { ok: false, kind: 'conflict', circle } as const;
+    vi.mocked(dryRunRule).mockResolvedValue(refused);
+    vi.mocked(createRule).mockResolvedValue(refused);
+    expect(await countAssignment(COURSE_ID, after)).toEqual({ kind: 'circle', courses: circle });
+    expect(await assignCourse(COURSE_ID, after)).toEqual({ kind: 'circle', courses: circle });
+  });
+
+  it('still says that it is a circle when the API names no courses', async () => {
+    const after = { kind: 'course', afterCourseId: UNIT_ID };
+    vi.mocked(dryRunRule).mockResolvedValue({ ok: false, kind: 'conflict', circle: [] });
+    expect(await countAssignment(COURSE_ID, after)).toEqual({ kind: 'circle', courses: [] });
+  });
 });
 
 describe('taking a course from a group or team', () => {

@@ -21,7 +21,8 @@ const goldOf = (percent: number, theme: Theme): string =>
 export const note = (theme: Theme): CSSObject => ({
   position: 'relative',
   margin: '0 0 1em',
-  padding: '16px 20px 16px 54px',
+  paddingBlock: 16,
+  paddingInline: '54px 20px',
   border: `1px solid ${goldOf(60, theme)}`,
   borderRadius: CORNER,
   background: goldOf(12, theme),
@@ -41,14 +42,37 @@ export const note = (theme: Theme): CSSObject => ({
 
 const line = (theme: Theme): string => `1px solid var(--line, ${theme.maker.border.default})`;
 
+// Keep both fades outside a table that fits. Only a scrollable table has an active timeline.
+const phoneEdges: CSSObject = {
+  '@supports (animation-timeline: scroll(self inline))': {
+    '@keyframes lesson-table-edges': {
+      from: { maskSize: 'calc(100% + 20px) 100%', maskPosition: 'right' },
+      '8%, 92%': { maskSize: '100% 100%', maskPosition: 'center' },
+      to: { maskSize: 'calc(100% + 20px) 100%', maskPosition: 'left' },
+    },
+    maskImage:
+      'linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent)',
+    maskSize: 'calc(100% + 40px) 100%',
+    maskPosition: 'center',
+    maskRepeat: 'no-repeat',
+    animation: 'lesson-table-edges linear both',
+    animationTimeline: 'scroll(self inline)',
+    '&:dir(rtl)': { animationDirection: 'reverse' },
+    '&:focus-visible': { maskImage: 'none' },
+  },
+};
+
 /** On a phone a wide table moves in itself, and the page stays where it is. */
 export const table = (theme: Theme): CSSObject => ({
   margin: '0 0 1em',
   overflowX: 'auto',
+  [theme.breakpoints.down('sm')]: phoneEdges,
   border: line(theme),
   borderRadius: CORNER,
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
   '& table': { width: '100%', borderCollapse: 'collapse', fontSize: 16, lineHeight: 1.45 },
+  // A column with a width keeps it, whatever is in it.
+  '& table:has(col[style^="width"])': { tableLayout: 'fixed' },
   '& :is(td, th)': {
     boxSizing: 'border-box',
     minWidth: 96,
@@ -64,8 +88,9 @@ export const table = (theme: Theme): CSSObject => ({
   '& th': {
     fontWeight: 600,
     color: lead(theme),
-    background: `color-mix(in srgb, ${lead(theme)} 8%, transparent)`,
   },
+  // A color of its own comes before the color of a heading.
+  '& th:not([data-cell])': { background: `color-mix(in srgb, ${lead(theme)} 8%, transparent)` },
   '& p': { margin: '0 0 0.4em' },
   '& p:last-child': { marginBottom: 0 },
 });

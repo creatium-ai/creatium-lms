@@ -5,6 +5,7 @@ import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX } from 'react';
 import * as C from '../_copy/import';
+import { hereTitle, INVITE_NEW, savedTitle, wordsFor } from '../_copy/import-change';
 import { PEOPLE_PATH } from '../_list/list-state';
 import { AboutMarks, GetLeftOut, PeopleLimit } from './Checked';
 import { CodeSteps } from './CodeSteps';
@@ -20,24 +21,29 @@ export interface DoneProps {
 
 const differs = ({ counts, overLimit }: ImportCheckResponse, result: ImportResponse): boolean =>
   counts.new !== result.added ||
+  counts.changed !== result.changed ||
   counts.refused !== result.skipped ||
   overLimit !== result.overLimit;
+
+const InviteNext = ({ added, changed }: ImportResponse): JSX.Element | null =>
+  added > 0 ? <Notice tone="info">{changed > 0 ? INVITE_NEW : C.INVITE_NEXT}</Notice> : null;
 
 /** What the import did, as the server counted it. */
 export function Done({ check, result, found, onAnother }: DoneProps): JSX.Element {
   const router = useRouter();
+  const words = wordsFor(check);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     title.current?.focus();
-    // The lists kept for Back were made before these people were added.
+    // The lists kept for Back were made before these people were added or changed.
     router.refresh();
   }, [router]);
-  const rest = C.restCopy(result);
+  const rest = C.restCopy(result, words.known);
   return (
     <S.Panel>
       <S.Heading>
         <S.Title ref={title} tabIndex={-1}>
-          {found ? C.hereTitle(result.added) : C.addedTitle(result.added)}
+          {found ? hereTitle(result) : savedTitle(result, words.nobody)}
         </S.Title>
         {found ? <S.Soft>{C.HERE_ABOUT}</S.Soft> : null}
         {rest ? <S.Soft>{rest}</S.Soft> : null}
@@ -47,7 +53,7 @@ export function Done({ check, result, found, onAnother }: DoneProps): JSX.Elemen
       {result.added > 0 ? (
         <CodeSteps check={check} found={found} signInCode={result.signInCode} />
       ) : null}
-      {result.added > 0 ? <Notice tone="info">{C.INVITE_NEXT}</Notice> : null}
+      <InviteNext {...result} />
       {check.overLimit === result.overLimit ? <AboutMarks check={check} /> : null}
       <S.Buttons>
         <Button onClick={() => router.push(PEOPLE_PATH)}>{C.SEE_PEOPLE}</Button>

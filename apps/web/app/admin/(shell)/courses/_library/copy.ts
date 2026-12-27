@@ -3,9 +3,9 @@ import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import { LINK_COPY } from '../_form/link-shown';
 import type { ShownLibraryKind } from './load';
 
-/** What is added by its address. A page is written instead. */
-export type LinkedKind = Exclude<LibraryKind, 'page'>;
-export type LinkedContent = Exclude<LibraryContent, { kind: 'page' }>;
+/** What is added by its address. A page is written instead, and an outside tool comes over the API. */
+export type LinkedKind = Exclude<LibraryKind, 'page' | 'lti'>;
+export type LinkedContent = Extract<LibraryContent, { kind: LinkedKind }>;
 
 const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
   video: 'Video',
@@ -13,7 +13,11 @@ const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
   coach: 'Coach',
   roleplay: 'Roleplay',
 };
-const KIND_LABEL: Readonly<Record<LibraryKind, string>> = { page: 'Page', ...LINKED_LABEL };
+const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
+  page: 'Page',
+  lti: 'Outside tool',
+  ...LINKED_LABEL,
+};
 
 /** A type newer than this page is only told apart from the ones it knows. */
 const libraryKindLabel = (kind: ShownLibraryKind): string =>
@@ -56,12 +60,11 @@ export const kindAndUse = (item: Labelled, courses: number): string => {
 
 export const LIBRARY_COPY = {
   title: 'Library',
-  intro:
-    'Pages, links and videos by link can go in any course. Uploaded videos, and coaches and roleplays added with an ID, cannot yet.',
+  intro: 'Videos, pages, coaches and roleplays for your courses.',
   add: 'Add to library',
   /** Under an uploaded video, which is a course by itself. */
   uploaded: 'Uploaded video',
-  own: 'Assigned on their own',
+  own: 'On their own',
   search: 'Search the library',
   type: 'Type',
   anyType: 'All',
@@ -78,6 +81,7 @@ export const LIBRARY_COPY = {
   noneArchivedTitle: 'Nothing is archived',
   noneArchivedBody: 'What you archive is kept here, and you can restore it.',
   back: 'Back to the library',
+  toLibrary: 'Go to the library',
   seeArchived: 'Show archived items',
   pastEndTitle: 'No more items',
   pastEndBody: 'This page is past the end of the library.',

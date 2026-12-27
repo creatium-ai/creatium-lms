@@ -26,6 +26,7 @@ const phoneRows = () => within(screen.getByRole('list', HIDDEN)).getAllByRole('b
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -47,6 +48,14 @@ describe('the list of learners', () => {
     expect(screen.getByRole('cell', { name: '12 Jan 2027' })).toBeTruthy();
   });
 
+  it('leaves the year out of the dates of this year', () => {
+    const year = new Date().getUTCFullYear();
+    const at = `${year}-06-12T12:00:00.000Z`;
+    show(aLearner({ dueAt: at, attempt: null, completedAt: at }));
+    expect(screen.getAllByRole('cell', { name: '12 Jun' })).toHaveLength(2);
+    expect(screen.queryByText(/12 Jun \d{4}/)).toBeNull();
+  });
+
   it('opens a person from their name in the table and from their row on a phone', () => {
     const onOpen = show(aLearner());
     fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Grace Mbeki' }));
@@ -57,6 +66,7 @@ describe('the list of learners', () => {
 
   it('shows the reader’s date after hydrating the UTC page', () => {
     vi.stubEnv('TZ', 'Asia/Kolkata');
+    vi.useFakeTimers({ now: new Date('2027-02-01T12:00:00.000Z'), toFake: ['Date'] });
     const rows = [toRow(aLearner({ attempt: null, completedAt: '2026-12-24T20:00:00.000Z' }))];
     const page = (
       <MakerProvider>

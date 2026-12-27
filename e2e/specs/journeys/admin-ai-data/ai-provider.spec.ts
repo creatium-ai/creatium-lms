@@ -2,6 +2,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { controlAiProviders } from '../../../helpers/ai-provider-api';
 import { atEverySize } from '../../../helpers/every-size';
+import { loseAnswers } from '../../../helpers/lose-answers';
+import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 
 const AI_PATH = '/admin/settings/ai';
@@ -109,4 +111,32 @@ test('an IT admin adds AI provider keys and chooses one', async ({
     ).toBeVisible();
     await expect(main(page).getByRole('radio')).toHaveCount(0);
   });
+});
+
+test('a key whose removal got no answer is said to be removed on a second try', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('it-admin');
+  await open(page);
+  await keyField(page).fill(KEY);
+  await button(page, 'Save').click();
+  await expect(main(page).getByText(SAVED, { exact: true })).toBeVisible();
+  const remove = async () => {
+    await button(page, 'Remove key').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove key' }).click();
+  };
+
+  const answerAgain = await loseAnswers(page, AI_PATH);
+  await remove();
+  await expect(main(page).getByRole('alert')).toBeVisible();
+  await expect(main(page).getByText(SAVED, { exact: true })).toBeVisible();
+
+  await answerAgain();
+  await remove();
+  await expect(main(page).getByText('Removed.', { exact: true })).toBeVisible();
+  await expect(main(page).getByRole('alert')).toHaveCount(0);
+  await expect(keyField(page)).toBeVisible();
+  await expect(button(page, 'Remove key')).toHaveCount(0);
+  await expectSound(page);
 });

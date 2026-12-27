@@ -17,6 +17,15 @@ export function searchable(view: PageLoad<SearchState, unknown>): boolean {
 
 export type AddressParams = Readonly<Record<string, string | string[] | undefined>>;
 
+/** The query of a request as a page is given it, so that a file reads an address as its page does. */
+export const paramsOf = (query: URLSearchParams): AddressParams =>
+  Object.fromEntries(
+    [...new Set(query.keys())].map((name) => {
+      const all = query.getAll(name);
+      return [name, all.length === 1 ? all[0] : all];
+    }),
+  );
+
 export interface Shape<T> {
   safeParse: (value: unknown) => { success: true; data: T | undefined } | { success: false };
 }

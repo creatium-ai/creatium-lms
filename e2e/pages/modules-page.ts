@@ -59,7 +59,7 @@ export class ModulesPage {
   }
 
   addItemTo(module: string): Locator {
-    return this.courses.button(`Add lesson to ${module}`);
+    return this.courses.addItemTo(module);
   }
 
   /** Opens the dialog where a package for a module is chosen. */

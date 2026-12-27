@@ -29,6 +29,7 @@ const ICONS: readonly (readonly [start: string, icon: AdminIconName])[] = [
   ['library_item.', 'books'],
   ['learning_path.', 'books'],
   ['video_upload.', 'play'],
+  ['video_captions.', 'play'],
   ['brand.', 'palette'],
 ];
 const OTHER: AdminIconName = 'cog';

@@ -6,7 +6,6 @@ import { resetRequest } from '../../../../../test/next-headers';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import { loadMe, type MeResult } from '../../../../_api/me';
-import { mayOpenEmail } from '../../../_guard/mail';
 import { shellData } from '../../../_guard/shell-data';
 import { ADMIN_TITLE } from '../../../_ui/brand';
 import { ShellMenuProvider } from '../../../_ui/shell-menu';
@@ -19,7 +18,6 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../../test/next-headers')).headersMock);
 vi.mock('../../../../_api/me', () => ({ loadMe: vi.fn() }));
-vi.mock('../../../_guard/mail', () => ({ mayOpenEmail: vi.fn() }));
 vi.mock('../_rows/states', () => ({ rowStatesOf: vi.fn(() => ({})) }));
 
 const answer = (result: MeResult) => vi.mocked(loadMe).mockResolvedValue(result);
@@ -27,14 +25,12 @@ const visit = (query: Record<string, string> = {}) =>
   SettingsPage({ searchParams: Promise.resolve(query) });
 const headings = () => screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent);
 
-async function openAs(role: Role, query?: Record<string, string>, mailAvailable = false) {
+async function openAs(role: Role, query?: Record<string, string>) {
   answer(signedInAs(role));
-  vi.mocked(mayOpenEmail).mockResolvedValue(mailAvailable);
   const page = await visit(query);
   const { groups } = shellData(personWith(role), {
     initialLayout: 'rail',
     signOutPath: null,
-    mailAvailable,
   });
   await act(async () => {
     renderInTheme(<ShellMenuProvider groups={groups}>{page}</ShellMenuProvider>);
@@ -56,6 +52,7 @@ describe('the Settings address', () => {
       'company',
       [
         ['Name', '/admin/settings/general'],
+        ['Email', '/admin/settings/email'],
         ['Audit log', '/admin/settings/audit-log'],
       ],
     ],
@@ -70,7 +67,7 @@ describe('the Settings address', () => {
       'connections',
       [
         ['Connectors', '/admin/settings/connectors'],
-        ['MCP', '/admin/settings/mcp'],
+        ['Claude and ChatGPT', '/admin/settings/mcp'],
         ['Outside tools', '/admin/settings/outside-tools'],
       ],
     ],
@@ -80,12 +77,6 @@ describe('the Settings address', () => {
     expect(links()).toEqual(rows);
     const keys = vi.mocked(rowStatesOf).mock.lastCall?.[0];
     expect(keys).toHaveLength(rows.length);
-  });
-
-  it('lists Email under Company, and reads it, where this install allows it', async () => {
-    await openAs('admin', {}, true);
-    expect(links()).toContainEqual(['Email', '/admin/settings/email']);
-    expect(rowStatesOf).toHaveBeenLastCalledWith(['general', 'email', 'audit']);
   });
 
   it.each([{}, { tab: 'no-such-tab' }])('opens on Company for %j', async (query) => {

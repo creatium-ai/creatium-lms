@@ -1,3 +1,4 @@
+import { type Readable } from 'node:stream';
 import { ApiError } from '../../errors.js';
 import { type ObjectStore } from '../../storage/object-store.js';
 import { DEFAULT_LIMITS, type PackageLimits } from './limits.js';
@@ -65,9 +66,15 @@ export function packagePrefix(
   return `${kind}/${organisationId}/${courseId}/${packageId}/`.toLowerCase();
 }
 
-async function readManifest<L extends Launchable>(
+/** The files of a package by name: in its zip, or in storage. */
+interface NamedFiles<F extends { name: string; size: number }> {
+  files: readonly F[];
+  open(file: F): Readable;
+}
+
+export async function readManifest<L extends Launchable, F extends { name: string; size: number }>(
   { name, read }: PackageManifest<L>,
-  listing: ZipListing,
+  listing: NamedFiles<F>,
   limits: PackageLimits,
 ): Promise<L> {
   const file = listing.files.find((candidate) => candidate.name === name);
@@ -99,6 +106,22 @@ async function storeOrRemove(
   }
 }
 
+/** Checks what a listed package starts from. Nothing of it but the manifest is read. */
+export async function checkPackage<L extends Launchable>(
+  manifest: PackageManifest<L>,
+  listing: ZipListing,
+  limits: PackageLimits,
+): Promise<FoundPackage<L>> {
+  const launch = await readManifest(manifest, listing, limits);
+  const names = new Set(listing.files.map(({ name }) => name));
+  const starts = [launch.launchFile, ...(launch.otherLaunchFiles ?? [])];
+  if (starts.some((file) => file !== null && !names.has(file))) {
+    refuse('launch_file_missing', 'The file the content starts from is not in the package');
+  }
+  const totalBytes = listing.files.reduce((total, file) => total + file.size, 0);
+  return { launch, fileCount: listing.files.length, totalBytes };
+}
+
 /**
  * Checks an uploaded package and unpacks it into storage. Nothing is stored unless every
  * check on the archive and its manifest passes; if a file turns out damaged or storing fails
@@ -109,14 +132,8 @@ export async function importPackage<L extends Launchable>(
 ): Promise<ImportedPackage<L>> {
   const limits = request.limits ?? DEFAULT_LIMITS;
   const listing = await listZip(request.zipPath, limits);
-  const launch = await readManifest(request.manifest, listing, limits);
-  const names = new Set(listing.files.map(({ name }) => name));
-  const starts = [launch.launchFile, ...(launch.otherLaunchFiles ?? [])];
-  if (starts.some((file) => file !== null && !names.has(file))) {
-    refuse('launch_file_missing', 'The file the content starts from is not in the package');
-  }
-  const totalBytes = listing.files.reduce((total, file) => total + file.size, 0);
-  await request.beforeStore?.({ launch, fileCount: listing.files.length, totalBytes });
+  const found = await checkPackage(request.manifest, listing, limits);
+  await request.beforeStore?.(found);
   const files = await storeOrRemove(request, listing);
-  return { launch, files, totalBytes };
+  return { launch: found.launch, files, totalBytes: found.totalBytes };
 }

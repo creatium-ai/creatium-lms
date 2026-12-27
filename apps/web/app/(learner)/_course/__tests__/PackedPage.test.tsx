@@ -18,7 +18,7 @@ vi.mock('../../_client/learner-api', async () => ({
 }));
 
 const says = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] }) as const;
-const START = 'Start the item';
+const START = 'Start the lesson';
 const answers = (...content: unknown[]) =>
   vi.mocked(readItemPage).mockResolvedValue({
     ok: true,

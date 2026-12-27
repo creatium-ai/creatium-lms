@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { personWith } from '../../../../../../test/me';
 import { aChild, aHolder, aMember, aUnit } from '../../../../../../test/org-units';
 import { fetchManagers, fetchMembers, fetchUnit, fetchUnits } from '../../../../../_api/org-units';
 import { loadTop, loadUnitView } from '../load';
@@ -69,6 +70,6 @@ describe('loading the unit an address names', () => {
 
 it('loads the top of the tree', async () => {
   vi.mocked(fetchUnits).mockResolvedValue(page([UNIT]));
-  expect(await loadTop()).toEqual(page([UNIT]));
+  expect(await loadTop(personWith())).toEqual(page([UNIT]));
   expect(fetchUnits).toHaveBeenCalledWith({});
 });
