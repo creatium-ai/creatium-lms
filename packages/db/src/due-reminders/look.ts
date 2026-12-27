@@ -7,6 +7,8 @@ import { dayOf, keyOf, RECENT_REMINDERS, remindedToday } from './days.js';
 import { COURSE_DUE } from './settings.js';
 
 const LOOK_EVERY_MINUTES = 60;
+// So no statement takes longer in a larger company. Adding a reminder costs more than finding it.
+const PEOPLE_PER_INSERT = 1000;
 
 const isTime = (minutes: number): SQL => sql`s.enabled
   and s.looked_at <= now() - make_interval(mins => ${minutes})
@@ -22,10 +24,20 @@ export async function companiesToRemind(db: Database): Promise<string[]> {
   return rows.map(({ id }) => id);
 }
 
-/** Their courses that are not completed and have a due date. Each due date is worked out once. */
-const dueCourses = (organisationId: string): SQL => sql`due as materialized (
-    select * from ${soonestDuesOf(organisationId)} dues
-  )`;
+/**
+ * Whom a reminder may go to now. Somebody who got an email today gets the next one tomorrow: the
+ * first look of a day still sees the day before.
+ */
+async function peopleToRemind(tx: Transaction, organisationId: string): Promise<string[]> {
+  const rows = await rowsOf<{ id: string }>(
+    tx,
+    sql`select u.id::text as "id" from users u
+      where u.organisation_id = ${organisationId} and u.status <> 'deactivated'
+        and not ${remindedToday(sql`u.id`, COURSE_DUE)}
+      order by u.id`,
+  );
+  return rows.map(({ id }) => id);
+}
 
 /**
  * A reminder is for one day. This gives those of the days since the last look, that day included,
@@ -37,25 +49,34 @@ const NEWEST = sql`(
     order by days desc limit 1)`;
 
 /**
- * The key says what was sent, so each is added once, however often this runs. Somebody who got an
- * email today gets the next one tomorrow: the first look of a day still sees the day before.
- * Sort before inserting so an empty queue is not scanned again as it fills.
+ * The key says what was sent, so each is added once, however often this runs. Sort before inserting
+ * so an empty queue is not scanned again as it fills.
  */
-const addReminders = (tx: Transaction, organisationId: string) =>
+const addReminders = (tx: Transaction, organisationId: string, userIds: readonly string[]) =>
   rowsOf<{ count: number }>(
     tx,
-    sql`with ${dueCourses(organisationId)}, added as (insert into mail_queue (organisation_id, user_id, kind, course_id, key)
+    sql`with due as materialized (select * from ${soonestDuesOf(organisationId, userIds)} dues),
+    added as (insert into mail_queue (organisation_id, user_id, kind, course_id, key)
     select s.organisation_id, due.user_id, ${COURSE_DUE}, due.course_id, ${keyOf(sql`due.id`)}
     from due_reminder_settings s
     cross join due
     cross join lateral ${NEWEST} reminder
     where s.organisation_id = ${organisationId}
-      and (select u.status <> 'deactivated' from users u where u.id = due.user_id)
-      and not ${remindedToday(sql`due.user_id`, COURSE_DUE)}
     order by due.user_id
     on conflict (organisation_id, key) do nothing returning 1)
     select count(*)::int as "count" from added`,
   );
+
+async function remindAll(tx: Transaction, organisationId: string): Promise<number> {
+  const userIds = await peopleToRemind(tx, organisationId);
+  let count = 0;
+  for (let at = 0; at < userIds.length; at += PEOPLE_PER_INSERT) {
+    const some = userIds.slice(at, at + PEOPLE_PER_INSERT);
+    const [added] = await addReminders(tx, organisationId, some);
+    count += added.count;
+  }
+  return count;
+}
 
 /**
  * Adds the reminders of one company to the mail queue. Gives how many. Of several servers one does
@@ -75,7 +96,7 @@ export function queueReminders(
     if (mine.length === 0) {
       return 0;
     }
-    const [{ count }] = await addReminders(tx, organisationId);
+    const count = await remindAll(tx, organisationId);
     await tx.execute(sql`update due_reminder_settings set looked_at = now()
       where organisation_id = ${organisationId}`);
     return count;

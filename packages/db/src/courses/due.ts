@@ -12,20 +12,24 @@ export interface CourseDue {
 /** As the database answers it. Null without a due date. */
 export type DueJson = { at: string; overdue: boolean } | null;
 
+/** Each rule that gives somebody a course now. */
+const RULES = sql`enrolment_rule_coverage c
+  join enrolment_rules r on r.id = c.rule_id and c.ended_at is null`;
+
 // A rule's fixed date that had passed when the rule began to cover the person is no due date.
-const BY_RULES = sql`(select min(case when r.due_at >= c.since then r.due_at
-    else c.since + r.due_days * interval '24 hours' end)
-  from enrolment_rule_coverage c
-  join enrolment_rules r on r.id = c.rule_id
-  where c.user_id = ${enrolments.userId} and c.ended_at is null
-    and r.course_id = ${enrolments.courseId})`;
+const DAY_BY_RULE = sql`case when r.due_at >= c.since then r.due_at
+  else c.since + r.due_days * interval '24 hours' end`;
+
+const BY_RULES = sql`(select min(${DAY_BY_RULE}) from ${RULES}
+  where c.user_id = ${enrolments.userId} and r.course_id = ${enrolments.courseId})`;
+
+const BY_HAND = sql`case when ${enrolments.byHand} then ${enrolments.dueAt} end`;
 
 /**
  * The earliest due date of what gives the person the course: by hand and each rule. For a read of
  * `enrolments` that stand: for a removed one it still says a day.
  */
-export const dueAtOfEnrolment = sql`least(
-  case when ${enrolments.byHand} then ${enrolments.dueAt} end, ${BY_RULES})`;
+export const dueAtOfEnrolment = sql`least(${BY_HAND}, ${BY_RULES})`;
 
 /**
  * That due date, and whether it has passed. Late only by
@@ -72,28 +76,35 @@ const soonest = (own: SQL, byPaths: SQL): SQL =>
 export const soonestDueOfEnrolment = sql`(select ${soonest(sql`own.at`, BY_PATHS)}
   from (select ${dueAtOfEnrolment} as at offset 0) own)`;
 
+const isOneOf = (organisationId: string, userIds: readonly string[], row: SQL): SQL =>
+  sql`${row}.organisation_id = ${organisationId}
+    and ${row}.user_id = any (${sql.param([...userIds])}::uuid[])`;
+
 /**
- * That day of every enrolment of a company that somebody can still work on: it stands, is open and
- * not completed, and its course is published.
- * The learning paths are read once for all: asking for each enrolment takes minutes in a large
- * company while Postgres has no statistics of a new path.
+ * That day of every enrolment some people of a company can still work on: it stands, is open and
+ * not completed, and its course is published. All days are put in one list and grouped, never
+ * joined or asked for each enrolment: right after many people got a rule or a path, Postgres has no
+ * statistics of it yet, and can plan a join that compares all with all.
  */
-export const soonestDuesOf = (organisationId: string): SQL => sql`(
-  select own.id, own.user_id, own.course_id, ${soonest(sql`own.at`, sql`by_paths.at`)} as at
+export const soonestDuesOf = (organisationId: string, userIds: readonly string[]): SQL => sql`(
+  select (array_agg(day.id) filter (where day.id is not null))[1] as id, day.user_id, day.course_id,
+    ${soonest(sql`min(day.own)`, sql`min(day.by_path)`)} as at
   from (
-    select enrolments.id, enrolments.user_id, enrolments.course_id, ${dueAtOfEnrolment} as at
+    select enrolments.id, enrolments.user_id, enrolments.course_id,
+      ${BY_HAND} as own, null::timestamptz as by_path
     from enrolments
-    where enrolments.organisation_id = ${organisationId}
+    where ${isOneOf(organisationId, userIds, sql`enrolments`)}
       and enrolments.removed_at is null and enrolments.completed_at is null
       and ${stillOpen(sql`enrolments`)}
-      and enrolments.course_id in
-        (select c.id from courses c where c.organisation_id = ${organisationId} and c.published)
-    offset 0) own
-  left join (
-    select l.user_id, pc.course_id, min(l.due_at) as at from ${PATH_DAYS}
-    where l.organisation_id = ${organisationId} and l.due_at is not null
-    group by l.user_id, pc.course_id) by_paths
-  on by_paths.user_id = own.user_id and by_paths.course_id = own.course_id)`;
+      and (select c.published from courses c where c.id = enrolments.course_id)
+    union all
+    select null, c.user_id, r.course_id, ${DAY_BY_RULE}, null
+    from ${RULES} where ${isOneOf(organisationId, userIds, sql`c`)}
+    union all
+    select null, l.user_id, pc.course_id, null, l.due_at
+    from ${PATH_DAYS} where ${isOneOf(organisationId, userIds, sql`l`)}) day
+  group by day.user_id, day.course_id
+  having count(day.id) > 0)`;
 
 export const toDue = (due: DueJson): CourseDue =>
   due === null
