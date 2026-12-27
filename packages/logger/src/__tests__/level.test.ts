@@ -13,6 +13,19 @@ describe('resolveLevel', () => {
   ])('reads %o as %s', (env, level) => {
     expect(resolveLevel(env)).toBe(level);
   });
+
+  it('takes a level in capitals', () => {
+    expect(resolveLevel({ LOG_LEVEL: 'INFO' })).toBe('info');
+  });
+
+  it.each(['verbose', '30', ' info', 'constructor'])(
+    'names the setting and the levels for %j, not the value',
+    (given) => {
+      expect(() => resolveLevel({ LOG_LEVEL: given })).toThrow(
+        /^LOG_LEVEL must be one of trace, debug, info, warn, error, fatal, silent$/,
+      );
+    },
+  );
 });
 
 describe('createLogger level', () => {
