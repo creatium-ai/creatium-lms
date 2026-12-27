@@ -16,6 +16,14 @@ vi.mock('../send', () => ({ sendCourseFile: vi.fn() }));
 
 const COURSE = aCourse({ content: null, moduleCounts: { modules: 2, items: 3 } });
 const FILE = zipFile(['course.json']);
+// Files can be read this way in every browser, and not in jsdom.
+Blob.prototype.arrayBuffer ??= function (this: Blob) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.readAsArrayBuffer(this);
+  });
+};
 
 /** Sending that waits for the test. */
 function sending() {
@@ -132,6 +140,7 @@ describe('making a course from a file', () => {
     await choose(container);
     const { name, lastModified } = FILE;
     await choose(container, new File([FILE], name, { lastModified }));
+    await vi.waitFor(() => expect(sendCourseFile).toHaveBeenCalledTimes(2));
     const keys = () => vi.mocked(sendCourseFile).mock.calls.map(([{ key }]) => key);
     expect(keys()[0]).toMatch(/^[\da-f-]{36}$/);
     expect(keys()[1]).toBe(keys()[0]);
@@ -143,6 +152,22 @@ describe('making a course from a file', () => {
     vi.mocked(sendCourseFile).mockResolvedValue(answers[0] as FileEnd);
     await choose(second.container, zipFile(['course.json', 'pages/1.json']));
     expect(new Set(keys()).size).toBe(4);
+  });
+
+  it('takes another file for another try, also when its name, size and time are the same', async () => {
+    const unreachable = { ok: false, code: 'unreachable', problems: [] } as const;
+    vi.mocked(sendCourseFile).mockResolvedValue({ ...unreachable, problems: [] });
+    const { container } = renderInTheme(<CourseFileScreen />);
+    const from = (page: string) =>
+      new File([zipFile(['course.json', page])], 'course.zip', { lastModified: 1 });
+    const [one, two] = [from('pages/1.json'), from('pages/2.json')];
+    expect(one.size).toBe(two.size);
+    await choose(container, one);
+    await vi.waitFor(() => expect(sendCourseFile).toHaveBeenCalledTimes(1));
+    await choose(container, two);
+    await vi.waitFor(() => expect(sendCourseFile).toHaveBeenCalledTimes(2));
+    const [first, second] = vi.mocked(sendCourseFile).mock.calls.map(([{ key }]) => key);
+    expect(second).not.toBe(first);
   });
 
   it('sends over plain http, where the browser has no randomUUID', async () => {
