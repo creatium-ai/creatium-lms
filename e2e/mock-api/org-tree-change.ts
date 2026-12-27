@@ -1,6 +1,11 @@
 // The rules a change to the tree must pass, in the order the real API checks them
 // (packages/db/src/org-units-change.ts and org-units-delete.ts).
-import type { CreateOrgUnitBody, OrgUnit, UpdateOrgUnitBody } from '@open-lms/contracts';
+import {
+  oneSpelling,
+  type CreateOrgUnitBody,
+  type OrgUnit,
+  type UpdateOrgUnitBody,
+} from '@open-lms/contracts';
 import { BY_HAND, type StoredUnit, type Tree } from './org-tree-data.ts';
 import { answerUnit, childrenOf, lineOf, membersOf } from './org-tree-read.ts';
 
@@ -50,9 +55,11 @@ function parentRefusal(tree: Tree, unit: Placement): UnitRefusal | undefined {
   return unit.kind === 'division' && parent.kind === 'team' ? 'division_under_team' : undefined;
 }
 
+const seen = (name: string): string => oneSpelling(name).toLowerCase();
+
 const nameRefusal = (tree: Tree, unit: Placement): UnitRefusal | undefined =>
   childrenOf(tree, unit.parentId).some(
-    (other) => other.id !== unit.id && other.name.toLowerCase() === unit.name.toLowerCase(),
+    (other) => other.id !== unit.id && seen(other.name) === seen(unit.name),
   )
     ? 'name_taken'
     : undefined;
@@ -71,7 +78,7 @@ function shapeRefusal(tree: Tree, unit: Placement): UnitRefusal | undefined {
 }
 
 export function createUnit(tree: Tree, body: CreateOrgUnitBody, now: string): Outcome<OrgUnit> {
-  const unit = { name: body.name.trim(), kind: body.kind, parentId: body.parentId ?? null };
+  const unit = { name: oneSpelling(body.name), kind: body.kind, parentId: body.parentId ?? null };
   const refusal = parentRefusal(tree, unit) ?? nameRefusal(tree, unit) ?? shapeRefusal(tree, unit);
   if (refusal) {
     return refused(refusal);
@@ -120,7 +127,7 @@ export function updateUnit(
   }
   const target = {
     id,
-    name: patch.name?.trim() ?? current.name,
+    name: patch.name === undefined ? current.name : oneSpelling(patch.name),
     kind: patch.kind ?? current.kind,
     parentId: patch.parentId === undefined ? current.parentId : patch.parentId,
   };

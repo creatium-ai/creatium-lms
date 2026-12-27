@@ -46,6 +46,14 @@ test('an admin adds a team, renames it past a taken name, then deletes it', asyn
     await expect(org.card('Legal and risk')).toBeVisible();
   });
 
+  await test.step('another one that would look the same is refused', async () => {
+    await org.button('Add team').click();
+    await org.nameField.fill('Legal  and risk');
+    await org.dialogButton('Add').click();
+    await expect(org.dialog().getByRole('alert')).toContainText('already has this name');
+    await org.dialogButton('Cancel').click();
+  });
+
   await test.step('delete: asked first, and Cancel keeps it', async () => {
     await org.choose('Delete');
     await expectNoA11yViolations(page);
