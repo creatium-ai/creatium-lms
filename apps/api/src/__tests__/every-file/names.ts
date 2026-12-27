@@ -35,6 +35,6 @@ export const NAMES = Object.entries(TYPED) as [NameKind, string][];
 
 /** As the LMS keeps a name: without the spaces at its ends. */
 export const kept = (typed: string): string => typed.trim();
-/** A group is told apart by eye, so its letters are also kept in one form. */
-export const keptOfGroup = (typed: string): string =>
+/** A group, a team and a category are told apart by eye, so their letters are also kept in one form. */
+export const keptInOneForm = (typed: string): string =>
   typed.normalize('NFC').replace(/\s+/gu, ' ').trim();
