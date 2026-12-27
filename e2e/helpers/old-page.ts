@@ -1,8 +1,21 @@
 import type { Page } from '@playwright/test';
+import { SIZES } from './sizes';
+
+const WIDTHS: readonly number[] = [390, 844, 768, 1440];
+/** A phone, the same one on its side, a tablet and a desktop. */
+export const SHOWN_AT = SIZES.filter(({ width }) => WIDTHS.includes(width));
 
 const ACTION = 'next-action';
 /** Formed like the id of an action, and of none that any build has. */
 const UNKNOWN = `40${'0'.repeat(40)}`;
+/** The page asks for something that the server does not know, whatever is open on it. */
+export const askInVain = (page: Page): Promise<number> =>
+  page.evaluate(
+    async ([name, id]) =>
+      (await fetch(window.location.href, { method: 'POST', headers: { [name]: id } })).status,
+    [ACTION, UNKNOWN] as const,
+  );
+
 const GONE = '/_next/static/chunks/of-the-build-before.js';
 const SCRIPTS = '**/_next/static/chunks/*.js*';
 

@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 const C = {
   title: 'The LMS was updated',
@@ -29,5 +29,20 @@ export class UpdateNotice {
 
   async close(): Promise<void> {
     await this.question.getByRole('button', { name: 'Close' }).last().click();
+  }
+  /** The room between the bar and what stands under it. */
+  private async roomTo(other: Locator): Promise<number> {
+    const [bar, below] = await Promise.all([this.bar.boundingBox(), other.boundingBox()]);
+    return below!.y - bar!.y - bar!.height;
+  }
+
+  async expectAbove(other: Locator): Promise<void> {
+    await expect.poll(() => this.roomTo(other)).toBeGreaterThanOrEqual(-0.5);
+  }
+
+  /** No further away than without the bar: what moved down twice is too low. */
+  async expectJustAbove(other: Locator): Promise<void> {
+    await this.expectAbove(other);
+    expect(await this.roomTo(other)).toBeLessThanOrEqual(24);
   }
 }
