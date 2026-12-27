@@ -1,0 +1,59 @@
+import { certificateDetails, Title, type CertificateRecord } from '@open-lms/contracts';
+import PDFDocument from 'pdfkit';
+import { drawCertificate, type PrintBrand } from './document.js';
+import { localFonts } from './face.js';
+
+function printable(label: string): boolean {
+  return Title.safeParse(label).success && !label.normalize('NFKC').includes('@');
+}
+
+function eligible(record: CertificateRecord, now: Date): boolean {
+  return (
+    record.withdrawn === false &&
+    Date.parse(record.award.completedAt) <= now.getTime() &&
+    printable(record.company) &&
+    printable(record.course)
+  );
+}
+
+/** Renders entirely in Node from an authorised record, without fetching a logo or font. */
+export async function certificatePdf(
+  record: CertificateRecord,
+  now: Date,
+  brand?: PrintBrand,
+): Promise<Buffer | null> {
+  if (!eligible(record, now)) {
+    return null;
+  }
+  const details = certificateDetails(record, now);
+  if (details.status !== 'valid') {
+    return null;
+  }
+  const fonts = await localFonts(details);
+  return new Promise<Buffer>((resolve, reject) => {
+    const doc = new PDFDocument({
+      size: 'A4',
+      layout: 'landscape',
+      tagged: true,
+      displayTitle: true,
+      lang: 'en',
+      margin: 0,
+      info: { Title: 'Certificate of completion' },
+    });
+    const buffers: Buffer[] = [];
+    doc.on('data', (chunk: Buffer) => buffers.push(chunk));
+    doc.once('error', reject);
+    doc.once('end', () => resolve(Buffer.concat(buffers)));
+    doc.once('pageAdded', () => reject(new Error('The full certificate must fit on one page.')));
+    try {
+      for (const [file, bytes] of fonts) {
+        doc.registerFont(file, bytes);
+      }
+      drawCertificate(doc, details, brand);
+      doc.end();
+    } catch (error) {
+      doc.destroy();
+      reject(error);
+    }
+  });
+}

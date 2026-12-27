@@ -208,9 +208,10 @@ export type CourseProgressQuery = z.infer<typeof CourseProgressQuery>;
 
 /**
  * Which people of a course. `late`: past their due date now. `not_finished`: every other than the
- * finished, the late ones too. Only `all` has the people who were removed from the course.
+ * finished, the late ones too. `not_started`: unfinished with no course attempt.
+ * Only `all` includes people removed from the course.
  */
-export const LearnerStatus = z.enum(['all', 'finished', 'late', 'not_finished']);
+export const LearnerStatus = z.enum(['all', 'finished', 'late', 'not_finished', 'not_started']);
 export type LearnerStatus = z.infer<typeof LearnerStatus>;
 
 /**
