@@ -166,16 +166,14 @@ export function updateUnit(
     if (!current) {
       return { refused: 'not_found' };
     }
-    const kept = standsAsItIs(current, patch);
-    if (kept) {
-      return kept;
-    }
     const target = {
       name: patch.name ?? current.name,
       kind: patch.kind ?? current.kind,
       parentId: patch.parentId === undefined ? current.parentId : patch.parentId,
     };
-    const refusal = await patchRefusal(tx, current, { organisationId, id, ...target });
+    const refusal =
+      standsAsItIs(current, patch) ??
+      (await patchRefusal(tx, current, { organisationId, id, ...target }));
     if (refusal) {
       return refusal;
     }
