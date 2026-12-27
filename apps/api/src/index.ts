@@ -11,7 +11,6 @@ import { reasonOf } from './errors.js';
 import { ensureFirstAdmin } from './first-admin.js';
 import { startFirstAdminPage } from './first-admin-page.js';
 import { logTo } from './http/request-context.js';
-import { closeMailer } from './invites/setup.js';
 import { startInvites, type StartedInvites } from './invites/start.js';
 import { ltiSettings } from './lti/settings.js';
 import { logger } from './logger.js';
@@ -35,6 +34,7 @@ import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
 import { scimBaseUrl } from './scim/settings.js';
 import { startScorm } from './scorm/start.js';
+import { stopApi } from './stopping.js';
 import { ensureBucket, prepareBucket } from './storage/bucket.js';
 import { moveInDeps } from './move-in/settings.js';
 import { startMovingIn } from './move-in/worker.js';
@@ -159,12 +159,9 @@ const stopMail = startMailQueue({
   ...queueMail(mailer, invites.webOrigin),
   log: logTo(logger),
 });
-// The connections kept open to the mail server are ended with the API.
 process.once('SIGTERM', () => {
-  void stopMovingIn?.();
-  // An email that is on its way gets the time to end.
-  void stopMail().finally(() => closeMailer(mailer));
-  server.close();
+  logger.info('api stopping');
+  void stopApi({ server, stopMovingIn, stopMail, mailer }).then(() => logger.info('api stopped'));
 });
 
 startPageSweep(db, logTo(logger));

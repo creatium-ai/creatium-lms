@@ -76,7 +76,9 @@ export function createDb(url = process.env.DATABASE_URL, onLost?: OnLost) {
   if (!url) {
     throw new Error('DATABASE_URL is not set');
   }
-  const db = drizzle(url, { schema });
+  // A connection that nobody uses does not keep a process from ending.
+  const connection = { connectionString: url, allowExitOnIdle: true };
+  const db = drizzle({ connection, schema });
   outliveLostConnections(db.$client, onLost);
   return db;
 }
