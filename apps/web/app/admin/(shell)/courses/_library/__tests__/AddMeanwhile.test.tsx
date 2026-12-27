@@ -5,7 +5,11 @@ import { aLibraryItem } from '../../../../../../test/library';
 import { renderInTheme } from '../../../../../../test/render';
 import { AddItemDialog } from '../AddItemDialog';
 
-const api = vi.hoisted(() => ({ addLibraryItem: vi.fn(), changeLibraryItem: vi.fn() }));
+const api = vi.hoisted(() => ({
+  addLibraryItem: vi.fn(),
+  changeLibraryItem: vi.fn(),
+  fetchLibraryItem: vi.fn(),
+}));
 vi.mock('../../../../../_api/library', () => api);
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 // The real actions, without the server around them.
@@ -59,8 +63,9 @@ describe('an item that someone else changed after the answer to adding it was lo
     expect(field(/^Title/).value).toBe('Our pricing');
     expect(field(/^Description/).value).toBe('Their line.');
     expect(dialog().getByRole('alert').textContent).toMatch(
-      /changed since you opened it.*Title \(theirs: Theirs now\).*save again/,
+      /added before and is not as in your form.*Title \(now: Theirs now\).*save again/,
     );
+    expect(dialog().getByRole('alert').textContent).not.toMatch(/someone|somebody|their changes/i);
   });
 
   it('sends only what was typed, as a change of that item', async () => {
@@ -75,5 +80,56 @@ describe('an item that someone else changed after the answer to adding it was lo
       [theirs.id, { title: 'Our pricing', seenUpdatedAt: theirs.updatedAt }],
     ]);
     expect(onAdded).toHaveBeenCalledWith('Our pricing');
+  });
+});
+
+describe('an item whose words were changed here between two tries', () => {
+  const asFirstSent = aLibraryItem({
+    title: 'Our pricing',
+    description: null,
+    content: { kind: 'link', url: URL, completionRule: 'on_confirm' },
+  });
+  const LATER = 'Our pricing for spring';
+
+  /** The first try arrives without an answer, and the title is changed before the second. */
+  async function sentTwice(): Promise<void> {
+    api.addLibraryItem
+      .mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' })
+      .mockResolvedValue({ ok: true, data: asFirstSent });
+    renderInTheme(
+      <AddItemDialog
+        kind="link"
+        onAdded={onAdded}
+        onClose={vi.fn()}
+        returnFocus={{ current: null }}
+      />,
+    );
+    await userEvent.type(field(/^Link/), URL);
+    await userEvent.type(field(/^Title/), 'Our pricing');
+    await press('Add to library');
+    await userEvent.type(field(/^Title/), ' for spring');
+    await press('Add to library');
+  }
+
+  it('saves the words as a change of what the first try added', async () => {
+    api.changeLibraryItem.mockResolvedValue({ ok: true, data: { ...asFirstSent, title: LATER } });
+
+    await sentTwice();
+
+    expect(api.changeLibraryItem.mock.calls).toEqual([
+      [asFirstSent.id, { title: LATER, seenUpdatedAt: asFirstSent.updatedAt }],
+    ]);
+    expect(onAdded).toHaveBeenCalledWith(LATER);
+  });
+
+  it('shows what is there when it was changed before that save landed', async () => {
+    api.changeLibraryItem.mockResolvedValue({ ok: false, kind: 'conflict' });
+    api.fetchLibraryItem.mockResolvedValue({ ok: true, data: theirs });
+
+    await sentTwice();
+
+    expect(onAdded).not.toHaveBeenCalled();
+    expect(field(/^Title/).value).toBe(LATER);
+    expect(dialog().getByRole('alert').textContent).toMatch(/Title \(now: Theirs now\)/);
   });
 });

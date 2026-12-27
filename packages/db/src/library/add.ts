@@ -1,21 +1,18 @@
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { withLiveTool } from '../courses/content-values.js';
-import { idOfTry, recordOfTry } from '../made-by-try.js';
+import { idOfTry } from '../made-by-try.js';
 import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { columnsOf, held, writeNewest } from './change.js';
+import { columnsOf, held } from './change.js';
 import { findLibraryItem } from './read.js';
 import { type LibraryItemRecord, type NewLibraryItem } from './types.js';
 
 /**
- * A try that arrives again. What was sent last holds, as the words or the form may have been changed
- * between the tries, unless somebody else has touched the item since: theirs is left as it is.
+ * A try that arrives again writes nothing: the item may have been changed since, also by its own
+ * author. Held, so that a change being saved is over and answered.
  */
-async function addedBefore(tx: Transaction, actor: AuditActor, id: string, sent: NewLibraryItem) {
-  const item = await held(tx, actor, id);
-  if (item && !(await recordOfTry(tx, actor, 'library_item', id)).others) {
-    await writeNewest(tx, actor, item, sent);
-  }
+async function addedBefore(tx: Transaction, actor: AuditActor, id: string) {
+  await held(tx, actor, id);
   return findLibraryItem(tx, actor.organisationId, id) as Promise<LibraryItemRecord>;
 }
 
@@ -47,7 +44,7 @@ export const addLibraryItem = (
       .returning();
     if (!item) {
       const id = idOfTry('library-item', actor, key as string);
-      return addedBefore(tx, actor, id, { ...values, content });
+      return addedBefore(tx, actor, id);
     }
     await recordAudit(tx, actor, {
       action: 'library_item.created',

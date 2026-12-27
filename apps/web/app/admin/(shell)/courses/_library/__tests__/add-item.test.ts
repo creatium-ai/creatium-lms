@@ -31,6 +31,13 @@ beforeEach(() => {
 });
 
 describe('adding to the library', () => {
+  it('says it is added when the address came back with the slash the API gave it', async () => {
+    expect(await addItem(COACH)).toEqual({ kind: 'added', title: 'Price talk' });
+    expect(await addItem({ ...PAGE, url: 'https://learn.example.org' })).toMatchObject({
+      kind: 'added',
+    });
+  });
+
   it('sends a web page as the form says and draws the library again', async () => {
     expect(await addItem(PAGE)).toEqual({ kind: 'added', title: 'Price talk' });
     expect(sent()).toEqual({

@@ -109,11 +109,11 @@ export const itemsText = (count: number): string => (count === 1 ? '1 item' : `$
 export const addedText = (title: string): string => `${title} is in the library.`;
 
 /** Said over a page whose item no longer has the words written here. It can be the person's own lost save. */
-export const movedPageText = (title: string | null): string =>
+export const movedPageText = (title: string | null, isPage: boolean): string =>
   [
     'What is saved here was changed after you opened this page. It may have been you, if an answer was lost.',
     ...(title === null ? [] : [`It is called “${title}” there now.`]),
-    'Its words there are not these.',
+    ...(isPage ? ['Its words there are not these.'] : []),
     'What you wrote is still here: press Done again to use it instead.',
   ].join(' ');
 

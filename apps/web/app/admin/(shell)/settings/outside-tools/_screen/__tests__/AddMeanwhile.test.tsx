@@ -78,8 +78,9 @@ describe('a tool that someone else changed after the answer to adding it was los
     expect(field('Name').value).toBe(typed.name);
     expect(field('Custom parameters').value).toBe('course=intro');
     expect(dialog().getByRole('alert').textContent).toMatch(
-      /changed since you added it.*Name \(theirs: Theirs now\).*save again/,
+      /added before and is not as in your form.*Name \(now: Theirs now\).*save again/,
     );
+    expect(dialog().getByRole('alert').textContent).not.toMatch(/someone|somebody|their changes/i);
   });
 
   it('sends only what was typed, as a change of that tool', async () => {
@@ -133,5 +134,45 @@ describe('the ticks for personal data of a tool that someone else changed', () =
     await retried({ ...theirs, allowedFields: ['email'] }, [EMAIL]);
 
     expect(dialog().getByRole('alert').textContent).not.toMatch(/ticks/);
+  });
+});
+
+describe('a pasted key that was changed here between two tries', () => {
+  const stored = anLtiTool({
+    ...theirs,
+    name: typed.name,
+    custom: {},
+    key: { kind: 'public_key', key: { kty: 'RSA', n: 'first', e: 'AQAB' } },
+  });
+
+  async function pasted(second: string): Promise<void> {
+    api.createLtiTool
+      .mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' })
+      .mockResolvedValue({ ok: true, data: stored });
+    renderInTheme(
+      <ToolFormDialog open tool={null} sharesPersonData changes={changes} onClose={vi.fn()} />,
+    );
+    await userEvent.type(field('Name'), typed.name);
+    await userEvent.type(field('Login address'), typed.loginUrl);
+    await userEvent.type(field('Launch address'), typed.targetLinkUri);
+    await userEvent.click(dialog().getByRole('radio', { name: /^Pasted here/ }));
+    await userEvent.type(field('Public key'), 'the first key');
+    await press('Add tool');
+    await userEvent.clear(field('Public key'));
+    await userEvent.type(field('Public key'), second);
+    await press('Add tool');
+  }
+
+  it('does not say it is added, as the two cannot be compared', async () => {
+    await pasted('the second key');
+
+    expect(dialog().getByRole('alert').textContent).toMatch(/pasted key cannot be compared/);
+    expect(field('Public key').value).toBe('the second key');
+  });
+
+  it('says it is added when the same key was sent both times', async () => {
+    await pasted('the first key');
+
+    expect(dialog().queryByText(/pasted key cannot be compared/)).toBeNull();
   });
 });

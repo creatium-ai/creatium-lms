@@ -7,6 +7,7 @@ import { filledIn, type Filled } from '../_form/link-shown';
 import { useLinkDefaults } from '../_form/use-link-defaults';
 import { asVideoLink, pageError } from '../_form/video-page';
 import { addItemAction } from './actions';
+import { MOST_TRIES } from './tries';
 import type { AddItemResult } from './add-item';
 import type { ChangeItemResult } from './change/change-item';
 import { ITEM_FIELDS, type ItemField, type LinkedKind } from './copy';
@@ -109,11 +110,15 @@ export function useAddItem(
 ): ItemForm {
   // Of the item that is being added: the same for every try, so it is added once.
   const [key] = useState(newId);
+  const tries = useRef<ItemValues[]>([]);
   return useItemForm({
     initial: { ...EMPTY_ITEM, kind },
     isNew: true,
     send: async (values) => {
-      const result = await addItemAction({ ...values, key });
+      const earlier = tries.current;
+      // Kept before it is sent: a try without an answer may have arrived all the same.
+      tries.current = [...earlier, values].slice(-MOST_TRIES);
+      const result = await addItemAction({ ...values, key }, earlier);
       if (result.kind !== 'moved') {
         return result;
       }

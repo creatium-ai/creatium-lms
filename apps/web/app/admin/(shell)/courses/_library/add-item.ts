@@ -1,11 +1,5 @@
 import 'server-only';
-import {
-  LibraryKind,
-  LinkActivity,
-  LinkOpening,
-  MAX_TITLE_LENGTH,
-  type AddLibraryItemBody,
-} from '@open-lms/contracts';
+import { LibraryKind, LinkActivity, LinkOpening, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { ApiResult } from '../../../../_api/admin-call';
@@ -16,11 +10,11 @@ import {
   type LibraryItem,
 } from '../../../../_api/library';
 import { failureOf, type Failure } from '../_actions/outcome';
-import { changesOf, itemValuesOf } from './change/item-values';
-import type { LinkedContent } from './copy';
-import { checkItem, errorsOfPaths, type ItemErrors } from './item-form';
+import { checkItem, errorsOfPaths, type ItemErrors, type ItemValues } from './item-form';
 import { LIBRARY_PATH, MOST_NAMES } from './library-state';
 import { toLibraryCard, type LibraryCard } from './load';
+import { isSaid, saveOver } from './own-words';
+import { MOST_TRIES } from './tries';
 
 export type AddItemResult =
   | { kind: 'added'; title: string }
@@ -55,6 +49,8 @@ const NewPage = z.strictObject({
 /** Only what was changed of it: the rest may be newer in the library than on the screen. */
 const ChangedPage = z.strictObject({
   id: z.guid(),
+  /** With a change that saves over an earlier try: what that try added, as it was read. */
+  seenUpdatedAt: z.iso.datetime().optional(),
   title: PageTitle.optional(),
   /** Sent with a new name: those it had for the sender, also in saves that got no answer. */
   was: z.array(PageTitle).max(MOST_NAMES).default([]),
@@ -66,23 +62,28 @@ export interface KeptPage {
   id: string;
   title: string;
   pageId: string | null;
+  updatedAt: string;
 }
-/** `renamed`: someone else gave it this name meanwhile, so that of the sender was not saved. */
-export type KeepPageResult = ({ kind: 'kept' | 'renamed' } & KeptPage) | Failure;
+type KeptAs = 'kept' | 'stale' | 'renamed';
+/**
+ * `stale`: a change of what was seen was refused, and this is what the library has now. `renamed`:
+ * someone else gave it this name meanwhile, so that of the sender was not saved.
+ */
+export type KeepPageResult = ({ kind: KeptAs } & KeptPage) | Failure;
 
 const contentOf = (pageId: string) => ({ kind: 'page', pageId }) as const;
 
-const asKept = ({ id, title, content }: LibraryItem): KeepPageResult => ({
-  kind: 'kept',
-  ...{ id, title, pageId: content.kind === 'page' ? content.pageId : null },
-});
+function keptAs(kind: KeptAs, { id, title, content, updatedAt }: LibraryItem) {
+  const pageId = content.kind === 'page' ? content.pageId : null;
+  return { kind, id, title, pageId, updatedAt };
+}
 
 function resultOf(answer: ApiResult<LibraryItem>): KeepPageResult {
   if (!answer.ok) {
     return failureOf(answer);
   }
   revalidatePath(LIBRARY_PATH);
-  return asKept(answer.data);
+  return keptAs('kept', answer.data);
 }
 
 const addPage = ({ key, title, pageId }: z.infer<typeof NewPage>) =>
@@ -96,12 +97,18 @@ const addPage = ({ key, title, pageId }: z.infer<typeof NewPage>) =>
 
 type PageChange = Omit<z.infer<typeof ChangedPage>, 'was'>;
 
-const changePage = ({ id, title, pageId }: PageChange, seenUpdatedAt?: string) =>
-  changeLibraryItem(id, {
-    ...(title === undefined ? {} : { title }),
-    ...(pageId && { content: contentOf(pageId) }),
-    ...(seenUpdatedAt && { seenUpdatedAt }),
-  });
+const changePage = ({ id, pageId, ...rest }: PageChange) =>
+  changeLibraryItem(id, { ...rest, ...(pageId && { content: contentOf(pageId) }) });
+
+/** A change over an earlier try: only of what was seen. Refused, it answers what is there now. */
+async function saveOverTry(change: PageChange): Promise<KeepPageResult> {
+  const answer = await changePage(change);
+  if (answer.ok || answer.kind !== 'conflict') {
+    return resultOf(answer);
+  }
+  const now = await fetchLibraryItem(change.id);
+  return now.ok ? keptAs('stale', now.data) : failureOf(answer);
+}
 
 /** Gives a page a new name, unless someone else did so meanwhile. Its words are kept anyway. */
 async function renamePage(
@@ -113,9 +120,10 @@ async function renamePage(
     return failureOf(now);
   }
   if ([title, ...was].includes(now.data.title)) {
-    return resultOf(await changePage({ id, title, pageId }, now.data.updatedAt));
+    const { updatedAt } = now.data;
+    return resultOf(await changePage({ id, title, pageId, seenUpdatedAt: updatedAt }));
   }
-  const words = pageId ? resultOf(await changePage({ id, pageId })) : asKept(now.data);
+  const words = pageId ? resultOf(await changePage({ id, pageId })) : keptAs('kept', now.data);
   return words.kind === 'kept' ? { ...words, kind: 'renamed' } : words;
 }
 
@@ -123,10 +131,13 @@ async function sendPage(written: z.infer<typeof WrittenPage>): Promise<KeepPageR
   if (written.id === null) {
     return resultOf(await addPage(written));
   }
-  const { was, title, ...page } = written;
+  const { was, title, ...change } = written;
+  if (change.seenUpdatedAt !== undefined) {
+    return saveOverTry({ ...change, title });
+  }
   return title === undefined
-    ? resultOf(await changePage(page))
-    : renamePage({ ...page, title }, was);
+    ? resultOf(await changePage(change))
+    : renamePage({ ...change, title }, was);
 }
 
 /** Keeps a page someone wrote as an item of the library. Its words are kept by themselves. */
@@ -135,25 +146,35 @@ export async function keepPage(input: unknown): Promise<KeepPageResult> {
   return written.success ? sendPage(written.data) : { kind: 'failed', requestId: null };
 }
 
-/** Added only when the item has what was sent: an earlier try may have been changed since. */
-function addedAs(item: LibraryItem, sent: AddLibraryItemBody): AddItemResult {
-  const { title, description = null, content } = sent;
-  const asSent = itemValuesOf({ title, description, content: content as LinkedContent });
+/** Forms that the page sent under the same key before this one. */
+const Earlier = z.array(Values).max(MOST_TRIES).default([]);
+
+/** The item is there: from this request, or from an earlier one, which writes nothing again. */
+async function addedAs(
+  item: LibraryItem,
+  values: ItemValues,
+  earlier: readonly ItemValues[],
+): Promise<AddItemResult> {
   const card = toLibraryCard(item);
-  if (card.content) {
-    const edit = changesOf({ ...card, content: card.content }, asSent);
-    return edit.ok && edit.body === null
-      ? { kind: 'added', title: card.title }
-      : { kind: 'moved', latest: card };
+  if (!card.content) {
+    // Turned into a page or a tool meanwhile, which this form cannot change.
+    return { kind: 'failed', requestId: null };
   }
-  // Turned into a page or a tool meanwhile, which this form cannot change.
-  return { kind: 'failed', requestId: null };
+  const there = { ...card, content: card.content };
+  if (isSaid(there, values)) {
+    return { kind: 'added', title: card.title };
+  }
+  // As this page sent it before: only the words here were changed since.
+  return earlier.some((said) => isSaid(there, said))
+    ? saveOver(there, values)
+    : { kind: 'moved', latest: card };
 }
 
 /** Adds an item to the library from the form. */
-export async function addItem(input: unknown): Promise<AddItemResult> {
+export async function addItem(input: unknown, before?: unknown): Promise<AddItemResult> {
   const values = Values.safeParse(input);
-  if (!values.success) {
+  const earlier = Earlier.safeParse(before);
+  if (!values.success || !earlier.success) {
     return { kind: 'failed', requestId: null };
   }
   const checked = checkItem(values.data);
@@ -163,7 +184,7 @@ export async function addItem(input: unknown): Promise<AddItemResult> {
   const answer = await addLibraryItem({ ...checked.body, key: values.data.key });
   if (answer.ok) {
     revalidatePath(LIBRARY_PATH);
-    return addedAs(answer.data, checked.body);
+    return addedAs(answer.data, values.data, earlier.data);
   }
   return answer.kind === 'invalid'
     ? { kind: 'invalid', errors: errorsOfPaths(answer.paths, values.data.kind) }

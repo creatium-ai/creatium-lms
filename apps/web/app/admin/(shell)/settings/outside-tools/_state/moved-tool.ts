@@ -25,24 +25,24 @@ function keptOver(now: ToolValues, typed: ToolValues): ToolValues {
   return { ...now, ...mine, keyKind, allowedFields: now.allowedFields };
 }
 
-/** What both set, and set otherwise. Theirs can be empty: they may have taken it out. */
-function bothChanged(now: ToolValues, values: ToolValues): string {
+/** What the tool has otherwise than the form. It can be empty there. */
+function differences(now: ToolValues, values: ToolValues): string {
   const lines = SAID.filter(([field]) => values[field].trim() !== now[field]).map(
-    ([field, label]) => `${label} (theirs: ${now[field] || 'empty'})`,
+    ([field, label]) => `${label} (now: ${now[field] || 'empty'})`,
   );
   const kind = C.KEY_KINDS.find(({ value }) => value === now.keyKind)?.label;
   return [
     ...lines,
-    ...(values.keyKind === now.keyKind ? [] : [`${C.KEY_KIND} (theirs: ${kind})`]),
+    ...(values.keyKind === now.keyKind ? [] : [`${C.KEY_KIND} (now: ${kind})`]),
   ].join(', ');
 }
 
 const isOtherTicks = (one: ToolValues, other: ToolValues): boolean =>
   String([...one.allowedFields].sort()) !== String([...other.allowedFields].sort());
 
-export function movedTool(tool: OutsideTool, typed: ToolValues) {
+export function movedTool(tool: OutsideTool, typed: ToolValues, isOtherKey: boolean) {
   const now = valuesOf(tool);
   const values = keptOver(now, typed);
-  const problem = C.movedText(bothChanged(now, values), isOtherTicks(now, typed));
+  const problem = C.movedText(differences(now, values), isOtherTicks(now, typed), isOtherKey);
   return { values, problem };
 }

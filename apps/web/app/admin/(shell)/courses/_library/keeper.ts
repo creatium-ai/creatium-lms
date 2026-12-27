@@ -12,13 +12,21 @@ export interface OpenPage {
   pageId: string | null;
 }
 
-type Sent = { id: string | null; key?: string; was?: string[] } & Partial<Written>;
+interface About {
+  id: string | null;
+  key?: string;
+  seenUpdatedAt?: string;
+  was?: string[];
+}
+type Sent = About & Partial<Written>;
 const send = (item: Sent): Promise<KeepPageResult> =>
   keepPageAction(item).catch((): KeepPageResult => ({ kind: 'unreachable' }));
 
 /** What the library has of the page. Null: nothing yet, or nobody knows after a lost answer. */
 type InLibrary = Record<'title' | 'pageId', string | null>;
 
+const isRead = (result: KeepPageResult): result is Extract<KeepPageResult, KeptPage> =>
+  result.kind === 'kept' || result.kind === 'stale' || result.kind === 'renamed';
 const isRenamed = ({ title }: Partial<Written>, kept: KeptPage): boolean =>
   title !== undefined && title.trim() !== kept.title;
 const isOtherPage = ({ pageId }: Partial<Written>, kept: KeptPage): boolean =>
@@ -42,6 +50,10 @@ export class Keeper {
   private readonly typed = new Set<keyof Written>();
   /** Somebody else's change is on screen. Nothing is sent until "Done" is chosen under it. */
   private isHeld = false;
+  /** What each try of a new page said. Any of them may be what the library has. */
+  private readonly tries: Partial<Written>[] = [];
+  /** Set until it is known what a save over an earlier try left stored: what it was read as. */
+  private seenUpdatedAt?: string;
 
   /** What it was called for the writer. Any other name in the library is that of someone else. */
   private names: string[];
@@ -105,26 +117,57 @@ export class Keeper {
     if (changes === null || this.isHeld) {
       return;
     }
-    const { id } = this.now;
-    const about = id === null ? { key: this.key } : { was: this.names };
+    const { id, title, pageId } = this.now;
+    const { seenUpdatedAt } = this;
+    if (id === null || seenUpdatedAt !== undefined) {
+      this.tries.push({ title, pageId: pageId ?? undefined });
+    }
+    const about = id === null ? { key: this.key } : { was: this.names, seenUpdatedAt };
     const result = await send({ id, ...about, ...changes });
-    if (result.kind === 'kept' || result.kind === 'renamed') {
-      this.keep(changes, result);
-    } else {
+    await this.answered(changes, result, seenUpdatedAt);
+  }
+
+  private async answered(
+    changes: Partial<Written>,
+    result: KeepPageResult,
+    seenUpdatedAt?: string,
+  ): Promise<void> {
+    if (!isRead(result)) {
+      // Nothing is known of what is stored, so the next save is checked as this one was.
       this.lose(changes);
+      return;
+    }
+    this.seenUpdatedAt = undefined;
+    if (result.kind === 'stale') {
+      await this.meet(changes, result, seenUpdatedAt);
+    } else {
+      await this.keep(changes, result);
     }
   }
 
-  private keep(sent: Partial<Written>, kept: KeptPage): void {
-    this.now = { ...this.now, id: kept.id };
-    this.inLibrary = { title: kept.title, pageId: kept.pageId };
-    const theirs = isRenamed(sent, kept) ? kept.title : null;
-    this.isHeld = isOtherPage(sent, kept);
-    this.told.onMoved(this.isHeld ? movedPageText(theirs) : null);
-    this.told.onRenamed(this.isHeld || theirs === null ? null : this.choiceOf(theirs));
+  /** Refused: by an earlier try of this page that did arrive, or else by someone, or elsewhere. */
+  private async meet(sent: Partial<Written>, now: KeptPage, refused?: string): Promise<void> {
+    this.inLibrary = { title: now.title, pageId: now.pageId };
+    // Read the same again, it would be refused again.
+    if (now.updatedAt !== refused && this.wasSent(now)) {
+      this.seenUpdatedAt = now.updatedAt;
+      await this.send();
+    } else {
+      this.tell(sent, now, true);
+    }
+  }
+
+  /** What the library has that was not sent. `isRefused`: nothing is sent over it unasked. */
+  private tell(sent: Partial<Written>, there: KeptPage, isRefused = false): void {
+    const theirs = isRenamed(sent, there) ? there.title : null;
+    const isOther = isOtherPage(sent, there);
+    const choice = isOther || theirs === null ? null : this.choiceOf(theirs);
+    this.isHeld = isOther || (isRefused && choice === null);
+    this.told.onMoved(this.isHeld ? movedPageText(theirs, isOther) : null);
+    this.told.onRenamed(choice);
     // Any other name that came along was not shown to the writer.
-    if (sent.title !== undefined && (theirs === null || this.isHeld)) {
-      this.names = [kept.title];
+    if (sent.title !== undefined && choice === null) {
+      this.names = [there.title];
     }
   }
 
@@ -132,6 +175,24 @@ export class Keeper {
     title: theirs,
     settle: (chosen) => this.settle(theirs, chosen),
   });
+
+  private wasSent({ title, pageId }: KeptPage): boolean {
+    return this.tries.some((said) => said.title?.trim() === title && said.pageId === pageId);
+  }
+
+  private async keep(sent: Partial<Written>, kept: KeptPage): Promise<void> {
+    const wasNew = this.now.id === null;
+    this.now = { ...this.now, id: kept.id };
+    this.inLibrary = { title: kept.title, pageId: kept.pageId };
+    const isAsSent = !isRenamed(sent, kept) && !isOtherPage(sent, kept);
+    // As an earlier try said it: only the writer's words changed, so they are saved as a change.
+    if (wasNew && !isAsSent && this.wasSent(kept)) {
+      this.seenUpdatedAt = kept.updatedAt;
+      await this.send();
+    } else {
+      this.tell(sent, kept);
+    }
+  }
 
   /** It may have arrived, so what was there before is to be sent too when it comes back. */
   private lose(sent: Partial<Written>): void {
