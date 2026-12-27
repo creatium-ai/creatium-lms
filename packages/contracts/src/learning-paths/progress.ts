@@ -9,7 +9,8 @@ const Count = z.number().int().min(0);
 /**
  * How far one person is. Only published courses count: a learner cannot open the others.
  * `completedAt` is set while every counted course is completed (and there is one), and is the
- * latest of those completions. `overdue`: past `dueAt`, not completed, with something to do.
+ * latest of those completions. `completedDay` is there when that one was marked by hand: the day to
+ * show instead of `completedAt`, which can be on the date before. `overdue`: past `dueAt`, not completed, with something to do.
  * `dueAt` is null when no assignment gives this person one, also when they joined after a fixed
  * date had passed.
  */
@@ -20,6 +21,7 @@ export const PathStanding = z.object({
   completedCourses: Count,
   totalCourses: Count,
   completedAt: Timestamp.nullable(),
+  completedDay: CompletedDay,
 });
 export type PathStanding = z.infer<typeof PathStanding>;
 

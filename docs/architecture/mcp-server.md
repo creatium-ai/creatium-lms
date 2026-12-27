@@ -149,6 +149,9 @@ auditors, and the manager of a team for that team and those below it.
 | `get_person_progress`  | `GET /progress/people/:id/courses`         | The same facts for each course of one person                                                    |
 | `list_team_progress`   | `GET /progress/units`                      | ID, name, the teams above it, courses given and completed                                       |
 
+A course that somebody marked as completed by hand has the day of the mark as `completedDay`. An
+assistant says that day: `completedAt` is a time near it, which can be on the date before.
+
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have
 no aliases. The HTTP routes and response formats are unchanged.

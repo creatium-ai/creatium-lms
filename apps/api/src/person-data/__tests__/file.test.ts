@@ -58,6 +58,20 @@ describe('the file', () => {
     expect(JSON.parse(files['person.json'])).toMatchObject({ details: [{ display_name: SCRIPT }] });
   });
 
+  it('says the day a course was marked for, and else the time it was completed', async () => {
+    const at = { created_at: null, completed_at: '2026-12-31T11:30:00+00:00' };
+    const page = (
+      await fileWith({
+        enrollments: [
+          { ...at, course: 'By hand', completed_day: '2027-01-01' },
+          { ...at, course: 'Learned', completed_day: null },
+        ],
+      })
+    )['index.html'];
+    expect(page).toContain('<td>By hand</td><td>–</td><td>–</td><td>2027-01-01</td>');
+    expect(page).toContain('<td>Learned</td><td>–</td><td>–</td><td>2026-12-31 11:30 UTC</td>');
+  });
+
   it('names both changes to a personal connection on the page', async () => {
     const files = await fileWith({
       log: [

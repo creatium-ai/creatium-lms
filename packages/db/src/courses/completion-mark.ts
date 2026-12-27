@@ -4,6 +4,7 @@ import { giveAfterMarking } from '../enrolment-rules/after-course.js';
 import { lockRules } from '../enrolment-rules/due.js';
 import { attempts, enrolments } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { atDay, isToCome } from './completion-day.js';
 import { type ByHand } from './enrol-by-hand.js';
 import { type EnrolmentRow } from './enrolments.js';
 
@@ -27,14 +28,6 @@ export type MarkResult =
 export type TakeBackResult =
   | { status: 'taken_back'; enrolment: EnrolmentRow; changed: boolean }
   | { status: 'not_enrolled' | 'not_marked' | 'mark_changed' };
-
-// Clocks are at most 14 hours ahead of UTC: there, today can already be tomorrow's date.
-const isToCome = (day: string) =>
-  sql<boolean>`${day}::date > ((now() + interval '14 hours') at time zone 'UTC')::date`;
-
-// For the reports: an hour that is on the same day from Honolulu to Auckland, and never one still
-// to come. Shortly after midnight far east that is the date before in UTC, so the day is kept too.
-const atDay = (day: string) => sql`least((${day}::date + time '10:00') at time zone 'UTC', now())`;
 
 const toColumns = ({ day, reason }: Mark) => ({
   completedAt: atDay(day),

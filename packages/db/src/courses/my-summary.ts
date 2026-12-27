@@ -1,6 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { completionCountsAt } from './completion-day.js';
 import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
 import { dueOfEnrolment, toDue } from './due.js';
 import { onlyMarked } from './mark-read.js';
@@ -53,6 +54,7 @@ const mine = (db: Database, learner: Learner) =>
       title: courses.title,
       published: courses.published,
       completedAt: enrolments.completedAt,
+      countsAt: sql<Date | null>`${completionCountsAt}`.mapWith(enrolments.completedAt),
       onlyMarked,
       itemCounts,
       progress: attempts.progress,
@@ -96,7 +98,7 @@ function isDueSoon(row: Row, { asOf, dueSoonDays }: MySummaryRequest): boolean {
 const monthOf = (at: Date): string => at.toISOString().slice(0, 'YYYY-MM'.length);
 
 function monthsOf(rows: readonly Row[], { asOf, months }: MySummaryRequest): MySummary['months'] {
-  const finished = rows.flatMap(({ completedAt }) => (completedAt ? [monthOf(completedAt)] : []));
+  const finished = rows.flatMap(({ countsAt }) => (countsAt ? [monthOf(countsAt)] : []));
   return Array.from({ length: months }, (_unused, index) => {
     const back = months - 1 - index;
     const month = monthOf(new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth() - back)));
