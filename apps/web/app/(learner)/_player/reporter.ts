@@ -25,6 +25,8 @@ export interface Stopped {
   /** `unauthenticated` can be resumed; anything else ends the player. */
   code: string;
   requestId: string | null;
+  /** Earlier reports had failed, so more than the last moments may be missing. */
+  unsaved?: true;
 }
 
 export interface ReporterView {
@@ -32,6 +34,8 @@ export interface ReporterView {
   server: AttemptProgress;
   /** A report failed and will be sent again: "Not saved yet. Trying again." */
   retrying: boolean;
+  /** A report is on its way or still to come, so `server` is not its last word on what played. */
+  waiting: boolean;
   stopped: Stopped | null;
 }
 
@@ -92,6 +96,7 @@ class ProgressReporter implements Reporter {
   private stalled = 0;
   private again = false;
   private dead = false;
+  private toldWaiting = false;
 
   constructor(
     attempt: AttemptProgress,
@@ -128,6 +133,8 @@ class ProgressReporter implements Reporter {
   resume(): void {
     if (this.stopped?.code === UNAUTHENTICATED) {
       this.stopped = null;
+      // The message to sign in stays until the server has answered.
+      this.toldWaiting = true;
       this.report(false);
     }
   }
@@ -173,6 +180,9 @@ class ProgressReporter implements Reporter {
     this.clearTimer();
     this.lastSent = body;
     this.inFlight += 1;
+    if (!this.toldWaiting) {
+      this.show();
+    }
     void this.world.send(body).then((result) => this.settle(result));
   }
 
@@ -194,7 +204,11 @@ class ProgressReporter implements Reporter {
     this.failures = 0;
     this.stalled = this.server.timeSpentSeconds > before + EPSILON ? 0 : this.stalled + 1;
     this.world.adopt(this.server.timeSpentSeconds);
-    this.show(false);
+    this.goOn();
+    this.show();
+  }
+
+  private goOn(): void {
     if (this.quiet() || this.inFlight > 0) {
       this.clearTimer();
       return;
@@ -211,14 +225,15 @@ class ProgressReporter implements Reporter {
     this.again = false;
     if (!isTransient(failure)) {
       this.clearTimer();
-      this.stopped = { code: failure.code, requestId: failure.requestId };
-      this.show(false);
+      const { code, requestId } = failure;
+      this.stopped = { code, requestId, ...(this.failures > 0 && { unsaved: true }) };
+      this.show();
       return;
     }
     const step = Math.min(this.failures, BACKOFF_SECONDS.length - 1);
     this.failures += 1;
-    this.show(true);
     this.after((BACKOFF_SECONDS[step] ?? 0) * (1 + JITTER_SHARE * this.world.jitter()));
+    this.show();
   }
 
   /** While playing: one beat from now. Paused: once the uncredited time has really passed. */
@@ -238,8 +253,11 @@ class ProgressReporter implements Reporter {
     }
   }
 
-  private show(retrying: boolean): void {
-    this.world.show({ server: this.server, retrying, stopped: this.stopped });
+  private show(): void {
+    const { server, stopped } = this;
+    const waiting = !this.quiet() && (this.inFlight > 0 || this.cancel !== null);
+    this.toldWaiting = waiting;
+    this.world.show({ server, stopped, waiting, retrying: stopped === null && this.failures > 0 });
   }
 }
 
