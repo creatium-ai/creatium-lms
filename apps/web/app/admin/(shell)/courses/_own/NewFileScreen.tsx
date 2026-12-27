@@ -3,6 +3,7 @@
 import { Breadcrumbs, Button, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ActionLink, ShellLink } from '../../../_ui/parts';
+import { addCourseAction } from '../_actions/actions';
 import { failureText } from '../_copy/reasons';
 import { EMPTY_FORM } from '../_form/course-form';
 import { DetailFields } from '../_form/CourseFields';
@@ -16,7 +17,6 @@ import { useTakesPackages } from '../_package/PackagesStatus';
 import { packagePath } from '../_package/paths';
 import { videoPath } from '../_upload/paths';
 import { NEW_FILE_COPY, type FileKind } from './copy';
-import { NEW_FILE_RULES, useSaveOnce } from './useSaveOnce';
 
 const UPLOAD_AT = { package: packagePath, video: videoPath };
 
@@ -40,12 +40,11 @@ const Top = ({ title, lead }: { title: string; lead?: string }): JSX.Element => 
 
 function NewFileForm({ kind, categories }: NewFileScreenProps): JSX.Element {
   const C = { ...NEW_FILE_COPY, ...NEW_FILE_COPY[kind] };
-  const save = useSaveOnce();
   const { values, errors, set, busy, problem, ...form } = useCourseForm({
     initial: EMPTY_FORM,
-    rules: NEW_FILE_RULES,
+    rules: { contentFixed: true },
     next: UPLOAD_AT[kind],
-    save,
+    save: addCourseAction,
   });
   return (
     <S.Page>
