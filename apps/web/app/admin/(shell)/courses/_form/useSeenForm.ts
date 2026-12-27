@@ -3,7 +3,7 @@ import type { SaveResult } from '../_actions/change';
 import type { FormValues } from './course-form';
 import { fileIn, MOST_UNANSWERED, type SeenForm } from './seen-form';
 import { withTheirs, type TheirChanges } from './their-changes';
-import { pictureClash } from './their-picture';
+import { pictureClash, type OwnUpload } from './their-picture';
 
 export const isUncertain = ({ kind }: SaveResult): boolean =>
   kind === 'unreachable' || kind === 'failed';
@@ -25,12 +25,19 @@ export function useSeenForm(opened: SeenForm) {
   };
 
   /** Takes in what a save of `typed` came to. Answers what the form has to show then, if not that. */
-  const hear = (typed: FormValues, result: SaveResult): FormValues | null => {
+  const hear = (typed: FormValues, result: SaveResult, own: OwnUpload): FormValues | null => {
     if (result.kind === 'changed_meanwhile' && result.now) {
       const kept = withTheirs(seen, typed, result.now, unanswered);
       const { category } = seen.initial;
-      const clashes = [...kept.clashes, ...pictureClash(seen.course, typed, result.now.course)];
-      know({ ...result.now, initial: { ...result.now.initial, category } }, { ...kept, clashes });
+      const picture = pictureClash(seen.course, typed, result.now.course, own);
+      know(
+        { ...result.now, initial: { ...result.now.initial, category } },
+        {
+          ...kept,
+          clashes: [...kept.clashes, ...picture],
+          mayBeMine: own.isPictureLost && picture.length > 0,
+        },
+      );
       return kept.values;
     }
     setTheirs(null);

@@ -17,7 +17,7 @@ interface Opened extends MaybePictured {
   values: FormValues;
   /** Its uploaded video. */
   videoId: string | null;
-  /** Its uploaded picture. Left out: not known, as one of its own may be stored by now. */
+  /** The uploaded picture the form knows of. */
   coverVersion?: string | null;
   /** When the course was last changed before the form opened with it. */
   updatedAt: string;
@@ -77,7 +77,7 @@ interface Shown {
   opened: Pick<Opened, 'coverVersion'>;
 }
 
-/** What the course had in place of a chosen category or photo. Not known: it is not compared. */
+/** What the course had in place of a chosen category or photo. Not told: it is not compared. */
 const chosenOver = (
   { category, coverPhoto }: UpdateCourseBody,
   { shownCategory, opened: { coverVersion } }: Shown,

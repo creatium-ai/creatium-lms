@@ -114,9 +114,12 @@ async function addPicture(): Promise<void> {
   );
 }
 
-function open(course: Course, categories?: string[]): void {
+/** Answers with a refresh of the page: the form stays open and is given the course as it is then. */
+function open(course: Course, categories?: string[]): () => void {
   api.course = course;
-  renderInTheme(<CourseForm {...seenFormOf(course)} categories={categories} />);
+  const form = () => <CourseForm {...seenFormOf(stored())} categories={categories} />;
+  const { rerender } = renderInTheme(form());
+  return () => rerender(form());
 }
 
 beforeEach(() => {
@@ -496,6 +499,24 @@ describe('a course somebody else changed while its form was open', () => {
       expect(router.push).not.toHaveBeenCalled();
     });
 
+    it('asks also when the page was refreshed while the form was open', async () => {
+      const course = aCourse({ title: 'Price talk', category: 'Sales' });
+      const refresh = open(course, ['Field', 'Safety', 'Sales']);
+      await choosePhoto();
+      await press('Safety');
+      elsewhere({ coverVersion: THEIRS, category: 'Field' });
+      refresh();
+      await save();
+      await refused();
+      expect(vi.mocked(updateCourse).mock.lastCall?.[1].was).toEqual({
+        category: 'Sales',
+        coverVersion: null,
+      });
+      await save();
+      await waitFor(() => expect(message()).toContain('This course is in “Field” now'));
+      expect(stored()).toMatchObject({ coverVersion: THEIRS, category: 'Field' });
+    });
+
     it('is not named when a photo takes the place of the one that was seen', async () => {
       open(aCourse({ title: 'Price talk', coverVersion: THEIRS }));
       await choosePhoto();
@@ -505,20 +526,73 @@ describe('a course somebody else changed while its form was open', () => {
       expect(stored().coverVersion).toBeNull();
     });
 
-    it('is not named after an upload of my own whose answer was lost', async () => {
-      vi.mocked(sendPictureAction).mockImplementation(async () => {
-        elsewhere({ coverVersion: THEIRS });
-        return { kind: 'unreachable' };
+    describe('after an upload of my own whose answer was lost', () => {
+      const SINCE = 'Cover picture is now one that was uploaded after you opened this page.';
+      const loseUpload = async (cover: Partial<Course>) => {
+        vi.mocked(sendPictureAction).mockImplementation(async () => {
+          elsewhere(cover);
+          return { kind: 'unreachable' };
+        });
+        await addPicture();
+        await save();
+        await waitFor(() => expect(message()).toContain('but not the picture'));
+      };
+
+      // Nobody can tell which of the two it is, so the words have to be true of both.
+      it.each([
+        ['mine, which was stored', false],
+        ['theirs, uploaded after mine', true],
+      ])('asks before a photo deletes %s', async (_, isTheirs) => {
+        open(aCourse({ title: 'Price talk' }));
+        await loseUpload({ coverVersion: LATER });
+        if (isTheirs) {
+          elsewhere({ coverVersion: THEIRS });
+        }
+        const { coverVersion } = stored();
+        await choosePhoto();
+        await save();
+        await waitFor(() => expect(message()).toContain(SINCE));
+        expect(message()).toContain('This course was changed after you opened it');
+        expect(message()).not.toMatch(/someone else|theirs/i);
+        expect(stored()).toMatchObject({ coverVersion });
+        await save();
+        await waitFor(() => expect(router.push).toHaveBeenCalled());
+        expect(stored().coverVersion).toBeNull();
+        expect(stored().coverPhoto).toBeTruthy();
       });
+
+      it('says that someone else was there when they changed the name as well', async () => {
+        open(aCourse({ title: 'Price talk' }));
+        await loseUpload({ coverVersion: LATER, title: 'Theirs' });
+        type('Course name', 'Mine');
+        await choosePhoto();
+        await save();
+        await waitFor(() => expect(message()).toContain('Course name is now “Theirs”'));
+        expect(message()).toContain('Someone else changed this course meanwhile');
+        expect(message()).toContain(SINCE);
+        expect(message()).not.toContain('replace theirs');
+      });
+
+      it('asks nothing when no picture was stored', async () => {
+        open(aCourse({ title: 'Price talk' }));
+        await loseUpload({});
+        await choosePhoto();
+        await save();
+        await waitFor(() => expect(router.push).toHaveBeenCalled());
+        expect(message()).toBe('');
+        expect(stored().coverPhoto).toBeTruthy();
+      });
+    });
+
+    it('is named beside a name we both changed while a picture of mine waits to be sent', async () => {
       open(aCourse({ title: 'Price talk' }));
       await addPicture();
+      type('Course name', 'Mine');
+      elsewhere({ title: 'Theirs', coverVersion: THEIRS });
       await save();
-      await waitFor(() => expect(message()).toContain('but not the picture'));
-      await choosePhoto();
-      await save();
-      await waitFor(() => expect(router.push).toHaveBeenCalled());
-      expect(message()).toBe('');
-      expect(stored().coverVersion).toBeNull();
+      await waitFor(() => expect(message()).toContain('Course name is now “Theirs”'));
+      await refused();
+      expect(sendPictureAction).not.toHaveBeenCalled();
     });
   });
 
