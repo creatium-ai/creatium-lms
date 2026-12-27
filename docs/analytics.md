@@ -38,6 +38,8 @@ with the enrollments they keep, so its rows can add up to more than the completi
 - **Moving teams:** a person counts in the team they are in now, for past days too.
 - **Teams:** a team's numbers include the teams below it. Someone in two teams counts in both, so the
   rows can add up to more than the total.
+- **Percent:** rounded down, here and on the cards of the courses. It is 0% only when nobody is done,
+  and 100% only when everyone is.
 - **Fresh numbers:** the figures can be up to a minute old.
 
 ## The learners of a course, and their scores
