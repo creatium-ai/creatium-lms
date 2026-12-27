@@ -158,6 +158,68 @@ describe('doing it again on what someone else saved in between', () => {
   });
 });
 
+describe('a lesson that was moved here', () => {
+  const LIST: Draft = [...STORED, module('m3', item('d'))];
+  const home = { key: 'm1', title: 'Module m1' };
+  const retitled: Change = { do: 'change_item', home, item: item('a', { title: 'New title' }) };
+  const both = (theirs: Change[], mine: Change[]) => {
+    const sides = { base: LIST, stored: theirs.reduce(applyChange, LIST) };
+    const { draft } = redo(sides, mine);
+    const clashes = clashesOf(sides, mine.reduce(applyChange, LIST), draft);
+    return { shape: shape(draft), ...clashes };
+  };
+
+  it('is named when they moved it to another module, and is where it was put here', () => {
+    expect(both([move('a', 'm3', 1)], [move('a', 'm2', 1)])).toEqual({
+      shape: 'm1: b | m2: c a | m3: d',
+      shown: ['Item a'],
+      gone: [],
+    });
+  });
+
+  it('is named when it was put back here, as that undoes their move', () => {
+    const mine = [move('a', 'm2', 1), move('a', 'm1', 0)];
+    expect(both([move('a', 'm3', 1)], mine)).toEqual({
+      shape: 'm1: a b | m2: c | m3: d',
+      shown: ['Item a'],
+      gone: [],
+    });
+  });
+
+  it('is named once when they renamed it as well', () => {
+    const { shown } = both([move('a', 'm3', 1), retitled], [move('a', 'm2', 1)]);
+    expect(shown).toEqual(['New title']);
+  });
+
+  it('is named when they removed it, as it is gone here too', () => {
+    expect(both([removeItem('a')], [move('a', 'm2', 1)])).toEqual({
+      shape: 'm1: b | m2: c | m3: d',
+      shown: [],
+      gone: ['Item a'],
+    });
+  });
+
+  it.each<[string, Change[], Change[], string]>([
+    [
+      'both moved it to the same module',
+      [move('a', 'm2', 0)],
+      [move('a', 'm2', 1)],
+      'm1: b | m2: c a | m3: d',
+    ],
+    [
+      'both moved it inside its module',
+      [move('a', 'm1', 1)],
+      [move('b', 'm1', 0)],
+      'm1: b a | m2: c | m3: d',
+    ],
+    ['only they moved it', [move('a', 'm3', 1)], [retitled], 'm1: b | m2: c | m3: d a'],
+    ['they only renamed it', [retitled], [move('a', 'm2', 1)], 'm1: b | m2: c a | m3: d'],
+    ['it was removed here', [move('a', 'm3', 1)], [removeItem('a')], 'm1: b | m2: c | m3: d'],
+  ])('is not named when %s', (_, theirs, mine, shape) => {
+    expect(both(theirs, mine)).toEqual({ shape, shown: [], gone: [] });
+  });
+});
+
 describe('a save that was not answered and arrived before theirs', () => {
   it('is known by what it added, also when they renamed that since', () => {
     const sent: Draft = [

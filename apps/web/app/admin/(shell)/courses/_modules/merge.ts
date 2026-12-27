@@ -116,13 +116,25 @@ export function redo(sides: Sides, log: readonly Change[]): { draft: Draft; log:
 const sameTitle = (one: { title: string }, other: { title: string }): boolean =>
   one.title === other.title;
 
-const ASPECTS: readonly ((one: DraftItem, other: DraftItem) => boolean)[] = [
+/** An item with the key of the module it is in. Its place among the others there is left out. */
+interface Placed extends DraftItem {
+  moduleKey: string;
+}
+
+const placedIn = (draft: Draft): Placed[] =>
+  draft.flatMap(({ key, items }) => items.map((item) => ({ ...item, moduleKey: key })));
+
+const placedAt = (draft: Draft, key: string): Placed | undefined =>
+  placedIn(draft).find((item) => item.key === key);
+
+const ASPECTS: readonly ((one: Placed, other: Placed) => boolean)[] = [
   sameTitle,
+  (one, other) => one.moduleKey === other.moduleKey,
   (one, other) => one.description === other.description,
   (one, other) => sameContent(one.content, other.content),
 ];
 
-const isSameItem = (one: DraftItem, other: DraftItem): boolean =>
+const isSameItem = (one: Placed, other: Placed): boolean =>
   ASPECTS.every((same) => same(one, other));
 
 /** The names of what both sides changed. */
@@ -152,8 +164,8 @@ export function clashesOf({ base, stored }: Sides, mine: Draft, draft: Draft): C
       const [was, theirs] = [base, stored].map((side) => moduleAt(side, module.key));
       return isOverruled({ was, theirs, mine: module }, [sameTitle]);
     }),
-    ...itemsOf(draft).filter((item) => {
-      const [was, theirs] = [base, stored].map((side) => itemAt(side, item.key));
+    ...placedIn(draft).filter((item) => {
+      const [was, theirs] = [base, stored].map((side) => placedAt(side, item.key));
       return isOverruled({ was, theirs, mine: item }, ASPECTS);
     }),
   ];
@@ -162,8 +174,8 @@ export function clashesOf({ base, stored }: Sides, mine: Draft, draft: Draft): C
       const was = moduleAt(base, module.key);
       return was && !sameTitle(was, module) && !moduleAt(draft, module.key);
     }),
-    ...itemsOf(mine).filter((item) => {
-      const was = itemAt(base, item.key);
+    ...placedIn(mine).filter((item) => {
+      const was = placedAt(base, item.key);
       return was && !isSameItem(was, item) && !itemAt(draft, item.key);
     }),
   ];
