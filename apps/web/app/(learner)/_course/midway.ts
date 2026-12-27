@@ -36,7 +36,7 @@ export function midwayOf({ code, requestId, unsaved }: Refusal): Midway {
   return kind ? { kind, requestId: null, unsaved } : { kind: 'error_midway', requestId };
 }
 
-const MAYBE_LOST = 'Your latest work here may not have been saved.';
+export const MAYBE_LOST = 'Your latest work here may not have been saved.';
 
 /** What happened, without the usual word that the work is saved. */
 const WHILE_UNSAVED: Partial<Record<MessageKind, string>> = {

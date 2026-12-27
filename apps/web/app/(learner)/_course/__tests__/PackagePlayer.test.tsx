@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { LaunchResponse, MyCourse, ScormPlayerMessage } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -13,7 +13,7 @@ import { renderInTheme } from '../../../../test/render';
 import { launch, readCourse } from '../../_client/learner-api';
 import { openTabChannel, type TabMessage } from '../../_player/takeover';
 import { CourseView } from '../CourseView';
-import { COVER_NOTE, LAUNCH_PROBLEM, LOADING, STAGE_NOTE } from '../package-copy';
+import { CLOSE_QUESTION, COVER_NOTE, LAUNCH_PROBLEM, LOADING, STAGE_NOTE } from '../package-copy';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -303,6 +303,112 @@ describe('a SCORM course in its frame', () => {
   });
 });
 
+describe('content whose latest work has not reached the server', () => {
+  const MAYBE_LOST = /Your latest work here may not have been saved\.$/;
+  const CLOSE = 'Close the course';
+  const question = () => screen.queryByRole('alertdialog');
+  const answer = (name: string) =>
+    fireEvent.click(within(question() as HTMLElement).getByRole('button', { name }));
+  const waiting = async () => {
+    show();
+    await start();
+    await says({ event: 'waiting' });
+  };
+
+  it('is closed only after a question, and says then what may be missing', async () => {
+    await waiting();
+    fireEvent.click(button(CLOSE));
+    expect(within(question() as HTMLElement).getByText(CLOSE_QUESTION.waiting)).toBeTruthy();
+    answer('Keep it open');
+    await pass(CLOSING);
+    expect(question()).toBeNull();
+    expect(frame()).not.toBeNull();
+    fireEvent.click(button(CLOSE));
+    answer('Close anyway');
+    await pass(CLOSING);
+    expect(frame()).toBeNull();
+    const said = screen.getByText(MAYBE_LOST);
+    expect(said.textContent).toContain(COVER_NOTE.closed.text);
+  });
+
+  it('is asked about in other words when it is more than can be saved', async () => {
+    show();
+    await start();
+    await says({ event: 'stopped', reason: 'too_large' });
+    fireEvent.click(button(CLOSE));
+    expect(within(question() as HTMLElement).getByText(CLOSE_QUESTION.too_large)).toBeTruthy();
+  });
+
+  it('is asked about when the browser is offline, before a save was even tried', async () => {
+    show();
+    await start();
+    online(false);
+    fireEvent.click(button(CLOSE));
+    expect(question()).not.toBeNull();
+  });
+
+  it.each(['saved', 'finished'] as const)(
+    'closes at once after all when it is %s',
+    async (event) => {
+      await waiting();
+      fireEvent.click(button(CLOSE));
+      await says({ event });
+      // The question fades out first.
+      await pass(1000);
+      expect(question()).toBeNull();
+      fireEvent.click(button(CLOSE));
+      expect(question()).toBeNull();
+      await pass(CLOSING);
+      expect(screen.getByText(COVER_NOTE.closed.text)).toBeTruthy();
+    },
+  );
+
+  it.each([
+    ['superseded', 'elsewhere'],
+    ['ended', 'ended'],
+  ] as const)('is named when the launch is over: %s', async (reason, note) => {
+    show();
+    await start();
+    await says({ event: 'stopped', reason, unsaved: true });
+    expect(screen.getByText(MAYBE_LOST).textContent).toContain(COVER_NOTE[note].text);
+  });
+
+  it('is named when the launch has run out', async () => {
+    await waiting();
+    await pass(12 * HOUR + CLOSING);
+    expect(screen.getByText(MAYBE_LOST).textContent).toContain(COVER_NOTE.expired.text);
+  });
+
+  it('is not named twice when the note is about nothing else', async () => {
+    show();
+    await start();
+    await says({ event: 'stopped', reason: 'refused', unsaved: true });
+    expect(screen.getByText(COVER_NOTE.refused.text)).toBeTruthy();
+  });
+
+  it.each([
+    ['not_enrolled', 403],
+    ['course_not_published', 409],
+  ])('is not called saved when the course is no longer theirs: %s', async (code, status) => {
+    vi.mocked(readCourse).mockResolvedValue(refusal(code, status));
+    show();
+    await start();
+    await says({ event: 'stopped', reason: 'not_allowed', unsaved: true });
+    await pass();
+    expect(screen.getByText(MAYBE_LOST)).toBeTruthy();
+    expect(screen.queryByText(/is saved/)).toBeNull();
+  });
+
+  it('is forgotten with the next launch', async () => {
+    await waiting();
+    await says({ event: 'stopped', reason: 'superseded', unsaved: true });
+    await start('Continue here');
+    fireEvent.click(button(CLOSE));
+    await pass(CLOSING);
+    expect(screen.getByText(COVER_NOTE.closed.text)).toBeTruthy();
+  });
+});
+
 describe('leaving the content', () => {
   it('empties the frame first, so the content can save, then reads what it saved', async () => {
     show();
@@ -466,9 +572,11 @@ describe('a cmi5 course', () => {
     show(packageCourse('cmi5'));
     await start();
     online(false);
-    expect(screen.getByText(STAGE_NOTE.offline)).toBeTruthy();
-    online(true);
+    // Nothing tells whether this content sends its work again, so it is not promised.
+    expect(screen.getByText(STAGE_NOTE.offline_untold)).toBeTruthy();
     expect(screen.queryByText(STAGE_NOTE.offline)).toBeNull();
+    online(true);
+    expect(screen.queryByText(STAGE_NOTE.offline_untold)).toBeNull();
   });
 
   it('opens in a new tab when it must not be framed, by a link that goes after one use', async () => {

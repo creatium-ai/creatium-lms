@@ -18,6 +18,19 @@ interface Said {
   /** Why nothing is being saved right now, when that can pass. */
   trouble: 'offline' | 'too_large' | null;
   finished: boolean;
+  /** Work was refused, or could not be sent yet. */
+  unsaved: boolean;
+}
+
+/** Why the content's latest work is not saved. */
+export type AtRisk = 'waiting' | 'too_large';
+
+/** Null while closing the content loses nothing. Without a network its last save goes nowhere. */
+export function atRiskOf({ trouble, finished, unsaved }: Said, online: boolean): AtRisk | null {
+  if (finished || (online && !unsaved)) {
+    return null;
+  }
+  return trouble === 'too_large' ? 'too_large' : 'waiting';
 }
 
 export interface FrameState extends Said {
@@ -93,16 +106,20 @@ function useMessages(
 export function useFrameState(
   frame: FrameRef,
   { reports }: PackageOpening,
-  { check, stop, again }: PackageCourse,
+  { check, stop, again, setUnsaved }: PackageCourse,
 ): FrameState {
-  const [state, setState] = useState<Said>({ trouble: null, finished: false });
+  const [state, setState] = useState<Said>({ trouble: null, finished: false, unsaved: false });
   const { wait, arrived } = useWait();
   const stopped = async (reason: StopReason): Promise<void> => {
     const note = ENDS[reason];
     if (note !== undefined) {
       stop(note);
     } else if (reason === 'offline' || reason === 'too_large') {
-      setState((now) => ({ ...now, trouble: reason }));
+      setState((now) => ({
+        ...now,
+        trouble: reason,
+        unsaved: now.unsaved || reason === 'too_large',
+      }));
     } else if (await check()) {
       // The learner may still take the course, so it is only this launch that is over.
       stop('expired');
@@ -110,12 +127,22 @@ export function useFrameState(
   };
   const hear = (message: ScormPlayerMessage): void => {
     arrived();
+    if (message.event === 'waiting') {
+      setState((now) => ({ ...now, unsaved: true }));
+      return;
+    }
     if (message.event === 'stopped') {
+      // Before the reason: the note that takes the content's place needs to know.
+      setUnsaved((was) => was || message.unsaved === true);
       void stopped(message.reason);
       return;
     }
     const finished = message.event === 'finished';
-    setState((now) => ({ trouble: null, finished: now.finished || finished }));
+    setState((now) => ({
+      trouble: null,
+      finished: now.finished || finished,
+      unsaved: message.event === 'ready' && now.unsaved,
+    }));
     if (message.event !== 'ready') {
       again.within(finished ? 0 : SAVED_READ_WITHIN_MS);
     }

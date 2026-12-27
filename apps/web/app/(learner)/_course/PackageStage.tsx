@@ -3,11 +3,18 @@
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import type { PackageOpening } from '../_player/package-launch';
+import { ClosePackage } from './ClosePackage';
 import { useLessonFrame } from './look';
 import { LOADING, STAGE_NOTE } from './package-copy';
 import { Bar, Frame, FrameBox, OverFrame } from './Package.styles';
 import { ProgressBar } from './ProgressBar';
-import { useClosing, useFrameInViewOnTurn, useFrameState, type FrameState } from './use-frame';
+import {
+  atRiskOf,
+  useClosing,
+  useFrameInViewOnTurn,
+  useFrameState,
+  type FrameState,
+} from './use-frame';
 import { shareOf, type LivePlayable } from './use-course';
 import type { PackageCourse } from './use-package';
 import { useOnline, useWatch } from './use-watch';
@@ -32,9 +39,19 @@ const MAY = [
   'allow-downloads',
 ].join(' ');
 
-function noteOf({ trouble, wait, finished }: FrameState, online: boolean): string | null {
+const WARNINGS: ReadonlySet<string> = new Set([
+  STAGE_NOTE.offline,
+  STAGE_NOTE.offline_untold,
+  STAGE_NOTE.too_large,
+]);
+
+function noteOf(
+  { trouble, wait, finished }: FrameState,
+  { online, reports }: { online: boolean; reports: boolean },
+): string | null {
   if (!online || trouble === 'offline') {
-    return finished ? STAGE_NOTE.finished : STAGE_NOTE.offline;
+    const offline = reports ? STAGE_NOTE.offline : STAGE_NOTE.offline_untold;
+    return finished ? STAGE_NOTE.finished : offline;
   }
   if (trouble !== null) {
     return STAGE_NOTE[trouble];
@@ -47,7 +64,7 @@ function noteOf({ trouble, wait, finished }: FrameState, online: boolean): strin
 
 function StageNote({ note }: { note: string | null }): JSX.Element {
   const say = useWords();
-  const warns = note === STAGE_NOTE.offline || note === STAGE_NOTE.too_large;
+  const warns = note !== null && WARNINGS.has(note);
   return (
     <div role="status">
       {note === null ? null : <Notice tone={warns ? 'warning' : 'info'}>{say(note)}</Notice>}
@@ -100,8 +117,11 @@ export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.E
   const framed = useLessonFrame() !== null;
   const { closing, close } = useClosing(frame, course);
   const state = useFrameState(frame, opening, course);
-  const note = noteOf(state, useOnline());
-  const say = useWords();
+  const online = useOnline();
+  const note = noteOf(state, { online, reports: opening.reports });
+  const atRisk = atRiskOf(state, online);
+  const { setUnsaved } = course;
+  useEffect(() => setUnsaved(() => atRisk !== null), [atRisk, setUnsaved]);
   useWatch({ opening, live, course, close });
   useFrameInViewOnTurn(frame);
   useEffect(() => {
@@ -112,15 +132,7 @@ export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.E
     <Stage data-package={framed || undefined}>
       <Bar>
         <FullScreen frame={frame} />
-        <Button
-          variant="secondary"
-          size="lg"
-          loading={closing}
-          busyLabel="Closing"
-          onClick={() => void close('closed')}
-        >
-          {say('Close the course')}
-        </Button>
+        <ClosePackage closing={closing} atRisk={atRisk} onClose={() => void close('closed')} />
       </Bar>
       <StageNote note={note} />
       <ContentFrame
