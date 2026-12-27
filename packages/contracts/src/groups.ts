@@ -78,7 +78,15 @@ export const NewGroupBody = z.strictObject({
 export type NewGroupBody = z.infer<typeof NewGroupBody>;
 
 export const GroupChangesBody = z
-  .strictObject({ name: GroupName.optional(), description: GroupDescription.optional() })
+  .strictObject({
+    name: GroupName.optional(),
+    description: GroupDescription.optional(),
+    /** What the sender saw. A field sent with it is refused (409) when someone else changed it. */
+    was: z
+      .strictObject({ name: z.string(), description: z.string().nullable() })
+      .partial()
+      .optional(),
+  })
   .refine((changes) => changes.name !== undefined || changes.description !== undefined, {
     message: 'Give a name or a description to change',
   });
