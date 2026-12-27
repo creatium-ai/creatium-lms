@@ -15,6 +15,7 @@ const SENT = result({ mail: 'sent' });
 const TO_COPY = result({ mail: 'not_configured', link: LINK });
 const FAILED = result({ mail: 'failed', link: LINK });
 const MEMBER = result({ outcome: 'already_member' });
+const JUST_INVITED = result({ outcome: 'just_invited' });
 const DEACTIVATED = result({ outcome: 'already_member', deactivated: true });
 const INVALID = result({ outcome: 'invalid', email: 'ana@', personId: undefined });
 
@@ -24,6 +25,7 @@ describe('one line per address', () => {
     ['mail is not set up', TO_COPY, { status: 'link', link: LINK, personId: null }],
     ['the mail failed', FAILED, { status: 'failed', link: LINK, personId: PERSON_ID }],
     ['they are a member already', MEMBER, { status: 'member', link: null, personId: null }],
+    ['they got one a moment ago', JUST_INVITED, { status: 'recent', link: null, personId: null }],
     ['they are deactivated', DEACTIVATED, { status: 'deactivated', link: null, personId: null }],
     // Not deactivated: an API that says no is the same as one that says nothing.
     [

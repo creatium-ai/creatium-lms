@@ -77,5 +77,10 @@ other files:
 A SCORM lesson names the file its package opens (`launch`) and its item in the manifest (`identifier`).
 Without `identifier`, lessons with the same `launch` are taken in the order of the manifest.
 
+When an author puts a SCORM package inside a written lesson, the same lesson also names its
+`page` in `pages/`. This keeps the text and pictures around the activity. The LMS exports these
+courses as version 2 so older installations can ask for an update. Other courses still use
+version 1. Both versions can be imported.
+
 A file may be unpacked, changed and packed again, as long as `course.json` names every file that is in
 it.

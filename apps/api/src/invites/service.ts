@@ -63,6 +63,9 @@ function resultOf({ typed, email }: Address, row?: InvitedRow, sent?: Sent): Inv
   if (email === undefined || row === undefined) {
     return { email: typed, outcome: 'invalid' };
   }
+  if (row.outcome === 'just_invited') {
+    return row;
+  }
   if (row.outcome === 'already_member') {
     const { personId, deactivated: gone } = row;
     const marks = gone
@@ -80,6 +83,7 @@ function logCreated({ log }: InviteDeps, body: InvitesBody, results: readonly In
     level: 'info',
     msg: 'invite created',
     invited: count(results, (result) => result.outcome === 'invited'),
+    justInvited: count(results, (result) => result.outcome === 'just_invited'),
     alreadyMember: count(results, (result) => result.outcome === 'already_member'),
     deactivated: count(results, (result) => result.deactivated === true),
     invalid: count(results, (result) => result.outcome === 'invalid'),

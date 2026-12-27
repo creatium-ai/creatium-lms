@@ -9,6 +9,7 @@ import {
 import { CompletedDay } from './completion-mark.js';
 import { CourseKind, LinkActivity, LinkOpening } from './content.js';
 import { CourseCover } from './cover.js';
+import { PageDoc } from './page.js';
 import { VideoBefore } from './video.js';
 
 export const LearnerState = z.enum(['not_started', 'in_progress', 'completed']);
@@ -27,6 +28,8 @@ export const MyItem = z.object({
   activity: LinkActivity.optional(),
   openIn: LinkOpening.optional(),
   completion: LearnerCompletion,
+  /** It has words around its package. They come with `ItemPage`, and reading them starts nothing. */
+  hasPage: z.boolean().optional(),
   /** Left out unless the item is a video. */
   video: VideoBefore.optional(),
   state: LearnerState,
@@ -84,6 +87,10 @@ export const ItemLaunchResponse = LaunchResponse.extend({
   item: z.object({ id: z.guid(), title: z.string() }),
 });
 export type ItemLaunchResponse = z.infer<typeof ItemLaunchResponse>;
+
+/** The words around the package of an item. */
+export const ItemPage = z.object({ page: PageDoc });
+export type ItemPage = z.infer<typeof ItemPage>;
 
 /** A picture in a page of one of my courses. */
 export const ItemPictureParams = z.object({

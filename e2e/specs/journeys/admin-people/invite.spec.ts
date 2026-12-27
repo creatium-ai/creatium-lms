@@ -293,6 +293,28 @@ test.describe('inviting people', () => {
     });
   });
 
+  test('a list sent again at once says who was invited a moment ago', async ({
+    page,
+    signInAs,
+  }) => {
+    const people = new PeoplePage(page);
+    const invite = new InvitePage(page);
+    await signInAs('it-admin');
+    await people.openList();
+    for (const summary of ['2 invited', '1 invited, 2 invited a moment ago']) {
+      await invite.openButton.click();
+      await invite.emails.fill(summary === '2 invited' ? `${ANA}, ${BO}` : `${ANA}, ${BO}, ${CY}`);
+      await invite.send.click();
+      await expect(invite.summary).toHaveText(summary);
+      if (summary !== '2 invited') {
+        await expect(invite.result(ANA)).toContainText('Invited a moment ago');
+        await expect(invite.result(CY)).toContainText('Invite sent');
+        await expectSound(page);
+      }
+      await invite.done.click();
+    }
+  });
+
   test('one press on Send is enough while a slip is still to be named', async ({
     page,
     signInAs,

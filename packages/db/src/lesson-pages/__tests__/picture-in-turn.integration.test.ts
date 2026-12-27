@@ -6,6 +6,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import { launchItem } from '../../courses/items/launch.js';
 import { confirmCompletion } from '../../courses/progress.js';
 import * as schema from '../../schema.js';
+import { findMyItemPage } from '../mine.js';
 import { findMyLessonPicture } from '../pictures.js';
 
 let test: OpenTestDb;
@@ -46,10 +47,12 @@ describe('a picture in a lesson of a course that opens in order', () => {
   it('is not given while its lesson waits for another', async () => {
     const { who, firstId, ask } = await secondLesson();
     await putInOrder(who.courseId);
+    expect(await findMyItemPage(test.db, ask)).toBeUndefined();
     expect(await shown(ask)).toBeUndefined();
     const attemptId = await begin({ ...who, itemId: firstId });
     expect(await shown(ask)).toBeUndefined();
     await confirmCompletion(test.db, { ...who, attemptId });
+    expect(await findMyItemPage(test.db, ask)).toBeDefined();
     expect(await shown(ask)).toBe(ask.pictureId);
   });
 
