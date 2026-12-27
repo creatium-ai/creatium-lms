@@ -56,6 +56,13 @@ export type GroupRefusal = 'not_found' | 'name_taken' | 'not_manual' | 'in_use';
 
 export type GroupOutcome = { ok: true; group: GroupRecord } | { ok: false; refused: GroupRefusal };
 
+/** `was`: what the sender saw. Left out, the changes are written whatever is there. */
+export type GroupEdit = GroupChanges & { was?: GroupChanges };
+
+/** `changed_meanwhile`: someone else changed these since the sender saw them. */
+export type GroupEditOutcome =
+  GroupOutcome | { ok: false; refused: 'changed_meanwhile'; fields: (keyof GroupChanges)[] };
+
 /** `members_moved`: other people are in the group than the caller saw. */
 export type GroupDeletion = 'deleted' | 'members_moved' | Exclude<GroupRefusal, 'name_taken'>;
 

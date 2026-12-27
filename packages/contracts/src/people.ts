@@ -48,7 +48,12 @@ export const NewPersonBody = z.strictObject({
 export type NewPersonBody = z.infer<typeof NewPersonBody>;
 
 export const PersonChangesBody = z
-  .strictObject({ email: Email.optional(), displayName: DisplayName.optional() })
+  .strictObject({
+    email: Email.optional(),
+    displayName: DisplayName.optional(),
+    /** The email the sender saw. A change is refused (409) when someone else gave another since. */
+    was: z.strictObject({ email: z.string().trim().toLowerCase().optional() }).optional(),
+  })
   .refine((changes) => changes.email !== undefined || changes.displayName !== undefined, {
     message: 'Give a display name or an email to change',
   });

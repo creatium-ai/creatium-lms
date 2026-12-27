@@ -73,6 +73,7 @@ describe('renaming a unit', () => {
       kind: 'rename',
       id: SOUTH.id,
       name: 'South coast',
+      was: 'South',
     });
     await waitFor(() => expect(names()).toEqual(['North', 'South coast']));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -177,6 +178,7 @@ describe('moving a unit', () => {
       kind: 'move',
       id: MILL.id,
       parentId: SOUTH.id,
+      was: MILL.parentId,
     });
     await waitFor(() => expect(names()).toEqual(['North', 'Harbour', 'South', 'Mill']));
   });
@@ -186,7 +188,12 @@ describe('moving a unit', () => {
     const user = await openMove(MILL);
     await user.click(await place(/At the top/));
     await user.click(button('Move team'));
-    expect(changeUnitAction).toHaveBeenCalledWith({ kind: 'move', id: MILL.id, parentId: null });
+    expect(changeUnitAction).toHaveBeenCalledWith({
+      kind: 'move',
+      id: MILL.id,
+      parentId: null,
+      was: MILL.parentId,
+    });
     await waitFor(() => expect(row('Mill').getAttribute('aria-level')).toBe('1'));
     expect(names()).toEqual(['Mill', 'North', 'Harbour', 'South']);
   });

@@ -13,6 +13,7 @@ import type {
 } from '@open-lms/contracts';
 import { failure, invalid, withBody, withId, type Answer, type SentCode } from './answers.ts';
 import { GROUP_ROUTES } from './groups.ts';
+import { unlessMoved } from './changed-meanwhile.ts';
 import { seedGroups, type MockGroup } from './groups-data.ts';
 import { INVITE_ROUTES } from './invites.ts';
 import { COURSE_EMAIL_ROUTES } from './course-emails.ts';
@@ -240,8 +241,13 @@ const ROUTES: Route[] = [
     access: MANAGE,
     run: (call, parts) =>
       withId(parts, (id) =>
-        withBody(readChanges(call.body), (given) =>
-          answerOf(updatePerson(sceneOf(call, MANAGE), id, given)),
+        unlessMoved(
+          call.state.people.find((person) => person.id === id),
+          call.body,
+          (sent) =>
+            withBody(readChanges(sent), (given) =>
+              answerOf(updatePerson(sceneOf(call, MANAGE), id, given)),
+            ),
         ),
       ),
   },

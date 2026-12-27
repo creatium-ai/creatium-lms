@@ -4,13 +4,14 @@ import { recordAudit, type AuditActor, type PersonField, type Transaction } from
 import { CompanyLimitError } from '../company-limits.js';
 import { lockedPeopleCapacity } from './capacity.js';
 import { expireLiveInvite } from '../invites/end.js';
+import { movedFields } from '../moved-since.js';
 import * as schema from '../schema.js';
 import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { changePerson, openScene, refused, type AccountScene, type Step } from './change.js';
 import { type ScimAttributes } from './scim-read.js';
 import { toRecord } from './read.js';
-import { type Outcome, type PeopleActor, type PeoplePolicy } from './types.js';
+import { type Outcome, type PeopleActor, type PeoplePolicy, type Refusal } from './types.js';
 
 const { users } = schema;
 
@@ -81,6 +82,8 @@ export async function insertPerson(
 export interface PersonChanges {
   displayName?: string | null;
   email?: string;
+  /** What the sender saw. Left out, the email is written whatever is there. */
+  was?: { email?: string };
 }
 
 function canLink(row: typeof users.$inferSelect) {
@@ -116,6 +119,14 @@ function directoryChanges(
   return updates;
 }
 
+function emailRefusal(row: typeof users.$inferSelect, given: PersonChanges): Refusal | undefined {
+  if (row.externalId !== null) {
+    return 'email_fixed';
+  }
+  const email = row.email.toLowerCase();
+  return movedFields({ email }, given, given.was).length > 0 ? 'email_moved' : undefined;
+}
+
 // The email decides who gets the account at first sign-in. After it the sign-in provider owns it.
 export function editStep(given: PersonChanges | ScimAttributes): Step<AccountScene> {
   return async ({ tx }, { row }) => {
@@ -126,8 +137,9 @@ export function editStep(given: PersonChanges | ScimAttributes): Step<AccountSce
       changed.push('displayName');
     }
     if (email !== undefined && email !== row.email) {
-      if (row.externalId !== null) {
-        return 'email_fixed';
+      const refusal = emailRefusal(row, given);
+      if (refusal) {
+        return refusal;
       }
       changed.push('email');
     }
