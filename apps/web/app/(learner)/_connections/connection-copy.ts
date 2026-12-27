@@ -92,6 +92,13 @@ export const notConnected = (item: Connector): Connector => ({
   detail: null,
 });
 
+/** One that may have changed since: no state is shown as certain, not even the old one. */
+export const notKnown = (item: Connector): Connector => ({
+  ...item,
+  state: 'Not known',
+  detail: null,
+});
+
 /** Why a click did not work. The API's own words never reach the page, so these stand for them. */
 export function startFailure({ code }: ClientFailure, name: string): string {
   return code === 'not_found'
@@ -123,6 +130,14 @@ export const refusedBy = (name: string | null): string =>
   name === null
     ? 'The sign-in was refused, so nothing was connected. Tell your admin: the app there needs a fix.'
     : `${name} refused the sign-in, so nothing was connected. Tell your admin: the app at ${name} needs a fix.`;
+
+export const NOT_CONNECTED = 'Your account is not connected';
+
+/** For a last step whose answer was lost, when what is stored could not be read either. */
+export const MAYBE_CONNECTED = {
+  title: 'Your account may be connected',
+  text: 'No answer came, so nobody can say yet whether your account is connected. Look again in a moment.',
+} as const;
 
 export function finishFailure({ code }: ClientFailure): string {
   switch (code) {
