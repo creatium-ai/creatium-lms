@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { recordConsent, type ConsentAnswer, type ConsentEvent } from '../consents.js';
-import { openScene } from '../people/change.js';
+import { lockPeople, openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { connectorConnections, consentEvents, consents } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -79,6 +79,8 @@ export function answerSource(
   providers: readonly string[],
 ): Promise<ConsentEvent> {
   return db.transaction(async (tx) => {
+    // Held as for one account, so a yes at the same moment is seen. Nobody is refused a no here.
+    await lockPeople(tx, answer.organisationId, [answer.userId]);
     if (!answer.granted && providers.length > 0) {
       await tx
         .update(connectorConnections)

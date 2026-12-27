@@ -1,0 +1,173 @@
+import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
+import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
+import { partOf, whileChanging } from '../../__tests__/while-changing.js';
+import { type PeopleActor, type PeoplePolicy } from '../../people/types.js';
+import { connectorApps, connectorConnections, consents, users } from '../../schema.js';
+import { type Database } from '../../sign-in.js';
+import { answerCoachUse, answerSource, type CoachSource } from '../coach-use.js';
+import { saveOwnConnection } from '../connections.js';
+
+// The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
+const url = process.env.TEST_POSTGRES_URL;
+const OWN: PeoplePolicy = {
+  mayAct: () => true,
+  mayManage: () => true,
+  mayAssign: () => false,
+  canManageRoles: () => false,
+  protectedRole: '',
+  keptRoles: [],
+};
+const NOTICE = { noticeVersion: 'v1' };
+/** One source of two accounts, and one of them has a second source of its own. */
+const TICKETS: CoachSource = { source: 'tickets', providers: ['linear', 'jira'], ...NOTICE };
+const DOCS: CoachSource = { source: 'docs', providers: ['jira'], ...NOTICE };
+const SOURCES = { linear: [TICKETS], jira: [TICKETS, DOCS] };
+type Account = keyof typeof SOURCES;
+
+it.runIf(process.env.CI)('has a real Postgres to run on in CI', () => {
+  expect(url).toBeTruthy();
+});
+
+describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_000 }, () => {
+  let real: RealPostgres;
+  let db: TestDb;
+  let me: PeopleActor;
+
+  beforeAll(async () => {
+    real = await openRealPostgres(url ?? '', 'consent_races');
+    db = real.db as unknown as TestDb;
+  });
+  afterAll(() => real.close());
+  beforeEach(async () => {
+    const organisationId = await seedOrganisation(db);
+    const id = await seedPerson(db, organisationId, { status: 'active' });
+    me = { id, organisationId, requestId: null };
+    const accounts = ['linear', 'jira'].map((provider) => ({ organisationId, provider }));
+    const key = { sealedKey: 'made-up', sealedWith: 'made-up' };
+    await db
+      .insert(connectorApps)
+      .values(accounts.map((one) => ({ ...one, clientId: 'app', ...key })));
+    await db
+      .insert(connectorConnections)
+      .values(accounts.map((one) => ({ ...one, userId: id, ...key, coachesMayUse: false })));
+  });
+
+  const allow = (provider: Account, on: Database = db) =>
+    answerCoachUse(on, me, OWN, { provider, allowed: true, sources: SOURCES[provider] });
+  const refuse = ({ source, providers }: CoachSource = TICKETS, on: Database = db) => {
+    const { organisationId, id: userId } = me;
+    return answerSource(
+      on,
+      { organisationId, userId, source, granted: false, ...NOTICE },
+      providers,
+    );
+  };
+  const connect = (provider: Account, on: Database = db) => {
+    const key = { sealedKey: 'new', sealedWith: 'new' };
+    return saveOwnConnection(on, me, OWN, { provider, ...key, agreed: SOURCES[provider] });
+  };
+  const disconnected = (provider: Account) =>
+    db
+      .delete(connectorConnections)
+      .where(
+        and(eq(connectorConnections.userId, me.id), eq(connectorConnections.provider, provider)),
+      );
+
+  /** The accounts that coaches may use, and the sources with a yes. */
+  async function allowed(): Promise<string[]> {
+    const accounts = await db
+      .select({ name: connectorConnections.provider })
+      .from(connectorConnections)
+      .where(
+        and(eq(connectorConnections.userId, me.id), eq(connectorConnections.coachesMayUse, true)),
+      );
+    const sources = await db
+      .select({ name: consents.source })
+      .from(consents)
+      .where(and(eq(consents.userId, me.id), eq(consents.granted, true)));
+    return [...accounts, ...sources].map(({ name }) => name).sort();
+  }
+
+  it('a yes for one account turns that account off too', async () => {
+    await whileChanging(
+      real,
+      (other) => allow('linear', partOf(other)),
+      () => refuse(),
+    );
+
+    expect(await allowed()).toEqual([]);
+  });
+
+  it('a yes for one account is not brought back by a later yes for another one', async () => {
+    await whileChanging(
+      real,
+      (other) => allow('linear', partOf(other)),
+      () => refuse(),
+    );
+
+    await allow('jira');
+
+    expect(await allowed()).toEqual(['docs', 'jira', 'tickets']);
+  });
+
+  it('a yes that comes after it leaves only that account on', async () => {
+    await allow('jira');
+
+    await whileChanging(
+      real,
+      (other) => refuse(TICKETS, partOf(other)),
+      () => allow('linear'),
+    );
+
+    expect(await allowed()).toEqual(['docs', 'linear', 'tickets']);
+  });
+
+  it('a new account turns that account off too', async () => {
+    await disconnected('linear');
+
+    await whileChanging(
+      real,
+      (other) => connect('linear', partOf(other)),
+      () => refuse(),
+    );
+
+    expect(await allowed()).toEqual([]);
+  });
+
+  it('their account being closed to them still counts', async () => {
+    await allow('linear');
+    const { id } = me;
+    const deactivated = { status: 'deactivated', deactivatedAt: new Date() } as const;
+
+    await whileChanging(
+      real,
+      (other) => other.update(users).set(deactivated).where(eq(users.id, id)),
+      () => refuse(),
+    );
+
+    expect(await allowed()).toEqual([]);
+  });
+
+  it('the same no is fine for both', async () => {
+    await allow('linear');
+
+    await whileChanging(
+      real,
+      (other) => refuse(TICKETS, partOf(other)),
+      () => refuse(),
+    );
+
+    expect(await allowed()).toEqual([]);
+  });
+
+  it('a no to another source of the same account leaves both off, and neither waits forever', async () => {
+    await allow('linear');
+    await allow('jira');
+
+    await Promise.all([refuse(TICKETS), refuse(DOCS), refuse(TICKETS), refuse(DOCS)]);
+
+    expect(await allowed()).toEqual([]);
+  });
+});
