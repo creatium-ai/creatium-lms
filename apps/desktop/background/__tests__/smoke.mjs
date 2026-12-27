@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect } from '@playwright/test';
 import executablePath from 'electron';
+import { openTool } from '../../__tests__/settings.mjs';
 import { newSite } from '../store.mjs';
 
 const profile = await mkdtemp(join(tmpdir(), 'lms-recovery-'));
@@ -14,8 +15,13 @@ const firstId = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
 const secondId = '92e82ca8-98d9-435e-a496-4d0bd7e45bf0';
 const course = '/courses/' + firstId;
 const requests = [];
+const courseReads = [];
 const server = createServer((request, response) => {
   requests.push(request.url);
+  if (request.url.startsWith('/learner-api/me/courses?')) {
+    const send = courseReads.shift();
+    return send ? send(response) : response.writeHead(401).end();
+  }
   if (request.url === course) {
     response.writeHead(307, { Location: '/account/lms/open?address=two&course=' + firstId }).end();
     return;
@@ -53,6 +59,34 @@ async function open(app, launcher, address) {
   await expect(page.getByRole('heading')).toHaveText('Course list');
   assert.equal(await page.evaluate(() => 'desktop' in window), false);
   return page;
+}
+
+async function checkQuickOpen(app, firstMonitor, second) {
+  const send = (response) => {
+    const items = [{ available: true, course: { id: firstId, title: 'Field notes' } }];
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ items }));
+  };
+  courseReads.push(send);
+  const quick = await openTool(app, second, 'quick-open');
+  const options = quick.getByRole('option');
+  await expect(options).toContainText(['Field notes']);
+  await firstMonitor.evaluate((monitor) => monitor.refresh(true));
+  await expect(options).toHaveCount(1);
+
+  let delayed;
+  courseReads.push((response) => {
+    delayed = response;
+  });
+  const answer = quick.evaluate(() => window.quick.find(''));
+  await expect.poll(() => Boolean(delayed)).toBe(true);
+  await app.evaluate(({ app }) => app.activeMonitor().refresh(true));
+  try {
+    await expect(options).toHaveCount(0);
+    await expect(quick.locator('#name')).toBeEmpty();
+  } finally {
+    send(delayed);
+    assert.equal(await answer, undefined);
+  }
 }
 
 async function checkLinks(app, page, address, origin) {
@@ -98,7 +132,7 @@ try {
     assert.deepEqual(await launcher.evaluate(() => window.desktop.addresses()), []);
   });
   const one = { ...newSite(origin + '/one'), id: firstId };
-  const two = newSite(origin + '/two');
+  const two = { ...newSite(origin + '/two'), id: secondId };
   const sites = [{ ...one, rows: true }, { ...one, address: origin + '/other' }, two];
   await launch(JSON.stringify({ sites }), async (app, launcher) => {
     const saved = await launcher.evaluate(() => window.desktop.addresses());
@@ -107,9 +141,11 @@ try {
       [one.address, two.address],
     );
     const first = await open(app, launcher, one.address);
+    const firstMonitor = await app.evaluateHandle(({ app }) => app.activeMonitor());
     await first.evaluate(() => localStorage.setItem('test', 'first'));
     const second = await open(app, launcher, two.address);
     assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);
+    await checkQuickOpen(app, firstMonitor, second);
     await checkLinks(app, first, one.address, origin);
   });
 } finally {

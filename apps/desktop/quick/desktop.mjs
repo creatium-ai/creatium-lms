@@ -135,6 +135,12 @@ function show() {
   reveal(panel);
 }
 
+export function dismissQuick(win) {
+  if (selected && selected.win === win) {
+    dismiss();
+  }
+}
+
 export function attachQuick(win, address) {
   const { origin } = new URL(address);
   const site = { win, origin };
@@ -143,11 +149,6 @@ export function attachQuick(win, address) {
   win.on('focus', () => {
     active = site;
   });
-  const clear = () => {
-    if (selected === site) {
-      dismiss();
-    }
-  };
   const cookies = win.webContents.session.cookies;
   function changed(_event, cookie, cause, removed) {
     if (
@@ -155,17 +156,17 @@ export function attachQuick(win, address) {
       (cookie.name === 'lms_company' ||
         (cookie.name === 'lms_refresh_token' && cause !== 'overwrite'))
     ) {
-      clear();
+      dismissQuick(win);
     }
   }
   cookies.on('changed', changed);
   win.webContents.on('did-start-navigation', (event) => {
     if (event.isMainFrame) {
-      clear();
+      dismissQuick(win);
     }
   });
   win.once('closed', () => {
-    clear();
+    dismissQuick(win);
     cookies.off('changed', changed);
     sites.delete(site);
     if (active === site) {

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, ipcMain, Menu } from 'electron';
+import { dismissQuick } from '../quick/desktop.mjs';
 import { localWindow, reveal } from '../windows.mjs';
 import { place } from './tray.mjs';
 
@@ -71,6 +72,7 @@ export function notifications(site) {
 }
 
 export function closePanels(site) {
+  dismissQuick(site.window);
   site.today?.destroy();
   site.editor?.destroy();
 }
