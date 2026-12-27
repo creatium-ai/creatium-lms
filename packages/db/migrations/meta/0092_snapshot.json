@@ -1,6 +1,6 @@
 {
-  "id": "f4b57831-f177-401b-ae71-89a6f67701b4",
-  "prevId": "cb64386d-71f8-4b48-9187-a01c4c3e5891",
+  "id": "42f26801-cf62-462e-a53c-e5268d7842ab",
+  "prevId": "e781c9cf-cd3e-46e4-856b-5cd58ac0bf6f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4597,7 +4597,7 @@
         },
         "library_items_page_fits_kind": {
           "name": "library_items_page_fits_kind",
-          "value": "(\"library_items\".\"page_id\" is not null) = (\"library_items\".\"kind\" = 'page')"
+          "value": "case \"library_items\".\"kind\" when 'page' then \"library_items\".\"page_id\" is not null\n      when 'scorm' then true else \"library_items\".\"page_id\" is null end"
         },
         "library_items_launch_target_fits_kind": {
           "name": "library_items_launch_target_fits_kind",
@@ -4988,7 +4988,7 @@
         },
         "course_items_page_fits_kind": {
           "name": "course_items_page_fits_kind",
-          "value": "(\"course_items\".\"page_id\" is not null) = (\"course_items\".\"kind\" = 'page')"
+          "value": "case \"course_items\".\"kind\" when 'page' then \"course_items\".\"page_id\" is not null\n      when 'scorm' then true else \"course_items\".\"page_id\" is null end"
         },
         "course_items_launch_target_fits_kind": {
           "name": "course_items_launch_target_fits_kind",
