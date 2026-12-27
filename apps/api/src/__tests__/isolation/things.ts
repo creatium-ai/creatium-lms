@@ -6,6 +6,7 @@ import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_CONTENT,
+  LINK_CONTENT,
   seedCaptions,
   seedCourse,
   seedCourseFile,
@@ -54,13 +55,18 @@ export interface Things {
   video: string;
   /** One that was deleted, and can be brought back. */
   deletedCourse: string;
+  /** One that was taken out of `dividedCourse`, and can be brought back. */
+  removedItem: string;
   ltiTool: string;
   lineItem: string;
   scimToken: string;
 }
 
 /** What `seedEveryTable` leaves to be found. */
-type Found = Omit<Things, 'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse'>;
+type Found = Omit<
+  Things,
+  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem'
+>;
 
 export type Db = OpenTestDb['db'];
 export type Server = Express;
@@ -204,6 +210,24 @@ async function deletedCourse(db: Db, organisationId: string): Promise<string> {
   return id;
 }
 
+/** The same for a lesson taken out of a course, which can come back for a month only. */
+export const REMOVAL = new Date().toISOString().replace('Z', '000Z');
+
+async function removedItem(db: Db, organisationId: string, courseId: string): Promise<string> {
+  const place = { organisationId, courseId };
+  const [{ id }] = await db
+    .insert(schema.courseItems)
+    .values({
+      ...LINK_CONTENT,
+      ...place,
+      title: 'Taken out',
+      position: 0,
+      removedAt: new Date(REMOVAL),
+    })
+    .returning();
+  return id;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -218,6 +242,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
     deletedCourse: await deletedCourse(db, organisationId),
+    removedItem: await removedItem(db, organisationId, things.dividedCourse),
   };
 }
 

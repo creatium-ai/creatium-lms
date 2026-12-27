@@ -113,36 +113,26 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
     });
 }
 
+/** Hidden, not deleted: `restoreItem` can bring them back. */
 async function removeItems(
   tx: Transaction,
   course: Owner,
   removed: readonly string[],
-  started: ReadonlySet<string>,
 ): Promise<void> {
-  const ofCourse = eq(courseItems.courseId, course.id);
-  const hidden = removed.filter((id) => started.has(id));
-  const gone = removed.filter((id) => !started.has(id));
-  if (hidden.length > 0) {
+  if (removed.length > 0) {
+    const ofCourse = eq(courseItems.courseId, course.id);
     await tx
       .update(courseItems)
       .set({ moduleId: null, removedAt: sql`now()` })
-      .where(and(ofCourse, inArray(courseItems.id, hidden)));
-  }
-  if (gone.length > 0) {
-    await tx.delete(courseItems).where(and(ofCourse, inArray(courseItems.id, gone)));
+      .where(and(ofCourse, inArray(courseItems.id, [...removed])));
   }
 }
 
 /** Writes a plan. Modules are deleted last: one takes along the items that are still in it. */
-export async function writePlan(
-  tx: Transaction,
-  course: Owner,
-  plan: ModulePlan,
-  started: ReadonlySet<string>,
-): Promise<void> {
+export async function writePlan(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {
   await writeModules(tx, course, plan);
   await writeItems(tx, course, plan);
-  await removeItems(tx, course, plan.items.removed, started);
+  await removeItems(tx, course, plan.items.removed);
   const { removed } = plan.modules;
   if (removed.length > 0) {
     const ofCourse = eq(courseModules.courseId, course.id);

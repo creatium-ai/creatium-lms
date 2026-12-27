@@ -1,0 +1,131 @@
+import { randomUUID } from 'node:crypto';
+import { CourseModules, RemovedItemList } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
+import {
+  COACH_ITEM,
+  removalOf,
+  seedCourse,
+  seedItem,
+  seedLtiTool,
+  seedModule,
+  toolItem,
+} from '@open-lms/db/testing';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { openWorld, type Actor, type World } from '../../__tests__/world.js';
+
+const EMPTY = { kind: null, contentUrl: null, completionRule: null, published: false };
+
+let w: World;
+let author: Actor;
+let courseId: string;
+let lessons: Record<'guide' | 'talk' | 'coach', string>;
+
+beforeAll(async () => {
+  w = await openWorld();
+  author = await w.actor(['author']);
+});
+afterAll(() => w.close());
+beforeEach(async () => {
+  courseId = await seedCourse(w.db, w.org, EMPTY);
+  const module = await seedModule(w.db, { organisationId: w.org, courseId }, 0, 'Basics');
+  lessons = {
+    guide: await seedItem(w.db, module, 0, { title: 'Guide' }),
+    talk: await seedItem(w.db, module, 1, { title: 'Talk' }),
+    coach: await seedItem(w.db, module, 2, { ...COACH_ITEM, title: 'Coach' }),
+  };
+});
+
+const at = (itemId?: string) =>
+  `/courses/${courseId}/removed-items${itemId ? `/${itemId}/restore` : ''}`;
+/** Restores one, as someone who sees the removal there is. */
+const restore = async (itemId: string, removal?: string) =>
+  author.call('post', `${at(itemId)}?removal=${removal ?? (await removalOf(w.db, itemId))}`);
+const list = async (query = '') =>
+  RemovedItemList.parse((await author.call('get', `${at()}${query}`)).body);
+
+/** Saves the course with only these lessons. */
+async function keepOnly(...ids: string[]) {
+  const { body } = await author.call('get', `/courses/${courseId}/modules`);
+  const { revision, modules } = CourseModules.parse(body);
+  const items = modules.flatMap((module) => module.items).filter(({ id }) => ids.includes(id));
+  const kept = items.map(({ id, title }) => ({ id, title }));
+  const saved = { revision, modules: [{ title: 'Basics', items: kept }] };
+  expect((await author.call('put', `/courses/${courseId}/modules`, saved)).status).toBe(200);
+}
+
+it('lists the lessons taken out, page by page', async () => {
+  await keepOnly(lessons.guide, lessons.talk);
+  await keepOnly(lessons.guide);
+  const first = await list('?limit=1');
+  const rest = await list(`?limit=1&cursor=${first.nextCursor}`);
+  expect([...first.items, ...rest.items]).toMatchObject([
+    { id: lessons.talk, title: 'Talk', kind: 'link', started: false },
+    { id: lessons.coach, title: 'Coach', kind: 'coach', started: false },
+  ]);
+});
+
+it('brings one back, answers the course and logs only ids', async () => {
+  await keepOnly(lessons.guide);
+  const answer = await restore(lessons.talk);
+  expect(answer.status).toBe(200);
+  const { modules } = CourseModules.parse(answer.body);
+  expect(modules).toMatchObject([{ items: [{ title: 'Guide' }, { id: lessons.talk }] }]);
+  expect((await list()).items.map(({ id }) => id)).toEqual([lessons.coach]);
+  const line = w.logLines().find(({ msg }) => msg === 'removed lesson restored');
+  expect(line).toMatchObject({ courseId, itemId: lessons.talk });
+  expect(JSON.stringify(line)).not.toContain('Talk');
+});
+
+it.each([
+  ['an older removal than the last one', '?removal=2026-03-01T10:00:00.000000Z'],
+  ['no removal at all', ''],
+])('refuses a restore that names %s, and says so', async (_which, query) => {
+  await keepOnly(lessons.guide);
+  const before = await list();
+  const { status, body } = await author.call('post', `${at(lessons.talk)}${query}`);
+  expect([status, body.error.code]).toEqual([409, 'conflict']);
+  expect(body.error.message).toContain('removed again');
+  expect(body.error.details).toMatchObject([{ path: 'query.removal' }]);
+  expect(await list()).toEqual(before);
+});
+
+it('answers a restore that is sent again as one of a lesson that is not removed', async () => {
+  await keepOnly(lessons.guide);
+  const { removal } = (await list()).items.find(({ id }) => id === lessons.talk)!;
+  expect((await restore(lessons.talk, removal)).status).toBe(200);
+  expect((await restore(lessons.talk, removal)).status).toBe(404);
+});
+
+it('refuses one that learners cannot open, while the course is published', async () => {
+  await keepOnly(lessons.guide);
+  expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  const answer = await restore(lessons.coach);
+  expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
+});
+
+it('refuses one whose tool was removed, while the course is published, and says which', async () => {
+  const tool = await seedLtiTool(w.db, w.org);
+  const module = await seedModule(w.db, { organisationId: w.org, courseId }, 1, 'Outside');
+  const lab = await seedItem(w.db, module, 0, { ...toolItem(tool.id), title: 'Lab' });
+  await keepOnly(lessons.guide);
+  await w.db.update(schema.ltiTools).set({ removedAt: new Date() });
+  expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  const answer = await restore(lab);
+  expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
+  expect(answer.body.error.message).toContain('Lab');
+  expect((await list()).items.map(({ id }) => id)).toContain(lab);
+});
+
+it('knows only what was taken out of this course', async () => {
+  expect((await author.call('post', at(lessons.guide))).status).toBe(404);
+  expect((await author.call('post', at(randomUUID()))).status).toBe(404);
+  courseId = randomUUID();
+  expect((await author.call('get', at())).status).toBe(404);
+  expect((await author.call('post', at(lessons.guide))).status).toBe(404);
+});
+
+it('is not for people who cannot manage courses', async () => {
+  const learner = await w.actor();
+  expect((await learner.call('get', at())).status).toBe(403);
+  expect((await learner.call('post', at(lessons.guide))).status).toBe(403);
+});

@@ -1,5 +1,5 @@
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
-import { countsToRecord } from '../../audit-courses.js';
+import { countsToRecord } from '../../audit-course-modules.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
@@ -144,8 +144,7 @@ async function write(
   if (!course.hasModules) {
     await divide(tx, course, held.get(course.id));
   }
-  const started = [...held.values()].filter((item) => item.started).map(({ id }) => id);
-  await writePlan(tx, course, plan, new Set(started));
+  await writePlan(tx, course, plan);
   const finished = course.published ? await settleCourse(tx, course.id) : 0;
   const saved = await readModules(tx, await nextRevision(tx, course.id));
   return { course: saved, ...(finished > 0 && { finished }) };

@@ -63,7 +63,7 @@ it('removes old deleted courses first and their pages after them, and logs no mo
       courseId: stuck.courseId,
       organisationId: org,
     },
-    { level: 'info', msg: 'deleted courses removed for good', courses: 1 },
+    { level: 'info', msg: 'deleted courses removed for good', removed: 1 },
     { level: 'info', msg: 'unused lesson pages removed', pages: 1 },
   ]);
   expect(JSON.stringify(lines)).not.toMatch(/Stuck|Gone/);
@@ -78,9 +78,10 @@ it('does not stop the sweep of pages when the database fails it', async () => {
   const closed = await openTestDb();
   await closed.close();
   const stop = startPageSweep(closed.db, (line) => void lines.push(line));
-  await vi.waitFor(() => expect(lines).toHaveLength(2));
+  await vi.waitFor(() => expect(lines).toHaveLength(3));
   stop();
   expect(lines.map(({ msg }) => msg)).toEqual([
+    'removed lesson sweep failed',
     'deleted course sweep failed',
     'lesson page sweep failed',
   ]);

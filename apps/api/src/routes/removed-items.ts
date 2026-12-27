@@ -1,0 +1,99 @@
+import {
+  CourseModules,
+  CourseParams,
+  ItemParams,
+  type RemovedItem,
+  RemovedItemList,
+  RemovedItemsQuery,
+  RestoreItemQuery,
+} from '@open-lms/contracts';
+import {
+  type Database,
+  listRemovedItems,
+  type ReadModules,
+  type RemovedItemRow,
+  restoreItem,
+  type RestoreItemRefusal,
+  type RestoreItemResult,
+} from '@open-lms/db';
+import { decodeCursor, encodeCursor } from '../cursor.js';
+import { ApiError } from '../errors.js';
+import { type Api } from '../http/route.js';
+import { actorOf } from '../people/answer.js';
+import { toCourseModules } from './course-modules.js';
+import { EnrolmentListKey, iso, noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
+
+const ACCESS = 'courses.manage';
+const PATH = '/courses/:courseId/removed-items';
+
+const conflict = (message: string) => () => new ApiError('conflict', message);
+
+const REFUSALS: Record<RestoreItemRefusal, () => ApiError> = {
+  not_found: noSuchCourse,
+  item_not_found: () =>
+    new ApiError('not_found', 'There is no such removed lesson. It may be back, or gone for good.'),
+  removed_again: () =>
+    new ApiError(
+      'conflict',
+      'This lesson was restored and removed again since you saw it. Look at it again.',
+      [{ path: 'query.removal', message: 'This is not its latest removal' }],
+    ),
+  module_full: conflict('The last module is full. Add a module after it, or make room in it'),
+  course_full: conflict('This course is full. Take another lesson out first'),
+  not_launchable: conflict('This course is published, and this video has no length yet'),
+};
+
+function restored(result: RestoreItemResult): ReadModules {
+  if (result.status === 'restored') {
+    return result.course;
+  }
+  if (result.status === 'not_openable') {
+    throw notOpenable(result.item);
+  }
+  throw result.status === 'tool_removed' ? toolRemoved(result.item) : REFUSALS[result.status]();
+}
+
+const toRemoved = ({ removedAt, keptUntil, ...item }: RemovedItemRow): RemovedItem => ({
+  ...item,
+  removedAt: iso(removedAt),
+  keptUntil: iso(keptUntil),
+});
+
+/** The lessons taken out of a course, which can come back for a month. */
+export function registerRemovedItems(api: Api, db: () => Database): void {
+  api.route({
+    method: 'get',
+    path: PATH,
+    access: ACCESS,
+    params: CourseParams,
+    query: RemovedItemsQuery,
+    response: RemovedItemList,
+    errors: ['not_found'],
+    handler: async ({ principal: { organisationId }, params, query: { cursor, limit } }) => {
+      const after = decodeCursor(EnrolmentListKey, cursor);
+      const page = await listRemovedItems(db(), { ...params, organisationId, after, limit });
+      if (!page) {
+        throw noSuchCourse();
+      }
+      return { items: page.items.map(toRemoved), nextCursor: encodeCursor(page.next) };
+    },
+  });
+
+  /** It goes to the end of the last module, with what people did in it. */
+  api.route({
+    method: 'post',
+    path: `${PATH}/:itemId/restore`,
+    access: ACCESS,
+    params: ItemParams,
+    query: RestoreItemQuery,
+    response: CourseModules,
+    errors: ['not_found', 'conflict', 'item_not_openable'],
+    handler: async ({ principal, params, query: { removal }, requestId, log }) => {
+      const place = { ...params, removal };
+      const result = await restoreItem(db(), actorOf(principal, requestId), place);
+      const course = restored(result);
+      log({ level: 'info', msg: 'removed lesson restored', ...params });
+      return toCourseModules(db(), principal.organisationId, course);
+    },
+  });
+}

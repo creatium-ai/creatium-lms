@@ -59,9 +59,9 @@ describe.skipIf(!url)('learning while an author changes the course', { timeout: 
       expect(saved.status).toBe('saved');
       const [item] = await db.select().from(courseItems).where(eq(courseItems.id, itemId));
       const made = await db.$count(attempts, eq(attempts.itemId, itemId));
-      // An item someone opened is hidden with what they did; one nobody opened is deleted.
+      // It is hidden either way, as it can be brought back.
       expect([launched.status, item?.removedAt instanceof Date, made]).toEqual(
-        launched.status === 'launched' ? ['launched', true, 1] : ['item_not_found', false, 0],
+        launched.status === 'launched' ? ['launched', true, 1] : ['item_not_found', true, 0],
       );
     }
   });

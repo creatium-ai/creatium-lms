@@ -10,6 +10,7 @@ import {
   type ActivityMark,
 } from './activity-view';
 import { BRAND_DID } from './brand-words';
+import { LEARNING_PATH_DID } from './learning-path-words';
 import {
   countedPeople,
   MEMBERSHIP_AFTER,
@@ -80,6 +81,7 @@ const DID: Readonly<Record<string, string>> = {
   'course.scorm_package_added': 'added a SCORM package to',
   'course.cmi5_package_added': 'added a cmi5 package to',
   'course.modules_changed': 'changed the modules of',
+  'course.item_restored': 'brought a lesson back into',
   'course.exported': 'exported',
   'course.learners_exported': 'exported the learners of',
   'course.category_renamed': 'renamed a course category of',
@@ -110,13 +112,7 @@ const DID: Readonly<Record<string, string>> = {
   'ai_provider.saved': 'changed the AI settings for',
   'ai_provider.removed': 'removed the key for',
   'ai_provider.chosen': 'chose the AI provider',
-  'learning_path.created': 'created',
-  'learning_path.updated': 'changed',
-  'learning_path.deleted': 'deleted',
-  'learning_path.courses_set': 'changed the courses of',
-  'learning_path.assigned': 'assigned',
-  'learning_path.assignment_changed': 'changed a due date of',
-  'learning_path.unassigned': 'removed an assignment of',
+  ...LEARNING_PATH_DID,
 };
 // An API newer than this build can record a kind of change it has no words for.
 const DID_SOMETHING = 'made a change to';

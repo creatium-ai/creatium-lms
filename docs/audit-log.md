@@ -20,7 +20,8 @@ admins and auditors can read it. Nobody can change or delete a record from the L
   lists the ids of the enrollment rules and learning paths the course was in
 - People enrolled in a course by hand, and enrollments taken back by hand
 - A course marked as completed for somebody by hand, and that completion undone
-- Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
+- Course packages (SCORM and cmi5), changes to a course's modules, lessons brought back into it, and
+  enrollment rules
 - Video uploads, and the course a video is put in or taken out of
 - Captions of a video: added, replaced and removed
 - Learning paths: their courses, and who they are assigned to

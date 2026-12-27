@@ -66,7 +66,8 @@ export const MOVE_WAITING_MESSAGE =
   'A move is waiting for the old LMS to answer. If that is gone for good, whoever runs this server can open your LMS here.';
 
 /** In the message about a full storage. The admin pages have the way to those courses after it. */
-export const DELETED_COURSES_COUNT = 'Deleted courses count until they are gone for good.';
+export const DELETED_COURSES_COUNT =
+  'Deleted courses and lessons count until they are gone for good.';
 
 export function companyLimitMessage(
   kind: 'people' | 'storage',

@@ -150,7 +150,7 @@ describe('one storage limit across upload routes', () => {
     const kept = await author.call('put', path, picture);
     refused(kept);
     expect(kept.body.error.message).toContain(
-      'Deleted courses count until they are gone for good.',
+      'Deleted courses and lessons count until they are gone for good.',
     );
     const deletion = await stored.deletion(w.db, full.courseId);
     const gone = `/deleted-courses/${full.courseId}?deletion=${deletion}`;

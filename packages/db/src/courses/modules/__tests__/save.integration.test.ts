@@ -183,8 +183,11 @@ describe('an item people have started', () => {
 
     expect(await titlesOf(courseId)).toEqual([['Basics', []]]);
     const left = await storedModules.itemsOf(t.db, courseId);
-    expect(left).toMatchObject([{ id: a, moduleId: null, removedAt: expect.any(Date) }]);
-    expect(left.map(({ id }) => id)).not.toContain(b);
+    const hidden = { moduleId: null, removedAt: expect.any(Date) };
+    expect(left).toHaveLength(3);
+    expect(left).toEqual(
+      expect.arrayContaining([a, b].map((id) => expect.objectContaining({ id, ...hidden }))),
+    );
     expect(await t.db.select().from(attempts).where(eq(attempts.itemId, a))).toHaveLength(1);
     expect(await save(courseId, 1, [{ title: 'Again', items: [page('A', a)] }])).toEqual({
       status: 'unknown',
@@ -195,7 +198,8 @@ describe('an item people have started', () => {
     const { courseId, a } = await twoModules();
     await start(courseId, a);
     expect(await save(courseId, 0, [])).toMatchObject({ status: 'saved' });
-    expect(await storedModules.itemsOf(t.db, courseId)).toMatchObject([{ id: a, moduleId: null }]);
+    const items = await storedModules.itemsOf(t.db, courseId);
+    expect(items.find(({ id }) => id === a)).toMatchObject({ moduleId: null });
   });
 
   it('keeps its kind, but may get another address', async () => {

@@ -20,6 +20,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/packages.ts addItem',
     'courses/modules/packages.ts changeItem',
     'courses/modules/publish.ts publishModules',
+    'courses/modules/restore.ts lastModule',
+    'courses/modules/restore.ts putBack',
+    'courses/modules/restore.ts removedItem',
     'courses/modules/revision.ts nextRevision',
     'courses/modules/write.ts divide',
     'courses/modules/write.ts removeItems',
@@ -28,6 +31,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/scorm/insert.ts nextVersion',
     'lesson-pages/change.ts savePage',
     'lesson-pages/copy.ts copyPage',
+  ],
+  'it looks for the course first, with the condition': [
+    'courses/modules/removed.ts listRemovedItems',
   ],
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
@@ -77,10 +83,14 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
+    // A lesson taken out of a course that was deleted since does not wait for the course.
+    'courses/modules/removed.ts deleteOldItems',
+    'courses/modules/removed.ts oldOnes',
     // Its files must stay when it was made and deleted before anyone heard of it.
     'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts removeHeld',
+    'lesson-pages/gone.ts pagesAreGone',
     'videos/captions.ts isPlayedBy',
     // One can come back, and be published, before the page of it is written.
     'lesson-pages/change.ts holdCourseOf',
