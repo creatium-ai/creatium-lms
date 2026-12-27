@@ -1,10 +1,11 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
+import { styled, ThemeProvider } from '@mui/material/styles';
 import type { CertificateDetails } from '@open-lms/contracts';
-import { Button, Dialog, Lozenge } from '@open-lms/maker-ui';
+import { Button, createMakerTheme, Dialog, Lozenge, parseHex } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
+import { readable } from '../../_brand/color';
 import { CertificateFace, type CertificateBrand } from '../../_certificates/CertificateFace';
 import styles from './certificate.module.css';
 
@@ -30,13 +31,26 @@ export interface CertificateView {
   brand?: CertificateBrand;
 }
 
-/** Only the signed-in learner's own issued award is passed down by the course loader. */
+// The dialog and its print copy use the same opaque paper, including in Room.
+const paper = createMakerTheme();
+
+function Award({ award, brand }: CertificateView) {
+  const color = parseHex(brand?.primary ?? '');
+  const primary = color ? readable(color, paper.maker.surface.actionSecondary) : undefined;
+  return (
+    <ThemeProvider theme={paper}>
+      <CertificateFace award={award} brand={{ ...brand, primary }} />
+    </ThemeProvider>
+  );
+}
+
+/** The caller must provide only the signed-in learner’s own issued award. */
 export function Certificate(props: CertificateView): JSX.Element {
   const { status } = props.award;
   const valid = status === 'valid';
   return (
     <Page>
-      <CertificateFace {...props} />
+      <Award {...props} />
       <div className={styles.actions}>
         <Footer>
           <div data-expired={!valid || undefined}>
@@ -69,7 +83,7 @@ export function CertificateButton(props: CertificateView) {
       {open && props.award.status === 'valid'
         ? createPortal(
             <div className={styles.printOnly} aria-hidden="true">
-              <CertificateFace {...props} />
+              <Award {...props} />
             </div>,
             document.body,
           )

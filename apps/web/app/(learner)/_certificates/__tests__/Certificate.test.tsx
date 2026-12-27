@@ -2,6 +2,7 @@ import type { CertificateDetails } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme as render } from '../../../../test/render';
+import { MakerColors as Room } from '../../_themes/studio/maker-colors';
 import { Certificate, CertificateButton } from '../Certificate';
 
 const award: CertificateDetails = {
@@ -19,6 +20,25 @@ afterEach(() => {
 });
 
 describe('a printable certificate of completion', () => {
+  it('keeps ink on opaque paper in both the Room dialog and its print copy', async () => {
+    render(
+      <Room>
+        <CertificateButton award={award} brand={{ primary: '#FFFFFF' }} />
+      </Room>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Certificate' }));
+    await screen.findByRole('dialog');
+    const copies = screen.getAllByRole('article', { hidden: true });
+    expect(copies).toHaveLength(2);
+    for (const copy of copies) {
+      const white = 'rgb(255, 255, 255)';
+      expect(getComputedStyle(copy).backgroundColor).toBe(white);
+      for (const label of [award.recipient, award.company, award.course, '28 March 2026']) {
+        expect(getComputedStyle(within(copy).getByText(label)).color).not.toBe(white);
+      }
+    }
+  });
+
   it('opens the award from a finished course and uses the configured company logo', async () => {
     render(<CertificateButton award={award} brand={{ picture: '/sample.svg' }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Certificate' }));
