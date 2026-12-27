@@ -35,9 +35,9 @@ export class Keeper {
   private readonly typed = new Set<keyof Written>();
   /** Somebody else's change is on screen. Nothing is sent until "Done" is chosen under it. */
   private isHeld = false;
-  /** What each try to add a new page said. Any of them may be what the library has. */
+  /** What each try of a new page said. Any of them may be what the library has. */
   private readonly tries: Partial<Written>[] = [];
-  /** Set for one change: what an earlier try added, as it was read. */
+  /** Set until a change that saves over an earlier try is answered: what it was read as. */
   private seenUpdatedAt?: string;
 
   constructor(
@@ -90,22 +90,44 @@ export class Keeper {
     if (changes === null || this.isHeld) {
       return;
     }
-    const { id } = this.now;
+    const { id, title, pageId } = this.now;
     const { seenUpdatedAt } = this;
-    this.seenUpdatedAt = undefined;
-    if (id === null) {
-      this.tries.push(changes);
+    if (id === null || seenUpdatedAt !== undefined) {
+      this.tries.push({ title, pageId: pageId ?? undefined });
     }
     const about = id === null ? { key: this.key } : seenUpdatedAt && { seenUpdatedAt };
     const result = await send({ id, ...about, ...changes });
+    await this.answered(changes, result, seenUpdatedAt);
+  }
+
+  private async answered(
+    changes: Partial<Written>,
+    result: KeepPageResult,
+    seenUpdatedAt?: string,
+  ): Promise<void> {
+    // Without an answer it may not have arrived, so the next one is checked the same way.
+    if (result.kind !== 'unreachable') {
+      this.seenUpdatedAt = undefined;
+    }
     if (result.kind === 'kept') {
       await this.keep(changes, result);
+    } else if (result.kind === 'stale') {
+      await this.meet(changes, result, seenUpdatedAt);
     } else {
       this.lose(changes);
-      // Changed since it was read, by whoever it was: nothing is sent over it unasked.
-      if (result.kind === 'conflict') {
-        this.hold(movedPageText(null, false));
-      }
+    }
+  }
+
+  /** Refused: by an earlier try of this page that did arrive, or else by someone, or elsewhere. */
+  private async meet(sent: Partial<Written>, now: KeptPage, refused?: string): Promise<void> {
+    this.inLibrary = { title: now.title, pageId: now.pageId };
+    // Read the same again, it would be refused again.
+    if (now.updatedAt !== refused && this.wasSent(now)) {
+      this.seenUpdatedAt = now.updatedAt;
+      await this.send();
+    } else {
+      // Nothing is sent over it unasked.
+      this.hold(movedFrom(sent, now) ?? movedPageText(null, false));
     }
   }
 
