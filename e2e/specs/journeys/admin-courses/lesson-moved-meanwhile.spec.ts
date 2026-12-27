@@ -1,7 +1,8 @@
 import { expect, test } from '../../../fixtures/test';
-import { controlCourses, moveLessonElsewhere } from '../../../helpers/courses-api';
+import { controlCourses } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
+import { moveLessonElsewhere } from '../../../helpers/move-lesson';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
 import { DIVIDED as D } from '../../../mock-api/modules-data';
