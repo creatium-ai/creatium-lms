@@ -360,3 +360,18 @@ test('the organisation starts with one invite in each state the list draws', () 
   assert.ok(state('expired').invite.expiresAt < NOW);
   assert.ok(state('sent').invite.expiresAt > NOW);
 });
+
+test('a mail that may have arrived says so, and holds the next one back for a minute', () => {
+  const given = scene(ADMIN, { mail: 'unsure' });
+  const [result] = sendInvites(given, { emails: ['new@example.org'] }).results;
+  assert.equal(result.mail, 'failed');
+  assert.equal(result.unsure, true);
+  assert.ok(result.link);
+  const { invite } = given.people.find(({ id }) => id === result.personId);
+  assert.equal(invite.unsure, true);
+  assert.equal(resendInvite(given, result.personId).refused, 'too_soon');
+  const later = { ...given, now: at(MINUTE) };
+  const { answer } = resendInvite(later, result.personId);
+  assert.equal(answer.unsure, true);
+  assert.equal(answer.nextResendAt, at(2 * MINUTE));
+});
