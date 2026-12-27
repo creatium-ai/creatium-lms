@@ -2,7 +2,9 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCmi5Package } from '../../__tests__/cmi5-seeds.js';
 import {
+  COACH_CONTENT,
   LINK_CONTENT,
+  ROLEPLAY_CONTENT,
   seedCourse,
   seedEnrolment,
   VIDEO_CONTENT,
@@ -83,6 +85,19 @@ describe('an upload whose course was given something else to open', () => {
     expect(await save({ content: second as CourseChanges['content'] })).toBe('updated');
     expect(await attach(video)).toBe('not_completing');
     expect(await course()).toMatchObject({ kind: 'lti', ltiToolId: second.ltiToolId });
+  });
+
+  // Both on one server: only the id it knows them by tells them apart.
+  it.each([
+    ['coach', COACH_CONTENT],
+    ['roleplay', ROLEPLAY_CONTENT],
+  ])('does not take the place of another %s put in place of one', async (_kind, first) => {
+    const second = { ...first, launchTargetId: 'another-7' };
+    await save({ content: first });
+    const video = await uploadTo();
+    expect(await save({ content: second })).toBe('updated');
+    expect(await attach(video)).toBe('not_completing');
+    expect(await course()).toMatchObject(second);
   });
 
   it('does not take the place of a newer version of the package', async () => {
