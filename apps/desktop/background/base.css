@@ -1,4 +1,4 @@
-@import url('tokens.css');
+@import url('../tokens.css');
 @font-face {
   font-family: Inter;
   src: url('../../web/public/assets/site/fonts/inter.woff2') format('woff2');
@@ -8,7 +8,7 @@
   box-sizing: border-box;
 }
 :root {
-  background: var(--surface-actionSecondary);
+  background: var(--paper-50);
   color: var(--text-primary);
   font: var(--body);
 }
@@ -25,6 +25,7 @@ main {
   padding: var(--space-lg);
 }
 h1 {
+  color: var(--surface-action);
   font: var(--sectionTitle);
   letter-spacing: var(--sectionTitle-tracking);
 }

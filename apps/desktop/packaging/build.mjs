@@ -26,7 +26,7 @@ async function stage() {
     main: 'desktop/packaging/entry.mjs',
   };
   await writeFile(join(source, 'package.json'), JSON.stringify(manifest));
-  const files = ['packaging/entry.mjs', 'packaging/sample.mjs'];
+  const files = ['packaging/entry.mjs', 'packaging/sample.mjs', 'daylight.jpg'];
   for (const item of await readdir('.', { withFileTypes: true })) {
     if (
       item.isDirectory() &&

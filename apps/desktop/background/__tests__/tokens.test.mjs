@@ -9,7 +9,7 @@ const source = new URL(
   '../../../../packages/maker-ui/src/theme/tokens/maker-tokens.json',
   import.meta.url,
 );
-const output = new URL('../tokens.css', import.meta.url);
+const output = new URL('../../tokens.css', import.meta.url);
 const maker = JSON.parse(readFileSync(source, 'utf8'));
 const rules = [];
 function add(name, value) {
@@ -22,6 +22,8 @@ for (const group of ['space', 'corner', 'controlHeight', 'iconSize', 'borderWidt
   }
 }
 for (const name of [
+  'paper.50',
+  'teal.50',
   'text.primary',
   'text.secondary',
   'text.link',
@@ -40,7 +42,17 @@ for (const name of [
   const value = name.split('.').reduce((token, key) => token[key], maker);
   add(name.replaceAll('.', '-'), value.toLowerCase());
 }
-for (const name of ['sectionTitle', 'sectionHeader', 'body', 'bodySm', 'buttonMd', 'cardTitle']) {
+for (const name of [
+  'pageTitle',
+  'buttonSm',
+  'buttonLg',
+  'sectionTitle',
+  'sectionHeader',
+  'body',
+  'bodySm',
+  'buttonMd',
+  'cardTitle',
+]) {
   const style = maker.typography[name];
   add(
     name,

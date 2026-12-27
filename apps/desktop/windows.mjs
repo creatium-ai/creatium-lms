@@ -16,7 +16,7 @@ export function createWindow(title, preload, size = {}, partition) {
     minHeight: 530,
     ...size,
     show: false,
-    backgroundColor: '#fffcf7',
+    backgroundColor: '#fdfbf7',
     webPreferences: {
       partition: partition ?? 'lms-' + randomUUID(),
       preload,
