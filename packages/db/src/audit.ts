@@ -25,6 +25,7 @@ import { type Database } from './sign-in.js';
 // Only a transaction can write a record, so it is saved or undone with the change it describes.
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
+export { nobodyIn } from './audit-actor.js';
 export { type AuditActor, type ScimActor };
 export type { OwnSignInAction } from './audit-own-sign-in.js';
 export type { UnitField } from './audit-units.js';

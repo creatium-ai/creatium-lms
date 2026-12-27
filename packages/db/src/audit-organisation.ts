@@ -9,6 +9,7 @@ const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 /** What happened to the company itself. Its names are not kept in the record. */
 export interface OrganisationAudit {
+  'organisation.created': Record<string, never>;
   'organisation.closed': Record<string, never>;
   'organisation.reopened': Record<string, never>;
   'organisation.renamed': Record<string, never>;
@@ -26,6 +27,7 @@ export interface OrganisationAudit {
 const none = (): Record<string, never> => ({});
 
 export const ORGANISATION_DETAILS = {
+  'organisation.created': none,
   'organisation.closed': none,
   'organisation.reopened': none,
   'organisation.renamed': none,
@@ -44,6 +46,7 @@ export const ORGANISATION_DETAILS = {
 };
 
 export const ORGANISATION_TARGETS = {
+  'organisation.created': 'organisation',
   'organisation.closed': 'organisation',
   'organisation.reopened': 'organisation',
   'organisation.renamed': 'organisation',

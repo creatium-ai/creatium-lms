@@ -1,5 +1,6 @@
 /** What an audit record says was done to the company itself. */
 export const ORGANISATION_DID: Readonly<Record<string, string>> = {
+  'organisation.created': 'created',
   'organisation.closed': 'closed',
   'organisation.reopened': 'reopened',
   'organisation.setup_completed': 'completed setup for',

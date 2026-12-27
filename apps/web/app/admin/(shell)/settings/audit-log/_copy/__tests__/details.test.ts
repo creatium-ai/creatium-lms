@@ -189,6 +189,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       previousAllowedFields: [],
     },
   ],
+  'organisation.created': ['organisation', {}],
   'organisation.closed': ['organisation', {}],
   'organisation.reopened': ['organisation', {}],
   'organisation.renamed': ['organisation', {}],

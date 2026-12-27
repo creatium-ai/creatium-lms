@@ -101,6 +101,7 @@ export const AUDIT_ACTIONS = [
   'brand.theme_changed',
   'mcp.settings_updated',
   'context_policy.updated',
+  'organisation.created',
   'organisation.setup_completed',
   'organisation.renamed',
   'organisation.closed',
