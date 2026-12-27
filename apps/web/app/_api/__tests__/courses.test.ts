@@ -135,10 +135,10 @@ describe('the courses API: changes', () => {
 
   it('deletes a course, and says a refused delete is a conflict', async () => {
     const gone = answering(200, { id: COURSE_ID });
-    expect(await deleteCourse(COURSE_ID, session(gone))).toMatchObject({ ok: true });
-    expect(request(gone)).toEqual(['DELETE', ONE]);
+    expect(await deleteCourse(COURSE_ID, false, session(gone))).toMatchObject({ ok: true });
+    expect(request(gone)).toEqual(['DELETE', `${ONE}?wasPublished=false`]);
     const kept = answering(409, { error: { code: 'conflict', message: 'x', requestId: 'r' } });
-    expect(await deleteCourse(COURSE_ID, session(kept))).toMatchObject({ kind: 'conflict' });
+    expect(await deleteCourse(COURSE_ID, true, session(kept))).toMatchObject({ kind: 'conflict' });
   });
 
   it('enrols and removes one person', async () => {

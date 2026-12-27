@@ -73,8 +73,8 @@ export async function copyCourseAction(
   return makeCopy(id, shownPhoto, key);
 }
 
-export async function deleteCourseAction(id: string): Promise<DeleteResult> {
-  return removeCourse(id);
+export async function deleteCourseAction(id: string, wasPublished: boolean): Promise<DeleteResult> {
+  return removeCourse(id, wasPublished);
 }
 
 export async function readModulesAction(id: string): Promise<ModulesAnswer> {

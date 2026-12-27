@@ -2,6 +2,7 @@ import { type Person } from '@open-lms/contracts';
 import { type Outcome, type PeopleActor, type PersonRecord, type Refusal } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
+import { changedMeanwhile } from '../http/changed-meanwhile.js';
 
 export function toPerson(record: PersonRecord): Person {
   return {
@@ -37,6 +38,7 @@ const REFUSALS: Record<Refusal, () => ApiError> = {
   last_holder: conflict('The organization must keep at least one active admin'),
   email_taken: conflict('A person with this email already exists'),
   email_fixed: conflict('This person has signed in, so their email can no longer be changed here'),
+  email_moved: () => changedMeanwhile('this person', ['email']),
   name_from_directory: conflict(
     "Your name comes from your organization's directory, so it can only be changed there",
   ),

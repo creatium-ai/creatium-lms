@@ -2,6 +2,7 @@ import {
   Course,
   CourseParams,
   CreateCourseBody,
+  DeleteCourseQuery,
   DeletedCourse,
   UpdateCourseBody,
 } from '@open-lms/contracts';
@@ -30,6 +31,7 @@ import {
 } from './course-content.js';
 import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
+import { notDeleted } from './course-not-deleted.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
 import { registerCoursePublishing } from './course-publishing.js';
 import { REFUSED, refusedChange } from './course-refused.js';
@@ -56,7 +58,7 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
     body: CreateCourseBody,
     response: Course,
     status: 201,
-    errors: ['lti_unavailable'],
+    errors: ['lti_unavailable', 'company_categories_limit'],
     handler: async ({ principal, requestId, body, log }) => {
       if (body.content?.kind === 'video' && body.content.url === undefined) {
         throw new ApiError('conflict', REFUSED.no_file);
@@ -105,7 +107,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
     params: CourseParams,
     body: UpdateCourseBody,
     response: Course,
-    errors: ['lti_unavailable'],
+    errors: ['lti_unavailable', 'company_categories_limit'],
     handler: async ({ principal, requestId, params, body, log }) => {
       const { content, was } = body;
       const changes = {
@@ -128,14 +130,13 @@ function registerDelete(api: Api, db: () => Database): void {
     path: ONE,
     access: ACCESS,
     params: CourseParams,
+    query: DeleteCourseQuery,
     response: DeletedCourse,
-    handler: async ({ principal, params, requestId }) => {
-      const result = await deleteCourse(db(), actorOf(principal, requestId), params.courseId);
-      if (result === 'not_found') {
-        throw noSuchCourse();
-      }
-      if (result === 'has_enrolments') {
-        throw new ApiError('conflict', 'People are enrolled in this course. Unpublish it instead.');
+    handler: async ({ principal, params, query, requestId }) => {
+      const actor = actorOf(principal, requestId);
+      const result = await deleteCourse(db(), actor, params.courseId, query);
+      if (result !== 'deleted') {
+        throw notDeleted(result);
       }
       return { id: params.courseId };
     },

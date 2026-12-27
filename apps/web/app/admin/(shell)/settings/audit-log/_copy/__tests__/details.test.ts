@@ -36,6 +36,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.two_step_off': ['person', {}],
   'person.google_linked': ['person', {}],
   'person.google_unlinked': ['person', {}],
+  'person.account_disconnected': ['person', { provider: 'google_drive' }],
   'person.calendar_link_made': ['person', {}],
   'person.calendar_link_renewed': ['person', {}],
   'person.calendar_link_ended': ['person', {}],
@@ -113,6 +114,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
+  'course.survey_changed': ['course', { changed: ['enabled', 'withNames', 'questions'] }],
   'course.modules_changed': [
     'course',
     {
@@ -164,7 +166,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'connector.own_connected': ['connector', { provider: 'google_drive' }],
   'connector.own_disconnected': ['connector', { provider: 'google_drive' }],
   'connector_app.saved': ['connector_app', { provider: 'google_drive' }],
-  'connector_app.removed': ['connector_app', { provider: 'google_drive' }],
+  'connector_app.removed': ['connector_app', { provider: 'google_drive', disconnected: '3' }],
   'ai_provider.saved': [
     'ai_provider',
     { provider: 'azure_openai', changed: ['key', 'model', 'endpoint'] },
@@ -191,6 +193,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       previousAllowedFields: [],
     },
   ],
+  'organisation.created': ['organisation', {}],
   'organisation.closed': ['organisation', {}],
   'organisation.reopened': ['organisation', {}],
   'organisation.renamed': ['organisation', {}],
@@ -200,6 +203,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.move_finished': ['organisation', {}],
   'organisation.move_canceled': ['organisation', {}],
   'organisation.moved_here': ['organisation', {}],
+  'organisation.sign_in_service_set': ['organisation', {}],
+  'organisation.sign_in_service_removed': ['organisation', {}],
   'organisation.account_released': ['organisation', { account: ID }],
   'organisation.setup_completed': [
     'organisation',
