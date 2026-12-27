@@ -1,5 +1,7 @@
-/** What an audit record says was done to the company itself. */
+/** What an audit record says was done to the company or its job titles. */
 export const ORGANISATION_DID: Readonly<Record<string, string>> = {
+  'job_role.created': 'created',
+  'job_role.renamed': 'renamed',
   'organisation.closed': 'closed',
   'organisation.reopened': 'reopened',
   'organisation.setup_completed': 'completed setup for',

@@ -83,6 +83,8 @@ export const AUDIT_ACTIONS = [
   'library_item.archived',
   'library_item.restored',
   'unit.created',
+  'job_role.created',
+  'job_role.renamed',
   'unit.updated',
   'unit.deleted',
   'unit.member_added',
