@@ -15,6 +15,19 @@ import { useEditForm, type EditFormProps } from './useEditForm';
 import { useFocusBack } from './useFocusBack';
 import type { PersonChanges } from './usePersonChanges';
 
+function EditButtons({ saving, onClose }: { saving: boolean; onClose: () => void }): JSX.Element {
+  return (
+    <S.Buttons>
+      <TouchButton type="submit" loading={saving} busyLabel="Saving">
+        Save
+      </TouchButton>
+      <TouchButton variant="secondary" disabled={saving} onClick={onClose}>
+        Cancel
+      </TouchButton>
+    </S.Buttons>
+  );
+}
+
 function EditForm(props: EditFormProps): JSX.Element {
   const { person, changes, onClose } = props;
   const form = useEditForm(props);
@@ -45,14 +58,7 @@ function EditForm(props: EditFormProps): JSX.Element {
         onChange={(event) => form.setEmail(event.target.value)}
       />
       <SavedByOthers what="person" theirs={form.theirs} />
-      <S.Buttons>
-        <TouchButton type="submit" loading={saving} busyLabel="Saving">
-          Save
-        </TouchButton>
-        <TouchButton variant="secondary" disabled={saving} onClick={onClose}>
-          Cancel
-        </TouchButton>
-      </S.Buttons>
+      <EditButtons saving={saving} onClose={onClose} />
     </S.Form>
   );
 }
