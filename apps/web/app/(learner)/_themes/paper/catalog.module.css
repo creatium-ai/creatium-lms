@@ -1,5 +1,5 @@
 .catalog {
-  width: min(100%, 1060px);
+  width: min(100%, 1200px);
   margin-inline: auto;
   font-size: 16px;
   line-height: 1.5;
@@ -74,8 +74,8 @@
   padding: 0;
   margin: 0;
   list-style: none;
-  gap: 24px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
 }
 
 .card {
@@ -114,6 +114,12 @@
   overflow: hidden;
 }
 
+@media (max-width: 600px) {
+  .summary {
+    display: none;
+  }
+}
+
 .action {
   padding-top: 16px;
   margin-top: auto;
@@ -126,9 +132,7 @@
   justify-content: center;
   min-height: 44px;
   padding: 0 22px;
-  background: var(--teal);
-  color: var(--on-teal);
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--button-medium);
   font: inherit;
   font-weight: 500;
@@ -136,7 +140,23 @@
   cursor: pointer;
 }
 
-.action :is(button, a):hover {
+.action button {
+  background: var(--white);
+  color: var(--teal);
+  border-color: color-mix(in srgb, var(--teal) 60%, var(--white));
+}
+
+.action button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--teal) 6%, var(--white));
+  border-color: var(--teal);
+}
+
+.action a {
+  background: var(--teal);
+  color: var(--on-teal);
+}
+
+.action a:hover {
   background: var(--teal-mid);
 }
 
