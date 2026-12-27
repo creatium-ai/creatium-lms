@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
+import { controlCourses } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlPackages, packagesSeen } from '../../../helpers/packages-api';
@@ -99,4 +100,31 @@ test('a course that is one part: the page says it at every size', async ({
   await atEverySize(page, () => expect(upload.replaceAnyway).toBeVisible());
   await upload.replaceAnyway.click();
   await expect(upload.done).toBeVisible();
+});
+
+test('a course that is one part: nothing can be sent while its package is not known', async ({
+  pageExpecting,
+  request,
+  signInAs,
+  isMobile,
+}, testInfo) => {
+  test.slow();
+  const page = await pageExpecting(CHANGED);
+  const upload = new PackageUploadPage(page);
+  const token = await signInAs('author');
+  await controlCourses(request, token, { op: 'refuse_modules' });
+  await upload.open(COURSES.packaged);
+  await atEverySize(page, () => expect(upload.unread).toBeVisible());
+  await expect(upload.chooseFile).toHaveCount(0);
+  if (isMobile) {
+    await expectTouchTarget(upload.tryAgain, 'Try again');
+  }
+  await upload.tryAgain.click();
+  await expect(upload.chooseFile).toBeVisible();
+
+  // From here on it is compared again.
+  await controlPackages(request, token, { op: 'replace', id: COURSES.packaged, title: THEIRS });
+  await upload.choose(await mine(testInfo));
+  await expect(upload.refused('mine.zip')).toBeFocused();
+  expect(await packagesSeen(request, token), 'the file was not taken in').toEqual([]);
 });

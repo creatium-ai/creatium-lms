@@ -23,7 +23,7 @@ export class PackageUploadPage {
   async choose(path: string): Promise<void> {
     await expect(async () => {
       const picker = this.page.waitForEvent('filechooser', { timeout: 1000 });
-      await this.page.getByRole('button', { name: 'Choose a file' }).click();
+      await this.chooseFile.click();
       await (await picker).setFiles(path);
     }).toPass();
   }
@@ -73,6 +73,19 @@ export class PackageUploadPage {
 
   get replaceAnyway(): Locator {
     return this.place.getByRole('button', { name: 'Replace it anyway' });
+  }
+
+  /** What the course has could not be read, so nothing can be chosen. */
+  get unread(): Locator {
+    return this.part('This course could not be read');
+  }
+
+  get chooseFile(): Locator {
+    return this.page.getByRole('button', { name: 'Choose a file' });
+  }
+
+  get tryAgain(): Locator {
+    return this.place.getByRole('button', { name: 'Try again' });
   }
 
   get question(): Locator {
