@@ -45,10 +45,16 @@ let subjects = 0;
 
 interface WorldOptions extends Omit<Partial<AppOptions>, 'mcp'> {
   mcp?: boolean;
+  /** How long a person's token works, for a test that moves the clock. Five minutes without it. */
+  tokenLasts?: string;
 }
 
 /** The real app on the real tables, with real signed tokens: only the sign-in server is local. */
-export async function openWorld({ mcp = false, ...options }: WorldOptions = {}): Promise<World> {
+export async function openWorld({
+  mcp = false,
+  tokenLasts,
+  ...options
+}: WorldOptions = {}): Promise<World> {
   const idp = await startIdentityProvider();
   const t = await openTestDb();
   const org = await seedOrganisation(t.db);
@@ -73,7 +79,7 @@ export async function openWorld({ mcp = false, ...options }: WorldOptions = {}):
     for (const role of roles) {
       await t.db.insert(schema.roleAssignments).values({ organisationId, userId: id, role });
     }
-    const token = await idp.token({ sub: subject });
+    const token = await idp.token({ sub: subject }, { expiresIn: tokenLasts });
     const call: Actor['call'] = (method, path, body) => {
       const sent = request(server)[method](path).set('authorization', `Bearer ${token}`);
       return body === undefined ? sent : sent.send(body);
