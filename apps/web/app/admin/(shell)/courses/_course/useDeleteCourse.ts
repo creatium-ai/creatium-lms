@@ -20,24 +20,25 @@ export interface Deleting {
   confirm: () => Promise<void>;
 }
 
-/** Whether the course is published: as the page has it, or as a refusal told before that. */
-function usePublished({ published }: Course) {
+/** The course as the page has it, but published once a refusal told so before the page did. */
+function useToldPublished(shown: Course) {
   const [isTold, setIsTold] = useState(false);
-  if (published && isTold) {
+  if (shown.published && isTold) {
     // The page has caught up. From here on it says so itself, also when that changes again.
     setIsTold(false);
   }
-  return { published: published || isTold, learn: () => setIsTold(true) };
+  const course = { ...shown, published: shown.published || isTold };
+  return { course, learn: () => setIsTold(true) };
 }
 
 /**
  * Deletes one course, then goes back to its list. `onLeaving` is told from the moment the delete is
  * sent: the page may then find no course before it leaves.
  */
-export function useDeleteCourse(course: Course, onLeaving: (leaving: boolean) => void): Deleting {
+export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => void): Deleting {
+  const { course, learn } = useToldPublished(shown);
   const router = useRouter();
-  const { id } = course;
-  const { published, learn } = usePublished(course);
+  const { id, published } = course;
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<{ text: string; published: boolean } | null>(null);
   const sending = useRef(false);
