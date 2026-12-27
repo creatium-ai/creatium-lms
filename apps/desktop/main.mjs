@@ -2,6 +2,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL, URL } from 'node:url';
 import { app, ipcMain, Menu } from 'electron';
+import { checkUpdates } from './updates/desktop.mjs';
 import { siteAddress } from './address.mjs';
 import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
 import { attachReminders, notificationMenu, registerSettings } from './reminders/desktop.mjs';
@@ -118,7 +119,10 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  if (await checkUpdates()) {
+    return;
+  }
   Menu.setApplicationMenu(makeMenu());
   registerSettings();
   registerToday();
