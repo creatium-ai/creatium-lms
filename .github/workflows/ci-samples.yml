@@ -1,0 +1,186 @@
+name: Temporary CI timing samples
+on:
+  push:
+    branches: [ci/parallel-checks-94]
+    paths: [.github/workflows/ci-samples.yml]
+permissions:
+  contents: read
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+jobs:
+  quick:
+    name: Replay ${{ matrix.sample }} quick
+    strategy: &samples
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        include:
+          - sample: text
+            base: a5d1f2a8d49f05a1798cbb5bebe944b3f3931610
+            head: 6f39db01084e49384b1bc5b3a5e0d52e42d8f2cd
+          - sample: web
+            base: a5d1f2a8d49f05a1798cbb5bebe944b3f3931610
+            head: 77d4f809334eac122a106d614497541fd81178ce
+          - sample: api
+            base: bcb6fd7d781e589f7118371bedf2f058db1bb39c
+            head: 1ab192eb07d76c90f1bf9f3a8fa0cd31e9ad6784
+          - sample: db
+            base: bcb6fd7d781e589f7118371bedf2f058db1bb39c
+            head: 04ee8d81be1b680a1ad5601746d043e203f142b3
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TURBO_SCM_BASE: ${{ matrix.base }}
+      TURBO_SCM_HEAD: ${{ matrix.head }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Replay a pinned public change with the proposed CI scripts
+        run: |
+          git checkout --detach "$TURBO_SCM_HEAD"
+          git archive "$GITHUB_SHA" .github/workflows/ci.yml .github/actions/ci-setup .github/actions/ci-save scripts/ci-test-plan.mjs scripts/ci-tests.mjs scripts/__tests__/ci-test-plan.test.mjs scripts/__tests__/ci-workflow.test.mjs | tar -x
+      # The gitleaks CLI is MIT-licensed; the GitHub Action needs a paid key for organisations.
+      # Without --log-opts gitleaks runs `git log --all`, so one unmerged branch fails every run.
+      # A pull request scans its own commits; a push to main scans main's whole history.
+      - name: Secrets
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --verbose --log-opts="$LOG_OPTS"
+        env:
+          LOG_OPTS: ${{ matrix.base }}..${{ matrix.head }}
+      - uses: ./.github/actions/ci-setup
+      - name: Licences
+        run: node scripts/check-licenses.mjs
+      - id: scope
+        run: node scripts/ci-turbo-scope.mjs
+      - run: pnpm format:check
+      - run: pnpm typecheck ${{ steps.scope.outputs.turbo-args }}
+      - run: pnpm test:scripts
+      - uses: ./.github/actions/ci-save
+  lint:
+    name: Replay ${{ matrix.sample }} lint
+    strategy: *samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TURBO_SCM_BASE: ${{ matrix.base }}
+      TURBO_SCM_HEAD: ${{ matrix.head }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Replay a pinned public change with the proposed CI scripts
+        run: |
+          git checkout --detach "$TURBO_SCM_HEAD"
+          git archive "$GITHUB_SHA" .github/workflows/ci.yml .github/actions/ci-setup .github/actions/ci-save scripts/ci-test-plan.mjs scripts/ci-tests.mjs scripts/__tests__/ci-test-plan.test.mjs scripts/__tests__/ci-workflow.test.mjs | tar -x
+      - uses: ./.github/actions/ci-setup
+      - id: scope
+        run: node scripts/ci-turbo-scope.mjs
+      - run: pnpm lint ${{ steps.scope.outputs.turbo-args }}
+      - uses: ./.github/actions/ci-save
+  build:
+    name: Replay ${{ matrix.sample }} build
+    strategy: *samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TURBO_SCM_BASE: ${{ matrix.base }}
+      TURBO_SCM_HEAD: ${{ matrix.head }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Replay a pinned public change with the proposed CI scripts
+        run: |
+          git checkout --detach "$TURBO_SCM_HEAD"
+          git archive "$GITHUB_SHA" .github/workflows/ci.yml .github/actions/ci-setup .github/actions/ci-save scripts/ci-test-plan.mjs scripts/ci-tests.mjs scripts/__tests__/ci-test-plan.test.mjs scripts/__tests__/ci-workflow.test.mjs | tar -x
+      - uses: ./.github/actions/ci-setup
+      - id: scope
+        run: node scripts/ci-turbo-scope.mjs
+      - run: pnpm build ${{ steps.scope.outputs.turbo-args }}
+      # Only @smoke tests gate PRs and main; browser-tests.yml runs the journeys once a day.
+      - name: Browser smoke tests
+        id: smoke
+        if: steps.scope.outputs.browser-smoke != 'false'
+        run: |
+          # Fails fast, before browsers are installed, when the smoke suite outgrows its cap.
+          pnpm --filter @open-lms/e2e check:smoke-cap
+          pnpm --filter @open-lms/e2e exec playwright install --with-deps chromium
+          # Playwright's web server reruns this build; turbo serves it from cache.
+          pnpm turbo run build --filter=@open-lms/web
+          pnpm --filter @open-lms/e2e test:e2e:smoke
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.smoke.outcome == 'failure'
+        with:
+          name: playwright-report-${{ matrix.sample }}
+          path: e2e/playwright-report
+          retention-days: 14
+      - uses: ./.github/actions/ci-save
+  test1:
+    name: Replay ${{ matrix.sample }} test1
+    strategy: *samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services: &services
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lms
+          POSTGRES_PASSWORD: lms
+          POSTGRES_DB: lms
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U lms -d lms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env: &storage
+      TURBO_SCM_BASE: ${{ matrix.base }}
+      TURBO_SCM_HEAD: ${{ matrix.head }}
+      TEST_POSTGRES_URL: postgres://lms:lms@localhost:5432/lms
+      TEST_S3_ENDPOINT: http://localhost:8333
+    steps: &tests
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Replay a pinned public change with the proposed CI scripts
+        run: |
+          git checkout --detach "$TURBO_SCM_HEAD"
+          git archive "$GITHUB_SHA" .github/workflows/ci.yml .github/actions/ci-setup .github/actions/ci-save scripts/ci-test-plan.mjs scripts/ci-tests.mjs scripts/__tests__/ci-test-plan.test.mjs scripts/__tests__/ci-workflow.test.mjs | tar -x
+      - uses: ./.github/actions/ci-setup
+      # The file store Compose runs. A step, because a service container takes no command.
+      # It allows as many 1 GB volumes as the disk has room for, too few here for a bucket per test file.
+      - name: Start SeaweedFS
+        id: storage
+        run: |
+          docker run -d --name storage -p 8333:8333 chrislusf/seaweedfs:4.59 server -volume.max=10000 -s3 -s3.port=8333
+          for _ in $(seq 60); do
+            curl -sf -o /dev/null "$TEST_S3_ENDPOINT" && exit 0
+            sleep 1
+          done
+          docker logs storage
+          exit 1
+      - run: node scripts/ci-tests.mjs "${{ github.job }}"
+      - if: failure() && steps.storage.outcome != 'skipped'
+        name: Show what SeaweedFS refused
+        run: docker logs storage 2>&1 | grep -E '^[EF]' | tail -40
+      - uses: ./.github/actions/ci-save
+  test2:
+    name: Replay ${{ matrix.sample }} test2
+    strategy: *samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services: *services
+    env: *storage
+    steps: *tests
+  test3:
+    name: Replay ${{ matrix.sample }} test3
+    strategy: *samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services: *services
+    env: *storage
+    steps: *tests
+  test4:
+    name: Replay ${{ matrix.sample }} test4
+    strategy: *samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services: *services
+    env: *storage
+    steps: *tests
