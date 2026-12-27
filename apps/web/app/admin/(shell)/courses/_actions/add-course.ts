@@ -15,6 +15,7 @@ import { failureOf } from './outcome';
 const TryKey = z.guid().optional();
 /** Forms that the page sent under the same key before this one. */
 const Earlier = z.array(Values).max(MOST_TRIES).default([]);
+const Sent = z.object({ values: Values, key: TryKey, earlier: Earlier });
 
 /**
  * Puts the words of the form on the course that an earlier try made, as a change that is checked
@@ -54,25 +55,22 @@ export async function addCourse(
   sentKey?: unknown,
   before?: unknown,
 ): Promise<SaveResult> {
-  const values = Values.safeParse(input);
-  const key = TryKey.safeParse(sentKey);
-  const earlier = Earlier.safeParse(before);
-  if (!values.success || !key.success || !earlier.success) {
+  const sent = Sent.safeParse({ values: input, key: sentKey, earlier: before });
+  if (!sent.success) {
     return BROKEN;
   }
-  const checked = checkForm(values.data, { contentOptional: true });
+  const { values, key, earlier } = sent.data;
+  const checked = checkForm(values, { contentOptional: true });
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const body = { ...checked.body, coverPhoto: photoFor(values.data) };
-  const answer = await createCourse(key.data ? { ...body, key: key.data } : body);
+  const body = { ...checked.body, coverPhoto: photoFor(values) };
+  const answer = await createCourse(key ? { ...body, key } : body);
   if (answer.ok) {
-    return key.data === undefined
-      ? done(answer.data.id)
-      : addedAs(answer.data, values.data, earlier.data);
+    return key === undefined ? done(answer.data.id) : addedAs(answer.data, values, earlier);
   }
   // The only conflict of a course sent with a key: the one it made has been deleted.
-  if (key.data && answer.kind === 'conflict') {
+  if (key && answer.kind === 'conflict') {
     return { kind: 'gone' };
   }
   return answer.kind === 'invalid' ? refusedFor(answer.paths) : failureOf(answer);
