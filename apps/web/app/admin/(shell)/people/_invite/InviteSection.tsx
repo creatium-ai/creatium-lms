@@ -7,19 +7,20 @@ import { TouchButton } from '../../../_ui/TouchButton';
 import * as C from '../_copy/invites';
 import { isWaiting } from '../_person/rules';
 import * as P from '../_person/styles';
-import { ExactWhen, Since, useExpired } from './InvitedWhen';
+import type { NotMailed } from './invited-when';
+import { ExactWhen, Since, useExpired, useMailNow } from './InvitedWhen';
 import { InviteOutcome } from './InviteOutcome';
 import type { InviteActions, Invitee } from './useInviteActions';
-
-type NotMailed = Exclude<PersonInvite['mail'], 'sent'>;
 
 interface FactsProps {
   invite: PersonInvite;
   /** The viewer has the button that sends it again, so the card may say to use it. */
   canResend: boolean;
+  /** Sending it here a moment ago got no answer, so its mail is not on its way any more. */
+  unsure: boolean;
 }
 
-/** That no email went out, and why. */
+/** That no email went out or may not have, and why. */
 function MailFact({ mail, canResend }: { mail: NotMailed; canResend: boolean }): JSX.Element {
   return (
     <>
@@ -36,12 +37,15 @@ function MailFact({ mail, canResend }: { mail: NotMailed; canResend: boolean }):
 }
 
 /** When the invite went out, and until when its link works or that it ran out. */
-function InviteFacts({ invite, canResend }: FactsProps): JSX.Element {
+function InviteFacts({ invite, canResend, unsure }: FactsProps): JSX.Element {
   const expired = useExpired(invite.expiresAt);
-  const { mail } = invite;
+  const known = useMailNow(invite);
+  const mail = known === 'sending' && unsure ? 'unsure' : known;
   return (
     <P.Facts>
-      {mail === 'sent' ? null : <MailFact mail={mail} canResend={canResend} />}
+      {mail === 'sent' || mail === 'sending' ? null : (
+        <MailFact mail={mail} canResend={canResend && !(expired && mail === 'unsure')} />
+      )}
       <P.FactLabel>{mail === 'sent' ? C.SENT_LABEL : C.LINK_MADE}</P.FactLabel>
       <P.FactValue>
         <P.Inline>
@@ -110,7 +114,7 @@ export function InviteSection({ person, actions, canManage }: InviteSectionProps
         <SectionCard title={C.INVITE_SECTION} description={C.INVITE_SECTION_ABOUT}>
           <P.Stack>
             {invite ? (
-              <InviteFacts invite={invite} canResend={canManage} />
+              <InviteFacts invite={invite} canResend={canManage} unsure={actions.unsure} />
             ) : (
               <P.Small>{C.NOT_INVITED_YET}</P.Small>
             )}

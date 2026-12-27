@@ -26,7 +26,14 @@ export interface SentInvites {
 export type SendResult = SentInvites | Invalid | Refused | CompanyLimit;
 export type ResendResult =
   /** `link` is there only when no mail went out. It is in this answer and nowhere else. */
-  | { kind: 'resent'; mail: MailOutcome; link: string | null; nextResendAt: string }
+  | {
+      kind: 'resent';
+      mail: MailOutcome;
+      /** Beside a failed mail: it may have arrived all the same. */
+      unsure?: true;
+      link: string | null;
+      nextResendAt: string;
+    }
   /** Asked too soon after the last one. `until` is null when the time could not be read. */
   | { kind: 'wait'; until: string | null }
   | Refused;
@@ -116,9 +123,10 @@ export async function resendInvite(id: unknown): Promise<ResendResult> {
   }
   const answer = await api.resendInvite(params.data.id);
   if (answer.ok) {
-    const { mail, link, nextResendAt } = answer.data;
+    const { mail, unsure, link, nextResendAt } = answer.data;
     changed('invite resent', params.data.id);
-    return { kind: 'resent', mail, link: link ?? null, nextResendAt };
+    const doubt = unsure ? ({ unsure } as const) : {};
+    return { kind: 'resent', mail, ...doubt, link: link ?? null, nextResendAt };
   }
   if (answer.kind === 'too_soon') {
     return { kind: 'wait', until: await waitUntil(params.data.id) };

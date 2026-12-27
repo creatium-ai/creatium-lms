@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
 import * as C from '../_copy/invites';
 import { askCancel } from './cancel-outcome';
+import type { NotMailed } from './invited-when';
 import { askResend } from './resend-outcome';
 
 /** A person who holds an invite, as far as these actions need to know them. */
@@ -27,7 +28,7 @@ export interface InviteSaid {
 export interface NewLink {
   email: string;
   link: string;
-  because: 'not_configured' | 'failed';
+  because: NotMailed;
   /** The first link this person was given. */
   first: boolean;
 }
@@ -77,11 +78,13 @@ export function useInviteActions() {
   const { said, refuse, done, forget } = useSaid();
   const { busy, pending, run } = useOneAtATime(forget);
   const [link, setLink] = useState<NewLink | null>(null);
+  const [unsure, setUnsure] = useState(false);
   const [asked, setAsked] = useState<Asked>({ person: null, open: false });
   const close = (): void => setAsked((current) => ({ ...current, open: false }));
   /** Sends an invite: the first one, or a new one in place of the one they hold. */
   const resend = async (person: Invitee): Promise<void> => {
     const outcome = await run(person.id, askResend);
+    setUnsure(outcome !== null && outcome.kind !== 'sent' && outcome.because === 'unsure');
     if (outcome?.kind === 'sent') {
       done(person.invited ? C.resentCopy(person.email) : C.firstSentCopy(person.email));
     } else if (outcome?.kind === 'link') {
@@ -108,6 +111,8 @@ export function useInviteActions() {
     /** Clears what was said, once something else has changed the person. */
     forget,
     link,
+    /** The last one sent from here got no answer from the mail server. */
+    unsure,
     asked,
     resend,
     cancel,
