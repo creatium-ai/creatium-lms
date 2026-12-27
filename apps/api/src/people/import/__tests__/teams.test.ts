@@ -39,6 +39,22 @@ describe('teamFinder', () => {
     expect(find(typed)).toBe(reason);
   });
 
+  it('does not choose between a team with that name and one inside another', () => {
+    const units = [unit('ops', 'Ops'), unit('north', 'North', 'ops'), unit('odd', 'Ops > North')];
+    expect(teamFinder(units)('Ops > North')).toBe('ambiguous_team');
+    expect(teamFinder(units.slice(0, 2))('Ops > North')).toEqual({ id: 'north' });
+  });
+
+  it.each(['Ops > North', 'Ops  > North'])(
+    'does not choose either when that name has one more space: %j',
+    (typed) => {
+      const inside = [unit('ops', 'Ops'), unit('north', 'North', 'ops')];
+      const findOf = teamFinder([...inside, unit('odd', 'Ops  > North')]);
+      expect(findOf(typed)).toBe('ambiguous_team');
+      expect(findOf('Ops>North')).toEqual({ id: 'north' });
+    },
+  );
+
   describe('with two from before that look the same', () => {
     const findOfTwo = teamFinder([
       unit('one', 'Sales EU'),
