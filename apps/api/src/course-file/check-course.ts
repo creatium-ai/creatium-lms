@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { COURSE_JSON, CourseFile, Header } from './format.js';
+import { COURSE_JSON, CourseFile, Header, WRAPPED_SCORM_VERSION } from './format.js';
 import { type Files } from './files.js';
 import { MAX_COURSE_JSON } from './limits.js';
 import { refusedFile } from './refused.js';
@@ -37,7 +37,7 @@ export async function readCourse(files: Files): Promise<CourseFile> {
   if (!header.success) {
     throw refusedFile(NOT_ONE, COURSE_JSON);
   }
-  if (header.data.version > CourseFile.shape.version.value) {
+  if (header.data.version > WRAPPED_SCORM_VERSION) {
     throw refusedFile(NEWER, `${COURSE_JSON}.version`);
   }
   const course = CourseFile.safeParse(value);

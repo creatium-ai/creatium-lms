@@ -414,6 +414,7 @@ describe('the routes', () => {
       'post /me/calendar-link': 'signed-in',
       'delete /me/calendar-link': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
+      'get /progress/courses/:courseId/lessons': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners/export': {
         permission: 'progress.read',
@@ -468,6 +469,7 @@ describe('the routes', () => {
       'post /lesson-pictures': 'courses.manage',
       'get /lesson-pictures/:pictureId': 'courses.manage',
       'get /me/courses/:courseId/items/:itemId/pictures/:pictureId': 'signed-in',
+      'get /me/courses/:courseId/items/:itemId/page': 'signed-in',
     });
   });
 
