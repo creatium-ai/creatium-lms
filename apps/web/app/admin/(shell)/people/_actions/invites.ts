@@ -73,6 +73,14 @@ function bodyOf(input: unknown): InvitesBody | Invalid | Refused {
 const count = (results: readonly InviteResult[], outcome: InviteResult['outcome']): number =>
   results.filter((result) => result.outcome === outcome).length;
 
+const countsOf = (results: readonly InviteResult[]): string =>
+  [
+    `invited ${count(results, 'invited')}`,
+    `invited a moment ago ${count(results, 'just_invited')}`,
+    `already members ${count(results, 'already_member')}`,
+    `not valid ${count(results, 'invalid')}`,
+  ].join(', ');
+
 /** Invites every address. A link comes back only where no mail went out; none is kept or logged. */
 export async function invitePeople(input: unknown): Promise<SendResult> {
   const body = bodyOf(input);
@@ -87,8 +95,7 @@ export async function invitePeople(input: unknown): Promise<SendResult> {
     return answer.kind === 'invalid' ? invalidOf(answer.paths) : reasonOf(answer, SENDING);
   }
   const { results, makesAccounts } = answer.data;
-  const counts = `invited ${count(results, 'invited')}, already members ${count(results, 'already_member')}, not valid ${count(results, 'invalid')}`;
-  changed('invites sent', counts);
+  changed('invites sent', countsOf(results));
   return { kind: 'sent', results, ...(makesAccounts === true ? { makesAccounts } : {}) };
 }
 

@@ -17,8 +17,12 @@ export const INVITE_LIMITS = {
   passwordMax: 128,
 } as const;
 
-/** `already_member`: someone with this address exists, whatever their status. Nothing changed. */
-export const INVITE_OUTCOMES = ['invited', 'already_member', 'invalid'] as const;
+/**
+ * `already_member`: someone with this address exists, whatever their status. `just_invited`: they
+ * are still waiting to sign in and got their invite less than `resendSeconds` ago. Neither changes
+ * anything, so a role or a team in the request is not given.
+ */
+export const INVITE_OUTCOMES = ['invited', 'just_invited', 'already_member', 'invalid'] as const;
 export const InviteOutcome = z.enum(INVITE_OUTCOMES);
 export type InviteOutcome = z.infer<typeof InviteOutcome>;
 
