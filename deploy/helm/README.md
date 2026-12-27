@@ -234,9 +234,12 @@ kubectl -n lms rollout status deployment/open-lms-api
 ## Upgrade and migrate
 
 Run one upgrade per database at a time. Keep migrations compatible with the running version.
-Helm rollback cannot undo database changes.
+Helm rollback cannot undo database changes, and neither can `--atomic`. To go back after the migration
+has run, use the backup and the old images together, as in
+[If an upgrade fails](../../docs/upgrade.md#if-an-upgrade-fails). The commands there are for Compose.
 
-1. Back up PostgreSQL.
+1. Back up PostgreSQL, and wait until it is done. Don't upgrade while any backup runs: the migration
+   may have to wait for it, and people who use the LMS then wait behind the migration.
 2. [Build and push both images](#2-build-the-images) with a new tag.
 3. Update both image references in `$HOME/.config/open-lms/lms-values.yaml`.
 4. Run the upgrade from the repository root.
