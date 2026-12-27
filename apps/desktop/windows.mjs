@@ -5,6 +5,7 @@ import { URL } from 'node:url';
 import { BrowserWindow, dialog, shell } from 'electron';
 import { destination } from './address.mjs';
 import { HostedAuth } from './auth.mjs';
+import { handleNewWindows } from './lessons.mjs';
 
 const secured = new WeakSet();
 
@@ -158,20 +159,7 @@ export function restrictNavigation(win, origin, address) {
       navigate(event, true);
     }
   });
-  page.setWindowOpenHandler(({ url }) => {
-    if (destination(origin, page.getURL()) !== 'inside') {
-      return { action: 'deny' };
-    }
-    const action = destination(origin, url);
-    if (action === 'browser') {
-      void prompt(url);
-    }
-    if (action === 'inside') {
-      // Keep same-site links in this session. Do not create windows from remote content.
-      void page.loadURL(url).catch(() => {});
-    }
-    return { action: 'deny' };
-  });
+  handleNewWindows(win, origin, prompt);
 }
 
 export async function loadSite(win, address) {
