@@ -1,5 +1,5 @@
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { markLearnerAction, unmarkLearnerAction } from '../_actions/actions';
 import type { MarkResult } from '../_actions/mark';
 import type { LearnerRow } from '../_learners/model';
@@ -22,6 +22,7 @@ export function useMarks(courseId: string, say: Say) {
   const [marking, setMarking] = useState<Markable | null>(null);
   const [undoing, setUndoing] = useState<Markable | null>(null);
   const [busy, setBusy] = useState(false);
+  const mayBeOld = useRef(false);
 
   const takeBack = async ({ userId, name, mark }: Markable): Promise<void> => {
     setBusy(true);
@@ -44,9 +45,19 @@ export function useMarks(courseId: string, say: Say) {
     close: () => {
       setMarking(null);
       setUndoing(null);
+      if (mayBeOld.current) {
+        mayBeOld.current = false;
+        router.refresh();
+      }
     },
-    send: ({ userId }: Markable, mark: Mark, was: Mark | null) =>
-      markLearnerAction(courseId, userId, { ...mark, was }),
+    // A save without an answer may have been kept. The list is read again once the dialog is left:
+    // reading it before that could lose what was typed.
+    send: async ({ userId }: Markable, mark: Mark, was: Mark | null) => {
+      mayBeOld.current = true;
+      const result = await markLearnerAction(courseId, userId, { ...mark, was });
+      mayBeOld.current = result.kind !== 'done';
+      return result;
+    },
     onMarked: ({ name }: Markable) => {
       say({ ok: true, text: marked(name) });
       setMarking(null);
