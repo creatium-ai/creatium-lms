@@ -41,6 +41,37 @@ describe('PATCH /courses/:courseId with what the course was', () => {
     expect(Course.parse(res.body)).toMatchObject({ title: 'Theirs', description: 'Mine' });
   });
 
+  it('refuses a category in place of one someone else chose, and takes it once that was seen', async () => {
+    const { id, res } = await change({ category: 'Safety', was: { category: '' } });
+    expect(res.status).toBe(409);
+    expect(ErrorBody.parse(res.body).error.details?.map(({ path }) => path)).toEqual(['category']);
+    expect(await rows.course(w.db, id)).toMatchObject(NOW);
+
+    const body = { category: 'Safety', was: { category: 'Sales' } };
+    expect((await author.call('patch', `/courses/${id}`, body)).status).toBe(200);
+  });
+
+  it('refuses a photo in place of an uploaded picture the caller did not see', async () => {
+    const id = await seedCourse(w.db, w.org, NOW);
+    const data = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString('base64');
+    const uploaded = await author.call('put', `/courses/${id}/picture`, {
+      contentType: 'image/png',
+      data,
+    });
+    const { coverVersion } = Course.parse(uploaded.body);
+    const choose = (seen: string | null | undefined) =>
+      author.call('patch', `/courses/${id}`, { coverPhoto: 'desk-forest', was: { coverVersion: seen } });
+
+    const refused = await choose(null);
+    expect(refused.status).toBe(409);
+    expect(ErrorBody.parse(refused.body).error.details?.map(({ path }) => path)).toEqual([
+      'coverVersion',
+    ]);
+    expect(JSON.stringify(refused.body)).not.toContain(coverVersion);
+    expect((await author.call('get', `/courses/${id}/picture`)).status).toBe(200);
+    expect((await choose(coverVersion)).status).toBe(200);
+  });
+
   it('refuses another address in place of one someone else gave', async () => {
     const link = (url: string) => ({ kind: 'link', url, completionRule: 'on_open' });
     const id = await seedCourse(w.db, w.org, {
