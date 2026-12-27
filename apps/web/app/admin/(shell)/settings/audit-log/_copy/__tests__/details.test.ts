@@ -90,6 +90,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
   ],
   'brand.look_changed': ['organisation', {}],
+  'brand.font_licensed': ['organisation', { fontSlot: '1', fontVersion: ID }],
+  'brand.font_removed': ['organisation', { fontSlot: '1', fontVersion: ID }],
   'brand.logo_changed': ['organisation', {}],
   'brand.logo_removed': ['organisation', {}],
   'brand.background_changed': ['organisation', {}],
@@ -111,6 +113,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
+  'course.survey_changed': ['course', { changed: ['enabled', 'withNames', 'questions'] }],
   'course.modules_changed': [
     'course',
     {
@@ -189,6 +192,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       previousAllowedFields: [],
     },
   ],
+  'organisation.created': ['organisation', {}],
   'organisation.closed': ['organisation', {}],
   'organisation.reopened': ['organisation', {}],
   'organisation.renamed': ['organisation', {}],
@@ -198,6 +202,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.move_finished': ['organisation', {}],
   'organisation.move_canceled': ['organisation', {}],
   'organisation.moved_here': ['organisation', {}],
+  'organisation.sign_in_service_set': ['organisation', {}],
+  'organisation.sign_in_service_removed': ['organisation', {}],
   'organisation.account_released': ['organisation', { account: ID }],
   'organisation.setup_completed': [
     'organisation',
@@ -373,6 +379,7 @@ describe('the details of a record', () => {
     ['finished', '12', ['Only people who are done', '12 people in the file']],
     ['late', '0', ['Only people who are overdue', '0 people in the file']],
     ['not_finished', '2', ['Only people who are not done', '2 people in the file']],
+    ['not_started', '1', ['Only people who have not started', '1 person in the file']],
     ['newer', '2', ['Only: newer', '2 people in the file']],
   ])('says which learners were saved as a file (%s)', (filter, rows, lines) => {
     expect(linesOf({ filter, rows }, {}, 'course')).toEqual(lines);

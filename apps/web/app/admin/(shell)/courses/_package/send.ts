@@ -29,6 +29,8 @@ export interface PackageTarget {
   courseId: string;
   /** Left out for a course that is one part. */
   place?: PackagePlace;
+  /** The package that was shown there, null for none. Left out when that is not known. */
+  seen?: string | null;
 }
 
 export type SendEnd =
@@ -79,9 +81,13 @@ function endOf({ good, status, json }: Answered, isPlaced: boolean): SendEnd {
 
 const FOLDER = { module: 'modules', item: 'items' } as const;
 
-function addressOf({ courseId, place, kind }: PackageToSend): string {
+const seenQuery = (seen: PackageTarget['seen']): string =>
+  seen === undefined ? '' : `?${new URLSearchParams({ seenPackage: seen ?? 'none' })}`;
+
+function addressOf({ courseId, place, kind, seen }: PackageToSend): string {
   const within = place ? `/${FOLDER[place.kind]}/${encodeURIComponent(place.id)}` : '';
-  return `/admin-api/courses/${encodeURIComponent(courseId)}${within}/package/${kind}`;
+  const course = `/admin-api/courses/${encodeURIComponent(courseId)}`;
+  return `${course}${within}/package/${kind}${seenQuery(seen)}`;
 }
 
 /** Sends the zip in one go. The answer comes once the LMS has unpacked and checked it. */

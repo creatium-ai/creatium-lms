@@ -17,6 +17,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/lessons.ts addModules',
     'courses/modules/lessons.ts noRoom',
     'courses/modules/lessons.ts placeLessons',
+    // saveInto builds the plan from the items in the course locked by holdForItems.
+    'courses/modules/own-packages.ts haveAllPackages',
     'courses/modules/packages.ts addItem',
     'courses/modules/packages.ts changeItem',
     'courses/modules/publish.ts publishModules',
@@ -28,6 +30,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/scorm/insert.ts nextVersion',
     'lesson-pages/change.ts savePage',
     'lesson-pages/copy.ts copyPage',
+  ],
+  'it reads nothing, and its callers looked for the pages before': [
+    'lesson-pages/hold.ts holdPages',
   ],
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
@@ -46,6 +51,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/due.ts dueOfEnrolment',
     'courses/items/outline.ts modulesOf',
     'courses/my-course.ts itemCounts',
+    // findMyCourse checks the course, enrolment and availability before reading the item.
+    'lesson-pages/mine.ts findMyItemPage',
     'lesson-pages/pictures.ts findMyLessonPicture',
     'lesson-search/search.ts found',
   ],

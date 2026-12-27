@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { RemindersBody, type Reminders } from '@open-lms/contracts';
+import { RemindersBody, type Reminders, type ReminderSettings } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import type { Call, Route, State } from './people.ts';
 
@@ -13,6 +13,13 @@ const view = ({ mail, reminders }: State): Reminders => ({
   unsure: 0,
 });
 
+/** The API keeps the days in the order in which they come. */
+const inOrder = ({ enabled, daysBefore, daysAfter }: ReminderSettings): ReminderSettings => ({
+  enabled,
+  daysBefore: [...daysBefore].sort((one, other) => other - one),
+  daysAfter: [...daysAfter].sort((one, other) => one - other),
+});
+
 function change({ body, state }: Call): Answer {
   const input = RemindersBody.safeParse(body);
   if (!input.success) {
@@ -21,9 +28,11 @@ function change({ body, state }: Call): Answer {
   if (input.data.enabled && state.mail === 'not_configured') {
     return failure('conflict', [{ path: 'problem', message: 'no_email' }]);
   }
-  const { was, ...to } = input.data;
-  const { enabled, daysBefore, daysAfter } = view(state);
-  if (was && !isDeepStrictEqual(was, { enabled, daysBefore, daysAfter })) {
+  const { was, ...wanted } = input.data;
+  const to = inOrder(wanted);
+  const stands = inOrder(view(state));
+  // Asking for what is there already is no conflict, as when a lost answer is sent again.
+  if (was && !isDeepStrictEqual(to, stands) && !isDeepStrictEqual(inOrder(was), stands)) {
     return failure('conflict', [{ path: 'was', message: 'changed' }]);
   }
   state.reminders = to;
