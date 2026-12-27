@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { publishCourseAction } from '../_actions/actions';
 import type { PublishResult } from '../_actions/change';
 import { publishedPath } from './model';
@@ -16,6 +17,7 @@ export interface Publishing {
 /** Publishes or unpublishes one course, one change at a time. Publishing leads to its own page. */
 export function usePublish(id: string): Publishing {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Publishing['outcome']>(null);
   const sending = useRef(false);
@@ -37,6 +39,9 @@ export function usePublish(id: string): Publishing {
     sending.current = false;
     setBusy(false);
     setOutcome({ asked: published, result });
+    if (result.kind === 'unreachable') {
+      leaveStale();
+    }
   };
   return { busy, outcome, change };
 }
