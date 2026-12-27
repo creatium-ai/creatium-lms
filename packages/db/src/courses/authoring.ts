@@ -41,9 +41,9 @@ export function createCourse(
   values: NewCourse,
 ): Promise<CourseRow | undefined> {
   return db.transaction(async (tx) => {
-    await holdCategories(tx, actor.organisationId, [values.category]);
-    await requireRoom(tx, actor.organisationId, [values.category]);
-    const course = await insertCourse(tx, actor, values);
+    const [category] = await holdCategories(tx, actor.organisationId, [values.category]);
+    await requireRoom(tx, actor.organisationId, [category]);
+    const course = await insertCourse(tx, actor, { ...values, category });
     // With no id given, none can be there already.
     return typeof course === 'string' ? undefined : course;
   });
@@ -77,12 +77,13 @@ export const updateCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
-  changes: CourseChanges,
+  sent: CourseChanges,
   was: CourseSeen = {},
 ): Promise<CourseUpdateResult> =>
   db.transaction(async (tx) => {
     const { organisationId } = actor;
-    await holdCategories(tx, organisationId, [changes.category]);
+    const [category] = await holdCategories(tx, organisationId, [sent.category]);
+    const changes = { ...sent, category };
     const mine = inOrganisation(organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
     // `changeCourse` looks again, and would find a course that was restored since.
@@ -93,7 +94,7 @@ export const updateCourse = (
     if (refused) {
       return refused;
     }
-    await requireRoom(tx, organisationId, [changes.category], id);
+    await requireRoom(tx, organisationId, [category], id);
     const result = await changeCourse(tx, organisationId, id, changes, actor);
     if (result.status === 'updated') {
       await recordChange(tx, actor, before, result.course);

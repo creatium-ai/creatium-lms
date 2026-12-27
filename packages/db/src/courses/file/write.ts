@@ -87,15 +87,16 @@ const countsOf = ({ modules, content, video }: CourseFromFile) => ({
   ),
 });
 
-async function write(tx: Transaction, actor: AuditActor, made: CourseFromFile): Promise<CourseRow> {
+async function write(tx: Transaction, actor: AuditActor, file: CourseFromFile): Promise<CourseRow> {
   const { organisationId } = actor;
   // The order of the locks: the categories, the company, then rows.
-  await holdCategories(tx, organisationId, [made.category]);
+  const [category = null] = await holdCategories(tx, organisationId, [file.category]);
+  const made = { ...file, category };
   await holdCompanyStorage(tx, organisationId, made.bytes);
   if (await madeBefore(tx, organisationId, made.id)) {
     throw new MadeBefore();
   }
-  await requireRoom(tx, organisationId, [made.category]);
+  await requireRoom(tx, organisationId, [category]);
   const places = [
     ...new Set(made.packages.map(({ storagePrefix }) => storagePrefix)),
     ...(made.video ? [made.video.storageKey] : []),

@@ -1,6 +1,8 @@
 import 'server-only';
+import { oneSpelling } from '@open-lms/contracts';
 import type { Course } from '../../../../_api/course-shape';
 import { fetchCourse } from '../../../../_api/courses';
+import { looksTheSame } from '../_category/same-category';
 import { hasLostPicture, type MaybePictured } from './lost-picture';
 import { failureOf, type Failure } from './outcome';
 
@@ -36,8 +38,8 @@ const isUntouched = (now: Course, { unansweredSince, shownCategory, opened }: As
  * when nothing but its own picture was changed in between. Otherwise the author decides.
  */
 export async function categoryToSave(id: string, asked: AskedCategory): Promise<CategoryToSave> {
-  const wanted = asked.values.category.trim() || null;
-  const chosen = asked.values.category === asked.shownCategory ? undefined : wanted;
+  const wanted = asked.values.category.trim();
+  const chosen = asked.values.category === asked.shownCategory ? undefined : wanted || null;
   if (asked.unansweredSince === undefined) {
     return { ok: true, category: chosen };
   }
@@ -45,11 +47,16 @@ export async function categoryToSave(id: string, asked: AskedCategory): Promise<
   if (!now.ok) {
     return { ok: false, failure: failureOf(now) };
   }
-  const stored = now.data.category;
-  if (stored === wanted) {
-    return { ok: true, category: undefined, readAt: now.data.updatedAt };
+  const stored = now.data.category ?? '';
+  const saved = { ok: true, category: undefined, readAt: now.data.updatedAt } as const;
+  if (oneSpelling(stored) === oneSpelling(wanted)) {
+    return saved;
   }
-  return isUntouched(now.data, asked)
-    ? { ok: true, category: chosen }
-    : { ok: false, failure: { kind: 'category_moved', category: stored ?? '' } };
+  if (isUntouched(now.data, asked)) {
+    return { ok: true, category: chosen };
+  }
+  // The API files a course under the category in use that reads the same, in its letter case.
+  return looksTheSame(stored, wanted)
+    ? saved
+    : { ok: false, failure: { kind: 'category_moved', category: stored } };
 }

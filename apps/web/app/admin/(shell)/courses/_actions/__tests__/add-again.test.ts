@@ -122,3 +122,14 @@ describe('a company with as many course categories as it can have', () => {
     expect(await addCourse({ ...LATER, category: 'New' }, KEY, [FIRST])).toEqual(atCategory);
   });
 });
+
+describe('a new course whose category is stored in the spelling that was there', () => {
+  it('is as the form says, so nothing more is written', async () => {
+    there(made({ category: 'Field Work' }));
+
+    const typed = { ...FIRST, category: 'field   work' };
+
+    expect(await addCourse(typed, KEY, [])).toMatchObject({ kind: 'saved' });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+});

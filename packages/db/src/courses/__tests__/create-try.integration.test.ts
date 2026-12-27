@@ -140,3 +140,13 @@ describe('a course sent with a key, in a company with as many categories as it c
     expect(again).toMatchObject({ category: 'Subject 2', isNew: false });
   });
 });
+
+describe('a course sent with a key and a category typed with other spaces and letters', () => {
+  it('is filed under the one that is there', async () => {
+    await send(randomUUID(), course('First', { category: 'Field Work' }));
+
+    const made = await send(randomUUID(), course('Second', { category: 'Field   Work' }));
+
+    expect(made).toMatchObject({ category: 'Field Work', isNew: true });
+  });
+});

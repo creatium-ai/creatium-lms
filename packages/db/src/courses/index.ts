@@ -70,6 +70,6 @@ export {
   titlesHere,
 } from './import-drafts.js';
 export { madeBefore } from './made-once.js';
-export { sameText } from './same-text.js';
+export { oneSpelling, readsAs, sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
