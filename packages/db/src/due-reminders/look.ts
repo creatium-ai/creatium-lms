@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { stillOpen } from '../courses/access.js';
-import { dueAtOfEnrolment } from '../courses/due.js';
+import { soonestDuesOf } from '../courses/due.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import { dayOf, keyOf, RECENT_REMINDERS, remindedToday } from './days.js';
@@ -25,13 +25,11 @@ export async function companiesToRemind(db: Database): Promise<string[]> {
 
 /** Their courses that are not completed and have a due date. Each due date is worked out once. */
 const dueCourses = (organisationId: string): SQL => sql`due as materialized (
-    select enrolments.id, enrolments.user_id, enrolments.course_id, ${dueAtOfEnrolment} as at
-    from enrolments
-    where enrolments.organisation_id = ${organisationId}
-      and enrolments.removed_at is null and enrolments.completed_at is null
-      and ${stillOpen(sql`enrolments`)}
-      and enrolments.course_id in
-        (select c.id from courses c where c.organisation_id = ${organisationId} and c.published)
+    select * from ${soonestDuesOf(
+      organisationId,
+      sql`${stillOpen(sql`enrolments`)} and enrolments.course_id in
+        (select c.id from courses c where c.organisation_id = ${organisationId} and c.published)`,
+    )} dues
   )`;
 
 /**

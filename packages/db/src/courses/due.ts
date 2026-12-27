@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { enrolments } from '../schema.js';
 import { timeText } from './raw.js';
 
@@ -43,16 +43,52 @@ export const dueOfEnrolment = sql<DueJson>`(
 /** Whether it is late, for sorting. For a read of `enrolments`. */
 export const isLate = sql<boolean>`coalesce((${dueOfEnrolment} ->> 'overdue')::boolean, false)`;
 
+/** Each course of each learning path, with the day by which the person has to complete the path. */
+const PATH_DAYS = sql`learning_path_learners l
+  join learning_path_courses pc on pc.path_id = l.path_id and l.removed_at is null`;
+
+const BY_PATHS = sql`(select min(l.due_at) from ${PATH_DAYS}
+  where l.user_id = ${enrolments.userId} and pc.course_id = ${enrolments.courseId})`;
+
 /**
  * The soonest day a learning path of the person asks for the course. Null once it is completed: no
  * path, finished or not, waits for it any more. For a read of `enrolments`.
  */
 export const pathDayOfEnrolment = sql<string | null>`case when ${enrolments.completedAt} is null
-  then (select ${timeText(sql`min(l.due_at)`)}
-    from learning_path_learners l
-    join learning_path_courses pc on pc.path_id = l.path_id
-    where l.user_id = ${enrolments.userId} and l.removed_at is null
-      and pc.course_id = ${enrolments.courseId}) end`;
+  then ${timeText(BY_PATHS)} end`;
+
+/**
+ * The day the course's own page shows, for a course with a due date of its own: that one, or the day
+ * of a learning path when it is sooner. Null for a course that only a path gives a day.
+ */
+const soonest = (own: SQL, byPaths: SQL): SQL =>
+  sql`case when ${own} is not null then least(${own}, ${byPaths}) end`;
+
+/**
+ * That day of one enrolment. For a read of `enrolments` that stand and are not completed.
+ * `offset 0` keeps Postgres from working out the own due date twice.
+ */
+export const soonestDueOfEnrolment = sql`(select ${soonest(sql`own.at`, BY_PATHS)}
+  from (select ${dueAtOfEnrolment} as at offset 0) own)`;
+
+/**
+ * That day of every enrolment of a company that stands, is not completed and that `which` allows.
+ * The learning paths are read once for all: asking for each enrolment takes minutes in a large
+ * company while Postgres has no statistics of a new path.
+ */
+export const soonestDuesOf = (organisationId: string, which: SQL): SQL => sql`(
+  select own.id, own.user_id, own.course_id, ${soonest(sql`own.at`, sql`by_paths.at`)} as at
+  from (
+    select enrolments.id, enrolments.user_id, enrolments.course_id, ${dueAtOfEnrolment} as at
+    from enrolments
+    where enrolments.organisation_id = ${organisationId}
+      and enrolments.removed_at is null and enrolments.completed_at is null and ${which}
+    offset 0) own
+  left join (
+    select l.user_id, pc.course_id, min(l.due_at) as at from ${PATH_DAYS}
+    where l.organisation_id = ${organisationId} and l.due_at is not null
+    group by l.user_id, pc.course_id) by_paths
+  on by_paths.user_id = own.user_id and by_paths.course_id = own.course_id)`;
 
 export const toDue = (due: DueJson): CourseDue =>
   due === null

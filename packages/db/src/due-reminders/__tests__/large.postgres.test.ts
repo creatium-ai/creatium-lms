@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { seedAssignment, seedPath } from '../../__tests__/learning-paths.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import { enrolByHand } from '../../courses/enrol-by-hand.js';
@@ -84,16 +85,22 @@ async function seedCompany(): Promise<string> {
       from generate_series(1, $2::int)`,
     [org, PEOPLE],
   );
+  const courseIds: string[] = [];
   for (let n = 0; n < DUE + NOT_DUE; n += 1) {
     const rule = { organisationId: org, kind: 'organisation' } as const;
     const courseId = await seedCourse(db, org);
-    const dueDays = n < DUE ? 7 : 30;
+    // The learning path asks for the first one sooner than its own day.
+    const dueDays = n > 0 && n < DUE ? 7 : 30;
     await real.db.insert(schema.enrolmentRules).values({ ...rule, courseId, dueDays });
+    courseIds.push(courseId);
   }
   expect(await db.$count(schema.enrolments, sql`organisation_id = ${org}`)).toBe(
     PEOPLE * (DUE + NOT_DUE),
   );
   await real.pool.query('analyze');
+  // Not analyzed, as right after somebody gave the path to all.
+  const path = await seedPath(db, org, [courseIds[0]]);
+  await seedAssignment(db, org, path, { kind: 'organisation' }, { dueDays: 7 });
   return org;
 }
 
