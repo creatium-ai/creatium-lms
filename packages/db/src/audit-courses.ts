@@ -80,7 +80,8 @@ export const COURSE_FIELDS = [
   'inOrder',
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
-type CourseChange = { changed: CourseField[] };
+const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog'] as const;
+type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
 /** `copiedFrom` is there when it was made as a copy of another course. */
 type CourseCreated = { copiedFrom?: string };
 
@@ -171,7 +172,7 @@ const courseCreated = ({ copiedFrom }: CourseCreated): CourseCreated =>
 
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
-  changed: changed.map((field) => oneOf(COURSE_FIELDS, field, 'a changed field')),
+  changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
 });
 
 export interface CourseAudit {
