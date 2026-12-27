@@ -16,8 +16,10 @@ export interface OwnName {
   problem: string | null;
   /** Counts the refusals of one text: the same words again are a new problem to tell. */
   refusals: number;
-  /** True while nobody knows whether the name was saved: the one shown may be old. */
+  /** True while the field says that nobody knows whether its name was saved. */
   isUnsure: boolean;
+  /** That name, once the field is left: the one shown may be old. */
+  maybe: string | null;
   /** True while it is asked again beside the name, not in the field. */
   looking: boolean;
   /** Asks again whether it was. False while nobody knows. */
@@ -105,14 +107,14 @@ function useSaving(draft: ReturnType<typeof useDraft>, took: (name: string) => v
     draft.end();
     void beside.look();
   };
-  return { isOpen: doubt !== null, looking: beside.looking, send, look, leave };
+  return { maybe: doubt?.sent ?? null, looking: beside.looking, send, look, leave };
 }
 
 /** The person's name and the change they are making to it. `email` is no name to start from. */
 export function useOwnName(given: string, email: string | undefined): OwnName {
   const { name, said, took } = useShownName(given);
   const draft = useDraft();
-  const { isOpen, looking, send, look, leave } = useSaving(draft, took);
+  const { maybe, looking, send, look, leave } = useSaving(draft, took);
   const start = name === email ? '' : name;
   const { text, problem, refusals, saving, editing } = draft;
   const cancel = (): void => (saving ? undefined : leave());
@@ -121,7 +123,7 @@ export function useOwnName(given: string, email: string | undefined): OwnName {
     const body = MyNameBody.safeParse({ displayName: text });
     if (!body.success) {
       draft.refuse(whyInvalid(text));
-    } else if (body.data.displayName === start && !isOpen) {
+    } else if (body.data.displayName === start && maybe === null) {
       draft.end();
     } else if (!saving) {
       await send(body.data.displayName);
@@ -130,9 +132,10 @@ export function useOwnName(given: string, email: string | undefined): OwnName {
 
   return {
     ...{ name, editing, saving, looking, text, problem, refusals, cancel, save },
-    isUnsure: editing ? draft.isUnsure : isOpen,
+    isUnsure: draft.isUnsure,
+    maybe: editing ? null : maybe,
     // An old success is not said again once something went wrong after it.
-    said: problem === null && !isOpen ? said : '',
+    said: problem === null && maybe === null ? said : '',
     lookAgain: look,
     edit: () => draft.start(start),
     type: draft.start,

@@ -1,13 +1,13 @@
 import { useRef, type JSX } from 'react';
-import { UNSURE_MESSAGE } from '../../../_ui/lost-answer';
 import { LookAgain } from './LookAgain';
+import { NAME_COPY } from './own-name-copy';
 import { useLook } from './look';
 import type { OwnName } from './use-own-name';
 
 /** Under a name that may be an old one, for who left the field while nobody knew. */
 export function NameDoubt({ own }: { own: OwnName }): JSX.Element {
   const { person: styles } = useLook();
-  const { isUnsure, looking, lookAgain } = own;
+  const { maybe, looking, lookAgain } = own;
   const box = useRef<HTMLDivElement>(null);
   const again = async (): Promise<void> => {
     if (await lookAgain()) {
@@ -17,14 +17,14 @@ export function NameDoubt({ own }: { own: OwnName }): JSX.Element {
   };
   return (
     <div ref={box} tabIndex={-1}>
-      {isUnsure ? (
+      {maybe === null ? null : (
         <>
           <p role="alert" className={styles.problem}>
-            {looking ? null : UNSURE_MESSAGE}
+            {looking ? null : NAME_COPY.maybe(maybe)}
           </p>
           <LookAgain busy={looking} onLook={() => void again()} />
         </>
-      ) : null}
+      )}
     </div>
   );
 }

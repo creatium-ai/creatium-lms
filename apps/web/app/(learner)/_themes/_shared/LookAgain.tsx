@@ -11,7 +11,7 @@ interface LookAgainProps {
 /** Beside a change of which nobody knows whether it was saved. */
 export function LookAgain({ busy, onLook }: LookAgainProps): JSX.Element {
   return (
-    <div className={styles.actions}>
+    <div className={styles.again}>
       <Press label={LOOK_AGAIN} busy={busy} onPress={onLook} />
     </div>
   );

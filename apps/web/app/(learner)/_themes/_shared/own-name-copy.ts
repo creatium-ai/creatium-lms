@@ -13,6 +13,7 @@ export const NAME_COPY = {
   invalid: `Enter a name of up to ${PEOPLE_LIMITS.displayName} characters.`,
   hidden: 'This name has hidden characters in it. Type it instead of pasting it.',
   saved: (name: string) => `Your name is now ${name}.`,
+  maybe: (name: string) => `No answer came, so your name may be ${name} by now.`,
 } as const;
 
 const WHY: Readonly<Record<string, string>> = {

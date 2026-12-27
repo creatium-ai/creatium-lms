@@ -395,7 +395,9 @@ describe.each(THEMES)('$name', ({ id, Shell }) => {
       await screen.findByRole('alert');
       await press('Cancel');
       await waitFor(() =>
-        expect(screen.getByRole('alert').textContent).toMatch(/may or may not be saved/),
+        expect(screen.getByRole('alert').textContent).toBe(
+          'No answer came, so your name may be Mei Lin by now.',
+        ),
       );
       expect(screen.queryByRole('textbox')).toBeNull();
       stored('Li Wei');
