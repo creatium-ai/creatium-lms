@@ -41,8 +41,10 @@ const NO_DRAFT: Draft = {
   isUnsure: false,
 };
 
+type Took = (name: string) => void;
+
 /** The name to show, and what to do with one the API has just taken. */
-function useShownName(given: string): { name: string; said: string; took: (name: string) => void } {
+function useShownName(given: string): { name: string; said: string; took: Took } {
   const router = useRouter();
   const [saved, setSaved] = useState<{ over: string; name: string } | null>(null);
   const took = (name: string): void => {
@@ -72,11 +74,12 @@ function useDraft() {
   return { ...now, editing: draft !== null, start, wait, refuse, end, endOf };
 }
 
-/** Sends the name. One whose answer is lost may be stored, so then what is stored says it. */
-function useSaving(draft: ReturnType<typeof useDraft>, took: (name: string) => void) {
-  const { doubt, setDoubt, ...beside } = useNameDoubt(took);
+type Beside = ReturnType<typeof useNameDoubt>;
+
+/** What came of a name that was sent: shown when it is stored, else said in the field. */
+function settlingOf(draft: ReturnType<typeof useDraft>, beside: Beside, took: Took) {
   const saved = (name: string): void => {
-    setDoubt(null);
+    beside.setDoubt(null);
     took(name);
     draft.end();
   };
@@ -90,13 +93,21 @@ function useSaving(draft: ReturnType<typeof useDraft>, took: (name: string) => v
       saved(open.sent);
       return true;
     }
-    setDoubt(end.isUnsure ? open : null);
+    beside.setDoubt(end.isUnsure ? open : null);
     draft.refuse(whyNotSaved(end.failure), end.isUnsure);
     if (!end.isUnsure && mayBeSaved(open.failure)) {
       beside.lookLater(open, savedAfterAll);
     }
     return !end.isUnsure;
   };
+  return { saved, settle };
+}
+
+/** Sends the name. One whose answer is lost may be stored, so then what is stored says it. */
+function useSaving(draft: ReturnType<typeof useDraft>, took: Took) {
+  const beside = useNameDoubt(took);
+  const { doubt } = beside;
+  const { saved, settle } = settlingOf(draft, beside, took);
   const send = async (sent: string): Promise<void> => {
     beside.dropAnswers();
     draft.wait();
