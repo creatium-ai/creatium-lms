@@ -33,6 +33,19 @@ export const PictureButtons = styled('div')({
   '& > button': { flex: '1 1 auto' },
 });
 
+/** What someone else set, small beside its name, over the card where the picture is chosen. */
+export const ThereNow = styled(Card)({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: 16,
+  marginBottom: 20,
+  padding: 16,
+  '& img': { width: 72, height: 72, objectFit: 'contain' },
+});
+
+export const ThereNowText = styled('div')({ display: 'grid', gap: 4, flex: '1 1 160px' });
+
 export const Small = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   color: theme.maker.text.secondary,

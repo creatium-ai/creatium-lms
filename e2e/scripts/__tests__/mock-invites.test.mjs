@@ -253,7 +253,7 @@ test('an invite to the address of someone still waiting invites them', () => {
     ['manager'],
   );
   const again = sendInvites({ ...s, now: at(MINUTE - 1) }, { emails: ['ines@example.org'] });
-  assert.equal(again.results[0].outcome, 'already_member');
+  assert.equal(again.results[0].outcome, 'just_invited');
 });
 
 test('cancel, reactivate, resend: the person is invited again with a first link', () => {

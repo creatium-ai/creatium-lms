@@ -3,8 +3,9 @@ import type { OrgUnit, OrgUnitKind } from '@open-lms/contracts';
 /** A change to the tree, as the screens ask for it. */
 export type UnitAction =
   | { kind: 'create'; name: string; unitKind: OrgUnitKind; parentId: string | null }
-  | { kind: 'rename'; id: string; name: string }
-  | { kind: 'move'; id: string; parentId: string | null }
+  /** `was`: the name, or the unit it is under, as the page showed it. */
+  | { kind: 'rename'; id: string; name: string; was?: string }
+  | { kind: 'move'; id: string; parentId: string | null; was?: string | null }
   | { kind: 'delete'; id: string };
 
 /** Why a change was not made, in the API's order of checks where it can be told. */

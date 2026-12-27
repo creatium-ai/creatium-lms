@@ -49,3 +49,18 @@ it('keeps on record who made, changed and deleted a group, and who was in it', a
     expect(requestId).not.toBeNull();
   }
 });
+
+it('has one group and one record when the same press arrives twice', async () => {
+  const admin = await w.actor(['admin']);
+  const auditor = await w.actor(['auditor']);
+  const asked = { name: 'Night shift', key: crypto.randomUUID() };
+  const first = await admin.call('post', '/groups', asked);
+  const again = await admin.call('post', '/groups', asked);
+  expect([first.status, again.status]).toEqual([201, 201]);
+  const { id } = Group.parse(first.body);
+  expect(again.body).toEqual(first.body);
+  const page = await auditor.call('get', `/audit-events?subjectType=group&subjectId=${id}`);
+  expect(AuditEventsPage.parse(page.body).items).toHaveLength(1);
+  const otherPress = { ...asked, key: crypto.randomUUID() };
+  expect((await admin.call('post', '/groups', otherPress)).status).toBe(409);
+});

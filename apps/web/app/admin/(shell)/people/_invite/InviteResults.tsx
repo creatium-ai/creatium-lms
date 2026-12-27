@@ -51,6 +51,13 @@ function useResend(setRows: SetRows) {
   return { pending, resend };
 }
 
+function aboutOf({ status, wayBack }: ResultRow): string | null {
+  if (status === 'recent') {
+    return C.JUST_INVITED;
+  }
+  return wayBack === null ? null : C.WAY_BACK[wayBack];
+}
+
 interface ResultLineProps {
   row: ResultRow;
   sending: boolean;
@@ -63,7 +70,7 @@ interface ResultLineProps {
 function ResultLine({ row, sending, waiting, onResend }: ResultLineProps): JSX.Element {
   const emailId = useId();
   const { label, tone } = C.ROW_COPY[row.status];
-  const about = row.wayBack === null ? null : C.WAY_BACK[row.wayBack];
+  const about = aboutOf(row);
   const { link, personId } = row;
   return (
     <S.Row>

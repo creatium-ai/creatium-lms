@@ -43,8 +43,10 @@ docker compose -f deploy/compose/docker-compose.yml \
 
 ## Releases
 
-Every [release](https://github.com/creatium-ai/creatium-lms/releases) has a number and ready images for
-`linux/amd64`. Get its files and upgrade to it. Read
+The [releases page](https://github.com/creatium-ai/creatium-lms/releases) lists every numbered release,
+each with ready images for `linux/amd64`. While that page is empty, use [source builds](#source-builds).
+
+Get the files of the release and upgrade to it, with its number in place of `v0.2.0`. Read
 [the manual changes](#manual-realm-changes-by-release) for every release you skip.
 
 ```bash
@@ -114,15 +116,25 @@ For recovery use the matching backup and images together.
 5. Check `curl -fsS http://localhost:4000/health` for the release, sign in and open a known
    course and file before resuming writes.
 
-To start the same registry release later, including after a manual restore, use the saved images and
-the [Compose image override](../deploy/compose/images.yml). The base Compose file alone builds
-from the checkout.
+## Restart with new settings
+
+After a change in `.env`, run these lines in Bash, from the repo root. `docker compose restart` keeps
+the old settings.
 
 ```bash
-docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/images.yml \
-  --env-file "${COMPOSE_ENV_FILE:-.env}" --env-file "${COMPOSE_ENV_FILE:-.env}.installed" \
-  up -d --no-build --wait --wait-timeout 600
+env_file=${COMPOSE_ENV_FILE:-.env}
+compose=(docker compose -f deploy/compose/docker-compose.yml --env-file "$env_file")
+if [[ -f $env_file.installed ]]; then
+  compose+=(-f deploy/compose/images.yml --env-file "$env_file.installed")
+fi
+"${compose[@]}" up -d --wait --wait-timeout 600
 ```
+
+For the API alone, end with `up -d --no-deps --wait api`.
+
+**Don't leave out the `if` part.** Once you installed ready images, `.env.installed` names them. The first
+Compose file alone would build the code in this folder instead and start that. The same lines start
+the installed version again after a manual restore.
 
 ## Manual realm changes by release
 

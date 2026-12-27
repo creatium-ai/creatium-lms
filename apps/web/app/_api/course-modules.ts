@@ -50,6 +50,10 @@ async function call(
 export const fetchModules = (courseId: string, session?: ApiSession): Promise<ModulesResult> =>
   call({ method: 'GET', path: pathOf(courseId), shape: CourseModules }, session);
 
+/** An API from before modules has no such list. Any other failure says nothing about the course. */
+export const hasNoModules = (answer: ModulesResult): boolean =>
+  !answer.ok && answer.kind === 'not_found';
+
 /** Saves the whole list. Items left out are removed. */
 export const saveModules = (
   courseId: string,

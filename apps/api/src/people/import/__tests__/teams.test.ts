@@ -33,4 +33,10 @@ describe('teamFinder', () => {
   ])('cannot tell %j', (typed, reason) => {
     expect(find(typed)).toBe(reason);
   });
+
+  it('does not choose between a team with that name and one inside another', () => {
+    const units = [unit('ops', 'Ops'), unit('north', 'North', 'ops'), unit('odd', 'Ops > North')];
+    expect(teamFinder(units)('Ops > North')).toBe('ambiguous_team');
+    expect(teamFinder(units.slice(0, 2))('Ops > North')).toEqual({ id: 'north' });
+  });
 });
