@@ -78,7 +78,12 @@ function useDay(initial: number) {
 }
 
 const title = 'Due soon or late';
-const tone = (days: number) => (days < 0 ? 'late' : days <= 1 ? 'soon' : undefined);
+function tone(days: number) {
+  if (days < 0) {
+    return 'late';
+  }
+  return days <= 1 ? 'soon' : undefined;
+}
 
 interface Props {
   courses: readonly Reminder[];

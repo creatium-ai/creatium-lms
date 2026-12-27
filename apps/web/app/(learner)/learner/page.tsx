@@ -17,6 +17,13 @@ interface Props {
 
 export const generateMetadata = learnerTitle<Props>('Home');
 
+function Reminders({ home }: { home: LearnerHome }) {
+  const reminders = dueCourses(home.courses ?? [], home.active);
+  return reminders.length > 0 ? (
+    <HomeReminders courses={reminders} today={utcDay(Date.now())} />
+  ) : null;
+}
+
 /** The home stands without the numbers when they do not come. */
 const withTotals = (home: LearnerHome, totals?: ApiResult<CourseTotals>): LearnerHome =>
   totals === undefined ? home : { ...home, totals: totals.ok ? totals.data : null };
@@ -36,11 +43,10 @@ export default learnerPage<Props>(async (_context, { searchParams }) => {
   }
   const { skills, courses, active } = home.data;
   const isEmpty = skills.length === 0 && active === null;
-  const reminders = dueCourses(courses ?? [], active);
   return (
     <>
       <Home home={withTotals(home.data, totals)} />
-      {reminders.length > 0 && <HomeReminders courses={reminders} today={utcDay(Date.now())} />}
+      <Reminders home={home.data} />
       {courses === null ? null : <RememberEmpty screen="home" isEmpty={isEmpty} />}
     </>
   );
