@@ -1,0 +1,188 @@
+import path from 'node:path';
+import process from 'node:process';
+import { URL } from 'node:url';
+import { setInterval } from 'node:timers';
+import { app, net, powerMonitor, session } from 'electron';
+import { openSaved } from './open.mjs';
+import { createTray } from './tray.mjs';
+import { closePanels, notifications, owner, registerPanels, today } from './panels.mjs';
+import { openStore, newSite } from './store.mjs';
+import { Monitor } from './monitor.mjs';
+import { watchAccount, watchWindow } from './account.mjs';
+import { read } from './reader.mjs';
+import { courseRequest } from './request.mjs';
+import { notify } from './notice.mjs';
+
+const temporary = process.argv.includes('--hidden');
+const partition = (data) => (temporary ? '' : 'persist:') + 'lms-' + data.partition;
+const power = () => ({ battery: powerMonitor.isOnBatteryPower(), offline: !net.isOnline() });
+
+export class Background {
+  #sites = new Map();
+  #pending = new Map();
+  #quitting = false;
+
+  constructor(connect, select) {
+    this.connect = connect;
+    this.select = select;
+    app.on('before-quit', () => {
+      this.#quitting = true;
+    });
+    app.on('window-all-closed', () => this.closed());
+    app.on('will-quit', () => this.tray?.destroy());
+  }
+
+  start() {
+    this.store = openStore(
+      temporary ? null : path.join(app.getPath('userData'), 'background.json'),
+    );
+    this.data = this.store.data;
+    registerPanels();
+    for (const data of this.data.sites) {
+      this.track(data);
+    }
+    this.settings = () => {
+      const site = this.active();
+      if (site) {
+        notifications(site);
+      } else {
+        this.select();
+      }
+    };
+    if (!temporary) {
+      this.startTray();
+    }
+    this.launch();
+  }
+
+  startTray() {
+    this.tray = createTray({
+      open: () => this.open(),
+      settings: this.settings,
+      today: (bounds) => (this.active() ? today(this.active(), bounds) : this.select()),
+      isPaused: () => this.data.pause > Date.now(),
+      pause: (paused) => {
+        this.data.pause = paused ? Date.now() + 3600000 : 0;
+        this.store.commit();
+        this.tick();
+      },
+    });
+    powerMonitor.on('resume', () => this.tick());
+    setInterval(() => this.tick(), 15000).unref();
+    this.tick();
+  }
+
+  launch() {
+    app.on('activate', () => this.open());
+    app.on('second-instance', () => this.open());
+    this.select();
+  }
+
+  closed() {
+    if (!this.#quitting && this.tray && !this.data.explained) {
+      this.data.explained = true;
+      this.store.commit();
+      const icon = process.platform === 'darwin' ? 'menu bar' : 'tray';
+      this.hint = notify(
+        'Your LMS is still running',
+        'Use the ' + icon + ' icon to open it or quit.',
+        () => this.open(),
+      );
+    }
+  }
+
+  tick() {
+    for (const { monitor } of this.#sites.values()) {
+      void monitor.tick();
+    }
+  }
+
+  addresses() {
+    return [...this.#sites.keys()];
+  }
+
+  active() {
+    return this.#sites.get(this.data.active) ?? this.#sites.values().next().value;
+  }
+
+  open(site = this.active(), route) {
+    return openSaved(this.#sites, site, route, this.connect, this.select);
+  }
+
+  partition(address) {
+    const data = this.#sites.get(address)?.data ?? newSite(address);
+    this.#pending.set(address, data);
+    return partition(data);
+  }
+
+  failed(address) {
+    const data = this.#pending.get(address);
+    this.#pending.delete(address);
+    if (data && !this.#sites.has(address)) {
+      void session.fromPartition(partition(data)).clearData();
+    }
+  }
+
+  attach(win, address) {
+    const data = this.#pending.get(address);
+    this.#pending.delete(address);
+    if (!this.#sites.has(address)) {
+      this.data.sites.push(data);
+      this.track(data);
+    }
+    const site = this.#sites.get(address);
+    site.window = win;
+    owner(win, site);
+    const focus = () => {
+      this.data.active = address;
+      this.store.commit();
+    };
+    focus();
+    win.on('focus', focus);
+    win.once('closed', () => {
+      site.window = undefined;
+      if (temporary && this.#sites.has(address)) {
+        void this.remove(address);
+      }
+    });
+    if (!temporary) {
+      watchWindow(site);
+    }
+  }
+
+  track(data) {
+    const site = { data, session: session.fromPartition(partition(data)) };
+    this.#sites.set(data.address, site);
+    site.monitor = new Monitor(data, {
+      power,
+      read: (automatic) => read(site, automatic, courseRequest),
+      commit: () => {
+        this.store.commit();
+      },
+      pause: () => this.data.pause,
+      close: () => closePanels(site),
+      open: (route) => this.open(site, route),
+      show: (title, click) => notify(title, new URL(data.address).host, click),
+    });
+    site.unsubscribe = watchAccount(site);
+  }
+
+  async remove(address) {
+    const site = this.#sites.get(address);
+    if (!site || this.#pending.has(address)) {
+      throw new Error('LMS is busy');
+    }
+    site.unsubscribe();
+    site.monitor.reset(true);
+    this.#sites.delete(address);
+    site.window?.destroy();
+    this.data.sites.splice(this.data.sites.indexOf(site.data), 1);
+    if (this.data.active === address) {
+      delete this.data.active;
+    }
+    this.store.commit();
+    await site.session.closeAllConnections();
+    await site.session.clearData();
+    await site.session.clearAuthCache();
+  }
+}

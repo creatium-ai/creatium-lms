@@ -1,0 +1,46 @@
+body {
+  background: white;
+  border: 1px solid #c8d9d4;
+  height: 100vh;
+}
+#open {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  border-radius: 0;
+  padding: 12px 34px 12px 18px;
+}
+small {
+  color: #14666a;
+  font-size: 13px;
+  font-weight: 600;
+}
+strong,
+span {
+  display: block;
+  font-weight: 550;
+  font-size: 17px;
+  margin-top: 5px;
+  line-height: 1.25;
+}
+span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 400;
+  color: #526562;
+}
+#close {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  padding: 0;
+  width: 36px;
+  min-height: 36px;
+  font-size: 22px;
+  font-weight: 400;
+}
+button:focus-visible {
+  outline-offset: -3px;
+}

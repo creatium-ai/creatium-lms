@@ -4,8 +4,8 @@ import { pathToFileURL, URL } from 'node:url';
 import { app, ipcMain, Menu } from 'electron';
 import { siteAddress } from './address.mjs';
 import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
-import { attachReminders, notificationMenu, registerSettings } from './reminders/desktop.mjs';
-import { registerToday, todayMenu } from './today/desktop.mjs';
+import { Background } from './background/desktop.mjs';
+import { notificationMenu, todayMenu } from './background/panels.mjs';
 
 app.enableSandbox();
 app.setName('Your LMS');
@@ -14,7 +14,7 @@ const launcher = path.join(import.meta.dirname, 'launcher.html');
 const sites = new Map();
 let chooser;
 let pending;
-let quitting = false;
+const background = new Background(connect, selectSite);
 
 function selectSite() {
   if (chooser) {
@@ -40,27 +40,32 @@ async function connect(value) {
   }
   let win = sites.get(address);
   if (!win) {
-    win = createWindow(new URL(address).host + ' — ' + app.name);
+    win = createWindow(
+      new URL(address).host + ' — ' + app.name,
+      undefined,
+      {},
+      background.partition(address),
+    );
     pending = win;
     const success = await loadSite(win, address);
     pending = undefined;
     if (!success) {
+      background.failed(address);
       if (!win.isDestroyed()) {
         win.destroy();
       }
       return 'Couldn’t open this LMS. Check the address and your connection, then try again.';
     }
     sites.set(address, win);
-    attachReminders(win, address);
-    win.once('closed', () => {
-      sites.delete(address);
-      if (!quitting && !sites.size) {
-        selectSite();
-      }
-    });
+    background.attach(win, address);
+    win.once('closed', () => sites.delete(address));
   }
   reveal(win);
-  chooser.hide();
+  if (process.argv.includes('--hidden')) {
+    chooser?.hide();
+  } else {
+    chooser?.close();
+  }
   return null;
 }
 
@@ -89,6 +94,7 @@ function makeMenu() {
         { label: 'Open or switch LMS…', accelerator: 'CmdOrCtrl+L', click: selectSite },
         todayMenu,
         notificationMenu,
+        { label: 'Settings…', click: () => background.settings() },
         { type: 'separator' },
         { role: 'close' },
         ...(!mac ? [{ role: 'quit' }] : []),
@@ -109,25 +115,13 @@ function makeMenu() {
   ]);
 }
 
-app.on('before-quit', () => {
-  quitting = true;
-});
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});
-
-app.whenReady().then(() => {
-  Menu.setApplicationMenu(makeMenu());
-  registerSettings();
-  registerToday();
-  fromLauncher('connect', connect);
-  fromLauncher('addresses', () => [...sites.keys()]);
-  app.on('activate', () => {
-    if (!sites.size) {
-      selectSite();
-    }
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(makeMenu());
+    fromLauncher('connect', connect);
+    fromLauncher('addresses', () => background.addresses());
+    background.start();
   });
-  selectSite();
-});
+}

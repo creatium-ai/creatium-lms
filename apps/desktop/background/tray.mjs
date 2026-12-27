@@ -1,0 +1,58 @@
+import path from 'node:path';
+import process from 'node:process';
+import { app, Menu, nativeImage, nativeTheme, screen, Tray } from 'electron';
+
+const mac = process.platform === 'darwin';
+
+function icon() {
+  const light = !mac && nativeTheme.shouldUseDarkColorsForSystemIntegratedUI;
+  const name = light ? 'book-light.png' : 'book-dark.png';
+  const image = nativeImage.createFromPath(path.join(import.meta.dirname, name));
+  if (mac) {
+    image.setTemplateImage(true);
+  }
+  return image;
+}
+
+export function place(panel, bounds) {
+  const point = bounds?.width ? bounds : screen.getCursorScreenPoint();
+  const area = screen.getDisplayNearestPoint(point).workArea;
+  const [width, height] = panel.getSize();
+  const left = Math.round(point.x + (point.width ?? 0) / 2 - width / 2);
+  const top = point.y < area.y + area.height / 2 ? area.y + 8 : area.y + area.height - height - 8;
+  panel.setPosition(
+    Math.max(area.x, Math.min(left, area.x + area.width - width)),
+    Math.max(area.y, top),
+  );
+}
+
+export function createTray(actions) {
+  const tray = new Tray(icon());
+  tray.setToolTip(app.name);
+  const today = () => actions.today(tray.getBounds());
+  tray.on('click', today);
+  // A persistent context menu consumes primary clicks on macOS.
+  tray.on('right-click', () => {
+    const paused = actions.isPaused();
+    tray.popUpContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Open LMS', click: actions.open },
+        { label: 'Today and next', click: today },
+        { type: 'separator' },
+        {
+          label: paused ? 'Resume notifications' : 'Pause notifications for 1 hour',
+          click: () => actions.pause(!paused),
+        },
+        { label: 'Settings', click: actions.settings },
+        { type: 'separator' },
+        { label: 'Quit', click: () => app.quit() },
+      ]),
+    );
+  });
+  nativeTheme.on('updated', () => {
+    if (!tray.isDestroyed()) {
+      tray.setImage(icon());
+    }
+  });
+  return tray;
+}
