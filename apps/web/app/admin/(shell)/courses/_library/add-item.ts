@@ -72,7 +72,8 @@ export type KeepPageResult = ({ kind: 'kept' | 'renamed' } & KeptPage) | Failure
 
 const contentOf = (pageId: string) => ({ kind: 'page', pageId }) as const;
 
-const asKept = ({ id, title, content }: LibraryItem): KeptPage => ({
+const asKept = ({ id, title, content }: LibraryItem): KeepPageResult => ({
+  kind: 'kept',
   ...{ id, title, pageId: content.kind === 'page' ? content.pageId : null },
 });
 
@@ -81,7 +82,7 @@ function resultOf(answer: ApiResult<LibraryItem>): KeepPageResult {
     return failureOf(answer);
   }
   revalidatePath(LIBRARY_PATH);
-  return { kind: 'kept', ...asKept(answer.data) };
+  return asKept(answer.data);
 }
 
 const addPage = ({ key, title, pageId }: z.infer<typeof NewPage>) =>
@@ -115,7 +116,7 @@ async function renamePage(
     return resultOf(await changePage({ id, title, pageId }, now.data.updatedAt));
   }
   const words = pageId ? resultOf(await changePage({ id, pageId })) : asKept(now.data);
-  return 'kind' in words && words.kind !== 'kept' ? words : { ...words, kind: 'renamed' };
+  return words.kind === 'kept' ? { ...words, kind: 'renamed' } : words;
 }
 
 async function sendPage(written: z.infer<typeof WrittenPage>): Promise<KeepPageResult> {
