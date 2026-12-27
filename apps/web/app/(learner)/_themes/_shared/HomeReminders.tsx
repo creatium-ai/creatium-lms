@@ -1,0 +1,121 @@
+'use client';
+
+import { styled } from '@mui/material/styles';
+import { Button, RowList } from '@open-lms/maker-ui';
+import { useRouter } from 'next/navigation';
+import { useContext, useEffect, useState } from 'react';
+import { nextMidnight, remindersFor, utcDay, type Reminder } from '../../_home/due-reminders';
+import { FrameTheme } from '../same-theme';
+
+const Section = styled('section')(({ theme }) => ({
+  marginTop: theme.maker.space.xl,
+  '& h2': {
+    ...theme.typography.sectionTitle,
+    fontFamily: 'inherit',
+    margin: 0,
+    marginBottom: theme.maker.space.md,
+    color: theme.maker.scale.teal[700],
+  },
+  '& ul': {
+    paddingInline: theme.maker.space.md,
+    background: theme.maker.surface.card,
+    border: `${theme.maker.borderWidth.default}px solid ${theme.maker.border.default}`,
+    borderRadius: theme.maker.corner.container,
+    gridTemplateColumns: 'minmax(0,1fr)',
+  },
+}));
+
+const Course = styled('span')(({ theme }) => ({
+  ...theme.typography.body,
+  fontWeight: theme.typography.fontWeightMedium,
+  fontFamily: 'inherit',
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.maker.space.md,
+  color: theme.maker.text.primary,
+  '& img': {
+    width: theme.maker.space.xl * 3,
+    aspectRatio: '8 / 5',
+    objectFit: 'cover',
+    borderRadius: theme.maker.corner.controlSm,
+    background: theme.maker.scale.teal[50],
+    [theme.breakpoints.down('sm')]: { display: 'none' },
+  },
+  '& time': {
+    ...theme.typography.bodySm,
+    fontFamily: 'inherit',
+    display: 'block',
+    color: theme.maker.text.secondary,
+    '&[data-tone="late"]': { color: theme.maker.status.error.fg },
+    '&[data-tone="soon"]': { color: theme.maker.status.warning.fg },
+  },
+  '&[data-dark] time[data-tone="late"]': { color: theme.maker.status.error.onDark },
+  '&[data-dark] time[data-tone="soon"]': { color: theme.maker.scale.gold[200] },
+}));
+
+function useDay(initial: number) {
+  const [day, setDay] = useState(initial);
+  useEffect(() => {
+    let timer: number;
+    function refresh() {
+      const now = Date.now();
+      setDay(utcDay(now));
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refresh, nextMidnight(now));
+    }
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  return day;
+}
+
+const title = 'Due soon or late';
+const tone = (days: number) => (days < 0 ? 'late' : days <= 1 ? 'soon' : undefined);
+
+interface Props {
+  courses: readonly Reminder[];
+  today: number;
+}
+
+/** Inside the same frame as Home, so company colors, language and the chosen look carry through. */
+export function HomeReminders({ courses, today }: Props) {
+  const router = useRouter();
+  const dark = useContext(FrameTheme) === 'studio';
+  const rows = remindersFor(courses, useDay(today));
+  if (rows.length === 0) {
+    return null;
+  }
+  const items = rows.map((course, index) => ({
+    key: course.id,
+    title: (
+      <Course data-dark={dark || undefined}>
+        <img src={course.cover} alt="" loading="lazy" />
+        <span>
+          {course.title}
+          <time dateTime={course.due} data-tone={tone(course.days)}>
+            {course.description}
+          </time>
+        </span>
+      </Course>
+    ),
+    badge: (
+      <Button
+        variant={index === 0 ? 'primary' : 'secondary'}
+        aria-label={`${course.action} ${course.title}`}
+        onClick={() => router.push(course.href)}
+      >
+        {course.action}
+      </Button>
+    ),
+  }));
+  return (
+    <Section aria-label={title}>
+      <h2>{title}</h2>
+      <RowList items={items} />
+    </Section>
+  );
+}

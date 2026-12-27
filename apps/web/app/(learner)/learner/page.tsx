@@ -1,6 +1,8 @@
 import { ACTIVE_COURSE } from '../_courses/active-course';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
 import { lastCourseOf } from '../_home/last-course';
+import { dueCourses, utcDay } from '../_home/due-reminders';
+import { HomeReminders } from '../_themes/_shared/HomeReminders';
 import { loadLearnerHome } from '../_home/load';
 import type { ApiResult } from '../../_api/call';
 import type { LearnerHome } from '../_home/model';
@@ -34,9 +36,11 @@ export default learnerPage<Props>(async (_context, { searchParams }) => {
   }
   const { skills, courses, active } = home.data;
   const isEmpty = skills.length === 0 && active === null;
+  const reminders = dueCourses(courses ?? [], active);
   return (
     <>
       <Home home={withTotals(home.data, totals)} />
+      {reminders.length > 0 && <HomeReminders courses={reminders} today={utcDay(Date.now())} />}
       {courses === null ? null : <RememberEmpty screen="home" isEmpty={isEmpty} />}
     </>
   );
