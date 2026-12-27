@@ -9,13 +9,17 @@ describe('MCP organization settings', () => {
       McpSettings.parse({ ...input, serverEnabled: false, serverWrites: false, url: null }).url,
     ).toBeNull();
   });
+  it('takes a page from before the drafts switch, which does not send it', () => {
+    const { write: _write, ...older } = input;
+    expect(UpdateMcpSettings.safeParse(older).success).toBe(true);
+  });
   it.each([
     { enabled: 'false' },
     { version: -1 },
     { version: 1.5 },
     { claude: null },
     { chatgpt: undefined },
-    { write: undefined },
+    { write: null },
     { serverWrites: true },
     { serverEnabled: true },
     { organisationId: 'other' },
