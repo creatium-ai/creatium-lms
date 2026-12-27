@@ -93,7 +93,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
             <PublishMessage outcome={publishing.outcome} state={state} />
             {props.tools ? <ToolChanged isDone={changing.isDone} tool={tool} /> : null}
             <CopyMessage refused={copying.refused} />
-            <DeleteMessage refused={deleting.refused} />
+            <DeleteMessage refused={deleting.refused} state={state} />
           </Messages>
         </S.PanelCard>
         {mayRead}

@@ -37,6 +37,7 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
+import { publishedUnseen } from './delete-seen.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -698,7 +699,12 @@ const ROUTES: readonly Route[] = [
     method: 'DELETE',
     pattern: at(ONE),
     access: MANAGE,
-    run: (call, [id]) => withCourse(call, id, (course) => deleteCourse(call, course)),
+    run: (call, [id]) =>
+      withCourse(
+        call,
+        id,
+        (course) => publishedUnseen(course, call.query) ?? deleteCourse(call, course),
+      ),
   },
   {
     method: 'GET',
