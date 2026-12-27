@@ -42,7 +42,8 @@ export const addLibraryItem = (
         organisationId: actor.organisationId,
         addedBy: actor.type === 'scim_token' ? null : actor.id,
       })
-      .onConflictDoNothing({ target: libraryItems.id })
+      // Not on the id alone: the other unique index can be the one that meets the other try.
+      .onConflictDoNothing()
       .returning();
     if (!item) {
       const id = idOfTry('library-item', actor, key as string);

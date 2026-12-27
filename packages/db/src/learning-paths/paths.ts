@@ -117,7 +117,7 @@ export function createPath(
       : await tx
           .insert(learningPaths)
           .values({ id, organisationId: actor.organisationId, ...given })
-          .onConflictDoNothing({ target: learningPaths.id })
+          .onConflictDoNothing()
           .returning({ id: learningPaths.id });
     if (!made) {
       return (await findPath(tx, actor.organisationId, id as string)) ?? 'deleted';

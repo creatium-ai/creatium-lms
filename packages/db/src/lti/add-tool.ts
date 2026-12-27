@@ -44,7 +44,7 @@ export function createLtiTool(
     const [tool] = await tx
       .insert(ltiTools)
       .values({ ...values, id, organisationId: actor.organisationId })
-      .onConflictDoNothing({ target: ltiTools.id })
+      .onConflictDoNothing()
       .returning();
     if (!tool) {
       return addedBefore(tx, actor, id as string, values);
