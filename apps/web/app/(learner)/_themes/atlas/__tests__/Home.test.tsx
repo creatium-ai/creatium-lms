@@ -249,6 +249,16 @@ describe('with no course to show', () => {
     expect(cards()).toHaveLength(1);
   });
 
+  it('hides the shared photo when the company has its own picture', () => {
+    renderInTheme(
+      <div data-picture="own">
+        <Home home={NOTHING} />
+      </div>,
+    );
+    const photo = document.querySelector('img[data-shared-cover]')!;
+    expect(getComputedStyle(photo).display).toBe('none');
+  });
+
   it('has no numbers for somebody who never had a course', () => {
     show({ courses: [], active: null, hasHistory: false });
     expect(screen.getByText('You don’t have any courses yet.')).toBeTruthy();

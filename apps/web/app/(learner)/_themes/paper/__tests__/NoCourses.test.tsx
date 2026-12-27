@@ -74,7 +74,7 @@ describe.each(['/learner', '/courses'] as const)('%s with no courses', (path) =>
 
   it('links to course assignment for admins who may choose learners', () => {
     show(null, true, 'Li Wei', true);
-    expect(screen.getByText(/Add one to see your dashboard/)).toBeTruthy();
+    expect(screen.getByText(/Assign yourself a course to see it here/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add a course' }).getAttribute('href')).toBe(
       '/admin/courses',
     );
@@ -95,7 +95,7 @@ describe.each(['/learner', '/courses'] as const)('%s with no courses', (path) =>
 
   it('leads an admin to the admin area', () => {
     show(COACH, true);
-    expect(screen.queryByText(/Add one to see your dashboard/)).toBeNull();
+    expect(screen.queryByText(/Assign yourself a course/)).toBeNull();
     expect(talk()).toBeTruthy();
     expect(toAdmin()?.getAttribute('href')).toBe('/admin');
   });

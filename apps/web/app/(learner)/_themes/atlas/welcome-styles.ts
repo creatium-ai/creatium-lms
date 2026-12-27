@@ -37,6 +37,7 @@ export const Page = styled('div')({
   },
   '& header p': {
     ...type.body,
+    whiteSpace: 'pre-line',
     marginTop: space.xs,
     color: t.surface.selectedSubtle,
     [wide]: { fontSize: type.cardTitle.fontSize },
@@ -68,6 +69,10 @@ export const Page = styled('div')({
     height: '100%',
     objectFit: 'cover',
     objectPosition: '50% 30%',
+  },
+  '[data-picture="own"] & figure:has(img)': {
+    background: 'var(--picture) center / cover',
+    '& img': { display: 'none' },
   },
   '& section > b': { ...type.sectionTitle, color: panel },
   '& section > div': {

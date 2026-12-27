@@ -16,27 +16,14 @@ interface Props {
   loading?: boolean;
 }
 
-function introduction(canAdd = false): JSX.Element {
-  return (
-    <>
-      You don’t have any courses yet.
-      {canAdd ? (
-        <>
-          <br />
-          Add one to see your dashboard.
-        </>
-      ) : null}
-    </>
-  );
-}
-
 /** Keep the real words under the placeholders so a long first name wraps the same way. */
 export function Welcome({ coach, loading = false }: Props): JSX.Element {
   const title = useWelcome();
   const admin = useAdminAction();
   const connected = useCoach();
   const talk = coach === undefined ? connected : coach;
-  const message = introduction(admin?.add);
+  const next = admin?.add ? '\nAssign yourself a course to see it here.' : '';
+  const message = `You don’t have any courses yet.${next}`;
   return (
     <Page data-shows-picture>
       <header>

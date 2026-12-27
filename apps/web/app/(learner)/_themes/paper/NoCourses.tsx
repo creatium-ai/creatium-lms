@@ -80,7 +80,7 @@ export function NoCourses({
   const self = useSelf();
   const empty =
     self?.hasAdminAccess && self.canAssignCourses
-      ? "You don't have any courses yet. Add one to see your dashboard."
+      ? "You don't have any courses yet. Assign yourself a course to see it here."
       : "You don't have any courses yet.";
   return (
     <div className={styles.page} data-shows-picture>
