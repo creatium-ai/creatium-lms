@@ -18,6 +18,8 @@ test('an author hears that a tool without a result can lock the next lesson', as
   request,
   signInAs,
 }) => {
+  // Two places, each at every size.
+  test.slow();
   const token = await signInAs('it-admin');
   await controlOutsideTools(request, token, 'no_tools');
   await toolCourses(request, token).addTool('Quiz tool');
@@ -43,7 +45,7 @@ test('an author hears that a tool without a result can lock the next lesson', as
   await expect(courses.heading('Review and publish')).toBeVisible();
 
   await page.goto(EDIT);
-  // While the page still comes in, its text can be there twice: only the form that is shown counts.
+  // The page comes in as a hidden part first, so only the form that is shown counts.
   const form = page.getByRole('form', { name: 'Change Joining the team' });
   const told = form.getByText(`No result has come from Quiz tool yet. ${WHY}`);
   await atEverySize(page, () => expect(told).toBeVisible());
