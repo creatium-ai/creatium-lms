@@ -18,18 +18,20 @@ interface NoCoursesProps {
 }
 
 /** Someone who gave no name goes by their email, which is no way to greet them. */
-function useWelcome(): string {
+export function useWelcome(): string {
   const [first = ''] = (useSelf()?.name.trim() ?? '').split(/\s+/);
   return first === '' || first.includes('@') ? 'Welcome' : `Welcome, ${first}`;
 }
 
-function useAdminAction(hasHistory?: boolean): { href: string; label: string } | null {
+export function useAdminAction(
+  hasHistory?: boolean,
+): { href: string; label: string; add?: true } | null {
   const self = useSelf();
   if (!self?.hasAdminAccess) {
     return null;
   }
   return !hasHistory && self.canAssignCourses
-    ? { href: '/admin/courses', label: 'Add a course' }
+    ? { href: '/admin/courses', label: 'Add a course', add: true }
     : { href: ADMIN_HOME, label: 'Open the admin area' };
 }
 

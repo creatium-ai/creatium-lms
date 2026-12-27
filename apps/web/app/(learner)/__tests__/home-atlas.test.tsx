@@ -89,7 +89,7 @@ it.each(['paper', 'atlas'] as const)(
       data: { items: [done, unfinished], nextCursor: null },
     });
     await show(theme);
-    expect(screen.queryByText("You don't have any courses yet.")).toBeNull();
+    expect(screen.queryByText('You don’t have any courses yet.')).toBeNull();
     expect(screen.getByRole('link', { name: 'View my courses' }).getAttribute('href')).toBe(
       '/courses',
     );

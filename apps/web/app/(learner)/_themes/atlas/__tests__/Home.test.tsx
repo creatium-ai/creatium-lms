@@ -251,7 +251,9 @@ describe('with no course to show', () => {
 
   it('has no numbers for somebody who never had a course', () => {
     show({ courses: [], active: null, hasHistory: false });
-    expect(screen.getByText("You don't have any courses yet.")).toBeTruthy();
+    expect(screen.getByText('You don’t have any courses yet.')).toBeTruthy();
+    expect(document.querySelector('img[data-shared-cover]')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add a course' })).toBeNull();
     expect(screen.queryByText('Completed', { selector: 'dt' })).toBeNull();
   });
 
