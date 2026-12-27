@@ -26,5 +26,6 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     redirect(contentPath(id));
   }
   const has = content?.kind ?? 'nothing';
-  return <PackageScreen course={{ id, title, published, has, shown: await loadShown(id) }} />;
+  const { shown, isUnread } = await loadShown(id);
+  return <PackageScreen course={{ id, title, published, has, shown }} isUnread={isUnread} />;
 });

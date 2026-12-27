@@ -1,13 +1,20 @@
 import 'server-only';
-import { fetchModules } from '../../../../_api/course-modules';
+import { fetchModules, hasNoModules } from '../../../../_api/course-modules';
 import { shownId } from './found';
 
-/** The id of the package a course plays, null for none. Undefined when that cannot be told. */
-export async function loadShown(courseId: string): Promise<string | null | undefined> {
+export interface Shown {
+  /** The id of the package a course plays, null for none. Left out when an older API does not say. */
+  shown?: string | null;
+  /** It could not be read, so nobody knows what an upload would replace. */
+  isUnread: boolean;
+}
+
+export async function loadShown(courseId: string): Promise<Shown> {
   const answer = await fetchModules(courseId);
   if (!answer.ok) {
-    return undefined;
+    return { isUnread: !hasNoModules(answer) };
   }
   const { modules } = answer.data;
-  return modules.length === 0 ? null : shownId(modules[0]?.items[0]);
+  const shown = modules.length === 0 ? null : shownId(modules[0]?.items[0]);
+  return { shown, isUnread: false };
 }

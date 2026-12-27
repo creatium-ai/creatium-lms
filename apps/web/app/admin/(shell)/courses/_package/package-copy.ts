@@ -16,6 +16,9 @@ export const PACKAGE_COPY = {
   published: 'This course is published, so learners get the new package as soon as it is added.',
   offTitle: 'Packages are not set up on this LMS',
   offBody: 'Ask the person who runs it to set them up.',
+  unreadTitle: 'This course could not be read',
+  unreadBody:
+    'We cannot see which package it has now, so you cannot upload one yet. Try again in a moment.',
   file: 'Package file',
   hint: 'A zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB, with one lesson in it.',
   moduleHint: 'A zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB.',

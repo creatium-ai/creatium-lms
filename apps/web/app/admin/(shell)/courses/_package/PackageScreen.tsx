@@ -17,6 +17,7 @@ import { foundIn } from './found';
 import { PACKAGE_COPY as C } from './package-copy';
 import { PackagesOff } from './PackagesOff';
 import { useTakesPackages } from './PackagesStatus';
+import { PackageUnread } from './PackageUnread';
 import { ReplacedMeanwhile } from './ReplacedMeanwhile';
 import type { PackageUse } from './run';
 import { useReplacing, type Replacing } from './useReplacing';
@@ -31,7 +32,11 @@ export interface PackageScreenProps {
     /** The id of the package it plays, null for none. Left out when that is not known. */
     shown?: string | null;
   };
+  /** What the course has now could not be read. */
+  isUnread?: boolean;
 }
+
+type CourseProps = Pick<PackageScreenProps, 'course'>;
 
 /** What the course opens now, when that is something else than a package. */
 function replacedBy(has: PackageUse['has']): string | null {
@@ -44,7 +49,7 @@ function replacedBy(has: PackageUse['has']): string | null {
   return has === 'video' ? C.overVideo : C.overOther;
 }
 
-function Header({ course, isOff }: PackageScreenProps & { isOff?: boolean }): JSX.Element {
+function Header({ course, isOff }: CourseProps & { isOff?: boolean }): JSX.Element {
   const isReplacing = isPackageKind(course.has);
   const title = isReplacing ? C.replace : C.upload;
   const trail = [
@@ -62,7 +67,7 @@ function Header({ course, isOff }: PackageScreenProps & { isOff?: boolean }): JS
 }
 
 /** What the upload will change, for as long as that is still ahead. */
-function Ahead({ course }: PackageScreenProps): JSX.Element {
+function Ahead({ course }: CourseProps): JSX.Element {
   const replaced = replacedBy(course.has);
   const effects = [
     ...(isPackageKind(course.has) ? [C.replaceLead] : []),
@@ -93,7 +98,7 @@ function useFreshPages(isDone: boolean): void {
   }, [isDone, router]);
 }
 
-function PackageUploadScreen(props: PackageScreenProps): JSX.Element {
+function PackageUploadScreen(props: CourseProps): JSX.Element {
   // As it was on arrival: the page goes on saying what was done, not what could be done next.
   const [course] = useState(props.course);
   const { id, has, shown } = course;
@@ -121,15 +126,29 @@ function PackageUploadScreen(props: PackageScreenProps): JSX.Element {
   );
 }
 
+/** Once the course was read, a later read that fails takes no upload away. */
+function useWasRead(isUnread: boolean): boolean {
+  const [wasRead, setWasRead] = useState(!isUnread);
+  if (!isUnread && !wasRead) {
+    setWasRead(true);
+  }
+  return wasRead;
+}
+
 /** Uploads a SCORM or cmi5 package into a course, or a new one in place of the one it has. */
-export function PackageScreen({ course }: PackageScreenProps): JSX.Element {
-  if (useTakesPackages()) {
+export function PackageScreen({ course, isUnread = false }: PackageScreenProps): JSX.Element {
+  const takesPackages = useTakesPackages();
+  if (useWasRead(isUnread) && takesPackages) {
     return <PackageUploadScreen course={course} />;
   }
   return (
     <Page>
       <Header course={course} isOff />
-      <PackagesOff href={coursePath(course.id)} label={C.toCourse} />
+      {takesPackages ? (
+        <PackageUnread />
+      ) : (
+        <PackagesOff href={coursePath(course.id)} label={C.toCourse} />
+      )}
     </Page>
   );
 }
