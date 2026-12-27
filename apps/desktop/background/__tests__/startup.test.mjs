@@ -6,6 +6,7 @@ for (const platform of ['win32', 'darwin']) {
   test(platform + ' startup stays off until explicitly enabled and is reversible', () => {
     let saved;
     const app = {
+      name: 'Study',
       isPackaged: true,
       getLoginItemSettings: () => saved ?? { openAtLogin: false },
       setLoginItemSettings: (options) => {
@@ -21,6 +22,7 @@ for (const platform of ['win32', 'darwin']) {
     if (platform === 'darwin') {
       assert.deepEqual(saved, { openAtLogin: true });
     } else {
+      assert.equal(saved.name, 'Study');
       assert.deepEqual(saved.args, ['--background']);
       assert.equal(saved.path, 'app.exe');
     }

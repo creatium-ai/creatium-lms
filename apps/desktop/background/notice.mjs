@@ -7,7 +7,7 @@ import { place } from './tray.mjs';
 
 const file = path.join(import.meta.dirname, 'notice');
 
-localAction('notice-text', file + '.html', ({ title, body }) => ({ title, body }));
+localAction('notice-text', file + '.html', ({ title, body }) => ({ title, body, name: app.name }));
 localAction('notice-open', file + '.html', (host) => {
   host.toast.close();
   void host.click();

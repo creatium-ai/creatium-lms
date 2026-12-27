@@ -95,7 +95,7 @@ export class Background {
       this.store.commit();
       const icon = process.platform === 'darwin' ? 'menu bar' : 'tray';
       this.hint = notify(
-        'Your LMS is still running',
+        app.name + ' is still running',
         'Use the ' + icon + ' icon to open it or quit.',
         () => this.open(),
       );

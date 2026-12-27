@@ -1,11 +1,24 @@
 import path from 'node:path';
 import process from 'node:process';
+import { existsSync } from 'node:fs';
 import { app, Menu, nativeImage, nativeTheme, screen, Tray } from 'electron';
 
 const mac = process.platform === 'darwin';
 
 function icon() {
   const light = !mac && nativeTheme.shouldUseDarkColorsForSystemIntegratedUI;
+  if (app.isPackaged) {
+    const asset = path.join(process.resourcesPath, light ? 'tray-light.png' : 'tray-dark.png');
+    if (existsSync(asset)) {
+      const image = nativeImage.createFromPath(asset);
+      if (!image.isEmpty()) {
+        if (mac) {
+          image.setTemplateImage(true);
+        }
+        return image;
+      }
+    }
+  }
   const name = light ? 'book-light.png' : 'book-dark.png';
   const image = nativeImage.createFromPath(path.join(import.meta.dirname, name));
   if (mac) {

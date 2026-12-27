@@ -3,7 +3,7 @@ export function startupControl(app, platform, executable) {
   const options =
     platform === 'win32'
       ? {
-          name: 'Your LMS',
+          name: app.name,
           path: executable,
           args: app.isPackaged ? ['--background'] : [app.getAppPath(), '--background'],
         }

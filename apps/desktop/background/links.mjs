@@ -45,7 +45,7 @@ async function follow(raw, actions) {
     return;
   }
   const { response } = await dialog.showMessageBox({
-    message: 'Could not open this page in Your LMS.',
+    message: 'Could not open this page in ' + app.name + '.',
     detail: target.href,
     buttons: ['Cancel', 'Open in browser'],
     defaultId: 0,
@@ -54,6 +54,6 @@ async function follow(raw, actions) {
   if (response === 1 && emailLink(raw, actions.addresses())?.href === target.href) {
     await shell
       .openExternal(target.href)
-      .catch(() => dialog.showErrorBox('Your LMS', 'Could not open your browser.'));
+      .catch(() => dialog.showErrorBox(app.name, 'Could not open your browser.'));
   }
 }

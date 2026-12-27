@@ -8,7 +8,9 @@ import { Background } from './background/desktop.mjs';
 import { notificationMenu, todayMenu } from './background/panels.mjs';
 
 app.enableSandbox();
-app.setName('Your LMS');
+if (!app.isPackaged) {
+  app.setName('Your LMS');
+}
 
 const launcher = path.join(import.meta.dirname, 'launcher.html');
 const sites = new Map();
