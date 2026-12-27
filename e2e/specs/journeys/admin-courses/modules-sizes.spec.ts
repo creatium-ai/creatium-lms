@@ -58,11 +58,13 @@ test('the content page and its dialogs fit every size', async ({ page, signInAs,
   await atEverySize(page, () => expect(modules.next).toBeInViewport());
 
   await modules.addItemTo('Practice').click();
-  await atEverySize(page, () => expect(courses.dialogButton('Close')).toBeInViewport());
+  // On a low screen the cross makes room for the button beside the title.
+  const wayOut = courses.dialogButton('Close').or(courses.dialogButton('Cancel')).first();
+  await atEverySize(page, () => expect(wayOut).toBeInViewport());
   await courses.tile('From the library').click();
   await expect(courses.dialog.getByRole('listitem').first()).toBeVisible();
-  await atEverySize(page, () => expect(courses.dialogButton('Cancel')).toBeInViewport());
-  await courses.dialogButton('Cancel').click();
+  await atEverySize(page, () => expect(modules.leaveLibrary('Cancel')).toBeInViewport());
+  await modules.leaveLibrary('Cancel').click();
 
   await courses.startItem('Practice', 'Video');
   await courses.dialogField('Link').fill('https://media.example.org/tour.mp4');

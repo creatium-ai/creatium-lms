@@ -13,6 +13,8 @@ const PAGE = 20;
 const TWO_PAGES = 40;
 // The videos and links of the mock library: a course cannot take a coach or a roleplay from here.
 const FOR_A_COURSE = 10;
+/** What a wide window still shows of the page above and under the dialog, in px. */
+const AROUND = 64;
 
 const search = (dialog: Locator) => dialog.getByRole('searchbox', { name: 'Search the library' });
 
@@ -28,7 +30,7 @@ test('a long library comes a page at a time', async ({ page, request, signInAs }
   await modules.open(COURSES.divided);
   await courses.startItem(D.practice, 'From the library');
   await expect(items).toHaveCount(PAGE);
-  await expect(courses.dialogButton('Cancel')).toBeInViewport();
+  await expect(modules.leaveLibrary('Cancel')).toBeInViewport();
   await courses.dialogButton('Show more').click();
   await expect(items).toHaveCount(TWO_PAGES);
   await courses.dialogButton('Show more').click();
@@ -43,7 +45,7 @@ test('a long library comes a page at a time', async ({ page, request, signInAs }
   await expect(items).toHaveCount(1);
   await courses.libraryItem('Handout 40').click();
   await courses.dialogButton('Add lesson').click();
-  await courses.dialogButton('Done').click();
+  await modules.leaveLibrary('Done').click();
   await expect(modules.itemMenu('Handout 40')).toBeVisible();
 });
 
@@ -80,7 +82,7 @@ test('the items are side by side, and only they scroll', async ({
     await expect(courses.dialogButton('Add lesson')).toBeInViewport();
     const box = await dialog.boundingBox();
     if (!isMobile) {
-      expect(box?.height).toBeLessThanOrEqual(size.height * 0.7 + 1);
+      expect(box?.height).toBeLessThanOrEqual(size.height - AROUND);
     }
     await expectSound(page);
   }
@@ -103,7 +105,7 @@ test('a library that failed comes back on another try, and an empty one says so'
   await courses.dialogButton('Try again').click();
   await expect(dialog.getByRole('listitem')).toHaveCount(FOR_A_COURSE);
   await expect(dialog.getByRole('alert')).toHaveCount(0);
-  await courses.dialogButton('Cancel').click();
+  await modules.leaveLibrary('Cancel').click();
 
   await controlLibrary(request, token, { op: 'empty' });
   await courses.startItem(D.practice, 'From the library');
