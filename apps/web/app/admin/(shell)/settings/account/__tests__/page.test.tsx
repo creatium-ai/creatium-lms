@@ -342,6 +342,18 @@ it.each([
   expect(screen.getByRole('button', { name: 'Disconnect Google' })).toBeTruthy();
 });
 
+it('still says that Google is disconnected, with the focus, once the page was read again', async () => {
+  const { rerender } = await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce({ ok: true, data: START });
+  await click('Disconnect Google');
+  await click('Disconnect');
+  const said = await screen.findByText('Not connected');
+  vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: START });
+  rerender(await AccountPage({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByText('Not connected')).toBe(said);
+  expect(document.activeElement).toBe(said);
+});
+
 it('shows what is so by now when the page is read again after a change without an answer', async () => {
   vi.mocked(putMyPassword).mockResolvedValue(LOST);
   const { rerender } = await open(START);
