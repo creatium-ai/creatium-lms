@@ -166,7 +166,7 @@ export const textOf = async (file: unknown): Promise<string> =>
     ? JSON.stringify(await readZip(file))
     : String(file);
 
-async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
+export async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
   const { path, body, type } = ask.with(things);
   const method = ask.route.split(' ')[0].toLowerCase() as 'get';
   const call = request(server)[method](path);
