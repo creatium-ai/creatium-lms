@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCoach, aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
-import { changeToolAction, copyCourseAction } from '../../_actions/actions';
+import { changeToolAction, copyCourseAction, publishCourseAction } from '../../_actions/actions';
 import type { CopyResult } from '../../_actions/copy';
 import { defaultPhotoOf } from '../../_cover/picture';
 import { abilitiesOf } from '../abilities';
@@ -15,6 +15,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 vi.mock('../../_actions/actions', () => ({
   changeToolAction: vi.fn(),
   copyCourseAction: vi.fn(),
+  publishCourseAction: vi.fn(),
 }));
 
 const COURSE = aCourse({ content: null, moduleCounts: { modules: 1, items: 1 } });
@@ -49,6 +50,7 @@ const copyButton = () =>
 
 beforeEach(() => {
   vi.mocked(copyCourseAction).mockReset().mockResolvedValue({ kind: 'copied', id: COPY_ID });
+  vi.mocked(changeToolAction).mockReset();
   router.push.mockReset();
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -119,21 +121,50 @@ describe('copying a course from its page', () => {
     expect(keys()[1]).not.toBe(keys()[0]);
   });
 
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const isClosed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  it.each(['Cancel', 'Save'])(
+    'asks with the same key when the form for the tool was opened and left with %s, unchanged',
+    async (way) => {
+      await pressAround(OF_TOOL, async () => {
+        press('Change tool');
+        press(way);
+        await isClosed();
+      });
+      expect(changeToolAction).not.toHaveBeenCalled();
+      expect(keys()[1]).toBe(keys()[0]);
+    },
+  );
+
+  // A copy is a draft either way, so the one that was made is as good.
+  it('asks with the same key after an unpublish without an answer', async () => {
+    vi.mocked(publishCourseAction).mockRejectedValue(new Error('lost'));
+    await pressAround({ ...COURSE, published: true }, async () => {
+      press('Unpublish');
+      const question = await screen.findByRole('alertdialog');
+      fireEvent.click(within(question).getByRole('button', { name: 'Unpublish' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    });
+    expect(publishCourseAction).toHaveBeenCalled();
+    expect(keys()[1]).toBe(keys()[0]);
+  });
+
   it('asks for a new copy after a change of the tool, though that had no answer either', async () => {
     vi.mocked(changeToolAction).mockRejectedValue(new Error('lost'));
     await pressAround(OF_TOOL, async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Change tool' }));
+      press('Change tool');
       fireEvent.change(screen.getByRole('textbox', { name: 'Link for this course' }), {
         target: { value: 'https://quiz.example.org/part-2' },
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      press('Save');
       await screen.findAllByText(/could not be reached/);
       await waitFor(() => expect(changeToolAction).toHaveBeenCalled());
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', false),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      press('Cancel');
+      await isClosed();
     });
     expect(keys()[1]).not.toBe(keys()[0]);
   });
