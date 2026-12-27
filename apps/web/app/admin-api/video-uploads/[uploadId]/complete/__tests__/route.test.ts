@@ -3,7 +3,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { aVideo } from '../../../../../../test/courses';
 import { POST } from '../route';
 
-vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock(
+  'next/headers',
+  async () => (await import('../../../../../../test/next-headers')).headersMock,
+);
 
 const API = 'https://api.example.org';
 const uploadId = '5f0c2a52-8f0e-4d5e-9a57-2f1f8f0c0a11';
