@@ -8,6 +8,7 @@ import type { FormValues } from '../_form/course-form';
 import { changeOfMet, shownOfMet } from '../_form/course-met';
 import type { SeenForm } from '../_form/seen-form';
 import type { TheirChanges } from '../_form/their-changes';
+import { MOST_TRIES } from '../_library/tries';
 
 const RULES = { contentFixed: true } as const;
 
@@ -18,30 +19,45 @@ const RULES = { contentFixed: true } as const;
  */
 export function useSaveOnce() {
   const key = useRef<string | null>(null);
+  const tries = useRef<FormValues[]>([]);
   const met = useRef<SeenForm | null>(null);
   const [theirs, setTheirs] = useState<TheirChanges | null>(null);
   const shown = useRef<FormValues | null>(null);
 
   const send = (values: FormValues): Promise<SaveResult> => {
+    const earlier = tries.current;
+    // Kept before it is sent: a try without an answer may have arrived all the same.
+    tries.current = [...earlier, values].slice(-MOST_TRIES);
     if (met.current) {
       const change = { ...changeOfMet(values, met.current), rules: RULES };
       return changeCourseAction(met.current.course.id, change);
     }
     key.current ??= newId();
-    return addCourseAction(values, key.current);
+    return addCourseAction(values, key.current, earlier);
   };
 
-  const save = async (values: FormValues): Promise<SaveResult> => {
-    const result = await send(values);
+  /** Keeps what the answer says of the course, for the next try. */
+  const hear = (result: SaveResult, typed: FormValues): void => {
+    if (result.kind === 'saved' || result.kind === 'invalid') {
+      return;
+    }
+    // Nothing else is known of what is stored: the next try asks for the course and compares.
+    met.current = null;
+    setTheirs(null);
     if (result.kind === 'gone') {
       key.current = null;
-      met.current = null;
+      tries.current = [];
     } else if (result.kind === 'changed_meanwhile' && result.now) {
-      const found = shownOfMet(values, result.now);
+      const found = shownOfMet(typed, result.now);
       met.current = result.now;
       shown.current = found.values;
       setTheirs(found);
     }
+  };
+
+  const save = async (values: FormValues): Promise<SaveResult> => {
+    const result = await send(values).catch((): SaveResult => ({ kind: 'unreachable' }));
+    hear(result, values);
     return result;
   };
 

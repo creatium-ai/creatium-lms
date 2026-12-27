@@ -172,14 +172,15 @@ describe('a course while it is being saved', () => {
   it('is marked in the tab at once, before any answer', () => {
     const { result } = wizard({ step: 'preview', values: WITH_PAGE });
     act(() => {
-      const key = result.current.markSent();
-      expect(readKeptCourse(ADMIN)?.sent).toEqual({ key });
+      const { key } = result.current.markSent(WITH_PAGE);
+      expect(readKeptCourse(ADMIN)?.sent).toEqual({ key, tries: [WITH_PAGE] });
     });
     act(() => {
       result.current.markMade('a-course');
       expect(readKeptCourse(ADMIN)).toMatchObject({ courseId: 'a-course' });
     });
-    expect(readKeptCourse(ADMIN)?.sent).toBeUndefined();
+    // Kept, so a later try asks for this course again and compares what it has.
+    expect(readKeptCourse(ADMIN)?.sent?.tries).toHaveLength(1);
     const sent = { ...NEW_EDIT, sent: [{ draft: FIRST_DRAFT, since: [] }] };
     act(() => {
       result.current.markEdit(sent);
@@ -193,7 +194,7 @@ describe('a course while it is being saved', () => {
     // The save goes on with what it was given when it started.
     const { markSent, markRefused } = result.current;
     act(() => {
-      markSent();
+      markSent(WITH_PAGE);
       markRefused();
     });
     expect(result.current.sent).toBeNull();
@@ -203,12 +204,26 @@ describe('a course while it is being saved', () => {
   it('has one key for every try, and another once its course was deleted', () => {
     const { result } = wizard({ step: 'preview', values: WITH_PAGE });
     const keys: string[] = [];
-    act(() => void keys.push(result.current.markSent()));
-    act(() => void keys.push(result.current.markSent()));
+    const sends = () => void keys.push(result.current.markSent(WITH_PAGE).key);
+    act(sends);
+    act(sends);
     act(() => result.current.markMade(null));
-    act(() => void keys.push(result.current.markSent()));
+    act(sends);
 
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('gives the forms sent before this one, the newest ten of them', () => {
+    const { result } = wizard({ step: 'preview', values: WITH_PAGE });
+    let earlier: readonly unknown[] = [];
+    for (let at = 0; at < 12; at += 1) {
+      act(() => {
+        ({ earlier } = result.current.markSent({ ...WITH_PAGE, title: `Try ${at}` }));
+      });
+    }
+
+    expect(earlier).toHaveLength(10);
+    expect(earlier.at(-1)).toMatchObject({ title: 'Try 10' });
   });
 });

@@ -10,9 +10,8 @@ import {
   type CountResult,
   type UnassignResult,
 } from './assign';
+import { addCourse, addToolCourse } from './add-course';
 import {
-  addCourse,
-  addToolCourse,
   changeCourse,
   publishCourse,
   sendPicture,
@@ -38,8 +37,12 @@ import type { Enrolled } from '../_enrol/rounds';
 
 // Server actions, so Next.js checks that a call comes from this site before it runs. The
 // arguments are typed for the screens only: each is read again as untrusted input.
-export async function addCourseAction(values: unknown, key?: unknown): Promise<SaveResult> {
-  return addCourse(values, key);
+export async function addCourseAction(
+  values: unknown,
+  key?: unknown,
+  earlier?: unknown,
+): Promise<SaveResult> {
+  return addCourse(values, key, earlier);
 }
 
 export async function addToolCourseAction(values: unknown, toolId: unknown): Promise<SaveResult> {

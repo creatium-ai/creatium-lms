@@ -250,7 +250,9 @@ describe('the three steps of a new course', () => {
     await press(NEW_COPY.toPreview);
     await press(NEW_COPY.publish);
     await waitFor(() => expect(publishCourseAction).toHaveBeenCalledWith(ID, true));
-    expect(addCourseAction).toHaveBeenCalledTimes(1);
+    // Asked for again under its key, and not written over.
+    expect(addCourseAction).toHaveBeenCalledTimes(2);
+    expect(changeCourseAction).not.toHaveBeenCalled();
     expect(saveModulesAction).toHaveBeenCalledTimes(1);
   });
 
@@ -374,6 +376,7 @@ describe('saving a new course', () => {
     expect(addCourseAction).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Price talk' }),
       expect.any(String),
+      [],
     );
     const content = { kind: 'link', url: PAGE, completionRule: 'on_confirm' };
     const item = { title: 'learn.example.org/price-talk', description: null, content };
@@ -473,13 +476,31 @@ describe('saving a new course', () => {
     await press(/^Save/);
     expect(screen.getByRole('alert').textContent).toMatch(/saved as a draft, but maybe not/);
     await press(/^Save/);
-    expect(addCourseAction).toHaveBeenCalledTimes(1);
-    expect(changeCourseAction).toHaveBeenCalledTimes(1);
+    // The course is asked for again under its key, so nothing is written over it unseen.
+    expect(addCourseAction).toHaveBeenCalledTimes(2);
+    expect(changeCourseAction).not.toHaveBeenCalled();
     expect(saved()).toHaveLength(2);
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
   });
 
   const keys = () => vi.mocked(addCourseAction).mock.calls.map(([, key]) => key);
+
+  it('gives each try what the ones before it sent, after a reload too', async () => {
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'unreachable' })
+      .mockResolvedValueOnce({ kind: 'unreachable' });
+    await toContent();
+    await press(STEP_NAME.preview);
+    await press(/^Save/);
+    await press(/^Save/);
+    cleanup();
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    await press(/^Save/);
+
+    const earlier = vi.mocked(addCourseAction).mock.calls.map(([, , sent]) => sent as unknown[]);
+    expect(earlier.map((sent) => sent.length)).toEqual([0, 1, 2]);
+    expect(earlier[2]?.[0]).toMatchObject({ title: 'Price talk' });
+  });
 
   it('sends a lost try again under its key, after a reload too, and looks for no draft', async () => {
     vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'unreachable' });
@@ -524,7 +545,7 @@ describe('saving a new course', () => {
     await press(/^Save/);
 
     expect(screen.getByRole('alert').textContent).toMatch(
-      /changed this course meanwhile.*Course name is now “Theirs now”/,
+      /changed since it was added.*Course name is now “Theirs now”/,
     );
     expect(router.push).not.toHaveBeenCalled();
     expect(changeCourseAction).not.toHaveBeenCalled();
@@ -826,6 +847,7 @@ describe('what people will learn', () => {
     expect(addCourseAction).toHaveBeenCalledWith(
       expect.objectContaining({ objectives: 'Ask first\n\n Listen ' }),
       expect.any(String),
+      [],
     );
   });
 
@@ -880,6 +902,7 @@ describe('the cover picture of a new course', () => {
     expect(addCourseAction).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Price talk', coverPhoto: second?.name }),
       expect.any(String),
+      [],
     );
     expect(sendPictureAction).not.toHaveBeenCalled();
   });
@@ -903,7 +926,8 @@ describe('the cover picture of a new course', () => {
 
     vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'saved', id: ID });
     await press(NEW_COPY.draft.full);
-    expect(addCourseAction).toHaveBeenCalledOnce();
+    expect(addCourseAction).toHaveBeenCalledTimes(2);
+    expect(changeCourseAction).not.toHaveBeenCalled();
     expect(sendPictureAction).toHaveBeenCalledTimes(2);
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });

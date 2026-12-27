@@ -13,6 +13,8 @@ export const KEPT_COURSE_KEY = 'open-lms.new-course.v3';
 export interface SentCourse {
   /** The same for every try, so the course is made once. */
   key: string;
+  /** What each try sent. Any of them may be what the course has. */
+  tries: FormValues[];
 }
 
 /** A new course as far as it was typed, and the step it was left on. */
@@ -38,27 +40,33 @@ export const ownerOf = ({ id, organisationId }: Person): string => `${organisati
 
 const Typed = z.string();
 
+const Values = z.object({
+  title: Typed,
+  description: Typed,
+  // One kept before there were any has none.
+  objectives: Typed.default(''),
+  category: Typed,
+  coverPhoto: Typed.default(''),
+  url: Typed,
+  kind: z.enum(FORM_KINDS),
+  completionRule: LinkCompletionRule,
+  minutes: Typed,
+  seconds: Typed,
+  percent: Typed,
+  inOrder: z.boolean().optional(),
+});
+
 const Shape = z.object({
   owner: Typed,
-  sent: z.object({ key: z.guid() }).optional().catch(undefined),
+  sent: z
+    .object({ key: z.guid(), tries: z.array(Values).default([]) })
+    .optional()
+    .catch(undefined),
   courseId: Typed.optional(),
   hadPicture: z.boolean().optional(),
   step: z.enum(STEPS),
   edit: KeptEdit,
-  values: z.object({
-    title: Typed,
-    description: Typed,
-    // One kept before there were any has none.
-    objectives: Typed.default(''),
-    category: Typed,
-    coverPhoto: Typed.default(''),
-    url: Typed,
-    kind: z.enum(FORM_KINDS),
-    completionRule: LinkCompletionRule,
-    minutes: Typed,
-    seconds: Typed,
-    percent: Typed,
-  }),
+  values: Values,
 }) satisfies z.ZodType<KeptCourse>;
 
 export const forgetKeptCourse = (): void => forgetKept(KEPT_COURSE_KEY);

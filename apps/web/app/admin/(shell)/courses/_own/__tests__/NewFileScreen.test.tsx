@@ -34,6 +34,7 @@ it.each(['package', 'video'] as const)(
     expect(addCourseAction).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Working at height', url: '' }),
       expect.any(String),
+      [],
     );
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith(`/admin/courses/c1/${kind}`));
   },

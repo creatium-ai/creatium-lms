@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { navigation, resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
+import { defaultPhotoOf } from '../../_cover/picture';
 import { NewFileScreen } from '../NewFileScreen';
 import { NEW_FILE_COPY as C } from '../copy';
 
@@ -20,8 +21,9 @@ vi.mock(
 );
 // The real actions, without the server around them.
 vi.mock('../../_actions/actions', async () => {
-  const change = await import('../../_actions/change');
-  return { addCourseAction: change.addCourse, changeCourseAction: change.changeCourse };
+  const { addCourse } = await import('../../_actions/add-course');
+  const { changeCourse } = await import('../../_actions/change');
+  return { addCourseAction: addCourse, changeCourseAction: changeCourse };
 });
 
 const theirs = aCourse({
@@ -54,7 +56,7 @@ afterEach(cleanup);
 it('does not go on over a course someone else changed: it shows what is there', async () => {
   await retried();
 
-  expect(await screen.findByText(/Someone else changed this course meanwhile/)).toBeTruthy();
+  expect(await screen.findByText(/This course was changed since it was added/)).toBeTruthy();
   expect(screen.getByText('Course name is now “Theirs now”.')).toBeTruthy();
   expect(name().value).toBe('Working at height');
   expect(description().value).toBe('Their line.');
@@ -75,4 +77,51 @@ it('then sends only what was typed, as a change of that course', async () => {
   const [, sent] = api.updateCourse.mock.calls[0] as [string, Record<string, unknown>];
   expect(Object.entries(sent).filter(([, value]) => value !== undefined)).toHaveLength(2);
   expect(navigation.push).toHaveBeenCalledWith(`/admin/courses/${COURSE_ID}/video`);
+});
+
+const LOST = { ok: false, kind: 'unavailable', reason: 'network' };
+const firstTry = aCourse({
+  title: 'Working at height',
+  description: null,
+  content: null,
+  published: false,
+  coverPhoto: defaultPhotoOf('Working at height')?.name,
+});
+
+/** The first try gets no answer, and then other words are typed. */
+async function retyped(): Promise<void> {
+  api.createCourse.mockResolvedValueOnce(LOST).mockResolvedValue({ ok: true, data: firstTry });
+  renderInTheme(<NewFileScreen kind="video" />);
+  await userEvent.type(name(), 'Working at height');
+  await next();
+  await userEvent.type(name(), ', part two');
+}
+
+it('saves words typed after a lost answer as a checked change of what was added', async () => {
+  api.updateCourse.mockResolvedValue({ ok: true, data: firstTry });
+  await retyped();
+  await next();
+
+  expect(api.updateCourse.mock.calls).toEqual([
+    [
+      COURSE_ID,
+      expect.objectContaining({
+        title: 'Working at height, part two',
+        was: { title: 'Working at height' },
+      }),
+    ],
+  ]);
+  expect(navigation.push).toHaveBeenCalledWith(`/admin/courses/${COURSE_ID}/video`);
+});
+
+it('stays checked when that change gets no answer and someone else was there', async () => {
+  api.updateCourse.mockResolvedValue(LOST);
+  await retyped();
+  await next();
+  api.createCourse.mockResolvedValue({ ok: true, data: theirs });
+  await next();
+
+  expect(api.updateCourse).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText('Course name is now “Theirs now”.')).toBeTruthy();
+  expect(navigation.push).not.toHaveBeenCalled();
 });

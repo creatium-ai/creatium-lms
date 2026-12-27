@@ -48,7 +48,7 @@ interface WhyNotProps {
 
 function WhyNot({ problem, theirs, refused }: WhyNotProps): JSX.Element {
   if (problem?.kind === 'changed_meanwhile') {
-    return <Problem text={<ChangedMeanwhile theirs={theirs} />} />;
+    return <Problem text={<ChangedMeanwhile theirs={theirs} isNew />} />;
   }
   return <Problem text={problem ? failureText(problem, refused) : null} />;
 }

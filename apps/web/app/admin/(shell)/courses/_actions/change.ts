@@ -11,8 +11,6 @@ import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-
 import { BROKEN, done, refusedFor, Text, Values } from './form-input';
 import { failureOf, type Failure } from './outcome';
 
-export { addCourse, addToolCourse } from './add-course';
-
 export type SaveResult =
   | { kind: 'saved'; id: string; updatedAt?: string }
   | { kind: 'invalid'; errors: FieldErrors }

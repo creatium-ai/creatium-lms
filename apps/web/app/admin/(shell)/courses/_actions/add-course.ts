@@ -1,37 +1,63 @@
 import 'server-only';
-import { LtiToolParams, type CoverPhoto } from '@open-lms/contracts';
+import { LtiToolParams } from '@open-lms/contracts';
 import { z } from 'zod';
 import { createCourse, createToolCourse } from '../../../../_api/courses';
 import type { Course } from '../../../../_api/course-shape';
-import { defaultPhotoOf } from '../_cover/picture';
-import { checkForm, type FormValues } from '../_form/course-form';
-import { metCourse } from '../_form/met-course';
+import { checkForm, rulesToSave, type FormValues } from '../_form/course-form';
+import { changeOfMet } from '../_form/course-met';
 import { seenFormOf } from '../_form/seen-form';
-import type { SaveResult } from './change';
+import { isAsForm, isAsSent, photoFor } from '../_form/sent-course';
+import { MOST_TRIES } from '../_library/tries';
+import { changeCourse, type SaveResult } from './change';
 import { BROKEN, done, refusedFor, Values } from './form-input';
 import { failureOf } from './outcome';
 
 const TryKey = z.guid().optional();
+/** Forms that the page sent under the same key before this one. */
+const Earlier = z.array(Values).max(MOST_TRIES).default([]);
 
 /**
- * The photo a new course starts with, also when nobody chose one: stored, so that a new name does
- * not change its picture later.
+ * Puts the words of the form on the course that an earlier try made, as a change that is checked
+ * against what the course has. A picture of its own stays where no photo was chosen.
  */
-const photoFor = ({ coverPhoto, title }: z.infer<typeof Values>): CoverPhoto | undefined =>
-  coverPhoto || defaultPhotoOf(title)?.name;
-
-/** With a key it may be the course of an earlier try, which somebody has changed since. */
-function madeAs(course: Course, values: FormValues, hasKey: boolean): SaveResult {
-  const saved = done(course.id);
+async function saveOver(course: Course, values: z.infer<typeof Values>): Promise<SaveResult> {
   const now = seenFormOf(course);
-  return hasKey && metCourse(values, now) ? { kind: 'changed_meanwhile', now } : saved;
+  const hasOwnPicture = !values.coverPhoto && Boolean(course.coverVersion);
+  const typed = { ...values, coverPhoto: hasOwnPicture ? '' : (photoFor(values) ?? '') };
+  const isOfLessons = course.moduleCounts !== undefined && values.url.trim() === '';
+  const asked = { contentOptional: true, contentFixed: isOfLessons };
+  const rules = rulesToSave(asked, [now.initial], values as FormValues);
+  const result = await changeCourse(course.id, { ...changeOfMet(typed, now), rules });
+  // Refused, and what is there could not be read: nothing is known of it, so a next try asks again.
+  const isUnread = result.kind === 'changed_meanwhile' && !result.now;
+  return isUnread ? { kind: 'unreachable' } : result;
+}
+
+/** The course is there: from this request, or from an earlier one, which writes nothing again. */
+async function addedAs(
+  course: Course,
+  values: z.infer<typeof Values>,
+  earlier: readonly z.infer<typeof Values>[],
+): Promise<SaveResult> {
+  if (isAsForm(values as FormValues, course)) {
+    return done(course.id);
+  }
+  // As this page sent it before: only the words here were changed since.
+  return earlier.some((said) => isAsSent(said as FormValues, course))
+    ? saveOver(course, values)
+    : { kind: 'changed_meanwhile', now: seenFormOf(course) };
 }
 
 /** Creates a course from the form, as a draft. It may have nothing to open yet. */
-export async function addCourse(input: unknown, sentKey?: unknown): Promise<SaveResult> {
+export async function addCourse(
+  input: unknown,
+  sentKey?: unknown,
+  before?: unknown,
+): Promise<SaveResult> {
   const values = Values.safeParse(input);
   const key = TryKey.safeParse(sentKey);
-  if (!values.success || !key.success) {
+  const earlier = Earlier.safeParse(before);
+  if (!values.success || !key.success || !earlier.success) {
     return BROKEN;
   }
   const checked = checkForm(values.data, { contentOptional: true });
@@ -41,7 +67,9 @@ export async function addCourse(input: unknown, sentKey?: unknown): Promise<Save
   const body = { ...checked.body, coverPhoto: photoFor(values.data) };
   const answer = await createCourse(key.data ? { ...body, key: key.data } : body);
   if (answer.ok) {
-    return madeAs(answer.data, values.data, key.data !== undefined);
+    return key.data === undefined
+      ? done(answer.data.id)
+      : addedAs(answer.data, values.data, earlier.data);
   }
   // The only conflict of a course sent with a key: the one it made has been deleted.
   if (key.data && answer.kind === 'conflict') {

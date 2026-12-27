@@ -47,7 +47,8 @@ const RULES = { contentOptional: true, contentFixed: true } as const;
 const isRefusal = ({ kind }: SaveResult): boolean =>
   ['invalid', 'conflict', 'forbidden', 'signed_out'].includes(kind);
 
-type Made = { id: string; isNew: boolean } | Exclude<SaveResult, { kind: 'saved' }>;
+/** `isSaved`: its details are as the form says. */
+type Made = { id: string; isSaved: boolean } | Exclude<SaveResult, { kind: 'saved' }>;
 
 /** Puts what somebody else has made of the course into the wizard, to be looked over. */
 function meet(course: CourseToSave, now: SeenForm): CourseEnd {
@@ -58,32 +59,51 @@ function meet(course: CourseToSave, now: SeenForm): CourseEnd {
   return { kind: 'met', theirs };
 }
 
+/** The try is kept before it is sent: without an answer it may have arrived all the same. */
+function sendTry(course: CourseToSave): Promise<SaveResult> {
+  const { key, earlier } = course.markSent(course.values);
+  return addCourseAction(course.values, key, earlier).catch((): SaveResult => LOST);
+}
+
+/** The course of an earlier try was deleted since: the next one starts anew. */
+function startAnew(course: CourseToSave): void {
+  course.met.current = null;
+  course.markMade(null);
+  if (course.courseId !== null) {
+    course.markEdit(asNew(course.edit));
+  }
+}
+
 /**
  * The course to put the modules in: the one from an earlier try, or a new one. A try sent again
  * carries the same key, so no second course is made.
  */
 async function makeCourse(course: CourseToSave): Promise<Made> {
-  if (course.courseId !== null) {
-    return { id: course.courseId, isNew: false };
+  const { courseId, sent, met } = course;
+  // A course that was met is changed from what was shown of it. Any other is asked for again under
+  // its key, so it is compared with what was sent before anything is saved on it.
+  if (courseId !== null && (met.current !== null || sent === null)) {
+    return { id: courseId, isSaved: false };
   }
-  const key = course.markSent();
-  const result = await addCourseAction(course.values, key).catch((): SaveResult => LOST);
+  const result = await sendTry(course);
   if (result.kind === 'saved') {
     course.markMade(result.id);
-    return { id: result.id, isNew: true };
+    return { id: result.id, isSaved: true };
   }
   if (result.kind === 'gone') {
-    // Deleted since an earlier try: the next one starts anew.
-    course.markMade(null);
+    startAnew(course);
   } else if (isRefusal(result)) {
     course.markRefused();
   }
   return result;
 }
 
-/** The name and the description may have changed since the course was made. */
+/** The details of a course that was met, or made before there was a key, as the form says now. */
 async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd | null> {
   const met = course.met.current;
+  if (course.sent !== null) {
+    course.markSent(course.values);
+  }
   const input = met
     ? { ...changeOfMet(course.values, met), rules: RULES }
     : { values: withPhoto(course.values, course.values.title), rules: RULES };
@@ -102,13 +122,14 @@ async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd 
   if (result.kind === 'invalid') {
     return result;
   }
-  const isGone = result.kind === 'gone';
-  if (isGone) {
-    course.met.current = null;
-    course.markMade(null);
-    course.markEdit(asNew(course.edit));
+  // Nothing is known of what is stored now: the next try reads it again and compares.
+  course.met.current = null;
+  if (result.kind === 'gone') {
+    startAnew(course);
+    return { kind: 'refused', failure: result, made: false };
   }
-  return { kind: 'refused', failure: result, made: !isGone };
+  const failure = result.kind === 'changed_meanwhile' ? LOST : result;
+  return { kind: 'refused', failure, made: true };
 }
 
 async function saveContent(id: string, course: CourseToSave): Promise<CourseEnd> {
@@ -156,9 +177,13 @@ export async function saveCourse(course: CourseToSave, hasContent: boolean): Pro
     if (made.kind === 'changed_meanwhile' && made.now) {
       return meet(course, made.now);
     }
-    return made.kind === 'invalid' ? made : { kind: 'refused', failure: made, made: false };
+    if (made.kind === 'invalid') {
+      return made;
+    }
+    const isThere = course.courseId !== null && made.kind !== 'gone';
+    return { kind: 'refused', failure: made, made: isThere };
   }
-  const refused = made.isNew ? null : await saveDetails(made.id, course);
+  const refused = made.isSaved ? null : await saveDetails(made.id, course);
   if (refused) {
     return refused;
   }
