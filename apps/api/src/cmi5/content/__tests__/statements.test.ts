@@ -62,6 +62,15 @@ describe('statements from content', () => {
     expect((await au.send('get', 'statements', { query })).body).toMatchObject({ id: said.id });
   });
 
+  it('are kept with half a character in them, as they came', async () => {
+    const au = await start(w, await seat(w));
+    const extensions = { 'https://example.test/note': 'cut \ud83d' };
+    const said = { ...au.says('initialized'), result: { extensions } };
+    expect((await au.post(said)).status).toBe(200);
+    const read = await au.send('get', 'statements', { query: { statementId: said.id } });
+    expect(read.body.result).toEqual({ extensions });
+  });
+
   it('are kept once when they are sent again, and refused when the same id says more', async () => {
     const au = await start(w, await seat(w));
     const batch = [au.says('initialized'), au.says('completed', COMPLETED)];

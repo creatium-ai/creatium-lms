@@ -117,6 +117,14 @@ describe('what the content saves', () => {
     expect(second.attemptId).toBe(first.attemptId);
   });
 
+  // Another maker's player cuts its data where it likes, and nobody here can put that right.
+  it('is kept with half a character in it, as it came', async () => {
+    const played = await play(await playable(w));
+    const suspendData = 'page=4;note=\ud83d';
+    expect((await commit(w, played, 0, { 'cmi.suspend_data': suspendData })).status).toBe(200);
+    expect((await sessionOf(w, played)).body.stored).toMatchObject({ suspendData });
+  });
+
   it('adds up the time of a page and of the one loaded after it', async () => {
     const played = await play(await playable(w));
     await startedAgo(w.db, played.attemptId, 3600);
