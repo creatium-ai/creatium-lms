@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { CreateCourseBody } from '../courses/course.js';
+import { CreatePathBody } from '../learning-paths/path.js';
 import { canBeSeen } from '../seen-name.js';
 
 describe('a name that can be seen', () => {
@@ -36,4 +38,15 @@ describe('a name that can be seen', () => {
   ])('is not %s', (_, name) => {
     expect(canBeSeen(name)).toBe(false);
   });
+});
+
+// What is sent with a key, so that it is made once, is made all the same: its name is checked too.
+it.each([
+  ['course', CreateCourseBody],
+  ['learning path', CreatePathBody],
+])('refuses a new %s with a key and a name nobody can see', (_, body) => {
+  const key = crypto.randomUUID();
+
+  expect(body.safeParse({ title: 'Safety', key }).success).toBe(true);
+  expect(body.safeParse({ title: '\u200b', key }).success).toBe(false);
 });
