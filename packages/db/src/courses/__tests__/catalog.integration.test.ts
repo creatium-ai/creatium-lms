@@ -1,0 +1,133 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedCourse } from '../../__tests__/course-seeds.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
+import { auditEvents, courses, enrolments, organisations } from '../../schema.js';
+import { catalogCourses, joinCatalogCourse, type CatalogLearner } from '../catalog.js';
+
+let t: OpenTestDb;
+let org: string;
+let course: string;
+let person: CatalogLearner;
+const selection = () => ({ organisationId: org, courseIds: [course] });
+const join = () => joinCatalogCourse(t.db, person, course, selection());
+const rows = () => t.db.select().from(enrolments).where(eq(enrolments.userId, person.id));
+
+beforeAll(async () => {
+  t = await openTestDb();
+});
+afterAll(async () => {
+  await t.close();
+});
+beforeEach(async () => {
+  org = await seedOrganisation(t.db);
+  person = {
+    organisationId: org,
+    id: await seedPerson(t.db, org, { status: 'active' }),
+    requestId: 'r1',
+  };
+  course = await seedCourse(t.db, org, { title: 'Customer conversations' });
+});
+
+describe('a company catalog for self-enrollment', () => {
+  it('has no courses and accepts no request by default', async () => {
+    expect(await catalogCourses(t.db, person)).toEqual([]);
+    expect(await joinCatalogCourse(t.db, person, course)).toBe('unavailable');
+    const hidden = await seedCourse(t.db, org);
+    expect(await joinCatalogCourse(t.db, person, hidden, selection())).toBe('unavailable');
+    expect(await rows()).toEqual([]);
+  });
+
+  it('shows selected, published courses with no launch details, in title order', async () => {
+    const first = await seedCourse(t.db, org, { title: 'active listening' });
+    const draft = await seedCourse(t.db, org, { published: false });
+    const other = await seedCourse(t.db, await seedOrganisation(t.db));
+    await seedCourse(t.db, org);
+    const visible = await catalogCourses(t.db, person, {
+      organisationId: org,
+      courseIds: [course, first, draft, other],
+    });
+    expect(visible.map((row) => row.id)).toEqual([first, course]);
+    expect(visible[1]).toEqual({
+      id: course,
+      title: 'Customer conversations',
+      category: null,
+      description: null,
+      coverPhoto: null,
+    });
+  });
+
+  it('writes exactly one enrollment and audit entry, including after a retry', async () => {
+    expect(await join()).toBe('joined');
+    expect(await join()).toBe('already_enrolled');
+    expect(await catalogCourses(t.db, person, selection())).toEqual([]);
+    expect(await rows()).toMatchObject([{ courseId: course, byHand: true, removedAt: null }]);
+    const events = await t.db.select().from(auditEvents).where(eq(auditEvents.organisationId, org));
+    expect(events).toMatchObject([
+      {
+        action: 'enrolment.added',
+        actorId: person.id,
+        targetId: person.id,
+        requestId: 'r1',
+        details: { courseId: course },
+      },
+    ]);
+  });
+
+  it('checks publication again when joining', async () => {
+    expect(await catalogCourses(t.db, person, selection())).toHaveLength(1);
+    await t.db.update(courses).set({ published: false }).where(eq(courses.id, course));
+    expect(await join()).toBe('unavailable');
+    expect(await rows()).toEqual([]);
+  });
+
+  it('refuses a closed company, even with a previously loaded selection', async () => {
+    await t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, org));
+    expect(await catalogCourses(t.db, person, selection())).toEqual([]);
+    expect(await join()).toBe('unavailable');
+    expect(await rows()).toEqual([]);
+  });
+
+  it('refuses a foreign course, person or selection', async () => {
+    const other = await seedOrganisation(t.db);
+    const outsider = await seedPerson(t.db, other, { status: 'active' });
+    const policy = { ...selection(), organisationId: other };
+    expect(await joinCatalogCourse(t.db, person, course, policy)).toBe('unavailable');
+    expect(await joinCatalogCourse(t.db, { ...person, id: outsider }, course, selection())).toBe(
+      'unavailable',
+    );
+    course = await seedCourse(t.db, other);
+    expect(await join()).toBe('unavailable');
+    expect(await rows()).toEqual([]);
+  });
+
+  it.each(['invited', 'deactivated'] as const)(
+    'hides the catalog for %s accounts',
+    async (status) => {
+      const deactivatedAt = status === 'deactivated' ? new Date() : null;
+      person.id = await seedPerson(t.db, org, { status, deactivatedAt });
+      expect(await catalogCourses(t.db, person, selection())).toEqual([]);
+      expect(await join()).toBe('unavailable');
+      expect(await rows()).toEqual([]);
+    },
+  );
+
+  it.each([
+    [{ byHand: false }, 'already_enrolled'],
+    [{ removedAt: new Date() }, 'unavailable'],
+    [{ endsAt: new Date('2024-01-01') }, 'unavailable'],
+  ] as const)('preserves existing access %o', async (access, answer) => {
+    await t.db
+      .insert(enrolments)
+      .values({ organisationId: org, courseId: course, userId: person.id, ...access });
+    const original = await rows();
+    expect(await catalogCourses(t.db, person, selection())).toEqual([]);
+    expect(await join()).toBe(answer);
+    expect(await rows()).toEqual(original);
+  });
+});

@@ -12,6 +12,7 @@ export * from './deleted-list.js';
 export { lastDeletionOf } from './last-deletion.js';
 export { restoreCourse, type CourseRestoreResult, type NotRestored } from './restore.js';
 export * from './categories.js';
+export * from './catalog.js';
 export * from './rename-category.js';
 export * from './cmi5/index.js';
 export { type ContentResult } from './content-result.js';
