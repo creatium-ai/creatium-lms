@@ -352,8 +352,8 @@ describe('changing a course', () => {
   });
 
   it('says that a draft was published meanwhile, and passes on that the page knows', async () => {
-    const refused = { ok: false, kind: 'conflict', paths: ['wasPublished'] } as const;
-    vi.mocked(updateCourse).mockResolvedValueOnce(refused);
+    const paths = ['wasPublished'];
+    vi.mocked(updateCourse).mockResolvedValueOnce({ ok: false, kind: 'conflict', paths });
     const input = { values: VALUES, rules: {} };
     expect(await changeCourse(COURSE_ID, { ...input, wasPublished: false })).toEqual({
       kind: 'published_meanwhile',
