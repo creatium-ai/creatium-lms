@@ -12,7 +12,8 @@ interface Format {
   /** Half a character in it is refused, before its shape is looked at. */
   refusesHalf?: true;
 }
-const FORMATS = {
+type FormatName = 'json' | 'small' | 'scim' | 'content';
+const FORMATS: Record<FormatName, Format> = {
   json: { parse: parseJson, types: JSON_TYPES, refusesHalf: true },
   small: {
     parse: express.json({ limit: '16kb', type: JSON_TYPES }),
@@ -26,7 +27,7 @@ const FORMATS = {
    * sent, in columns that take half a character.
    */
   content: { parse: parseJson, types: JSON_TYPES },
-} satisfies Record<string, Format>;
+};
 const parseBytes = express.raw({ limit: '1mb', type: () => true });
 
 // The parser's own messages can quote the body, so each failure gets a fixed reason instead.
@@ -84,10 +85,10 @@ function refuseHalfCharacter(body: unknown): void {
 export async function readBody(
   req: Request,
   res: Response,
-  format: keyof typeof FORMATS = 'json',
+  format: FormatName = 'json',
   within = BODY_WITHIN,
 ): Promise<unknown> {
-  const { parse, types, refusesHalf }: Format = FORMATS[format];
+  const { parse, types, refusesHalf } = FORMATS[format];
   await parseWith(parse, req, res, within);
   const sent = req.get('transfer-encoding') !== undefined || Number(req.get('content-length')) > 0;
   if (sent && req.is(types) === false) {
