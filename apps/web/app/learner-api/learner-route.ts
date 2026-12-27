@@ -12,7 +12,7 @@ import { jsonBody } from './json-body';
 
 const SAME_ORIGIN = 'same-origin';
 const READ_ONLY = new Set(['GET', 'HEAD']);
-const ANSWER_HEADERS = {
+export const ANSWER_HEADERS = {
   'cache-control': 'no-store',
   'cross-origin-resource-policy': SAME_ORIGIN,
   'x-content-type-options': 'nosniff',
@@ -50,7 +50,7 @@ export function isSameOrigin(request: Request): boolean {
 const answer = (status: number, body: unknown): Response =>
   Response.json(body, { status, headers: ANSWER_HEADERS });
 
-const refuse = (
+export const refuse = (
   status: number,
   code: string,
   requestId: string | null = null,
@@ -75,7 +75,7 @@ export interface LearnerRouteInput<P> {
 type Run<T, P> = (input: LearnerRouteInput<P>, request: Request) => Promise<ApiResult<T>>;
 
 /** The kind of error only: its words may hold what a learner sent. */
-function logCrash(error: unknown): void {
+export function logCrash(error: unknown): void {
   console.error('A learner route failed:', error instanceof Error ? error.name : 'unknown');
 }
 
@@ -191,7 +191,7 @@ export function learnerZip<P = object>(read: Reading<ArrayBuffer, P>) {
 
 const SEE_OTHER = 303;
 
-const sendOn = (location: string): Response =>
+export const sendOn = (location: string): Response =>
   new Response(null, {
     status: SEE_OTHER,
     headers: { ...ANSWER_HEADERS, location, 'referrer-policy': 'no-referrer' },

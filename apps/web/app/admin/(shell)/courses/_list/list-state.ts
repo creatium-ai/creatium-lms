@@ -12,6 +12,8 @@ export const COURSES_PATH = '/admin/courses';
 export const ADD_PATH = `${COURSES_PATH}/new`;
 /** Many new courses from one file. */
 export const SPREADSHEET_PATH = `${ADD_PATH}/from-spreadsheet`;
+/** One new course from the file of another. */
+export const FROM_FILE_PATH = `${ADD_PATH}/from-file`;
 /** The courses that open one thing of their own. They are no part of the list of courses. */
 export const OWN_PATH = `${COURSES_PATH}/library/own`;
 export const PROGRESS_PATH = '/admin/analytics';

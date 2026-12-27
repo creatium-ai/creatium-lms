@@ -28,6 +28,12 @@ function markOf(query: AddressParams | undefined): Mark {
   return MARKS.find((mark) => query?.[mark] === '1') ?? null;
 }
 
+/** Why the page was opened. `download`: a file that was asked for could not be given. */
+const reasonsOf = (query: AddressParams | undefined) => ({
+  mark: markOf(query),
+  refusedFile: typeof query?.download === 'string' ? query.download : null,
+});
+
 /** A later page of the learners, or a filter of them. */
 const asksLearners = (query: AddressParams): boolean =>
   typeof query.after === 'string' || statusOf(query.status) !== 'all' || amongOf(query) !== null;
@@ -59,7 +65,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
   const view = await loadCourseView(params?.id);
   const abilities = abilitiesOf(me.permissions);
-  const shared = { view, abilities, mark: markOf(query) };
+  const shared = { view, abilities, ...reasonsOf(query) };
   if (view.kind !== 'course') {
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
