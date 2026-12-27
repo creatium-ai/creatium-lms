@@ -13,7 +13,7 @@ import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const PHONE = 600;
-const CHOICES = ['All learners', 'Done', 'Overdue', 'Not done'];
+const CHOICES = ['All learners', 'Done', 'Overdue', 'Not done', 'Not started'];
 const EVERYONE = 'Everyone, in every course, as of today';
 
 const choice = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true });
