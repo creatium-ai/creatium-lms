@@ -1,7 +1,9 @@
+import { jsonWithin } from '@open-lms/connectors/read-answer';
 import { type GoogleSignInBody } from '@open-lms/contracts';
-import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload } from 'jose';
+import { createRemoteJWKSet, customFetch, errors, jwtVerify, type JWTPayload } from 'jose';
 import { z } from 'zod';
 import { ApiError } from '../errors.js';
+import { limitedFetch, SIGN_IN_ANSWER_BYTES } from '../http/limited-fetch.js';
 import { signInServerDown } from '../invites/refusals.js';
 import { type GoogleSettings } from './settings.js';
 
@@ -59,6 +61,7 @@ async function idTokenFor(
   redirectUri: string,
   { code, verifier }: Pick<GoogleSignInBody, 'code' | 'verifier'>,
 ): Promise<string> {
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
   const response = await fetch(settings.tokenUrl, {
     method: 'POST',
     body: new URLSearchParams({
@@ -70,14 +73,15 @@ async function idTokenFor(
       code_verifier: verifier,
     }),
     redirect: 'error',
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal,
   }).catch(() => {
     throw signInServerDown();
   });
   if (response.status >= 500 || response.status === 429) {
     throw signInServerDown();
   }
-  const body: unknown = await response.json().catch(() => undefined);
+  const limits = { most: SIGN_IN_ANSWER_BYTES, signal };
+  const body = await jsonWithin(response, limits).catch(() => undefined);
   const read = z.object({ id_token: z.string() }).safeParse(body);
   if (!response.ok || !read.success) {
     const said = z.object({ error: z.string().regex(/^\w{1,40}$/) }).safeParse(body).data?.error;
@@ -91,7 +95,10 @@ const NO_KEYS = ['ERR_JOSE_GENERIC', 'ERR_JWKS_TIMEOUT', 'ERR_JWKS_INVALID'];
 
 /** Trades the one-time code for an ID token and checks it. Google's tokens end here. */
 export function googlePerson(settings: GoogleSettings, redirectUri: string): ReadPerson {
-  const keys = createRemoteJWKSet(new URL(settings.keysUrl), { timeoutDuration: 5000 });
+  const keys = createRemoteJWKSet(new URL(settings.keysUrl), {
+    timeoutDuration: 5000,
+    [customFetch]: limitedFetch(fetch, SIGN_IN_ANSWER_BYTES),
+  });
   return async ({ nonce, ...answer }) => {
     const token = await idTokenFor(settings, redirectUri, answer);
     const { payload } = await jwtVerify(token, keys, {
