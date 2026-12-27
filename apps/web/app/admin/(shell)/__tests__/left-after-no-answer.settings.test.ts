@@ -44,7 +44,7 @@ const MAIL: MailSettings = {
     ...{ username: 'a@example.org', fromAddress: 'a@example.org', fromName: 'Courses' },
   },
 };
-const COACH = { isOn: false, name: null, url: null, picture: null };
+const COACH = { isOn: false, name: null, url: null, picture: null, version: null };
 const MCP = {
   ...{ serverEnabled: true, url: null, version: 1 },
   ...{ enabled: true, chatgpt: true, claude: true },
