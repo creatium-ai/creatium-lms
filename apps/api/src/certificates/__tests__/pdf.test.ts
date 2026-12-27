@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import type { CertificateRecord } from '@open-lms/contracts';
-import { chromium } from 'playwright-core';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { runs } from '../face.js';
 import { certificatePdf } from '../pdf.js';
+import { tokens } from '../theme.js';
 
 const now = new Date('2026-12-01T00:00:00Z');
 const record: CertificateRecord = {
@@ -19,113 +21,84 @@ const record: CertificateRecord = {
   },
 };
 
-function printer() {
-  const page = {
-    emulateMedia: vi.fn(),
-    setContent: vi.fn(),
-    evaluate: vi.fn().mockResolvedValue(true),
-    pdf: vi.fn().mockResolvedValue(Buffer.from('%PDF-1.7')),
-    close: vi.fn(),
-  };
-  const browser = { newPage: vi.fn().mockResolvedValue(page) };
-  return { browser, page };
-}
-
 describe('local certificate PDF', () => {
-  it('prints a private certificate offline with no account identifiers or lookup links', async () => {
-    const { browser, page } = printer();
-    expect(await certificatePdf(browser, record, now)).toEqual(Buffer.from('%PDF-1.7'));
-    expect(browser.newPage).toHaveBeenCalledWith(
-      expect.objectContaining({ offline: true, javaScriptEnabled: false, serviceWorkers: 'block' }),
+  it('keeps server colors and type in sync with Maker', () => {
+    const path = new URL(
+      '../../../../../packages/maker-ui/src/theme/tokens/maker-tokens.json',
+      import.meta.url,
     );
-    const markup = page.setContent.mock.calls[0][0];
-    for (const text of [
-      record.company,
-      record.course,
-      record.award.recipient,
-      '28 March 2026',
-      '28 March 2027',
-    ]) {
-      expect(markup).toContain(text);
-    }
-    expect(markup).not.toMatch(/https?:|href=|src=|@example/);
-    for (const id of [record.award.userId, record.award.organisationId, record.award.courseId]) {
-      expect(markup).not.toContain(id);
-    }
-    expect(page.pdf).toHaveBeenCalledWith({
-      preferCSSPageSize: true,
-      printBackground: true,
-      tagged: true,
+    const maker = JSON.parse(readFileSync(path, 'utf8'));
+    expect(tokens.text).toEqual(maker.text);
+    expect(tokens.surface).toEqual({
+      action: maker.surface.action,
+      white: maker.surface.actionSecondary,
     });
-    expect(page.close).toHaveBeenCalledOnce();
+    expect(tokens.gold).toEqual(maker.gold);
+    expect(tokens.space).toEqual(maker.space);
+    expect(tokens.controlHeight).toEqual(maker.controlHeight);
+    expect(tokens.borderWidth).toEqual(maker.borderWidth);
+    expect(tokens.weight).toEqual(maker.fontWeight);
+    for (const [role, size] of Object.entries(tokens.type)) {
+      expect(size).toBe(maker.typography[role].fontSize);
+    }
   });
 
-  it('prints permanent awards, escaping every supplied name', async () => {
-    const { browser, page } = printer();
-    const unusual = {
-      ...record,
-      company: 'Education & Training',
-      course: '<img src=x>',
-      award: { ...record.award, recipient: '李 <script>Jane', expiresOn: null },
-    };
-    await certificatePdf(browser, unusual, now);
-    const markup = page.setContent.mock.calls[0][0];
-    expect(markup).toContain('Education &amp; Training');
-    expect(markup).toContain('李 &lt;script&gt;Jane');
-    expect(markup).toContain('&lt;img src=x&gt;');
-    expect(markup).toContain('Never');
-    expect(markup).not.toMatch(/<img|<script/);
+  it('renders privately without browser, identifiers or external links', async () => {
+    const pdf = await certificatePdf(record, now);
+    const bytes = pdf?.toString('latin1');
+    expect(bytes).toMatch(/^%PDF-/);
+    expect(bytes).toContain('/FontFile');
+    for (const text of [
+      record.award.userId,
+      record.award.courseId,
+      record.award.organisationId,
+      '/URI',
+      '/JavaScript',
+    ]) {
+      expect(bytes).not.toContain(text);
+    }
   });
-
-  it.each([
-    [record, new Date('2026-03-28T23:29:59Z')],
-    [record, new Date('2027-03-28T00:00:00Z')],
-    [{ ...record, withdrawn: true }, now],
-    [{ ...record, company: 'name@example.org' }, now],
-    [{ ...record, course: 'name＠example.org' }, now],
-    [{ ...record, course: '' }, now],
-  ] as const)('refuses ineligible records before opening a page', async (award, at) => {
-    const { browser } = printer();
-    expect(await certificatePdf(browser, award, at)).toBeNull();
-    expect(browser.newPage).not.toHaveBeenCalled();
-  });
-
-  it('never silently clips a certificate', async () => {
-    const { browser, page } = printer();
-    page.evaluate.mockResolvedValue(false);
-    await expect(certificatePdf(browser, record, now)).rejects.toThrow('one page');
-    expect(page.pdf).not.toHaveBeenCalled();
-    expect(page.close).toHaveBeenCalledOnce();
-  });
-
-  it.each(['setContent', 'evaluate', 'pdf'] as const)(
-    'closes after a failure in %s',
-    async (step) => {
-      const { browser, page } = printer();
-      page[step].mockRejectedValue(new Error('print failed'));
-      await expect(certificatePdf(browser, record, now)).rejects.toThrow('print failed');
-      expect(page.close).toHaveBeenCalledOnce();
+  it.each(['आशा जोशी', 'ريم علي', '王小明', 'Sofía García', 'Νίκη', 'Мария'])(
+    'keeps %s on one printable page',
+    async (recipient) => {
+      const pdf = await certificatePdf(
+        { ...record, award: { ...record.award, recipient, expiresOn: null } },
+        now,
+      );
+      expect(pdf?.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
     },
   );
-});
-
-// A server or developer can provide a local Chromium executable. Never download one for this test.
-const executablePath = process.env.LMS_TEST_CHROMIUM;
-it.runIf(executablePath)('prints one A4 page in local Chromium even with long names', async () => {
-  const browser = await chromium.launch({ executablePath, headless: true });
-  try {
+  it('keeps a right-to-left name in logical order for font shaping', () => {
+    const parts = runs('ريم علي', 500);
+    expect(parts).toHaveLength(1);
+    expect(parts[0].text).toBe('ريم علي');
+    expect(parts[0].file).toContain('arabic');
+  });
+  it('renders the maximum labels on one page', async () => {
     const long = {
       ...record,
       company: 'W'.repeat(180),
       course: 'W'.repeat(200),
       award: { ...record.award, recipient: 'W'.repeat(200) },
     };
-    const pdf = await certificatePdf(browser, long, now);
-    const content = pdf?.toString('latin1');
-    expect(content).toMatch(/^%PDF-/);
-    expect(content?.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
-    expect(browser.contexts()).toHaveLength(0);
-  } finally {
-    await browser.close();
-  }
+    const pdf = await certificatePdf(long, now);
+    expect(pdf?.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  });
+  it('includes a locally supplied logo and never requests an address', async () => {
+    const logo = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aZkAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const pdf = await certificatePdf(record, now, { logo, primary: tokens.surface.action });
+    expect(pdf?.toString('latin1')).toContain('/Image');
+  });
+  it.each([
+    { ...record, withdrawn: true },
+    { ...record, company: 'person＠example.test' },
+    { ...record, course: 'person@example.test' },
+    { ...record, award: { ...record.award, expiresOn: '2026-05-01' } },
+    { ...record, award: { ...record.award, completedAt: '2027-01-31T00:00:00Z' } },
+  ])('refuses withdrawn, expired, future or identifying records', async (input) => {
+    await expect(certificatePdf(input, now)).resolves.toBeNull();
+  });
 });

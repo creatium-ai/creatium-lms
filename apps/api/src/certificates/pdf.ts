@@ -1,8 +1,7 @@
 import { certificateDetails, Title, type CertificateRecord } from '@open-lms/contracts';
-import type { Browser } from 'playwright-core';
-import { certificateDocument } from './document.js';
-
-const A4_LANDSCAPE = { width: 1122, height: 793 };
+import PDFDocument from 'pdfkit';
+import { drawCertificate, type PrintBrand } from './document.js';
+import { localFonts } from './face.js';
 
 function printable(label: string): boolean {
   return Title.safeParse(label).success && !label.normalize('NFKC').includes('@');
@@ -17,29 +16,11 @@ function eligible(record: CertificateRecord, now: Date): boolean {
   );
 }
 
-/** Measure in print mode so even a long name or course title is printed in full. */
-function fitsOnePage(): boolean {
-  const card = document.querySelector('main');
-  if (!card) {
-    return false;
-  }
-  for (let size = 16; size >= 9; size--) {
-    document.documentElement.style.fontSize = size + 'px';
-    if (card.scrollHeight <= card.clientHeight && card.scrollWidth <= card.clientWidth) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Called for an authorised award, independently of consent to share it publicly.
- * The caller owns the local Chromium process. Each print gets a new offline context.
- */
+/** Renders entirely in Node from an authorised record, without fetching a logo or font. */
 export async function certificatePdf(
-  browser: Pick<Browser, 'newPage'>,
   record: CertificateRecord,
   now: Date,
+  brand?: PrintBrand,
 ): Promise<Buffer | null> {
   if (!eligible(record, now)) {
     return null;
@@ -48,20 +29,28 @@ export async function certificatePdf(
   if (details.status !== 'valid') {
     return null;
   }
-  const page = await browser.newPage({
-    viewport: A4_LANDSCAPE,
-    javaScriptEnabled: false,
-    offline: true,
-    serviceWorkers: 'block',
-  });
-  try {
-    await page.emulateMedia({ media: 'print' });
-    await page.setContent(certificateDocument(details), { timeout: 10_000 });
-    if (!(await page.evaluate(fitsOnePage))) {
-      throw new Error('The full certificate does not fit on one page.');
+  const fonts = await localFonts(details);
+  return new Promise<Buffer>((resolve, reject) => {
+    const doc = new PDFDocument({
+      size: 'A4',
+      layout: 'landscape',
+      margin: 0,
+      info: { Title: 'Certificate of completion' },
+    });
+    const buffers: Buffer[] = [];
+    doc.on('data', (chunk: Buffer) => buffers.push(chunk));
+    doc.once('error', reject);
+    doc.once('end', () => resolve(Buffer.concat(buffers)));
+    doc.once('pageAdded', () => reject(new Error('The full certificate must fit on one page.')));
+    try {
+      for (const [file, bytes] of fonts) {
+        doc.registerFont(file, bytes);
+      }
+      drawCertificate(doc, details, brand);
+      doc.end();
+    } catch (error) {
+      doc.destroy();
+      reject(error);
     }
-    return await page.pdf({ preferCSSPageSize: true, printBackground: true, tagged: true });
-  } finally {
-    await page.close();
-  }
+  });
 }
