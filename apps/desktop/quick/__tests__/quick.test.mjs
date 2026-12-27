@@ -76,6 +76,18 @@ function setup(status) {
   };
 }
 const words = 'Safety';
+test('Quick open stops before requesting a course cursor twice', async () => {
+  setup(200);
+  const cursors = ['one', 'two', 'one'];
+  let calls = 0;
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({ items: [], nextCursor: cursors[calls++] }),
+  });
+  assert.deepEqual(await lookup({ origin, words: '' }, {}), { offline: true });
+  assert.equal(calls, 3);
+});
+
 test('only open lessons from this learner and no expired courses', async () => {
   setup(200);
   const result = await lookup({ origin, words }, {});

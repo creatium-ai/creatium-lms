@@ -1,5 +1,6 @@
 /* global localStorage, window */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -59,6 +60,47 @@ async function open(app, launcher, address) {
   await expect(page.getByRole('heading')).toHaveText('Course list');
   assert.equal(await page.evaluate(() => 'desktop' in window), false);
   return page;
+}
+
+async function checkCourseLists(app, launcher, origin) {
+  const now = Date.now();
+  const rows = Array.from({ length: 1251 }, () => ({
+    enrolmentId: randomUUID(),
+    course: { id: randomUUID() },
+    state: 'not_started',
+    available: true,
+  }));
+  rows.at(-1).dueAt = new Date(now + 86400000).toISOString();
+  const notices = [];
+  for (const path of ['/learner', '/courses']) {
+    await open(app, launcher, origin + path);
+    for (let start = 0; start < rows.length; start += 25) {
+      const items = rows.slice(start, start + 25);
+      const nextCursor = start + 25 < rows.length ? String(start + 25) : null;
+      courseReads.push((response) =>
+        response
+          .writeHead(200, { 'Content-Type': 'application/json' })
+          .end(JSON.stringify({ items, nextCursor })),
+      );
+    }
+    const result = await app.evaluate(async ({ app }, time) => {
+      const monitor = app.activeMonitor();
+      monitor.clock = () => time;
+      const shown = [];
+      const show = monitor.actions.show;
+      monitor.actions.show = (title, click) => {
+        shown.push(title);
+        return show(title, click);
+      };
+      const error = await monitor.save({ ...monitor.preferences(), enabled: true, quiet: false });
+      return { error, count: monitor.site.rows?.length, shown };
+    }, now);
+    assert.equal(result.error, undefined);
+    assert.equal(result.count, rows.length);
+    assert.equal(courseReads.length, 0);
+    notices.push(...result.shown);
+  }
+  assert.deepEqual(notices, ['A course is due tomorrow']);
 }
 
 async function checkTimes(app, page, handle, send) {
@@ -226,6 +268,7 @@ try {
   await launch('{"sites":[', async (_app, launcher) => {
     assert.deepEqual(await launcher.evaluate(() => window.desktop.addresses()), []);
   });
+  await launch('{"sites":[]}', (app, launcher) => checkCourseLists(app, launcher, origin));
   const one = { ...newSite(origin + '/one'), id: firstId };
   const two = { ...newSite(origin + '/two'), id: secondId };
   const sites = [{ ...one, rows: true }, { ...one, address: origin + '/other' }, two];

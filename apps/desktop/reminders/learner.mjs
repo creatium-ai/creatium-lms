@@ -2,7 +2,7 @@
 import { destination } from '../address.mjs';
 
 // Only the schedule asks for titles. Reminders never need course content.
-function fields(row, withTitles) {
+export function fields(row, withTitles) {
   const { enrolmentId, enrolledAt, dueAt, endsAt, ended, state, countedAs, available } = row;
   return {
     enrolmentId,
@@ -22,18 +22,31 @@ function fields(row, withTitles) {
   };
 }
 
+// Each reader follows the opaque course cursors once, in order.
+export function courseCursor(seen, value) {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value !== 'string' || !value || value.length > 2048 || seen.has(value)) {
+    throw new Error('Invalid course cursor');
+  }
+  seen.add(value);
+  return value;
+}
+
 // This self-contained function runs in an isolated renderer world, only in the top frame.
 // Same browser credentials and page-LMS check as the learner app. No cookies enter the shell.
-async function readPage(pick, withTitles) {
+async function readPage(pick, cursor, withTitles) {
   const id = localStorage.getItem('lms_open');
   if (!/^[\da-f-]{36}$/i.test(id)) {
     return null;
   }
   const items = [];
+  const seen = new Set();
   const signal = AbortSignal.timeout(15000);
   const validPage = (rows) => Array.isArray(rows) && rows.length <= 500;
   let query = '';
-  for (let page = 0; page < 50; page += 1) {
+  for (;;) {
     const response = await fetch('/learner-api/me/courses?lms=' + id + query, {
       cache: 'no-store',
       credentials: 'same-origin',
@@ -56,16 +69,15 @@ async function readPage(pick, withTitles) {
       return null;
     }
     items.push(...rows.map((row) => pick(row, withTitles)));
-    if (!nextCursor) {
+    if (!cursor(seen, nextCursor)) {
       return { id, items };
     }
     query = '&cursor=' + encodeURIComponent(nextCursor);
   }
-  throw new Error('Too many pages');
 }
 
 // No supplied text is interpolated. Never call code in the LMS's own JavaScript world.
-const script = '(' + readPage.toString() + ')(' + fields.toString();
+const script = '(' + readPage.toString() + ')(' + fields.toString() + ',' + courseCursor.toString();
 const reminders = Object.freeze({ code: script + ',false)' });
 const schedule = Object.freeze({ code: script + ',true)' });
 

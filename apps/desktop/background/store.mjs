@@ -46,6 +46,9 @@ function noticeKey(value) {
   if (parts[1] === 'assigned') {
     return parts.length === 2;
   }
+  if (parts[1] === 'personal') {
+    return parts.length === 3 && /^\d+$/.test(parts[2]) && timestamp(Number(parts[2]));
+  }
   return parts.length === 3 && ['soon', 'tomorrow', 'overdue'].includes(parts[1]) && date(parts[2]);
 }
 

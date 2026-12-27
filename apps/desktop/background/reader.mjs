@@ -1,6 +1,6 @@
 /* global AbortSignal */
 import { URL } from 'node:url';
-import { readCourses } from '../reminders/learner.mjs';
+import { courseCursor, fields, readCourses } from '../reminders/learner.mjs';
 
 export const validId = (value) =>
   typeof value === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
@@ -14,8 +14,9 @@ export async function backgroundCourses(request, address, id) {
   const url = new URL('/learner-api/me/courses', address);
   url.searchParams.set('lms', id);
   const items = [];
+  const seen = new Set();
   const signal = AbortSignal.timeout(15000);
-  for (let page = 0; page < 50; page++) {
+  for (;;) {
     const response = await request(url.href, {
       origin: url.origin,
       credentials: 'same-origin',
@@ -38,13 +39,12 @@ export async function backgroundCourses(request, address, id) {
     if (!Array.isArray(batch.items) || batch.items.length > 500) {
       throw new Error('Invalid course list');
     }
-    items.push(...batch.items);
-    if (!batch.nextCursor) {
+    items.push(...batch.items.map((row) => fields(row, false)));
+    if (!courseCursor(seen, batch.nextCursor)) {
       return { id, items };
     }
     url.searchParams.set('cursor', batch.nextCursor);
   }
-  throw new Error('Too many pages');
 }
 
 export function read(site, automatic, request) {

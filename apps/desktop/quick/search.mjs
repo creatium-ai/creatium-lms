@@ -1,5 +1,6 @@
 /* global localStorage, fetch, AbortSignal, AbortController, URLSearchParams, location */
 import { destination } from '../address.mjs';
+import { courseCursor } from '../reminders/learner.mjs';
 
 // This function runs only in the LMS main frame's isolated world. Keep credentials there.
 function request(origin, scope) {
@@ -36,6 +37,14 @@ function request(origin, scope) {
   }
   return { read, id, signal, guid };
 }
+function courseEntry({ course, attempt, itemCounts }) {
+  const { id, title, coverPhoto } = course;
+  return {
+    course: { id, title, coverPhoto },
+    attempt: { lastActivityAt: attempt?.lastActivityAt },
+    itemCounts: Boolean(itemCounts),
+  };
+}
 function library({ read, guid, signal }) {
   function allowed(row) {
     return (
@@ -47,11 +56,13 @@ function library({ read, guid, signal }) {
   }
   async function courses() {
     const rows = [];
+    const seen = new Set();
     let cursor;
     do {
       const page = await read('courses', cursor ? { cursor } : {});
-      rows.push(...page.items.filter((row) => guid(row.course?.id) && allowed(row)));
-      cursor = page.nextCursor;
+      const visible = page.items.filter((row) => guid(row.course?.id) && allowed(row));
+      rows.push(...visible.map(courseEntry));
+      cursor = courseCursor(seen, page.nextCursor);
     } while (cursor && !signal.aborted);
     return rows;
   }
@@ -164,7 +175,9 @@ export async function search(site, words, selection) {
   }
   const frame = page.mainFrame;
   const args = JSON.stringify({ origin, words, selection });
-  const helpers = [request, library, entries, results, verify].join('\n');
+  const helpers = [request, courseCursor, courseEntry, library, entries, results, verify].join(
+    '\n',
+  );
   const code =
     '(async()=>{' + helpers + '\nreturn (' + lookup.toString() + ')(' + args + ',globalThis)})()';
   const result = await page

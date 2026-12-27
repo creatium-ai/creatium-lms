@@ -1,3 +1,4 @@
+import { URL } from 'node:url';
 import { available, DEFAULTS, isQuiet, summarize, upcoming } from '../reminders/policy.mjs';
 
 export const minute = 60000;
@@ -105,11 +106,12 @@ function missed(item, options, checked, now, due) {
 }
 
 function personal(site, items, now) {
-  const due = new Set(site.alarms?.filter(({ at }) => at <= now).map(({ key }) => key));
+  const due = new Map(site.alarms?.filter(({ at }) => at <= now).map(({ key, at }) => [key, at]));
   site.alarms = site.alarms?.filter(({ at }) => at > now) ?? [];
   return items
     .filter((row) => due.has(row.enrolmentId))
     .map((row) => ({
+      key: row.enrolmentId + '/personal/' + due.get(row.enrolmentId),
       courseId: row.course.id,
       title: reminderTitle,
     }));
@@ -146,7 +148,7 @@ function hold(site, fresh, now, quiet) {
 }
 
 // The caller commits the changed ledger before handing a notification to the OS.
-export function collect(site, now, pausedUntil = 0, verified) {
+export function collect(site, now, pausedUntil = 0, verified, sites = []) {
   const quiet = now < pausedUntil || isQuiet(site.options ?? DEFAULTS, now);
   if (site.signInNeeded && !quiet) {
     site.signInNeeded = false;
@@ -156,17 +158,35 @@ export function collect(site, now, pausedUntil = 0, verified) {
     return;
   }
   const items = activeRows(site, now);
-  const seen = new Set(site.seen);
-  const fresh = pending(site, items, now, seen);
+  const fresh = pending(site, items, now, new Set(site.seen));
   // A saved schedule can trigger a check, but only a fresh read can release reminders.
   if (quiet || !verified) {
     return hold(site, fresh, now, quiet);
   }
   site.held = [];
-  return release(site, items, now, fresh, seen);
+  return release(site, items, now, fresh, sites);
 }
 
-function release(site, items, now, fresh, seen) {
+// An enrollment from the signed-in course list identifies one learner and course.
+// Compare only event keys from other saved paths on the same LMS.
+function undelivered(site, sites, events) {
+  const pending = new Map(events.map((event) => [event.key, event]));
+  for (const other of sites) {
+    if (
+      other === site ||
+      other.id !== site.id ||
+      new URL(other.address).origin !== new URL(site.address).origin
+    ) {
+      continue;
+    }
+    for (const key of other.seen ?? []) {
+      pending.delete(key);
+    }
+  }
+  return [...pending.values()];
+}
+
+function release(site, items, now, fresh, sites) {
   const events = [...personal(site, items, now), ...fresh];
   if (events.length || now - site.checked >= day) {
     site.checked = now;
@@ -174,8 +194,11 @@ function release(site, items, now, fresh, seen) {
   if (!events.length) {
     return;
   }
-  site.seen = [...new Set([...seen, ...fresh.map(({ key }) => key)])];
-  return { ...summarize(events), ids: [...new Set(events.map((event) => event.courseId))] };
+  site.seen = [...new Set([...(site.seen ?? []), ...events.map(({ key }) => key)])];
+  const remaining = undelivered(site, sites, events);
+  if (remaining.length) {
+    return { ...summarize(remaining), ids: [...new Set(remaining.map((event) => event.courseId))] };
+  }
 }
 
 export function signOut(site) {

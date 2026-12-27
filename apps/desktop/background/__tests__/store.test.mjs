@@ -128,6 +128,26 @@ test('malformed lists and settings leave a usable address', (t) => {
   assert.deepEqual(openStore(file).data.sites, [site]);
 });
 
+test('a personal reminder delivered at one address stays delivered after restart', (t) => {
+  const { file } = fixture(t);
+  const store = openStore(file);
+  const { sites } = store.data;
+  for (const path of ['/learner', '/courses']) {
+    sites.push({
+      ...newSite(address + path),
+      id,
+      rows: [row],
+      alarms: [alarm],
+      options: { ...DEFAULTS, quiet: false },
+    });
+  }
+  assert.ok(collect(sites[0], alarm.at, 0, true, sites));
+  store.commit();
+  const restored = openStore(file).data.sites;
+  assert.equal(collect(restored[1], alarm.at, 0, true, restored), undefined);
+  assert.deepEqual(restored[1].alarms, []);
+});
+
 test('a complete saved profile stays byte for byte unchanged on open and idle commit', (t) => {
   const { file, backups } = fixture(t);
   const site = {

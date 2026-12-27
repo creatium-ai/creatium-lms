@@ -34,7 +34,7 @@ function setup(start = new Date(2026, 5, 1, 12).getTime()) {
       if (h.failure) {
         throw Object.assign(new Error('Unavailable'), { retryAfter: h.retryAfter });
       }
-      return h.signedOut ? null : { id, items: h.items };
+      return h.signedOut ? null : { id: h.id ?? id, items: h.items };
     },
     power: () => h.power,
     commit: () => {
@@ -67,6 +67,68 @@ function setup(start = new Date(2026, 5, 1, 12).getTime()) {
   h.restart();
   return h;
 }
+
+function pair(second = 'https://learn.example/courses') {
+  const a = setup();
+  const b = setup(a.now);
+  a.state.address = 'https://learn.example/learner';
+  b.state.address = second;
+  const sites = [a.state, b.state];
+  a.monitor.actions.sites = sites;
+  b.monitor.actions.sites = sites;
+  return [a, b];
+}
+
+const enabled = { ...DEFAULTS, enabled: true, quiet: false };
+
+test('two addresses deliver each enrollment reminder once, even with overlapping reads', async () => {
+  const [a, b] = pair();
+  await Promise.all([a.monitor.save(enabled), b.monitor.save(enabled)]);
+  assert.equal(a.notices.length + b.notices.length, 1);
+  assert.deepEqual(a.state.seen, b.state.seen);
+  b.items[0].dueAt = new Date(b.now + day + minute).toISOString();
+  await b.monitor.refresh();
+  assert.equal(a.notices.length + b.notices.length, 2);
+});
+
+test('a grouped notification includes only courses still waiting for a reminder', async () => {
+  const [a, b] = pair();
+  await a.monitor.save(enabled);
+  b.items.push({ ...b.items[0], enrolmentId: id, course: { id: enrolmentId } });
+  await b.monitor.save(enabled);
+  assert.equal(b.notices.length, 1);
+  await b.notices[0].click();
+  assert.deepEqual(b.pages, ['/courses/' + enrolmentId]);
+});
+
+test('different learners, companies and origins keep separate reminders', async () => {
+  for (const difference of ['learner', 'company', 'origin']) {
+    const [a, b] = pair(difference === 'origin' ? 'https://other.example/courses' : undefined);
+    if (difference === 'learner') {
+      b.items[0].enrolmentId = id;
+    }
+    if (difference === 'company') {
+      b.id = enrolmentId;
+    }
+    await a.monitor.save(enabled);
+    await b.monitor.save(enabled);
+    assert.equal(b.notices.length, 1);
+  }
+});
+
+test('matching personal times notify once, and a later time still notifies', async () => {
+  const [a, b] = pair();
+  for (const h of [a, b]) {
+    await h.monitor.choose(enrolmentId, h.now + minute);
+  }
+  await a.advance(minute);
+  await b.advance(minute);
+  assert.equal(a.notices.length + b.notices.length, 1);
+  assert.deepEqual(b.state.alarms, []);
+  await b.monitor.choose(enrolmentId, b.now + minute);
+  await b.advance(minute);
+  assert.equal(b.notices.length, 1);
+});
 
 test('restart and resume coalesce missed reminders, persist before display and recheck on click', async () => {
   const h = setup();

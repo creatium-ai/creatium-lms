@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { backgroundCourses } from '../background/reader.mjs';
 import { readCourses } from '../reminders/learner.mjs';
 
 const ORIGIN = 'https://learn.example';
 const SCHOOL = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
 
 // Run only the bundled isolated-world function. Nothing is fetched from an external site.
-function browser() {
+function browser(batch) {
   const state = { origin: ORIGIN, school: SCHOOL, requests: [], status: 200, mainFrame: {} };
   const page = {
     get mainFrame() {
@@ -26,22 +27,60 @@ function browser() {
             ok: state.status === 200,
             status: state.status,
             headers: { get: (name) => (name === 'retry-after' ? '3600' : null) },
-            json: async () => ({
-              items: [
-                {
-                  course: { title: 'Private', id: 'test' },
-                  description: 'Also private',
-                  dueAt: null,
-                },
-              ],
-              nextCursor: state.requests.length === 1 ? 'a&b' : null,
-            }),
+            json:
+              batch ??
+              (async () => ({
+                items: [
+                  {
+                    course: { title: 'Private', id: 'test' },
+                    description: 'Also private',
+                    dueAt: null,
+                  },
+                ],
+                nextCursor: state.requests.length === 1 ? 'a&b' : null,
+              })),
           };
         },
       });
     },
   };
-  return { state, read: () => readCourses(page, ORIGIN) };
+  return { state, read: (titles) => readCourses(page, ORIGIN, titles) };
+}
+
+function schedule(batch) {
+  const { read } = browser(batch);
+  return read(true);
+}
+
+function background(batch) {
+  const request = async () => ({ ok: true, status: 200, json: batch });
+  return backgroundCourses(request, ORIGIN, SCHOOL);
+}
+
+for (const load of [schedule, background]) {
+  test(load.name + ' reads all 1,251 courses and keeps only the fields it needs', async () => {
+    let calls = 0;
+    const result = await load(() => {
+      const start = calls++ * 25;
+      const items = Array.from({ length: start === 1250 ? 1 : 25 }, (_, index) => ({
+        course: { id: String(start + index), title: 'Course', description: 'Details' },
+      }));
+      return { items, nextCursor: calls < 51 ? String(calls) : null };
+    });
+    assert.equal(calls, 51);
+    assert.equal(result.items.length, 1251);
+    const last = result.items.at(-1).course;
+    assert.equal(last.id, '1250');
+    assert.equal(last.title, load === schedule ? 'Course' : undefined);
+    assert.ok(!('description' in last));
+  });
+
+  test(load.name + ' rejects an incomplete list as soon as a cursor repeats', async () => {
+    const cursors = ['one', 'two', 'one'];
+    let calls = 0;
+    await assert.rejects(load(() => ({ items: [], nextCursor: cursors[calls++] })));
+    assert.equal(calls, 3);
+  });
 }
 
 test('scopes every page to the active school and strips private content', async () => {

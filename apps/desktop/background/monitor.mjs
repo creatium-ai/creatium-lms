@@ -57,7 +57,8 @@ export class Monitor {
     if (this.#removed) {
       return;
     }
-    const event = collect(this.site, this.clock(), this.actions.pause(), verified);
+    const { pause, sites } = this.actions;
+    const event = collect(this.site, this.clock(), pause(), verified, sites);
     this.actions.commit();
     if (!event || event.needsCheck) {
       return event?.needsCheck;

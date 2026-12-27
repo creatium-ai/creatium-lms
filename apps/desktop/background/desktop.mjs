@@ -42,9 +42,7 @@ export class Background {
     this.badge = watchBadge(this.data.sites);
     this.badge();
     registerPanels();
-    for (const data of this.data.sites) {
-      this.track(data);
-    }
+    this.data.sites.forEach((data) => this.track(data));
     this.settings = preferences({
       add: this.select,
       commit: this.store.commit,
@@ -180,6 +178,7 @@ export class Background {
     this.#sites.set(data.address, site);
     site.monitor = new Monitor(data, {
       power,
+      sites: this.data.sites,
       read: (automatic) => read(site, automatic, courseRequest),
       commit: () => {
         this.store.commit();
