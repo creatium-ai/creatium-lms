@@ -17,6 +17,7 @@ function windowStub() {
     setWindowOpenHandler: (handler) => (win.open = handler),
     loadURL: async (url) => (win.loaded = url),
   });
+  win.setTitle = (title) => (win.title = title);
   win.focus = () => (win.focused = true);
   win.isDestroyed = () => false;
   handleNewWindows(win, origin, (url) => (win.prompted = url));
@@ -81,8 +82,27 @@ test('the child follows the tool and LMS and returns focus to the lesson on clos
   assert.equal(allowed('will-redirect', tool + '/login'), true);
   assert.equal(allowed('will-navigate', origin + '/lti/auth'), true);
   assert.equal(allowed('will-navigate', tool + '/play'), true);
-  assert.equal(allowed('will-redirect', 'https://other.example/'), false);
+  assert.equal(allowed('will-redirect', 'https://other.example/'), true);
+  assert.equal(allowed('will-navigate', 'https://next.example/'), true);
+  assert.equal(allowed('will-navigate', 'lesson:play'), false);
+  child.webContents.emit('did-navigate', {}, tool + '/play');
+  assert.equal(child.title, 'tool.example');
+  child.webContents.emit('did-navigate', {}, origin + ':8443/play');
+  assert.equal(child.title, 'learn.example:8443');
+  let prevented = false;
+  child.emit('page-title-updated', { preventDefault: () => (prevented = true) });
+  assert.ok(prevented);
   assert.equal(allowed('will-navigate', 'file:///lesson'), false);
   child.emit('closed');
   assert.equal(win.focused, true);
+});
+
+test('a local HTTP form cannot start a lesson window', () => {
+  const win = windowStub();
+  const local = 'http://localhost';
+  win.webContents.getURL = () => local + '/lesson';
+  handleNewWindows(win, local, () => {});
+  const details = { ...form, referrer: { url: local + '/' }, url: local + '/lti/start' };
+  assert.equal(win.open(details).action, 'deny');
+  assert.equal(win.loaded, undefined);
 });

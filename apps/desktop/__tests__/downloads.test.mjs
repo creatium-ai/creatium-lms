@@ -8,7 +8,7 @@ const other = 'https://files.example';
 const file = origin + '/lesson';
 
 function windowStub(address = origin, session = new EventEmitter()) {
-  const page = { session, mainFrame: { origin: address } };
+  const page = Object.assign(new EventEmitter(), { session, mainFrame: { origin: address } });
   const win = { webContents: page, isDestroyed: () => false };
   const messages = [];
   const names = [];
@@ -55,6 +55,7 @@ test('suggests a single, visible file name with a portable length and extension'
 test('only user actions in the LMS window can start a save', () => {
   const { page, start, names, messages } = windowStub();
   assert.ok(start({ hasUserGesture: () => false }).stopped);
+  assert.match(messages.pop(), /Start the download/);
   assert.ok(start({}, { ...page }).stopped);
   assert.ok(start({}, null).stopped);
   assert.deepEqual(messages, []);
@@ -128,4 +129,21 @@ test('a reopened address uses its new window and one session listener', () => {
   assert.ok(first.start().stopped);
   assert.equal(second.start().path, 'chosen.csv');
   assert.deepEqual(first.names, []);
+});
+
+test('each lesson window saves files from its current host after a user action', () => {
+  const { page, start, names, messages } = windowStub();
+  const child = { mainFrame: { origin: other } };
+  page.emit('did-create-window', { webContents: child, isDestroyed: () => false });
+  const item = {
+    getInitiatorOrigin: () => other,
+    getURL: () => other + '/file',
+    getURLChain: () => [other + '/file'],
+  };
+  assert.ok(start({ ...item, hasUserGesture: () => false }, child).stopped);
+  assert.match(messages.pop(), /Start the download/);
+  assert.ok(start({ ...item, getURLChain: () => [origin, other] }, child).stopped);
+  assert.equal(start(item, child).path, 'chosen.csv');
+  assert.equal(start().path, 'chosen.csv');
+  assert.deepEqual(names, ['export.csv', 'export.csv']);
 });

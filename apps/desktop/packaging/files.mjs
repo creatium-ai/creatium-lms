@@ -62,6 +62,7 @@ const desktop = [
   'packaging/profile.mjs',
   'packaging/sample.mjs',
   'permissions.mjs',
+  'permissions/frames.mjs',
   'preload.cjs',
   'quick/desktop.mjs',
   'quick/quick.cjs',

@@ -1,5 +1,6 @@
 import { URL } from 'node:url';
-import { destination, webUrl } from './address.mjs';
+import { webUrl } from './address.mjs';
+import { delegated, fullscreen, requester, requestFullscreen } from './permissions/frames.mjs';
 
 const devices = { audio: 'microphone', video: 'camera' };
 
@@ -13,7 +14,7 @@ export function deviceQuestion(address, device, editing = false) {
   }
   return {
     type: 'question',
-    message: 'Allow this LMS to use your ' + device + '?',
+    message: 'Allow this site to use your ' + device + '?',
     detail: address,
     buttons,
     defaultId: 0,
@@ -21,139 +22,78 @@ export function deviceQuestion(address, device, editing = false) {
   };
 }
 
-export function saveAnswer(site, device, response, commit) {
-  if (response === 3) {
+function answers(site, tool) {
+  return tool ? site.toolDevices?.[tool] : site.devices;
+}
+
+export function saveAnswer(site, device, response, commit, tool) {
+  if (![0, 1, 2].includes(response)) {
     return;
   }
-  const previous = site.devices;
-  site.devices = { ...previous, [device]: [false, true, undefined][response] };
+  const key = tool ? 'toolDevices' : 'devices';
+  const previous = site[key];
+  const choices = { ...answers(site, tool), [device]: [false, true, undefined][response] };
+  site[key] = tool ? { ...previous, [tool]: choices } : choices;
   try {
     commit();
   } catch (error) {
-    site.devices = previous;
+    site[key] = previous;
     throw error;
   }
 }
 
-function requester(page, origin, details) {
-  if (page.isDestroyed() || page.mainFrame.origin !== origin) {
-    return null;
-  }
-  if (details.embeddingOrigin && destination(origin, details.embeddingOrigin) !== 'inside') {
-    return null;
-  }
-  const url = webUrl(details.requestingUrl);
-  if (
-    !url ||
-    (details.securityOrigin && destination(url.origin, details.securityOrigin) !== 'inside')
-  ) {
-    return null;
-  }
-  const frames = details.isMainFrame ? [page.mainFrame] : page.mainFrame.frames;
-  const matches = frames.filter(
-    (frame) => frame.origin === url.origin && frame.url === details.requestingUrl,
-  );
-  return matches.length === 1 ? matches[0] : null;
-}
-
-// Read Chromium's effective iframe policy in the LMS document's isolated world.
-async function delegated(page, frame, features) {
-  if (frame === page.mainFrame) {
-    return true;
-  }
-  const code = `(() => {
-    const frames = [...document.querySelectorAll('iframe')];
-    const matches = frames.length === 1 ? frames :
-      frames.filter(frame => frame.src === ${JSON.stringify(frame.url)});
-    return matches.length > 0 && matches.every(frame =>
-      ${JSON.stringify(features)}.every(feature =>
-        frame.featurePolicy.allowsFeature(feature, ${JSON.stringify(frame.origin)})
-      )
-    );
-  })()`;
-  return page.executeJavaScriptInIsolatedWorld(1, [{ code }]);
-}
-
-// A focused lesson can receive Escape directly, without a window key event.
-function listenForEscape(frame) {
-  const code = `(() => {
-    function escape(event) {
-      if (event.key === 'Escape' && document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
-      }
-    }
-    document.addEventListener('keydown', escape, true);
-    document.addEventListener('fullscreenchange', function changed() {
-      if (!document.fullscreenElement) {
-        document.removeEventListener('keydown', escape, true);
-        document.removeEventListener('fullscreenchange', changed);
-      }
-    });
-  })()`;
-  void frame.executeJavaScript(code).catch(() => {});
-}
-
-function fullscreen(page) {
-  let until = 0;
-  const reset = () => (until = 0);
-  page.on('before-mouse-event', (_event, mouse) => {
-    if (mouse.type === 'mouseUp' && mouse.button === 'left') {
-      until = Date.now() + 1000;
-    }
-  });
-  page.on('blur', reset);
-  page.on('did-start-navigation', reset);
-  page.on('enter-html-full-screen', () => listenForEscape(page.focusedFrame ?? page.mainFrame));
-  page.on('before-input-event', (_event, input) => {
-    if (input.type === 'keyDown' && input.key === 'Escape') {
-      reset();
-      const code = 'if (document.fullscreenElement) document.exitFullscreen()';
-      void page.executeJavaScriptInIsolatedWorld(1, [{ code }]).catch(() => {});
-    }
-  });
-  return () => {
-    const clicked = Date.now() < until;
-    reset();
-    return clicked;
-  };
-}
-
-async function allowDevice(site, device, actions, current) {
-  if (site.devices?.[device] === undefined) {
-    const { response } = await actions.ask(deviceQuestion(site.address, device));
-    if (!current() || site.devices?.[device] !== undefined) {
+async function allowDevice(site, device, actions, context) {
+  const { tool, current, sender } = context;
+  if (answers(site, tool)?.[device] === undefined) {
+    const question = deviceQuestion(tool ?? site.address, device);
+    const { response } = await actions.ask(question, sender);
+    if (!current() || answers(site, tool)?.[device] !== undefined) {
       return false;
     }
-    saveAnswer(site, device, response, actions.commit);
+    saveAnswer(site, device, response, actions.commit, tool);
   }
-  return site.devices?.[device] === true && actions.system(device);
+  return answers(site, tool)?.[device] === true && actions.system(device);
 }
 
-async function allowDevices(site, requested, actions, current) {
+async function allowDevices(site, requested, actions, context) {
   for (const device of requested) {
-    if (!current() || !(await allowDevice(site, device, actions, current))) {
+    if (!context.current() || !(await allowDevice(site, device, actions, context))) {
       return false;
     }
   }
-  return current() && requested.every((device) => site.devices[device] === true);
+  return (
+    context.current() && requested.every((device) => answers(site, context.tool)[device] === true)
+  );
 }
 
-function mediaCheck(page, site, actions, approved) {
-  const origin = new URL(site.address).origin;
-  const permitted = (frame, device) => frame === page.mainFrame || approved.get(frame)?.has(device);
+function mediaCheck(windows, site, actions, approved) {
   return (sender, permission, source, details) => {
-    if (sender !== page || permission !== 'media' || !Object.hasOwn(devices, details.mediaType)) {
+    const scope = windows.get(sender);
+    if (!scope || permission !== 'media' || !Object.hasOwn(devices, details.mediaType)) {
       return false;
     }
-    const frame = requester(page, origin, details);
+    const frame = mediaFrame(sender, scope, details);
     const device = devices[details.mediaType];
-    if (!frame || frame.origin !== webUrl(source)?.origin) {
+    if (!frame || frame.origin !== webUrl(source)?.origin || !actions.granted(device)) {
       return false;
     }
-    return Boolean(
-      permitted(frame, device) && site.devices?.[device] === true && actions.granted(device),
+    return (
+      approvedDevice(sender, frame, approved, device) &&
+      answers(site, scope.tool)?.[device] === true
     );
   };
+}
+
+function approvedDevice(sender, frame, approved, device) {
+  return frame === sender.mainFrame || approved.get(frame)?.has(device) === true;
+}
+
+function mediaFrame(sender, scope, details) {
+  if (scope.lesson && !details.isMainFrame) {
+    return null;
+  }
+  const frame = requester(sender, scope.lesson ? scope.tool : scope.origin, details);
+  return frame && (details.isMainFrame || frame.parent === sender.mainFrame) ? frame : null;
 }
 
 function requestedDevices(permission, types) {
@@ -168,37 +108,61 @@ function requestedDevices(permission, types) {
   return types.map((type) => devices[type]);
 }
 
+function permissionWindows(page, origin) {
+  const windows = new WeakMap();
+  windows.set(page, { origin, activated: fullscreen(page) });
+  page.on('did-create-window', ({ webContents: child }) => {
+    const scope = { lesson: true, activated: fullscreen(child) };
+    windows.set(child, scope);
+    function rememberTool(url) {
+      const target = webUrl(url);
+      if (target?.protocol === 'https:' && target.origin !== origin) {
+        scope.tool ??= target.origin;
+      }
+    }
+    child.on('will-navigate', (event) => rememberTool(event.url));
+    child.on('will-redirect', (event) => {
+      if (event.isMainFrame) {
+        rememberTool(event.url);
+      }
+    });
+    child.on('did-navigate', (_event, url) => {
+      rememberTool(url);
+      scope.origin = webUrl(url)?.origin;
+    });
+  });
+  return windows;
+}
+
 export function lessonPermissions(page, site, actions) {
-  const origin = new URL(site.address).origin;
-  const clicked = fullscreen(page);
+  const windows = permissionWindows(page, new URL(site.address).origin);
   const approved = new WeakMap();
   let pending = Promise.resolve();
-  page.session.setPermissionCheckHandler(mediaCheck(page, site, actions, approved));
+  page.session.setPermissionCheckHandler(mediaCheck(windows, site, actions, approved));
   page.session.setPermissionRequestHandler((sender, permission, respond, details) => {
-    const frame = sender === page && requester(page, origin, details);
+    const scope = windows.get(sender);
+    if (!scope) {
+      return respond(false);
+    }
+    if (permission === 'fullscreen') {
+      return requestFullscreen(sender, scope, details).then(respond, () => respond(false));
+    }
+    const requested = requestedDevices(permission, details.mediaTypes);
+    const frame = requested && mediaFrame(sender, scope, details);
     if (!frame) {
       return respond(false);
     }
-    const current = () => requester(page, origin, details) === frame;
-    if (permission === 'fullscreen' && clicked()) {
-      return delegated(page, frame, ['fullscreen']).then(
-        (allowed) => respond(allowed && current()),
-        () => respond(false),
-      );
-    }
-    const requested = requestedDevices(permission, details.mediaTypes);
-    if (!requested) {
-      return respond(false);
-    }
+    const current = () => mediaFrame(sender, scope, details) === frame;
+    const context = { sender, current, tool: scope.tool };
     pending = pending
       .then(async () => {
-        if (!current() || !(await delegated(page, frame, requested))) {
+        if (!current() || !(await delegated(sender, frame, requested))) {
           return false;
         }
-        if (!(await allowDevices(site, requested, actions, current))) {
+        if (!(await allowDevices(site, requested, actions, context))) {
           return false;
         }
-        if (!(await delegated(page, frame, requested)) || !current()) {
+        if (!(await delegated(sender, frame, requested)) || !current()) {
           return false;
         }
         approved.set(frame, new Set([...(approved.get(frame) ?? []), ...requested]));

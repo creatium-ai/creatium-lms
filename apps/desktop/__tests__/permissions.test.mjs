@@ -20,7 +20,7 @@ const video = { ...audio, mediaTypes: ['video'] };
 
 function setup(site = newSite(lesson), options = {}) {
   const page = new EventEmitter();
-  page.mainFrame = { origin, url: lesson, frames: [] };
+  page.mainFrame = { origin, url: lesson, framesInSubtree: [] };
   page.isDestroyed = () => false;
   page.session = {
     setPermissionCheckHandler: (handler) => (page.check = handler),
@@ -130,14 +130,18 @@ test('other permissions, windows and hosted sign-in stay separate', async () => 
 
 test('a lesson frame needs a current delegation for the requested device', async () => {
   const { request, page, questions, check } = setup();
-  const frame = { origin: 'https://coach.example', url: 'https://coach.example/play' };
+  const frame = {
+    parent: page.mainFrame,
+    origin: 'https://coach.example',
+    url: 'https://coach.example/play',
+  };
   const details = {
     ...audio,
     isMainFrame: false,
     requestingUrl: frame.url,
     securityOrigin: frame.origin,
   };
-  page.mainFrame.frames.push(frame);
+  page.mainFrame.framesInSubtree.push(frame);
   page.executeJavaScriptInIsolatedWorld = async () => false;
   assert.equal(await request(details), false);
   assert.equal(questions.length, 0);
@@ -145,9 +149,9 @@ test('a lesson frame needs a current delegation for the requested device', async
   assert.equal(await request(details), true);
   assert.ok(check('audio', details));
   assert.equal(check('audio', { ...details, embeddingOrigin: 'https://other.example' }), false);
-  page.mainFrame.frames.push({ ...frame });
+  page.mainFrame.framesInSubtree.push({ ...frame });
   assert.equal(check('audio', details), false);
-  page.mainFrame.frames = [];
+  page.mainFrame.framesInSubtree = [];
   assert.equal(await request(details), false);
   assert.equal(check('audio', details), false);
 });
@@ -206,4 +210,125 @@ test('Escape in the focused lesson frame exits full screen and stops listening',
   document.emit('fullscreenchange');
   assert.equal(document.listenerCount('keydown'), 0);
   assert.equal(document.listenerCount('fullscreenchange'), 0);
+});
+
+test('keyboard activation needs full screen permission at every level', async () => {
+  const { page, request } = setup();
+  const player = { parent: page.mainFrame, origin, url: origin + '/player' };
+  const content = { parent: player, origin, url: origin + '/content' };
+  page.mainFrame.framesInSubtree = [page.mainFrame, player, content];
+  const details = { ...audio, isMainFrame: false, requestingUrl: content.url };
+  const full = (key) => {
+    page.emit('before-input-event', {}, { type: 'keyDown', key });
+    return request(details, 'fullscreen');
+  };
+  page.executeJavaScriptInIsolatedWorld = async () => false;
+  player.executeJavaScript = async () => true;
+  assert.equal(await full('Enter'), false);
+  page.executeJavaScriptInIsolatedWorld = async () => true;
+  player.executeJavaScript = async () => false;
+  assert.equal(await full('Enter'), false);
+  player.executeJavaScript = async () => true;
+  assert.equal(await full('Tab'), false);
+  assert.equal(await full('Enter'), true);
+  assert.equal(await request(details, 'fullscreen'), false);
+  assert.equal(await full(' '), true);
+  content.parent = null;
+  assert.equal(await full('Enter'), false);
+});
+
+const tool = 'https://tool.example';
+const otherTool = 'https://other.example';
+
+function openTool({ page, request }, host = tool, redirect) {
+  const child = new EventEmitter();
+  child.isDestroyed = () => false;
+  page.emit('did-create-window', { webContents: child });
+  function visit(address) {
+    child.mainFrame = { origin: address, url: address + '/play' };
+    child.emit('did-navigate', {}, child.mainFrame.url);
+  }
+  if (redirect) {
+    child.emit('will-redirect', { isMainFrame: true, url: redirect });
+  }
+  visit(host);
+  const details = () => ({
+    ...audio,
+    requestingUrl: child.mainFrame.url,
+    securityOrigin: child.mainFrame.origin,
+  });
+  return {
+    visit,
+    ask: (overrides) => request({ ...details(), ...overrides }, 'media', child),
+    check: () =>
+      page.check(child, 'media', child.mainFrame.origin, { ...details(), mediaType: 'audio' }),
+  };
+}
+
+test('only the first tool in each lesson window can ask for devices', async () => {
+  const lms = setup();
+  const first = openTool(lms);
+  assert.equal(first.check(), false);
+  assert.equal(await first.ask(), true);
+  assert.equal(first.check(), true);
+  assert.equal(lms.check('audio'), false);
+  assert.equal(await first.ask({ mediaTypes: ['video'] }), false);
+  assert.equal(lms.questions.length, 2);
+  assert.equal(lms.questions[0].detail, tool);
+  assert.equal(lms.questions[0].defaultId, 0);
+  assert.equal(lms.questions[0].cancelId, 0);
+  first.visit(otherTool);
+  assert.equal(await first.ask(), false);
+  assert.equal(first.check(), false);
+  assert.equal(lms.questions.length, 2);
+  assert.equal(await openTool(lms, otherTool).ask(), true);
+  assert.equal(lms.questions.at(-1).detail, otherTool);
+  assert.equal(await first.ask(), false);
+  first.visit(tool);
+  assert.equal(first.check(), true);
+});
+
+test('tool answers persist separately for each saved address and device', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'lms-tools-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const file = join(dir, 'settings.json');
+  const store = openStore(file);
+  const site = newSite(lesson);
+  store.data.sites.push(site, newSite(origin + '/two'));
+  const first = openTool(setup(site, store));
+  assert.equal(await first.ask(), true);
+  assert.equal(await first.ask({ mediaTypes: ['video'] }), false);
+  const [saved, other] = openStore(file).data.sites;
+  const reopened = setup(saved);
+  const next = openTool(reopened);
+  assert.equal(await next.ask(), true);
+  assert.equal(await next.ask({ mediaTypes: ['video'] }), false);
+  assert.deepEqual(reopened.questions, []);
+  assert.equal(openTool(setup(other)).check(), false);
+});
+
+test('a missing answer or a change of tool leaves access off', async () => {
+  const missing = openTool(setup(undefined, { ask: async () => ({}) }));
+  assert.equal(await missing.ask(), false);
+  assert.equal(missing.check(), false);
+  const lms = setup(undefined, {
+    ask: async () => {
+      child.visit(otherTool);
+      return { response: 1 };
+    },
+  });
+  const child = openTool(lms);
+  assert.equal(await child.ask(), false);
+  child.visit(tool);
+  assert.equal(child.check(), false);
+});
+
+test('a later redirect does not change which tool can ask', async () => {
+  const lms = setup();
+  const child = openTool(lms, otherTool, tool);
+  assert.equal(await child.ask(), false);
+  assert.deepEqual(lms.questions, []);
+  child.visit(tool);
+  assert.equal(await child.ask(), true);
+  assert.equal(lms.questions[0].detail, tool);
 });

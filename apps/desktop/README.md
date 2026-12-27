@@ -46,7 +46,9 @@ The smoke test uses an isolated loopback site, a stub notification sink and the 
 
 - Only the bundled chooser and settings pages have preload scripts. Each page gets its own named actions. The main process checks the sender and frame. Remote windows and lesson frames have no native bridge or Node integration.
 - Each site uses a sandboxed, isolated session. Outside sign-in and sign-out, redirects stay on the site. Other web destinations require confirmation before opening in the default browser. Same-site popups reuse the current window.
-- Your LMS and the lesson frames it allows can ask for microphone or camera access. Change each choice in **Settings** beside the saved address. Click a lesson control to enter full screen and press Esc to leave. Other permission requests stay disabled.
-- Choose where to save files from your LMS. Each window can download one file at a time. Files stay closed after saving.
+- Lesson windows follow HTTPS links. The title shows the current host.
+- Your LMS and the lesson frames it allows can ask for microphone or camera access. Change LMS choices in **Settings**. In a separate lesson window, only the first outside tool can ask. The question shows its address. Choices are saved separately for each LMS and tool.
+- Click a full screen control or focus it and press Enter or Space. Every frame around the lesson must allow full screen. Press Esc to leave.
+- Start a download in the LMS or lesson window and choose where to save it. Each window can save one file at a time from its current site. Files stay closed after saving.
 - Hosted sign-in and sign-out stay in the same window for up to ten minutes. The title shows the sign-in host until you return to the LMS. For Google, choose another sign-in method.
 - Feedback and newly unlocked lessons need a shared event feed. No calendar access, auto-start or updates. Keep distribution and download links disabled until signed releases are available for the supported systems. The [Test packaging guide](../../docs/desktop-builds.md) covers local installers, portable Windows builds and Mac disk images. The packages include the launcher font and picture.

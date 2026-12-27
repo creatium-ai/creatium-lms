@@ -11,7 +11,12 @@ import executablePath from 'electron';
 import { closeApp, within } from './wait.mjs';
 
 const player = '<button onclick="document.body.requestFullscreen()">Full screen</button>';
-const coach = createServer((_request, response) => {
+const coach = createServer((request, response) => {
+  if (request.url === '/package') {
+    return response
+      .writeHead(200, { 'Content-Type': 'text/html' })
+      .end('<iframe src="/content" allow="fullscreen"></iframe>');
+  }
   response.writeHead(200, { 'Content-Type': 'text/html' }).end(player);
 });
 const lms = createServer((_request, response) => {
@@ -22,7 +27,8 @@ const lms = createServer((_request, response) => {
       window.automaticFullscreen = document.body.requestFullscreen().then(() => true, () => false);
     </script>
     <iframe src="${source}/practice" allow="microphone; camera; fullscreen"></iframe>
-    <iframe src="${source}/other"></iframe>`);
+    <iframe src="${source}/other"></iframe>
+    <iframe src="${source}/package" allow="fullscreen"></iframe>`);
 });
 
 async function capture(frame, type) {
@@ -161,6 +167,14 @@ try {
   await expect.poll(full).toEqual([true, true]);
   await within('Escape', page.keyboard.press('Escape'));
   await expect.poll(full).toEqual([false, false]);
+
+  const content = page.frame({ url: /\/content$/ });
+  const nested = () => content.evaluate(() => Boolean(document.fullscreenElement));
+  await content.getByRole('button').focus();
+  await within('Enter', page.keyboard.press('Enter'));
+  await expect.poll(nested).toBe(true);
+  await within('Escape in package', page.keyboard.press('Escape'));
+  await expect.poll(nested).toBe(false);
 } finally {
   for (const server of [lms, coach]) {
     server.close();

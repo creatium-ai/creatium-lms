@@ -3,31 +3,25 @@ import { destination, webUrl } from './address.mjs';
 
 const openPath = /^\/learner-api\/me\/courses\/[\w-]+(?:\/items\/[\w-]+)?\/open$/;
 
-function lessonForm(origin, { url, referrer, postBody }) {
+function lessonForm(origin, target, { referrer, postBody }) {
   if (!postBody || destination(origin, referrer?.url) !== 'inside') {
     return false;
   }
-  const target = webUrl(url);
   return (
     target?.origin === origin &&
     (target.pathname === '/lti/start' || openPath.test(target.pathname))
   );
 }
 
-function restrictLesson(win, child, origin) {
+function restrictLesson(win, child) {
   const page = child.webContents;
-  let tool;
   function navigate(event) {
-    const target = webUrl(event.url);
-    if (target?.origin === origin) {
-      return;
-    }
-    if (target?.protocol !== 'https:' || (tool && target.origin !== tool)) {
+    if (webUrl(event.url)?.protocol !== 'https:') {
       event.preventDefault();
-      return;
     }
-    tool = target.origin;
   }
+  child.on('page-title-updated', (event) => event.preventDefault());
+  page.on('did-navigate', (_event, url) => child.setTitle(webUrl(url)?.host ?? 'Lesson'));
   page.setWindowOpenHandler(() => ({ action: 'deny' }));
   page.on('will-navigate', navigate);
   page.on('will-redirect', (event) => {
@@ -45,17 +39,22 @@ function restrictLesson(win, child, origin) {
 
 export function handleNewWindows(win, origin, prompt) {
   const page = win.webContents;
-  page.on('did-create-window', (child) => restrictLesson(win, child, origin));
+  page.on('did-create-window', (child) => restrictLesson(win, child));
   page.setWindowOpenHandler((details) => {
     if (destination(origin, page.getURL()) !== 'inside') {
       return { action: 'deny' };
     }
     const { url } = details;
-    if (lessonForm(origin, details)) {
+    const target = webUrl(url);
+    if (lessonForm(origin, target, details)) {
+      if (target.protocol !== 'https:') {
+        return { action: 'deny' };
+      }
       // Let Chromium submit the original form, including its Origin header and cookies.
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
+          title: target.host,
           show: !process.argv.includes('--hidden'),
           webPreferences: {
             session: page.session,

@@ -18,7 +18,7 @@ function permissions(win, site) {
   }
   const mac = process.platform === 'darwin';
   lessonPermissions(page, site.data, {
-    ask: (options) => dialog.showMessageBox(win, options),
+    ask: (options, sender) => dialog.showMessageBox(BrowserWindow.fromWebContents(sender), options),
     commit: site.commit,
     granted: (device) => !mac || systemPreferences.getMediaAccessStatus(device) === 'granted',
     system: (device) => !mac || systemPreferences.askForMediaAccess(device),

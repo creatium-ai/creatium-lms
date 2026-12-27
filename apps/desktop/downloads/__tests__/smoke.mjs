@@ -94,6 +94,8 @@ try {
   });
   const results = () => win.evaluate((w) => w.results);
   await expect.poll(results).toEqual(['stopped']);
+  const messages = () => app.evaluate(({ dialog }) => dialog.messages);
+  await expect.poll(messages).toEqual(['Start the download from the page.']);
   const files = [
     ['Lesson', 'lesson.txt', 'Lesson'],
     ['Export', 'example.csv', 'one,two'],
@@ -110,8 +112,9 @@ try {
     );
   }
   await page.frameLocator('iframe').getByText('Other file').click();
-  const messages = () => app.evaluate(({ dialog }) => dialog.messages);
-  await expect.poll(messages).toEqual(['Only files from this LMS can be saved.']);
+  await expect
+    .poll(async () => (await messages()).at(-1))
+    .toBe('Only files from this LMS can be saved.');
   await app.evaluate(({ dialog }) => (dialog.cancel = true));
   await page.getByText('Export').click();
   await expect.poll(async () => (await messages()).at(-1)).toBe('Download canceled.');

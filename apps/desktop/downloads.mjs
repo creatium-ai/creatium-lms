@@ -82,10 +82,15 @@ function saveFile(win, dialog, notice) {
 
 function download(event, item, page) {
   const site = windows.get(page);
-  if (!site || site.win.isDestroyed() || !item.hasUserGesture()) {
+  if (!site || site.win.isDestroyed()) {
     return event.preventDefault();
   }
-  if (!belongsToSite(page, item, site.origin)) {
+  if (!item.hasUserGesture()) {
+    event.preventDefault();
+    return site.notice('Start the download from the page.');
+  }
+  const origin = site.origin ?? webUrl(page.mainFrame.origin)?.origin;
+  if (!origin || !belongsToSite(page, item, origin)) {
     event.preventDefault();
     return site.notice('Only files from this LMS can be saved.');
   }
@@ -100,12 +105,16 @@ export function handleDownloads(win, address, dialog) {
     secured.add(session);
   }
   if (address) {
-    const origin = new URL(address).origin;
-    const notice = (message) => {
-      if (!win.isDestroyed()) {
-        void dialog.showMessageBox(win, { type: 'info', message });
-      }
-    };
-    windows.set(page, { win, origin, notice, save: saveFile(win, dialog, notice) });
+    register(win, dialog, new URL(address).origin);
+    page.on('did-create-window', (child) => register(child, dialog));
   }
+}
+
+function register(win, dialog, origin) {
+  const notice = (message) => {
+    if (!win.isDestroyed()) {
+      void dialog.showMessageBox(win, { type: 'info', message });
+    }
+  };
+  windows.set(win.webContents, { win, origin, notice, save: saveFile(win, dialog, notice) });
 }

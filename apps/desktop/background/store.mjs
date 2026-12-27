@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { siteAddress } from '../address.mjs';
+import { siteAddress, webUrl } from '../address.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
 import { openSettings } from '../settings-file.mjs';
 import { cleanName } from '../site-name.mjs';
@@ -85,6 +85,20 @@ function restoreCourses(site, saved) {
   }
 }
 
+function restoreDevices(site, saved) {
+  const checks = { microphone: boolean, camera: boolean };
+  if (saved.devices && typeof saved.devices === 'object' && !Array.isArray(saved.devices)) {
+    site.devices = fields(saved.devices, checks);
+  }
+  for (const [origin, choices] of Object.entries(saved.toolDevices ?? {})) {
+    const url = webUrl(origin);
+    if (url?.protocol === 'https:' && url.origin === origin) {
+      site.toolDevices ??= {};
+      site.toolDevices[origin] = fields(choices, checks);
+    }
+  }
+}
+
 function restoreSite(saved) {
   const site = fields(saved, {
     name: (value) => typeof value === 'string' && cleanName(value) === value,
@@ -100,9 +114,7 @@ function restoreSite(saved) {
   });
   site.address = saved.address;
   site.partition = saved.partition;
-  if (saved.devices && typeof saved.devices === 'object' && !Array.isArray(saved.devices)) {
-    site.devices = fields(saved.devices, { microphone: boolean, camera: boolean });
-  }
+  restoreDevices(site, saved);
   if (validOptions(saved.options)) {
     site.options = Object.fromEntries(
       Object.keys(DEFAULTS).map((key) => [key, saved.options[key]]),
