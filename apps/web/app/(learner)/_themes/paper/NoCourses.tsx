@@ -6,13 +6,9 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import type { Coach } from '../../_home/model';
 import { MY_COURSES_PATH } from '../../_ui/routes';
 import { useSelf } from '../_shared/account-context';
-import { Times } from '../_shared/pieces';
-import { TalkButton } from './parts';
+import { EmptyCard, TalkButton } from './parts';
 import styles from './no-courses.module.css';
 import ui from './ui.module.css';
-
-/** As many as a row holds on a wide screen. A phone shows two. */
-const PLACES = 3;
 
 interface NoCoursesProps {
   coach: Coach | null;
@@ -29,7 +25,9 @@ function useWelcome(): string {
 
 /** What a person with no course can do from here: talk to a connected coach, or give out courses. */
 function Actions({ coach, hasHistory }: NoCoursesProps): JSX.Element | null {
-  const isAdmin = useSelf()?.hasAdminAccess === true;
+  const self = useSelf();
+  const isAdmin = self?.hasAdminAccess === true;
+  const assign = !hasHistory && self?.canAssignCourses;
   const talks = coach !== null && coach.href !== null;
   if (!hasHistory && !talks && !isAdmin) {
     return null;
@@ -43,28 +41,23 @@ function Actions({ coach, hasHistory }: NoCoursesProps): JSX.Element | null {
       ) : null}
       {talks ? <TalkButton coach={coach} className={ui.button} /> : null}
       {isAdmin ? (
-        <ShellLink href={ADMIN_HOME} className={ui.button}>
-          Open the admin area
+        <ShellLink href={assign ? '/admin/courses' : ADMIN_HOME} className={ui.button}>
+          {assign ? 'Add a course' : 'Open the admin area'}
         </ShellLink>
       ) : null}
     </div>
   );
 }
 
-/** Where the courses will stand. Only to look at. */
 export const EmptyPlaces = (): JSX.Element => (
-  <div className={styles.places} aria-hidden="true">
+  <section className={styles.places} aria-label="Your courses">
     <b>Your courses</b>
-    <ul>
-      <Times count={PLACES}>
-        <li>
-          <i />
-          <s />
-          <s />
-        </li>
-      </Times>
-    </ul>
-  </div>
+    <EmptyCard
+      icon="courses"
+      title="No courses yet"
+      text="They show up here as soon as you get one."
+    />
+  </section>
 );
 
 /** A page with no course to show: a welcome beside the company's own picture, or the standard one. */
@@ -74,19 +67,17 @@ export function NoCourses({
   hasHistory = hasFinishedAll,
 }: NoCoursesProps): JSX.Element {
   const welcome = useWelcome();
+  const isAdmin = useSelf()?.hasAdminAccess === true;
+  const empty = isAdmin
+    ? "You don't have any courses yet. Add one to see your dashboard."
+    : "You don't have any courses yet.";
   return (
     <div className={styles.page} data-shows-picture>
       <section className={styles.top}>
         <div className={styles.picture} />
         <div className={styles.words}>
           <h2>{hasFinishedAll ? 'You have finished all your courses.' : welcome}</h2>
-          {hasFinishedAll ? null : (
-            <p>
-              {hasHistory
-                ? 'No courses are open right now.'
-                : 'Your first course will show up here.'}
-            </p>
-          )}
+          {hasFinishedAll ? null : <p>{hasHistory ? 'No courses are open right now.' : empty}</p>}
           <Actions coach={coach} hasHistory={hasHistory} />
         </div>
       </section>

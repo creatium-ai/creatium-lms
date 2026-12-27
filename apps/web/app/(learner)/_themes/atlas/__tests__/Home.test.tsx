@@ -251,7 +251,7 @@ describe('with no course to show', () => {
 
   it('has no numbers for somebody who never had a course', () => {
     show({ courses: [], active: null, hasHistory: false });
-    expect(screen.getByText('Your first course will show up here.')).toBeTruthy();
+    expect(screen.getByText("You don't have any courses yet.")).toBeTruthy();
     expect(screen.queryByText('Completed', { selector: 'dt' })).toBeNull();
   });
 

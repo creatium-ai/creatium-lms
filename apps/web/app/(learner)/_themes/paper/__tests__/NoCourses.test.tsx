@@ -25,15 +25,20 @@ const PAGES = {
   '/courses': () => <Courses first={{ items: [], nextCursor: null }} />,
 };
 
-const title = () => screen.getByRole('heading', { level: 2 }).textContent;
+const title = () => screen.getByRole('heading', { level: 2, name: /^Welcome/ }).textContent;
 const talk = () => screen.queryByRole('button', { name: 'Talk to your coach' });
 const toAdmin = () => screen.queryByRole('link', { name: 'Open the admin area' });
 
 describe.each(['/learner', '/courses'] as const)('%s with no courses', (path) => {
-  function show(coach: Coach | null = null, hasAdminAccess = false, name = 'Li Wei'): void {
+  function show(
+    coach: Coach | null = null,
+    hasAdminAccess = false,
+    name = 'Li Wei',
+    canAssignCourses?: true,
+  ): void {
     renderInTheme(
       <Shell
-        person={{ name, hasAdminAccess }}
+        person={{ name, hasAdminAccess, canAssignCourses }}
         brand={{ logo: 'Example', picture: null, owner: 'Example' }}
         look={null}
         background={null}
@@ -51,7 +56,7 @@ describe.each(['/learner', '/courses'] as const)('%s with no courses', (path) =>
   it('says welcome and what will show here, and offers nothing that is not there', () => {
     show();
     expect(title()).toBe('Welcome, Li');
-    expect(screen.getByText('Your first course will show up here.')).toBeTruthy();
+    expect(screen.getByText("You don't have any courses yet.")).toBeTruthy();
     expect([talk(), toAdmin()]).toEqual([null, null]);
   });
 
@@ -60,10 +65,20 @@ describe.each(['/learner', '/courses'] as const)('%s with no courses', (path) =>
     expect(title()).toBe('Welcome');
   });
 
-  it('tells nobody of the places for courses, which hold nothing yet', () => {
+  it('explains the empty list without placeholder cards', () => {
     show();
-    expect(screen.getByText('Your courses').closest('[aria-hidden="true"]')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'No courses yet' })).toBeTruthy();
+    expect(screen.getByText('They show up here as soon as you get one.')).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Your courses' })).toBeNull();
+  });
+
+  it('links to course assignment for admins who may choose learners', () => {
+    show(null, true, 'Li Wei', true);
+    expect(screen.getByText(/Add one to see your dashboard/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add a course' }).getAttribute('href')).toBe(
+      '/admin/courses',
+    );
+    expect(toAdmin()).toBeNull();
   });
 
   it('offers the coach once one is connected, and only once', () => {

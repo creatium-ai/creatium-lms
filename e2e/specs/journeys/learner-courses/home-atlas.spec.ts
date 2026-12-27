@@ -90,7 +90,7 @@ test.describe('the home in Atlas', () => {
     await signInAs('new-learner');
     await learner.open('/learner');
     await atEverySize(page, () =>
-      expect(learner.main).toContainText('Your first course will show up here.'),
+      expect(learner.main).toContainText("You don't have any courses yet."),
     );
   });
 
