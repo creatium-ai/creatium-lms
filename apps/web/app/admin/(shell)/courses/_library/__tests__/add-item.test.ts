@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLibraryItem } from '../../../../../../test/library';
-import { addLibraryItem } from '../../../../../_api/library';
+import { addLibraryItem, type LibraryItem } from '../../../../../_api/library';
 import { FIELD_ERRORS } from '../../_form/form-copy';
 import { addItem } from '../add-item';
 import { ITEM_ERRORS, SERVER_URL_ERROR } from '../copy';
@@ -23,12 +23,16 @@ const sent = () => vi.mocked(addLibraryItem).mock.calls[0]?.[0];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(addLibraryItem).mockResolvedValue({ ok: true, data: aLibraryItem() });
+  // As the API: the item has what was sent.
+  vi.mocked(addLibraryItem).mockImplementation(async (body) => ({
+    ok: true,
+    data: aLibraryItem(body as Partial<LibraryItem>),
+  }));
 });
 
 describe('adding to the library', () => {
   it('sends a web page as the form says and draws the library again', async () => {
-    expect(await addItem(PAGE)).toEqual({ kind: 'added', title: 'Our pricing page' });
+    expect(await addItem(PAGE)).toEqual({ kind: 'added', title: 'Price talk' });
     expect(sent()).toEqual({
       title: 'Price talk',
       description: null,
@@ -36,6 +40,19 @@ describe('adding to the library', () => {
       content: { kind: 'link', url: 'https://learn.example.org/p', completionRule: 'on_confirm' },
     });
     expect(revalidatePath).toHaveBeenCalledWith('/admin/courses/library');
+  });
+
+  it('says it is added when the item spells out what was left to it', async () => {
+    const content = {
+      kind: 'link',
+      url: 'https://learn.example.org/p',
+      completionRule: 'on_confirm',
+      openIn: 'tab',
+      mayRecord: false,
+    } as const;
+    const data = aLibraryItem({ title: 'Price talk', description: null, content });
+    vi.mocked(addLibraryItem).mockResolvedValue({ ok: true, data });
+    expect(await addItem(PAGE)).toMatchObject({ kind: 'added' });
   });
 
   it('sends what a link is and that it shows inside the course page', async () => {

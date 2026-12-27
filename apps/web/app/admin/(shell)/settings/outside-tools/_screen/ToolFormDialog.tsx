@@ -47,7 +47,7 @@ export function ToolFormDialog(props: ToolFormDialogProps): JSX.Element {
   const formId = useId();
   const form = useToolForm({ tool, changes, onChanged: onClose });
   const { added } = form;
-  const copy = tool ? C.EDIT : C.ADD;
+  const copy = form.tool ? C.EDIT : C.ADD;
   const finish = (): void => {
     if (added) {
       changes.say({ tone: 'done', text: SAID.added });
@@ -75,7 +75,7 @@ export function ToolFormDialog(props: ToolFormDialogProps): JSX.Element {
         <NewAddresses tool={added} />
       ) : (
         <Form id={formId} noValidate aria-label={copy.title} onSubmit={form.submit}>
-          <ToolFields form={form} tool={tool} sharesPersonData={sharesPersonData} />
+          <ToolFields form={form} tool={form.tool} sharesPersonData={sharesPersonData} />
         </Form>
       )}
     </Dialog>

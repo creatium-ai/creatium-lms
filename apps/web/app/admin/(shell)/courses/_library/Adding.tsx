@@ -42,6 +42,7 @@ export function Adding({ adding }: { adding: AddingState }): JSX.Element {
           onWritten={page.written}
           onClose={page.close}
           onLeave={page.leave}
+          meanwhile={page.meanwhile}
         />
       ) : null}
       <Popup adding={adding} />
