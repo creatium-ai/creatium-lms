@@ -24,18 +24,24 @@ const server = createServer((req, res) => {
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 
+// Portable launchers do not forward stderr. Keep each failure identifiable by exit code.
+let step = 10;
 async function verify() {
   const [, launcher] = await once(app, 'browser-window-created');
   const page = launcher.webContents;
   await once(page, 'did-finish-load');
   const address = 'http://127.0.0.1:' + server.address().port + '/';
+  step = 11;
   const error = await page.executeJavaScript(
     'window.desktop.connect(' + JSON.stringify(address) + ')',
   );
+  step = 12;
   assert.equal(error, null);
   const site = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === address);
+  step = 13;
   assert.ok(site);
   assert.notEqual(site.webContents.session, page.session);
+  step = 14;
   assert.equal(
     await site.webContents.executeJavaScript(
       "document.querySelector('h1').textContent === 'Welcome to your LMS' && document.images[0].naturalWidth > 0 && typeof require === 'undefined' && !window.desktop",
@@ -49,5 +55,5 @@ async function verify() {
 setTimeout(() => app.exit(2), 45000).unref();
 verify().catch((error) => {
   console.error(error);
-  app.exit(1);
+  app.exit(step);
 });
