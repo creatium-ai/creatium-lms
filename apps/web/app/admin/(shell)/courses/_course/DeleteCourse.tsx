@@ -19,22 +19,28 @@ export function DeleteCourse({
   title: string;
   deleting: Deleting;
 }): JSX.Element {
-  const [asking, setAsking] = useState(false);
+  // As it was when the question opened: the page can read the course again behind it.
+  const [asked, setAsked] = useState<{ title: string; published: boolean } | null>(null);
   const confirm = async () => {
-    await deleting.confirm();
-    setAsking(false);
+    if (asked !== null) {
+      await deleting.confirm(asked.published);
+      setAsked(null);
+    }
   };
   return (
     <>
-      <S.DeleteButton variant="tertiary" onClick={() => setAsking(true)}>
+      <S.DeleteButton
+        variant="tertiary"
+        onClick={() => setAsked({ title, published: deleting.published })}
+      >
         {C.action}
       </S.DeleteButton>
       <ConfirmDialog
-        open={asking}
+        open={asked !== null}
         tone="danger"
-        onClose={() => setAsking(false)}
+        onClose={() => setAsked(null)}
         onConfirm={() => void confirm()}
-        title={C.title(title)}
+        title={C.title(asked?.title ?? title)}
         message={C.body}
         confirmLabel={C.action}
         loading={deleting.busy}

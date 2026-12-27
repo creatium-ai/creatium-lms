@@ -14,10 +14,13 @@ const listOf = ({ content, moduleCounts }: Course): string =>
   content !== null && moduleCounts === undefined ? OWN_PATH : COURSES_PATH;
 
 export interface Deleting {
+  /** Whether the course is published, as far as the page knows. */
+  published: boolean;
   busy: boolean;
   /** Why it was not deleted. Null again once the course is published or unpublished. */
   refused: string | null;
-  confirm: () => Promise<void>;
+  /** `wasPublished`: whether it was when the person was asked. */
+  confirm: (wasPublished: boolean) => Promise<void>;
 }
 
 /** The course as the page has it, but published once a refusal told so before the page did. */
@@ -42,7 +45,7 @@ export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => 
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<{ text: string; published: boolean } | null>(null);
   const sending = useRef(false);
-  const confirm = async () => {
+  const confirm = async (wasPublished: boolean) => {
     if (sending.current) {
       return;
     }
@@ -50,7 +53,7 @@ export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => 
     setBusy(true);
     setRefusal(null);
     onLeaving(true);
-    const result = await deleteCourseAction(id, published).catch((): DeleteResult => ({
+    const result = await deleteCourseAction(id, wasPublished).catch((): DeleteResult => ({
       kind: 'unreachable',
     }));
     if (result.kind === 'deleted') {
@@ -69,5 +72,6 @@ export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => 
     const conflict = published ? C.keptPublished : C.keptDraft;
     setRefusal({ text: failureText(result, conflict), published });
   };
-  return { busy, refused: refusal?.published === published ? refusal.text : null, confirm };
+  const refused = refusal?.published === published ? refusal.text : null;
+  return { published, busy, refused, confirm };
 }
