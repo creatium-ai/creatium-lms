@@ -2,6 +2,7 @@
 
 import type { OrgUnit } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changeUnitAction } from '../_actions/actions';
 import type { UnitAction, UnitReason } from '../_actions/rules';
 import { resultCopy, type ShownResult } from '../_copy/changes';
@@ -38,6 +39,7 @@ export function useUnitChange(
   const [error, setError] = useState<string | null>(null);
   const [refused, setRefused] = useState<UnitReason | null>(null);
   const sending = useRef(false);
+  const leaveStale = useFreshAfterLeaving();
 
   const run = async (action: UnitAction): Promise<void> => {
     if (sending.current) {
@@ -59,6 +61,8 @@ export function useUnitChange(
       tree.dispatch({ type: 'deleted', id: action.id });
       tree.announce(problem ?? '');
       tree.focusTree();
+    } else if (result.kind === 'unreachable') {
+      leaveStale();
     }
   };
   const clear = (): void => {

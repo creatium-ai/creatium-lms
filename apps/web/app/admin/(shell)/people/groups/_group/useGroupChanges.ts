@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import type { Refused } from '../_actions/outcome';
 
 /** Where on the page a change was made, so its answer is shown next to it. */
@@ -34,12 +35,13 @@ export const busyElsewhere = ({ pending }: GroupChanges, place: Place): boolean 
 // The call never came back, or the page is older than the server's code.
 const NO_ANSWER: Refused = { kind: 'refused', reason: 'unreachable', requestId: null };
 
-const signedOut = (result: { kind: string; reason?: unknown }): boolean =>
-  result.kind === 'refused' && result.reason === 'signed_out';
+const isRefusedAs = (result: { kind: string; reason?: unknown }, reason: string): boolean =>
+  result.kind === 'refused' && result.reason === reason;
 
 /** Sends one change at a time for one group and keeps what to say about the last one. */
 export function useGroupChanges(): GroupChanges {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const busy = useRef(false);
   const [pending, setPending] = useState<Place | null>(null);
   const [message, say] = useState<Message | null>(null);
@@ -55,12 +57,14 @@ export function useGroupChanges(): GroupChanges {
       const result = await call().catch(() => NO_ANSWER);
       busy.current = false;
       setPending(null);
-      if (signedOut(result)) {
+      if (isRefusedAs(result, 'signed_out')) {
         router.refresh();
+      } else if (isRefusedAs(result, 'unreachable')) {
+        leaveStale();
       }
       return result;
     },
-    [router],
+    [router, leaveStale],
   );
   return { pending, message, say, run };
 }
