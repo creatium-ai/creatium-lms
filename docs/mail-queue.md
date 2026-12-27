@@ -21,9 +21,9 @@ go out even when thousands of reminders are ahead of it.
   time it has failed.
 - **It asks to come back later.** The email is tried again after 1, 5, 15 and then every 60 minutes. It
   has failed after 12 hours and at least 4 tries.
-- **An email may not be sent yet**, as its course is not published or the invite is not out. It is
-  back in line about a minute after it may be sent. Its 12 hours start then. A reminder more than
-  7 UTC days past its scheduled day is skipped.
+- **An email may not be sent yet**, as its course is not published or the person has no invite
+  that works. It is back in line about a minute after it may be sent. Its 12 hours start then. A
+  reminder more than 7 UTC days past its scheduled day is skipped.
 - **There is no mail server**, or no `LMS_WEB_URL` for the links. The emails wait for 12 hours as well.
 - **A company is closed, or a person is deactivated.** Their emails wait for a day, in case that is undone.
   Then they have failed, so somebody who is activated again after months gets no old news.
