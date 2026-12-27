@@ -3,8 +3,12 @@ import { hourOf } from '../courses/completion-day.js';
 import { timeText } from '../courses/raw.js';
 import { unitInScope, type UnitScope } from '../unit-scope.js';
 
-// A mark by hand is as late as the day it is for, not as the moment it was made.
-const COUNTS_AT = sql`coalesce(${hourOf(sql`e.completed_day`)}, e.completed_at)`;
+// The day of the latest mark by hand, unless something was learned after it. A mark is as late as
+// the day it is for, not as the moment it was made.
+const LAST_DAY = sql`case
+  when max(e.completed_at) filter (where e.completed_day is null)
+    > ${hourOf(sql`max(e.completed_day)`)} then null
+  else max(e.completed_day) end`;
 
 /**
  * How far the person of learner row `l` is: the published courses now in the path, and how many
@@ -13,7 +17,7 @@ const COUNTS_AT = sql`coalesce(${hourOf(sql`e.completed_day`)}, e.completed_at)`
 export const PROGRESS = sql`cross join lateral (
   select count(*)::int as total, count(e.completed_at)::int as done,
          max(e.completed_at) as last_done,
-         (array_agg(e.completed_day order by ${COUNTS_AT} desc nulls last))[1] as last_day
+         ${LAST_DAY} as last_day
   from learning_path_courses pc
   join courses c on c.id = pc.course_id and c.published
   left join enrolments e on e.user_id = l.user_id and e.course_id = pc.course_id
