@@ -27,11 +27,14 @@ const finishedIn = async ({ c, learner }: Marked, path: string) => {
   return rows.find(({ Name }) => Name === learner.name)?.['Finished (UTC)'];
 };
 
-/** What the page in a person's data says in the column "Completed" of their only course. */
+/**
+ * What the page in a person's data says in the column "Completed" of their only course. They ask
+ * for it themselves, as an admin may not take so many in a while.
+ */
 async function dataPageSays({ c, learner }: Marked): Promise<string | undefined> {
   const { body } = await request(c.server)
-    .get(`/people/${learner.id}/data-export`)
-    .set('authorization', `Bearer ${c.admin.token}`)
+    .get('/me/data-export')
+    .set('authorization', `Bearer ${learner.token}`)
     .buffer(true)
     .parse(asBytes);
   const page = (await readZip(body as Buffer))['index.html'];
