@@ -16,8 +16,10 @@ describe('having a key checked', () => {
     const session = answering(200, { result: 'ok' });
     const checked = await checkAiProvider('openai', body, session);
     expect(checked).toEqual({ ok: true, data: { result: 'ok' } });
-    const [url, init] = session.fetch.mock.calls[0];
-    expect([url, init?.method]).toEqual(['http://api.test/admin/ai-provider/openai/check', 'POST']);
+    expect(session.fetch).toHaveBeenCalledExactlyOnceWith(
+      'http://api.test/admin/ai-provider/openai/check',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }),
+    );
   });
 
   it('says when that was asked too often, and keeps every other reason', async () => {
