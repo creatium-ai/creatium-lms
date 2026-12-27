@@ -12,7 +12,7 @@ import { LINK_ITEM, seedItem, seedModule } from './module-seeds.js';
 import { PAGE_ITEM, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
-import { seedFileEnrolment, seedVideo } from './video-seeds.js';
+import { seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
 
 // The people functions take their rules from the API; any rule will do to make one change.
 export const anyone: PeoplePolicy = {
@@ -44,6 +44,7 @@ async function someoneWatching(db: TestDb, org: string): Promise<void> {
     tokenHash: tokenFor(`playing ${org}`).tokenHash,
     expiresAt: new Date(Date.now() + 60_000),
   });
+  await seedCaptions(db, org, videoId);
 }
 
 async function seedCoursePicture(db: TestDb, organisationId: string, courseId: string) {
@@ -152,6 +153,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.libraryItems)
     .values({ ...PAGE_ITEM, organisationId: org, pageId: kept.pageId });
+  await db
+    .insert(schema.activeCourses)
+    .values({ organisationId: org, userId: lead, courseId: course.id });
   await db.insert(schema.learnerActivity).values({
     organisationId: org,
     userId: lead,
@@ -237,9 +241,27 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.groupRoleMappings)
     .values({ organisationId: org, groupPath: '/Real', role: 'author' });
+  await db.insert(schema.mcpSettings).values({
+    organisationId: org,
+    enabled: true,
+    chatgpt: false,
+    claude: true,
+    groupsOff: ['people'],
+    version: 1,
+  });
+  await db.insert(schema.courseEmailSettings).values({ organisationId: org });
   await db
-    .insert(schema.mcpSettings)
-    .values({ organisationId: org, enabled: true, chatgpt: false, claude: true, version: 1 });
+    .insert(schema.dueReminderSettings)
+    .values({ organisationId: org, enabled: true, daysBefore: [7, 1], daysAfter: [1, 7] });
+  // One for the whole server, so they are there already when a second company is seeded.
+  await db.insert(schema.mailQueueTurn).values({}).onConflictDoNothing();
+  await db
+    .insert(schema.mailQueueLook)
+    .values({ lookedAt: new Date(), writtenBy: '0' })
+    .onConflictDoNothing();
+  await db
+    .insert(schema.mailQueue)
+    .values({ organisationId: org, userId: lead, kind: 'news', courseId: course.id, key: 'one' });
   const picture = {
     organisationId: org,
     contentType: 'image/png',
@@ -262,6 +284,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const service = { alias: `sso-${org}`, organisationId: org };
   await db.insert(schema.signInServices).values(service);
   await db.insert(schema.vouchedAccounts).values({ ...service, subject: `account-${org}` });
+  await db
+    .insert(schema.googleAccounts)
+    .values({ googleId: `google-${org}`, subject: `account-${org}`, emailHash: 'x' });
   await db.insert(schema.companySignUps).values({
     id: randomUUID(),
     organisationId: org,
@@ -271,6 +296,11 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     email: `${lead}@example.test`,
     codeHash: createHash('sha256').update(lead).digest('hex'),
     expiresAt: new Date('2026-12-21T00:00:00Z'),
+  });
+  await db.insert(schema.calendarLinks).values({
+    organisationId: org,
+    userId: lead,
+    keyHash: createHash('sha256').update(`calendar ${org}`).digest('hex'),
   });
   await db.insert(schema.personInvites).values({
     organisationId: org,

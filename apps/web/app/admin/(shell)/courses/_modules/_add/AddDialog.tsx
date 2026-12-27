@@ -1,6 +1,5 @@
 'use client';
 
-import { ChevronLeftIcon, IconButton } from '@open-lms/maker-ui';
 import { useId, type FormEvent, type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
@@ -12,14 +11,16 @@ import { ModuleField } from '../ModuleField';
 import { useClosing } from '../PackagePart';
 import { inModule, usePackageItem, type PackageHost } from '../usePackageItem';
 import { Actions } from './Actions';
-import { ADD_COPY as C, TITLE } from './add-copy';
+import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
 import { isLinked, type Choice } from './choices';
 import { LessonFields } from './LessonFields';
 import { PackageStep } from './PackageStep';
+import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
 import { useAddForm, type AddForm } from './useAddForm';
+import { useAddTool, type AddTool } from './useAddTool';
 import { usePicking, type Picking } from './usePicking';
 import { useSteps, type Steps } from './useSteps';
 
@@ -72,6 +73,7 @@ interface BodyProps extends AddDialogProps {
   steps: Steps;
   form: AddForm;
   upload: PackageUpload;
+  tool: AddTool;
   picking: Picking;
   limit: string | null;
   onChoose: (choice: Choice) => void;
@@ -88,6 +90,9 @@ function Step(props: BodyProps): JSX.Element | null {
   }
   if (choice === 'package') {
     return <PackageStep {...{ upload, into }} note={packages.note} isFull={limit !== null} />;
+  }
+  if (choice === 'tool') {
+    return <ToolLessonFields lesson={props.tool} into={into} />;
   }
   return isLinked(choice) ? <LessonFields form={form} into={into} /> : into;
 }
@@ -108,21 +113,6 @@ function Body(props: BodyProps): JSX.Element {
     </>
   );
 }
-
-const titleOf = (choice: Choice | null): string =>
-  choice === null || choice === 'page' ? C.ask : TITLE[choice];
-
-const Title = ({ steps: { title, choice } }: { steps: Steps }): JSX.Element => (
-  <S.Title ref={title} tabIndex={-1}>
-    {titleOf(choice)}
-  </S.Title>
-);
-
-const Back = ({ onClick }: { onClick: () => void }): JSX.Element => (
-  <IconButton size="md" variant="secondary" aria-label={C.back} onClick={onClick}>
-    <ChevronLeftIcon size={18} />
-  </IconButton>
-);
 
 interface MovesProps {
   form: AddForm;
@@ -165,10 +155,13 @@ function useAdding(props: AddDialogProps) {
   const form = useAddForm({ draft, start, into: module.title, onSave: save });
   const picking = usePicking({ draft, form, onSave: save });
   const steps = useSteps(start);
+  const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (isLinked(steps.choice)) {
       form.submit();
+    } else if (steps.choice === 'tool') {
+      tool.submit();
     }
   };
   const limit = limitOf(draft, module);
@@ -177,6 +170,7 @@ function useAdding(props: AddDialogProps) {
     upload,
     closing,
     form,
+    tool,
     picking,
     steps,
     limit,

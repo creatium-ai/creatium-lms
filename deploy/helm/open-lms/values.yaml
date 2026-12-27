@@ -10,7 +10,8 @@ serviceAccount:
 # Name of a pre-created API Secret. Empty selects <fullname>-secrets.
 # Supply DATABASE_URL and REDIS_URL. Optional private settings such as
 # BOOTSTRAP_ADMIN_EMAIL, SMTP_PASSWORD, LTI_KEY_ENCRYPTION_KEY, LTI_KEY_ENCRYPTION_KEY_PREVIOUS,
-# CONNECTOR_SECRETS_KEY, the CONNECTOR_APP_* settings, the SIGN_IN_ACCOUNTS_* settings and OTEL_EXPORTER_OTLP_HEADERS can go here too.
+# CONNECTOR_SECRETS_KEY, the CONNECTOR_APP_* settings, the SIGN_IN_ACCOUNTS_* settings, GOOGLE_CLIENT_ID
+# with GOOGLE_CLIENT_SECRET, and OTEL_EXPORTER_OTLP_HEADERS can go here too.
 existingSecret: ''
 
 # Development ONLY. Values and rendered Secrets are stored in Helm history.

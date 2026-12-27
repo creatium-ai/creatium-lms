@@ -1,5 +1,5 @@
 import { colorsIn } from './logo-colors';
-import { useFromLogo } from './use-from-logo';
+import { useFromLogo } from '../../_brand/use-from-logo';
 
 const NONE: readonly string[] = [];
 

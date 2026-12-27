@@ -3,7 +3,7 @@ import { LearnerModulesPage as LearnerModules } from '../../pages/learner-module
 import { ModulesPage } from '../../pages/modules-page';
 import { PackageUploadPage } from '../../pages/package-upload-page';
 import { SITE, toPreview } from './courses';
-import { courseOn, openFromMyCourses, upToDateAfter } from './lessons';
+import { courseOn, openFromMyCourses, showFinished, upToDateAfter } from './lessons';
 import { inLesson, zipOf, type Standard } from './packages';
 import { bothSizes, picture } from './pictures';
 
@@ -118,7 +118,7 @@ export class SafetyLearner {
     const title = PACKAGES.scorm;
     const link = this.learner.link(new RegExp(`^(Start|Open) ${title}`));
     await this.open(link, SECOND, title);
-    await this.learner.button('Start the item').click();
+    await this.learner.button('Start the lesson').click();
     await (await inLesson(this.page, 'button', 'Read on')).click();
     await inLesson(this.page, 'heading', 'Page 2 of 2');
     await this.page.waitForTimeout(3000);
@@ -142,7 +142,7 @@ export class SafetyLearner {
 
   async comesBackToScorm(): Promise<void> {
     await this.goTo(SECOND, PACKAGES.scorm);
-    await this.learner.button('Continue the item').click();
+    await this.learner.button('Continue the lesson').click();
     await inLesson(this.page, 'heading', 'Page 2 of 2');
     await (await inLesson(this.page, 'button', 'Finish the lesson')).click();
     await expect(this.learner.itemCompleted).toBeVisible(SAVED_WITHIN);
@@ -151,7 +151,7 @@ export class SafetyLearner {
 
   async doesCmi5(): Promise<void> {
     await this.goTo(SECOND, PACKAGES.cmi5);
-    await this.learner.button('Start the item').click();
+    await this.learner.button('Start the lesson').click();
     await (await inLesson(this.page, 'button', 'Read on')).click();
     await (await inLesson(this.page, 'button', 'Finish the lesson')).click();
     await expect(this.learner.itemCompleted).toBeVisible(SAVED_WITHIN);
@@ -160,8 +160,8 @@ export class SafetyLearner {
   }
 
   private async inFinished(): Promise<Locator> {
-    await this.learner.showFinished();
-    await expect(this.learner.main.locator('button[aria-pressed=true]')).toHaveText('Done');
+    await showFinished(this.page);
+    await expect(this.learner.main.locator('button[aria-pressed=true]')).toHaveText('Completed');
     return this.learner.row(SAFETY);
   }
 

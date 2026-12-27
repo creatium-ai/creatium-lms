@@ -3,7 +3,7 @@
 import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ADDRESS } from '../_copy/sync';
-import { Copyable } from './Copyable';
+import { Copyable } from '../../../../../_ui/Copyable';
 
 /** The address a directory sends its changes to, to copy; or how to find it when it is not known. */
 export function SyncAddress({ address }: { address: string | null }): JSX.Element {

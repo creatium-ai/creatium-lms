@@ -1,17 +1,20 @@
 'use client';
 
-import { ArrowRightIcon, CheckCircleIcon, Notice } from '@open-lms/maker-ui';
+import { ArrowRightIcon, CheckCircleIcon } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import type { MyCourse } from '../../_api/my-course';
 import { ActionLink } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
+import { accessOf } from '../_courses/access';
+import { AndAccess } from '../_courses/AccessLine';
 import { durationText, KIND_LABEL } from '../_courses/course-row';
 import { LocalDate } from '../_courses/LocalDate';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse, type PathDue } from '../_courses/path-groups';
 import { SurveyCard } from '../_survey/SurveyCard';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
-import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
+import { ClosedNotice } from './ClosedNotice';
+import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
 import { OneLesson } from './Curriculum';
 import { useLessonFrame, type LessonFrameProps } from './look';
@@ -92,6 +95,8 @@ function Page({ course, due, objectives, children, survey }: PageProps): JSX.Ele
             <p>
               {facts(course)}
               <AndDueDay due={due} />
+              {/* Once it closed, the notice in place of the player says so. */}
+              <AndAccess access={course.ended ? null : accessOf(course)} />
             </p>
           </Title>
         </TitleRow>
@@ -100,7 +105,7 @@ function Page({ course, due, objectives, children, survey }: PageProps): JSX.Ele
         {course.course.description ? <Description>{course.course.description}</Description> : null}
         <Outcomes objectives={objectives} />
       </Column>
-      <Beside course={course} />
+      {course.ended ? null : <Beside course={course} />}
     </Split>
   );
 }
@@ -110,7 +115,7 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
   const live = useCourse(source);
   const Frame = useLessonFrame();
   if (live.midway !== null) {
-    return <MidwayMessage midway={live.midway} paths={paths} />;
+    return <MidwayMessage midway={live.midway} paths={paths} endsAt={source.endsAt} />;
   }
   const { course } = live;
   const due = dueOfCourse(source, course.state === 'completed');
@@ -119,11 +124,11 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
   const Player = course.available && kind !== null ? PLAYERS[kind] : null;
   const player = (
     <>
-      {openFailed && course === source ? <OpenFailed /> : null}
+      {openFailed && course === source && canTryAgain(course) ? <OpenFailed /> : null}
       {Player ? (
         <Player live={live} paths={paths} />
       ) : (
-        <Notice tone="neutral">This course is no longer available.</Notice>
+        <ClosedNotice endsAt={course.endsAt} ended={course.ended} />
       )}
     </>
   );

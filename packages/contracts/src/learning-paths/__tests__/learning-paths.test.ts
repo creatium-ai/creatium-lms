@@ -35,6 +35,12 @@ describe('a new path', () => {
 });
 
 describe('the courses of a path', () => {
+  it('takes the list that was read, held to the same rules', () => {
+    const body = { courseIds: [OTHER], was: [ID] };
+    expect(SetPathCoursesBody.parse(body)).toEqual(body);
+    expect(SetPathCoursesBody.safeParse({ courseIds: [], was: [ID, ID] }).success).toBe(false);
+  });
+
   it('are a list in order, each course once', () => {
     expect(SetPathCoursesBody.parse({ courseIds: [OTHER, ID] })).toEqual({
       courseIds: [OTHER, ID],

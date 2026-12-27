@@ -3,6 +3,7 @@ import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { rowsOf } from '../courses/raw.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { UPLOAD_IDLE } from './uploads.js';
 
 const { videoPlaybackGrants, videos } = schema;
 
@@ -17,7 +18,8 @@ export interface VideoGarbage {
  * Marks up to `limit` rows whose files are not wanted and returns them: uploads past their
  * time, files no course plays, and rows an earlier sweep marked but could not finish. Nothing
  * is held open while storage is asked to delete. A file is left alone for its first minutes:
- * it may have become a course's while this statement was looking.
+ * it may have become a course's while this statement was looking. So is one that may still be
+ * written: see `endUploadsOf`, the only one to set a time further away than an upload has.
  */
 export function claimVideoGarbage(db: Database, limit = 50): Promise<VideoGarbage[]> {
   return rowsOf<VideoGarbage>(
@@ -29,7 +31,7 @@ export function claimVideoGarbage(db: Database, limit = 50): Promise<VideoGarbag
           and ((state in ('uploading', 'completing') and expires_at < now())
              or (state = 'ready' and ready_at < now() - interval '5 minutes'
                and not exists (select 1 from courses where video_id = videos.id))
-             or state = 'deleting')
+             or (state = 'deleting' and expires_at <= now() + ${UPLOAD_IDLE}))
           order by created_at
           limit ${limit}
           for update skip locked)
@@ -37,6 +39,10 @@ export function claimVideoGarbage(db: Database, limit = 50): Promise<VideoGarbag
           storage_key as "storageKey", storage_upload_id as "storageUploadId"`,
   );
 }
+
+/** Whether there is a row for a file. Without one, nothing would ever remove what storage has of it. */
+export const isVideoKnown = async (db: Database, id: string): Promise<boolean> =>
+  (await db.$count(videos, eq(videos.id, id))) > 0;
 
 /** After storage has let go of their files. A row no longer marked is left alone. */
 export async function forgetVideos(db: Database, ids: readonly string[]): Promise<void> {

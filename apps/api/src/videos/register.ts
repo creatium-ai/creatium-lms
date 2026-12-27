@@ -1,6 +1,7 @@
 import { type Database, type UploadLimits } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { registerPlaybackRoutes } from '../routes/playback.js';
+import { registerVideoCaptionRoutes } from '../routes/video-captions.js';
 import { registerVideoUploadRoutes } from '../routes/video-uploads.js';
 import { storageUnavailable } from './storage-errors.js';
 import { type MediaStore } from '../storage/media-store.js';
@@ -26,4 +27,5 @@ export function registerVideoRoutes(
   const video = { db, store, limits: videoLimits ?? limitsFromEnv() };
   registerVideoUploadRoutes(api, video);
   registerPlaybackRoutes(api, video);
+  registerVideoCaptionRoutes(api, db);
 }

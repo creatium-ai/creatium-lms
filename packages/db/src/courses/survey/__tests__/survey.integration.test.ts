@@ -8,6 +8,7 @@ import {
   seedOrganisation,
   seedPerson,
 } from '../../../__tests__/test-db.js';
+import { readMovedPage } from '../../../move/read.js';
 import * as schema from '../../../schema.js';
 import { copyCourse } from '../../copy/index.js';
 import {
@@ -130,7 +131,12 @@ describe('what a course asks', () => {
       await finisher(course.courseId),
       sent(course, 'More examples', true),
     );
-    const copy = (await copyCourse(t.db, unnamed(org), course.courseId))!;
+    const result = await copyCourse(t.db, unnamed(org), course.courseId);
+    if (!result || result === 'copy_deleted') {
+      throw new Error('Expected a new copy of the course');
+    }
+    expect(result.isNew).toBe(true);
+    const copy = result.course;
     expect(await settingsOf(copy.id)).toEqual(await settingsOf(course.courseId));
     expect(await tallySurvey(t.db, { organisationId: org, courseId: copy.id })).toEqual({
       answers: 0,
@@ -196,6 +202,84 @@ describe('answers without a name', () => {
     expect(JSON.stringify(kept)).not.toContain(one.userId);
     expect(Object.keys(schema.surveyAsked).filter((name) => name.endsWith('At'))).toEqual([]);
     expect(await listSurveyAnswersOf(t.db, one)).toEqual([]);
+  });
+
+  it('keeps the pending group when the company moves', async () => {
+    const course = await asking();
+    const key = await finisher(course.courseId);
+    await finishMySurvey(t.db, key, sent(course, 'First'));
+    const { rows } = await readMovedPage(t.db, org, 'survey_answers');
+    expect(rows.find((row) => row.course_id === course.courseId)).toMatchObject({
+      waiting_for: [course.stars.id, course.text.id].sort().join(','),
+      user_id: null,
+      answered_at: null,
+    });
+  });
+
+  it('groups responses to an added question separately', async () => {
+    const course = await asking();
+    for (const word of ['One', 'Two']) {
+      await finishMySurvey(t.db, await finisher(course.courseId), sent(course, word));
+    }
+    const { courseId } = course;
+    const old = await settingsOf(courseId);
+    const questions = [...old.questions, { ...TEXT, text: 'Any suggestions?', options: [] }];
+    expect(await saveSurvey(t.db, unnamed(org), courseId, { ...old, questions })).toBe('saved');
+    const questionId = (await settingsOf(courseId)).questions[3].id;
+    for (const [index, word] of ['One', 'Two', 'Three'].entries()) {
+      const body = sent(course, word);
+      body.answers.push({ questionId, text: word });
+      await finishMySurvey(t.db, await finisher(courseId), body);
+      const page = await listSurveyTexts(t.db, {
+        organisationId: org,
+        courseId,
+        questionId,
+        limit: 5,
+      });
+      expect(page.items).toHaveLength(index === 2 ? 3 : 0);
+    }
+  });
+
+  it('starts a new round for changed options and keeps published results', async () => {
+    const course = await asking();
+    const send = async (body: string) =>
+      finishMySurvey(t.db, await finisher(course.courseId), sent(course, body));
+    for (const word of ['One', 'Two', 'Three', 'Four', 'Five']) {
+      await send(word);
+    }
+    const updated = {
+      ...course.choice,
+      options: [...course.choice.options, { text: 'Too short' }],
+    };
+    expect(
+      await saveSurvey(
+        t.db,
+        unnamed(org),
+        course.courseId,
+        wanted({
+          questions: [course.stars, updated, course.text],
+        }),
+      ),
+    ).toBe('saved');
+    await send('Six');
+    expect(await textsOf(course)).toHaveLength(3);
+    await send('Seven');
+    await send('Eight');
+    expect(await textsOf(course)).toHaveLength(6);
+  });
+
+  it('groups matching question sets regardless of answer order', async () => {
+    const course = await asking();
+    const partial = { withNames: false, answers: [{ questionId: course.stars.id, stars: 4 }] };
+    for (const body of [partial, partial, sent(course, 'First'), partial]) {
+      await finishMySurvey(t.db, await finisher(course.courseId), body);
+    }
+    expect(await textsOf(course)).toEqual([]);
+    const second = sent(course, 'Second');
+    second.answers.reverse();
+    await finishMySurvey(t.db, await finisher(course.courseId), second);
+    await finishMySurvey(t.db, await finisher(course.courseId), sent(course, 'Third'));
+    expect(await textsOf(course)).toHaveLength(3);
   });
 
   it('show up in groups of three, and count for nothing until then', async () => {

@@ -22,6 +22,13 @@ it('takes rules about the order of lessons for rules, in SCORM 1.2 too', () => {
   });
 });
 
+it('tells the author that hidden lessons were left out', () => {
+  expect(sortWarnings(['hidden-lesson-left-out'])).toMatchObject({
+    told: [expect.stringMatching(/hidden/)],
+    technical: [],
+  });
+});
+
 it('says once what several codes mean alike', () => {
   expect(sortWarnings(['launch-on-web', 'href-on-web']).told).toHaveLength(1);
 });

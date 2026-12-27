@@ -27,9 +27,9 @@ const Root = styled('section')({
   '& h2': {
     margin: 0,
     color: TEAL,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: 500,
-    lineHeight: '24px',
+    lineHeight: '26px',
     letterSpacing: '-0.025em',
   },
 });
@@ -47,7 +47,7 @@ const List = styled('ul')({
     alignItems: 'flex-start',
     minWidth: 0,
     color: 'var(--ink)',
-    fontSize: 15,
+    fontSize: 16,
     lineHeight: '22px',
   },
   '& > li > i': {

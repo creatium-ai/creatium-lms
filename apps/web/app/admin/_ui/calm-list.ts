@@ -16,10 +16,16 @@ export const CalmTable = styled(Table)(({ theme }) => ({
   background: 'none',
   '& th': { background: 'none' },
   '& td': { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
-  '& td:first-of-type': { whiteSpace: 'normal' },
+  // The first cell with words wraps; a tick's cell stands above the row's own link.
+  '& td:first-of-type, & td[data-control="select"] + td': { whiteSpace: 'normal' },
+  '& td[data-control="select"]': { position: 'relative', zIndex: 1 },
   '& tbody tr': { position: 'relative' },
   '& tbody tr:hover > td': {
     background: `color-mix(in srgb, ${theme.maker.scale.teal['700']} 3%, transparent)`,
+  },
+  // One warm tint for a ticked row, under the pointer too.
+  '& tbody tr[data-selected="true"] > td, & tbody tr[data-selected="true"]:hover > td': {
+    background: theme.maker.surface.inset,
   },
 })) as typeof Table;
 

@@ -9,10 +9,13 @@ import {
   CompanySlug,
   ConfirmCompanySignUpBody,
   ConfirmCompanySignUpResponse,
+  GoogleCompanyBody,
 } from '@open-lms/contracts';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { askSignUp } from '../_api/company-sign-up';
+import { askGoogleCompany } from '../_api/google-sign-in';
+import { forgetGoogleCompany, googleCompanyIn } from '../_lms/google-company';
 import { keepWanted } from '../_lms/wanted-lms';
 import { problemOf, type Problem } from './problems';
 import { forgetProof, keepProof, proofOf } from './proof';
@@ -96,4 +99,19 @@ export async function forgetSignUpProof(id: unknown): Promise<void> {
   if (typeof id === 'string') {
     forgetProof(await cookies(), id);
   }
+}
+
+/** For someone Google has proved the address of. The ticket comes from the cookie, never the page. */
+export async function makeGoogleCompany(value: unknown) {
+  const jar = await cookies();
+  const { ticket } = googleCompanyIn(jar) ?? {};
+  const body = GoogleCompanyBody.safeParse({ ...Object(value), ticket });
+  if (!body.success) {
+    return invalid(body.error.issues[0]?.path[0]);
+  }
+  const answer = await askGoogleCompany(body.data);
+  if (answer.ok) {
+    forgetGoogleCompany(jar);
+  }
+  return answer;
 }

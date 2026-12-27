@@ -110,6 +110,23 @@ export class PeoplePage {
     return this.main.getByRole('region', { name, exact: true });
   }
 
+  /** The facts at the top of the page, each with its name. */
+  number(name: string): Locator {
+    return this.main
+      .getByRole('term')
+      .filter({ hasText: name })
+      .locator('xpath=following-sibling::dd');
+  }
+
+  /** One of the two lists of their courses, named with or without its count. */
+  coursesTab(name: string): Locator {
+    return this.section('Courses').getByRole('tab', { name });
+  }
+
+  get courses(): Locator {
+    return this.section('Courses').getByRole('listitem');
+  }
+
   button(name: string): Locator {
     return this.main.getByRole('button', { name, exact: true });
   }

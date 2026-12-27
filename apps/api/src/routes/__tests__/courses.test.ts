@@ -408,7 +408,7 @@ describe('DELETE /courses/:courseId', () => {
     const res = await author.call('delete', `/courses/${id}`);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ id });
-    expect(await stored(id)).toBeUndefined();
+    expect((await author.call('get', `/courses/${id}`)).status).toBe(404);
   });
 
   it('refuses while anyone is enrolled, and keeps the course', async () => {

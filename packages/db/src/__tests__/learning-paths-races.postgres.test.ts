@@ -1,6 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openRealPostgres, type RealPostgres } from './real-postgres.js';
+import { whileChanging } from './while-changing.js';
 import { deleteCourse, enrol } from '../courses/index.js';
 import {
   changeAssignmentDue,
@@ -14,7 +16,7 @@ import {
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 
-const { courses, groups, organisations, users } = schema;
+const { courses, groups, learningPathCourses, organisations, users } = schema;
 
 // These need TEST_POSTGRES_URL: the in-process database has one connection, so no two writers.
 const url = process.env.TEST_POSTGRES_URL;
@@ -72,8 +74,8 @@ describe.skipIf(!url)(
       await setCourses(id, courseIds);
       return id;
     };
-    const setCourses = (pathId: string, courseIds: string[]) =>
-      setPathCourses(db, actor(), { pathId, courseIds, mayEnrol: true });
+    const setCourses = (pathId: string, courseIds: string[], was?: string[]) =>
+      setPathCourses(db, actor(), { pathId, courseIds, was, mayEnrol: true });
     const assign = (pathId: string, target: AssignmentTargetValues) =>
       createAssignment(db, actor(), { pathId, target, due: { kind: 'none' } });
     const join = (groupId: string, userId: string) =>
@@ -107,6 +109,46 @@ describe.skipIf(!url)(
       expect(paths.rows).toEqual([SETTLED]);
       expect(rules.rows).toEqual([{ enrolled: 0, restored: 0, removed: 0 }]);
     };
+
+    const coursesOn = (pathId: string) =>
+      idsOf(
+        'select course_id as id from learning_path_courses where path_id = $1 order by position',
+        pathId,
+      );
+
+    it('refuses an old list also when the change it missed is not saved yet', async () => {
+      const [first, added] = [await newCourse(), await newCourse()];
+      const path = await newPath([first]);
+
+      // As the other writer does it: the lock of the company first, then the list.
+      const answer = await whileChanging(
+        pg,
+        async (other) => {
+          await other.execute(sql`select enrolment_rules_lock(${org})`);
+          const row = { organisationId: org, pathId: path, courseId: added, position: 1 };
+          await other.insert(learningPathCourses).values(row);
+        },
+        () => setCourses(path, [], [first]),
+      );
+
+      expect(answer).toEqual({ status: 'changed' });
+      expect(await coursesOn(path)).toEqual([first, added]);
+    });
+
+    it('saves one of two changes made at once from the same list', async () => {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const [first, mine, theirs] = [await newCourse(), await newCourse(), await newCourse()];
+        const path = await newPath([first]);
+
+        const answers = await Promise.all(
+          [mine, theirs].map((added) => setCourses(path, [first, added], [first])),
+        );
+
+        expect(answers.map(({ status }) => status).sort()).toEqual(['changed', 'set']);
+        const winner = answers[0].status === 'set' ? mine : theirs;
+        expect(await coursesOn(path)).toEqual([first, winner]);
+      }
+    });
 
     it('covers every member of a group that is given a path while they are being added', async () => {
       for (let round = 0; round < ROUNDS; round += 1) {

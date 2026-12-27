@@ -19,6 +19,8 @@ import { type Connectors } from './settings.js';
 
 const FINISH_MS = 25_000;
 const REVOKE_MS = 5000;
+// An admin waits for this one.
+const ASK_ABOUT_APP_MS = 8000;
 
 const randomWord = (): string => randomBytes(32).toString('base64url');
 const sha256 = (text: string) => createHash('sha256').update(text);
@@ -61,6 +63,19 @@ async function appFor(
     await resealApp(db, organisationId, saved, box.seal(clientSecret, owner));
   }
   return { app: { clientId: saved.clientId, clientSecret }, readyMadeClientId: null };
+}
+
+/**
+ * Whether a provider clearly does not know an app, asked before it is used. One that cannot be
+ * reached, or that does not say, never stands in the way: the first sign-in tells.
+ */
+export async function isUnknownApp(
+  { personal }: Connectors,
+  provider: PersonalProvider,
+  app: ProviderApp,
+): Promise<boolean> {
+  const signal = AbortSignal.timeout(ASK_ABOUT_APP_MS);
+  return personal ? provider.refusesApp(app, personal.returnUrl, signal).catch(() => false) : false;
 }
 
 interface AccountOf {

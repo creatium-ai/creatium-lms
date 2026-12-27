@@ -60,6 +60,23 @@ async function answer({ id, stars, text }: Asking, withNames: boolean, given: nu
 }
 
 describe('the survey after a course', () => {
+  it('starts a new group when an author revises a question', async () => {
+    const author = await w.actor(['author']);
+    const course = await asking(author);
+    const path = '/courses/' + course.id + '/survey';
+    await answer(course, false, 5);
+    await answer(course, false, 4);
+    const edited = { ...course.text, text: 'What would you change?' };
+    const saved = await author.call('put', path, { ...BODY, questions: [course.stars, edited] });
+    expect(saved.status).toBe(200);
+    await answer(course, false, 3);
+    expect(CourseSurvey.parse((await author.call('get', path)).body).answers).toBe(0);
+    expect(SurveyTexts.parse((await author.call('get', course.texts)).body).items).toEqual([]);
+    await answer(course, false, 2);
+    await answer(course, false, 1);
+    expect(CourseSurvey.parse((await author.call('get', path)).body).answers).toBe(3);
+  });
+
   it('shows an author averages and texts once enough people answered', async () => {
     expect(SHOWN_TOGETHER).toBe(SURVEY_GROUP);
     const author = await w.actor(['author']);
@@ -82,7 +99,7 @@ describe('the survey after a course', () => {
     const cursor = encodeURIComponent(first.nextCursor!);
     const rest = await author.call('get', `${course.texts}?limit=2&cursor=${cursor}`);
     const items = [...first.items, ...SurveyTexts.parse(rest.body).items];
-    expect(items.toSorted((a, b) => a.text.localeCompare(b.text))).toEqual(
+    expect(items.sort((a, b) => a.text.localeCompare(b.text))).toEqual(
       ['Gave 3', 'Gave 4', 'Gave 5'].map((text) => ({ text })),
     );
   });

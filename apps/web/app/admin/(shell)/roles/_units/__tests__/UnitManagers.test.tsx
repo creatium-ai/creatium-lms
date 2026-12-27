@@ -46,7 +46,7 @@ const holder = (id: string, name: string, ...sources: string[]): UnitRoleHolder 
 });
 const GRACE = holder('11111111-1111-4111-8111-111111111106', 'Grace Mbeki', 'manual');
 const FARID = holder('11111111-1111-4111-8111-111111111103', 'Farid Haddad', 'scim');
-const state = (unit: string | null): RolesState => ({ role: 'admin', after: null, unit });
+const state = (unit: string | null): RolesState => ({ role: 'manager', after: null, unit });
 const unitView = (...managers: UnitRoleHolder[]): UnitView => ({
   kind: 'unit',
   unit: SALES,
@@ -68,6 +68,14 @@ async function pick(name: RegExp, text: string): Promise<void> {
   await click(await screen.findByRole('option', { name }));
 }
 const click = (element: HTMLElement) => userEvent.click(element);
+/** Remove on Grace's row, and yes to the question. */
+async function removeGrace(): Promise<void> {
+  await click(screen.getByRole('button', { name: /^Remove Grace Mbeki/ }));
+  const dialog = within(
+    screen.getByRole('alertdialog', { name: 'Remove Grace Mbeki as a manager of Sales?' }),
+  );
+  await click(dialog.getByRole('button', { name: 'Remove manager' }));
+}
 
 beforeEach(() => {
   vi.mocked(changeUnitRoleAction).mockReset();
@@ -99,7 +107,9 @@ describe('managers over a unit', () => {
     await click(screen.getByRole('button', { name: /^Choose a unit/ }));
     await userEvent.type(screen.getByRole('combobox', { name: 'Choose a unit' }), 'sal');
     await click(await screen.findByRole('option', { name: /Sales/ }));
-    expect(router.push).toHaveBeenCalledWith(`/admin/roles?unit=${UNIT_ID}`, { scroll: false });
+    expect(router.push).toHaveBeenCalledWith(`/admin/roles?role=manager&unit=${UNIT_ID}`, {
+      scroll: false,
+    });
   });
 
   it('lists the managers, with Remove only for a role given by hand', () => {
@@ -125,6 +135,9 @@ describe('managers over a unit', () => {
     vi.mocked(changeUnitRoleAction).mockResolvedValue({ kind: 'removed', still: [] });
     const { rerender } = show(unitView(GRACE));
     await click(screen.getByRole('button', { name: /^Remove Grace Mbeki/ }));
+    expect(changeUnitRoleAction).not.toHaveBeenCalled();
+    await click(screen.getByRole('button', { name: 'Cancel' }));
+    await removeGrace();
     expect(changeUnitRoleAction).toHaveBeenCalledWith(UNIT_ID, GRACE.id, 'remove');
     expect(router.refresh).toHaveBeenCalled();
     rerender(<UnitManagers state={state(UNIT_ID)} view={unitView()} viewer={ADMIN} />);
@@ -229,7 +242,7 @@ describe('managers over a unit', () => {
     vi.mocked(changeUnitRoleAction).mockResolvedValue({ kind: 'above_you' });
     show(unitView(GRACE), ADMIN);
 
-    await click(screen.getByRole('button', { name: /^Remove Grace Mbeki/ }));
+    await removeGrace();
 
     expect((await screen.findByRole('alert')).textContent).toBe(
       'This person can do more than you, so you cannot change their roles.',
@@ -239,7 +252,7 @@ describe('managers over a unit', () => {
   it('shows a refusal plainly', async () => {
     vi.mocked(changeUnitRoleAction).mockResolvedValue({ kind: 'by_source' });
     show(unitView(GRACE));
-    await click(screen.getByRole('button', { name: /^Remove Grace Mbeki/ }));
+    await removeGrace();
     expect((await screen.findByRole('alert')).textContent).toMatch(/cannot be removed here/);
   });
 });

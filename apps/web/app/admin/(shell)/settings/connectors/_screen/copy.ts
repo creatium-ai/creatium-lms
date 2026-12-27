@@ -4,6 +4,10 @@ import { isLost, type Source } from './sources';
 
 const PROBLEMS: Readonly<Record<Exclude<ConnectorChange['kind'], 'done'>, string>> = {
   invalid: 'Enter the client ID and the client secret, without spaces.',
+  unknown_app:
+    'This ID and secret do not belong to an app there. Check both, or make a new app, then try again.',
+  broken_ready_made:
+    'The ready-made app of this server does not work. Tell whoever runs the server, or use an app of your own.',
   refused: 'You can no longer change connectors. Ask another admin.',
   changed:
     'Someone else changed or removed this meanwhile, so nothing was done. Load the page again to see it as it is now.',
@@ -35,7 +39,8 @@ const people = (count: number): string => `${count} ${count === 1 ? 'person' : '
 export const usedBy = ({ people: count }: Source): string =>
   count === 0 ? 'Nobody yet' : people(count);
 
-export const addedText = ({ name }: Source): string => `${name} is added. Learners can connect it.`;
+export const addedText = ({ name }: Source): string =>
+  `${name} is added. Connect your own account to check that it works.`;
 
 function againText(source: Source): string {
   if (source.uses !== 'ready_made') {

@@ -64,6 +64,8 @@ const onItsSide: CSSObject = {
     "body body body body" minmax(0, 1fr) / auto minmax(0, 1fr) auto auto`,
   '&[data-dividers]': { padding: `0 ${side('right')} 8px ${side('left')}` },
   '&[data-dividers] > :nth-child(n)': { padding: 4, background: 'none' },
+  // Its own margin, so the first step, which has no way back, keeps the title at the edge.
+  [part('tools')]: { marginInlineEnd: 10 },
   // The buttons have a way out already, and the row has no room for two.
   [`&:has([data-overlay="foot"] button) [data-overlay="close"]`]: { display: 'none' },
 };

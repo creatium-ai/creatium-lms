@@ -16,6 +16,7 @@ const MANIFEST = `<manifest identifier="course"
       <adlcp:completionThreshold completedByMeasure="true" minProgressMeasure="0.9"/>
       <imsss:sequencing>
         <imsss:limitConditions attemptAbsoluteDurationLimit="PT45M"/>
+        <imsss:deliveryControls completionSetByContent="true"/>
         <imsss:objectives>
           <imsss:primaryObjective objectiveID="main" satisfiedByMeasure="true">
             <imsss:minNormalizedMeasure>0.8</imsss:minNormalizedMeasure>
@@ -55,6 +56,7 @@ describe('scorm2004ItemLaunchSettings', () => {
       timeLimitAction: null,
       launchData: null,
       objectiveIds: [],
+      completionSetByContent: false,
     });
   });
 
@@ -66,6 +68,7 @@ describe('scorm2004ItemLaunchSettings', () => {
       timeLimitAction: 'exit,message',
       launchData: 'theme=light',
       objectiveIds: ['main', 'second'],
+      completionSetByContent: true,
     });
   });
 

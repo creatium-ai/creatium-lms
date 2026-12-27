@@ -40,7 +40,7 @@ const joined = (parts: readonly string[]): string =>
 
 // Units and people are moved on this page; these are changed on others.
 const WHERE = {
-  roles: `Managers are removed on the Roles page, under "${UNITS_TITLE}".`,
+  roles: `Managers are removed on the Roles page: pick Manager, then look under "${UNITS_TITLE}".`,
   rules: `Courses are taken from it on each course's page, under "${ASSIGN_COPY.title}".`,
   paths:
     'Learning paths are no longer part of these pages. Whoever runs your LMS can take them from it.',

@@ -29,7 +29,7 @@ import { FileDrop } from '@open-lms/maker-ui';
 | `maxBytes`      | `number`                       | none                 |                                                               |
 | `messages`      | `{ type?, size? }`             | built-in             | override the error texts                                      |
 | `preview`       | `(file: File) => ReactNode`    | none                 | thumbnail slot in the selected-file row; file icon without it |
-| `dropText`      | `ReactNode`                    | `'Drag a file here'` |                                                               |
+| `dropText`      | `ReactNode`                    | `'Drag a file here'` | about dragging; not shown on a touch screen                   |
 | `buttonLabel`   | `string`                       | `'Upload'`           |                                                               |
 | `hint`, `error` | `ReactNode`                    | none                 | a rejected file's message wins over `error`                   |
 | `disabled`      | `boolean`                      | `false`              | ignores drops; button disabled                                |

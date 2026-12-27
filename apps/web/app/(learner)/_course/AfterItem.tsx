@@ -31,7 +31,7 @@ function Finished({ outline, place }: AfterItemProps): JSX.Element {
       {state === 'completed' ? (
         <DoneBanner>
           <CheckCircleIcon size={20} />
-          <b>{isCourse ? 'Course completed' : 'Item completed'}</b>
+          <b>{isCourse ? 'Course completed' : 'Lesson completed'}</b>
           {completedAt === null ? null : (
             <span>
               on <LocalDate iso={completedAt} />
@@ -43,16 +43,21 @@ function Finished({ outline, place }: AfterItemProps): JSX.Element {
   );
 }
 
+/** A neighbour that is still locked is not offered. */
+const offered = (item: Place['next']): Place['next'] => (item?.opensAfter ? null : item);
+
 /** Beside the title, and at the bottom of a phone. Nothing moves on by itself. */
 export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
-  const { item, previous, next } = place;
+  const { item } = place;
+  const previous = offered(place.previous);
+  const next = offered(place.next);
   const { courseId } = outline;
   if (previous === null && next === null) {
     return null;
   }
   return (
     <StepsRow
-      aria-label="Previous and next item"
+      aria-label="Previous and next lesson"
       data-in-reach
       data-done={item.state === 'completed'}
     >
@@ -84,10 +89,10 @@ function whereTo(left: number): string {
   if (left === 0) {
     return 'Back to the course';
   }
-  return left === 1 ? 'See the item still to do' : `See the ${left} items still to do`;
+  return left === 1 ? 'See the lesson still to do' : `See the ${left} lessons still to do`;
 }
 
-/** The last item is done: back to the rest of the course, or on to the other courses. */
+/** Nothing to go on to from here: back to the rest of the course, or to the other courses. */
 function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
   const items = itemsOf(outline);
   return allDone(outline) ? (
@@ -103,9 +108,10 @@ function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
   );
 }
 
-/** What the item came to, and where to go once there is no next one. */
+/** What the item came to, and where to go once there is no next one to open. */
 export function AfterItem({ outline, place }: AfterItemProps): JSX.Element {
-  const ends = place.item.state === 'completed' && (place.next === null || allDone(outline));
+  const { item, next } = place;
+  const ends = item.state === 'completed' && (offered(next) === null || allDone(outline));
   return (
     <Outcome>
       <Finished outline={outline} place={place} />

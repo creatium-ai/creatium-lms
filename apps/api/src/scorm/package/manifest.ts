@@ -1,10 +1,11 @@
 import { type LessonGroup } from '@open-lms/db';
 import { scorm } from '@open-lms/standards';
 import { type PackageManifest } from './import.js';
-import { lessonGroups, type Sco, type Tree, withAllBelow } from './lessons.js';
+import { allScos, lessonGroups, type Sco, type Tree, withAllBelow } from './lessons.js';
 import { type PackageLimits } from './limits.js';
 import { fileOfHref, refuseManifest } from './manifest-text.js';
 import { refuse } from './problems.js';
+import { shortTitle } from './title.js';
 
 const MANIFEST = 'imsmanifest.xml';
 
@@ -38,6 +39,10 @@ export interface PackageLaunch extends Lesson {
   otherLaunchFiles?: string[];
 }
 
+/** All its lessons, in the order of the manifest. */
+export const lessonsIn = ({ groups, ...only }: PackageLaunch): Lesson[] =>
+  groups?.flatMap((group) => group.lessons) ?? [only];
+
 type Problem = scorm.ManifestProblem | scorm.Scorm2004ManifestProblem;
 
 const OTHER_VERSION = 'unsupported-schema-version';
@@ -63,6 +68,8 @@ type Settings<T> = (item: Sco<T>) => LaunchSettings;
 
 const NOT_IN_ORDER = 'prerequisites-not-enforced';
 
+const HIDDEN_LEFT_OUT = 'hidden-lesson-left-out';
+
 const waits = (item: object): boolean => 'prerequisites' in item && item.prerequisites !== null;
 
 /** SCORM 2004 rules are reported by its reader. These only matter between lessons. */
@@ -75,9 +82,9 @@ function launchOf<T extends Tree<T>>(
   problems: readonly Problem[],
 ): PackageLaunch {
   const groups = lessonGroups(organization).map(({ title, lessons }) => ({
-    title,
+    title: title && shortTitle(title),
     lessons: lessons.map((item) => ({
-      title: item.title || organization.title,
+      title: shortTitle(item.title || organization.title),
       itemIdentifier: item.identifier,
       launchFile: fileOfHref(item.launchHref),
       launchHref: item.launchHref,
@@ -85,7 +92,11 @@ function launchOf<T extends Tree<T>>(
     })),
   }));
   const lessons = groups.flatMap((group) => group.lessons);
-  const warnings = [...new Set(problems.map(({ code }) => code))];
+  const isAnyLeftOut = allScos(organization.items).length > lessons.length;
+  const warnings = [
+    ...new Set(problems.map(({ code }) => code)),
+    ...(isAnyLeftOut ? [HIDDEN_LEFT_OUT] : []),
+  ];
   if (lessons.length === 0) {
     return refuse('no_sco', 'The package has no SCO, so nothing would record progress');
   }

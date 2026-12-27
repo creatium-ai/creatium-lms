@@ -68,7 +68,7 @@ describe('checking a file', () => {
 
     const answer = await check(file);
 
-    expect(answer.counts).toEqual({ new: 3, existing: 1, refused: 8 });
+    expect(answer.counts).toEqual({ new: 3, changed: 0, existing: 1, refused: 8 });
     expect(answer.ignoredColumns).toEqual(['phone']);
     expect(answer.encoding).toBe('utf-8');
     expect(reasons(answer)).toEqual({
@@ -118,7 +118,12 @@ describe('checking a file', () => {
     const people = numbered('p').map((name) => `${name}@x.test`);
     const answer = await check(['email', ...people, 'bad'].join('\n'));
 
-    expect(answer.counts).toEqual({ new: people.length, existing: 0, refused: 1 });
+    expect(answer.counts).toEqual({
+      new: people.length,
+      changed: 0,
+      existing: 0,
+      refused: 1,
+    });
     expect(answer.rows).toHaveLength(IMPORT_LIMITS.rowsShown);
     expect(answer.rows[0].reason).toBe('invalid_email');
     expect(answer.rowsLeftOut).toBe(8);
@@ -154,7 +159,12 @@ describe('importing a file', () => {
     const res = await send(IMPORT, file);
 
     expect(res.status).toBe(200);
-    expect(ImportResponse.parse(res.body)).toEqual({ added: 2, existing: 1, skipped: 0 });
+    expect(ImportResponse.parse(res.body)).toEqual({
+      added: 2,
+      changed: 0,
+      existing: 1,
+      skipped: 0,
+    });
     const people = await peopleOf(org);
     const added = people.find((row) => row.email === 'new@example.test');
     expect(added).toMatchObject({
@@ -178,7 +188,7 @@ describe('importing a file', () => {
     await send(IMPORT, file);
     const again = await send(IMPORT, file);
 
-    expect(again.body).toEqual({ added: 0, existing: 2, skipped: 0 });
+    expect(again.body).toEqual({ added: 0, changed: 0, existing: 2, skipped: 0 });
     const mine = (await allAudit(t)).filter((row) => row.organisationId === org);
     expect(mine.map((row) => row.action).sort()).toEqual([
       'person.created',
@@ -208,7 +218,7 @@ describe('importing a file', () => {
     const res = await send(`${IMPORT}?skipRefused=true`, file);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ added: 1, existing: 1, skipped: 2 });
+    expect(res.body).toEqual({ added: 1, changed: 0, existing: 1, skipped: 2 });
     expect((await peopleOf(org)).map((row) => row.email).sort()).toEqual(
       [admin.email, 'here@example.test', 'ok@example.test'].sort(),
     );

@@ -335,6 +335,17 @@
   height: 44px;
 }
 
+/* A logo that is dark itself gets the light tile of the admin's menu: the room is dark. */
+.shell .logo img[data-on-light] {
+  --tile: 16px;
+
+  box-sizing: content-box;
+  padding: 4px 8px;
+  background: #fdfbf7;
+  border-radius: 8px;
+  filter: none;
+}
+
 /* The book beside the product's own name. */
 .logo:has(svg) {
   display: flex;
@@ -374,7 +385,9 @@
 
 /* From a tablet up, and a phone on its side: the menu joins the logo at the top. */
 @media (width >= 700px) {
+  /* No wider than its link has room for, less the link's padding and the tile: more is cut off. */
   .logo img {
+    max-width: min(160px, calc(var(--logo-room) - 38px - var(--tile, 0px)));
     height: 24px;
   }
 
@@ -435,8 +448,10 @@
   }
 
   .logo {
+    --logo-room: clamp(120px, 22vw, 300px);
+
     flex: none;
-    max-width: clamp(120px, 22vw, 300px);
+    max-width: var(--logo-room);
     padding: 0 24px 0 14px;
     margin-right: 16px;
     line-height: 38px;

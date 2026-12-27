@@ -196,3 +196,11 @@ it('still answers a real company after a stranger has tried many names', async (
   }
   await get(server, ADDRESS, 200);
 });
+
+it('says that a company has its own sign-in only where Google is set up', async () => {
+  await t.db.insert(schema.signInServices).values({ alias: 'sso-green-hill', organisationId });
+  expect(await get(app('true'), ADDRESS, 200)).not.toHaveProperty('ownSignIn');
+  vi.stubEnv('GOOGLE_CLIENT_ID', 'client');
+  vi.stubEnv('GOOGLE_CLIENT_SECRET', 'secret');
+  expect(await get(app('true'), ADDRESS, 200)).toHaveProperty('ownSignIn', true);
+});

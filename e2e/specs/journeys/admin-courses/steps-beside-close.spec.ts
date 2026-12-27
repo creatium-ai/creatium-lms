@@ -41,8 +41,10 @@ test('the steps of a new course never touch the close button', async ({ page, si
   await signInAs('author');
   await courses.startCourse(NAME);
   await expectApart(page, courses.button(CLOSE));
-  await courses.heading(NAME).click();
-  await courses.toPreview(NAME);
+  // Between two presses, as the second of a quick pair counts as a double tap.
+  await courses.heading('What comes first?').click();
+  await courses.button(LAST_STEP).click();
+  await expect(courses.details.getByText(NAME, { exact: true })).toBeVisible();
   await expect(courses.button(LAST_STEP)).toHaveAttribute('aria-current', 'step');
   await expectApart(page, courses.button(CLOSE));
 });

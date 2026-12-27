@@ -3,6 +3,7 @@
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, useState, type FormEvent, type JSX, type RefObject } from 'react';
 import { PageStack } from '../../../../_ui/parts';
+import { newId } from '../../../../../_ui/new-id';
 import { turnOnAction } from '../_actions/actions';
 import { addedText } from './copy';
 import { AppFields } from './Fields';
@@ -22,7 +23,7 @@ function useSetUp(source: Source, onDone: SetUpProps['onDone']) {
   const { id, name, added, savedAt, clientId } = source;
   const [value, setValue] = useState({ clientId: clientId ?? '', clientSecret: '' });
   // One for as long as the form is open, so that its button always opens the same page.
-  const [mark] = useState(() => crypto.randomUUID().slice(0, 6));
+  const [mark] = useState(() => newId().slice(0, 6));
   const { busy, problem, run } = useChange(() =>
     onDone(added ? `${name} is saved.` : addedText(source)),
   );
@@ -36,7 +37,7 @@ function useSetUp(source: Source, onDone: SetUpProps['onDone']) {
 /** Asks for the company's app. Saving it is what adds the source. */
 export function SetUp({ source, returnFocus, onDone, onClose }: SetUpProps): JSX.Element {
   const form = useId();
-  const { name, added, returnUrl } = source;
+  const { name, added } = source;
   const { own, value, setValue, busy, problem, submit } = useSetUp(source, onDone);
   const actions = (
     <>
@@ -61,13 +62,7 @@ export function SetUp({ source, returnFocus, onDone, onClose }: SetUpProps): JSX
     <Dialog open {...dialog}>
       <form id={form} noValidate autoComplete="off" onSubmit={submit}>
         <PageStack>
-          <AppFields
-            returnUrl={returnUrl}
-            own={own}
-            value={value}
-            onChange={setValue}
-            disabled={busy}
-          />
+          <AppFields source={source} own={own} value={value} onChange={setValue} disabled={busy} />
           <Problem text={problem} />
         </PageStack>
       </form>

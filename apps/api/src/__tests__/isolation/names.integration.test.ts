@@ -30,6 +30,10 @@ const byEmail: [string, (email: string) => Ask][] = [
   ['adding a person', (email) => post('/people', { email, displayName: 'New' })],
   ['an invite', (email) => post('/invites', { emails: [email] })],
   ['checking a file', (email) => file('/people/import/check', 'email,name', `${email},New`)],
+  [
+    'importing a file that also updates',
+    (email) => file('/people/import?updateExisting=true', 'email,name', `${email},New`),
+  ],
   ['importing a file', (email) => file('/people/import', 'email,name', `${email},New`)],
   ['the company directory', (email) => user({ userName: email })],
 ];

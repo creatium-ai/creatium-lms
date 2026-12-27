@@ -18,6 +18,8 @@ const DRIVE = `${MINE}/google_drive`;
 const APP = '/admin/connector-apps/google_drive';
 const box = secretBox(randomBytes(32));
 const { connectorApps, connectorConnections, connectorSignIns } = schema;
+/** An app of a company, which the service knows as well. */
+const OWN = { clientId: 'own-client', clientSecret: 'own-secret' };
 
 let t: OpenTestDb;
 let signIn: SignIn;
@@ -67,6 +69,7 @@ beforeEach(async () => {
   google = await startFakeGoogle();
   google.files.set('ann', [{ id: 'a1', name: 'Plan of Ann' }]);
   google.files.set('ben', [{ id: 'b1', name: 'Plan of Ben' }]);
+  google.otherApp = OWN;
   shared = google.app;
   restart(shared);
   one = await company();
@@ -137,10 +140,17 @@ describe('turning a service on with the ready-made app', () => {
     expect(await listed(one)).toMatchObject({ readyMade: false, uses: null });
   });
 
+  it('is refused when the service does not know the app of the server', async () => {
+    restart({ ...shared, clientSecret: 'mistyped' });
+    const { body } = await turnOn(one).expect(400);
+    expect(body.error.details).toEqual([expect.objectContaining({ path: 'app' })]);
+    expect(await listed(one)).toMatchObject({ uses: null });
+  });
+
   it('is refused when the page shows less than there is', async () => {
-    await saveOwn(one, { clientId: 'own', clientSecret: 'own-secret' }).expect(204);
+    await saveOwn(one, OWN).expect(204);
     await turnOn(one, { savedAt: 'none' }).expect(409);
-    expect(await listed(one)).toMatchObject({ uses: 'own', clientId: 'own' });
+    expect(await listed(one)).toMatchObject({ uses: 'own', clientId: OWN.clientId });
   });
 
   it('keeps its details out of the database, the answers and the log', async () => {
@@ -180,7 +190,7 @@ describe('a sign-in through the ready-made app', () => {
   it('cannot be finished once the company uses its own app', async () => {
     await turnOn(one).expect(204);
     const back = await approve(one.learner, 'ann');
-    await saveOwn(one, { clientId: 'own', clientSecret: 'own-secret' }).expect(204);
+    await saveOwn(one, OWN).expect(204);
     await finish(one.learner, back).expect(400);
     expect(await connectionsOf(one)).toEqual([]);
   });
@@ -228,10 +238,8 @@ describe('what one company or person ends', () => {
 });
 
 describe('a company with an app of its own', () => {
-  const own = { clientId: 'own-client', clientSecret: 'own-secret' };
-
   it('uses that one, whatever the server has', async () => {
-    await saveOwn(one, own).expect(204);
+    await saveOwn(one, OWN).expect(204);
     await turnOn(two).expect(204);
     expect((await start(one.learner).expect(200)).body.url).toContain('client_id=own-client');
     expect((await start(two.learner).expect(200)).body.url).toContain(shared.clientId);
@@ -239,7 +247,7 @@ describe('a company with an app of its own', () => {
 
   it('asks its people to connect again after changing to it, and nobody else', async () => {
     await bothConnected();
-    await saveOwn(one, own).expect(204);
+    await saveOwn(one, OWN).expect(204);
     expect(await shown(one)).toMatchObject({ status: 'needs_reconnecting' });
     expect(await files(one)).toEqual([]);
     expect(await shown(two)).toMatchObject({ status: 'connected' });

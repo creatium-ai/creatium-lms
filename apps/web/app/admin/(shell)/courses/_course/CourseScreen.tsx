@@ -22,6 +22,7 @@ import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
 import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
+import type { ConnectOffer } from '../../../../_mcp/offer';
 import { CourseHero } from './CourseHero';
 import { CourseNotices, Trail } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
@@ -86,10 +87,12 @@ export interface CourseScreenProps {
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
   learnerCount?: Promise<number | undefined>;
-  /** The address asks for a later page of the learners, whether or not it could be read. */
-  laterLearners?: boolean;
+  /** The address asks for a later page of the learners or a filter, whether or not it could be read. */
+  atLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
+  /** Those that can change the course. Null or left out where there are none. */
+  assistants?: ConnectOffer | null;
   /** The company's own address, for the link that is copied. */
   address?: string | null;
 }
@@ -100,7 +103,7 @@ const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === 
 function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
   return mark === null || mark === 'enrol' ? null : (
     <Notice tone="info">
-      {MARK_COPY[mark]}
+      {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}
       {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
     </Notice>
   );
@@ -128,9 +131,9 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
   );
 }
 
-/** Enrolling and a later page of the learners both open the page at its people. */
-const firstTab = ({ mark, laterLearners }: OneCourseProps): CourseTab =>
-  mark === 'enrol' || laterLearners ? 'people' : 'course';
+/** Enrolling, and a later page or a filter of the learners, open the page at its people. */
+const firstTab = ({ mark, atLearners }: OneCourseProps): CourseTab =>
+  mark === 'enrol' || atLearners ? 'people' : 'course';
 
 /** How many learners it has, or will turn out to have. */
 const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?? counts?.learners;
@@ -141,7 +144,10 @@ const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?
  */
 function peopleOf(props: CourseScreenProps): ReturnType<typeof numberOf> {
   const list = props.learners;
-  const isWhole = list?.kind === 'learners' && list.after === null && list.next === null;
+  if (list?.kind !== 'learners' || list.status !== 'all' || list.among) {
+    return numberOf(props);
+  }
+  const isWhole = list.after === null && list.next === null;
   return isWhole ? list.rows.length : numberOf(props);
 }
 
@@ -186,7 +192,9 @@ function OneCourse(props: OneCourseProps): JSX.Element {
       <CourseTabs
         first={firstTab(props)}
         learners={peopleOf(props)}
-        course={<CoursePanel {...shared} objectives={course.objectives} />}
+        course={
+          <CoursePanel {...shared} objectives={course.objectives} assistants={props.assistants} />
+        }
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}
       />

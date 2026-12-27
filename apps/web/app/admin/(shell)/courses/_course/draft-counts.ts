@@ -8,14 +8,14 @@ const PAGE_SIZE = '100';
 /** Enough for a thousand courses. One beyond that is shown without its numbers. */
 const MOST_PAGES = 10;
 
+/** The numbers of courses, by their id. */
+export type Counts = ReadonlyMap<string, LearnerCounts>;
+
 /**
  * How many learners each of these courses has, by id, in the list that `asked` narrows. A course
  * whose numbers could not be read is left out.
  */
-async function loadCounts(
-  ids: readonly string[],
-  asked: URLSearchParams,
-): Promise<ReadonlyMap<string, LearnerCounts>> {
+async function loadCounts(ids: readonly string[], asked: URLSearchParams): Promise<Counts> {
   const wanted = new Set(ids);
   const found = new Map<string, LearnerCounts>();
   asked.set('limit', PAGE_SIZE);
@@ -38,14 +38,15 @@ async function loadCounts(
 }
 
 /** The numbers of these drafts. `query` narrows the list they are looked up in, as the API is asked. */
-export function loadDraftCounts(
-  ids: readonly string[],
-  query: string,
-): Promise<ReadonlyMap<string, LearnerCounts>> {
+export function loadDraftCounts(ids: readonly string[], query: string): Promise<Counts> {
   const asked = new URLSearchParams(query);
   asked.set('published', 'false');
   return loadCounts(ids, asked);
 }
+
+/** The numbers of these courses, drafts or not: one request for a page of them. */
+export const loadListCounts = (ids: readonly string[], query: string): Promise<Counts> =>
+  loadCounts(ids, new URLSearchParams(query));
 
 /** The numbers of one course, which the API lists by its title. Null when they are not known. */
 export async function loadCountsOf(

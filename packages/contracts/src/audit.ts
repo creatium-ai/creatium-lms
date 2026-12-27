@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AskTotal, ListTotal } from './list-total.js';
 import { AuditAction } from './audit-actions.js';
 import { isTime, laterThan } from './audit-time.js';
 
@@ -96,6 +97,7 @@ export const AuditEventsQuery = z
       .max(AUDIT_LIMITS.pageSize)
       .default(AUDIT_LIMITS.defaultPageSize),
     cursor: z.string().min(1).max(AUDIT_LIMITS.cursor).optional(),
+    total: AskTotal,
   })
   .superRefine(checkPairs);
 export type AuditEventsQuery = z.infer<typeof AuditEventsQuery>;
@@ -140,5 +142,6 @@ export type AuditEvent = z.infer<typeof AuditEvent>;
 export const AuditEventsPage = z.object({
   items: z.array(AuditEvent),
   nextCursor: z.string().nullable(),
+  total: ListTotal,
 });
 export type AuditEventsPage = z.infer<typeof AuditEventsPage>;

@@ -18,6 +18,7 @@ export type LessonKind =
   | 'Roleplay'
   | 'Assessment'
   | 'Simulation'
+  | 'Outside tool'
   | 'From the library';
 
 /** Page object for the admin course screens: the list, one course, the form and the report. */
@@ -172,9 +173,8 @@ export class CoursesPage {
     return this.main.getByRole('searchbox', { name: 'Search courses by title' });
   }
 
-  /** The status is on the page itself, the type in the dialog behind Filters. */
   filter(name: 'Status' | 'Type'): Locator {
-    return (name === 'Status' ? this.main : this.dialog).getByRole('combobox', { name });
+    return this.main.getByRole('combobox', { name });
   }
 
   option(name: string): Locator {
@@ -183,6 +183,21 @@ export class CoursesPage {
 
   get cards(): Locator {
     return this.main.getByRole('list', { name: 'Courses' }).getByRole('link');
+  }
+
+  /** The foot of the list: which courses these are, how many go on a page, and the other pages. */
+  get pages(): Locator {
+    return this.main.getByRole('navigation', { name: 'Pages of courses' });
+  }
+
+  async chooseSize(size: string): Promise<void> {
+    await this.pages.getByRole('combobox', { name: 'Rows per page' }).click();
+    await this.option(size).click();
+  }
+
+  /** The first courses of one category, under its name. */
+  section(name: string): Locator {
+    return this.main.getByRole('region', { name, exact: true });
   }
 
   course(name: string): Locator {
@@ -210,9 +225,11 @@ export class CoursesPage {
     return this.page.getByRole('alertdialog').getByRole('button', { name, exact: true });
   }
 
-  /** The list and its filters in the dialog, which is called View where there is no type to pick. */
-  async openView(): Promise<void> {
-    await this.button(/^(Filters|View)/).click();
+  /** The switch between cards and rows, on the page itself. */
+  look(name: 'Cards' | 'List'): Locator {
+    return this.main
+      .getByRole('group', { name: 'Show courses as' })
+      .getByRole('button', { name, exact: true });
   }
 
   dialogField(name: string): Locator {
@@ -223,15 +240,18 @@ export class CoursesPage {
     return this.dialog.getByRole('button', { name, exact: true });
   }
 
-  /** The groups and teams the course is assigned to. */
+  /** Who the course is assigned to. */
   get assigned(): Locator {
     return this.main.getByRole('region', { name: 'Assigned to' });
   }
 
-  /** Opens the assign popup and chooses a group or team by its name. */
-  async chooseAudience(name: string): Promise<void> {
+  /**
+   * In the assign popup: a group or team by its name. `search` is a part of the name, for one that
+   * is longer than a search may be.
+   */
+  async chooseAudience(name: string, search = name): Promise<void> {
     await this.dialog.getByRole('button', { name: /^Group or team/ }).click();
-    await this.page.getByRole('combobox', { name: 'Search groups and teams' }).fill(name);
+    await this.page.getByRole('combobox', { name: 'Search groups and teams' }).fill(search);
     // The list first opens unfiltered and still moves, so a click then can miss.
     await expect(this.page.getByRole('option').first()).toContainText(name);
     await this.page
@@ -253,6 +273,48 @@ export class CoursesPage {
   /** Everyone in that list. Each opens what else there is to say of them. */
   get learnerNames(): Locator {
     return this.learners.getByRole('button');
+  }
+
+  /** The menu that says whom the list shows. */
+  get learnerFilter(): Locator {
+    return this.main.getByRole('button', { name: /^Show: / });
+  }
+
+  async showLearners(which: string): Promise<void> {
+    await this.learnerFilter.click();
+    await this.page.getByRole('menuitemradio', { name: which, exact: true }).click();
+    await expect(this.learnerFilter).toHaveAccessibleName(`Show: ${which}`);
+  }
+
+  /** The search that narrows the list to one team or group. */
+  get amongFilter(): Locator {
+    return this.main.getByRole('button', { name: /^Team( or group)?: / });
+  }
+
+  get amongSearch(): Locator {
+    return this.page.getByRole('combobox', { name: /^Search teams/ });
+  }
+
+  /** The card around the words that say why a list is empty. */
+  get emptyCard(): Locator {
+    return this.main.locator('[data-empty-state]').locator('xpath=..');
+  }
+
+  get amongChoices(): Locator {
+    return this.page.getByRole('option');
+  }
+
+  /** `words` are the button's once it is chosen. */
+  async showPeopleOf(name: string, words = name): Promise<void> {
+    await this.amongFilter.click();
+    if (name !== 'Everyone') {
+      await this.amongSearch.fill(name);
+    }
+    await this.amongChoices
+      .filter({ hasText: new RegExp(`^${name}`) })
+      .first()
+      .click();
+    await expect(this.amongFilter).toHaveAccessibleName(`Team or group: ${words}`);
   }
 
   /** Opens one learner, and gives the dialog about them. */

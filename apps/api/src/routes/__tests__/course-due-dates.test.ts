@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   CourseProgress,
+  EnrolledByHand,
   Enrolment,
   EnrolmentRule,
   EnrolmentRuleSaved,
@@ -74,6 +75,39 @@ describe('a due date for one person', () => {
     expect((await admin.call('patch', enrolment(), days)).status).toBe(400);
   });
 
+  it('is refused for a sender who saw an older one, and says which field moved', async () => {
+    const moved = { kind: 'fixed', at: '2999-02-12T23:59:59.000Z' };
+    await admin.call('put', enrolment(), { due: FIXED, dueWas: NONE });
+    for (const method of ['put', 'patch'] as const) {
+      const res = await admin.call(method, enrolment(), { due: moved, dueWas: NONE });
+      expect(res.status).toBe(409);
+      expect(errorOf(res)).toMatchObject({ code: 'conflict', details: [{ path: 'body.dueWas' }] });
+    }
+    expect(await myDue()).toBe(AT);
+    const seen = { kind: 'fixed', at: '2999-01-12T23:59:59+00:00' };
+    expect((await admin.call('patch', enrolment(), { due: moved, dueWas: seen })).status).toBe(200);
+    expect(await myDue()).toBe(moved.at);
+  });
+
+  it('takes a repeat of a change that is saved already', async () => {
+    const change = { due: FIXED, dueWas: NONE };
+    expect((await admin.call('put', enrolment(), change)).status).toBe(200);
+    expect((await admin.call('patch', enrolment(), change)).status).toBe(200);
+    const again = await admin.call('put', enrolment(), change);
+    expect(EnrolledByHand.parse(again.body).changed).toBe(false);
+  });
+
+  it.each([
+    ['without a due date to save', { dueWas: NONE }],
+    ['with an end of access only', { dueWas: NONE, endsAt: AT, endsAtWas: null }],
+    ['as a number of days', { due: FIXED, dueWas: { kind: 'relative', days: 3 } }],
+  ])('refuses the due date the sender saw %s', async (_case, body) => {
+    await admin.call('put', enrolment());
+    for (const method of ['put', 'patch'] as const) {
+      expect((await admin.call(method, enrolment(), body)).status).toBe(400);
+    }
+  });
+
   it('is not for someone only a rule enrolls', async () => {
     await admin.call('post', rules(), { target: EVERYONE });
     expect((await admin.call('patch', enrolment(), { due: FIXED })).status).toBe(409);
@@ -102,6 +136,18 @@ describe('a due date for a rule', () => {
     expect(await myDue()).not.toBeNull();
     await admin.call('patch', `${rules()}/${id}`, { due: NONE });
     expect(await myDue()).toBeNull();
+  });
+
+  it('is refused for a sender who saw an older one, and says which field moved', async () => {
+    const { id } = EnrolmentRuleSaved.parse((await save()).body);
+    const change = (body: object) => admin.call('patch', `${rules()}/${id}`, body);
+    expect((await change({ due: FIXED, dueWas: NONE })).status).toBe(200);
+    expect((await change({ due: FIXED, dueWas: NONE })).status).toBe(200);
+    const res = await change({ due: { kind: 'relative', days: 14 }, dueWas: NONE });
+    expect(res.status).toBe(409);
+    expect(errorOf(res)).toMatchObject({ code: 'conflict', details: [{ path: 'body.dueWas' }] });
+    expect(await myDue()).toBe(AT);
+    expect((await change({ due: NONE, dueWas: FIXED })).status).toBe(200);
   });
 
   it('refuses a date that has passed, a rule of another course, and a learner', async () => {

@@ -173,10 +173,21 @@ describe('Menu', () => {
     expect(item('Reset password')).toHaveFocus();
   });
 
-  it('focuses items without scrolling the page', async () => {
+  it('opens without scrolling the page', async () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     await openWith();
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it('brings an item a key moves to into view, there and back', async () => {
+    const user = await openWith('{Enter}');
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await user.keyboard('{End}');
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: false });
+    await user.keyboard('{Home}');
+    expect(item('Rename')).toHaveFocus();
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: false });
     focus.mockRestore();
   });
 

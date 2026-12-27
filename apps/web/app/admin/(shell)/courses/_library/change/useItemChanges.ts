@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { isFocusLost } from '../../../../_ui/focus-lost';
 import type { SectionMessage } from '../../_course/section-parts';
 import { LIBRARY_LIST_ID } from '../library-state';
 import type { LibraryCard, LibraryView } from '../load';
 import { archiveItemAction } from './actions';
-import { archivedText, notChanged, restoredText, savedText } from './change-copy';
+import { archivedText, notArchived, restoredText, savedText } from './change-copy';
 import type { AskItem } from './ItemMenu';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
@@ -19,7 +20,7 @@ interface Asked {
 function useFocusKept(view: LibraryView, asked: Asked | null) {
   const left = useRef(false);
   useEffect(() => {
-    if (left.current && asked === null && document.activeElement === document.body) {
+    if (left.current && asked === null && isFocusLost()) {
       left.current = false;
       document.getElementById(LIBRARY_LIST_ID)?.focus({ preventScroll: true });
     }
@@ -47,7 +48,7 @@ export function useItemChanges(view: LibraryView, say: (said: SectionMessage | n
     left.current = ok;
     setBusy(false);
     setAsked(null);
-    say({ ok, text: ok ? doneText(item.title) : notChanged(result) });
+    say({ ok, text: ok ? doneText(item.title) : notArchived(result) });
   };
 
   const ask: AskItem = (kind, item) => {

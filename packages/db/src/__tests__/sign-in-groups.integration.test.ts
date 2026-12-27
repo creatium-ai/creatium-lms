@@ -146,9 +146,9 @@ describe('roles from a sign-in group', () => {
   });
 
   it('reads a mapped role by subject alone, without withdrawing it or recording anything', async () => {
-    const { organisationId, id, subject, map, visit } = await setup();
+    const { organisationId, id, subject, map } = await setup();
     const mapping = await map('/Editors', 'author');
-    await visit('/Editors');
+    await findPersonForSignIn(t.db, subject, ['/Editors'], 'first', new Date());
 
     expect((await findPersonBySubject(t.db, subject))?.roles).toEqual(['author']);
 

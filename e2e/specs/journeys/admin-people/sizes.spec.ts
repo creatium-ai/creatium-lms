@@ -42,6 +42,17 @@ async function expectReachable(target: Locator, page: Page, touch: boolean): Pro
   }
 }
 
+/** What is left in an empty field after the words that say what it is for. */
+const roomAfterWords = (search: Locator): Promise<number> =>
+  search.evaluate(async (field: HTMLInputElement) => {
+    await document.fonts.ready;
+    const { font, letterSpacing, paddingLeft, paddingRight } = getComputedStyle(field);
+    const pen = document.createElement('canvas').getContext('2d')!;
+    Object.assign(pen, { font, letterSpacing });
+    const words = pen.measureText(field.placeholder).width;
+    return field.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - words;
+  });
+
 test.describe('the people screens at every size', () => {
   test('the list: its main action, search and the menu for whom it shows', async ({
     page,
@@ -71,16 +82,35 @@ test.describe('the people screens at every size', () => {
     for (const { width, height } of SIZES) {
       await test.step(`${width} wide`, async () => {
         await page.setViewportSize({ width, height });
-        const [menu, search] = [
-          await people.filter.boundingBox(),
-          await people.search.boundingBox(),
-        ];
-        const middleOf = (box: typeof menu) => box!.y + box!.height / 2;
-        expect(Math.abs(middleOf(menu) - middleOf(search))).toBeLessThanOrEqual(2);
-        expect(search?.width, 'the search keeps room for a name').toBeGreaterThan(90);
+        // The page can still move after a new size, between one measure and the next.
+        await expect(async () => {
+          const [menu, search] = [
+            await people.filter.boundingBox(),
+            await people.search.boundingBox(),
+          ];
+          const middleOf = (box: typeof menu) => box!.y + box!.height / 2;
+          expect(Math.abs(middleOf(menu) - middleOf(search))).toBeLessThanOrEqual(2);
+          expect(search?.width, 'the search keeps room for a name').toBeGreaterThan(90);
+        }).toPass({ timeout: 5_000 });
         await expectNoHorizontalOverflow(page);
       });
     }
+  });
+
+  test('the search and the menu say their words whole on the narrowest phone', async ({
+    page,
+    signInAs,
+  }) => {
+    const people = new PeoplePage(page);
+    await signInAs('it-admin');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await people.openList();
+    expect(await roomAfterWords(people.search)).toBeGreaterThanOrEqual(4);
+    const words = people.filter.getByText('Everyone', { exact: true });
+    expect(await words.evaluate((all) => all.scrollWidth - all.clientWidth)).toBeLessThanOrEqual(0);
+
+    await people.openList('?role=manager&status=deactivated');
+    expect(await roomAfterWords(people.search)).toBeGreaterThanOrEqual(4);
   });
 
   test('an ordinary email is read whole wherever there is a table', async ({ page, signInAs }) => {

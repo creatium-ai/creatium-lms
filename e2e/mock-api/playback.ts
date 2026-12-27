@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Playback } from '@open-lms/contracts';
+import { captionsPlayed } from './captions.ts';
 import type { MockEnrolment } from './courses.ts';
 import { sendFile } from './media.ts';
 import type { Session } from './sessions.ts';
@@ -42,6 +43,7 @@ export function playbackOf(session: Session, found: MockEnrolment): Playback | n
     expiresInSeconds: session.playbackSeconds,
     contentType: file.contentType,
     videoId: file.videoId,
+    ...captionsPlayed(file.videoId),
   };
 }
 

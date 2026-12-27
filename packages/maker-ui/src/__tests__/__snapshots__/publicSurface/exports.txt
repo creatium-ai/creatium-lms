@@ -46,6 +46,7 @@ FolderGrid
 FolderIcon
 FolderOpenIcon
 GearIcon
+GridIcon
 HomeIcon
 ICON_NAMES
 IconButton
@@ -55,6 +56,7 @@ InfoIcon
 InlineCode
 KeyIcon
 LineChartCard
+LockIcon
 Lozenge
 MAKER_FONT_FAMILY
 MAX_BADGE

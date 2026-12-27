@@ -1,5 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
+import { AccessLine } from '../../_courses/AccessLine';
 import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
 import { nextItemOf, progressOf, type Course } from '../../_learning/model';
@@ -25,6 +26,7 @@ function Facts({ course }: { course: Course }): JSX.Element {
   const others: ReactNode[] = [
     duration ? `${duration} in all` : null,
     due === null ? null : <DueDay due={{ at: due, overdue }} />,
+    course.access ? <AccessLine access={course.access} /> : null,
     certificateAt === null ? null : `Certificate at ${certificateAt}%`,
   ].filter(Boolean);
   return (

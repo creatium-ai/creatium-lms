@@ -121,14 +121,14 @@ test('the learner watches the video until it counts', async () => {
   await expect(learner.getByText('Course completed')).toBeVisible({ timeout: 60_000 });
   await bothSizes(learner, 'video-finished');
   await learner.goto('/courses');
-  await learner.getByRole('button', { name: 'Done', exact: true }).click();
+  await L.showFinished(learner);
   await expect(L.courseOn(learner, VIDEO)).toBeVisible();
 });
 
 test("the learner's own pages add up what the server recorded", async () => {
   await learner.goto('/analytics');
   const figure = (label: string) => learner.locator(`dt:text-is("${label}") + dd`);
-  await expect(figure('Finished')).toHaveText('2');
+  await expect(figure('Completed')).toHaveText('2');
   await expect(figure('In progress')).toHaveText('0');
   await bothSizes(learner, 'my-analytics');
   await learner.goto('/learner');
@@ -341,7 +341,7 @@ test('a removed role stops working at once, also on a page that is already open'
   await creator.goto('/admin/courses');
   await expect(R.noAdminAccess(creator)).toBeVisible();
   await creator.goto('/courses');
-  await expect(creator.getByRole('heading', { level: 1, name: 'My courses' })).toBeVisible();
+  await expect(L.coursesHeading(creator)).toBeVisible();
   const all = new CoursesPage(admin);
   await all.open();
   await expect(all.course(BY_CREATOR).first()).toBeVisible();

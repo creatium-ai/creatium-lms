@@ -53,6 +53,16 @@ describe('enrolling a round of people', () => {
     ]);
   });
 
+  it('marks who was in already, when the server says so', async () => {
+    vi.mocked(enrolPerson)
+      .mockResolvedValueOnce({ ok: true, data: { ...anEnrolment(), changed: false } })
+      .mockResolvedValueOnce({ ok: true, data: { ...anEnrolment(), changed: true } });
+    expect(await enrolRound(COURSE_ID, [LEARNER_ID, PERSON_ID])).toEqual([
+      { userId: LEARNER_ID, outcome: 'enrolled', already: true },
+      { userId: PERSON_ID, outcome: 'enrolled' },
+    ]);
+  });
+
   it.each([
     ['not_found', 'gone'],
     ['forbidden', 'forbidden'],
@@ -90,5 +100,19 @@ describe('removing a learner', () => {
     expect(await removeLearner(COURSE_ID, LEARNER_ID)).toEqual({ kind: 'kept' });
     vi.mocked(removeEnrolment).mockResolvedValueOnce({ ok: false, kind: 'conflict' });
     expect(await removeLearner(COURSE_ID, LEARNER_ID)).toEqual({ kind: 'conflict' });
+  });
+});
+
+describe('enrolling someone whose access ends before the due date', () => {
+  it('says so, and not that something went wrong', async () => {
+    vi.mocked(enrolPerson).mockResolvedValue({
+      ok: false,
+      kind: 'invalid',
+      paths: ['body.due.at'],
+    });
+    const due = { kind: 'fixed', at: '2999-01-14T23:59:59.000Z' };
+    expect(await enrolRound(COURSE_ID, [LEARNER_ID], due)).toEqual([
+      { userId: LEARNER_ID, outcome: 'ends_before' },
+    ]);
   });
 });

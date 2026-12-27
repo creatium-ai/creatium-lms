@@ -16,7 +16,9 @@ const launch = (allowedFields: AuthenticatedLaunch['allowedFields']): Authentica
   custom: { level: 'two' },
   allowedFields,
   courseId: crypto.randomUUID(),
+  itemId: null,
   courseTitle: 'Coached practice',
+  resourceTitle: 'Coached practice',
   lineItemId: crypto.randomUUID(),
   displayName: 'Ada Lane',
   email: 'ada@example.test',
@@ -53,13 +55,14 @@ describe('what a tool learns about the person', () => {
 });
 
 describe('the launch the id_token states', () => {
+  const addresses = {
+    issuer: 'https://lms.example.test',
+    lineItems: 'https://lms.example.test/lti/line-items',
+    lineItem: 'https://lms.example.test/lti/line-items/1',
+  };
+
   it('uses the course as context and resource link, with the tool’s custom values', () => {
     const given = launch([]);
-    const addresses = {
-      issuer: 'https://lms.example.test',
-      lineItems: 'https://lms.example.test/lti/line-items',
-      lineItem: 'https://lms.example.test/lti/line-items/1',
-    };
     const stated = launchFor(given, 'nonce-1', addresses, 'connected');
     expect(stated).toMatchObject({
       subject: given.subject,
@@ -72,5 +75,14 @@ describe('the launch the id_token states', () => {
       grades: { scope: lti.SUPPORTED_SCOPES, lineItem: addresses.lineItem },
     });
     expect(stated.jti).not.toBe(launchFor(given, 'nonce-1', addresses, 'connected').jti);
+  });
+
+  it('names a lesson as what was opened, in its course', () => {
+    const lesson = { itemId: crypto.randomUUID(), resourceTitle: 'First practice call' };
+    const given = { ...launch([]), ...lesson };
+    expect(launchFor(given, 'nonce-1', addresses, 'connected')).toMatchObject({
+      resourceLink: { id: lesson.itemId, title: 'First practice call' },
+      context: { id: given.courseId, title: 'Coached practice' },
+    });
   });
 });

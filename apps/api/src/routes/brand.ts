@@ -7,7 +7,7 @@ import {
   LearnerThemeChoice,
   type BrandPictureKind,
   type Permission,
-  UNNAMED_ORGANISATION,
+  isUnnamedOrganisation,
 } from '@open-lms/contracts';
 import {
   findBrand,
@@ -29,7 +29,7 @@ const CHANGE: Permission = 'org.manage';
 /** Neither the first name of an install nor that of the sample data is a company's own. */
 async function brandOf(db: Database, organisationId: string): Promise<Brand> {
   const brand = await findBrand(db, organisationId);
-  const isNamed = organisationId !== SAMPLE_ORGANISATION_ID && brand.name !== UNNAMED_ORGANISATION;
+  const isNamed = organisationId !== SAMPLE_ORGANISATION_ID && !isUnnamedOrganisation(brand.name);
   return { ...brand, name: isNamed ? brand.name : null };
 }
 
