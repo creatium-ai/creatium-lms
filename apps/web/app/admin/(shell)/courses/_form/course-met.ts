@@ -12,6 +12,7 @@ export function changeOfMet(values: FormValues, met: SeenForm) {
       values: met.initial,
       videoId: met.file?.videoId ?? null,
       updatedAt: met.course.updatedAt,
+      coverVersion: met.course.coverVersion,
       unanswered: [],
     },
   };

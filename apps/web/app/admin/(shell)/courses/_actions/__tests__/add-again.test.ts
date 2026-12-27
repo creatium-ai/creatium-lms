@@ -64,12 +64,23 @@ describe('a new course that an earlier try made, with other words in the form by
   });
 
   it('leaves a picture of its own that the course has by now', async () => {
-    there(made({ coverPhoto: null, coverVersion: '2' }));
+    there(made({ coverPhoto: null, coverVersion: crypto.randomUUID() }));
 
     await addCourse(LATER, KEY, [FIRST]);
 
     expect(changed()?.coverPhoto).toBeUndefined();
   });
+
+  it.each([null, crypto.randomUUID()])(
+    'says which uploaded picture was there, as a chosen photo would delete it (%s)',
+    async (coverVersion) => {
+      there(made({ coverVersion }));
+
+      await addCourse({ ...FIRST, coverPhoto: 'desk-sunset' }, KEY, [FIRST]);
+
+      expect(changed()).toMatchObject({ coverPhoto: 'desk-sunset', was: { coverVersion } });
+    },
+  );
 
   it('shows words that no try sent, and changes nothing', async () => {
     there(made({ title: 'Theirs now' }));
