@@ -1,5 +1,6 @@
 /* global window, document */
 const node = (id) => document.getElementById(id);
+const aria = 'aria-label';
 const dialog = document.querySelector('dialog');
 const statusLine = node('status');
 const list = node('courses');
@@ -7,8 +8,6 @@ const DAY = 86400000;
 const local = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
 });
 const date = new Intl.DateTimeFormat(undefined, {
   month: 'short',
@@ -48,6 +47,7 @@ function edit(row) {
   selected = row;
   node('course').textContent = row.title;
   node('error').textContent = '';
+  node('when').step = '60';
   node('when').min = localInput(Date.now() + 60000);
   node('when').value = localInput(row.reminder || Date.now() + 3600000);
   node('remove').hidden = !row.reminder;
@@ -63,22 +63,44 @@ async function visit(row) {
   statusLine.textContent = 'Could not open the course. Refresh your due dates and try again.';
 }
 
-function entry(row, current) {
+// Chromium uses the computer's regional clock for native time fields. The
+// presets, saved times, calendar and quiet hours all use that same renderer.
+function showReminder(small, at) {
+  small.textContent = 'Reminder · ' + local.format(at) + ' ';
+  const clock = document.createElement('input');
+  clock.type = 'time';
+  clock.value = localInput(at).slice(11);
+  clock.readOnly = true;
+  clock.tabIndex = -1;
+  clock.className = 'clock';
+  clock.setAttribute(aria, 'Reminder time');
+  small.append(clock);
+}
+
+function entry(row, current, primary) {
   const article = node('entry').content.firstElementChild.cloneNode(true);
   article.classList.toggle('current', current);
   const button = article.querySelector('.remind');
   button.querySelector('span').textContent = row.reminder ? 'Change' : 'Remind me';
   button.setAttribute(
-    'aria-label',
+    aria,
     (row.reminder ? 'Change reminder for ' : 'Remind me about ') + row.title,
   );
   button.addEventListener('click', () => edit(row));
+  const resume = article.querySelector('.continue');
+  if (primary && resume) {
+    resume.hidden = false;
+    resume.setAttribute(aria, 'Continue ' + row.title);
+    resume.onclick = () => visit(row);
+    button.classList.add('compact');
+    button.title = button.getAttribute(aria);
+  }
   article.querySelector('strong').textContent = row.title;
   article.querySelector('.open').addEventListener('click', () => visit(row));
   const small = article.querySelector('small');
   small.textContent = row.started ? 'In progress' : 'Not started';
   if (row.reminder) {
-    small.textContent = 'Reminder · ' + local.format(row.reminder);
+    showReminder(small, row.reminder);
   }
   if (current) {
     small.textContent = 'Reminder · Now';
@@ -88,10 +110,10 @@ function entry(row, current) {
 
 function render(rows, highlight) {
   const now = Date.now();
-  const future = rows.filter((row) => row.due > now);
-  const overdue = rows.filter((row) => row.due <= now).reverse();
+  // The main process has already filtered for access and sorted by deadline.
+  const primary = rows.find((row) => row.started);
   let last;
-  for (const row of [...future, ...overdue]) {
+  for (const row of rows) {
     const label = heading(row.due, now);
     if (label !== last) {
       const title = document.createElement('h2');
@@ -99,7 +121,7 @@ function render(rows, highlight) {
       list.append(title);
       last = label;
     }
-    list.append(entry(row, highlight === row.key));
+    list.append(entry(row, highlight === row.key, primary === row));
   }
   list.querySelector('.current')?.scrollIntoView({ block: 'nearest' });
 }
@@ -107,6 +129,9 @@ function render(rows, highlight) {
 async function refresh() {
   const version = ++sequence;
   list.replaceChildren();
+  if (node('empty')) {
+    node('empty').hidden = true;
+  }
   statusLine.textContent = 'Loading your courses…';
   const data = await window.today.list().catch(() => undefined);
   if (sequence !== version) {
@@ -116,12 +141,16 @@ async function refresh() {
     statusLine.textContent = 'Could not load your courses. Check your connection, then refresh.';
     return;
   }
-  node('address').textContent = data.address;
+  node('address').textContent = data.name || 'Your LMS';
   if (!data.rows) {
     statusLine.textContent = 'Sign in on your learner home, then refresh your due dates.';
     return;
   }
-  statusLine.textContent = data.rows.length ? '' : 'You have no upcoming or overdue courses.';
+  statusLine.textContent =
+    data.rows.length || node('empty') ? '' : 'Nothing due. You’re up to date.';
+  if (node('empty')) {
+    node('empty').hidden = data.rows.length > 0;
+  }
   render(data.rows, data.highlight);
 }
 

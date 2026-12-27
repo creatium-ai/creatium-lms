@@ -16,9 +16,11 @@ article,
 #courses h2 {
   font: var(--buttonMd);
   color: var(--text-secondary);
-  margin: var(--space-lg) 0 var(--space-xs);
+  margin: var(--space-md) 0 var(--space-xs);
 }
 article {
+  position: relative;
+  background: var(--surface-actionSecondary);
   border: var(--borderWidth-default) solid var(--border-default);
   border-radius: var(--corner-container);
   padding: var(--space-xs) var(--space-sm);
@@ -87,8 +89,33 @@ svg {
   padding: 0 var(--space-xs);
   font: var(--bodySm);
 }
-#choices span {
+#choices div {
+  position: relative;
+}
+#choices button {
+  width: 100%;
+  padding-right: 6rem;
+}
+input.clock {
+  pointer-events: none;
+  background: transparent;
+  border: none;
+  width: 5.5rem;
+  padding: 0;
+  min-height: 0;
+  font: var(--bodySm);
   color: var(--text-secondary);
+}
+.clock::-webkit-calendar-picker-indicator {
+  display: none;
+}
+#choices .clock {
+  position: absolute;
+  inset: 0 var(--space-xs) 0 auto;
+  text-align: right;
+}
+#choices .clock::-webkit-datetime-edit-fields-wrapper {
+  text-align: right;
 }
 #choices:has(~ footer #save:disabled) button {
   pointer-events: none;
@@ -103,10 +130,88 @@ label {
 }
 @media (max-width: 25rem) {
   .tile,
-  .remind svg {
+  .remind:not(.compact) svg {
     display: none;
   }
   article {
     padding: var(--space-xs);
   }
+}
+
+html {
+  scrollbar-width: thin;
+}
+#refresh {
+  background: transparent;
+}
+.details {
+  min-width: 0;
+  flex: 1;
+}
+.open {
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  max-width: 100%;
+}
+.open strong {
+  min-width: 0;
+}
+.open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--corner-container);
+}
+.open:enabled:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.details small {
+  margin-top: 0;
+}
+.remind,
+.continue {
+  position: relative;
+  z-index: 1;
+}
+.remind {
+  border: 0;
+  color: var(--text-link);
+  background: transparent;
+}
+.remind.compact {
+  max-width: var(--controlHeight-sm);
+  justify-content: center;
+}
+.remind.compact span {
+  display: none;
+}
+.continue {
+  min-height: var(--controlHeight-sm);
+  background: var(--surface-action);
+  color: var(--text-onAction);
+  font: var(--buttonSm);
+  padding: 0 var(--space-sm);
+  border: none;
+  border-radius: var(--corner-controlSm);
+}
+.continue:enabled:hover {
+  background: var(--surface-actionHover);
+}
+#empty:not([hidden]) {
+  display: grid;
+  justify-items: center;
+  margin-top: var(--space-lg);
+  padding: var(--space-xl);
+  background: var(--surface-actionSecondary);
+  border: var(--borderWidth-default) solid var(--border-default);
+  border-radius: var(--corner-container);
+}
+#empty .tile {
+  color: var(--surface-action);
+  margin-bottom: var(--space-sm);
+}
+#empty h2 {
+  color: var(--surface-action);
 }

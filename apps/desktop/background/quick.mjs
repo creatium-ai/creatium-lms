@@ -5,15 +5,22 @@ const dialog = document.querySelector('dialog');
 const menu = document.querySelector('#choices');
 const field = document.querySelector('#when');
 const form = dialog.querySelector('form');
-const local = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
 function button(label, time) {
   const choice = document.createElement('button');
   choice.type = 'button';
   choice.textContent = label;
-  const clock = document.createElement('span');
-  clock.textContent = local.format(time);
-  choice.append(clock);
+  const line = document.createElement('div');
+  const clock = document.createElement('input');
+  clock.type = 'time';
+  clock.value = new Date(time - new Date(time).getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(11, 16);
+  clock.readOnly = true;
+  clock.tabIndex = -1;
+  clock.className = 'clock';
+  clock.setAttribute('aria-label', label);
+  line.append(choice, clock);
   choice.onclick = () => {
     if (document.querySelector('#save').disabled) {
       return;
@@ -23,16 +30,21 @@ function button(label, time) {
       populate();
       return;
     }
+    field.step = '1';
     field.value = new Date(when - new Date(when).getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 19);
     form.requestSubmit();
   };
-  return choice;
+  return line;
 }
 
 function populate() {
-  menu.replaceChildren(...choices(Date.now()).map(([label, at]) => button(label, at)));
+  menu.replaceChildren(
+    ...choices(Date.now())
+      .sort((a, b) => a[1] - b[1])
+      .map(([label, at]) => button(label, at)),
+  );
 }
 dialog.addEventListener('beforetoggle', (event) => {
   if (event.newState === 'open') {
