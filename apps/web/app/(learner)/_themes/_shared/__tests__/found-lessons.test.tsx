@@ -166,9 +166,8 @@ describe('the lessons found', () => {
   });
 
   it('come once when one shown earlier is found by its description now', async () => {
-    const [last, next] = ['4', '5'].map((n) =>
-      lesson({ itemId: COURSE.replace(/1$/, n), title: `Box ${n}` }),
-    );
+    const last = lesson({ itemId: COURSE, title: 'Box cutters' });
+    const next = lesson({ itemId: crypto.randomUUID(), title: 'Boxes' });
     const words = { text: 'About a box', marks: [[8, 11]] as [number, number][] };
     const again = lesson({ title: 'Lifting', piece: words });
     answers(page([lesson(), last], 'next'), page([next, again]));
