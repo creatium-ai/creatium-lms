@@ -10,6 +10,7 @@ import path from 'node:path';
 import { _electron as electron, expect as check } from '@playwright/test';
 import executablePath from 'electron';
 import { checkReminderSettings, companyPage, serveCourses } from './settings.mjs';
+import { checkToday } from './today.mjs';
 
 const output = process.env.DESKTOP_EVIDENCE;
 const expect = check.configure({ timeout: 15000 });
@@ -134,6 +135,7 @@ async function checkSessions(app, launcher) {
   const second = await openSite(app, launcher, address + '/two');
   assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);
   await checkReminderSettings(app, first, second, screenshot);
+  await checkToday(app, first, second, screenshot);
   await launcher.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(launcher.locator('li')).toHaveCount(2);
   await launcher.getByText(address + '/one').click();

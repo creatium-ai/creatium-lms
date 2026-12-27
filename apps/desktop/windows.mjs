@@ -33,17 +33,21 @@ export function createWindow(title, preload, size = {}) {
   return win;
 }
 
-export function localWindow(title, preload, size) {
+export function localWindow(title, preload, size, inactive = false) {
   const win = createWindow(title, preload, size);
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   win.webContents.on('will-redirect', (event) => event.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.once('ready-to-show', () => reveal(win));
+  win.once('ready-to-show', () => reveal(win, inactive));
   return win;
 }
 
-export function reveal(win) {
+export function reveal(win, inactive = false) {
   if (process.argv.includes('--hidden')) {
+    return;
+  }
+  if (inactive) {
+    win.showInactive();
     return;
   }
   if (win.isMinimized()) {

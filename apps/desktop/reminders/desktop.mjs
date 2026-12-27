@@ -5,6 +5,7 @@ import { app, ipcMain, Menu, Notification } from 'electron';
 import { localWindow, reveal } from '../windows.mjs';
 import { readCourses } from './learner.mjs';
 import { CourseWatch } from './watch.mjs';
+import { attachToday } from '../today/desktop.mjs';
 
 const settings = path.join(import.meta.dirname, 'settings.html');
 const hidden = process.argv.includes('--hidden');
@@ -21,15 +22,13 @@ function showNotice(host, title, clicked) {
   return notice;
 }
 
-function stopOnSignOut(page, watch) {
+function stopOnSignOut(page, stop) {
   const cookies = page.session.cookies;
   function changed(_event, cookie, cause, removed) {
-    if (
-      removed &&
-      cause !== 'overwrite' &&
-      ['lms_company', 'lms_refresh_token'].includes(cookie.name)
-    ) {
-      watch.stop();
+    // Replacing the LMS cookie is a site switch. Refresh tokens rotate normally.
+    const signedOut = cookie.name === 'lms_refresh_token' && cause !== 'overwrite';
+    if (removed && (cookie.name === 'lms_company' || signedOut)) {
+      stop();
     }
   }
   cookies.on('changed', changed);
@@ -38,12 +37,12 @@ function stopOnSignOut(page, watch) {
       event.isMainFrame &&
       /\/(auth|sign-in|sign-out|logout)(\/|$)/.test(new URL(event.url).pathname)
     ) {
-      watch.stop();
+      stop();
     }
   });
   page.once('destroyed', () => {
     cookies.off('changed', changed);
-    watch.stop();
+    stop();
   });
 }
 
@@ -62,8 +61,14 @@ export function attachReminders(win, address) {
   });
   const site = { watch, address };
   sites.set(win, site);
-  stopOnSignOut(page, watch);
-  win.once('closed', () => site.editor?.destroy());
+  const closeSchedule = attachToday(win, address, watch.open);
+  stopOnSignOut(page, () => {
+    watch.stop();
+    closeSchedule();
+    if (site.editor && !site.editor.isDestroyed()) {
+      site.editor.destroy();
+    }
+  });
 }
 
 function configure(_item, owner) {

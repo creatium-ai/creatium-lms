@@ -5,6 +5,7 @@ import { expect as check } from '@playwright/test';
 const expected = check.configure({ timeout: 15000 });
 const company = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
 const requests = [];
+export const fixture = { courses: [] };
 const endpoint = '/learner-api/me/courses?lms=' + company;
 export const companyPage = '<script>localStorage.setItem("lms_open","' + company + '")</script>';
 
@@ -12,22 +13,30 @@ export function serveCourses(request, response) {
   requests.push([request.url, request.headers['sec-fetch-site'], request.headers.cookie]);
   response.setHeader('Content-Type', 'application/json');
   const nextCursor = request.url === endpoint ? 'second' : null;
-  response.end(JSON.stringify({ items: [], nextCursor }));
+  const items = nextCursor && request.headers.cookie === 'fictional=one' ? fixture.courses : [];
+  response.end(JSON.stringify({ items, nextCursor }));
+}
+
+export async function openTool(app, site, menuId) {
+  const windowId = await (await app.browserWindow(site)).evaluate((win) => win.id);
+  const opened = app.waitForEvent('window', { timeout: 20000 });
+  await app.evaluate(
+    ({ BrowserWindow, Menu, app }, { id, menuId }) => {
+      const win = BrowserWindow.fromId(id);
+      app.emit('browser-window-focus', {}, win);
+      const item = Menu.getApplicationMenu().getMenuItemById(menuId);
+      if (!item?.enabled) {
+        throw new Error('Missing course menu action');
+      }
+      item.click(item, win);
+    },
+    { id: windowId, menuId },
+  );
+  return opened;
 }
 
 async function edit(app, site) {
-  const windowId = await (await app.browserWindow(site)).evaluate((win) => win.id);
-  const opened = app.waitForEvent('window', { timeout: 20000 });
-  await app.evaluate(({ BrowserWindow, Menu, app }, id) => {
-    const win = BrowserWindow.fromId(id);
-    app.emit('browser-window-focus', {}, win);
-    const item = Menu.getApplicationMenu().getMenuItemById('course-notifications');
-    if (!item?.enabled) {
-      throw new Error('Missing course notification settings');
-    }
-    item.click(item, win);
-  }, windowId);
-  const editor = await opened;
+  const editor = await openTool(app, site, 'course-notifications');
   await expected(editor.locator('#enabled')).toBeEnabled();
   return editor;
 }

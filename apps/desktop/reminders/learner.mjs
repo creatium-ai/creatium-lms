@@ -1,8 +1,8 @@
 /* global localStorage, fetch, AbortSignal */
 import { destination } from '../address.mjs';
 
-// Keep titles, descriptions, covers and other course content out of the main process.
-function fields(row) {
+// Only the schedule asks for titles. Reminders never need course content.
+function fields(row, withTitles) {
   const { enrolmentId, enrolledAt, dueAt, endsAt, ended, state, countedAs, available } = row;
   return {
     enrolmentId,
@@ -13,13 +13,18 @@ function fields(row) {
     state,
     countedAs,
     available,
-    course: { id: row.course?.id },
+    course: {
+      id: row.course?.id,
+      ...(withTitles && typeof row.course?.title === 'string'
+        ? { title: row.course.title.slice(0, 160) }
+        : {}),
+    },
   };
 }
 
 // This self-contained function runs in an isolated renderer world, only in the top frame.
 // Same browser credentials and page-LMS check as the learner app. No cookies enter the shell.
-async function readPage(pick) {
+async function readPage(pick, withTitles) {
   const id = localStorage.getItem('lms_open');
   if (!/^[\da-f-]{36}$/i.test(id)) {
     return null;
@@ -48,7 +53,7 @@ async function readPage(pick) {
     if (!validPage(rows)) {
       return null;
     }
-    items.push(...rows.map(pick));
+    items.push(...rows.map((row) => pick(row, withTitles)));
     if (!nextCursor) {
       return { id, items };
     }
@@ -58,14 +63,18 @@ async function readPage(pick) {
 }
 
 // No supplied text is interpolated. Never call code in the LMS's own JavaScript world.
-const query = Object.freeze({ code: '(' + readPage.toString() + ')(' + fields.toString() + ')' });
+const script = '(' + readPage.toString() + ')(' + fields.toString();
+const reminders = Object.freeze({ code: script + ',false)' });
+const schedule = Object.freeze({ code: script + ',true)' });
 
-export async function readCourses(page, origin) {
+export async function readCourses(page, origin, withTitles = false) {
   if (page.isDestroyed() || destination(origin, page.getURL()) !== 'inside') {
     return null;
   }
   const frame = page.mainFrame;
-  const result = await page.executeJavaScriptInIsolatedWorld(1001, [query]);
+  const result = await page.executeJavaScriptInIsolatedWorld(1001, [
+    withTitles ? schedule : reminders,
+  ]);
   if (
     page.isDestroyed() ||
     frame !== page.mainFrame ||

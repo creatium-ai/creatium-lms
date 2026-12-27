@@ -24,6 +24,14 @@ pnpm --filter @open-lms/desktop test:desktop
 
 The desktop check needs a graphical session and the Electron runtime. It starts an ephemeral loopback server, serves the LMS sample lesson from this repository, and checks navigation, bad addresses, unreachable pages, embedded frames and session isolation. Set `DESKTOP_EVIDENCE` to a folder to save launcher and lesson screenshots.
 
+## Today and next
+
+Choose **File → Today and next** from a signed-in LMS window. The schedule opens on demand and shows overdue and upcoming courses with due dates. Open a course by choosing its title. Use Refresh to see changes. Completed courses and courses without access stay out of the list.
+
+Use **Remind me** to choose a local time for a course. The schedule reopens at that time and highlights the course after checking access again. Use **Change** to edit or remove the reminder. Closing the schedule keeps it set. Closing the LMS, switching companies or signing out clears it. Nothing is scheduled by default.
+
+Course due days follow the LMS in UTC. These personal reminders stay in the app and do not require desktop notifications, a tray icon, a system shortcut or calendar access.
+
 ## Course reminders
 
 From a signed-in LMS window, choose **File → Course notifications**. Enable desktop notifications, select the events and quiet hours, then save. Each window starts with reminders off. Preferences last only for that window and sign-in. Turning them off cancels the next check, closes the current reminder and ignores pending results.

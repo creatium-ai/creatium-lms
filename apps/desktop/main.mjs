@@ -5,6 +5,7 @@ import { app, ipcMain, Menu } from 'electron';
 import { siteAddress } from './address.mjs';
 import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
 import { attachReminders, notificationMenu, registerSettings } from './reminders/desktop.mjs';
+import { registerToday, todayMenu } from './today/desktop.mjs';
 
 app.enableSandbox();
 app.setName('Your LMS');
@@ -86,6 +87,7 @@ function makeMenu() {
       label: 'File',
       submenu: [
         { label: 'Open or switch LMS…', accelerator: 'CmdOrCtrl+L', click: selectSite },
+        todayMenu,
         notificationMenu,
         { type: 'separator' },
         { role: 'close' },
@@ -119,6 +121,7 @@ app.on('window-all-closed', () => {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(makeMenu());
   registerSettings();
+  registerToday();
   fromLauncher('connect', connect);
   fromLauncher('addresses', () => [...sites.keys()]);
   app.on('activate', () => {
