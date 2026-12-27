@@ -54,10 +54,7 @@ function registerUnpublish(api: Api, db: () => Database): void {
     response: Course,
     handler: async ({ principal, params, requestId }) => {
       const actor = actorOf(principal, requestId);
-      return describeCourse(
-        db(),
-        turned(await setPublished(db(), actor, params.courseId, false)),
-      );
+      return describeCourse(db(), turned(await setPublished(db(), actor, params.courseId, false)));
     },
   });
 }

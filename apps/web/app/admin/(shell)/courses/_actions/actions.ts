@@ -10,13 +10,7 @@ import {
   type CountResult,
   type UnassignResult,
 } from './assign';
-import {
-  addCourse,
-  addToolCourse,
-  changeCourse,
-  sendPicture,
-  type SaveResult,
-} from './change';
+import { addCourse, addToolCourse, changeCourse, sendPicture, type SaveResult } from './change';
 import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
 import { setDates, type DatesResult } from './dates';

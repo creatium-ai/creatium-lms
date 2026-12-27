@@ -50,13 +50,7 @@ export function SaveOrNext({ course, isDirty, isSaving, save, go }: NextProps): 
   const isReady = useIsClient();
   // Two buttons, by their keys: a press on one never lands on the other that takes its place.
   return course.published ? (
-    <Button
-      key="save"
-      size="lg"
-      loading={isSaving}
-      disabled={!isDirty}
-      onClick={() => void save()}
-    >
+    <Button key="save" size="lg" loading={isSaving} disabled={!isDirty} onClick={() => void save()}>
       {C.save}
     </Button>
   ) : (

@@ -36,7 +36,10 @@ const lost = (): ModulesAnswer => LOST;
 
 const isUncertain = ({ kind }: Failure): boolean => kind === 'unreachable' || kind === 'failed';
 
-async function send({ courseId, isLive, save, onSend }: SaveRun, edit: Edit): Promise<SaveEnd | null> {
+async function send(
+  { courseId, isLive, save, onSend }: SaveRun,
+  edit: Edit,
+): Promise<SaveEnd | null> {
   const sending = asSent(edit);
   onSend(sending);
   const modules = savedOf(edit.draft, edit.base);

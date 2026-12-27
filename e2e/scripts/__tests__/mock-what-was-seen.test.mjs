@@ -14,8 +14,7 @@ const lesson = {
   content: { kind: 'link', url: 'https://learn.example.org/b', completionRule: 'on_confirm' },
 };
 const body = (more) => ({ revision: 0, modules: [{ title: 'One', items: [lesson] }], ...more });
-const save = (token, published, more) =>
-  saveModules(token, course(published), false, body(more));
+const save = (token, published, more) => saveModules(token, course(published), false, body(more));
 
 test('a save from a page that showed a draft is refused once the course is live', () => {
   const answer = save('refused', true, { wasPublished: false });
