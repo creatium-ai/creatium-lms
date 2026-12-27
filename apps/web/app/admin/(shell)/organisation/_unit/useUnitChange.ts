@@ -19,14 +19,7 @@ export interface UnitChange {
   clear: () => void;
 }
 
-async function send(action: UnitAction): Promise<ShownResult> {
-  try {
-    return await changeUnitAction(action);
-  } catch {
-    return { kind: 'unreachable' };
-  }
-}
-
+/** What the dialog says of the last change that was not made. */
 function useProblem() {
   const [error, setError] = useState<string | null>(null);
   const [refused, setRefused] = useState<UnitReason | null>(null);
@@ -35,6 +28,14 @@ function useProblem() {
     setRefused(null);
   };
   return { error, setError, refused, setRefused, clear };
+}
+
+async function send(action: UnitAction): Promise<ShownResult> {
+  try {
+    return await changeUnitAction(action);
+  } catch {
+    return { kind: 'unreachable' };
+  }
 }
 
 /**
