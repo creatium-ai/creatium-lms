@@ -20,6 +20,8 @@ function CoachSwitch({ connector, connections }: Omit<ConnectorRowProps, 'onLeav
   const { busy, share, unsure } = connections;
   const { id, coachesMayUse, name } = connector;
   const isUnsure = unsure.includes(id);
+  // A press on what nobody knows could do the opposite of what the person wants.
+  const isStill = busy !== null || isUnsure;
   if (coachesMayUse === null) {
     return null;
   }
@@ -37,8 +39,10 @@ function CoachSwitch({ connector, connections }: Omit<ConnectorRowProps, 'onLeav
         aria-label={`${COACHES_SWITCH}: ${name}`}
         checked={coachesMayUse}
         // Not `disabled`, which would drop the keyboard focus from the switch just used.
-        aria-disabled={busy !== null}
-        onChange={() => (busy === null ? void share(connector, !coachesMayUse) : undefined)}
+        aria-disabled={isStill}
+        // The browser takes the mixed state off a box that is pressed, unless the press is undone.
+        onClick={(event) => (isUnsure ? event.preventDefault() : undefined)}
+        onChange={() => (isStill ? undefined : void share(connector, !coachesMayUse))}
       />
       {COACHES_SWITCH}
     </label>

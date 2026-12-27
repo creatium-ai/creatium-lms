@@ -5,7 +5,7 @@ import { change } from '../../../helpers/learning';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { LearnerPage } from '../../../pages/learner-page';
 
-const UNSURE = 'No answer came, so this may or may not be saved. It is safe to try again.';
+const UNSURE = 'No answer came, so this may or may not be saved. Look again to find out.';
 const CUT_OFF = /ERR_CONNECTION_RESET/;
 
 /** What a page sends to `path` arrives and is done, but the connection is gone before the answer. */
@@ -77,6 +77,16 @@ test.describe('Settings on a bad network', () => {
     const again = learner.button('Look again');
     await expectTouchTarget(again, 'Look again');
     await expect(learner.main.getByText('Not known')).toBeVisible();
+
+    // From off to a yes nobody knows of: one more press could mean either, so it sends nothing.
+    const box = learner.main.getByRole('checkbox', { name: /Coaches and roleplays may use/ });
+    let sent = 0;
+    page.on('request', (one) => void (sent += one.url().endsWith('/coaches') ? 1 : 0));
+    await box.click({ force: true });
+    await box.press('Space');
+    await expect(box).toBeChecked({ indeterminate: true });
+    await expect(box).toBeFocused();
+    expect(sent).toBe(0);
     await atEverySize(page, () => expect(again).toBeVisible());
     await again.click();
     await expect(coaches).toBeChecked();
@@ -84,6 +94,9 @@ test.describe('Settings on a bad network', () => {
       learner.main.getByText('Coaches and roleplays may use Google Drive.'),
     ).toBeVisible();
     await expect(again).toHaveCount(0);
+    await coaches.click();
+    await expect(coaches).not.toBeChecked();
+    expect(sent).toBe(1);
   });
 
   test('goes on to Settings when the account was connected without an answer', async ({

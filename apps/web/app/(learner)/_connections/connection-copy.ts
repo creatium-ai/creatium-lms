@@ -118,6 +118,10 @@ export const coachesSaid = (name: string, allowed: boolean): string =>
     : `Coaches and roleplays no longer use ${name}.`;
 export const COACHES_FAILURE = 'That was not saved. Try again.';
 
+/** For a change whose answer was lost, when what is stored could not be read either. */
+export const NOBODY_KNOWS =
+  'No answer came, so this may or may not be saved. Look again to find out.';
+
 export const removeFailure = (name: string): string =>
   `${name} could not be disconnected. Try again.`;
 

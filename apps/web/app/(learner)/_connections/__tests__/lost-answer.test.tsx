@@ -4,12 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../test/connections';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
-import { UNSURE_MESSAGE } from '../../../_ui/lost-answer';
 import { disconnect, letCoachesUse } from '../../_client/learner-api';
 import { readConnectors } from '../../_client/my-settings';
 import { LOOK_AGAIN } from '../../_client/what-is-stored';
 import { Settings } from '../../_themes/paper/Settings';
-import { connectorOf } from '../connection-copy';
+import { connectorOf, NOBODY_KNOWS } from '../connection-copy';
 
 vi.mock(
   'next/navigation',
@@ -81,7 +80,7 @@ describe('the yes to coaches, when its answer is lost', () => {
     vi.mocked(letCoachesUse).mockResolvedValue(failure('offline'));
     cannotLook();
     fireEvent.click(coaches());
-    await waitFor(() => expect(said()).toBe(UNSURE_MESSAGE));
+    await waitFor(() => expect(said()).toBe(NOBODY_KNOWS));
     // Neither the old state nor the new one is shown as certain.
     expect(screen.queryByRole('switch')).toBeNull();
     const box = screen.getByRole<HTMLInputElement>('checkbox', { name: /Coaches and roleplays/ });
@@ -91,7 +90,7 @@ describe('the yes to coaches, when its answer is lost', () => {
     button(LOOK_AGAIN).focus();
     fireEvent.click(button(LOOK_AGAIN));
     await waitFor(() => expect(readConnectors).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(said()).toBe(UNSURE_MESSAGE));
+    await waitFor(() => expect(said()).toBe(NOBODY_KNOWS));
 
     stored(connected({ coachesMayUse: true }));
     fireEvent.click(button(LOOK_AGAIN));
@@ -100,12 +99,46 @@ describe('the yes to coaches, when its answer is lost', () => {
     expect(letCoachesUse).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { was: false, asked: 'yes' },
+    { was: true, asked: 'no' },
+  ])('sends nothing more while nobody knows whether the $asked is stored', async ({ was }) => {
+    show(connected({ coachesMayUse: was }));
+    vi.mocked(letCoachesUse).mockResolvedValue(failure('offline'));
+    cannotLook();
+    fireEvent.click(coaches());
+    await waitFor(() => expect(said()).toBe(NOBODY_KNOWS));
+    const box = screen.getByRole<HTMLInputElement>('checkbox', { name: /Coaches and roleplays/ });
+    expect(box.getAttribute('aria-disabled')).toBe('true');
+    expect(box.disabled).toBe(false);
+    box.focus();
+    fireEvent.click(box);
+    expect(letCoachesUse).toHaveBeenCalledTimes(1);
+    // A press alone would make the browser show the old answer as if it were certain.
+    expect(box.indeterminate).toBe(true);
+    expect(document.activeElement).toBe(box);
+    expect(button(LOOK_AGAIN).getAttribute('aria-disabled')).not.toBe('true');
+
+    stored(connected({ coachesMayUse: !was }));
+    fireEvent.click(button(LOOK_AGAIN));
+    await waitFor(() => expect(coaches().checked).toBe(!was));
+    expect(coaches().getAttribute('aria-disabled')).toBe('false');
+    vi.mocked(letCoachesUse).mockResolvedValue({ ok: true, data: null });
+    stored(connected({ coachesMayUse: was }));
+    fireEvent.click(coaches());
+    await waitFor(() => expect(coaches().checked).toBe(was));
+    expect(vi.mocked(letCoachesUse).mock.calls).toEqual([
+      ['google_drive', !was],
+      ['google_drive', was],
+    ]);
+  });
+
   it('sees it by itself when the person comes back to the window', async () => {
     show(connected({ coachesMayUse: false }));
     vi.mocked(letCoachesUse).mockResolvedValue(failure('offline'));
     cannotLook();
     fireEvent.click(coaches());
-    await waitFor(() => expect(said()).toBe(UNSURE_MESSAGE));
+    await waitFor(() => expect(said()).toBe(NOBODY_KNOWS));
     stored(connected({ coachesMayUse: true }));
     await comeBack();
     await waitFor(() => expect(coaches().checked).toBe(true));
@@ -201,9 +234,23 @@ describe('disconnecting, when its answer is lost', () => {
     vi.mocked(disconnect).mockResolvedValue(failure('offline'));
     cannotLook();
     await leave();
-    await waitFor(() => expect(said()).toBe(UNSURE_MESSAGE));
+    await waitFor(() => expect(said()).toBe(NOBODY_KNOWS));
     expect(button(LOOK_AGAIN)).toBeTruthy();
     expect(screen.getByText('Not known')).toBeTruthy();
+  });
+
+  it('can be asked for again meanwhile, which still disconnects', async () => {
+    show(connected());
+    vi.mocked(disconnect).mockResolvedValue(failure('offline'));
+    cannotLook();
+    await leave();
+    await waitFor(() => expect(said()).toBe(NOBODY_KNOWS));
+    vi.mocked(disconnect).mockResolvedValue(failure('not_found'));
+    stored(connection());
+    await leave();
+    expect(await screen.findByText('Google Drive is disconnected.')).toBeTruthy();
+    expect(button('Connect Google Drive')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: LOOK_AGAIN })).toBeNull();
   });
 
   it('stays unknown while something else fails, until it is read', async () => {
@@ -212,7 +259,7 @@ describe('disconnecting, when its answer is lost', () => {
     vi.mocked(disconnect).mockResolvedValue(failure('offline'));
     cannotLook();
     await leave();
-    await waitFor(() => expect(said()).toBe(UNSURE_MESSAGE));
+    await waitFor(() => expect(said()).toBe(NOBODY_KNOWS));
     fireEvent.click(button('Notion'));
     vi.mocked(letCoachesUse).mockResolvedValue(failure('internal'));
     fireEvent.click(coaches());

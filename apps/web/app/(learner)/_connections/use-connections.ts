@@ -3,7 +3,6 @@
 import { COACHES_NOTICE } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { UNSURE_MESSAGE } from '../../_ui/lost-answer';
 import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
 import {
   disconnect,
@@ -18,7 +17,7 @@ import { useLaterLook } from '../_client/use-later-look';
 import type { Connector } from '../_learning/model';
 import { backFrom, leaveFor } from './away';
 import { coachesAnswer, removal, type Change } from './change';
-import { notFinished, notKnown, startFailure } from './connection-copy';
+import { NOBODY_KNOWS, notFinished, notKnown, startFailure } from './connection-copy';
 import { useItems, type Items } from './use-items';
 import { useOnComeBack } from './use-on-come-back';
 
@@ -118,7 +117,7 @@ function useChanges(given: Items) {
     tell({ busy: changes[0]?.id ?? '' });
     const stored = await look();
     if (stored === null) {
-      tell({ failure: UNSURE_MESSAGE });
+      tell({ failure: NOBODY_KNOWS });
     } else if (changes.some(({ isMade }) => !isMade(stored))) {
       later.plan(() => void look());
     }
