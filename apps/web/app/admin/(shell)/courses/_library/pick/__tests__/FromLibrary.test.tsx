@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_CALLS } from '../../../_write/pages-client';
@@ -58,26 +58,26 @@ describe('the library in the Add lesson popup', () => {
         doc: { type: 'doc', content: [{ type: 'image', attrs: { pictureId, alt: 'Demo' } }] },
       },
     });
-    let reveal: () => void = () => {};
+    const observed = vi.fn();
+    let reveal!: () => void;
     vi.stubGlobal(
       'IntersectionObserver',
       class {
         constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
           reveal = () => callback([{ isIntersecting: true }]);
         }
-        observe() {}
+        observe = observed;
         disconnect() {}
       },
     );
     answers(found([{ ...SALES, content: { kind: 'page', pageId } }]));
     show();
-    const button = await screen.findByRole('button', { name: /Sales guide/ });
+    await waitFor(() => expect(observed).toHaveBeenCalled());
+    const button = screen.getByRole('button', { name: /Sales guide/ });
     expect(read).not.toHaveBeenCalled();
-    reveal();
-    await waitFor(() =>
-      expect(button.querySelector('img')?.getAttribute('src')).toContain(
-        '/admin-api/lesson-pictures/' + pictureId,
-      ),
+    await act(async () => reveal());
+    expect(button.querySelector('img')?.getAttribute('src')).toContain(
+      '/admin-api/lesson-pictures/' + pictureId,
     );
     expect(read).toHaveBeenCalledExactlyOnceWith(pageId);
   });
