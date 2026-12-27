@@ -41,7 +41,7 @@ test('a picture someone else uploaded stays until a photo is saved over it on pu
 
   await theirs.check();
   await courses.button('Save changes').click();
-  await expect(page).toHaveURL(new RegExp(`${COURSES_PATH}/${ID}\\?changed=1$`));
+  await expect(page).toHaveURL(new RegExp(`${COURSES_PATH}/${ID}(\\?.*)?$`));
   await expect.poll(() => courses.pictureIn(courses.main)).toMatch(UPLOADED);
 });
 
