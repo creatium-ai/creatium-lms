@@ -6,6 +6,7 @@ import { checkUpdates } from './updates/desktop.mjs';
 import { attachQuick, quickMenu, registerQuick } from './quick/desktop.mjs';
 import { siteAddress } from './address.mjs';
 import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
+import { calendarMenu, registerCalendar } from './calendar/desktop.mjs';
 import { Background } from './background/desktop.mjs';
 import { notificationMenu, todayMenu } from './background/panels.mjs';
 
@@ -100,6 +101,7 @@ function makeMenu() {
         ...quickMenu,
         todayMenu,
         notificationMenu,
+        calendarMenu,
         { label: 'Settings…', click: () => background.settings() },
         { type: 'separator' },
         { role: 'close' },
@@ -129,6 +131,7 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     Menu.setApplicationMenu(makeMenu());
+    registerCalendar(sites);
     fromLauncher('connect', connect);
     fromLauncher('addresses', () => background.addresses());
     background.start();
