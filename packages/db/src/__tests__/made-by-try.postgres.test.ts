@@ -168,4 +168,39 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
 
     expect(await findCourse(db, org, made.id)).toMatchObject({ title: 'Theirs' });
   });
+
+  /** Enough tries and rounds for two inserts to meet, which one of each does not. */
+  const ROUNDS = 30;
+  const AT_ONCE = 8;
+  async function twiceAtOnce(send: (key: string) => Promise<unknown>): Promise<void> {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const key = randomUUID();
+      const tries = Array.from({ length: AT_ONCE }, () => send(key));
+      const answers = (await Promise.all(tries)) as { id: string }[];
+      expect(new Set(answers.map(({ id }) => id)).size).toBe(1);
+    }
+  }
+
+  it.each([
+    [
+      'library item',
+      (key: string) =>
+        addLibraryItem(db, sender, {
+          key,
+          title: 'Mine',
+          description: null,
+          content: {
+            kind: 'link',
+            contentUrl: 'https://example.com/a',
+            completionRule: 'on_confirm',
+          },
+          thumbnailUrl: null,
+        }),
+    ],
+    ['learning path', (key: string) => createPath(db, sender, { key, title: 'Mine' })],
+    ['tool', (key: string) => addTool(key)],
+    ['course', async (key: string) => ((await addCourse(key)) as { course: unknown }).course],
+  ])('makes one %s of many tries at the same moment', async (_name, send) => {
+    await twiceAtOnce(send);
+  });
 });
