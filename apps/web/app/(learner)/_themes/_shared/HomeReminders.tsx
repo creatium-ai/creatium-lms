@@ -4,7 +4,7 @@ import { styled } from '@mui/material/styles';
 import { Button, RowList } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useContext, useEffect, useState } from 'react';
-import { nextMidnight, remindersFor, utcDay, type Reminder } from '../../_home/due-reminders';
+import { nextChange, remindersFor, type Reminder } from '../../_home/due-reminders';
 import { FrameTheme } from '../same-theme';
 
 const Section = styled('section')(({ theme }) => ({
@@ -57,15 +57,15 @@ const Course = styled('span')(({ theme }) => ({
   '&[data-dark] time[data-tone="soon"]': { color: theme.maker.scale.gold[200] },
 }));
 
-function useDay(initial: number) {
-  const [day, setDay] = useState(initial);
+function useNow(initial: number, courses: readonly Reminder[]) {
+  const [time, setTime] = useState(initial);
   useEffect(() => {
     let timer: number;
     function refresh() {
       const now = Date.now();
-      setDay(utcDay(now));
+      setTime(now);
       window.clearTimeout(timer);
-      timer = window.setTimeout(refresh, nextMidnight(now));
+      timer = window.setTimeout(refresh, nextChange(courses, now));
     }
     refresh();
     document.addEventListener('visibilitychange', refresh);
@@ -73,13 +73,13 @@ function useDay(initial: number) {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, []);
-  return day;
+  }, [courses]);
+  return time;
 }
 
 const title = 'Due soon or late';
-function tone(days: number) {
-  if (days < 0) {
+function tone(days: number, late: boolean) {
+  if (late) {
     return 'late';
   }
   return days <= 1 ? 'soon' : undefined;
@@ -87,14 +87,14 @@ function tone(days: number) {
 
 interface Props {
   courses: readonly Reminder[];
-  today: number;
+  now: number;
 }
 
 /** Inside the same frame as Home, so company colors, language and the chosen look carry through. */
-export function HomeReminders({ courses, today }: Props) {
+export function HomeReminders({ courses, now }: Props) {
   const router = useRouter();
   const dark = useContext(FrameTheme) === 'studio';
-  const rows = remindersFor(courses, useDay(today));
+  const rows = remindersFor(courses, useNow(now, courses));
   if (rows.length === 0) {
     return null;
   }
@@ -105,7 +105,7 @@ export function HomeReminders({ courses, today }: Props) {
         <img src={course.cover} alt="" loading="lazy" />
         <span>
           {course.title}
-          <time dateTime={course.due} data-tone={tone(course.days)}>
+          <time dateTime={course.due} data-tone={tone(course.days, course.late)}>
             {course.description}
           </time>
         </span>

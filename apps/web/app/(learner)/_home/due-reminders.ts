@@ -19,9 +19,36 @@ export interface Reminder {
   due: string;
 }
 
+function pending(
+  course: CourseCard,
+): course is CourseCard & { due: NonNullable<CourseCard['due']> } {
+  return (
+    !!course.due &&
+    Number.isFinite(Date.parse(course.due.at)) &&
+    course.closed === undefined &&
+    course.state !== 'completed'
+  );
+}
+
+/** Only three distinct later courses can affect the three reminders shown. */
+export function earliestDue(cards: readonly CourseCard[]): CourseCard[] {
+  const unique = new Map<string, CourseCard>();
+  for (const card of cards
+    .filter(pending)
+    .sort((a, b) => Date.parse(a.due.at) - Date.parse(b.due.at))) {
+    if (!unique.has(card.id)) {
+      unique.set(card.id, card);
+    }
+    if (unique.size === SHOWN) {
+      break;
+    }
+  }
+  return [...unique.values()];
+}
+
 export function dueCourses(courses: readonly CourseCard[], active: HomeCourse | null): Reminder[] {
   return courses.flatMap((course): Reminder[] => {
-    if (!course.due || course.closed !== undefined || course.state === 'completed') {
+    if (!pending(course)) {
       return [];
     }
     const { id, title, cover, state, due } = course;
@@ -38,23 +65,27 @@ export function dueCourses(courses: readonly CourseCard[], active: HomeCourse | 
   });
 }
 
-function when(days: number) {
+function when(days: number, late: boolean) {
   if (days < 0) {
     return `${-days} ${days === -1 ? 'day' : 'days'} late, was due`;
   }
   if (days === 0) {
-    return 'Due today,';
+    return late ? 'Overdue today,' : 'Due today,';
   }
   return days === 1 ? 'Due tomorrow,' : `Due in ${days} days,`;
 }
 
 /** The first three by deadline. A course inherited through several paths appears once. */
-export function remindersFor(courses: readonly Reminder[], today: number) {
+export function remindersFor(courses: readonly Reminder[], now: number) {
+  const today = utcDay(now);
   const seen = new Set<string>();
   return courses
-    .map((course) => ({ ...course, days: utcDay(Date.parse(course.due)) - today }))
+    .map((course) => {
+      const time = Date.parse(course.due);
+      return { ...course, time, days: utcDay(time) - today, late: time < now };
+    })
     .filter(({ days }) => days <= SUMMARY_DUE_SOON_DAYS)
-    .sort((a, b) => a.days - b.days)
+    .sort((a, b) => a.time - b.time)
     .filter(({ id }) => {
       if (seen.has(id)) {
         return false;
@@ -63,5 +94,20 @@ export function remindersFor(courses: readonly Reminder[], today: number) {
       return true;
     })
     .slice(0, SHOWN)
-    .map((course) => ({ ...course, description: `${when(course.days)} ${longDay(course.due)}` }));
+    .map((course) => ({
+      ...course,
+      description: `${when(course.days, course.late)} ${longDay(course.due)}`,
+    }));
+}
+
+/** Revisit a timed deadline as soon as it becomes overdue, or at the next UTC day. */
+export function nextChange(courses: readonly Reminder[], now: number) {
+  let wait = nextMidnight(now);
+  for (const { due } of courses) {
+    const at = Date.parse(due);
+    if (at >= now) {
+      wait = Math.min(wait, at - now + 1);
+    }
+  }
+  return wait;
 }

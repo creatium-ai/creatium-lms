@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { SUMMARY_DUE_SOON_DAYS } from '@open-lms/contracts';
-import { dueCourses, remindersFor, utcDay, nextMidnight } from '../due-reminders';
+import { dueCourses, remindersFor, utcDay, nextMidnight, nextChange } from '../due-reminders';
 import type { CourseCard, HomeCourse } from '../model';
 
 const tomorrow = '2027-01-01T23:59:59.999Z';
 const late = '2026-12-30T23:59:59.999Z';
-const today = utcDay(Date.parse('2026-12-31T23:59:59.999Z'));
+const now = Date.parse('2026-12-31T12:00:00Z');
+const today = utcDay(now);
 const card = (id: string, at: string): CourseCard => ({
   id,
   title: id,
@@ -30,7 +31,7 @@ describe('reminders on Home', () => {
       ],
       null,
     );
-    const shown = remindersFor(list, today);
+    const shown = remindersFor(list, now);
     expect(shown.map(({ id, description }) => [id, description])).toEqual([
       ['B', '1 day late, was due December 30'],
       ['C', 'Due today, December 31'],
@@ -47,13 +48,13 @@ describe('reminders on Home', () => {
       ],
       null,
     );
-    expect(remindersFor(due, today).map(({ id }) => id)).toEqual(['A']);
+    expect(remindersFor(due, now).map(({ id }) => id)).toEqual(['A']);
     const four = dueCourses(
       [1, 2, 3, 4].map((n) => card(String(n), at(n))),
       null,
     );
-    expect(remindersFor(four, today).map(({ id }) => id)).toEqual(['1', '2', '3']);
-    expect(remindersFor(four, today)[2]?.description).toBe('Due in 3 days, January 3');
+    expect(remindersFor(four, now).map(({ id }) => id)).toEqual(['1', '2', '3']);
+    expect(remindersFor(four, now)[2]?.description).toBe('Due in 3 days, January 3');
   });
   it('sends the active course to the next lesson and another to its own course', () => {
     const active: HomeCourse = {
@@ -81,8 +82,21 @@ describe('reminders on Home', () => {
     const now = Date.parse('2026-12-31T23:59:59.999Z');
     expect(nextMidnight(now)).toBe(1);
     const row = dueCourses([card('A', late)], null);
-    expect(remindersFor(row, utcDay(now + 1))[0]?.description).toBe(
-      '2 days late, was due December 30',
-    );
+    expect(remindersFor(row, now + 1)[0]?.description).toBe('2 days late, was due December 30');
   });
+});
+
+it('orders deadlines by time and turns late immediately after a timed deadline', () => {
+  const list = dueCourses(
+    [card('Later', '2026-12-31T18:00:00Z'), card('First', '2026-12-31T12:00:00Z')],
+    null,
+  );
+  expect(nextChange(list, now)).toBe(1);
+  expect(remindersFor(list, now)[0]).toMatchObject({ id: 'First', late: false });
+  expect(remindersFor(list, now + 1)[0]).toMatchObject({
+    id: 'First',
+    late: true,
+    description: 'Overdue today, December 31',
+  });
+  expect(nextChange(list, now + 1)).toBe(6 * 3600000);
 });

@@ -1,7 +1,7 @@
-import { cleanup, fireEvent } from '@testing-library/react';
+import { act, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../test/render';
-import { utcDay, type Reminder } from '../../../_home/due-reminders';
+import type { Reminder } from '../../../_home/due-reminders';
 import { HomeReminders } from '../HomeReminders';
 
 const push = vi.hoisted(() => vi.fn());
@@ -17,6 +17,7 @@ const first: Reminder = {
 };
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   push.mockClear();
 });
@@ -31,9 +32,7 @@ it('shows each course only once and takes the learner to the selected course', (
     href: '/courses/fire',
     due: '2026-12-28T23:59:59Z',
   };
-  const page = renderInTheme(
-    <HomeReminders courses={[second, first, first]} today={utcDay(now)} />,
-  );
+  const page = renderInTheme(<HomeReminders courses={[second, first, first]} now={now} />);
   expect(page.getAllByRole('listitem')).toHaveLength(2);
   expect(page.getAllByRole('listitem')[0]?.textContent).toContain(
     '1 day late, was due December 26',
@@ -46,6 +45,18 @@ it('shows each course only once and takes the learner to the selected course', (
 });
 
 it('leaves no heading or empty card when nothing is due', () => {
-  const page = renderInTheme(<HomeReminders courses={[]} today={utcDay(now)} />);
+  const page = renderInTheme(<HomeReminders courses={[]} now={now} />);
   expect(page.queryByRole('region')).toBeNull();
+});
+
+it('updates a timed deadline while the learner keeps Home open', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+  const course = { ...first, due: new Date(now + 1000).toISOString() };
+  const page = renderInTheme(<HomeReminders courses={[course]} now={now} />);
+  expect(page.getByText('Due today, December 27').getAttribute('data-tone')).toBe('soon');
+  act(() => {
+    vi.advanceTimersByTime(1001);
+  });
+  expect(page.getByText('Overdue today, December 27').getAttribute('data-tone')).toBe('late');
 });
