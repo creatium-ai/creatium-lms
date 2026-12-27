@@ -39,7 +39,7 @@ export function wordMarks(theme: Theme): CSSObject {
   // Use opaque colors here. A translucent highlight over a note would mix two tints.
   // Paper and Atlas give Maker a CSS variable. Only the frame knows its value.
   const teal = theme.maker.scale.teal['700'];
-  const main = teal.startsWith('#') ? teal : makerTokens.teal['800'];
+  const main = teal.startsWith('#') ? teal : '#10454B';
   const accent = theme.maker.scale.gold['400'];
   const gray = makerTokens.ink['600'];
   const link = `var(--lesson-main, ${ownWords(main)[mode]})`;
