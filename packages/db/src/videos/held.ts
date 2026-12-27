@@ -37,6 +37,17 @@ async function pageAsWritten(tx: Transaction, pageId: string): Promise<string | 
   return page && `${pageId}@${page.revision}`;
 }
 
+/**
+ * The uploaded file or the page of an item, in one place as no item has both. With a place for each,
+ * what an upload noted before files could be lessons would no longer be the same text.
+ */
+async function fileOrPage(
+  tx: Transaction,
+  { fileId, pageId }: Pick<typeof courseItems.$inferSelect, 'fileId' | 'pageId'>,
+) {
+  return fileId ?? (pageId && (await pageAsWritten(tx, pageId)));
+}
+
 /** The captions of a video: the sweep takes them along with the file, so they are part of it. */
 async function captionsAsSaved(tx: Transaction, videoId: string): Promise<string | undefined> {
   const saved = Object.entries(await captionsSavedAt(tx, videoId));
@@ -70,8 +81,7 @@ export async function contentHeld(
     kind,
     videoId,
     ltiToolId,
-    item?.pageId && (await pageAsWritten(tx, item.pageId)),
-    item?.fileId,
+    item && (await fileOrPage(tx, item)),
     packageId,
     launchTargetId,
     written(contentUrl),

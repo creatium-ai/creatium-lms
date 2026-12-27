@@ -12,8 +12,8 @@ export interface LessonFileGarbage {
 }
 
 /**
- * Keeps since when nothing names a file, and forgets it once something does. Saving a lesson writes
- * nothing here: a file that a save holds just now is passed over until the next sweep.
+ * Keeps since when nothing names a file, and forgets it once something does. Saving a lesson forgets
+ * it too. A file that a save holds just now is passed over until the next sweep.
  */
 const noteUnused = (db: Database) =>
   db.execute(

@@ -27,8 +27,11 @@ library or straight in a course. The largest is 100 MB, unless your IT team set 
 - A PDF opens in the course page. Learners save a Word file or slides, and open them on their own
   computer.
 - The lesson is done when the learner chooses **I have finished**.
-- What a file is, is read from the file and not from its name. Files with macros or a password, and old
-  `.doc` and `.ppt` files, are refused. Save an old file as `.docx`, `.pptx` or PDF first.
+- What a file is, is read from the file and not from its name. Word files and slides
+  with macros or a password, and old `.doc` and `.ppt` files, are refused. Save an old file as `.docx`,
+  `.pptx` or PDF first.
+- A PDF that asks for a password to open is not refused, and learners can't read it without that
+  password. Save it without one before you upload it.
 - To put in a newer version, upload it in the lesson. People who were done stay done.
 - A file can take the place of a written page. If someone changes the page after you uploaded the file,
   nothing is saved: look at the page, and upload the file again if you still want it there.

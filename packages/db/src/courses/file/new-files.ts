@@ -6,6 +6,8 @@ import { type Database } from '../../sign-in.js';
 
 /** How long files may take to be stored, and their course to be made, before the sweep may come. */
 const TIME_TO_STORE = sql`interval '6 hours'`;
+/** More than it takes to write the course once its files are kept: the sweep must not come then. */
+const TIME_TO_WRITE = sql`interval '10 minutes'`;
 
 /**
  * Notes where files are about to be stored for a course that is not there yet. Should the API stop
@@ -43,7 +45,8 @@ export async function keepFiles(
       and(
         eq(packageLeftovers.organisationId, organisationId),
         inArray(packageLeftovers.storagePrefix, [...storagePrefixes]),
-        gt(packageLeftovers.removedAt, sql`now()`),
+        // By the clock: the transaction can have waited long for its locks since `now()`.
+        gt(packageLeftovers.removedAt, sql`clock_timestamp() + ${TIME_TO_WRITE}`),
       ),
     )
     .returning({ storagePrefix: packageLeftovers.storagePrefix });

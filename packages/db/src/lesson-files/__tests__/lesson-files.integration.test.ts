@@ -325,6 +325,29 @@ describe('the clean-up', () => {
     expect(await used()).toBe(1000);
   });
 
+  it.each(['a course', 'the library'])(
+    'starts the day again when no sweep saw that %s had it in between',
+    async (place) => {
+      const fileId = await seedLessonFile(t.db, org, OLD);
+      const link = { title: 'Link', description: null, content: LINK_CONTENT };
+      if (place === 'a course') {
+        const courseId = await seedCourse(t.db, org, EMPTY);
+        expect(await save(courseId, [lesson(fileId)])).toMatchObject({ status: 'saved' });
+        expect(await save(courseId, [link], 1)).toMatchObject({ status: 'saved' });
+      } else {
+        const { id } = (await addLibraryItem(t.db, unnamed(org), {
+          ...lesson(fileId),
+          category: null,
+          thumbnailUrl: null,
+        } as Parameters<typeof addLibraryItem>[2])) as { id: string };
+        await updateLibraryItem(t.db, unnamed(org), id, { content: LINK_CONTENT });
+      }
+      expect(await swept(fileId)).toEqual([]);
+      await aDayLater(fileId);
+      expect(await swept(fileId)).toEqual([fileId]);
+    },
+  );
+
   it('waits a day with an upload whose bytes may still appear in storage', async () => {
     const file = { fileName: 'a.pdf', byteSize: 10 };
     const { id } = await startLessonFile(t.db, unnamed(org), file);

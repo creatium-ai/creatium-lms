@@ -15,7 +15,10 @@ export const DELETED_COURSE_DAYS = 30;
 /** At most this many go in one run. What is left waits for the next one. */
 const A_RUN = 500;
 
-/** Held in the order in which a save holds them, so that neither waits for the other. */
+/**
+ * Held in the order in which a save holds them, and after the pages, so that neither waits for the
+ * other.
+ */
 async function hideFilesOf(tx: Transaction, courseId: string): Promise<void> {
   const itsFiles = tx
     .select({ id: courseItems.fileId })

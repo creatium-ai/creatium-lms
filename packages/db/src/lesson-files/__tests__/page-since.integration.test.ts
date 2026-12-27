@@ -36,6 +36,20 @@ async function writeOn(revision = 1): Promise<void> {
   expect((await savePage(t.db, org, { id: pageId, revision }, page)).status).toBe('saved');
 }
 
+/** The clock of the database here counts in milliseconds, so two steps can have one time. */
+const uploadedAfter = () =>
+  seedLessonFile(t.db, org, { createdAt: sql`now() + interval '1 second'` as unknown as Date });
+
+/** A file whose upload began at the very time the page was last saved. */
+async function uploadedAsSaved(): Promise<string> {
+  const [{ updatedAt }] = await t.db
+    .update(lessonPages)
+    .set({ updatedAt: sql`date_trunc('second', now())` })
+    .where(eq(lessonPages.id, pageId))
+    .returning();
+  return seedLessonFile(t.db, org, { createdAt: updatedAt });
+}
+
 const textOf = async () =>
   (await t.db.select().from(lessonPages).where(eq(lessonPages.id, pageId)))[0].doc;
 
@@ -86,9 +100,16 @@ describe('a file for a lesson that is a page', () => {
     expect(await textOf()).toEqual(SINCE);
   });
 
+  it('is refused when the page and the upload have the same time', async () => {
+    await writeOn();
+    expect(await putInPlace(fileContent(await uploadedAsSaved()))).toMatchObject({
+      status: 'item_changed',
+    });
+  });
+
   it('takes the place of a page that was last written on before the upload', async () => {
     await writeOn();
-    const fileId = await seedLessonFile(t.db, org);
+    const fileId = await uploadedAfter();
     expect(await putInPlace(fileContent(fileId))).toMatchObject({ status: 'saved' });
     expect(await itemNow()).toMatchObject({ kind: 'file', pageId: null, fileId });
   });
@@ -116,7 +137,8 @@ it('does not take the place of a page in the library that was written on since',
   const itemNow = async () =>
     (await t.db.select().from(libraryItems).where(eq(libraryItems.id, id)))[0];
   expect(await itemNow()).toMatchObject({ kind: 'page', pageId });
-  const late = await seedLessonFile(t.db, org);
+  expect(await change(await uploadedAsSaved())).toBe('changed_elsewhere');
+  const late = await uploadedAfter();
   await change(late);
   expect(await itemNow()).toMatchObject({ kind: 'file', pageId: null, fileId: late });
 });

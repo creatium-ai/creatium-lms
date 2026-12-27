@@ -179,7 +179,7 @@ describe('nothing is made', () => {
   const later = (hours: number) =>
     t.db
       .update(packageLeftovers)
-      .set({ removedAt: sql`now() - make_interval(hours => ${hours})` })
+      .set({ removedAt: sql`now() - ${hours} * interval '1 hour'` })
       .where(eq(packageLeftovers.organisationId, org));
 
   it('when storing the files took so long that they may be swept away', async () => {
@@ -189,6 +189,14 @@ describe('nothing is made', () => {
     expect(await add(wholeCourse(files))).toEqual({ status: 'files_gone' });
     await expectNothingMade();
     expect(await noted()).toBe(1);
+  });
+
+  it('when their time ends while the course is still being written', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    await later(-0.05);
+    expect(await add(wholeCourse(files))).toEqual({ status: 'files_gone' });
+    await expectNothingMade();
   });
 
   it('when they were swept away', async () => {

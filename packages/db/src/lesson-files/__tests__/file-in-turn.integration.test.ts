@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedInModules } from '../../__tests__/course-item-seeds.js';
+import { hideItem, seedInModules } from '../../__tests__/course-item-seeds.js';
 import { FILE_ITEM, seedLessonFile } from '../../__tests__/file-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { launchItem } from '../../courses/items/launch.js';
@@ -58,5 +58,18 @@ describe('the file of a lesson in a course that opens in order', () => {
     await begin({ ...who, itemId });
     await putInOrder(who.courseId);
     expect(await given(ask)).toBe(fileId);
+  });
+
+  it('is not given for a lesson that is taken out before its order is looked at', async () => {
+    const { who, itemId, ask } = await secondLesson();
+    await putInOrder(who.courseId);
+    const { db } = test;
+    const removing = Object.assign(Object.create(db) as typeof db, {
+      transaction: async (run: Parameters<typeof db.transaction>[0]) => {
+        await hideItem(db, itemId);
+        return db.transaction(run);
+      },
+    });
+    expect(await lessonFileFor(removing, ask)).toBeUndefined();
   });
 });

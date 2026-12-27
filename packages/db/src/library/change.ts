@@ -153,10 +153,12 @@ export const updateLibraryItem = (
       if (isStale(item, seenUpdatedAt)) {
         return 'changed_elsewhere';
       }
+      // The page is held before the file: see `isWrittenSince`.
+      const isLate = await isTooLate(tx, item, changes.content?.fileId);
       if (!(await hasFile(tx, actor, changes.content))) {
         return 'no_such_file';
       }
-      if (await isTooLate(tx, item, changes.content?.fileId)) {
+      if (isLate) {
         return 'changed_elsewhere';
       }
       await writeChanges(tx, actor, id, changes, changed);

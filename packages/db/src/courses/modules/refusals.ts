@@ -57,8 +57,8 @@ export async function refusalOfParts(
   if (!(await haveAllPages(tx, organisationId, pagesOf(ready.plan)))) {
     return { status: 'no_such_page' };
   }
+  // The pages are held before the files: see `isWrittenSince`.
+  const late = await refusalOfLateFile(tx, ready, held);
   const [fileId] = await holdLessonFiles(tx, organisationId, filesOf(ready.plan));
-  return fileId === undefined
-    ? refusalOfLateFile(tx, ready, held)
-    : { status: 'no_such_file', fileId };
+  return fileId === undefined ? late : { status: 'no_such_file', fileId };
 }

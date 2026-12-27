@@ -119,9 +119,12 @@ export const savePage = (
     if (!(await holdPictures(tx, organisationId, page.pictureIds))) {
       return { status: 'no_such_picture' };
     }
+    // The time of writing: `now()` is from before the wait for the course, and a file uploaded in
+    // the meantime would seem to come after this text. See `isWrittenSince`.
+    const updatedAt = sql`clock_timestamp()`;
     const [row] = await tx
       .update(lessonPages)
-      .set({ ...page, revision: sql`${lessonPages.revision} + 1`, updatedAt: sql`now()` })
+      .set({ ...page, revision: sql`${lessonPages.revision} + 1`, updatedAt })
       .where(eq(lessonPages.id, held.id))
       .returning(saved);
     return { status: 'saved', page: row };

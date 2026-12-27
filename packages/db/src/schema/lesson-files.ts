@@ -35,8 +35,8 @@ export const lessonFiles = pgTable(
     readyAt: timestamp('ready_at', { withTimezone: true }),
     /**
      * Since when nothing is known to want it: a sweep found that nothing names it, or storage did
-     * not say whether it kept the upload. The clean-up waits a day from then. Saving a lesson does
-     * not write it, so it can be out of date until the next sweep.
+     * not say whether it kept the upload. The clean-up waits a day from then. Saving a lesson
+     * with the file forgets it.
      */
     unusedSince: timestamp('unused_since', { withTimezone: true }),
     /** When a course that had it was deleted for good. No lesson takes it from then on. */

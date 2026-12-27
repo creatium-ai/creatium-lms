@@ -30,7 +30,8 @@ Upload a PDF, a Word file (`.docx`) or a PowerPoint file (`.pptx`) as a lesson, 
 - A PDF opens in the course page. Learners save a Word file or slides and open them on their own computer.
 - The lesson is done when the learner says so.
 - The largest file is 100 MB, unless you change `LESSON_FILE_MAX_MB`. Let your proxy take uploads that large.
-- Files with macros or a password are refused, and so are old `.doc` and `.ppt` files. Save those as `.docx`, `.pptx` or PDF first.
+- Word and PowerPoint files with macros or a password are refused, and so are old `.doc` and `.ppt` files. Save those as `.docx`, `.pptx` or PDF first.
+- A PDF that asks for a password is not refused, but learners can't open it without that password. Save it without one first.
 
 A file no lesson uses is removed after a day.
 

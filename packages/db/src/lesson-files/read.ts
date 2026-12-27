@@ -1,8 +1,8 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
 import { opensLater } from '../courses/items/in-order.js';
-import { mayStart, type LaunchRequest } from '../courses/launch.js';
+import { holdCourse, mayStart, type LaunchRequest } from '../courses/launch.js';
 import { rowsOf } from '../courses/raw.js';
 import { lessonFiles } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -21,6 +21,8 @@ const readyIn = (organisationId: string, ids: readonly string[]) =>
 /**
  * Which of these are not files of the organisation that are there to use. The others are held to
  * the end of the transaction, so the sweep cannot take one before the item that names it is saved.
+ * They are wanted again: once their last lesson lets go of them, their day starts anew. Held for the
+ * change at once, as two saves that share a file first could not both go on to it.
  */
 export async function holdLessonFiles(
   tx: Transaction,
@@ -36,7 +38,19 @@ export async function holdLessonFiles(
     .from(lessonFiles)
     .where(readyIn(organisationId, ids))
     .orderBy(asc(lessonFiles.id))
-    .for('share');
+    .for('no key update');
+  await tx
+    .update(lessonFiles)
+    .set({ unusedSince: null })
+    .where(
+      and(
+        inArray(
+          lessonFiles.id,
+          held.map(({ id }) => id),
+        ),
+        isNotNull(lessonFiles.unusedSince),
+      ),
+    );
   const there = new Set(held.map(({ id }) => id));
   return ids.filter((id) => !there.has(id));
 }
@@ -66,15 +80,24 @@ export interface LessonFileRequest extends LaunchRequest {
 
 /**
  * The file of an item, for someone who may open that item right now: the rule of a launch, also in a
- * course that opens in order. It starts nothing. Undefined for every reason why not.
+ * course that opens in order. It starts nothing. Undefined for every reason why not. The course is
+ * held as for a launch, so no lesson is taken out or moved between the questions.
  */
-export async function lessonFileFor(
+export const lessonFileFor = (
   db: Database,
+  request: LessonFileRequest,
+): Promise<StoredLessonFile | undefined> =>
+  db.transaction(async (tx) =>
+    (await holdCourse(tx, request)) ? findFile(tx, request) : undefined,
+  );
+
+async function findFile(
+  tx: Transaction,
   request: LessonFileRequest,
 ): Promise<StoredLessonFile | undefined> {
   type Found = StoredLessonFile & { byteSize: number | string; isInOrder: boolean };
   const [found] = await rowsOf<Found>(
-    db,
+    tx,
     sql`select f.id::text as "id", f.storage_key as "storageKey", f.byte_size::float8 as "byteSize",
           f.content_type as "contentType", f.file_name as "fileName", c.in_order as "isInOrder"
         from enrolments e
@@ -89,6 +112,7 @@ export async function lessonFileFor(
     return undefined;
   }
   const { isInOrder, ...file } = found;
-  const waits = isInOrder && (await db.transaction((tx) => opensLater(tx, request)));
-  return waits ? undefined : { ...file, byteSize: Number(file.byteSize) };
+  return isInOrder && (await opensLater(tx, request))
+    ? undefined
+    : { ...file, byteSize: Number(file.byteSize) };
 }
