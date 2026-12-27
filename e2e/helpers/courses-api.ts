@@ -1,6 +1,7 @@
 import type {
   DueDate,
   EnrolmentRulesPage,
+  EnrolmentRuleTarget,
   MarkCompleteBody,
   UpdateCourseBody,
 } from '@open-lms/contracts';
@@ -92,6 +93,19 @@ export async function redateRuleElsewhere(
     data: { due },
   });
   expect(response.ok(), 'mock API saved the due date').toBe(true);
+}
+
+/** Someone else gives a course to an audience, with a due date. */
+export async function assignElsewhere(
+  request: APIRequestContext,
+  token: string,
+  { course, ...rule }: { course: string; target: EnrolmentRuleTarget; due: DueDate },
+): Promise<void> {
+  const response = await request.post(`${MOCK_API_URL}/courses/${course}/enrolment-rules`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: rule,
+  });
+  expect(response.status(), 'mock API saved the rule').toBe(201);
 }
 
 /** Every course request the web app has made for one token, as "METHOD path?query". */
