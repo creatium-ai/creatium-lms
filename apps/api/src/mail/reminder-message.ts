@@ -30,12 +30,15 @@ function subjectOf(courses: readonly DueLetterCourse[]): string {
 
 /** The first ones each with a button. A longer list ends with one that leads to all of them. */
 function listOf(courses: readonly DueLetterCourse[], links: CourseMailLinks): ListedCourse[] {
-  const first = courses.slice(0, LISTED).map(({ id, title, dueAt, inDays }) => ({
-    title: oneLine(title),
-    note: `${dueWords(inDays)} · ${day.format(dueAt)}`,
-    button: 'Open the course',
-    url: links.courseUrl(id),
-  }));
+  const first = [...courses]
+    .sort((left, right) => left.inDays - right.inDays)
+    .slice(0, LISTED)
+    .map(({ id, title, dueAt, inDays, started }) => ({
+      title: oneLine(title),
+      note: `${dueWords(inDays)} · ${day.format(dueAt)}`,
+      button: started ? 'Continue' : 'Start',
+      url: links.courseUrl(id),
+    }));
   const more = courses.length - first.length;
   const rest = {
     title: `And ${more} more`,
