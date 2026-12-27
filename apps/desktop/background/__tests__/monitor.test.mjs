@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import test from 'node:test';
+import { DEFAULTS } from '../../reminders/policy.mjs';
+import { Monitor } from '../monitor.mjs';
+import { minute, nextCheck } from '../planner.mjs';
+
+const day = minute * 1440;
+const id = 'fbbf0ebe-2fbc-48a1-a88b-f34e98a31f38';
+const enrolmentId = 'a0cbf79d-7452-4ac8-80b9-ae65306fa63e';
+const item = {
+  course: { id, title: '<img src=x>' },
+  enrolmentId,
+  state: 'not_started',
+  available: true,
+};
+
+function setup(start = new Date(2026, 5, 1, 12).getTime()) {
+  const h = {
+    now: start,
+    items: [{ ...item, dueAt: new Date(start + day).toISOString() }],
+    notices: [],
+    pages: [],
+    calls: 0,
+    state: {},
+    power: {},
+    pause: 0,
+  };
+  const actions = {
+    clock: () => h.now,
+    read: async () => {
+      h.calls++;
+      if (h.failure) {
+        throw new Error('Unavailable');
+      }
+      return h.signedOut ? null : { id, items: h.items };
+    },
+    power: () => h.power,
+    commit: () => {
+      h.disk = JSON.stringify(h.state);
+    },
+    show: (title, click) => {
+      const notice = Object.assign(new EventEmitter(), {
+        title,
+        click,
+        close: () => notice.emit('close'),
+      });
+      h.notices.push(notice);
+      return notice;
+    },
+    pause: () => h.pause,
+    close() {},
+    open: (route) => h.pages.push(route),
+  };
+  h.restart = () => {
+    h.state = JSON.parse(h.disk ?? '{}');
+    h.monitor = new Monitor(h.state, actions);
+  };
+  h.advance = async (ms) => {
+    h.now += ms;
+    await h.monitor.tick();
+  };
+  h.restart();
+  return h;
+}
+
+test('restart and resume coalesce missed reminders, persist before display and recheck on click', async () => {
+  const h = setup();
+  await h.monitor.save({ ...DEFAULTS, enabled: true, quiet: false });
+  assert.equal(h.notices.length, 1);
+  assert.equal(await h.monitor.choose(enrolmentId, h.now + minute), true);
+  assert.ok(!h.disk.includes('img'));
+  h.restart();
+  h.now += 120 * minute;
+  await Promise.all([h.monitor.tick(), h.monitor.tick()]);
+  assert.equal(h.notices.length, 2);
+  assert.equal(h.notices[1].title, 'Course reminder');
+  h.restart();
+  await h.advance(minute);
+  assert.equal(h.notices.length, 2);
+  await h.notices[1].click();
+  assert.deepEqual(h.pages, ['/courses/' + id]);
+  h.items = [];
+  await h.notices[0].click();
+  assert.equal(h.pages.length, 1);
+});
+
+test('overnight quiet hours and a pause survive restart and hold both types exactly once', async () => {
+  const h = setup(new Date(2026, 5, 1, 22).getTime());
+  await h.monitor.save({ ...DEFAULTS, enabled: true });
+  await h.monitor.choose(enrolmentId, h.now + minute);
+  await h.advance(9 * 60 * minute);
+  assert.equal(h.notices.length, 0);
+  h.pause = h.now + 61 * minute;
+  h.restart();
+  await h.advance(60 * minute);
+  assert.equal(h.notices.length, 0);
+  await h.advance(minute);
+  assert.equal(h.notices.length, 1);
+  assert.deepEqual(h.state.alarms, []);
+  h.restart();
+  await h.advance(20 * minute);
+  assert.equal(h.notices.length, 1);
+});
+
+test('local alarms use the cache between checks, survive offline sleep and can be canceled', async () => {
+  const h = setup();
+  await h.monitor.choose(enrolmentId, h.now + minute);
+  h.monitor.cancel(enrolmentId);
+  h.restart();
+  await h.advance(minute);
+  assert.equal(h.notices.length, 0);
+  await h.monitor.choose(enrolmentId, h.now + minute);
+  const count = h.calls;
+  await h.advance(minute);
+  assert.equal(h.calls, count);
+  assert.equal(h.notices.length, 1);
+  await h.monitor.choose(enrolmentId, h.now + minute);
+  h.power.offline = true;
+  await h.advance(day);
+  assert.equal(h.calls, count + 1);
+  assert.equal(h.notices.length, 2);
+});
+
+test('background floor, jitter, battery, offline, failure backoff and no restart burst', async () => {
+  assert.equal(
+    nextCheck(0, {}, () => 0),
+    15 * minute,
+  );
+  assert.equal(
+    nextCheck(0, { battery: true }, () => 0.5),
+    31 * minute,
+  );
+  assert.equal(
+    nextCheck(0, { offline: true }, () => 0),
+    60 * minute,
+  );
+  const h = setup();
+  await h.monitor.refresh();
+  h.restart();
+  await h.advance(15 * minute - 1);
+  assert.equal(h.calls, 1);
+  h.failure = true;
+  await h.advance(3 * minute);
+  assert.ok(h.state.next >= h.now + 30 * minute);
+  await h.advance(15 * minute);
+  assert.equal(h.calls, 2);
+});
+
+test('sign out warns only once, clears alarms and stops asking even after restart', async () => {
+  const h = setup();
+  await h.monitor.choose(enrolmentId, h.now + day);
+  h.signedOut = true;
+  await h.advance(20 * minute);
+  assert.equal(h.notices.length, 1);
+  assert.match(h.notices[0].title, /Sign in/);
+  assert.deepEqual(h.state.alarms, []);
+  h.restart();
+  await h.advance(day);
+  assert.equal(h.calls, 2);
+  assert.equal(h.notices.length, 1);
+});
+
+test('removal invalidates in-flight reads and old notification clicks', async () => {
+  const h = setup();
+  await h.monitor.save({ ...DEFAULTS, enabled: true, quiet: false });
+  const pending = h.monitor.refresh();
+  h.monitor.reset(true);
+  assert.equal(await pending, null);
+  await h.notices[0].click();
+  assert.deepEqual(h.pages, []);
+  assert.deepEqual(h.state.rows, []);
+});
+
+test('a pause crossing the due date keeps one reminder, even across a restart', async () => {
+  const h = setup(Date.UTC(2026, 5, 2, 23, 50));
+  h.items[0].dueAt = new Date(h.now + 15 * minute).toISOString();
+  h.pause = h.now + 60 * minute;
+  await h.monitor.save({ ...DEFAULTS, enabled: true, quiet: false });
+  assert.equal(h.notices.length, 0);
+  h.restart();
+  await h.advance(61 * minute);
+  assert.equal(h.notices.length, 1);
+  assert.equal(h.notices[0].title, 'Course reminder');
+  await h.advance(day);
+  assert.equal(h.notices.length, 1);
+});
+
+test('a deadline missed while asleep is delivered once with current wording', async () => {
+  const h = setup();
+  h.items[0].dueAt = new Date(h.now + 4 * day).toISOString();
+  await h.monitor.save({ ...DEFAULTS, enabled: true, quiet: false, overdue: true });
+  await h.advance(2 * day);
+  assert.equal(h.notices[0].title, 'A course is due soon');
+  await h.advance(4 * day);
+  assert.equal(h.notices[1].title, 'A course is overdue');
+  h.restart();
+  await h.advance(day);
+  assert.equal(h.notices.length, 2);
+});

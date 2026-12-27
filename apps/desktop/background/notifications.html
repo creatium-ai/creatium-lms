@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Notifications</title>
+    <link rel="stylesheet" href="preferences.css" />
+    <script src="../reminders/settings.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Notifications</h1>
+      <p id="address"></p>
+      <form>
+        <label class="master">
+          <span>Show notifications<small>Also when the window is closed</small></span>
+          <input id="enabled" type="checkbox" role="switch" disabled />
+        </label>
+        <fieldset disabled>
+          <legend>Tell me about</legend>
+          <div class="choices">
+            <label>New courses<input id="assigned" type="checkbox" role="switch" /></label>
+            <label
+              ><span>Due dates<small>3 days before and the day before</small></span
+              ><input id="upcoming" type="checkbox" role="switch"
+            /></label>
+            <label>Late courses<input id="overdue" type="checkbox" role="switch" /></label>
+          </div>
+          <section>
+            <label
+              ><span>Quiet hours<small>No notifications</small></span
+              ><input id="quiet" type="checkbox" role="switch"
+            /></label>
+            <div id="times">
+              <input id="start" aria-label="Start of quiet hours" type="time" required />
+              to
+              <input id="end" aria-label="End of quiet hours" type="time" required />
+            </div>
+          </section>
+        </fieldset>
+        <p id="error" role="alert"></p>
+        <footer>
+          <button type="button">Cancel</button>
+          <button type="submit" disabled>Save changes</button>
+        </footer>
+      </form>
+    </main>
+  </body>
+</html>

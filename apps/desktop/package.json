@@ -9,7 +9,8 @@
   "scripts": {
     "start": "electron .",
     "package:test": "node packaging/build.mjs",
-    "test": "node --test __tests__/*.test.mjs",
+    "test": "node --test __tests__/*.test.mjs background/__tests__/*.test.mjs",
+    "test:background": "node background/__tests__/windows.mjs",
     "test:desktop": "node __tests__/smoke.mjs",
     "lint": "eslint ."
   },

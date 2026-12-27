@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Settings</title>
+
+    <link rel="stylesheet" href="preferences.css" />
+    <script defer src="preferences.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Settings</h1>
+      <label class="master"
+        >Open when the computer starts<input type="checkbox" role="switch" id="startup" disabled
+      /></label>
+      <header>
+        <h2>Your LMSs</h2>
+        <button id="connectSite">Add LMS</button>
+      </header>
+      <p id="status" role="status">Loading…</p>
+      <ul></ul>
+      <p id="error" role="alert"></p>
+    </main>
+    <template>
+      <li>
+        <strong></strong>
+        <div>
+          <button class="notify">Course notifications</button><button class="remove">Remove</button>
+        </div>
+      </li>
+    </template>
+    <dialog aria-labelledby="question">
+      <h2 id="question">Remove this LMS?</h2>
+      <p id="address"></p>
+      <p>This clears reminders and signs you out on this computer.</p>
+      <form method="dialog">
+        <footer>
+          <button value="cancel" autofocus>Cancel</button
+          ><button value="remove" type="submit">Remove LMS</button>
+        </footer>
+      </form>
+    </dialog>
+  </body>
+</html>

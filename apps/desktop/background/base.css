@@ -1,0 +1,122 @@
+@import url('tokens.css');
+@font-face {
+  font-family: Inter;
+  src: url('../../web/public/assets/site/fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+}
+* {
+  box-sizing: border-box;
+}
+:root {
+  background: var(--surface-actionSecondary);
+  color: var(--text-primary);
+  font: var(--body);
+}
+body,
+h1,
+h2,
+p,
+fieldset {
+  margin: 0;
+}
+main {
+  max-width: 36rem;
+  margin: auto;
+  padding: var(--space-lg);
+}
+h1 {
+  font: var(--sectionTitle);
+  letter-spacing: var(--sectionTitle-tracking);
+}
+h2,
+legend {
+  font: var(--sectionHeader);
+  letter-spacing: var(--sectionHeader-tracking);
+}
+small,
+p {
+  display: block;
+  color: var(--text-secondary);
+  font: var(--bodySm);
+  overflow-wrap: anywhere;
+}
+p:not(:empty),
+small {
+  margin-top: var(--space-xxs);
+}
+#error:not(:empty),
+button.remove,
+#remove {
+  color: var(--status-error-fg);
+}
+button,
+input {
+  font: var(--buttonMd);
+  letter-spacing: var(--buttonMd-tracking);
+  color: inherit;
+  border: var(--borderWidth-default) solid var(--border-default);
+  border-radius: var(--corner-controlMd);
+  padding: 0 var(--space-md);
+  min-height: var(--controlHeight-md);
+  background: var(--surface-actionSecondary);
+}
+button {
+  cursor: pointer;
+}
+button:enabled:hover {
+  background: var(--surface-selectedSubtle);
+}
+:focus-visible {
+  outline: var(--borderWidth-focused) solid var(--border-focused);
+  box-shadow: var(--ring-focused);
+}
+button[type='submit'],
+#connectSite,
+#save {
+  background: var(--surface-action);
+  border-color: transparent;
+  color: var(--text-onAction);
+}
+button[type='submit']:enabled:hover,
+#connectSite:enabled:hover,
+#save:enabled:hover {
+  background: var(--surface-actionHover);
+}
+button:disabled,
+fieldset:disabled,
+input:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  justify-content: flex-end;
+  margin-top: var(--space-lg);
+}
+dialog {
+  border: 0;
+  border-radius: var(--corner-overlay);
+  color: inherit;
+  padding: var(--space-lg);
+  width: min(94%, 26rem);
+}
+dialog::backdrop {
+  background: var(--surface-scrim);
+}
+input {
+  min-height: var(--controlHeight-input);
+  border-color: var(--border-input);
+  font: var(--bodySm);
+  padding-inline: var(--space-xs);
+}
+@media (max-width: 26rem) {
+  main,
+  dialog {
+    padding: var(--space-md);
+  }
+  button {
+    padding-inline: var(--space-sm);
+  }
+}

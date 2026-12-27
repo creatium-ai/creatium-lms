@@ -1,0 +1,52 @@
+/* global AbortSignal */
+import { URL } from 'node:url';
+import { readCourses } from '../reminders/learner.mjs';
+
+export const validId = (value) =>
+  typeof value === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
+
+// Use the address's own Chromium cookie jar. No bearer token, renderer, content
+// script, redirects, or URL supplied in the API response is needed for polling.
+export async function backgroundCourses(request, address, id) {
+  if (!validId(id)) {
+    return null;
+  }
+  const url = new URL('/learner-api/me/courses', address);
+  url.searchParams.set('lms', id);
+  const items = [];
+  const signal = AbortSignal.timeout(15000);
+  for (let page = 0; page < 50; page++) {
+    const response = await request(url.href, {
+      origin: url.origin,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      redirect: 'error',
+      headers: { accept: 'application/json' },
+      signal,
+    });
+    if (response.status === 401 || response.status === 403) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error('Course list unavailable');
+    }
+    const batch = await response.json();
+    if (!Array.isArray(batch.items) || batch.items.length > 500) {
+      throw new Error('Invalid course list');
+    }
+    items.push(...batch.items);
+    if (!batch.nextCursor) {
+      return { id, items };
+    }
+    url.searchParams.set('cursor', batch.nextCursor);
+  }
+  throw new Error('Too many pages');
+}
+
+export function read(site, automatic, request) {
+  const { session, data, window } = site;
+  if (!automatic && window && !window.isDestroyed()) {
+    return readCourses(window.webContents, new URL(data.address).origin, true);
+  }
+  return backgroundCourses(request.bind(null, session), data.address, data.id);
+}

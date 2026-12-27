@@ -5,7 +5,9 @@ import { URL } from 'node:url';
 import { BrowserWindow, dialog, shell } from 'electron';
 import { destination } from './address.mjs';
 
-export function createWindow(title, preload, size = {}) {
+const secured = new WeakSet();
+
+export function createWindow(title, preload, size = {}, partition) {
   const win = new BrowserWindow({
     title,
     width: 1180,
@@ -16,7 +18,7 @@ export function createWindow(title, preload, size = {}) {
     show: false,
     backgroundColor: '#fffcf7',
     webPreferences: {
-      partition: 'lms-' + randomUUID(),
+      partition: partition ?? 'lms-' + randomUUID(),
       preload,
       nodeIntegration: false,
       contextIsolation: true,
@@ -28,7 +30,10 @@ export function createWindow(title, preload, size = {}) {
   const { session } = win.webContents;
   session.setPermissionRequestHandler((_page, _permission, respond) => respond(false));
   session.setPermissionCheckHandler(() => false);
-  session.on('will-download', (event) => event.preventDefault());
+  if (!secured.has(session)) {
+    session.on('will-download', (event) => event.preventDefault());
+    secured.add(session);
+  }
   win.on('page-title-updated', (event) => event.preventDefault());
   return win;
 }

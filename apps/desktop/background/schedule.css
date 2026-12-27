@@ -1,0 +1,112 @@
+@import url('base.css');
+header,
+article,
+.remind,
+.open,
+#choices button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+header,
+article,
+#choices button {
+  justify-content: space-between;
+}
+#courses h2 {
+  font: var(--buttonMd);
+  color: var(--text-secondary);
+  margin: var(--space-lg) 0 var(--space-xs);
+}
+article {
+  border: var(--borderWidth-default) solid var(--border-default);
+  border-radius: var(--corner-container);
+  padding: var(--space-xs) var(--space-sm);
+}
+article:has(+ article) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+article + article {
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.open,
+#refresh {
+  text-align: left;
+  min-width: 0;
+  border: none;
+  padding: var(--space-xxs);
+  color: var(--text-link);
+}
+#refresh {
+  width: var(--controlHeight-md);
+  text-align: center;
+}
+.open strong {
+  font: var(--body);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+svg {
+  width: var(--iconSize-md);
+  height: var(--iconSize-md);
+  stroke: currentColor;
+  fill: none;
+  stroke-width: var(--borderWidth-selected);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  background: var(--surface-selectedSubtle);
+  border-radius: var(--corner-controlMd);
+  width: var(--controlHeight-md);
+  height: var(--controlHeight-md);
+  flex: none;
+}
+.remind {
+  flex: none;
+  min-height: var(--controlHeight-sm);
+  padding: 0 var(--space-xs);
+  border-radius: var(--corner-controlSm);
+}
+.remind svg {
+  width: var(--iconSize-xs);
+}
+#choices {
+  display: grid;
+  margin: var(--space-md) 0;
+  border-block: var(--borderWidth-default) solid var(--border-default);
+  padding-block: var(--space-xxs);
+}
+#choices button {
+  border: 0;
+  padding: 0 var(--space-xs);
+  font: var(--bodySm);
+}
+#choices span {
+  color: var(--text-secondary);
+}
+#choices:has(~ footer #save:disabled) button {
+  pointer-events: none;
+}
+label {
+  font: var(--buttonMd);
+  display: block;
+  margin: 0 0 var(--space-xs) var(--space-xs);
+}
+#when {
+  width: 100%;
+}
+@media (max-width: 25rem) {
+  .tile,
+  .remind svg {
+    display: none;
+  }
+  article {
+    padding: var(--space-xs);
+  }
+}
