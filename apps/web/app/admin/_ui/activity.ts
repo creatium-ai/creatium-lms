@@ -17,10 +17,10 @@ import {
   type AfterName,
 } from './membership-words';
 import { ORGANISATION_DID } from './organisation-words';
-import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
+import { CALENDAR_LINK_DID, changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
-import { UPLOAD_DID } from './upload-words';
+import { UPLOAD_DID, UPLOAD_ENDS } from './upload-words';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
 export interface ActivityRow {
@@ -75,9 +75,12 @@ const DID: Readonly<Record<string, string>> = {
   'course.published': 'published',
   'course.unpublished': 'unpublished',
   'course.deleted': 'deleted',
+  'course.restored': 'restored',
+  'course.deleted_for_good': 'deleted',
   'course.scorm_package_added': 'added a SCORM package to',
   'course.cmi5_package_added': 'added a cmi5 package to',
   'course.modules_changed': 'changed the modules of',
+  'course.exported': 'exported',
   'course.learners_exported': 'exported the learners of',
   'course.category_renamed': 'renamed a course category of',
   'library_item.created': 'added',
@@ -86,6 +89,7 @@ const DID: Readonly<Record<string, string>> = {
   'library_item.restored': 'restored',
   ...MEMBERSHIP_DID,
   ...OWN_SIGN_IN_DID,
+  ...CALENDAR_LINK_DID,
   'ai_coach.changed': 'changed the AI coach of',
   ...BRAND_DID,
   'connector.connected': 'connected the LMS to',
@@ -95,11 +99,6 @@ const DID: Readonly<Record<string, string>> = {
   'connector_app.saved': 'let people connect to',
   'connector_app.removed': 'stopped people connecting to',
   ...UPLOAD_DID,
-  'video_captions.added': 'added captions to',
-  'video_captions.replaced': 'replaced the captions of',
-  'video_captions.removed': 'removed captions from',
-  'course.video_attached': 'added a video file to',
-  'course.video_detached': 'removed the video file from',
   'lti_tool.registered': 'added',
   'lti_tool.changed': 'changed',
   'lti_tool.removed': 'removed',
@@ -107,6 +106,7 @@ const DID: Readonly<Record<string, string>> = {
   'mail_settings.saved': 'changed the mail server for',
   'mail_settings.removed': 'removed the mail server for',
   'course_emails.changed': 'changed the course emails of',
+  'reminders.changed': 'changed the due date reminders of',
   'ai_provider.saved': 'changed the AI settings for',
   'ai_provider.removed': 'removed the key for',
   'ai_provider.chosen': 'chose the AI provider',
@@ -129,11 +129,10 @@ const ENDS = new Set([
   'unit.deleted',
   'group.deleted',
   'course.deleted',
+  'course.deleted_for_good',
   'learning_path.deleted',
   'lti_tool.removed',
-  'lesson_file.refused',
-  'video_upload.cancelled',
-  'video_upload.refused',
+  ...UPLOAD_ENDS,
 ]);
 
 /** The provider a record is about. The record keeps it after the connector or the key is gone. */
@@ -151,6 +150,7 @@ const inTheLibrary = (): string => 'in the library';
 const AFTER: Readonly<Record<string, AfterName>> = {
   'role.given': (role) => role,
   'role.removed': (role) => `from ${role}`,
+  'course.deleted_for_good': () => 'for good',
   'unit.member_added': () => 'to a team',
   'unit.member_removed': () => 'from a team',
   'unit.role_given': (role) => `${role} in a team`,

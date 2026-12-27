@@ -2,15 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { deleteCourse, schema } from '@open-lms/db';
+import { deleteCourse, deleteCourseForGood, schema } from '@open-lms/db';
 import {
   openTestDb,
   seedCmi5Package,
   seedCourse,
   seedItem,
+  seedLessonFile,
   seedModule,
   seedOrganisation,
   seedScormPackage,
+  stored,
   type OpenTestDb,
 } from '@open-lms/db/testing';
 import { type LogEntry } from '../../../http/request-context.js';
@@ -57,8 +59,12 @@ async function upload(
   return { key, storagePrefix };
 }
 
-const remove = (courseId: string, organisationId = org) =>
-  deleteCourse(t.db, { organisationId, id: null, requestId: null }, courseId);
+/** For good: until then a deleted course keeps its files. */
+async function remove(courseId: string, organisationId = org) {
+  const install = { organisationId, id: null, requestId: null };
+  await deleteCourse(t.db, install, courseId);
+  return deleteCourseForGood(t.db, install, courseId, await stored.deletion(t.db, courseId));
+}
 
 const close = (organisationId: string, closedAt: Date | null = new Date()) =>
   t.db.update(organisations).set({ closedAt }).where(eq(organisations.id, organisationId));
@@ -153,12 +159,43 @@ it('keeps files that a package uses again', async () => {
   expect(store.keys()).toEqual([key]);
 });
 
+it('removes the video of a course that never came to be from its file', async () => {
+  const id = randomUUID();
+  const [gone, kept] = [`videos/${org}/${id}`, `videos/${org}/${randomUUID()}`];
+  for (const key of [gone, kept]) {
+    await store.put(key, Readable.from(['x']), { length: 1, contentType: 'video/mp4' });
+  }
+  await t.db.insert(packageLeftovers).values({ organisationId: org, storagePrefix: gone });
+  await sweep();
+  expect(store.keys()).toEqual([kept]);
+  expect(await left()).toEqual([]);
+});
+
+it('removes the lesson file of a course that never came to be, and keeps one a lesson has', async () => {
+  const id = randomUUID();
+  const kept = `lesson-files/${org}/${id}`;
+  await seedLessonFile(t.db, org, { id, storageKey: kept });
+  const gone = `lesson-files/${org}/${randomUUID()}`;
+  for (const storagePrefix of [gone, kept]) {
+    await store.put(storagePrefix, Readable.from(['x']), {
+      length: 1,
+      contentType: 'application/pdf',
+    });
+    await t.db.insert(packageLeftovers).values({ organisationId: org, storagePrefix });
+  }
+  await sweep();
+  expect(store.keys()).toEqual([kept]);
+  expect(await left()).toEqual([kept]);
+});
+
 it('never removes more than one package of the company that had it', async () => {
   const other = await seedOrganisation(t.db);
   const { key } = await upload('scorm', await newCourse(other), { organisationId: other });
   const wide = [
     key.replace('Index.html', '').replace(/[^/]+\/$/, ''),
     `scorm/${org}/`,
+    `videos/${org}/`,
+    `lesson-files/${org}/`,
     'scorm/',
     '',
   ];

@@ -1,4 +1,5 @@
 import { type SavedItem, type SavedModule } from '@open-lms/contracts';
+import { type ItemAt } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 
 /** An uploaded file is kept by its id, compared as the database writes it. */
@@ -23,3 +24,12 @@ export function fileGone(modules: readonly SavedModule[], fileId: string): ApiEr
   const item = modules[module]?.items.findIndex(isIt) ?? 0;
   return noSuchLessonFile(`modules.${module}.items.${item}.content.fileId`);
 }
+
+/** The file is for the place of a page that someone wrote on after the file was uploaded. */
+export const pageChangedSince = ({ module, item }: ItemAt): ApiError =>
+  new ApiError('item_changed', 'A page was changed after the file for its place was uploaded', [
+    {
+      path: `modules.${module}.items.${item}.content.fileId`,
+      message: 'Look at the page first. To replace it all the same, upload the file again.',
+    },
+  ]);

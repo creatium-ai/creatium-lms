@@ -44,8 +44,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id title description objectives category published kind content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id video_id
-       thumbnail_url cover_photo cover_version has_modules in_order modules_revision created_at
-       updated_at`,
+       thumbnail_url cover_photo cover_version has_modules in_order modules_revision deleted_at
+       deleted_by created_at updated_at`,
     ),
   },
   {
@@ -64,7 +64,9 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.lessonPages,
-    moves: columns('id organisation_id doc picture_ids revision created_at updated_at'),
+    moves: columns(
+      'id organisation_id doc picture_ids revision course_gone_at created_at updated_at',
+    ),
     // The new LMS makes them of `doc` by itself.
     leaves: columns('words'),
     atATime: LARGE,
@@ -73,7 +75,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     table: schema.lessonFiles,
     moves: columns(
       `id organisation_id state file_name byte_size content_type storage_key uploaded_by created_at
-       ready_at`,
+       ready_at course_gone_at`,
     ),
     // The new LMS finds out by itself what nothing uses, and waits its own day.
     leaves: columns('unused_since'),
@@ -129,15 +131,16 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.enrolments,
     moves: columns(
-      `id user_id course_id organisation_id completed_at removed_at by_hand due_at ends_at created_at`,
+      `id user_id course_id organisation_id completed_at completed_reason completed_day
+       completed_by removed_at by_hand due_at ends_at created_at`,
     ),
   },
   { table: schema.activeCourses, moves: columns('user_id organisation_id course_id updated_at') },
   {
     table: schema.enrolmentRules,
     moves: columns(
-      `id organisation_id course_id kind group_id org_unit_id include_descendants due_at due_days
-       created_at`,
+      `id organisation_id course_id kind group_id org_unit_id after_course_id include_descendants
+       due_at due_days created_at`,
     ),
   },
   {

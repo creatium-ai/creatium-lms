@@ -35,7 +35,8 @@ import {
 import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
-import { noSuchCourse, notOpenable } from './course-shapes.js';
+import { noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
+import { registerDeletedCourses } from './deleted-courses.js';
 
 const ACCESS = 'courses.manage';
 const ONE = '/courses/:courseId';
@@ -63,6 +64,9 @@ function changed(result: PublishResult | CourseUpdateResult): CourseRow {
   if (result.status === 'not_openable') {
     throw notOpenable(result.item);
   }
+  if (result.status === 'tool_removed') {
+    throw toolRemoved(result.item);
+  }
   if (result.status === 'changed_meanwhile') {
     throw changedMeanwhile(result.fields);
   }
@@ -77,6 +81,7 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
     body: CreateCourseBody,
     response: Course,
     status: 201,
+    errors: ['lti_unavailable'],
     handler: async ({ principal, requestId, body, log }) => {
       if (body.content?.kind === 'video' && body.content.url === undefined) {
         throw new ApiError('conflict', REFUSED.no_file);
@@ -125,6 +130,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
     params: CourseParams,
     body: UpdateCourseBody,
     response: Course,
+    errors: ['lti_unavailable'],
     handler: async ({ principal, requestId, params, body, log }) => {
       const { content, was } = body;
       const changes = {
@@ -195,4 +201,5 @@ export function registerCourseRoutes(
   registerRead(api, db);
   registerChange(api, db, lti);
   registerPublishAndDelete(api, db);
+  registerDeletedCourses(api, db);
 }

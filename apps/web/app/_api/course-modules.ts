@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SaveModulesBody } from '@open-lms/contracts';
 import { reasonOf, type ApiFailure, type ApiSession } from './admin-call';
-import { callApi, type ApiCall } from './call';
+import { callApi, type ApiCall, type ApiFailure as CallFailure } from './call';
 import { CourseModules } from './course-shape';
 
 export type ModulesResult =
@@ -10,10 +10,38 @@ export type ModulesResult =
   | { ok: false; kind: 'modules_changed' }
   /** The library no longer offers something that was picked from it. `path` says where it is sent. */
   | { ok: false; kind: 'not_in_library'; path: string }
+  /** This server opens no outside tools. `path` says where the lesson that has one is sent. */
+  | { ok: false; kind: 'tools_off'; path: string }
+  /** Someone wrote on the page at `path` after the file that would replace it was uploaded. */
+  | { ok: false; kind: 'page_changed'; path: string }
   | ({ ok: false } & ApiFailure);
 
 const CONFLICT = 409;
 const pathOf = (courseId: string): string => `/courses/${encodeURIComponent(courseId)}/modules`;
+
+type OwnRefusal = Exclude<ModulesResult, { ok: true } | ({ ok: false } & ApiFailure)>;
+
+const AT_A_LESSON: Partial<Record<CallFailure['code'], 'not_in_library' | 'page_changed'>> = {
+  library_item_unavailable: 'not_in_library',
+  // Not `modules_changed`: the revision is the same, so catching up would be refused again.
+  item_changed: 'page_changed',
+};
+
+/** The refusals that only a save of modules has, or null for any other. */
+function ownRefusalOf({ status, code, paths }: CallFailure): OwnRefusal | null {
+  const path = paths?.[0] ?? '';
+  if (code === 'lti_unavailable') {
+    return { ok: false, kind: 'tools_off', path };
+  }
+  if (status !== CONFLICT) {
+    return null;
+  }
+  if (code === 'modules_changed') {
+    return { ok: false, kind: 'modules_changed' };
+  }
+  const kind = AT_A_LESSON[code];
+  return kind ? { ok: false, kind, path } : null;
+}
 
 async function call(
   request: ApiCall<CourseModules>,
@@ -24,13 +52,7 @@ async function call(
     return answer;
   }
   const { failure } = answer;
-  if (failure.status === CONFLICT && failure.code === 'modules_changed') {
-    return { ok: false, kind: 'modules_changed' };
-  }
-  if (failure.status === CONFLICT && failure.code === 'library_item_unavailable') {
-    return { ok: false, kind: 'not_in_library', path: failure.paths?.[0] ?? '' };
-  }
-  return { ok: false, ...reasonOf(failure, request.method) };
+  return ownRefusalOf(failure) ?? { ok: false, ...reasonOf(failure, request.method) };
 }
 
 /** What a course is made of. One that was never divided answers as one module without a name. */

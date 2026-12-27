@@ -558,15 +558,57 @@
     {
       "idx": 79,
       "version": "7",
-      "when": 1798298083047,
-      "tag": "0079_module_videos",
+      "when": 1798296074127,
+      "tag": "0079_deleted_courses",
       "breakpoints": true
     },
     {
       "idx": 80,
       "version": "7",
-      "when": 1798299137294,
-      "tag": "0080_lesson_files",
+      "when": 1798297359448,
+      "tag": "0080_calendar_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798313165992,
+      "tag": "0081_page_of_gone_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798316325419,
+      "tag": "0082_course_after_a_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798316541594,
+      "tag": "0083_completion_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798326968410,
+      "tag": "0084_due_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798350875040,
+      "tag": "0085_module_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798362139444,
+      "tag": "0086_lesson_files",
       "breakpoints": true
     }
   ]

@@ -4,9 +4,15 @@ import { Readable } from 'node:stream';
 import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CourseModules, LaunchResponse, LessonFile, LibraryItem } from '@open-lms/contracts';
+import {
+  CourseModules,
+  LaunchResponse,
+  LessonFile,
+  LibraryItem,
+  SavedPage,
+} from '@open-lms/contracts';
 import { findCourseModules, findLibraryItem, schema } from '@open-lms/db';
-import { seedLessonFile } from '@open-lms/db/testing';
+import { pageDoc, seedLessonFile } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 import {
   docm,
@@ -298,6 +304,42 @@ describe('a lesson that is a file', () => {
   });
 });
 
+describe('a file for the place of a page', () => {
+  it('is refused once someone wrote on the page since, until it is uploaded again', async () => {
+    const written = await author.call('post', '/lesson-pages', { doc: pageDoc('First words') });
+    const page = SavedPage.parse(written.body);
+    const added = await author.call('post', '/courses', { title: 'Fire safety' });
+    const { id: courseId } = added.body as { id: string };
+    const put = (revision: number, modules: unknown) =>
+      author.call('put', `/courses/${courseId}/modules`, { revision, modules });
+    const content = { kind: 'page', pageId: page.id };
+    const first = await put(0, [{ title: 'One', items: [{ title: 'Rules', content }] }]);
+    const { revision, modules } = CourseModules.parse(first.body);
+    const replacing = async () => {
+      const { fileId } = await uploaded();
+      const item = {
+        id: modules[0].items[0].id,
+        title: 'Rules',
+        content: { kind: 'file', fileId },
+      };
+      return () => put(revision, [{ id: modules[0].id, title: 'One', items: [item] }]);
+    };
+    const early = await replacing();
+    const changed = { revision: page.revision, doc: pageDoc('What a colleague wrote since') };
+    expect((await author.call('put', `/lesson-pages/${page.id}`, changed)).status).toBe(200);
+
+    const refused = await early();
+    expect([refused.status, codeOf(refused)]).toEqual([409, 'item_changed']);
+    expect(refused.body).toMatchObject({
+      error: { details: [{ path: 'modules.0.items.0.content.fileId' }] },
+    });
+    const kept = await author.call('get', `/lesson-pages/${page.id}`);
+    expect(kept.body).toMatchObject({ doc: changed.doc });
+    const late = await replacing();
+    expect((await late()).status).toBe(200);
+  });
+});
+
 describe('reading the file', () => {
   it('is sent whole or by range, and shown in this LMS alone', async () => {
     const bytes = pdf('a'.repeat(300));
@@ -475,6 +517,36 @@ describe('reading the file', () => {
     await w.db.update(lessonFiles).set({ state: 'deleting' }).where(mine);
     expect(toCourseModules(course!).modules[0].items[0].content).toMatchObject({ file });
     expect(found(item).content).toMatchObject({ file });
+  });
+
+  it('is not there while the only course that has it is deleted, and is when it comes back', async () => {
+    const file = await uploaded();
+    const content = { kind: 'file', fileId: file.fileId };
+    const items = [{ title: 'First', content }];
+    const added = await author.call('post', '/courses', { title: 'Fire safety' });
+    const { id: courseId } = added.body as { id: string };
+    const saveIn = (id: string) =>
+      author.call('put', `/courses/${id}/modules`, {
+        revision: 0,
+        modules: [{ title: 'One', items }],
+      });
+    expect((await saveIn(courseId)).status).toBe(200);
+    const read = async () => (await get(author, `/lesson-files/${file.fileId}/file`)).status;
+    expect(await read()).toBe(200);
+
+    expect((await author.call('delete', `/courses/${courseId}`)).status).toBe(200);
+    expect(await read()).toBe(404);
+    expect((await saveIn(courseId)).status).toBe(404);
+    const second = await author.call('post', '/courses', { title: 'Another' });
+    const refused = await saveIn((second.body as { id: string }).id);
+    expect([refused.status, codeOf(refused)]).toEqual([404, 'not_found']);
+    const inLibrary = await author.call('post', '/library-items', { title: 'Rules', content });
+    expect([inLibrary.status, codeOf(inLibrary)]).toEqual([404, 'not_found']);
+
+    expect((await author.call('post', `/deleted-courses/${courseId}/restore`)).status).toBe(200);
+    expect(await read()).toBe(200);
+    const modules = await author.call('get', `/courses/${courseId}/modules`);
+    expect(CourseModules.parse(modules.body).modules[0].items[0].content).toMatchObject({ file });
   });
 
   it('is not there for anyone who does not have the course right now', async () => {

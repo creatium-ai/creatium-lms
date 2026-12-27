@@ -21,6 +21,7 @@ import {
   type HeaderProps,
 } from './ContentSteps';
 import { LessonUploads } from './LessonUploads';
+import { LessonsInOrder } from './lessons-in-order';
 import { ModulesEditor } from './ModulesEditor';
 import { useAlertFocus } from './useAlertFocus';
 import { useContent, type ContentState } from './useContent';
@@ -137,7 +138,9 @@ function Editing({ course, owner, modules, uploads = [] }: EditingProps): JSX.El
       )}
       <S.Body>
         <Notices {...content} undo={undo} isLive={course.published} />
-        <Modules {...{ content, uploads }} heading={title} />
+        <LessonsInOrder.Provider value={course.inOrder}>
+          <Modules {...{ content, uploads }} heading={title} />
+        </LessonsInOrder.Provider>
       </S.Body>
       <S.Bar>
         <Leave course={course} isDirty={isDirty} />

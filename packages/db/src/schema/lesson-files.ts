@@ -39,6 +39,8 @@ export const lessonFiles = pgTable(
      * not write it, so it can be out of date until the next sweep.
      */
     unusedSince: timestamp('unused_since', { withTimezone: true }),
+    /** When a course that had it was deleted for good. No lesson takes it from then on. */
+    courseGoneAt: timestamp('course_gone_at', { withTimezone: true }),
   },
   (t) => [
     // Target for the keys that keep an item and its file in one organisation.

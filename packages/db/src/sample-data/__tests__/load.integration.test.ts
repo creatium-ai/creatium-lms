@@ -212,6 +212,7 @@ describe('loading', () => {
       lti_subjects: 0,
       // None: the sample sends nobody an email.
       course_email_settings: 0,
+      due_reminder_settings: 0,
       mail_queue: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,
@@ -227,6 +228,7 @@ describe('loading', () => {
       company_moves: 0,
       // None: an invite ends in a link someone could open.
       person_invites: 0,
+      calendar_links: 0,
       role_assignments: counts.roles,
       role_skill_targets: counts['skill targets'],
       skills: counts.skills,

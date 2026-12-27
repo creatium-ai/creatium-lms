@@ -1,47 +1,71 @@
-import { and, eq, exists, notExists } from 'drizzle-orm';
-import { type AuditActor, recordAudit } from '../audit.js';
-import * as schema from '../schema.js';
+import { eq, or, sql } from 'drizzle-orm';
+import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
+import { recordRulesGone } from '../enrolment-rules/after-course.js';
+import { enrolmentRules, enrolments, courses, learningPathCourses } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { isForeignKeyViolation } from './paging.js';
-
-const { courses, enrolments } = schema;
+import { endUploadsOf } from '../videos/end-uploads.js';
+import { holdForItems } from './modules/publish.js';
 
 export type CourseDeleteResult = 'deleted' | 'not_found' | 'has_enrolments';
 
-/** Only a course nobody was ever enrolled in goes; anything else would erase what people did. */
-export async function deleteCourse(
+/** Anyone, ever: what they did stays, and the course with it. */
+export async function wasEnrolledIn(tx: Transaction, courseId: string): Promise<boolean> {
+  const [one] = await tx
+    .select({ id: enrolments.id })
+    .from(enrolments)
+    .where(eq(enrolments.courseId, courseId))
+    .limit(1);
+  return one !== undefined;
+}
+
+/**
+ * A rule of a deleted course would go on enrolling people in it, and a path would name it. A rule
+ * for whoever finishes it would wait for nobody, and is recorded on the course it gave, too.
+ */
+async function letGo(tx: Transaction, actor: AuditActor, courseId: string) {
+  const { afterCourseId } = enrolmentRules;
+  const rules = await tx
+    .delete(enrolmentRules)
+    .where(or(eq(enrolmentRules.courseId, courseId), eq(afterCourseId, courseId)))
+    .returning({ id: enrolmentRules.id, given: enrolmentRules.courseId });
+  const waiting = rules.filter(({ given }) => given !== courseId);
+  await recordRulesGone(tx, actor, courseId, waiting);
+  const paths = await tx
+    .delete(learningPathCourses)
+    .where(eq(learningPathCourses.courseId, courseId))
+    .returning({ id: learningPathCourses.pathId });
+  return { ruleIds: rules.map(({ id }) => id), pathIds: paths.map(({ id }) => id) };
+}
+
+/**
+ * Only a course nobody was ever enrolled in goes; anything else would hide what people did. All of
+ * it is kept for `restoreCourse`, but for its enrolment rules, those that wait for it, its places
+ * in learning paths and the uploads that were not finished.
+ */
+export const deleteCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
-): Promise<CourseDeleteResult> {
-  const mine = and(eq(courses.id, id), eq(courses.organisationId, actor.organisationId));
-  const enrolled = db
-    .select({ id: enrolments.id })
-    .from(enrolments)
-    .where(eq(enrolments.courseId, courses.id));
-  try {
-    const deleted = await db.transaction(async (tx) => {
-      const gone = await tx
-        .delete(courses)
-        .where(and(mine, notExists(enrolled)))
-        .returning({ name: courses.title });
-      for (const details of gone) {
-        await recordAudit(tx, actor, { action: 'course.deleted', targetId: id, details });
-      }
-      return gone.length > 0;
-    });
-    if (deleted) {
-      return 'deleted';
+): Promise<CourseDeleteResult> =>
+  db.transaction(async (tx) => {
+    // An enrolment asks for a share of the course, so none is written between this and the end.
+    const course = await holdForItems(tx, actor.organisationId, id, 'update');
+    if (!course) {
+      return 'not_found';
     }
-  } catch (err) {
-    // An enrolment added while this ran: the foreign key refuses the delete.
-    if (!isForeignKeyViolation(err)) {
-      throw err;
+    if (await wasEnrolledIn(tx, id)) {
+      return 'has_enrolments';
     }
-  }
-  const [left] = await db
-    .select({ id: courses.id })
-    .from(courses)
-    .where(and(mine, exists(enrolled)));
-  return left ? 'has_enrolments' : 'not_found';
-}
+    const gone = await letGo(tx, actor, id);
+    await endUploadsOf(tx, id);
+    const deletedBy = actor.type === 'scim_token' ? null : actor.id;
+    await tx
+      .update(courses)
+      .set({ published: false, deletedAt: sql`now()`, deletedBy })
+      .where(eq(courses.id, id));
+    const details = { name: course.title, ...gone };
+    // The time now: a deletion that began before another may still get the course after it.
+    const at = sql<Date>`clock_timestamp()`;
+    await recordAudit(tx, actor, { action: 'course.deleted', targetId: id, details }, at);
+    return 'deleted';
+  });

@@ -26,13 +26,13 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { logFinished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
-import { mayOpenAt } from '../lti/opens-at.js';
+import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
-import { fileGone, toFileValues } from './file-values.js';
+import { fileGone, pageChangedSince, toFileValues } from './file-values.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
-import { openedOverHttp, toolGone } from './tool-lesson-refusals.js';
+import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
@@ -151,7 +151,7 @@ function registerRead(api: Api, db: () => Database): void {
 
 type Refused = Exclude<SaveModulesResult, { status: 'saved' }>;
 
-function refusalOf(result: Refused, sent: readonly SavedModule[]): ApiError {
+function refusalOf(result: Refused, sent: readonly SavedModule[], lti: () => LtiContext): ApiError {
   switch (result.status) {
     case 'not_openable':
       return notOpenable(result.item);
@@ -161,10 +161,12 @@ function refusalOf(result: Refused, sent: readonly SavedModule[]): ApiError {
       return noVideo(result.at);
     case 'no_such_file':
       return fileGone(sent, result.fileId);
+    case 'item_changed':
+      return pageChangedSince(result.at);
     case 'no_such_tool':
       return toolGone(result.at);
     case 'tool_not_openable':
-      return openedOverHttp(sent, result.at);
+      return (toolsAreOff(lti) ? openedWhileOff : openedOverHttp)(sent, result.at);
     default:
       return REFUSALS[result.status]();
   }
@@ -182,8 +184,10 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
       'not_found',
       'conflict',
       'modules_changed',
+      'item_changed',
       'item_not_openable',
       'library_item_unavailable',
+      'lti_unavailable',
     ],
     handler: async ({ principal, params, body, log, requestId }) => {
       const result = await saveCourseModules(db(), actorOf(principal, requestId), {
@@ -193,7 +197,7 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
         mayOpenAt: mayOpenAt(lti),
       });
       if (result.status !== 'saved') {
-        throw refusalOf(result, body.modules);
+        throw refusalOf(result, body.modules, lti);
       }
       if (result.counts) {
         const { courseId, revision } = result.course;

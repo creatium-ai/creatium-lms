@@ -6,7 +6,8 @@ import { theModules } from '../../../../../../test/modules';
 import type { Course } from '../../../../../_api/course-shape';
 import { saveModules } from '../../../../../_api/course-modules';
 import { fetchCourses } from '../../../../../_api/courses';
-import { fileGone, notInLibrary, toolRefused } from '../../_copy/reasons';
+import { fileGone, notInLibrary, pageChanged, toolRefused, toolsOff } from '../../_copy/reasons';
+import { contentFailure } from '../../_modules/content-copy';
 import { findUnanswered, saveCourseModules } from '../modules';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -57,6 +58,18 @@ describe('saving the modules', () => {
     expect(fileGone('Price list')).toContain('“Price list”');
   });
 
+  it('names the page that was changed since the file for it was uploaded', async () => {
+    const path = 'modules.0.items.0.content.fileId';
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'page_changed', path });
+    const items = [{ title: 'Price list', content: { kind: 'file', fileId: COURSE_ID } }];
+    const sent = { revision: 4, modules: [{ title: 'One', items }] };
+    const answer = await saveCourseModules(COURSE_ID, sent);
+    expect(answer).toEqual({ kind: 'page_changed', title: 'Price list' });
+    const said = contentFailure({ kind: 'page_changed', title: 'Price list' }, false);
+    expect(said).toBe(`Nothing was saved. ${pageChanged('Price list')}`);
+    expect(said).toContain('upload it again');
+  });
+
   it('says that the course is gone when nothing else is named', async () => {
     vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'not_found' });
     const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
@@ -80,6 +93,18 @@ describe('saving the modules', () => {
     });
     expect(result).toEqual({ kind: 'tool_refused', title: 'First call' });
     expect(toolRefused('First call')).toContain('“First call”');
+  });
+
+  it('names the lesson that opens a tool while tools are off', async () => {
+    const path = 'modules.0.items.0.content.toolId';
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'tools_off', path });
+    const items = [{ title: 'First call', content: { kind: 'lti', toolId: COURSE_ID } }];
+    const sent = { revision: 4, modules: [{ title: 'One', items }] };
+    expect(await saveCourseModules(COURSE_ID, sent)).toEqual({
+      kind: 'tools_off',
+      title: 'First call',
+    });
+    expect(toolsOff('First call')).toContain('“First call”');
   });
 
   it('passes on that someone else was first, and drops nothing', async () => {

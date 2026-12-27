@@ -23,6 +23,7 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type RawBody } from '../http/raw-body.js';
+import { type Log } from '../http/request-context.js';
 import { refusedPlace } from '../routes/package-place.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { notStored } from '../storage/storage-errors.js';
@@ -33,6 +34,7 @@ export interface UploadContext {
   db: Database;
   store: MediaStore;
   actor: AuditActor;
+  log: Log;
 }
 
 export const noSuchUpload = (): ApiError =>

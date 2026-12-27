@@ -22,7 +22,6 @@ import {
   copyModules,
   counted,
   coursesPlaying,
-  deleteModules,
   isDivided,
   readModules,
   saveModules,
@@ -54,6 +53,15 @@ import {
   watched,
   type Enrolled,
 } from './courses-data.ts';
+import {
+  deletedOf,
+  dropDeleted,
+  listDeleted,
+  restoreDeleted,
+  withDeleted,
+  type DeletedChange,
+  type DeletedOne,
+} from './deleted-courses.ts';
 import { ownDueOf } from './due-body.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { fileOf, fileOfAll, standing } from './learner-file.ts';
@@ -84,6 +92,7 @@ import { teamClasses } from './team-classes.ts';
 export type CoursesControl =
   | { op: 'fail'; mode: 'down' | 'broken' | 'forbidden' | null }
   | { op: 'delete'; id: string }
+  | ({ op: 'deleted'; id: string } & DeletedChange)
   /** More people are in every course than one file holds. */
   | { op: 'too_many' }
   /** Someone else adds a module to a course. */
@@ -104,6 +113,8 @@ type CoursePicture = BrandPicture;
 
 interface State {
   courses: Course[];
+  /** Those that can be brought back, the one deleted last first. */
+  deleted: DeletedOne[];
   /** The ids of the courses this token made. */
   made: Set<string>;
   enrolments: Enrolled[];
@@ -189,6 +200,7 @@ function stateFor(token: string): State {
   }
   const fresh: State = {
     courses: seedCourses(),
+    deleted: [],
     made: new Set(),
     enrolments: seedEnrolments(token),
     rules: [],
@@ -263,11 +275,15 @@ function withCourse(call: Call, id: string | undefined, run: (course: Course) =>
 export const courseNow = (token: string, id: string): Course | undefined =>
   stateFor(token).courses.find((course) => course.id === id);
 
+/** In how many courses a video is a lesson. A deleted one keeps its modules, and does not count. */
+const playedIn = (token: string, { content }: Course): number =>
+  coursesPlaying(token, content).filter((id) => courseNow(token, id)).length;
+
 // The courses that play an uploaded video are in the library too.
 readUploadsWith((token) =>
   stateFor(token)
     .courses.filter(({ content }) => content?.kind === 'video' && content.file)
-    .map((course) => ({ course, usedInCourses: coursesPlaying(token, course.content) })),
+    .map((course) => ({ course, usedInCourses: playedIn(token, course) })),
 );
 
 const isStarted = ({ state }: Call, { id }: Course): boolean =>
@@ -322,13 +338,22 @@ function change(call: Call, course: Course): Answer {
   return ok(counted(call.token, Object.assign(course, next)));
 }
 
+type AfterDelete = (token: string, id: string) => void;
+let afterDelete: AfterDelete | undefined;
+/** What else goes with a course. The uploads read this file, so it cannot read theirs. */
+export const whenDeleted = (run: AfterDelete): void => void (afterDelete = run);
+
 /** As in the real API: a course that anyone was ever enrolled in stays, also after they left it. */
-function deleteCourse({ token, state }: Call, { id }: Course): Answer {
+function deleteCourse({ token, state }: Call, course: Course): Answer {
+  const { id } = course;
   if (state.enrolments.some((row) => row.courseId === id)) {
     return failure('conflict');
   }
-  state.courses = state.courses.filter((course) => course.id !== id);
-  deleteModules(token, id);
+  const rules = state.rules.filter((rule) => rule.courseId === id).length;
+  state.deleted.unshift(deletedOf(counted(token, course), rules));
+  state.rules = state.rules.filter((rule) => rule.courseId !== id);
+  state.courses = state.courses.filter((one) => one.id !== id);
+  afterDelete?.(token, id);
   return ok({ id });
 }
 
@@ -435,9 +460,18 @@ function create({ state, body }: Call): Answer {
   return ok(course, CREATED);
 }
 
+// The copy each key made, so that asking again with it makes no second one.
+const copiesMade = new Map<string, Course>();
+
 /** A draft with the same words, picture and modules, under ids of its own. */
 function copyCourse(call: Call, course: Course): Answer {
   const { token, state } = call;
+  const { key } = call.body as { key?: string };
+  const asked = key && `${token} ${course.id} ${key}`;
+  const before = asked ? copiesMade.get(asked) : undefined;
+  if (before) {
+    return ok(counted(token, before), CREATED);
+  }
   const made = create({ ...call, body: { ...course, content: undefined } }).body as Course;
   const copy = Object.assign(made, { title: `Copy of ${course.title}`, content: course.content });
   const picture = state.pictures.get(course.id);
@@ -447,6 +481,9 @@ function copyCourse(call: Call, course: Course): Answer {
     copy.coverVersion = version;
   }
   copyModules(token, course, copy);
+  if (asked) {
+    copiesMade.set(asked, copy);
+  }
   return ok(counted(token, copy), CREATED);
 }
 
@@ -674,6 +711,24 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    pattern: at('/deleted-courses'),
+    access: MANAGE,
+    run: ({ state, query }) => pageOf(listDeleted(state.deleted, query.get('search')), query),
+  },
+  {
+    method: 'POST',
+    pattern: at('/deleted-courses/([^/]+)/restore'),
+    access: MANAGE,
+    run: ({ state }, [id]) => restoreDeleted(state, id),
+  },
+  {
+    method: 'DELETE',
+    pattern: at('/deleted-courses/([^/]+)'),
+    access: MANAGE,
+    run: ({ state, query }, [id]) => dropDeleted(state, id, query.get('deletion')),
+  },
+  {
+    method: 'GET',
     pattern: at(`${ONE}\\/picture`),
     access: MANAGE,
     run: (call, [id]) => withCourse(call, id, (course) => readPicture(call, course)),
@@ -895,6 +950,19 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   return failure('not_found');
 }
 
+/** Behind the back of the page: a course that is gone, or a deleted one that is older or gone. */
+function takeAway(
+  state: State,
+  command: Extract<CoursesControl, { op: 'delete' | 'deleted' }>,
+): void {
+  const { id } = command;
+  if (command.op === 'delete') {
+    state.courses = state.courses.filter((course) => course.id !== id);
+  } else {
+    state.deleted = withDeleted(state.deleted, id, command);
+  }
+}
+
 /** The commands that only turn something on. */
 const SWITCHES = {
   too_many: 'tooMany',
@@ -943,14 +1011,13 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
   } else if (command.op === 'add_module' || command.op === 'replace_file') {
     changeBehind(token, command);
   } else {
-    state.courses = state.courses.filter((course) => course.id !== command.id);
-    deleteModules(token, command.id);
+    takeAway(state, command);
   }
   return ok({ status: 'ok' });
 }
 
 export const isCoursesPath = (pathname: string): boolean =>
-  /^\/(__courses|courses|course-categories|progress)(\/|$)/.test(pathname);
+  /^\/(__courses|courses|deleted-courses|course-categories|progress)(\/|$)/.test(pathname);
 
 /** Answers one course, enrolment or progress request, or one of a test's control requests. */
 export async function answerCourses(

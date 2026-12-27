@@ -62,9 +62,12 @@ describe('the courses, while there are no skills', () => {
     expect(hrefOf('Upskill in Fire safety')).toBe('/courses/a/upskill');
   });
 
-  it('opens a finished one that closed, with nothing to train in it', () => {
+  it('says on a finished one that access to it ended, and opens its page with nothing to train', () => {
     const closed = { endsAt: '2026-01-14T23:59:59.000Z', ended: true };
     show({ courses: [{ ...courses[2]!, closed }] });
+    expect(screen.getByRole('listitem').textContent).toBe(
+      'LaddersYour access ended on 14 Jan 2026100%Open',
+    );
     expect(screen.getByRole('link', { name: 'Open Ladders' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Upskill in Ladders' })).toBeNull();
   });

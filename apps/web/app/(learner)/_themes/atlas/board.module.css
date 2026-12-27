@@ -330,4 +330,13 @@
   .numbers {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  /* With no course beside them they stand in one row. */
+  .top[data-course='none'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .top[data-course='none'] .numbers {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

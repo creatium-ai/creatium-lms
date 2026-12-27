@@ -99,7 +99,7 @@ const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === 
 function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
   return mark === null || mark === 'enrol' ? null : (
     <Notice tone="info">
-      {MARK_COPY[mark]}
+      {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}
       {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
     </Notice>
   );

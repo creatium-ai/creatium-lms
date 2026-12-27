@@ -15,8 +15,12 @@ export type Failure =
   | { kind: 'not_in_library'; title: string | null }
   /** An uploaded file is no longer kept. Null: which lesson it is of is not known. */
   | { kind: 'file_gone'; title: string | null }
+  /** Someone wrote on the page after the file that would replace it was uploaded. */
+  | { kind: 'page_changed'; title: string | null }
   /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
   | { kind: 'tool_refused'; title: string | null }
+  /** This server opens no outside tools. `title`: the lesson that would open one, when known. */
+  | { kind: 'tools_off'; title: string | null }
   /**
    * Everything was saved but the picture of the course. `why` when trying again cannot help.
    * `updatedAt` is that of the rest, when it was saved with it.
@@ -33,7 +37,9 @@ export type Failure =
 type OfOneScreen =
   | 'not_in_library'
   | 'file_gone'
+  | 'page_changed'
   | 'tool_refused'
+  | 'tools_off'
   | 'no_picture'
   | 'category_moved'
   | 'changed_meanwhile';
@@ -44,7 +50,7 @@ export const goneFile = (failure: ApiFailure): string | undefined =>
     ? failure.paths?.find((path) => path.endsWith('content.fileId'))
     : undefined;
 
-/** Every reason but those that only a save of some content, or of the picture, has. */
+/** Every reason but those that only a save of some content, of a tool, or of the picture, has. */
 export function failureOf(failure: ApiFailure): Exclude<Failure, { kind: OfOneScreen }> {
   switch (failure.kind) {
     case 'signed_out':

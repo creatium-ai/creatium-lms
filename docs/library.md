@@ -30,6 +30,8 @@ library or straight in a course. The largest is 100 MB, unless your IT team set 
 - What a file is, is read from the file and not from its name. Files with macros or a password, and old
   `.doc` and `.ppt` files, are refused. Save an old file as `.docx`, `.pptx` or PDF first.
 - To put in a newer version, upload it in the lesson. People who were done stay done.
+- A file can take the place of a written page. If someone changes the page after you uploaded the file,
+  nothing is saved: look at the page, and upload the file again if you still want it there.
 
 A file is stored once, however many lessons have it: a course that takes it from the library, and a
 copy of a course, share it. It is removed a day after the last lesson and the last library item let it

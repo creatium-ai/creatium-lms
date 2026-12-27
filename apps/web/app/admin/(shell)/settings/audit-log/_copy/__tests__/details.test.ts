@@ -36,6 +36,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.two_step_off': ['person', {}],
   'person.google_linked': ['person', {}],
   'person.google_unlinked': ['person', {}],
+  'person.calendar_link_made': ['person', {}],
+  'person.calendar_link_renewed': ['person', {}],
+  'person.calendar_link_ended': ['person', {}],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -83,6 +86,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.role_given': ['person', { ...ROLE, unitId: ID }],
   'unit.role_removed': ['person', { ...ROLE, unitId: ID }],
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
+  'reminders.changed': ['organisation', { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [] }],
   'ai_coach.changed': [
     'organisation',
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
@@ -104,7 +108,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'course.published': ['course', {}],
   'course.unpublished': ['course', {}],
-  'course.deleted': ['course', { name: 'Field sales' }],
+  'course.deleted': ['course', { name: 'Field sales', ruleIds: [ID], pathIds: [ID] }],
+  'course.restored': ['course', {}],
+  'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
   'course.modules_changed': [
@@ -118,6 +124,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
   'course.category_renamed': [
     'organisation',
@@ -126,6 +133,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
+  'enrolment.marked_complete': ['person', { courseId: ID, day: '2026-12-01', reason: 'On site' }],
+  'enrolment.mark_removed': ['person', { courseId: ID }],
   'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
@@ -231,14 +240,13 @@ describe('the details of a record', () => {
   });
 
   it('says why a video was refused, and keeps the ids of videos to itself', () => {
-    expect(linesOf({ reason: 'codec' })).toEqual(['Why: browsers cannot play it']);
-    expect(linesOf({ reason: 'no_place' })).toEqual([
-      'Why: its module, lesson or course was removed',
-    ]);
-    expect(linesOf({ reason: 'item_changed' })).toEqual([
+    const refused = (reason: string) => linesOf({ reason }, {}, 'video');
+    expect(refused('codec')).toEqual(['Why: browsers cannot play it']);
+    expect(refused('no_place')).toEqual(['Why: its module, lesson or course was removed']);
+    expect(refused('item_changed')).toEqual([
       'Why: its lesson was changed after the upload started',
     ]);
-    expect(linesOf({ reason: 'something_new' })).toEqual(['Why: something_new']);
+    expect(refused('something_new')).toEqual(['Why: something_new']);
     const attached = { videoId: 'v2', replacedVideoId: 'v1', contentType: 'video/mp4' };
     expect(linesOf(attached)).toEqual([]);
   });
@@ -250,6 +258,13 @@ describe('the details of a record', () => {
   ])('says who an enrolment rule for a %s covers, without its id', (kind, words) => {
     const ruleId = '11111111-1111-4111-8111-111111111109';
     expect(linesOf({ ruleId, kind })).toEqual([words]);
+  });
+
+  it('says that a rule is for whoever finishes another course, without the ids', () => {
+    const afterCourseId = '11111111-1111-4111-8111-111111111107';
+    expect(linesOf({ ...RULE, kind: 'course', afterCourseId })).toEqual([
+      'Enrolls: whoever finishes another course',
+    ]);
   });
 
   it.each([
@@ -297,6 +312,16 @@ describe('the details of a record', () => {
     ]);
   });
 
+  it('says the day and the reason of a course marked as completed, word for word', () => {
+    // The last is also the code of a video that was refused.
+    for (const reason of ['Attended the class on site', 'codec']) {
+      expect(linesOf({ day: '2026-12-01', reason })).toEqual([
+        'Completed on 1 December 2026',
+        `Why: ${reason}`,
+      ]);
+    }
+  });
+
   it('says both names of a category and how many courses it is on, also when only a capital changed', () => {
     const details = { category: 'Sales', previousCategory: 'sales', courses: '1' };
     expect(linesOf(details, {}, 'organisation')).toEqual([
@@ -318,6 +343,13 @@ describe('the details of a record', () => {
     expect(detailLines({ details: { copiedFrom: ID }, subject, within })).toEqual([
       'Copied from: Fire safety',
     ]);
+  });
+
+  it('says how much was in the file of a course, taken along or brought in', () => {
+    expect(linesOf({ modules: '2', lessons: '12' }, {}, 'course')).toEqual([
+      '2 modules and 12 items in the file',
+    ]);
+    expect(linesOf({ modules: '0', lessons: '1' }, {}, 'course')).toEqual(['1 item in the file']);
   });
 
   it('says how many people a group change was about, and which group for one person', () => {
@@ -377,6 +409,14 @@ describe('the details of a record', () => {
   it('says what changed about a course in its own words', () => {
     const details = { changed: ['title', 'category', 'thumbnailUrl', 'content'] };
     expect(linesOf(details, {}, 'course')).toEqual(['Changed: name, category, picture, content']);
+  });
+
+  it('says which rules and learning paths a course was taken out of, if any', () => {
+    expect(linesOf({ ruleIds: ['r1', 'r2'], pathIds: ['p1'] }, {}, 'course')).toEqual([
+      'Enrollment rules removed: r1, r2',
+      'Taken out of learning paths: p1',
+    ]);
+    expect(linesOf({ ruleIds: [], pathIds: [] }, {}, 'course')).toEqual([]);
   });
 
   it('says what changed about an outside tool in its own words', () => {

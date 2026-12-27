@@ -235,6 +235,52 @@ describe('finishing an item', () => {
     expect(goesTo('Back to the course')).toBe(COURSE);
   });
 
+  it('leads to the course where the lessons on both sides are locked', () => {
+    const locked = changed(outline(), (item) =>
+      item.id === ITEMS.pricing
+        ? { ...item, state: 'completed' }
+        : { ...item, opensAfter: { id: ITEMS.pricing, title: 'Welcome' } },
+    );
+    show(ITEMS.pricing, locked);
+    expect(screen.queryByRole('navigation', { name: 'Previous and next lesson' })).toBeNull();
+    expect(goesTo('See the 2 lessons still to do')).toBe(COURSE);
+  });
+
+  it('offers no such link while the next lesson is open', () => {
+    show(ITEMS.objections, changed(outline(), done));
+    expect(link(/^Next lesson/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /still to do|Back to the course/ })).toBeNull();
+  });
+
+  const sentBack = (itemId: string, source: MyOutline) =>
+    renderInTheme(<ItemView outline={source} itemId={itemId} paths={PATHS} openFailed />);
+
+  it('says that the page did not open, where trying again can help', () => {
+    sentBack(ITEMS.pricing, outline());
+    expect(screen.getByText(/could not be opened/)).toBeTruthy();
+  });
+
+  it.each([
+    [
+      'the lesson is locked by now',
+      changed(outline(), (item) =>
+        item.id === ITEMS.pricing
+          ? { ...item, opensAfter: { id: ITEMS.objections, title: 'Price objections' } }
+          : item,
+      ),
+      /This lesson is not open yet/,
+    ],
+    [
+      'the course is closed by now',
+      { ...outline(), available: false },
+      /not available|no longer|closed/i,
+    ],
+  ])('says only why, when %s', (_case, source, why) => {
+    sentBack(ITEMS.pricing, source);
+    expect(screen.getAllByText(why).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/could not be opened/)).toBeNull();
+  });
+
   it('says the course is completed when the server does', () => {
     show(ITEMS.pricing, finished());
     expect(screen.getByText('Course completed')).toBeTruthy();

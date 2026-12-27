@@ -22,7 +22,8 @@ import { launchCourse } from '../../courses/launch.js';
 import { findCourseModules, saveCourseModules } from '../../courses/modules/index.js';
 import { reportProgress } from '../../courses/progress.js';
 import * as schema from '../../schema.js';
-import { attachVideo, findAttachedCourse, type ProbedVideo } from '../attach.js';
+import { attachVideo, type ProbedVideo } from '../attach.js';
+import { findAttachedCourse } from '../attached.js';
 
 const { attempts, auditEvents, courses } = schema;
 

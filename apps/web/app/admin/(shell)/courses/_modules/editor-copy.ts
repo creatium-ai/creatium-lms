@@ -100,7 +100,7 @@ export const VIDEO_WORDS: Readonly<Record<string, string>> = {
   module_full: `${LIMIT_COPY.module} Add the video to another one.`,
   course_full: LIMIT_COPY.course,
   not_found:
-    'This upload has ended: it was canceled, or its module or lesson was removed. Load this page again to see what is there.',
+    'This upload has ended: it was canceled, or its module, lesson or course was removed. Load this page again to see what is there.',
   item_changed:
     'This lesson was changed after the upload started, so it keeps what it has now. Upload the video again to replace that.',
   conflict:

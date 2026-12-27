@@ -45,7 +45,7 @@ beforeEach(() => {
     .mockResolvedValue({ ok: true, data: { items: [] } });
   vi.mocked(listCaptions)
     .mockReset()
-    .mockResolvedValue({ ok: true, data: { languages: [] } });
+    .mockResolvedValue({ ok: true, data: { languages: [], savedAt: {} } });
 });
 afterEach(cleanup);
 
@@ -75,7 +75,10 @@ describe('the page that uploads a video', () => {
     renderInTheme(await open(anUploadedVideo()));
     expect(screen.queryByText(UPLOAD_COPY.captionsGo, { exact: false })).toBeNull();
     cleanup();
-    vi.mocked(listCaptions).mockResolvedValue({ ok: true, data: { languages: ['de'] } });
+    vi.mocked(listCaptions).mockResolvedValue({
+      ok: true,
+      data: { languages: ['de'], savedAt: {} },
+    });
     renderInTheme(await open(anUploadedVideo()));
     expect(screen.getByText(UPLOAD_COPY.captionsGo, { exact: false })).toBeTruthy();
   });

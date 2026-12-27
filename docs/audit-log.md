@@ -8,14 +8,18 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - People: added, added or changed by a file, changed, deactivated and reactivated, by hand or by the directory sync
 - People who created or changed their own password, or turned two-step sign-in on or off. Never the
   password. An authenticator set up in Keycloak itself is recorded when the person next opens **Your account**
+- People who made, renewed or turned off the link that shows their due dates in a calendar. Never the link
 - Every file made of [a person's data](#the-file-of-a-persons-data), by an admin or by the person
 - Roles: given and removed, for the whole organization or for one unit
 - Sign-in groups that give a role
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
   or removed. Each person added or removed by hand has a record too, so you can find it by person
 - Teams and divisions, and the people placed in them
-- Courses: created or copied, changed, published, unpublished and deleted
+- Courses: created or copied, changed, published, unpublished, deleted, restored, and deleted for good.
+  A deleted course is deleted for good after 30 days, and then no one is named. The record of a deletion
+  lists the ids of the enrollment rules and learning paths the course was in
 - People enrolled in a course by hand, and enrollments taken back by hand
+- A course marked as completed for somebody by hand, and that completion undone
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
 - Video uploads, and the course a video is put in or taken out of
 - Captions of a video: added, replaced and removed
@@ -27,9 +31,13 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 A record names the fields that changed, never what was in them. "Changed: name" does not say the
 old or the new name.
 
-There is one exception. When a course, a learning path, a team or division, or a group is deleted,
-the record keeps the name it had, so you can still see what it was. A person's name is never kept.
-What was deleted before this was added stays without a name.
+There are two exceptions:
+
+- When a course, a learning path, a team or division, or a group is deleted, the record keeps the
+  name it had, so you can still see what it was. A person's name is never kept. What was deleted
+  before this was added stays without a name.
+- When somebody marks a course as completed by hand, the record keeps the day and the reason they
+  wrote. Both stay in the log for good, also after the completion is undone.
 
 ## What is not recorded
 

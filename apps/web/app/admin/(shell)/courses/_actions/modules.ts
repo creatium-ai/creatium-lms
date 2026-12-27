@@ -49,11 +49,11 @@ function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer 
   if (result.ok) {
     return { kind: 'modules', modules: result.data };
   }
-  if (result.kind === 'not_in_library') {
-    return { kind: result.kind, title: titleAt(result.path, sent) };
-  }
   if (result.kind === 'modules_changed') {
     return { kind: result.kind };
+  }
+  if ('path' in result) {
+    return { kind: result.kind, title: titleAt(result.path, sent) };
   }
   const file = goneFile(result);
   if (file !== undefined) {

@@ -52,6 +52,8 @@ export type SaveModulesResult =
   | { status: 'not_offered' | 'no_file' | 'no_such_tool' | 'tool_not_openable'; at: ItemAt }
   /** The uploaded file is not the company's, or nothing named it for a day and it is gone. */
   | { status: 'no_such_file'; fileId: string }
+  /** The file is for the place of a page that was written on after the file was uploaded. */
+  | { status: 'item_changed'; at: ItemAt }
   | { status: SaveRefusal };
 
 type HeldModule = Omit<ReadModule, 'items'> & { items: ReadItem[] };
@@ -156,7 +158,7 @@ async function saveInto(
   if (typeof ready === 'string') {
     return { status: ready };
   }
-  const why = refusalOfItems(course, ready) ?? (await refusalOfParts(tx, course, ready.plan));
+  const why = refusalOfItems(course, ready) ?? (await refusalOfParts(tx, course, ready, held));
   if (why) {
     return why;
   }

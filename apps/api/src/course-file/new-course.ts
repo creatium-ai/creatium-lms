@@ -1,0 +1,146 @@
+import { randomUUID } from 'node:crypto';
+import { VIDEO_PART_BYTES } from '@open-lms/contracts';
+import {
+  type CourseFromFile,
+  type FileOfLesson,
+  type ItemContentValues,
+  type NewCourseItem,
+  type NewPackageRow,
+  type NewVideoFile,
+  type ProbedVideo,
+} from '@open-lms/db';
+import { toFileValues } from '../routes/file-values.js';
+import { toValues } from '../routes/library.js';
+import { toPageValues } from '../routes/page-values.js';
+
+import { type CheckedFile } from './check-file.js';
+import { type CheckedPackage } from './check-packages.js';
+import { type ComingAlong, type CourseFile, isTool } from './format.js';
+import { type UploadedVideo } from './check-videos.js';
+import { type Place, type Places, type Uploaded } from './store-uploads.js';
+
+interface Made {
+  checked: CheckedFile;
+  places: Places;
+  uploaded: Uploaded;
+}
+
+function placeOf(places: Places['lessonFiles'], file: string): Place {
+  const place = places.get(file);
+  if (!place) {
+    throw new Error(`${file} was not stored`);
+  }
+  return place;
+}
+
+/** Turns what a lesson plays into columns, and collects the page or package each one has. */
+class Lessons {
+  readonly pages: CourseFromFile['pages'] = [];
+  readonly packages: NewPackageRow[] = [];
+  private readonly turns: ReadonlyMap<string, { from: CheckedPackage; next: number }>;
+
+  constructor(private readonly made: Made) {
+    const { packages } = made.checked;
+    this.turns = new Map(packages.map((from) => [from.folder, { from, next: 0 }]));
+  }
+
+  /** `itemId`: null for what the course itself plays. */
+  valuesOf(content: ComingAlong, itemId: string | null): ItemContentValues {
+    switch (content.kind) {
+      case 'page':
+        return toPageValues({ pageId: this.addPage(content.page) });
+      case 'scorm':
+      case 'cmi5':
+        this.addPackage(content.package, itemId);
+        return { kind: content.kind, contentUrl: null, completionRule: 'content_reports' };
+      case 'video-file':
+        return this.videoValues(content);
+      case 'file':
+        return toFileValues({ fileId: placeOf(this.made.places.lessonFiles, content.file).id });
+      default:
+        return toValues(content) as ItemContentValues;
+    }
+  }
+
+  private videoValues({ file, completionPercent }: UploadedVideo): ItemContentValues {
+    const { places, uploaded } = this.made;
+    return {
+      ...{ kind: 'video', contentUrl: null, completionRule: 'watched_share', completionPercent },
+      durationSeconds: uploaded.videos.get(file)?.durationSeconds,
+      videoId: places.videos.get(file)?.id,
+    };
+  }
+
+  private addPage(name: string): string {
+    const id = randomUUID();
+    this.pages.push({ id, read: () => this.made.checked.written.readPage(name) });
+    return id;
+  }
+
+  /** The lessons come in the order in which they were checked. */
+  private addPackage(folder: string, itemId: string | null): void {
+    const turn = this.turns.get(folder) as { from: CheckedPackage; next: number };
+    const { totalBytes, played } = turn.from;
+    this.packages.push({
+      ...played[turn.next],
+      ...{ id: randomUUID(), itemId, totalBytes },
+      storagePrefix: this.made.places.packages.get(folder) as string,
+      files: this.made.uploaded.packages.get(folder) ?? [],
+    });
+    turn.next += 1;
+  }
+}
+
+const videosOf = ({ checked, places, uploaded }: Made): NewVideoFile[] =>
+  checked.videos.map(({ content: { file, name: fileName }, size: byteSize, captions }) => ({
+    ...(places.videos.get(file) as { id: string; storageKey: string }),
+    ...(uploaded.videos.get(file) as ProbedVideo),
+    ...{ fileName, byteSize, partSize: VIDEO_PART_BYTES, captions },
+  }));
+
+const lessonFilesOf = ({ checked, places, uploaded }: Made): FileOfLesson[] =>
+  checked.lessonFiles.map(({ content: { file, name: fileName }, size: byteSize }) => ({
+    ...placeOf(places.lessonFiles, file),
+    ...{ fileName, byteSize },
+    contentType: uploaded.lessonFiles.get(file) as FileOfLesson['contentType'],
+  }));
+
+const coverOf = (cover: CourseFile['cover']) => ({
+  thumbnailUrl: cover && 'address' in cover ? cover.address : null,
+  coverPhoto: cover && 'photo' in cover ? cover.photo : null,
+});
+
+function contentOf({ content }: CourseFile, lessons: Lessons): CourseFromFile['content'] {
+  return content && !isTool(content) ? lessons.valuesOf(content, null) : null;
+}
+
+const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['modules'] =>
+  modules?.map(({ title, lessons: all }) => ({
+    title,
+    items: all.flatMap(({ content, title, description }): NewCourseItem[] => {
+      const id = randomUUID();
+      const about = { id, title, description: description || null };
+      return isTool(content) ? [] : [{ ...about, content: lessons.valuesOf(content, id) }];
+    }),
+  })) ?? null;
+
+/** The course to be made, once everything that was uploaded with it is stored. */
+export function newCourse(id: string, made: Made): CourseFromFile {
+  const { course, written, bytes } = made.checked;
+  const { title, description, objectives, category, inOrder } = course;
+  const lessons = new Lessons(made);
+  return {
+    ...{ id, title, objectives, inOrder, bytes },
+    // Empty is the same as none, as in any other save.
+    ...{ description: description || null, category: category || null },
+    ...coverOf(course.cover),
+    ...(written.cover && { cover: written.cover }),
+    content: contentOf(course, lessons),
+    modules: modulesOf(course, lessons),
+    pictures: written.pictures,
+    pages: lessons.pages,
+    packages: lessons.packages,
+    videos: videosOf(made),
+    lessonFiles: lessonFilesOf(made),
+  };
+}

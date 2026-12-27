@@ -29,7 +29,7 @@ export interface LessonFileUpload {
   maxIdleMs?: number;
 }
 
-const unsupported = (): ApiError =>
+export const unsupportedFile = (): ApiError =>
   new ApiError(
     'unsupported_file',
     'This file cannot be a lesson. Upload a PDF, a Word file (.docx) or a PowerPoint file (.pptx), without macros or a password.',
@@ -47,7 +47,7 @@ function announced({ length }: RawBody, maxBytes: number): number {
     throw new ApiError('validation_failed', 'The upload has to say its size (Content-Length)');
   }
   if (length === 0) {
-    throw unsupported();
+    throw unsupportedFile();
   }
   if (length > maxBytes) {
     throw tooLarge(maxBytes);
@@ -81,7 +81,7 @@ async function checkAndKeep(
 ): Promise<LessonFileRow> {
   const type = await lessonFileTypeOf(storedFile(store, storageKey, byteSize));
   if (!type) {
-    throw unsupported();
+    throw unsupportedFile();
   }
   const kept = await finishLessonFile(db, actor, id, type);
   if (!kept) {

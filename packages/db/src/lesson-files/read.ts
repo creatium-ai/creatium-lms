@@ -6,13 +6,16 @@ import { mayStart, type LaunchRequest } from '../courses/launch.js';
 import { rowsOf } from '../courses/raw.js';
 import { lessonFiles } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { fileCanBeFound } from './findable.js';
 import { type LessonFileRow } from './upload.js';
 
+/** Ones that are there to use: not those that only a deleted course has. */
 const readyIn = (organisationId: string, ids: readonly string[]) =>
   and(
     eq(lessonFiles.organisationId, organisationId),
     eq(lessonFiles.state, 'ready'),
     inArray(lessonFiles.id, [...ids]),
+    fileCanBeFound,
   );
 
 /**

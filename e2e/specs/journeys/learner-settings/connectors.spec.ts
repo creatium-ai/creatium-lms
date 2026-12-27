@@ -24,8 +24,12 @@ test.describe('Connectors in Settings', () => {
       const connect = learner.button('Connect Google Drive');
       await expectTouchTarget(connect, 'Connect');
       await connect.click();
-      await expect(page).toHaveURL(/\/settings\?connected=google_drive$/);
-      await expect(learner.main.getByText('Google Drive is connected.')).toBeVisible();
+      const news = learner.main.getByText('Google Drive is connected.');
+      await expect(news).toBeVisible();
+      await expect(page).toHaveURL(/\/settings$/);
+      await page.reload();
+      await expect(learner.button('Disconnect Google Drive')).toBeVisible();
+      await expect(news).toHaveCount(0);
       await expect(learner.main.getByText(/42 names kept/)).toHaveCount(0);
       // Exact: "Disconnect Google Drive" is a button too.
       const more = learner.main.getByRole('button', { name: 'Google Drive', exact: true });
@@ -51,7 +55,7 @@ test.describe('Connectors in Settings', () => {
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await expectNoA11yViolations(page);
       // The page reads itself again after this. A reload before that ends would cut it off.
-      const readAgain = page.waitForResponse(/\/settings\?connected=google_drive&_rsc=/);
+      const readAgain = page.waitForResponse(/\/settings\?_rsc=/);
       await page.getByRole('alertdialog').getByRole('button', { name: 'Disconnect' }).click();
       await expect(learner.main.getByText('Google Drive is disconnected.')).toBeVisible();
       await expect(learner.button('Connect Google Drive')).toBeFocused();

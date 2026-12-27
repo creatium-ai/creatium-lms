@@ -5,7 +5,9 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import { CompanyClosedError } from '../../company-access.js';
 import { type PeopleActor } from '../../people/types.js';
 import * as schema from '../../schema.js';
+import { deleteCourse } from '../delete.js';
 import { titlesHere, importDrafts } from '../import-drafts.js';
+import { sameId } from '../sample.js';
 import { draft, importOf } from './drafts-to-make.js';
 
 const { auditEvents, courseItems, courseModules, courses, enrolments, libraryItems } = schema;
@@ -136,6 +138,34 @@ describe('titles that are here', () => {
   });
 });
 
+describe('a course that is deleted, and can come back', () => {
+  const remove = (id: string) => deleteCourse(t.db, actor, id);
+
+  it('does not take its title from a file', async () => {
+    await run(importOf([draft('Fire'), draft('Water')]));
+    const [fire] = await coursesOf();
+    await remove(fire.id);
+    const { organisationId } = actor;
+    const asked = ['Fire', 'Water'];
+    expect(await titlesHere(t.db, organisationId, asked)).toEqual([{ title: 'Water', courses: 1 }]);
+    expect(await run(importOf([draft('Fire')]))).toMatchObject({ status: 'made' });
+    expect(await titlesHere(t.db, organisationId, asked)).toEqual([
+      { title: 'Fire', courses: 1 },
+      { title: 'Water', courses: 1 },
+    ]);
+  });
+
+  it('is found by the import that made it, which makes nothing again', async () => {
+    const asked = importOf([draft('Fire'), draft('Water')]);
+    const first = await run(asked);
+    for (const id of first.status === 'made' ? first.ids : []) {
+      await remove(id);
+    }
+    expect(await run(asked)).toEqual({ status: 'already_made', courses: 2 });
+    expect(await coursesOf()).toHaveLength(2);
+  });
+});
+
 describe('what changed since the check', () => {
   it('makes nothing when a title is here now that was not', async () => {
     await run(importOf([draft('Water')]));
@@ -190,6 +220,19 @@ describe('the same import, sent again', () => {
     expect(await run(twice)).toEqual({ status: 'already_made', courses: 2 });
     expect(await coursesOf()).toEqual(before);
     expect(await mine(auditEvents)).toHaveLength(3);
+  });
+
+  it('is the same one when its key comes in capitals, with the ids small letters gave', async () => {
+    const key = crypto.randomUUID();
+    const asked = importOf([draft('Fire')], { key });
+    const ids = [sameId('course-import', actor.organisationId, key, 'Fire')];
+    expect(await run(asked)).toEqual({ status: 'made', ids });
+
+    expect(await run({ ...asked, key: key.toUpperCase() })).toEqual({
+      status: 'already_made',
+      courses: 1,
+    });
+    expect(await coursesOf()).toHaveLength(1);
   });
 
   it('makes them again once all of them are gone', async () => {

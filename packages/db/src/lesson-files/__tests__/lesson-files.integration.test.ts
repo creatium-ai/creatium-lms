@@ -14,7 +14,6 @@ import {
 import { MoveFinishingError } from '../../company-access.js';
 import { companyStorageBytes } from '../../company-storage.js';
 import { copyCourse } from '../../courses/copy/index.js';
-import { deleteCourse } from '../../courses/delete.js';
 import { addScormPackage } from '../../courses/scorm/packages.js';
 import {
   findCourseModules,
@@ -256,7 +255,8 @@ describe('saving a lesson that is a file', () => {
     expect(await save(courseId, [{ libraryItemId }])).toMatchObject({ status: 'saved' });
     expect(await itemsOf(courseId)).toMatchObject([{ kind: 'file', fileId }]);
     const copy = await copyCourse(t.db, unnamed(org), courseId);
-    expect(await itemsOf(copy!.id)).toMatchObject([{ kind: 'file', fileId }]);
+    const { course } = copy as { course: { id: string } };
+    expect(await itemsOf(course.id)).toMatchObject([{ kind: 'file', fileId }]);
     expect(await t.db.$count(lessonFiles, eq(lessonFiles.organisationId, org))).toBe(1);
   });
 });
@@ -302,7 +302,7 @@ describe('the clean-up', () => {
     const hidden = (await itemsOf(courseId)).find(({ id }) => id === items[0]);
     expect(hidden).toMatchObject({ kind: 'file', fileId: null, removedAt: expect.any(Date) });
     expect(await swept(fileId)).toEqual([]);
-    await deleteCourse(t.db, unnamed(org), second);
+    expect(await save(second, [link], 1)).toMatchObject({ status: 'saved' });
     // The day starts now, however old the file is.
     expect(await swept(fileId)).toEqual([]);
     await aDayLater(fileId);
@@ -318,7 +318,8 @@ describe('the clean-up', () => {
     await save(courseId, [lesson(fileId)]);
     expect(await swept(fileId)).toEqual([]);
     expect(await rowOf(fileId)).toMatchObject({ state: 'ready', unusedSince: null });
-    await deleteCourse(t.db, unnamed(org), courseId);
+    const link = { title: 'Link', description: null, content: LINK_CONTENT };
+    expect(await save(courseId, [link], 1)).toMatchObject({ status: 'saved' });
     expect(await swept(fileId)).toEqual([]);
     expect(await rowOf(fileId)).toMatchObject({ state: 'ready' });
     expect(await used()).toBe(1000);

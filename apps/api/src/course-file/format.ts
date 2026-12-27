@@ -1,0 +1,191 @@
+import {
+  CaptionLanguage,
+  Category,
+  ContentUrl,
+  CourseContentInput,
+  CoverPhoto,
+  CreateCourseBody,
+  CreateVideoUploadBody,
+  Description,
+  ItemDescription,
+  LibraryContentInput,
+  MAX_CAPTION_LANGUAGES,
+  MAX_COURSE_ITEMS,
+  MAX_COURSE_MODULES,
+  MAX_MODULE_ITEMS,
+  Title,
+  UploadLessonFileQuery,
+} from '@open-lms/contracts';
+import { z } from 'zod';
+import { MAX_IDENTIFIER } from './limits.js';
+
+/**
+ * What `course.json` in the file of a course says. The other files have numbers for names, and it
+ * names them: nothing in it is an id of ours, and nothing says who made or learned the course.
+ */
+
+export const COURSE_JSON = 'course.json';
+const FORMAT = 'creatium-lms-course';
+/** The newest that is read here. One more with each change that an older LMS could not read. */
+export const VERSION = 2;
+
+const MAX_LAUNCH = 4096;
+const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
+
+const PageFile = inFolder(/^pages\/[1-9]\d{0,3}\.json$/);
+export const PictureFile = inFolder(/^pictures\/[1-9]\d{0,4}\.(webp|jpg|png)$/);
+const VideoName = inFolder(/^videos\/[1-9]\d{0,2}\.(mp4|webm)$/);
+const CaptionsFile = inFolder(/^videos\/[1-9]\d{0,2}\.[A-Za-z0-9-]{2,12}\.vtt$/);
+const LessonFileName = inFolder(/^files\/[1-9]\d{0,2}\.(pdf|docx|pptx)$/);
+const PackageFolder = inFolder(/^packages\/[1-9]\d{0,2}$/);
+
+const [Link] = CourseContentInput.options;
+const [ItemLink, Video, Coach, Roleplay] = LibraryContentInput.options;
+
+const Scorm = z.strictObject({
+  kind: z.literal('scorm'),
+  package: PackageFolder,
+  /** Which lesson of the package it is, as its manifest has it: a package can have several. */
+  launch: z.string().min(1).max(MAX_LAUNCH),
+  /** Its item in the manifest: two lessons can have one address. Without it, their order says it. */
+  identifier: z.string().min(1).max(MAX_IDENTIFIER).optional(),
+});
+const Cmi5 = z.strictObject({ kind: z.literal('cmi5'), package: PackageFolder });
+const Page = z.strictObject({ kind: z.literal('page'), page: PageFile });
+
+const UploadedVideo = z.strictObject({
+  kind: z.literal('video-file'),
+  file: VideoName,
+  /** What its author called it. */
+  name: CreateVideoUploadBody.shape.fileName,
+  completionPercent: Video.shape.completionPercent,
+  captions: z
+    .array(z.strictObject({ language: CaptionLanguage, file: CaptionsFile }))
+    .max(MAX_CAPTION_LANGUAGES)
+    .refine(
+      (all) => new Set(all.map(({ language }) => language)).size === all.length,
+      'A language is in it twice',
+    ),
+});
+
+/** A PDF, Word file or slide deck. What it is, is told from its bytes and not from its name. */
+const UploadedFile = z.strictObject({
+  kind: z.literal('file'),
+  file: LessonFileName,
+  /** What its author called it. */
+  name: UploadLessonFileQuery.shape.fileName,
+});
+
+/** An outside tool is registered in each LMS, so it stays behind. That there was one is said. */
+const Tool = z.strictObject({ kind: z.literal('tool') });
+
+const CourseContent = z.discriminatedUnion('kind', [
+  Link,
+  Video,
+  Coach,
+  Roleplay,
+  UploadedVideo,
+  Scorm,
+  Cmi5,
+  Tool,
+]);
+export type ContentInFile = z.infer<typeof CourseContent>;
+
+/** What a module can have. A coach or roleplay only opens as a whole course. */
+const ItemContent = z.discriminatedUnion(
+  'kind',
+  [ItemLink, Video, UploadedVideo, UploadedFile, Scorm, Cmi5, Page, Tool],
+  { error: 'A module has no lessons of this kind' },
+);
+export type ItemContentInFile = z.infer<typeof ItemContent>;
+
+type Tool = z.infer<typeof Tool>;
+/** What a lesson of the new course has too, or the course itself. */
+export type ComingAlong = Exclude<ContentInFile | ItemContentInFile, Tool>;
+export const isTool = (content: ContentInFile | ItemContentInFile): content is Tool =>
+  content.kind === 'tool';
+
+const Lesson = z.strictObject({
+  title: Title,
+  description: ItemDescription,
+  content: ItemContent,
+});
+const Module = z.strictObject({ title: Title, lessons: z.array(Lesson).max(MAX_MODULE_ITEMS) });
+const Modules = z
+  .array(Module)
+  .max(MAX_COURSE_MODULES)
+  .refine(
+    (all) => all.reduce((sum, { lessons }) => sum + lessons.length, 0) <= MAX_COURSE_ITEMS,
+    `A course holds at most ${MAX_COURSE_ITEMS} lessons`,
+  );
+
+/** At most one picture: a photo that comes with the LMS, an address, or a file. */
+const Cover = z.union([
+  z.strictObject({ photo: CoverPhoto }),
+  z.strictObject({ address: ContentUrl }),
+  z.strictObject({ picture: PictureFile }),
+]);
+
+export const CourseFile = z
+  .strictObject({
+    format: z.literal(FORMAT),
+    version: z.int().min(1).max(VERSION),
+    title: Title,
+    description: Description,
+    objectives: CreateCourseBody.shape.objectives.unwrap(),
+    category: Category.nullable(),
+    /** Whether its lessons open one after another. */
+    inOrder: z.boolean(),
+    cover: Cover.nullable(),
+    /** What a course without modules opens. */
+    content: CourseContent.nullable(),
+    /** Null for a course without modules. */
+    modules: Modules.nullable(),
+  })
+  .refine(({ content, modules }) => content === null || modules === null, {
+    path: ['content'],
+    message: 'A course has modules, or content of its own',
+  });
+export type CourseFile = z.infer<typeof CourseFile>;
+
+/** What a course says that every LMS with course files can read. */
+export const HEADER = { format: FORMAT, version: 1 } as const;
+
+/** The kinds of lesson that came with version 2. */
+const SINCE_2: readonly ItemContentInFile['kind'][] = ['video-file', 'file'];
+
+/** Says no newer version than it needs, so that an older LMS takes every file it can read. */
+export function headerOf(modules: CourseFile['modules']) {
+  const kinds = (modules ?? []).flatMap(({ lessons }) =>
+    lessons.map(({ content }) => content.kind),
+  );
+  return kinds.some((kind) => SINCE_2.includes(kind)) ? { ...HEADER, version: 2 } : HEADER;
+}
+
+/** Whether it says it is a course file, of whichever version. */
+export const Header = z.looseObject({ format: z.literal(FORMAT), version: z.int().min(1) });
+
+interface Named {
+  title: string;
+  content: ContentInFile | ItemContentInFile;
+}
+
+/** Everything a course file says a lesson is. A course without modules is one itself. */
+export function lessonsOf({ title, content, modules }: CourseFile): Named[] {
+  if (modules) {
+    return modules.flatMap(({ lessons }) => lessons);
+  }
+  return content ? [{ title, content }] : [];
+}
+
+/** What opened an outside tool, by the names an author knows it by. */
+export function toolsIn({ title, content, modules }: CourseFile) {
+  if (content && isTool(content)) {
+    return [{ module: null, title }];
+  }
+  return (modules ?? []).flatMap((module) =>
+    module.lessons
+      .filter((lesson) => isTool(lesson.content))
+      .map((lesson) => ({ module: module.title, title: lesson.title })),
+  );
+}

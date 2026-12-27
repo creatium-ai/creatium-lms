@@ -65,7 +65,10 @@ export class VideoLessonPage {
 
   /** A tab that was closed keeps others from its upload until the browser has ended it. */
   async otherTabsEnded(): Promise<void> {
-    await this.page.waitForFunction(async () => (await navigator.locks.query()).held?.length === 0);
+    // Not waitForFunction, which takes the promise of an async check for a yes.
+    await expect
+      .poll(() => this.page.evaluate(async () => (await navigator.locks.query()).held?.length))
+      .toBe(0);
   }
 
   /** Answers the question that is asked now. */

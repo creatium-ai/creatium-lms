@@ -1,12 +1,15 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { type PgColumn } from 'drizzle-orm/pg-core';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { holdCompanyStorage } from '../company-storage.js';
+import { isDeleted, notDeleted } from '../courses/not-deleted.js';
 import { rowsOf } from '../courses/raw.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { sinceSeen, type CaptionsAsked } from './captions-seen.js';
 import { WATCHABLE } from './watchable.js';
 
-const { videoCaptions, videos } = schema;
+const { courseItems, courses, videoCaptions, videos } = schema;
 export const { MAX_STORED_CAPTIONS } = schema;
 
 /** One video of one organisation. */
@@ -15,17 +18,30 @@ export interface VideoOf {
   videoId: string;
 }
 
-export interface NewCaptions {
-  videoId: string;
-  language: string;
+export interface NewCaptions extends CaptionsAsked {
   vtt: string;
 }
 
 /** `too_many`: it has captions in as many languages as it can. */
 export type SaveCaptionsResult = 'saved' | 'not_found' | 'too_many';
 
+/** Whether one of these courses plays it, as the whole of it or in a lesson. */
+const isPlayedBy = (video: PgColumn, which: SQL) =>
+  sql`exists (select 1 from ${courses} where ${which} and (${courses.videoId} = ${video}
+    or exists (select 1 from ${courseItems}
+      where ${courseItems.courseId} = ${courses.id} and ${courseItems.videoId} = ${video})))`;
+
+/** A copy plays the same file, so the captions are out of reach only when each of them is deleted. */
+const canBeFound = (video: PgColumn) =>
+  sql`(${isPlayedBy(video, notDeleted)} or not ${isPlayedBy(video, isDeleted)})`;
+
 const readyVideo = ({ organisationId, videoId }: VideoOf) =>
-  and(eq(videos.id, videoId), eq(videos.organisationId, organisationId), eq(videos.state, 'ready'));
+  and(
+    eq(videos.id, videoId),
+    eq(videos.organisationId, organisationId),
+    eq(videos.state, 'ready'),
+    canBeFound(videos.id),
+  );
 
 async function languagesOf(db: Database | Transaction, videoId: string): Promise<string[]> {
   const { language } = videoCaptions;
@@ -53,17 +69,22 @@ async function holdVideo(tx: Transaction, video: VideoOf): Promise<boolean> {
   return held.length > 0;
 }
 
-/** Adds the captions of one language, or puts them in place of those it has. */
+/** Adds the captions of one language, or puts them in place of those it has. `moved`: not as seen. */
 export function saveCaptions(
   db: Database,
   actor: AuditActor,
-  { videoId, language, vtt }: NewCaptions,
+  { vtt, ...asked }: NewCaptions,
   most: number,
-): Promise<SaveCaptionsResult> {
+): Promise<SaveCaptionsResult | 'moved'> {
   const { organisationId } = actor;
+  const { videoId, language } = asked;
   return db.transaction(async (tx) => {
     if (!(await holdVideo(tx, { organisationId, videoId }))) {
       return 'not_found';
+    }
+    const standing = await sinceSeen(tx, asked, vtt);
+    if (standing !== 'as_seen') {
+      return standing === 'done' ? 'saved' : 'moved';
     }
     const languages = await languagesOf(tx, videoId);
     const isThere = languages.includes(language);
@@ -76,7 +97,11 @@ export function saveCaptions(
       .values({ videoId, organisationId, language, vtt })
       .onConflictDoUpdate({
         target: [videoCaptions.videoId, videoCaptions.language],
-        set: { vtt, updatedAt: sql`now()` },
+        // A later time than the last, also when both are saved in one moment: it says which was seen.
+        set: {
+          vtt,
+          updatedAt: sql`greatest(now(), ${videoCaptions.updatedAt} + interval '1 millisecond')`,
+        },
       });
     await recordAudit(tx, actor, {
       action: isThere ? 'video_captions.replaced' : 'video_captions.added',
@@ -87,13 +112,21 @@ export function saveCaptions(
   });
 }
 
-/** False when there were none in that language, or no such video. */
+/** False when there were none in that language, or no such video. `moved`: not as seen. */
 export function removeCaptions(
   db: Database,
   actor: AuditActor,
-  { videoId, language }: Omit<NewCaptions, 'vtt'>,
-): Promise<boolean> {
+  asked: CaptionsAsked,
+): Promise<boolean | 'moved'> {
+  const { videoId, language } = asked;
   return db.transaction(async (tx) => {
+    if (!(await holdVideo(tx, { organisationId: actor.organisationId, videoId }))) {
+      return false;
+    }
+    const standing = await sinceSeen(tx, asked, null);
+    if (standing !== 'as_seen') {
+      return standing === 'done' || 'moved';
+    }
     const removed = await tx
       .delete(videoCaptions)
       .where(
@@ -101,6 +134,7 @@ export function removeCaptions(
           eq(videoCaptions.videoId, videoId),
           eq(videoCaptions.organisationId, actor.organisationId),
           eq(videoCaptions.language, language),
+          canBeFound(videoCaptions.videoId),
         ),
       )
       .returning({ language: videoCaptions.language });

@@ -24,7 +24,7 @@ export async function loadModules({
   if (moduleCounts === undefined) {
     return { kind: 'whole' };
   }
-  // Both are answers to a save, never to a read.
-  const isOther = answer.kind === 'modules_changed' || answer.kind === 'not_in_library';
+  // These are answers to a save, never to a read.
+  const isOther = answer.kind === 'modules_changed' || 'path' in answer;
   return { kind: 'problem', problem: isOther ? OTHER : problemOf(answer) };
 }

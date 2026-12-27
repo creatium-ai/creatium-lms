@@ -4,6 +4,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { holdCategories } from './category-lock.js';
 import { recordChange, recordDetached } from './change-records.js';
+import { contentRefused, type ContentRefusal } from './content-refused.js';
 import {
   changedMeanwhile,
   type ChangedMeanwhile,
@@ -12,7 +13,6 @@ import {
 } from './changed-meanwhile.js';
 import {
   contentColumns,
-  isLaunchable,
   launchable,
   newContent,
   withLiveTool,
@@ -23,7 +23,8 @@ import {
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
 import { publishModules, type PublishResult } from './modules/publish.js';
-import { isCourseStarted } from './started.js';
+import { notDeleted } from './not-deleted.js';
+import { endUploadsFor } from './opens-another.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
 export { type CourseChanges };
@@ -42,7 +43,7 @@ export interface NewCourse {
 }
 
 const inOrganisation = (organisationId: string, id: string) =>
-  and(eq(courses.id, id), eq(courses.organisationId, organisationId));
+  and(eq(courses.id, id), eq(courses.organisationId, organisationId), notDeleted);
 
 /** Undefined when the content names an LTI tool that is not registered or was removed. */
 export function createCourse(
@@ -85,8 +86,6 @@ export type CourseChangeResult =
   | { status: 'updated'; course: CourseRow }
   | { status: 'not_found' | 'no_such_tool' | ContentRefusal };
 
-type ContentRefusal = 'kind_in_use' | 'not_launchable' | 'no_file' | 'has_modules';
-
 export type CourseUpdateResult = CourseChangeResult | ChangedMeanwhile;
 
 /**
@@ -104,7 +103,11 @@ export const updateCourse = (
     await holdCategories(tx, actor.organisationId, changes);
     const mine = inOrganisation(actor.organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
-    const refused = before && changedMeanwhile(before, changes, was);
+    // `changeCourse` looks again, and would find a course that was restored since.
+    if (!before) {
+      return { status: 'not_found' };
+    }
+    const refused = changedMeanwhile(before, changes, was);
     if (refused) {
       return refused;
     }
@@ -114,27 +117,6 @@ export const updateCourse = (
     }
     return result;
   });
-
-type CurrentCourse = Pick<CourseRow, 'kind' | 'published' | 'hasModules' | 'videoId'>;
-
-async function contentRefused(
-  tx: Transaction,
-  id: string,
-  current: CurrentCourse,
-  content: CourseContentValues,
-): Promise<ContentRefusal | undefined> {
-  if (current.hasModules) {
-    return 'has_modules';
-  }
-  if (content.contentUrl === undefined && current.videoId === null) {
-    return 'no_file';
-  }
-  if (current.published && !isLaunchable(content)) {
-    return 'not_launchable';
-  }
-  const newKind = current.kind !== null && current.kind !== content.kind;
-  return newKind && (await isCourseStarted(tx, id)) ? 'kind_in_use' : undefined;
-}
 
 const changed = (
   { content: _content, ...rest }: CourseChanges,
@@ -158,9 +140,8 @@ export async function changeCourse(
   // Held to the end, and a launch asks for a share of the same row: the kind cannot change
   // between this look at the attempts and the write. No key update: a package asks for the company
   // next, and whoever adds a person holds that while the rules enrol them in this course.
-  const { kind, published, hasModules, videoId } = courses;
   const [current] = await tx
-    .select({ kind, published, hasModules, videoId })
+    .select()
     .from(courses)
     .where(inOrganisation(organisationId, id))
     .for('no key update');
@@ -181,6 +162,7 @@ export async function changeCourse(
     .where(inOrganisation(organisationId, id))
     .returning();
   await dropPicture(tx, course);
+  await endUploadsFor(tx, current, course, held);
   if (actor && course.videoId === null) {
     await recordDetached(tx, actor, id, current.videoId);
   }
@@ -227,6 +209,11 @@ export async function setPublished(
   }
   if (found?.published === published) {
     return { status: 'updated', course: found };
+  }
+  // It can be back, or changed, since the first look: what is in its way is asked of it as it is.
+  const late = found && (await turn(db, actor, id, published));
+  if (late) {
+    return { status: 'updated', course: late };
   }
   return { status: found ? 'not_launchable' : 'not_found' };
 }

@@ -1,7 +1,9 @@
 import { type Transaction } from '../../audit.js';
+import { isWrittenSince } from '../../lesson-files/page-since.js';
 import { holdLessonFiles } from '../../lesson-files/read.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
 import { type CourseRow } from '../authoring.js';
+import { type HeldItems } from './files.js';
 import { type ModulePlan } from './plan.js';
 import { type Ready, type SaveModulesResult } from './save.js';
 import { canBePublished, closedItem } from './values.js';
@@ -25,15 +27,38 @@ export function refusalOfItems(
   return published && !canBePublished(modules) ? { status: 'not_launchable' } : undefined;
 }
 
-/** Refuses a page or a file that is not the company's. A file is held, so the sweep leaves it. */
+/** Refuses a file for the place of a page with words its author has not seen. */
+async function refusalOfLateFile(
+  tx: Transaction,
+  { plan, modules }: Ready,
+  held: HeldItems,
+): Promise<SaveModulesResult | undefined> {
+  for (const { id, fileId } of plan.items.changed) {
+    const pageId = held.get(id)?.pageId;
+    if (fileId && pageId && (await isWrittenSince(tx, { pageId, fileId }))) {
+      const places = modules.map(({ items }) => items.findIndex((item) => item.id === id));
+      const module = places.findIndex((item) => item >= 0);
+      return { status: 'item_changed', at: { module, item: places[module] } };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Refuses a page or a file that is not the company's, and a file that came too late. A file is held,
+ * so the sweep leaves it.
+ */
 export async function refusalOfParts(
   tx: Transaction,
   { organisationId }: CourseRow,
-  plan: ModulePlan,
+  ready: Ready,
+  held: HeldItems,
 ): Promise<SaveModulesResult | undefined> {
-  if (!(await haveAllPages(tx, organisationId, pagesOf(plan)))) {
+  if (!(await haveAllPages(tx, organisationId, pagesOf(ready.plan)))) {
     return { status: 'no_such_page' };
   }
-  const [fileId] = await holdLessonFiles(tx, organisationId, filesOf(plan));
-  return fileId === undefined ? undefined : { status: 'no_such_file', fileId };
+  const [fileId] = await holdLessonFiles(tx, organisationId, filesOf(ready.plan));
+  return fileId === undefined
+    ? refusalOfLateFile(tx, ready, held)
+    : { status: 'no_such_file', fileId };
 }

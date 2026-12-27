@@ -207,6 +207,32 @@ describe('a change after a save that got no answer', () => {
     expect(sent()).toEqual(body);
   });
 
+  it('answers with when it was stored once nothing is left to send', async () => {
+    stored(landed);
+    expect(await change(lost, lost)).toEqual({ ...SAVED, updatedAt: LATER });
+  });
+
+  it('takes nobody else for its own later save, when a try found all of it stored', async () => {
+    stored(landed);
+    const found = await change(lost, lost);
+    expect(found).toEqual({ ...SAVED, updatedAt: LATER });
+    // The next name never arrives. The one after it stands on the time that was answered.
+    const next = { ...OPENED, title: 'Next' };
+    const again = await changeCourse(COURSE_ID, {
+      values: next,
+      rules: { contentFixed: true },
+      shownCategory: OPENED.category,
+      opened: {
+        values: { ...OPENED, ...lost },
+        videoId: null,
+        updatedAt: 'updatedAt' in found ? found.updatedAt : '',
+        unanswered: [next],
+      },
+    });
+    expect(again.kind).toBe('saved');
+    expect(sent()).toEqual({ title: 'Next', was: { title: 'Mine' } });
+  });
+
   it('knows the older of two such saves too', async () => {
     stored({ title: 'First', updatedAt: LATER });
     await change({ title: 'Third' }, { title: 'First' }, { title: 'Second' });
@@ -224,6 +250,22 @@ describe('a change after a save that got no answer', () => {
       now: seenFormOf(course),
     });
     expect(updateCourse).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['is saved when only a lost picture of mine came in between', { coverVersion: 'new' }, 'saved'],
+    ['is left to the author when that picture never arrived', {}, 'changed_meanwhile'],
+  ])('%s', async (_, now, kind) => {
+    stored({ ...now, updatedAt: LATER });
+    const values = { ...OPENED, ...lost };
+    const opened = { values: OPENED, videoId: null, updatedAt: COURSE.updatedAt };
+    const result = await changeCourse(COURSE_ID, {
+      values,
+      rules: { contentFixed: true },
+      shownCategory: OPENED.category,
+      opened: { ...opened, unanswered: [values], coverBefore: COURSE.coverVersion ?? null },
+    });
+    expect(result.kind).toBe(kind);
   });
 
   it('does not look when that save had changed none of these', async () => {

@@ -1,4 +1,5 @@
 import { contentColumns, type CourseContentValues, type CourseRow } from './content-values.js';
+import { written } from './opens-another.js';
 
 const TEXTS = ['title', 'description', 'objectives'] as const;
 type TextField = (typeof TEXTS)[number];
@@ -47,10 +48,6 @@ const isSame = (one: Text, other: Text): boolean => plain(one) === plain(other);
 const isFile = ({ contentUrl }: ContentSeen): boolean => contentUrl === undefined;
 const hasFile = ({ videoId }: CourseRow, seen: string | undefined): boolean =>
   seen === undefined ? videoId !== null : videoId === seen;
-
-/** An address the way it is written out for a save. A row can be older than that rule. */
-const written = (value: unknown): unknown =>
-  typeof value === 'string' && URL.canParse(value) ? new URL(value).href : value;
 
 /** Whether it opens just that: an address belongs to its type, its length and how it is done. */
 function opens(stored: CourseRow, content: ContentSeen | null): boolean {

@@ -7,7 +7,7 @@ import { TouchButton } from '../../../_ui/TouchButton';
 import { nameOf } from '../_copy/people';
 import { EMAIL_FIXED_HINT } from '../_copy/reasons';
 import { ActionMessage } from './ActionMessage';
-import { EmailText } from './EmailText';
+import { EmailText, isLongEmail } from './EmailText';
 import * as L from './layout';
 import * as S from './styles';
 import { useEditForm, type EditFormProps } from './useEditForm';
@@ -55,6 +55,23 @@ function EditForm(props: EditFormProps): JSX.Element {
   );
 }
 
+/** Their name with the email under it, or the email alone. */
+function WhoItIs({ person: { displayName, email } }: { person: Person }): JSX.Element {
+  const shown = <EmailText email={email} />;
+  return (
+    <L.HeadText>
+      {displayName === null ? (
+        <L.HeadName data-size={isLongEmail(email) ? 'long' : undefined}>{shown}</L.HeadName>
+      ) : (
+        <>
+          <L.HeadName>{displayName}</L.HeadName>
+          <L.HeadLine>{shown}</L.HeadLine>
+        </>
+      )}
+    </L.HeadText>
+  );
+}
+
 export interface DetailsSectionProps {
   person: Person;
   canEdit: boolean;
@@ -84,17 +101,13 @@ export function DetailsSection(props: DetailsSectionProps): JSX.Element {
     </TouchButton>
   );
   const name = nameOf({ name: person.displayName, email: person.email });
-  const email = <EmailText email={person.email} />;
   return (
     <>
       <L.Top>
         {back}
         <L.Head>
           <Avatar name={name} />
-          <L.HeadText>
-            <L.HeadName>{person.displayName === null ? email : name}</L.HeadName>
-            {person.displayName === null ? null : <L.HeadLine>{email}</L.HeadLine>}
-          </L.HeadText>
+          <WhoItIs person={person} />
           {canEdit && !editing ? button : null}
         </L.Head>
         <ActionMessage changes={changes} place="details" />

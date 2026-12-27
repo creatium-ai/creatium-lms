@@ -18,6 +18,7 @@ it.each([
   '/learner-api/media/videos/a-token',
   // The body of an upload would be kept in memory on its way through.
   '/admin-api/lesson-files',
+  '/learner-api/calendar/a-key.ics',
   '/auth/sign-in',
   '/health',
   '/_next/static/a.js',

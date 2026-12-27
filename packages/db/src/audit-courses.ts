@@ -1,26 +1,29 @@
+import {
+  type MarkedComplete,
+  markedComplete,
+  type MarkRemoved,
+  markRemoved,
+} from './audit-completion-marks.js';
+import {
+  type AllLearnersExported,
+  allLearnersExported,
+  type CourseCreated,
+  courseCreated,
+  type FileCounts,
+  fileCounts,
+  type LearnersExported,
+  learnersExported,
+} from './audit-course-files.js';
 import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
-import { type Among } from './courses/course-scope.js';
-import { LEARNER_STATUSES, type LearnerStatus } from './courses/learner-status.js';
+import { type DueKind, dueKind, type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
 import { type ModuleCounts } from './courses/modules/plan.js';
 import { SCORM_VERSIONS } from './schema.js';
-import { ENROLMENT_RULE_KINDS } from './schema/enrolment-rules.js';
 
 /** `itemId` is there when the package went to an item of a course made of modules. */
 export type Cmi5Package = { version: string; itemId?: string };
 export type ScormPackage = Cmi5Package & { scormVersion: string };
-const DUE_KINDS = ['none', 'fixed', 'relative'] as const;
-type DueKind = (typeof DUE_KINDS)[number];
-/** `due` is there when the rule came with a due date, or got another one. */
-export type RuleOnCourse = {
-  ruleId: string;
-  kind: (typeof ENROLMENT_RULE_KINDS)[number];
-  due?: DueKind;
-};
-
-const dueKind = (due: DueKind | undefined): { due?: DueKind } =>
-  due === undefined ? {} : { due: oneOf(DUE_KINDS, due, 'a due date kind') };
 
 function versionNumber(value: unknown): string {
   if (typeof value !== 'string' || !/^[1-9]\d{0,8}$/.test(value)) {
@@ -37,12 +40,6 @@ export const cmi5Package = (given: Cmi5Package): Cmi5Package => ({
 export const scormPackage = (given: ScormPackage): ScormPackage => ({
   ...cmi5Package(given),
   scormVersion: oneOf(SCORM_VERSIONS, given.scormVersion, 'a SCORM version'),
-});
-
-export const ruleOnCourse = (given: RuleOnCourse): RuleOnCourse => ({
-  ruleId: id(given.ruleId),
-  kind: oneOf(ENROLMENT_RULE_KINDS, given.kind, 'a rule kind'),
-  ...dueKind(given.due),
 });
 
 const MODULE_COUNTS = [
@@ -81,8 +78,15 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };
-/** `copiedFrom` is there when it was made as a copy of another course. */
-type CourseCreated = { copiedFrom?: string };
+
+/** The rules and paths it was taken out of, so an admin finds in the log what they were. */
+export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
+
+const courseDeleted = ({ name, ruleIds, pathIds }: CourseDeleted): CourseDeleted => ({
+  ...deleted({ name }),
+  ...(ruleIds && { ruleIds: ruleIds.map(id) }),
+  ...(pathIds && { pathIds: pathIds.map(id) }),
+});
 
 /** A category has no id and no row of its own: its names are all there is to record. */
 export type CategoryRenamed = { category: string; previousCategory: string; courses: string };
@@ -131,35 +135,6 @@ const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken =>
   ...(keptBy === undefined ? {} : { keptBy: oneOf(KEEPERS, keptBy, 'what keeps them') }),
 });
 
-/** Which people of the course a file was asked for, and how many it held. Never who. */
-export type LearnersExported = { filter: LearnerStatus; rows: string } & Among;
-
-const among = ({ unitId, groupId }: Among): Among => ({
-  ...(unitId === undefined ? {} : { unitId: id(unitId) }),
-  ...(groupId === undefined ? {} : { groupId: id(groupId) }),
-});
-
-const learnersExported = ({ filter, rows, ...of }: LearnersExported): LearnersExported => ({
-  filter: oneOf(LEARNER_STATUSES, filter, 'a filter of learners'),
-  rows: countOf(rows),
-  ...among(of),
-});
-
-/**
- * The same for a file with every course, where a person has a line for each. `unitId` is there
- * when it was only for the people of one unit.
- */
-export type AllLearnersExported = { filter: LearnerStatus; lines: string; unitId?: string };
-
-const allLearnersExported = (given: AllLearnersExported): AllLearnersExported => ({
-  filter: oneOf(LEARNER_STATUSES, given.filter, 'a filter of learners'),
-  lines: countOf(given.lines),
-  ...(given.unitId === undefined ? {} : { unitId: id(given.unitId) }),
-});
-
-const courseCreated = ({ copiedFrom }: CourseCreated): CourseCreated =>
-  copiedFrom === undefined ? {} : { copiedFrom: id(copiedFrom) };
-
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(COURSE_FIELDS, field, 'a changed field')),
@@ -170,15 +145,20 @@ export interface CourseAudit {
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
   'course.unpublished': Record<string, never>;
-  'course.deleted': Deleted;
+  'course.deleted': CourseDeleted;
+  'course.restored': Record<string, never>;
+  'course.deleted_for_good': Deleted;
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
+  'course.exported': FileCounts;
   'course.learners_exported': LearnersExported;
   'course.category_renamed': CategoryRenamed;
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
+  'enrolment.marked_complete': MarkedComplete;
+  'enrolment.mark_removed': MarkRemoved;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -191,15 +171,20 @@ export const COURSE_DETAILS = {
   'course.updated': courseChange,
   'course.published': none,
   'course.unpublished': none,
-  'course.deleted': deleted,
+  'course.deleted': courseDeleted,
+  'course.restored': none,
+  'course.deleted_for_good': deleted,
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
+  'course.exported': fileCounts,
   'course.learners_exported': learnersExported,
   'course.category_renamed': categoryRenamed,
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
+  'enrolment.marked_complete': markedComplete,
+  'enrolment.mark_removed': markRemoved,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -213,14 +198,19 @@ export const COURSE_TARGETS = {
   'course.published': 'course',
   'course.unpublished': 'course',
   'course.deleted': 'course',
+  'course.restored': 'course',
+  'course.deleted_for_good': 'course',
   'course.scorm_package_added': 'course',
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
+  'course.exported': 'course',
   'course.learners_exported': 'course',
   'course.category_renamed': 'organisation',
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
+  'enrolment.marked_complete': 'person',
+  'enrolment.mark_removed': 'person',
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',

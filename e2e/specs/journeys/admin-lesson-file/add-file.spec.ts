@@ -12,6 +12,7 @@ import { expectTouchTarget } from '../../../helpers/targets';
 import { aZip, LARGE_BYTES } from '../../../helpers/zip-files';
 import { COURSES } from '../../../mock-api/courses-data';
 import { DIVIDED as D } from '../../../mock-api/modules-data';
+import { DeletedCoursesPage } from '../../../pages/deleted-courses-page';
 import { LessonFilePage } from '../../../pages/lesson-file-page';
 import { ModulesPage } from '../../../pages/modules-page';
 
@@ -160,6 +161,27 @@ test('without room the same file can be sent again', async ({
   await upload.button('Try again').click();
   await expect(upload.button('Add file')).toBeEnabled();
   await expect(upload.field('Name')).toHaveValue('Prices');
+});
+
+test('a company with full storage is led to its deleted courses', async ({
+  pageExpecting,
+  request,
+  signInAs,
+}, testInfo) => {
+  const page = await pageExpecting(answered(409));
+  const modules = new ModulesPage(page);
+  const upload = new LessonFilePage(page);
+  const token = await signInAs('author');
+  await controlLessonFiles(request, token, { op: 'refuse', code: 'company_storage_limit' });
+  await modules.open(COURSES.divided);
+  await modules.courses.startItem(D.practice, 'File');
+  await upload.choose(await aPdfFile(testInfo, 'Prices.pdf'));
+  await expect(upload.refused('Prices.pdf')).toBeFocused();
+  await expect(upload.button('Try again')).toBeVisible();
+  const deleted = upload.dialog.getByRole('link', { name: 'See deleted courses' });
+  await expectSound(page);
+  await deleted.click();
+  await expect(new DeletedCoursesPage(page).title).toBeVisible();
 });
 
 test('an answer that got lost says the file may be kept, and it can be sent again', async ({

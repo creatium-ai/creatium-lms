@@ -1,21 +1,24 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { notDeletedIn } from '../courses/not-deleted.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
 
 /**
  * The score columns whose course or lesson still opens their tool, each with what it is of. One of
- * a whole course has no `item_id`; one of a lesson that was taken out is not here.
+ * a whole course has no `item_id`. Those of a deleted course, or of a lesson that was taken out, are
+ * not here.
  */
 export const LIVE_LINE_ITEMS: SQL = sql`(
   select li.id, li.tool_id, li.organisation_id, li.score_maximum, li.created_at,
     c.id as course_id, null::uuid as item_id, c.title as label
   from lti_line_items li
-  join courses c on c.id = li.course_id and c.lti_tool_id = li.tool_id
+  join courses c on c.id = li.course_id and c.lti_tool_id = li.tool_id and ${notDeletedIn('c')}
   union all
   select li.id, li.tool_id, li.organisation_id, li.score_maximum, li.created_at,
     i.course_id, i.id, i.title
   from lti_line_items li
   join course_items i on i.id = li.item_id and i.lti_tool_id = li.tool_id and i.removed_at is null
+  join courses c on c.id = i.course_id and ${notDeletedIn('c')}
 )`;
 
 /** The token's tool and organisation: every read and write here is held to them. */

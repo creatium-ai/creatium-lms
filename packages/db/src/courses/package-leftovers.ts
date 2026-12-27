@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, notExists, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, notExists, sql } from 'drizzle-orm';
 import { openOrganisation } from '../company-access.js';
-import { cmi5Packages, packageLeftovers, scormPackages } from '../schema.js';
+import { cmi5Packages, lessonFiles, packageLeftovers, scormPackages, videos } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
 export interface PackageLeftover {
@@ -10,7 +10,9 @@ export interface PackageLeftover {
 
 /**
  * Where up to `limit` deleted packages of open companies still have files. A company that is
- * closed keeps everything. Not a place some package uses: a company that moves in brings its own.
+ * closed keeps everything. Not a place some package, video or lesson file uses: a company that
+ * moves in brings its own. Nor one whose time is still to come: a course from a file is being
+ * stored there.
  */
 export function packageLeftoversOf(db: Database, limit = 50): Promise<PackageLeftover[]> {
   const usedBy = (table: typeof scormPackages | typeof cmi5Packages) =>
@@ -29,6 +31,19 @@ export function packageLeftoversOf(db: Database, limit = 50): Promise<PackageLef
         openOrganisation(packageLeftovers.organisationId),
         notExists(usedBy(scormPackages)),
         notExists(usedBy(cmi5Packages)),
+        notExists(
+          db
+            .select({ id: videos.id })
+            .from(videos)
+            .where(eq(videos.storageKey, packageLeftovers.storagePrefix)),
+        ),
+        notExists(
+          db
+            .select({ id: lessonFiles.id })
+            .from(lessonFiles)
+            .where(eq(lessonFiles.storageKey, packageLeftovers.storagePrefix)),
+        ),
+        lte(packageLeftovers.removedAt, sql`now()`),
       ),
     )
     .orderBy(asc(packageLeftovers.removedAt))

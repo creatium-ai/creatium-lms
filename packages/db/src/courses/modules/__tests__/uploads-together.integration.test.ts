@@ -97,12 +97,13 @@ describe('a course with an uploaded video and a document', () => {
     const both = await files();
     const items = [fileItem(both.videoId), { ...FILE_ITEM, fileId: both.fileId }];
     const { courseId, id: enrolmentId, items: ids } = await seedInModules(t.db, org, items);
-    const copy = await copyCourse(t.db, unnamed(org), courseId);
+    const made = await copyCourse(t.db, unnamed(org), courseId);
+    const { course: copy } = made as { course: { id: string } };
     const shared = [
       { videoId: both.videoId, fileId: null },
       { videoId: null, fileId: both.fileId },
     ];
-    expect(await shownIn(copy!.id)).toMatchObject(shared);
+    expect(await shownIn(copy.id)).toMatchObject(shared);
     expect(await used()).toBe(1500);
 
     // People started both, so the rows stay behind.
@@ -113,7 +114,7 @@ describe('a course with an uploaded video and a document', () => {
     const link = { title: 'Link', description: null, content: LINK_CONTENT };
     expect(await save(courseId, [link])).toMatchObject({ status: 'saved' });
     expect(await swept(both)).toEqual({ video: false, file: false });
-    expect(await save(copy!.id, [link])).toMatchObject({ status: 'saved' });
+    expect(await save(copy.id, [link])).toMatchObject({ status: 'saved' });
     const left = await t.db.select().from(courseItems).where(eq(courseItems.courseId, courseId));
     expect(left.filter(({ removedAt }) => removedAt !== null)).toMatchObject([
       { videoId: null, fileId: null },

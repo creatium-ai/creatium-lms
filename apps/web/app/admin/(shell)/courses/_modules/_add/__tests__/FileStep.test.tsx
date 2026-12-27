@@ -113,6 +113,14 @@ describe('a lesson that is a file', () => {
     expect(button(C.addFile).disabled).toBe(true);
   });
 
+  it('leads to the deleted courses when the storage is full', async () => {
+    ends({ ok: false, code: 'company_storage_limit', limit: 500 });
+    await choose(PDF);
+    const deleted = screen.getByRole('link', { name: 'See deleted courses' });
+    expect(deleted.getAttribute('href')).toBe('/admin/courses/deleted');
+    expect(button(F.retry)).toBeTruthy();
+  });
+
   it('is sent again by "Try again", without being chosen again', async () => {
     ends({ ok: false, code: 'unreachable' });
     ends({ ok: true, file: aLessonFile() });

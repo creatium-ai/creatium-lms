@@ -1,4 +1,4 @@
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type CourseRow } from '../courses/authoring.js';
 import { type PackageTarget, placeInModules } from '../courses/modules/packages.js';
@@ -11,7 +11,7 @@ import { changedSince } from './held.js';
 import { isForCourse, refusalOfPlace, targetOf, type UploadPlaceRefusal } from './place.js';
 import { type VideoRow } from './uploads.js';
 
-const { courseItems, courses, videos } = schema;
+const { courses, videos } = schema;
 
 const DEFAULT_PERCENT = 90;
 
@@ -190,50 +190,4 @@ export function attachVideo(
     await recordAttached(tx, actor, probed, attached);
     return { status: 'attached', ...attached };
   });
-}
-
-/**
- * The course this file was uploaded to, while it plays it, to answer a completion that is asked for
- * again. A copy of that course plays the same file.
- */
-export async function findAttachedCourse(
-  db: Database,
-  organisationId: string,
-  videoId: string,
-): Promise<CourseRow | undefined> {
-  const [found] = await db
-    .select({ course: courses })
-    .from(courses)
-    .innerJoin(videos, and(eq(videos.id, courses.videoId), eq(videos.courseId, courses.id)))
-    .where(and(eq(videos.id, videoId), eq(courses.organisationId, organisationId)));
-  return found?.course;
-}
-
-/** The same for a file that was uploaded to a module or an item: the item that plays it. */
-export async function findAttachedItem(
-  db: Database,
-  organisationId: string,
-  videoId: string,
-): Promise<{ course: CourseRow; itemId: string } | undefined> {
-  const isInItem = and(
-    eq(courseItems.id, videos.itemId),
-    eq(courseItems.courseId, courses.id),
-    eq(courseItems.videoId, videos.id),
-    isNull(courseItems.removedAt),
-  );
-  // The only item of a course without modules has the course's own id.
-  const isTheCourse = and(eq(courses.id, videos.itemId), eq(courses.videoId, videos.id));
-  const [found] = await db
-    .select({ course: courses, itemId: sql<string>`${videos.itemId}::text` })
-    .from(videos)
-    .innerJoin(courses, eq(courses.id, videos.courseId))
-    .leftJoin(courseItems, isInItem)
-    .where(
-      and(
-        eq(videos.id, videoId),
-        eq(videos.organisationId, organisationId),
-        or(eq(courseItems.id, videos.itemId), isTheCourse),
-      ),
-    );
-  return found;
 }

@@ -8,6 +8,7 @@ import { lessonFilesById } from '../../lesson-files/read.js';
 import { type LessonFileRow } from '../../lesson-files/upload.js';
 import { videoFiles } from '../../videos/files.js';
 import { type VideoRow } from '../../videos/uploads.js';
+import { notDeleted } from '../not-deleted.js';
 import { isCourseStarted } from '../started.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
@@ -144,7 +145,9 @@ export const findCourseModules = (
       const [course] = await tx
         .select()
         .from(courses)
-        .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)));
+        .where(
+          and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted),
+        );
       return course && readModules(tx, course);
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },

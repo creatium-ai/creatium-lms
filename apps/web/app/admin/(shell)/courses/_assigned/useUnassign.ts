@@ -23,7 +23,7 @@ function useFocusKept(rows: readonly AssignedRow[], asking: AssignedRow | null) 
   return { list, removed };
 }
 
-/** Taking the course from a group or team: asks first, then says what came of it. */
+/** Taking the course from whoever a rule gives it to: asks first, then says what came of it. */
 export function useUnassign(courseId: string, rows: readonly AssignedRow[]) {
   const router = useRouter();
   const [asking, setAsking] = useState<AssignedRow | null>(null);
@@ -43,7 +43,7 @@ export function useUnassign(courseId: string, rows: readonly AssignedRow[]) {
     const ok = result.kind === 'done';
     sending.current = false;
     removed.current = ok || result.kind === 'gone';
-    setMessage({ ok, text: ok ? removedText(asking.name) : removeFailed(result) });
+    setMessage({ ok, text: ok ? removedText(asking) : removeFailed(result) });
     setBusy(false);
     setAsking(null);
     // After no answer it may still be removed later. Reading the page again while the LMS is down

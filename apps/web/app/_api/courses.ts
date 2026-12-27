@@ -6,6 +6,7 @@ import {
   Enrolment,
   RenamedCategory,
   ReportCourseList,
+  type CourseContentInput,
   type CreateCourseBody,
   type ChangeEnrolmentBody,
   type LearnersFileQuery,
@@ -14,7 +15,7 @@ import {
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { cache } from 'react';
-import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
+import { callAdminApi, telling, type ApiResult, type ApiSession, type Told } from './admin-call';
 import type { ApiResult as AnswerOf } from './call';
 import { callApiFile } from './call-file';
 import { CategoryPage, Course, CoursePage } from './course-shape';
@@ -70,9 +71,18 @@ export const createCourse = (
 export const addSample = (session?: ApiSession): Promise<ApiResult<Course>> =>
   callAdminApi({ method: 'POST', path: `${COURSES}/sample`, shape: Course }, session);
 
-/** A draft with all that is in the course, and nothing of its learners. */
-export const copyCourse = (id: string, session?: ApiSession): Promise<ApiResult<Course>> =>
-  callAdminApi({ method: 'POST', path: `${one(id)}/copy`, shape: Course }, session);
+/**
+ * A draft with all that is in the course, and nothing of its learners.
+ * Asked again with the same `key`, the API answers with the copy it already made.
+ */
+export const copyCourse = (
+  id: string,
+  key?: string,
+  session?: ApiSession,
+): Promise<ApiResult<Course>> => {
+  const body = key === undefined ? undefined : { key };
+  return callAdminApi({ method: 'POST', path: `${one(id)}/copy`, body, shape: Course }, session);
+};
 
 export const updateCourse = (
   id: string,
@@ -80,6 +90,29 @@ export const updateCourse = (
   session?: ApiSession,
 ): Promise<ApiResult<Course>> =>
   callAdminApi({ method: 'PATCH', path: one(id), body: changes, shape: Course }, session);
+
+/** `tools_off`: this server opens no outside tools, so nothing was saved. */
+type ToolSaved = Promise<Told<Course, 'tools_off'>>;
+const LTI_OFF = 'lti_unavailable';
+
+/** Adds a course that is an outside tool as a whole. */
+export const createToolCourse = (body: CreateCourseBody, session?: ApiSession): ToolSaved =>
+  telling({ method: 'POST', path: COURSES, body, shape: Course }, LTI_OFF, 'tools_off', session);
+
+/** Lets a course open another outside tool, or another link in it. */
+export const changeCourseTool = (
+  id: string,
+  content: CourseContentInput,
+  session?: ApiSession,
+): ToolSaved => {
+  const body = { content };
+  return telling(
+    { method: 'PATCH', path: one(id), body, shape: Course },
+    LTI_OFF,
+    'tools_off',
+    session,
+  );
+};
 
 export const setCoursePublished = (
   id: string,

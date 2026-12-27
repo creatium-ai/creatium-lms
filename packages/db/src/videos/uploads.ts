@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { type VideoRefusal } from '../audit-videos.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type PackageTarget } from '../courses/modules/packages.js';
@@ -8,6 +8,7 @@ import { type Database } from '../sign-in.js';
 import { givingWay, holdCompanyLast, holdCourseOfUpload } from './give-way.js';
 import { contentHeld } from './held.js';
 import { refusalOfPlace, type UploadPlaceRefusal } from './place.js';
+import { AT_REST, OPEN_STATES, UPLOAD_IDLE } from './states.js';
 
 const { videos } = schema;
 
@@ -31,21 +32,8 @@ export interface NewUpload {
 export type StartRefusal = 'not_found' | UploadPlaceRefusal | 'too_large' | 'too_many_uploads';
 export type StartResult = { status: 'started'; video: VideoRow } | { status: StartRefusal };
 
-const OPEN = ['uploading', 'completing'] as const;
-/** How long an upload waits for its next part before the sweep takes it away. */
-export const UPLOAD_IDLE = sql`interval '24 hours'`;
-/** How long completing may take. After it, the API that was at it is taken to have stopped. */
-const COMPLETING_LEASE = sql`interval '10 minutes'`;
-// Completing starts the 24 hours again, so what is left of them says when it was claimed.
-const COMPLETING_LAPSED = and(
-  eq(videos.state, 'completing'),
-  sql`${videos.expiresAt} < now() + ${UPLOAD_IDLE} - ${COMPLETING_LEASE}`,
-);
-/** Nobody is at work on it: it waits for parts, or whoever was completing it stopped. */
-const AT_REST = or(eq(videos.state, 'uploading'), COMPLETING_LAPSED);
-
 const openIn = (organisationId: string) =>
-  and(eq(videos.organisationId, organisationId), inArray(videos.state, OPEN));
+  and(eq(videos.organisationId, organisationId), inArray(videos.state, OPEN_STATES));
 
 /** One upload that is still waited for. */
 const awaited = (organisationId: string, id: string) =>
@@ -195,7 +183,7 @@ export async function reopenUpload(db: Database, id: string): Promise<void> {
 
 /**
  * Hands an open upload to the sweep, which removes what storage holds of it, and records why.
- * It cannot be cancelled while its parts are being joined: the file could appear after the sweep.
+ * Nobody cancels one while its parts are being joined: it is the course's video in a moment.
  */
 export function endVideoUpload(
   db: Database,

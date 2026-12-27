@@ -1,4 +1,4 @@
-import { fileGone, notInLibrary, toolRefused } from '../_copy/reasons';
+import { fileGone, notInLibrary, pageChanged, toolRefused, toolsOff } from '../_copy/reasons';
 import { quoted } from '../_modules/editor-copy';
 import type { Step } from './steps';
 import type { SaveProblem } from './useSaveCourse';
@@ -66,21 +66,31 @@ type NotSaved = Extract<SaveProblem, { kind: 'refused' }>;
 const isLost = ({ problem }: NotSaved): boolean =>
   problem.kind === 'unreachable' || problem.kind === 'failed';
 
+/** What to do about the one lesson that is in the way. */
+const LESSON_IN_THE_WAY = {
+  not_in_library: (title: string | null) =>
+    `${notInLibrary(title)} Go back, take it out, then try again.`,
+  file_gone: (title: string | null) =>
+    `${fileGone(title)} Go back, replace the file, then try again.`,
+  page_changed: pageChanged,
+  tool_refused: (title: string | null) =>
+    `${toolRefused(title)} Go back, change the lesson, then try again.`,
+  tools_off: (title: string | null) => `${toolsOff(title)} Go back, take it out, then try again.`,
+} as const;
+
 /** Why what is in the course was not saved, when the course itself is there already. */
 function contentFailed(failed: NotSaved): string {
-  switch (failed.problem.kind) {
+  const { problem } = failed;
+  if ('title' in problem) {
+    return `The course is saved as a draft, but not what is in it. ${LESSON_IN_THE_WAY[problem.kind](problem.title)}`;
+  }
+  switch (problem.kind) {
     case 'signed_out':
       return 'The course is saved as a draft, but not what is in it: your session has ended. Sign in again in another tab, then try again here.';
     case 'forbidden':
       return 'The course is saved as a draft, but not what is in it: you can no longer change courses. Your roles may have changed.';
-    case 'not_in_library':
-      return `The course is saved as a draft, but not what is in it. ${notInLibrary(failed.problem.title)} Go back, take it out, then try again.`;
-    case 'file_gone':
-      return `The course is saved as a draft, but not what is in it. ${fileGone(failed.problem.title)} Go back, replace the file, then try again.`;
-    case 'tool_refused':
-      return `The course is saved as a draft, but not what is in it. ${toolRefused(failed.problem.title)} Go back, change the lesson, then try again.`;
     case 'no_picture':
-      return `The course is saved as a draft, but not its picture. ${failed.problem.why ?? 'Try again, or choose another picture under Details.'}`;
+      return `The course is saved as a draft, but not its picture. ${problem.why ?? 'Try again, or choose another picture under Details.'}`;
     default:
       return isLost(failed)
         ? 'The course is saved as a draft, but maybe not what is in it. Try again: it goes on with the same course, and adds nothing twice.'

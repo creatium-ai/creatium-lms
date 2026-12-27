@@ -30,7 +30,7 @@ To upload a video of your own, choose **Add lesson**, **Video**, then **Upload**
 Open the course and choose one of these.
 
 - **Enroll people** adds the people you pick.
-- **Assign** gives it to a team, a group or everyone. People who join later get it too.
+- **Assign** gives it to a team, a group or everyone. People who join later get it too. It can also give the course to people who finish another course, now and later.
 
 ## Change a published course
 

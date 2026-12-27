@@ -24,7 +24,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
-import { noSuchTool, requireHttps } from './course-content.js';
+import { noSuchTool, requireOpenTool } from './course-content.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
 import { noSuchLessonFile, toFileValues } from './file-values.js';
 import { found, toEntry } from './library-shapes.js';
@@ -35,7 +35,7 @@ const ACCESS = 'courses.manage';
 const LIBRARY = '/library-items';
 const ONE = `${LIBRARY}/:libraryItemId`;
 
-function toValues(content: LibraryContentInput): LibraryContentValues {
+export function toValues(content: LibraryContentInput): LibraryContentValues {
   if (content.kind === 'page') {
     return toPageValues(content);
   }
@@ -128,11 +128,11 @@ function registerAdd(api: Api, db: () => Database, lti: () => LtiContext): void 
     body: AddLibraryItemBody,
     response: LibraryItem,
     status: 201,
-    errors: ['not_found'],
+    errors: ['not_found', 'lti_unavailable'],
     handler: async ({ principal, body, requestId }) => {
       const { content, description, ...rest } = body;
       await requirePage(db(), principal.organisationId, content);
-      await requireHttps(db, principal, content, lti);
+      await requireOpenTool(db, principal, content, lti);
       const item = await addLibraryItem(db(), actorOf(principal, requestId), {
         ...rest,
         description: description || null,
@@ -168,10 +168,10 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
     params: LibraryItemParams,
     body: UpdateLibraryItemBody,
     response: LibraryItem,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'lti_unavailable'],
     handler: async ({ principal, params, body, requestId }) => {
       await requirePage(db(), principal.organisationId, body.content);
-      await requireHttps(db, principal, body.content, lti);
+      await requireOpenTool(db, principal, body.content, lti);
       const actor = actorOf(principal, requestId);
       const item = await change(db(), actor, params.libraryItemId, body);
       if (item === 'changed_elsewhere') {

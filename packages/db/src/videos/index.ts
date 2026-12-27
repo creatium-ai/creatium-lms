@@ -1,4 +1,6 @@
 export * from './attach.js';
+export * from './attached.js';
+export * from './captions-seen.js';
 export * from './captions.js';
 export * from './files.js';
 export * from './parts.js';

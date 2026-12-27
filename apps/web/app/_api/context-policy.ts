@@ -1,5 +1,5 @@
 import 'server-only';
-import { ContextPolicyResponse, type ContextField } from '@open-lms/contracts';
+import { ContextPolicyResponse, type ContextPolicyBody } from '@open-lms/contracts';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
 
 const policyOf = (itemId: string): string =>
@@ -15,14 +15,14 @@ export const fetchContextPolicy = (
 /** Replaces the whole list of what it may read. */
 export const saveContextPolicy = (
   itemId: string,
-  allowedFields: ContextField[],
+  body: ContextPolicyBody,
   session?: ApiSession,
 ): Promise<ApiResult<ContextPolicyResponse>> =>
   callAdminApi(
     {
       method: 'PUT',
       path: policyOf(itemId),
-      body: { allowedFields },
+      body,
       shape: ContextPolicyResponse,
     },
     session,

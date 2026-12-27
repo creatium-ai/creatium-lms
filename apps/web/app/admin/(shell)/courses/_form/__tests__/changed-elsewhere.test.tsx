@@ -99,6 +99,17 @@ const message = () => screen.getByRole('alert').textContent;
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const save = () => press('Save changes');
 
+async function addPicture(): Promise<void> {
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.mocked(shrink).mockResolvedValue({ contentType: 'image/png', data: 'iVBORw0KGgo=' });
+  await press(COVER_COPY.changeLabel);
+  const input = document.querySelector<HTMLInputElement>('input[type=file]');
+  await userEvent.upload(
+    input as HTMLInputElement,
+    new File(['x'], 'a.png', { type: 'image/png' }),
+  );
+}
+
 function open(course: Course, categories?: string[]): void {
   api.course = course;
   renderInTheme(<CourseForm {...seenFormOf(course)} categories={categories} />);
@@ -217,25 +228,65 @@ describe('a course somebody else changed while its form was open', () => {
     expect(stored().title).toBe('Price talk');
   });
 
+  const NEW_NAME = { title: 'Mine' };
   it.each([
-    ['name', () => type('Course name', 'Mine'), { title: 'Mine' }],
+    ['failed and the next save of the name', false, () => type('Course name', 'Mine'), NEW_NAME],
+    [
+      'failed and the next save of the category',
+      false,
+      () => press('Safety'),
+      { category: 'Safety' },
+    ],
+    ['is stored without an answer and the name', true, () => type('Course name', 'Mine'), NEW_NAME],
+    [
+      'is stored without an answer and the category',
+      true,
+      () => press('Safety'),
+      { category: 'Safety' },
+    ],
+  ])('is not named when only the picture %s never arrived', async (_, isStored, change, mine) => {
+    vi.mocked(sendPictureAction).mockImplementation(async () => {
+      if (isStored) {
+        elsewhere({ coverVersion: 'mine' });
+      }
+      return { kind: 'unreachable' };
+    });
+    open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
+    type('Description', 'About it');
+    await addPicture();
+    await save();
+    await waitFor(() => expect(message()).toContain('but not the picture'));
+
+    api.isDown = true;
+    await change();
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isDown = false;
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: stored().id });
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(message()).toBe('');
+    expect(stored()).toMatchObject({ description: 'About it', ...mine });
+  });
+
+  it.each([
+    ['name', () => type('Course name', 'Mine'), NEW_NAME],
     ['category', () => press('Safety'), { category: 'Safety' }],
   ])(
-    'is not named when only the picture failed and the next save of the %s never arrived',
+    'is not named after a stored picture, a refused one and a lost %s',
     async (_, change, mine) => {
-      Element.prototype.scrollIntoView = vi.fn();
-      vi.mocked(shrink).mockResolvedValue({ contentType: 'image/png', data: 'iVBORw0KGgo=' });
-      vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'unreachable' });
+      vi.mocked(sendPictureAction).mockImplementationOnce(async () => {
+        elsewhere({ coverVersion: 'mine' });
+        return { kind: 'unreachable' };
+      });
       open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
       type('Description', 'About it');
-      await press(COVER_COPY.changeLabel);
-      const input = document.querySelector<HTMLInputElement>('input[type=file]');
-      await userEvent.upload(
-        input as HTMLInputElement,
-        new File(['x'], 'a.png', { type: 'image/png' }),
-      );
+      await addPicture();
       await save();
       await waitFor(() => expect(message()).toContain('but not the picture'));
+      vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'no_picture', why: 'Full.' });
+      await save();
+      await waitFor(() => expect(message()).toContain('Full.'));
 
       api.isDown = true;
       await change();
@@ -245,10 +296,36 @@ describe('a course somebody else changed while its form was open', () => {
       vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: stored().id });
       await save();
       await waitFor(() => expect(router.push).toHaveBeenCalled());
-      expect(message()).toBe('');
       expect(stored()).toMatchObject({ description: 'About it', ...mine });
     },
   );
+
+  it.each([
+    ['text', () => type('Description', 'About it'), { description: 'About it' }],
+    ['category', () => press('Safety'), { category: 'Safety' }],
+  ])('is not named when a lost save of the %s was found stored', async (_, change, mine) => {
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'unreachable' });
+    open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
+    await change();
+    await addPicture();
+    api.isLost = true;
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isLost = false;
+    await save();
+    await waitFor(() => expect(message()).toContain('but not the picture'));
+    expect(updateCourse).toHaveBeenCalledTimes(1);
+
+    api.isDown = true;
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isDown = false;
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: stored().id });
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored()).toMatchObject({ title: 'Mine', ...mine });
+  });
 
   it.each([
     ['two spaces', 'Ask  twice'],
@@ -263,6 +340,14 @@ describe('a course somebody else changed while its form was open', () => {
     await save();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(stored().objectives).toEqual([line.replace(/\s+/g, ' '), 'Listen']);
+  });
+
+  it('stores a line whose spaces were tidied', async () => {
+    open(aCourse({ title: 'Price talk', objectives: ['Ask  twice', 'Listen'] }));
+    type('What will people learn', 'Ask twice\nListen');
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().objectives).toEqual(['Ask twice', 'Listen']);
   });
 
   it('knows its own address again, saved without the last slash and an answer', async () => {
@@ -289,8 +374,8 @@ describe('a course somebody else changed while its form was open', () => {
     type('Course name', 'Price talk');
     type('Description', 'Mine too');
     await save();
-    await waitFor(() => expect(message()).toContain('Course name is now “Mine”'));
-    expect(message()).toContain('Description is now “Theirs”');
+    await waitFor(() => expect(message()).toContain('Description is now “Theirs”'));
+    expect(message()).not.toContain('Course name');
     expect(value('Course name')).toBe('Price talk');
     await save();
     await waitFor(() => expect(router.push).toHaveBeenCalled());

@@ -1,3 +1,4 @@
+import { OFF } from '../../settings/outside-tools/_copy/screen';
 import type { Failure } from '../_actions/outcome';
 
 /** One item is in the way of the whole save, so its name is what helps. */
@@ -8,9 +9,17 @@ export const notInLibrary = (title: string | null): string =>
 export const fileGone = (title: string | null): string =>
   `The file of ${title ? `“${title}”` : 'this lesson'} is no longer there. Upload it again.`;
 
+/** The file was meant for the page as it was then. */
+export const pageChanged = (title: string | null): string =>
+  `The page ${title ? `“${title}”` : 'of a lesson'} was changed since you uploaded the file that replaces it. Look at the page. If the file should still take its place, upload it again.`;
+
 /** The same for a lesson in an outside tool. */
 export const toolRefused = (title: string | null): string =>
   `The outside tool of ${title ? `“${title}”` : 'a lesson'} cannot be opened. It may have been removed, or its link does not start with https://.`;
+
+/** The same while this server opens no tools at all. */
+export const toolsOff = (title: string | null): string =>
+  `${title ? `“${title}”` : 'A lesson you added'} opens an outside tool, and those are switched off on this server.`;
 
 const onOurSide = (requestId: string | null): string =>
   requestId
@@ -27,8 +36,10 @@ const LESSON_IN_THE_WAY = {
   not_in_library: (title: string | null) =>
     `${notInLibrary(title)} Take it out of the course, then try again.`,
   file_gone: fileGone,
+  page_changed: pageChanged,
   tool_refused: (title: string | null) =>
     `${toolRefused(title)} Change the lesson, then try again.`,
+  tools_off: () => `${OFF.title}. ${OFF.body}`,
 } as const;
 
 export const CHANGED_MEANWHILE =
@@ -66,7 +77,7 @@ export function failureText(failure: Failure, conflict: string): string {
 
 export const CONFLICTS = {
   publish:
-    'This course cannot be published yet. It needs something that can be opened, and a video needs its length.',
+    'This course cannot be published yet. It needs something that can be opened, a video needs its length, and no lesson can use an outside tool that was removed.',
   change:
     'This change was refused. The type cannot change once people have started the course, and a published video needs its length. Reload to see the course as it is now.',
 } as const;

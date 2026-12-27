@@ -10,7 +10,7 @@ const lengthOf = ({ start, end }: ByteRange): number => end - start + 1;
  * not know ranges, and send the whole of it.
  */
 export async function openRange(
-  store: MediaStore,
+  store: Pick<MediaStore, 'get'>,
   key: string,
   asked: ByteRange,
   signal?: AbortSignal,
@@ -45,7 +45,11 @@ async function bytesOf({ body, length }: StoredObject): Promise<Buffer> {
 }
 
 /** Reads parts of a stored object into memory; whoever asks bounds how much. */
-export const storedFile = (store: MediaStore, key: string, size: number): ByteSource => ({
+export const storedFile = (
+  store: Pick<MediaStore, 'get'>,
+  key: string,
+  size: number,
+): ByteSource => ({
   size,
   async read(start, length) {
     if (length === 0) {

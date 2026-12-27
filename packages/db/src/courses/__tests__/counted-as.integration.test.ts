@@ -79,6 +79,17 @@ it.each(TABLE)('%s, access ends %s: counted as %s', async (progress, end, counte
   });
 });
 
+it('goes by the attempt at the course, as its state does, not by one at a lesson alone', async () => {
+  const { courseId, items, userId } = await seedInModules(t.db, organisationId, [LINK_ITEM]);
+  const learner = { organisationId, userId };
+  const [held] = await t.db.select().from(enrolments).where(eq(enrolments.courseId, courseId));
+  await t.db
+    .insert(attempts)
+    .values({ organisationId, enrolmentId: held!.id, itemId: items[0], number: 2, progress: 0.5 });
+  const { items: mine } = await listMyCourses(t.db, { ...learner, limit: 5 });
+  expect(mine).toMatchObject([{ state: 'not_started', countedAs: 'not_started' }]);
+});
+
 it('every figure is the number of courses the list counts so, over its pages', async () => {
   const userId = await seedPerson(t.db, organisationId);
   for (const [progress, end] of TABLE) {

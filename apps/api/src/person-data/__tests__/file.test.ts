@@ -80,6 +80,7 @@ describe('the file', () => {
     expect(page).toContain('<p>1, in lesson-data.json.</p>');
     for (const words of [
       'passwords',
+      'calendar app',
       'keys of connected services',
       'courses, settings and other people',
       'coach',

@@ -6,13 +6,14 @@ import { resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import { loadMcpConnection } from '../../../../_api/mcp-connection';
 import { loadMe } from '../../../../_api/me';
-import ConnectPage from '../page';
+import ConnectPage, { generateMetadata } from '../page';
 
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../_api/brand', () => ({ loadBrand: vi.fn(async () => ({ name: 'Example' })) }));
 vi.mock('../../../../_api/mcp-connection', () => ({ loadMcpConnection: vi.fn() }));
 
 const ALL_OFF = 'Your company has turned off everything your role could use here.';
@@ -65,10 +66,19 @@ describe('the page where a person connects an assistant of their own', () => {
     expect(screen.queryAllByRole('switch')).toEqual([]);
   });
 
-  it('is headed by the assistant that is on', async () => {
+  it('names only the assistant that is on: heading, tools and browser tab', async () => {
     answer({ providers: ['chatgpt'] });
     await open();
     expect(title()).toBe('ChatGPT');
+    expect(screen.getByText('Ask ChatGPT about your learning and your work here.')).toBeTruthy();
+    expect(cards()).toEqual(['Connect once', 'What ChatGPT can do for you']);
+    expect((await generateMetadata()).title).toMatch(/^ChatGPT(?! and)/);
+  });
+
+  it('keeps both names on the tab where both are on, or nothing is', async () => {
+    expect((await generateMetadata()).title).toMatch(/^Claude and ChatGPT/);
+    answer({ enabled: false, url: null, providers: [] });
+    expect((await generateMetadata()).title).toMatch(/^Claude and ChatGPT/);
   });
 
   it('lists no tools where an older API names none', async () => {

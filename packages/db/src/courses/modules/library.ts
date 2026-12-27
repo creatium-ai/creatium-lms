@@ -3,6 +3,7 @@ import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { copyPage } from '../../lesson-pages/copy.js';
 import { type CourseRow } from '../content-values.js';
+import { notDeleted } from '../not-deleted.js';
 import { inOneLine } from './packages.js';
 import { type ItemContentValues, type KeptFile } from './values.js';
 
@@ -110,6 +111,7 @@ async function offeredUploads(tx: Transaction, organisationId: string, ids: stri
         eq(courses.organisationId, organisationId),
         inArray(courses.id, ids),
         isNotNull(courses.videoId),
+        notDeleted,
       ),
     )
     .orderBy(asc(courses.id))

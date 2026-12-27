@@ -26,6 +26,8 @@ const STATUS = {
   storage_unavailable: 503,
 } as const satisfies Partial<Record<ErrorCode, number>>;
 type Refused = keyof typeof STATUS;
+/** In MB: what a company may keep, said where that is full. */
+const STORAGE_LIMIT = 500;
 
 /** What a test can make the upload do for one token (see helpers/lesson-files-api.ts). */
 export type LessonFilesControl =
@@ -128,7 +130,8 @@ export function withFile(
 
 function no(code: Refused): Answer {
   const message = `mock ${code}: this text must never reach the page`;
-  const body: ErrorBody = { error: { code, message, requestId: 'mock-lesson-file' } };
+  const limit = code === 'company_storage_limit' ? { limit: STORAGE_LIMIT } : {};
+  const body: ErrorBody = { error: { code, message, requestId: 'mock-lesson-file', ...limit } };
   return { status: STATUS[code], body };
 }
 

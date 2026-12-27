@@ -144,14 +144,15 @@ describe('the routes', () => {
   // Adding a route nobody has to sign in for means adding it here on purpose.
   // An invite link is opened by someone who cannot sign in yet: the token in it is the proof,
   // for the page behind it and for the first password of the account the invite made. A video
-  // address carries its own proof too.
-  it('are public only for the two status checks, invite links and video addresses', () => {
+  // address carries its own proof too, and so does that of a person's calendar.
+  it('are public only for the two status checks, invite links, calendars and video addresses', () => {
     const open = declared.filter((r) => r.access === 'public').map((r) => r.path);
     expect(open).toEqual([
       '/health',
       '/ready',
       '/invites/open/:token',
       '/invites/open/:token/password',
+      '/calendar/:key',
       '/media/videos/:token',
     ]);
   });
@@ -167,6 +168,7 @@ describe('the routes', () => {
       '/.well-known/jwks.json',
       '/invites/open/:token',
       '/invites/open/:token/password',
+      '/calendar/:key',
       '/media/videos/:token',
     ]);
     expect(expressRoutes(withKey)).toEqual(routes.map((r) => `${r.method} ${r.path}`));
@@ -313,6 +315,8 @@ describe('the routes', () => {
       'get /admin/mcp': 'platform.manage',
       'get /admin/course-emails': 'platform.manage',
       'put /admin/course-emails': 'platform.manage',
+      'get /admin/reminders': 'platform.manage',
+      'put /admin/reminders': 'platform.manage',
       'get /admin/mail': 'platform.manage',
       'put /admin/mail': 'platform.manage',
       'delete /admin/mail': 'platform.manage',
@@ -351,10 +355,15 @@ describe('the routes', () => {
       'get /packages/status': 'courses.manage',
       'get /courses/:courseId': 'courses.manage',
       'patch /courses/:courseId': 'courses.manage',
+      'get /courses/:courseId/export': 'courses.manage',
+      'post /courses/import': 'courses.manage',
       'post /courses/:courseId/copy': 'courses.manage',
       'post /courses/:courseId/publish': 'courses.manage',
       'post /courses/:courseId/unpublish': 'courses.manage',
       'delete /courses/:courseId': 'courses.manage',
+      'get /deleted-courses': 'courses.manage',
+      'post /deleted-courses/:courseId/restore': 'courses.manage',
+      'delete /deleted-courses/:courseId': 'courses.manage',
       'get /courses/:courseId/picture': {
         anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit' }],
       },
@@ -385,6 +394,8 @@ describe('the routes', () => {
       'put /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'patch /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'delete /courses/:courseId/enrolments/:userId': 'enrolments.manage',
+      'put /courses/:courseId/enrolments/:userId/completion': 'enrolments.manage',
+      'delete /courses/:courseId/enrolments/:userId/completion': 'enrolments.manage',
       'get /me/courses': 'signed-in',
       'put /me/active-course': 'signed-in',
       'get /me/progress': 'signed-in',
@@ -404,6 +415,10 @@ describe('the routes', () => {
       'put /videos/:videoId/captions/:language': 'courses.manage',
       'delete /videos/:videoId/captions/:language': 'courses.manage',
       'get /media/videos/:token': 'public',
+      'get /calendar/:key': 'public',
+      'get /me/calendar-link': 'signed-in',
+      'post /me/calendar-link': 'signed-in',
+      'delete /me/calendar-link': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners/export': {

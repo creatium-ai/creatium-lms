@@ -23,11 +23,12 @@ import {
 import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { MAX_UPLOADS_OF_ONE, receiveUpload, type UploadRules } from '../scorm/package/receive.js';
+import { type StoredFile } from '../scorm/package/store-files.js';
 import { type ObjectStore } from '../storage/object-store.js';
-import { type Place, refusedPlace } from './package-place.js';
+import { type AskedPlace, type Place, refusedPlace } from './package-place.js';
 
 /** What the record of every package holds, of whichever kind. */
-export interface StoredPackage extends Place {
+export interface StoredPackage extends AskedPlace {
   id: string;
   totalBytes: number;
   storagePrefix: string;
@@ -71,13 +72,13 @@ export interface PackageUpload<L extends Launchable, R extends PackageRow, S> {
   toShape: (row: R) => NoInfer<S>;
 }
 
-interface Target extends Place {
+interface Target extends AskedPlace {
   store: ObjectStore;
   actor: AuditActor;
   log: Log;
 }
 
-const refusal = ({ code, problems }: PackageRefused): ApiError =>
+export const refusal = ({ code, problems }: PackageRefused): ApiError =>
   new ApiError(
     code === 'too_large' ? 'payload_too_large' : 'package_refused',
     problems[0].message,
@@ -95,22 +96,26 @@ const leftover =
       error: reasonOf(err),
     });
 
-const storedAs = (
-  ids: Pick<StoredPackage, 'id' | 'courseId' | 'target' | 'storagePrefix'>,
-  { files, totalBytes }: ImportedPackage<Launchable>,
-): StoredPackage => ({
-  ...ids,
-  totalBytes,
-  files: files.map(({ name, size, contentType }) => ({
+/** The files of a package as its record lists them. */
+export const listedFiles = (files: readonly StoredFile[]): StoredPackage['files'] =>
+  files.map(({ name, size, contentType }) => ({
     path: name,
     pathKey: collisionKey(name),
     size,
     contentType,
-  })),
+  }));
+
+const storedAs = (
+  ids: Pick<StoredPackage, 'id' | 'courseId' | 'deletionSeen' | 'target' | 'storagePrefix'>,
+  { files, totalBytes }: ImportedPackage<Launchable>,
+): StoredPackage => ({
+  ...ids,
+  totalBytes,
+  files: listedFiles(files),
 });
 
 /** Where companies sign themselves up, no single one may take every place there is. */
-const uploadRules = (owner: string): UploadRules => ({
+export const uploadRules = (owner: string): UploadRules => ({
   maxBytes: DEFAULT_LIMITS.maxUploadBytes,
   owner,
   ...(companiesSignUp(process.env) ? { mostOfOwner: MAX_UPLOADS_OF_ONE } : {}),
@@ -123,7 +128,7 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   into: Target,
   body: RawBody,
 ): Promise<Taken<R>> {
-  const { actor, courseId, store } = into;
+  const { actor, courseId, deletionSeen, store, target } = into;
   const id = randomUUID();
   const prefix = packagePrefix(upload.kind, actor.organisationId, courseId, id);
   const onLeftover = leftover(upload.kind, into, id);
@@ -143,8 +148,8 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   }).finally(() => received.discard());
   let kept = false;
   try {
-    const { target } = into;
-    const stored = storedAs({ id, courseId, target, storagePrefix: prefix }, imported);
+    const ids = { id, courseId, deletionSeen, target, storagePrefix: prefix };
+    const stored = storedAs(ids, imported);
     const result = await upload.add(db, actor, stored, imported.launch);
     if (result.status !== 'added') {
       throw refusedPlace(result.status);

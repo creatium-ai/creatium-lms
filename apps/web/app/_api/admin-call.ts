@@ -19,8 +19,11 @@ export type ApiFailure =
   | { kind: 'forbidden' }
   /** `paths` names what is gone, when that is not what the call is about. */
   | { kind: 'not_found'; paths?: string[] }
-  /** Refused as things stand; `paths` names what, as `body.name` or `children`, when the API says. */
-  | { kind: 'conflict'; paths?: string[]; companyLimit?: CompanyLimit }
+  /**
+   * Refused as things stand; `paths` names what, as `body.name` or `children`, when the API says.
+   * `circle`: the titles of courses that would give each other.
+   */
+  | { kind: 'conflict'; paths?: string[]; companyLimit?: CompanyLimit; circle?: string[] }
   /** The API refused the input; `paths` names what, as `body.email` or `query.cursor`. */
   | { kind: 'invalid'; paths: string[] }
   /** The API stopped a search that took too long. */
@@ -72,6 +75,12 @@ const duringMove = (message: string): Refusal => ({
   failure: () => ({ kind: 'conflict', companyLimit: { kind: 'company_limit', message } }),
 });
 
+const conflict: Refusal = {
+  status: 409,
+  failure: ({ paths = [] }) =>
+    paths.length > 0 ? { kind: 'conflict', paths } : { kind: 'conflict' },
+};
+
 // A status and its code must agree: a proxy's own 404 page is an error, not "no such person".
 const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   unauthenticated: { status: 401, failure: () => ({ kind: 'signed_out' }) },
@@ -90,10 +99,12 @@ const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
     failure: ({ paths = [] }) =>
       paths.length > 0 ? { kind: 'not_found', paths } : { kind: 'not_found' },
   },
-  conflict: {
+  conflict,
+  // `paths` names the lesson.
+  item_not_openable: conflict,
+  course_circle: {
     status: 409,
-    failure: ({ paths = [] }) =>
-      paths.length > 0 ? { kind: 'conflict', paths } : { kind: 'conflict' },
+    failure: ({ circle = [] }) => ({ kind: 'conflict', circle }),
   },
   validation_failed: {
     status: 400,
@@ -130,4 +141,22 @@ export async function callAdminApi<T>(
   const method = request.method ?? 'GET';
   const answer = await callApi({ ...request, method }, session);
   return answer.ok ? answer : { ok: false, ...reasonOf(answer.failure, method) };
+}
+
+export type Told<T, Kind extends string> = ApiResult<T> | { ok: false; kind: Kind };
+
+/** One call whose answer has a code of its own to tell apart. */
+export async function telling<T, Kind extends string>(
+  call: ApiCall<T>,
+  code: string,
+  kind: Kind,
+  session?: ApiSession,
+): Promise<Told<T, Kind>> {
+  const answer = await callApi(call, session);
+  if (answer.ok) {
+    return answer;
+  }
+  return answer.failure.code === code
+    ? { ok: false, kind }
+    : { ok: false, ...reasonOf(answer.failure, call.method) };
 }

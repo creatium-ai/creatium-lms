@@ -32,12 +32,23 @@ describe('the modules of a course', () => {
     expect(JSON.parse(String(init?.body))).toEqual(body);
   });
 
-  it('says where an item is that the library no longer offers', async () => {
-    const path = 'modules.0.items.2.libraryItemId';
-    const { error } = refusal('library_item_unavailable');
+  it.each([
+    ['library_item_unavailable', 'libraryItemId', 'not_in_library'],
+    ['item_changed', 'content.fileId', 'page_changed'],
+  ])('says where the lesson is that is refused with %s', async (code, field, kind) => {
+    const path = `modules.0.items.2.${field}`;
+    const { error } = refusal(code);
     answers(409, { error: { ...error, details: [{ path, message: 'x' }] } });
     const result = await saveModules(COURSE_ID, { revision: 4, modules: [] }, SESSION);
-    expect(result).toEqual({ ok: false, kind: 'not_in_library', path });
+    expect(result).toEqual({ ok: false, kind, path });
+  });
+
+  it('says where the lesson is that opens a tool while this server opens none', async () => {
+    const path = 'modules.0.items.0.content.toolId';
+    const { error } = refusal('lti_unavailable');
+    answers(503, { error: { ...error, details: [{ path, message: 'x' }] } });
+    const result = await saveModules(COURSE_ID, { revision: 4, modules: [] }, SESSION);
+    expect(result).toEqual({ ok: false, kind: 'tools_off', path });
   });
 
   it.each([

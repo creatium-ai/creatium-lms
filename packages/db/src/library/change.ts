@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type LibraryField } from '../audit-library.js';
 import { linkColumns, placedColumns, withLiveTool } from '../courses/content-values.js';
+import { isWrittenSince } from '../lesson-files/page-since.js';
 import { holdLessonFiles } from '../lesson-files/read.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { libraryItems } from '../schema.js';
@@ -84,6 +85,13 @@ function changedFields(item: LibraryItemRow, changes: LibraryItemChanges): Libra
   return (Object.keys(changed) as LibraryField[]).filter((field) => changed[field]);
 }
 
+/** A file for the place of a page that someone wrote on since the file was uploaded. */
+const isTooLate = async (
+  tx: Transaction,
+  { pageId }: LibraryItemRow,
+  fileId: string | null | undefined,
+): Promise<boolean> => Boolean(pageId && fileId && (await isWrittenSince(tx, { pageId, fileId })));
+
 /** To the millisecond, which is all a sender is told. */
 const isStale = (item: LibraryItemRow, seen: Date | undefined): boolean =>
   seen !== undefined && item.updatedAt.getTime() !== seen.getTime();
@@ -147,6 +155,9 @@ export const updateLibraryItem = (
       }
       if (!(await hasFile(tx, actor, changes.content))) {
         return 'no_such_file';
+      }
+      if (await isTooLate(tx, item, changes.content?.fileId)) {
+        return 'changed_elsewhere';
       }
       await writeChanges(tx, actor, id, changes, changed);
     }

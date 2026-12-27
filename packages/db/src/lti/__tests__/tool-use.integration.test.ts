@@ -1,12 +1,14 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hideItem, seedInModules } from '../../__tests__/course-item-seeds.js';
-import { unnamed } from '../../__tests__/course-seeds.js';
+import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { seedLibraryItem } from '../../__tests__/library-seeds.js';
 import { ltiPolicy, seedLtiTool, toolRow } from '../../__tests__/lti-seeds.js';
-import { LINK_ITEM, toolItem } from '../../__tests__/module-seeds.js';
+import { LINK_ITEM, seedItem, seedModule, toolItem } from '../../__tests__/module-seeds.js';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { NO_CONTENT } from '../../courses/content-values.js';
+import { deleteCourse } from '../../courses/delete.js';
 import { addLibraryItem, setLibraryItemArchived, updateLibraryItem } from '../../library/index.js';
 import { courses, libraryItems } from '../../schema.js';
 import { removeLtiTool } from '../tools.js';
@@ -77,6 +79,38 @@ describe('removing a tool that is in use', () => {
     expect(await remove()).toEqual({ courses: 0, libraryItems: 1 });
     await archive(id);
     expect(await remove()).toBe('removed');
+  });
+});
+
+describe('a tool that deleted courses use', () => {
+  // Only a course that nobody was ever enrolled in can be deleted.
+  const asLesson = async () => {
+    const courseId = await seedCourse(t.db, org, { ...NO_CONTENT, published: false });
+    const module = await seedModule(t.db, { organisationId: org, courseId });
+    await seedItem(t.db, module, 0, toolItem(toolId));
+    return courseId;
+  };
+  const asAWhole = () => seedCourse(t.db, org, toolItem(toolId));
+  const deleteIt = async (id: string) =>
+    expect(await deleteCourse(t.db, unnamed(org), id)).toBe('deleted');
+
+  it.each([
+    ['a lesson', asLesson],
+    ['the whole course', asAWhole],
+  ])('is held only by the active course, as %s', async (_, add) => {
+    const [gone, active] = [await add(), await add()];
+    expect(await remove()).toEqual({ courses: 2, libraryItems: 0 });
+    await deleteIt(gone);
+    expect(await remove()).toEqual({ courses: 1, libraryItems: 0 });
+    await deleteIt(active);
+    expect(await remove()).toBe('removed');
+  });
+
+  it('is still held by what the library offers', async () => {
+    const courseId = await asLesson();
+    await inLibrary();
+    await deleteIt(courseId);
+    expect(await remove()).toEqual({ courses: 0, libraryItems: 1 });
   });
 });
 
