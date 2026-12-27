@@ -6,21 +6,31 @@ import { useEffect, useState, type JSX } from 'react';
 import { isPackageKind } from '../../../../_api/package-kind';
 import { ShellLink, VisuallyHidden } from '../../../_ui/parts';
 import { coursePath } from '../_course/model';
+import { readStored } from '../_modules/read-stored';
 import { Page } from '../_form/styles';
 import { LeaveQuestion } from '../_leave/LeaveQuestion';
 import { COURSES_PATH } from '../_list/list-state';
 import { useScreenOn } from '../_upload/browser';
 import { Added } from './Added';
 import { Choosing, Refused, saidOf } from './Choosing';
+import { foundIn } from './found';
 import { PACKAGE_COPY as C } from './package-copy';
 import { PackagesOff } from './PackagesOff';
 import { useTakesPackages } from './PackagesStatus';
+import { ReplacedMeanwhile } from './ReplacedMeanwhile';
 import type { PackageUse } from './run';
-import { usePackageUpload } from './usePackageUpload';
+import { useReplacing, type Replacing } from './useReplacing';
 import { Working } from './Working';
 
 export interface PackageScreenProps {
-  course: { id: string; title: string; published: boolean; has: PackageUse['has'] };
+  course: {
+    id: string;
+    title: string;
+    published: boolean;
+    has: PackageUse['has'];
+    /** The id of the package it plays, null for none. Left out when that is not known. */
+    shown?: string | null;
+  };
 }
 
 /** What the course opens now, when that is something else than a package. */
@@ -66,6 +76,13 @@ function Ahead({ course }: PackageScreenProps): JSX.Element {
   );
 }
 
+function NotAdded({ refused, replaced }: Pick<Replacing, 'refused' | 'replaced'>) {
+  if (replaced) {
+    return <ReplacedMeanwhile {...replaced} gone={C.replaced.goneCourse} />;
+  }
+  return refused ? <Refused {...refused} /> : null;
+}
+
 /** Pages kept for Back were made before the package was in the course, so they are dropped. */
 function useFreshPages(isDone: boolean): void {
   const router = useRouter();
@@ -79,11 +96,11 @@ function useFreshPages(isDone: boolean): void {
 function PackageUploadScreen(props: PackageScreenProps): JSX.Element {
   // As it was on arrival: the page goes on saying what was done, not what could be done next.
   const [course] = useState(props.course);
-  const { stage, refused, said, choose, retry, cancel } = usePackageUpload({
-    has: course.has,
-    into: 'course',
-    target: () => Promise.resolve({ courseId: course.id }),
-  });
+  const { id, has, shown } = course;
+  const { stage, refused, replaced, said, choose, retry, cancel } = useReplacing(
+    { has, into: 'course', target: () => Promise.resolve({ courseId: id }) },
+    { shown, look: async () => foundIn(await readStored(id), 'course', id) },
+  );
   const during = stage.kind === 'sending' || stage.kind === 'checking' ? stage.kind : null;
   useScreenOn(during !== null);
   useFreshPages(stage.kind === 'done');
@@ -92,7 +109,7 @@ function PackageUploadScreen(props: PackageScreenProps): JSX.Element {
     <Page>
       <Header course={course} />
       {stage.kind === 'done' ? null : <Ahead course={course} />}
-      {refused ? <Refused {...refused} /> : null}
+      <NotAdded refused={refused} replaced={replaced} />
       {stage.kind === 'choosing' ? <Choosing onChoose={choose} takeFocus={said !== ''} /> : null}
       {isWorking ? <Working stage={stage} onRetry={retry} onCancel={cancel} /> : null}
       {stage.kind === 'done' ? <Added added={stage.added} /> : null}

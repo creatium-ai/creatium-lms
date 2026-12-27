@@ -62,6 +62,19 @@ export class PackageUploadPage {
     return this.part(`${fileName} was not added`);
   }
 
+  /** Someone else replaced the package first. */
+  get lookAgain(): Locator {
+    return this.place.getByRole('button', { name: 'Look again' });
+  }
+
+  get thereNow(): Locator {
+    return this.part('What is there now');
+  }
+
+  get replaceAnyway(): Locator {
+    return this.place.getByRole('button', { name: 'Replace it anyway' });
+  }
+
   get question(): Locator {
     return this.page.getByRole('alertdialog').or(this.page.getByRole('dialog'));
   }

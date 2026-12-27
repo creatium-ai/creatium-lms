@@ -2,9 +2,12 @@
 
 import { Button, Dialog } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
+import { shownId } from '../_package/found';
 import { PACKAGE_COPY as P } from '../_package/package-copy';
+import { ReplacedMeanwhile } from '../_package/ReplacedMeanwhile';
 import type { DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
+import { PackageArea } from './package-part-styles';
 import { PackagePart, useClosing } from './PackagePart';
 import { atItem, usePackageItem, type PackageHost } from './usePackageItem';
 
@@ -23,6 +26,7 @@ export function ReplaceDialog(props: ReplaceDialogProps): JSX.Element {
     host: packages,
     has: item.content.kind,
     place: atItem(item),
+    shown: shownId(item),
     onAdded: onReplaced,
     onClose,
   });
@@ -44,7 +48,12 @@ export function ReplaceDialog(props: ReplaceDialogProps): JSX.Element {
         returnFocus={returnFocus}
         actions={isIdle ? button : undefined}
       >
-        <PackagePart upload={upload} lead={P.itemLead(item.title)} note={packages.note} />
+        <PackageArea>
+          {upload.replaced ? (
+            <ReplacedMeanwhile {...upload.replaced} gone={P.replaced.goneLesson} />
+          ) : null}
+          <PackagePart upload={upload} lead={P.itemLead(item.title)} note={packages.note} />
+        </PackageArea>
       </Dialog>
       {question}
     </>

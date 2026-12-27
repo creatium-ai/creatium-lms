@@ -61,6 +61,19 @@ export const PACKAGE_COPY = {
   doneTitle: 'The package is in the course',
   toCourse: 'Go to the course',
   refused: (fileName: string): string => `${fileName} was not added`,
+  replaced: {
+    changed:
+      'Someone else changed the package here while you had this open, so theirs is still there.',
+    kept: (fileName: string): string => `${fileName} is still chosen.`,
+    look: 'Look again',
+    nowTitle: 'What is there now',
+    now: (title: string, added: string): string => `“${title}”, added on ${added}.`,
+    none: 'No package. Someone else put something else there.',
+    unread: 'The course could not be read just now. Try again in a moment.',
+    goneCourse: 'This course has modules now. Open the course, and add the package to one of them.',
+    goneLesson: 'This lesson is no longer there. Someone may have removed it.',
+    replace: 'Replace it anyway',
+  },
   worthKnowing: 'Worth knowing',
   rules:
     'This package has rules about order and scoring that this LMS does not apply. Learners can open it and finish it.',
