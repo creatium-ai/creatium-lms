@@ -5,9 +5,16 @@ import type { JSX } from 'react';
 import { LmsLogo } from './LmsLogo';
 import * as S from './list-styles';
 import { MY_LMS_TITLE, OPEN_NOW, openLmsPath } from './paths';
-import { runsText, type LmsRow } from './row';
+import { addressIfNeeded, runsText, sharesName, type LmsRow } from './row';
 
-function Lms({ lms, to }: { lms: LmsRow; to?: string }): JSX.Element {
+interface LmsProps {
+  lms: LmsRow;
+  to?: string;
+  /** Another one has the same name, so the address stays also on a phone. */
+  twin: boolean;
+}
+
+function Lms({ lms, to, twin }: LmsProps): JSX.Element {
   const { id, name, address, logo, role, open } = lms;
   return (
     // Not a Next.js link: it is never read ahead, and the whole page is left behind.
@@ -17,7 +24,7 @@ function Lms({ lms, to }: { lms: LmsRow; to?: string }): JSX.Element {
       </S.Tile>
       <S.Words>
         <strong>{name}</strong>
-        {address === null ? null : <span data-address>{address}</span>}
+        {address === null ? null : <span data-address={twin ? 'always' : 'wide'}>{address}</span>}
         <span>{role}</span>
       </S.Words>
       {open ? <Lozenge>{OPEN_NOW}</Lozenge> : <ArrowRightIcon size={20} />}
@@ -37,14 +44,14 @@ export function LmsList({ items, to }: LmsListProps): JSX.Element {
     <S.List>
       {items.map((lms) => (
         <li key={lms.id}>
-          <Lms lms={lms} to={to} />
+          <Lms lms={lms} to={to} twin={sharesName(lms, items)} />
         </li>
       ))}
     </S.List>
   );
 }
 
-/** For Settings > Your account. The address is left out, so each row is one short line more. */
+/** For Settings > Your account. The address is left out where the name says enough. */
 export function AccountLms({ items }: { items: readonly LmsRow[] }): JSX.Element {
   const runs = runsText(items);
   return (
@@ -53,7 +60,7 @@ export function AccountLms({ items }: { items: readonly LmsRow[] }): JSX.Element
         <h2>{MY_LMS_TITLE}</h2>
         {runs === null ? null : <span>{runs}</span>}
       </S.Head>
-      <LmsList items={items.map((lms) => ({ ...lms, address: null }))} />
+      <LmsList items={items.map((lms) => ({ ...lms, address: addressIfNeeded(lms, items) }))} />
     </section>
   );
 }
