@@ -4,12 +4,14 @@ import { rowsIn } from './launches.js';
 
 /**
  * Whether the tool sent a finished result `r` for its column `li`. Only the latest score is kept,
- * so work that goes on after it hides that; the attempt still says when it was finished. The lesson
- * may have opened another tool then: one before this tool had its column, or one after its score.
+ * so work that goes on after it hides that; the attempt still says when it was finished. It does not
+ * say by which tool: where another one sent something for the same attempt, it proves nothing.
  */
 const HAS_FINISHED: SQL = sql`(r.activity_progress = 'Completed' or exists (
   select 1 from attempts a
-  where a.id = r.attempt_id and a.completed_at between li.created_at and r.updated_at))`;
+  where a.id = r.attempt_id and a.completed_at between li.created_at and r.updated_at
+    and not exists (
+      select 1 from lti_results o where o.attempt_id = a.id and o.line_item_id <> li.id)))`;
 
 /**
  * The tools of the organisation that ever sent it a finished result, by id. Where one finished,
