@@ -67,6 +67,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
+  it('only shows the optional certificate control in Details', () => {
+    show({ certificates: <button type="button">Issue certificates</button> });
+    expect(button('Issue certificates')).toBeNull();
+    openTab(/^Details/);
+    expect(button('Issue certificates')).toBeTruthy();
+  });
+
   it('says what it is, where it stands and who is enrolled', () => {
     show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Handling price objections');

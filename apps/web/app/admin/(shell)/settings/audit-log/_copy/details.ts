@@ -32,6 +32,7 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   thumbnailUrl: 'picture',
   content: 'content',
   inOrder: 'lesson order',
+  certificates: 'certificate settings',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };

@@ -73,6 +73,7 @@ export interface CourseScreenProps {
   content?: ModulesView;
   /** Null where there is nothing to decide, or not by this person. */
   mayRead?: MayReadView | null;
+  certificates?: DetailsPanelProps['certificates'];
   /** Read only for a course that opens an outside tool. */
   tools?: ToolChoicesView;
   /** Left out for someone who may not change who gets the course. */
@@ -156,6 +157,7 @@ function Details(
     <DetailsPanel
       {...{ course, state, content, publishing, onLeaving, tools: props.tools }}
       learners={numberOf(props)}
+      certificates={props.certificates}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (

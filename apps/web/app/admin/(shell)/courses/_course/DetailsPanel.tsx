@@ -31,6 +31,7 @@ export interface DetailsPanelProps {
   onLeaving: (leaving: boolean) => void;
   /** What the course may read about a learner. */
   mayRead?: ReactNode;
+  certificates?: ReactNode;
   /** What a course that opens an outside tool can open instead. */
   tools?: ToolChoicesView;
   learners?: Learners;
@@ -94,6 +95,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
             <DeleteMessage refused={deleting.refused} />
           </Messages>
         </S.PanelCard>
+        {props.certificates}
         {mayRead}
       </S.Stack>
       {assigned}
