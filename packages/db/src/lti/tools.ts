@@ -138,21 +138,28 @@ export function changeLtiTool(
     if (clash) {
       return clash;
     }
-    const changed = changedFields(before, changes);
-    if (changed.length === 0) {
-      return { status: 'changed', tool: before };
-    }
-    const [tool] = await tx.update(ltiTools).set(changes).where(eq(ltiTools.id, id)).returning();
-    if (changed.some((field) => KEY_FIELDS.includes(field))) {
-      await dropTokens(tx, id);
-    }
-    await recordAudit(tx, actor, {
-      action: 'lti_tool.changed',
-      targetId: id,
-      details: { changed },
-    });
-    return { status: 'changed', tool };
+    return { status: 'changed', tool: await writeTool(tx, actor, before, changes) };
   });
+}
+
+/** Writes what differs from the tool as it is held. The caller has locked its row. */
+export async function writeTool(
+  tx: Transaction,
+  actor: PeopleActor,
+  before: LtiToolRow,
+  changes: Partial<LtiToolValues>,
+): Promise<LtiToolRow> {
+  const { id } = before;
+  const changed = changedFields(before, changes);
+  if (changed.length === 0) {
+    return before;
+  }
+  const [tool] = await tx.update(ltiTools).set(changes).where(eq(ltiTools.id, id)).returning();
+  if (changed.some((field) => KEY_FIELDS.includes(field))) {
+    await dropTokens(tx, id);
+  }
+  await recordAudit(tx, actor, { action: 'lti_tool.changed', targetId: id, details: { changed } });
+  return tool;
 }
 
 /** What still opens it stands in the way: detach that first, so no learner meets a dead launch. */
