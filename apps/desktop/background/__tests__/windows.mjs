@@ -117,6 +117,14 @@ async function arm(home, first) {
   const panel = await openTool(app, home, 'today-and-next');
   await expect(panel.locator('article')).toHaveCount(3);
   await capture(panel, 'today');
+  if (first) {
+    await panel.locator('.remind').first().click();
+    const hour = panel.getByText('In 1 hour');
+    await expect(hour).toBeVisible();
+    await capture(panel, 'remind-me');
+    await hour.click();
+    await expect(panel.locator('.remind').first()).toHaveText('Change');
+  }
   // Same sandboxed local action as Save reminder, with seconds instead of whole minutes.
   assert.ok(
     await panel.evaluate(({ key, delay }) => window.today.remind(key, Date.now() + delay), {

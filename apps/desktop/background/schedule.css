@@ -2,13 +2,15 @@
 header,
 article,
 .remind,
-.open {
+.open,
+#choices button {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
 }
 header,
-article {
+article,
+#choices button {
   justify-content: space-between;
 }
 #courses h2 {
@@ -73,6 +75,23 @@ svg {
 }
 .remind svg {
   width: var(--iconSize-xs);
+}
+#choices {
+  display: grid;
+  margin: var(--space-md) 0;
+  border-block: var(--borderWidth-default) solid var(--border-default);
+  padding-block: var(--space-xxs);
+}
+#choices button {
+  border: 0;
+  padding: 0 var(--space-xs);
+  font: var(--bodySm);
+}
+#choices span {
+  color: var(--text-secondary);
+}
+#choices:has(~ footer #save:disabled) button {
+  pointer-events: none;
 }
 label {
   font: var(--buttonMd);

@@ -10,6 +10,7 @@
     <title>Today and next</title>
     <link rel="stylesheet" href="schedule.css" />
     <script defer src="../today/today.js"></script>
+    <script type="module" src="quick.mjs"></script>
   </head>
   <body>
     <main>
@@ -48,6 +49,7 @@
       <form>
         <h2 id="title">Remind me</h2>
         <p id="course"></p>
+        <div id="choices"></div>
         <label for="when">Pick a time</label>
         <input id="when" type="datetime-local" step="1" required />
 
