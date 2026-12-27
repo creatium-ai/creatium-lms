@@ -496,6 +496,9 @@ const requests: Record<string, With | With[]> = {
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'GET /me/lesson-search': at(() => '/me/lesson-search?q=real'),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
+  'GET /me/courses/:courseId/items/:itemId/page': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/page`,
+  ),
   'GET /me/courses/:courseId/items/:itemId/pictures/:pictureId': at(
     (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/pictures/${a.itemPicture}`,
   ),
@@ -598,6 +601,11 @@ const requests: Record<string, With | With[]> = {
   'PUT /admin/course-emails': at(
     () => '/admin/course-emails',
     () => ({ enabled: false }),
+  ),
+  'GET /admin/reminders': at(() => '/admin/reminders'),
+  'PUT /admin/reminders': at(
+    () => '/admin/reminders',
+    () => ({ enabled: false, daysBefore: [7], daysAfter: [] }),
   ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',

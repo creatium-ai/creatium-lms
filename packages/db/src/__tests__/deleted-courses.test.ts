@@ -17,6 +17,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/lessons.ts addModules',
     'courses/modules/lessons.ts noRoom',
     'courses/modules/lessons.ts placeLessons',
+    // saveInto builds the plan from the items in the course locked by holdForItems.
+    'courses/modules/own-packages.ts haveAllPackages',
     'courses/modules/packages.ts addItem',
     'courses/modules/packages.ts changeItem',
     'courses/modules/publish.ts publishModules',
@@ -46,10 +48,13 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/due.ts dueOfEnrolment',
     'courses/items/outline.ts modulesOf',
     'courses/my-course.ts itemCounts',
+    // findMyCourse checks the course, enrolment and availability before reading the item.
+    'lesson-pages/mine.ts findMyItemPage',
     'lesson-pages/pictures.ts findMyLessonPicture',
     'lesson-search/search.ts found',
   ],
   'only published courses, and the database lets no deleted one be published': [
+    'due-reminders/letter.ts readRows',
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',

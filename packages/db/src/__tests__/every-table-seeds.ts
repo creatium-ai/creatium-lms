@@ -228,6 +228,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     version: 1,
   });
   await db.insert(schema.courseEmailSettings).values({ organisationId: org });
+  await db
+    .insert(schema.dueReminderSettings)
+    .values({ organisationId: org, enabled: true, daysBefore: [7, 1], daysAfter: [1, 7] });
   // One for the whole server, so they are there already when a second company is seeded.
   await db.insert(schema.mailQueueTurn).values({}).onConflictDoNothing();
   await db

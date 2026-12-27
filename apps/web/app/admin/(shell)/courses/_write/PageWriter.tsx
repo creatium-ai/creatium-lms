@@ -4,6 +4,7 @@ import Modal from '@mui/material/Modal';
 import type { LessonPage } from '@open-lms/contracts';
 import { Button, Notice, Spinner } from '@open-lms/maker-ui';
 import { useEffect, useState, type JSX } from 'react';
+import { placed, type Packing } from './packing';
 import { PAGE_CALLS } from './pages-client';
 import { frameEnabled } from './_frame/enabled';
 import { useWriting, type Written } from './useWriting';
@@ -18,6 +19,8 @@ export interface PageWriterProps {
   pageId: string | null;
   /** The page is that of something else, such as the library: a change goes into a new one. */
   isCopy?: boolean;
+  /** Left out where a page can have no package. */
+  packing?: Packing;
   /** Each time something was kept, and once at the end. */
   onWritten: (written: Written) => void;
   onClose: () => void | Promise<boolean>;
@@ -45,7 +48,10 @@ function useOpened(pageId: string | null, round: number): Opened {
 type OpenProps = PageWriterProps & { page: LessonPage | null; onReread: () => void };
 
 function Open(props: OpenProps): JSX.Element {
-  const { title, page, isCopy = false, onWritten } = props;
+  const { title, isCopy = false, packing, onWritten } = props;
+  const [page] = useState(
+    () => props.page && { ...props.page, doc: placed(props.page.doc, packing?.has === true) },
+  );
   const writing = useWriting({ title, page, isCopy, onWritten });
   const hasSavedPage = frameEnabled() && page !== null && !isCopy && writing.title === title;
   return <WritingScreen {...props} writing={writing} hasSavedPage={hasSavedPage} />;

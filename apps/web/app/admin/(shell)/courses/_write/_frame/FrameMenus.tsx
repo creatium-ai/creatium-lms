@@ -4,7 +4,6 @@ import { Menu, type MenuEntry } from '@open-lms/maker-ui';
 import { useEditorState } from '@tiptap/react';
 import { useState, type JSX } from 'react';
 import type { useDesk } from '../Desk';
-import { ADD_NAMES } from '../add-choices';
 import { WRITE_COPY as C, countText } from '../write-copy';
 import { wordsBetween } from '../word-count';
 import type { FrameView } from './EditorFrame';
@@ -77,7 +76,7 @@ function useGroups(props: Props, count: string): Record<string, MenuEntry[]> {
     View: viewItems(view),
     Insert: [
       item(C.link, () => desk.setPanel('link')),
-      ...ADD_NAMES.map((name) => item(C[name], () => desk.put(name), desk.isAdding)),
+      ...desk.choices.map((name) => item(C[name], () => desk.put(name), desk.isAdding)),
     ],
     Format: format(props),
     Tools: [
