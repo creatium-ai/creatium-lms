@@ -15,7 +15,11 @@ import { LINK_ITEM } from '../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { commitCounting, launchScorm, seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
-import { type Change, whileChanging as changeUnderWay } from '../../__tests__/while-changing.js';
+import {
+  type Change,
+  partOf,
+  whileChanging as changeUnderWay,
+} from '../../__tests__/while-changing.js';
 import { recordLtiScore } from '../../lti/scores.js';
 import * as schema from '../../schema.js';
 import { setPublished } from '../authoring.js';
@@ -144,7 +148,7 @@ describe.runIf(url)('access taken away between a write’s check and its write',
 
   const CHANGES: [string, (other: TestDb, who: SeededEnrolment) => Promise<unknown>][] = [
     ['their end is set to a day past', (other, who) => setEnd(other, who, ENDED)],
-    ['they are taken out of the course', (other, who) => removeEnrolment(other, who)],
+    ['they are taken out of the course', (other, who) => removeEnrolment(partOf(other), who)],
   ];
 
   describe.each(CHANGES)('when %s', (_change, change) => {
