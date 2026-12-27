@@ -1,5 +1,4 @@
 import { readFontFile } from '../../../../_api/brand-fonts';
+import { learnerFont } from '../../../learner-route';
 
-export async function GET(request: Request, context: { params: Promise<{ slot: string }> }) {
-  return readFontFile(request, (await context.params).slot);
-}
+export const GET = learnerFont(readFontFile);

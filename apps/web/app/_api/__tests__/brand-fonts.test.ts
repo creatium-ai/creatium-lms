@@ -2,6 +2,7 @@
 import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LICENSE_HEADER } from '../../_brand/private-fonts';
+import { learnerFont } from '../../learner-api/learner-route';
 import { forwardFont, readFontFile, removeFontFile } from '../brand-fonts';
 
 const id = '3419ebd4-06d2-4703-966c-f310fc6c8e91';
@@ -45,6 +46,21 @@ afterEach(() => {
 });
 
 describe('company font web routes', () => {
+  it('refuses other sites before a font read and preserves private binary metadata', async () => {
+    const file = vi.fn((request: Request, slot: string) => readFontFile(request, slot, context));
+    const handler = learnerFont(file);
+    const params = Promise.resolve({ slot: '1' });
+    const other = new Request(path, { headers: { ...headers, 'sec-fetch-site': 'cross-site' } });
+    expect((await handler(other, { params })).status).toBe(403);
+    expect(file).not.toHaveBeenCalled();
+    send.mockResolvedValueOnce(saved());
+    const response = await handler(new Request(path, { headers }), { params });
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(response.headers.get('x-brand-font-size')).toBe('4');
+    expect(response.headers.get('x-brand-font-version')).toBe(version);
+    expect(await response.text()).toBe('wOF2');
+  });
   it('only forwards a same-origin removal identifying the saved version', async () => {
     const remove = (values: Record<string, string>) =>
       removeFontFile(new Request(path, { method: 'DELETE', headers: values }), '1', context);
