@@ -102,7 +102,7 @@ describe('company font specimen', () => {
     pick('B.ttf');
     await screen.findByText('B.ttf');
     // The name is on the page a moment before the browser has the new face.
-    await waitFor(() => expect(loaded.has(first)).toBe(false));
+    await waitFor(() => expect(Array.from(loaded)).not.toContain(first));
     expect(loaded.size).toBe(1);
     cleanup();
     expect(loaded.size).toBe(0);
