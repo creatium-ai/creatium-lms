@@ -39,8 +39,12 @@ export function activeRows(site, now) {
 }
 
 export function updateCourses(site, items, now) {
+  const previous = new Map(site.rows?.map((row) => [row.enrolmentId, row.dueAt]));
   site.rows = snapshot(items, now);
-  const dated = new Set(site.rows.filter((row) => row.dueAt).map((row) => row.enrolmentId));
+  const unchanged = site.rows.filter(
+    (row) => row.dueAt && row.dueAt === previous.get(row.enrolmentId),
+  );
+  const dated = new Set(unchanged.map((row) => row.enrolmentId));
   site.alarms = (site.alarms ?? []).filter(({ key }) => dated.has(key));
 }
 
@@ -133,8 +137,15 @@ function pending(site, items, now, seen) {
   return [...events.values()].filter(({ key }) => !seen.has(key));
 }
 
+function hold(site, fresh, now, quiet) {
+  site.held = fresh.map(({ key }) => key);
+  if (!quiet && (fresh.length || site.alarms?.some(({ at }) => at <= now))) {
+    return { needsCheck: true };
+  }
+}
+
 // The caller commits the changed ledger before handing a notification to the OS.
-export function collect(site, now, pausedUntil = 0) {
+export function collect(site, now, pausedUntil = 0, verified) {
   const quiet = now < pausedUntil || isQuiet(site.options ?? DEFAULTS, now);
   if (site.signInNeeded && !quiet) {
     site.signInNeeded = false;
@@ -146,9 +157,9 @@ export function collect(site, now, pausedUntil = 0) {
   const items = activeRows(site, now);
   const seen = new Set(site.seen);
   const fresh = pending(site, items, now, seen);
-  if (quiet) {
-    site.held = fresh.map(({ key }) => key);
-    return;
+  // A saved schedule can trigger a check, but only a fresh read can release reminders.
+  if (quiet || !verified) {
+    return hold(site, fresh, now, quiet);
   }
   site.held = [];
   return release(site, items, now, fresh, seen);
@@ -182,4 +193,6 @@ export function signOut(site) {
   site.since = undefined;
   site.checked = undefined;
   site.next = undefined;
+  site.retryAt = undefined;
+  site.failures = 0;
 }

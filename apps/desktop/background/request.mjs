@@ -30,6 +30,7 @@ export function courseRequest(session, url, options) {
       stream.on('end', () =>
         resolve({
           status: stream.statusCode,
+          retryAfter: stream.headers['retry-after'],
           ok: stream.statusCode === 200,
           json: () => JSON.parse(Buffer.concat(parts).toString('utf8')),
         }),

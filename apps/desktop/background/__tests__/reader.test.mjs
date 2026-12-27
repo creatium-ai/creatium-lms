@@ -40,6 +40,16 @@ test('auth failures stop polling, temporary failures leave the schedule intact',
   await assert.rejects(result(429));
 });
 
+test('only a busy or unavailable LMS sets a retry delay', async () => {
+  for (const status of [429, 503, 500]) {
+    const request = async () => ({ status, ok: false, retryAfter: '7200' });
+    await assert.rejects(backgroundCourses(request, address, id), (error) => {
+      assert.equal(error.retryAfter, status === 500 ? undefined : '7200');
+      return true;
+    });
+  }
+});
+
 test('partition identities and pause persist independently for companies on the same host', () => {
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'lms-store-')), 'background.json');
   const { data, commit } = openStore(file);

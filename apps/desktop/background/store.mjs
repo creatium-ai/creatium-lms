@@ -79,6 +79,7 @@ function restoreSite(saved) {
     checked: timestamp,
     since: timestamp,
     next: timestamp,
+    retryAt: timestamp,
   });
   site.address = saved.address;
   site.partition = saved.partition;

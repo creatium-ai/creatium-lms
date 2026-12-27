@@ -86,6 +86,7 @@ test('valid reminders and device choices survive invalid fields on the same site
     seen: [id + '/assigned'],
     held: [held],
     next: now,
+    retryAt: now + 60000,
   };
   const damaged = {
     ...site,

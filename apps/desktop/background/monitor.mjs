@@ -1,3 +1,4 @@
+import { beginPoll, defer, firstCheck, readForMonitor } from './poll.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
 import {
   activeRows,
@@ -16,6 +17,8 @@ const signIn = 'Open your learner home and sign in before enabling notifications
 export class Monitor {
   #generation = 0;
   #poll;
+  #firstCheck;
+  #wake = 0;
   #removed = false;
   #notices = new Set();
 
@@ -23,6 +26,12 @@ export class Monitor {
     this.site = site;
     this.actions = actions;
     this.clock = actions.clock ?? Date.now;
+    this.resume();
+  }
+
+  resume() {
+    this.#wake += 1;
+    this.#firstCheck = firstCheck(this.clock(), this.actions.random);
   }
 
   reset(remove = false) {
@@ -44,14 +53,14 @@ export class Monitor {
     this.#notices.clear();
   }
 
-  deliver() {
+  deliver(verified = false) {
     if (this.#removed) {
       return;
     }
-    const event = collect(this.site, this.clock(), this.actions.pause());
+    const event = collect(this.site, this.clock(), this.actions.pause(), verified);
     this.actions.commit();
-    if (!event) {
-      return;
+    if (!event || event.needsCheck) {
+      return event?.needsCheck;
     }
     const generation = this.#generation;
     const notice = this.actions.show(event.title, () => {
@@ -84,8 +93,10 @@ export class Monitor {
     if (this.#removed) {
       return null;
     }
-    const result = await this.actions.read(automatic);
-    if (generation !== this.#generation) {
+    const wake = this.#wake;
+    const current = () => generation === this.#generation;
+    const result = await readForMonitor(this, automatic, current);
+    if (!current() || wake !== this.#wake) {
       return null;
     }
     if (!result && !this.site.id) {
@@ -99,28 +110,22 @@ export class Monitor {
     this.site.id = result.id;
     this.site.signInNeeded = false;
     this.site.failures = 0;
+    this.#firstCheck = 0;
     const now = this.clock();
     updateCourses(this.site, result.items, now);
     this.site.next = nextCheck(now, this.actions.power());
-    this.deliver();
+    this.deliver(true);
     return result;
   }
 
   async tick() {
-    const { site } = this;
-    const now = this.clock();
     if (this.#removed || this.#poll) {
       return;
     }
-    if (!site.id || site.next > now) {
-      this.deliver();
-      return;
-    }
-    const power = this.actions.power();
-    site.next = nextCheck(now, power);
-    this.actions.commit();
-    if (power.offline) {
-      this.deliver();
+    const { site } = this;
+    const due = this.deliver();
+    const power = beginPoll(this, this.#firstCheck, due);
+    if (!power) {
       return;
     }
     const generation = this.#generation;
@@ -129,9 +134,8 @@ export class Monitor {
       await this.#poll;
     } catch {
       if (generation === this.#generation) {
-        site.failures = (site.failures ?? 0) + 1;
-        site.next = nextCheck(this.clock(), { ...power, failures: site.failures });
-        this.deliver();
+        defer(site, power, this.clock());
+        this.actions.commit();
       }
     } finally {
       if (generation === this.#generation) {
@@ -156,7 +160,7 @@ export class Monitor {
       this.dismiss();
     }
     configure(this.site, validOptions(options) ? options : DEFAULTS, this.clock());
-    this.deliver();
+    this.deliver(options.enabled);
   }
 
   async list() {

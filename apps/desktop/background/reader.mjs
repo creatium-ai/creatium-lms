@@ -28,7 +28,11 @@ export async function backgroundCourses(request, address, id) {
       return null;
     }
     if (!response.ok) {
-      throw new Error('Course list unavailable');
+      const error = new Error('Course list unavailable');
+      if ([429, 503].includes(response.status)) {
+        error.retryAfter = response.retryAfter;
+      }
+      throw error;
     }
     const batch = await response.json();
     if (!Array.isArray(batch.items) || batch.items.length > 500) {

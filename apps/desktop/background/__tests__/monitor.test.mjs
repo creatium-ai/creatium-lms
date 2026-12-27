@@ -28,10 +28,11 @@ function setup(start = new Date(2026, 5, 1, 12).getTime()) {
   };
   const actions = {
     clock: () => h.now,
+    random: () => h.random ?? 0.5,
     read: async () => {
       h.calls++;
       if (h.failure) {
-        throw new Error('Unavailable');
+        throw Object.assign(new Error('Unavailable'), { retryAfter: h.retryAfter });
       }
       return h.signedOut ? null : { id, items: h.items };
     },
@@ -107,7 +108,7 @@ test('overnight quiet hours and a pause survive restart and hold both types exac
   assert.equal(h.notices.length, 1);
 });
 
-test('local alarms use the cache between checks, survive offline sleep and can be canceled', async () => {
+test('personal reminders recheck the course between polls and can be canceled', async () => {
   const h = setup();
   await h.monitor.choose(enrolmentId, h.now + minute);
   h.monitor.cancel(enrolmentId);
@@ -117,13 +118,138 @@ test('local alarms use the cache between checks, survive offline sleep and can b
   await h.monitor.choose(enrolmentId, h.now + minute);
   const count = h.calls;
   await h.advance(minute);
-  assert.equal(h.calls, count);
+  assert.equal(h.calls, count + 1);
   assert.equal(h.notices.length, 1);
+});
+
+test('an offline alarm waits for a successful check after wake', async () => {
+  const h = setup();
   await h.monitor.choose(enrolmentId, h.now + minute);
   h.power.offline = true;
   await h.advance(day);
-  assert.equal(h.calls, count + 1);
-  assert.equal(h.notices.length, 2);
+  assert.equal(h.calls, 1);
+  assert.equal(h.notices.length, 0);
+  assert.equal(h.state.alarms.length, 1);
+  h.power.offline = false;
+  await h.advance(62 * minute);
+  assert.equal(h.calls, 2);
+  assert.equal(h.notices.length, 1);
+  assert.deepEqual(h.state.alarms, []);
+});
+
+test('a personal reminder requires the same accessible, unfinished course and due date', async () => {
+  for (const change of [
+    { state: 'completed' },
+    { available: false },
+    null,
+    { dueAt: null },
+    { dueAt: new Date(Date.UTC(2026, 6, 1)).toISOString() },
+  ]) {
+    const h = setup();
+    await h.monitor.choose(enrolmentId, h.now + minute);
+    h.items = change ? [{ ...h.items[0], ...change }] : [];
+    await h.advance(minute);
+    assert.equal(h.calls, 2);
+    assert.deepEqual(h.notices, []);
+    assert.deepEqual(h.state.alarms, []);
+  }
+});
+
+test('automatic reminders recheck at the deadline and when a pause ends', async () => {
+  for (const paused of [false, true]) {
+    const h = setup();
+    if (paused) {
+      h.pause = h.now + minute;
+    } else {
+      h.items[0].dueAt = new Date(h.now + minute).toISOString();
+    }
+    await h.monitor.save({ ...DEFAULTS, enabled: true, quiet: false, overdue: true });
+    h.items = [];
+    await h.advance(minute);
+    assert.equal(h.calls, 2);
+    assert.deepEqual(h.notices, []);
+    assert.deepEqual(h.state.held, []);
+  }
+});
+
+test('a read started before sleep cannot release an alarm after wake', async () => {
+  const h = setup();
+  await h.monitor.choose(enrolmentId, h.now + minute);
+  const reading = h.advance(minute);
+  h.now += day;
+  h.monitor.resume();
+  await reading;
+  await h.advance(minute);
+  assert.deepEqual(h.notices, []);
+  assert.equal(h.calls, 2);
+  h.items = [];
+  await h.advance(2 * minute);
+  assert.equal(h.calls, 3);
+  assert.deepEqual(h.state.alarms, []);
+  assert.deepEqual(h.notices, []);
+});
+
+test('failed verification preserves a due alarm and backs off across restart', async () => {
+  const h = setup();
+  await h.monitor.choose(enrolmentId, h.now + minute);
+  h.failure = true;
+  await h.advance(minute);
+  h.restart();
+  await h.advance(20 * minute);
+  assert.equal(h.calls, 2);
+  assert.deepEqual(h.notices, []);
+  assert.equal(h.state.alarms.length, 1);
+  h.failure = false;
+  await h.advance(12 * minute);
+  assert.equal(h.calls, 3);
+  assert.equal(h.notices.length, 1);
+  await h.advance(minute);
+  assert.equal(h.notices.length, 1);
+});
+
+test('both Retry-After formats delay verification across restart', async () => {
+  for (const seconds of [true, false]) {
+    const h = setup();
+    await h.monitor.choose(enrolmentId, h.now + minute);
+    h.retryAfter = seconds ? '7200' : new Date(h.now + 121 * minute).toUTCString();
+    h.failure = true;
+    await h.advance(minute);
+    h.failure = false;
+    h.restart();
+    await h.advance(119 * minute);
+    await assert.rejects(h.monitor.list());
+    assert.equal(h.calls, 2);
+    assert.deepEqual(h.notices, []);
+    await h.advance(3 * minute);
+    assert.equal(h.calls, 3);
+    assert.equal(h.notices.length, 1);
+  }
+});
+
+test('overdue checks spread across five minutes after startup and resume', async () => {
+  const checks = new Map();
+  for (let i = 0; i < 5000; i++) {
+    const h = setup();
+    h.random = (i + 0.5) / 5000;
+    h.disk = JSON.stringify({ id, next: h.now - minute });
+    h.restart();
+    if (i % 2) {
+      h.now += day;
+      h.monitor.resume();
+    }
+    await h.advance(0);
+    assert.equal(h.calls, 0);
+    for (let tick = 1; tick <= 20; tick++) {
+      await h.advance(minute / 4);
+      if (h.calls) {
+        checks.set(tick, (checks.get(tick) ?? 0) + 1);
+        break;
+      }
+    }
+    assert.equal(h.calls, 1);
+  }
+  assert.equal(checks.size, 20);
+  assert.ok([...checks.values()].every((count) => count === 250));
 });
 
 test('background floor, jitter, battery, offline, failure backoff and no restart burst', async () => {

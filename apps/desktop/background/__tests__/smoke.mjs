@@ -61,6 +61,62 @@ async function open(app, launcher, address) {
   return page;
 }
 
+async function checkReminder(handle) {
+  const now = Date.now();
+  const row = {
+    enrolmentId: secondId,
+    course: { id: firstId },
+    dueAt: new Date(now + 86400000).toISOString(),
+    state: 'in_progress',
+    available: true,
+  };
+  const send = (response) =>
+    response
+      .writeHead(200, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify({ items: [row] }));
+  courseReads.push(send);
+  const saved = await handle.evaluate(
+    async (monitor, { now, key }) => {
+      monitor.actions.power = () => ({});
+      monitor.clock = () => now;
+      monitor.site.options = { ...monitor.preferences(), quiet: false };
+      monitor.shown = [];
+      const show = monitor.actions.show;
+      monitor.actions.show = (title, click) => {
+        monitor.shown.push(title);
+        return show(title, click);
+      };
+      return monitor.choose(key, now + 60000);
+    },
+    { now, key: secondId },
+  );
+  assert.equal(saved, true);
+  const tick = (minutes) =>
+    handle.evaluate(
+      async (monitor, time) => {
+        monitor.clock = () => time;
+        await monitor.tick();
+        return {
+          alarms: monitor.site.alarms.length,
+          shown: monitor.shown,
+          retryAt: monitor.site.retryAt,
+        };
+      },
+      now + minutes * 60000,
+    );
+  courseReads.push((response) => response.writeHead(429, { 'Retry-After': '7200' }).end());
+  const waiting = await tick(1);
+  assert.deepEqual(waiting, { alarms: 1, shown: [], retryAt: now + 121 * 60000 });
+  row.state = 'completed';
+  courseReads.push(send);
+  assert.deepEqual(await tick(120), waiting);
+  assert.equal(courseReads.length, 1);
+  const checked = await tick(124);
+  assert.equal(courseReads.length, 0);
+  assert.equal(checked.alarms, 0);
+  assert.deepEqual(checked.shown, []);
+}
+
 async function checkQuickOpen(app, firstMonitor, second) {
   const send = (response) => {
     const items = [{ available: true, course: { id: firstId, title: 'Field notes' } }];
@@ -142,6 +198,7 @@ try {
     );
     const first = await open(app, launcher, one.address);
     const firstMonitor = await app.evaluateHandle(({ app }) => app.activeMonitor());
+    await checkReminder(firstMonitor);
     await first.evaluate(() => localStorage.setItem('test', 'first'));
     const second = await open(app, launcher, two.address);
     assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);

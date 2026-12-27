@@ -31,7 +31,6 @@ async function readPage(pick, withTitles) {
   }
   const items = [];
   const signal = AbortSignal.timeout(15000);
-  const temporarilyDown = (status) => status >= 500 || status === 429;
   const validPage = (rows) => Array.isArray(rows) && rows.length <= 500;
   let query = '';
   for (let page = 0; page < 50; page += 1) {
@@ -43,7 +42,10 @@ async function readPage(pick, withTitles) {
       headers: { accept: 'application/json' },
       signal,
     });
-    if (temporarilyDown(response.status)) {
+    if ([429, 503].includes(response.status)) {
+      return { retryAfter: response.headers?.get('retry-after') };
+    }
+    if (response.status >= 500) {
       throw new Error('Unavailable');
     }
     if (!response.ok || localStorage.getItem('lms_open') !== id) {
@@ -81,6 +83,9 @@ export async function readCourses(page, origin, withTitles = false) {
     destination(origin, page.getURL()) !== 'inside'
   ) {
     return null;
+  }
+  if (result && 'retryAfter' in result) {
+    throw Object.assign(new Error('Unavailable'), { retryAfter: result.retryAfter });
   }
   return result;
 }

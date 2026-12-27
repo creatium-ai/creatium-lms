@@ -70,7 +70,7 @@ export class Background {
         this.tick();
       },
     });
-    powerMonitor.on('resume', () => this.tick());
+    powerMonitor.on('resume', () => this.tick(true));
     setInterval(() => this.tick(), 15000).unref();
     this.tick();
   }
@@ -101,8 +101,11 @@ export class Background {
     }
   }
 
-  tick() {
+  tick(resumed = false) {
     for (const { monitor } of this.#sites.values()) {
+      if (resumed) {
+        monitor.resume();
+      }
       void monitor.tick();
     }
   }

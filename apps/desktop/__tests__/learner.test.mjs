@@ -25,6 +25,7 @@ function browser() {
           return {
             ok: state.status === 200,
             status: state.status,
+            headers: { get: (name) => (name === 'retry-after' ? '3600' : null) },
             json: async () => ({
               items: [
                 {
@@ -91,10 +92,10 @@ test('rejects an expired identity or navigation that races the response', async 
 
 test('distinguishes transient failures from sign-out', async () => {
   const { state, read } = browser();
-  state.status = 429;
-  await assert.rejects(read, /Unavailable/);
-  state.status = 503;
-  await assert.rejects(read, /Unavailable/);
+  for (const status of [429, 503]) {
+    state.status = status;
+    await assert.rejects(read, { message: 'Unavailable', retryAfter: '3600' });
+  }
   state.status = 401;
   assert.equal(await read(), null);
 });
