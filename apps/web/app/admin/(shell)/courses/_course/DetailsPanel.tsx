@@ -31,6 +31,8 @@ export interface DetailsPanelProps {
   onLeaving: (leaving: boolean) => void;
   /** What the course may read about a learner. */
   mayRead?: ReactNode;
+  /** Only present for authors with catalog settings access. */
+  catalog?: ReactNode;
   /** What a course that opens an outside tool can open instead. */
   tools?: ToolChoicesView;
   learners?: Learners;
@@ -95,6 +97,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           </Messages>
         </S.PanelCard>
         {mayRead}
+        {props.catalog}
       </S.Stack>
       {assigned}
     </S.Columns>
