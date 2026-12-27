@@ -25,6 +25,16 @@ describe('the logo of a mail', () => {
     expect(sizeOf(html)).toEqual([shownWidth, shownHeight, shownWidth]);
   });
 
+  it.each([
+    ['its size could not be read', { url: 'https://lms.test/logo' }],
+    ['it says it has no width', logoOf(0, 64)],
+  ])('keeps within both limits when %s', (_what, logo) => {
+    const [html] = logoHtml('Acme', logo);
+    expect(html).toContain('src="https://lms.test/logo" alt="Acme" height="32" style="');
+    expect(html).toContain('max-width:100%;max-height:32px;');
+    expect(html).not.toContain('NaN');
+  });
+
   it('says the name where images are off', () => {
     expect(logoHtml('A & "B"', logoOf(64, 64))[0]).toContain('alt="A &amp; &quot;B&quot;"');
   });

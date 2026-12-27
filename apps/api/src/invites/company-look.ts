@@ -16,8 +16,11 @@ export const companyAddressesOn = (): boolean => process.env.COMPANY_ADDRESSES =
 // The web app shows it to anyone who opens the company's address, so a mail may too.
 async function logoOf(db: Database, id: string, address: string): Promise<MailLogo | undefined> {
   const picture = await findBrandPicture(db, id, 'logo');
-  const size = picture && measured(picture.bytes);
-  return size && { url: `${address}?v=${picture.version}`, width: size.width, height: size.height };
+  if (!picture) {
+    return undefined;
+  }
+  const { width, height } = measured(picture.bytes) ?? {};
+  return { url: `${address}?v=${picture.version}`, width, height };
 }
 
 /** Nothing on an install where companies have no address of their own, or for one without. */
