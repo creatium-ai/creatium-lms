@@ -30,8 +30,8 @@ async function readAll(reader: ReadableStreamDefaultReader<Uint8Array>, most: nu
  * The text of an answer from another server. It fails once more than `most` has come, and when
  * `signal` ends, and then the rest is not sent.
  *
- * `fetch` was given that signal too, but does not always keep it: with `redirect: 'error'` Node can
- * drop it when it cleans up its memory while the body is still coming.
+ * `fetch` was given that signal too, but not every Node keeps it: with `redirect: 'error'` Node 24.13
+ * can drop it when it cleans up its memory while the body is still coming. Node 26.15 keeps it.
  */
 export async function textWithin(
   response: Response,
