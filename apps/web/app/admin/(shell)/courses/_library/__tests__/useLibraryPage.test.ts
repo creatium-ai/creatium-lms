@@ -292,3 +292,37 @@ describe('the change that follows a new page renamed here, when its answer is lo
     expect(stored.title).toBe('Our plan for summer');
   });
 });
+
+describe('a save over an earlier try whose answer says nothing of what is stored', () => {
+  const SEEN = () => pageItem('Our plan').updatedAt;
+  const LATER = '2026-12-02T09:00:00.000Z';
+  const theirs = (): LibraryItem => ({ ...pageItem('Theirs now'), updatedAt: LATER });
+
+  it.each([
+    ['refused, and then not read again', { ok: false, kind: 'conflict' }],
+    ['answered with a failure', { ok: false, kind: 'error' }],
+    ['not answered', LOST],
+  ])('stays checked when it was %s', async (_, answer) => {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(async () => ({
+      ok: true,
+      data: stored,
+    }));
+    api.fetchLibraryItem.mockResolvedValue(LOST);
+    api.changeLibraryItem.mockImplementationOnce(async () => {
+      stored = theirs();
+      return answer;
+    });
+    api.changeLibraryItem.mockResolvedValue({ ok: false, kind: 'conflict' });
+    const shown = show();
+    act(() => shown.current.write());
+    await write(shown, 'Our plan');
+    await write(shown, 'Our plan for spring');
+    api.fetchLibraryItem.mockImplementation(async () => ({ ok: true, data: stored }));
+
+    await write(shown, 'Our plan for summer');
+
+    expect(sent().at(-1)).toMatchObject({ title: 'Our plan for summer', seenUpdatedAt: SEEN() });
+    expect(stored.title).toBe('Theirs now');
+    expect(shown.current.meanwhile).toMatch(/was changed after you opened this page.*Theirs now/);
+  });
+});

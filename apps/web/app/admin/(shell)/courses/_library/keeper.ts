@@ -37,7 +37,7 @@ export class Keeper {
   private isHeld = false;
   /** What each try of a new page said. Any of them may be what the library has. */
   private readonly tries: Partial<Written>[] = [];
-  /** Set until a change that saves over an earlier try is answered: what it was read as. */
+  /** Set until it is known what a save over an earlier try left stored: what it was read as. */
   private seenUpdatedAt?: string;
 
   constructor(
@@ -105,16 +105,16 @@ export class Keeper {
     result: KeepPageResult,
     seenUpdatedAt?: string,
   ): Promise<void> {
-    // Without an answer it may not have arrived, so the next one is checked the same way.
-    if (result.kind !== 'unreachable') {
-      this.seenUpdatedAt = undefined;
+    if (result.kind !== 'kept' && result.kind !== 'stale') {
+      // Nothing is known of what is stored, so the next save is checked as this one was.
+      this.lose(changes);
+      return;
     }
+    this.seenUpdatedAt = undefined;
     if (result.kind === 'kept') {
       await this.keep(changes, result);
-    } else if (result.kind === 'stale') {
-      await this.meet(changes, result, seenUpdatedAt);
     } else {
-      this.lose(changes);
+      await this.meet(changes, result, seenUpdatedAt);
     }
   }
 
