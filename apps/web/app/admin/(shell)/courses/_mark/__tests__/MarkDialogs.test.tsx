@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aLearner, LEARNER_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
+import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
 import { markLearnerAction, unmarkLearnerAction } from '../../_actions/actions';
 import { LearnersSection } from '../../_learners/LearnersSection';
 import { toRow } from '../../_learners/model';
@@ -22,15 +23,15 @@ const MARKED = {
   completionMark: { byName: 'Robin Vale', reason: 'Attended the class', day: '2026-12-01' },
 };
 
-const show = (learner = aLearner()) =>
-  renderInTheme(
-    <LearnersSection
-      course={{ id: 'c1', title: 'Price talk' }}
-      view={{ kind: 'learners', status: 'all', rows: [toRow(learner)], after: null, next: null }}
-      base="/admin/courses/c1?tab=people"
-      abilities={{ enrol: true, remove: true } as never}
-    />,
-  );
+const listOf = (learner = aLearner()) => (
+  <LearnersSection
+    course={{ id: 'c1', title: 'Price talk' }}
+    view={{ kind: 'learners', status: 'all', rows: [toRow(learner)], after: null, next: null }}
+    base="/admin/courses/c1?tab=people"
+    abilities={{ enrol: true, remove: true } as never}
+  />
+);
+const show = (learner = aLearner()) => renderInTheme(listOf(learner));
 const press = (name: string) =>
   act(async () => {
     fireEvent.click(screen.getByRole('button', { name }));
@@ -58,6 +59,32 @@ describe('a mark, from the list of learners', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Grace Mbeki is marked as complete.')).toBeTruthy();
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it('reads the list again on Cancel, once a save had no answer', async () => {
+    vi.mocked(markLearnerAction).mockRejectedValue(new Error('offline'));
+    const { rerender } = show();
+    await press('Grace Mbeki');
+    await press('Mark as complete');
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'On site' } });
+    await press('Mark as complete');
+    expect(screen.getByRole('dialog').textContent).toContain(UNSURE_MESSAGE);
+    expect(screen.getByLabelText('Reason')).toHaveProperty('value', 'On site');
+    expect(refresh).not.toHaveBeenCalled();
+    await press('Cancel');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    rerender(listOf(aLearner(MARKED)));
+    await press('Grace Mbeki');
+    expect(screen.getByRole('button', { name: 'Undo completion' })).toBeTruthy();
+  });
+
+  it('reads nothing again on Cancel when nothing was sent', async () => {
+    show();
+    await press('Grace Mbeki');
+    await press('Mark as complete');
+    await press('Cancel');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it.each([
