@@ -58,30 +58,6 @@ test('a copy whose answer was lost is not made a second time', async ({
   await expect(courses.main.getByRole('link', { name: new RegExp(`^${COPIED}`) })).toHaveCount(1);
 });
 
-test('nor is it after the page was left and opened again', async ({ page, signInAs }) => {
-  const courses = new CoursesPage(page);
-  await signInAs('author');
-  await courses.openCourse(COURSES.divided);
-  await courses.openTab('Details');
-  const answerAgain = await loseAnswers(page, new URL(page.url()).pathname);
-  await courses.button(COPY).click();
-  await expect(courses.main.getByText(/could not be reached/)).toBeVisible();
-  await answerAgain();
-  const copies = courses.main.getByRole('link', { name: new RegExp(`^${COPIED}`) });
-  const toCourses = () => page.locator('a[href="/admin/courses"]:visible').first().click();
-
-  // Without a load, which would start the tab afresh.
-  await toCourses();
-  await expect(copies).toHaveCount(1);
-  await page.goBack();
-  await expect(courses.heading('Joining the team')).toBeVisible();
-  await courses.openTab('Details');
-  await courses.button(COPY).click();
-  await expect(courses.heading(COPIED)).toBeVisible();
-  await toCourses();
-  await expect(copies).toHaveCount(1);
-});
-
 test('the ways to change a course fit every size, with this one', async ({
   page,
   signInAs,
