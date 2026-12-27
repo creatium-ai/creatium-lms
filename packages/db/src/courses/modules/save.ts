@@ -202,7 +202,12 @@ async function saveInto(
   if (isUnchanged(ready.plan)) {
     return { status: 'saved', course: current, counts: null };
   }
-  const written = await write(tx, course, await withOwnPages(tx, ready.plan), held);
+  // Looked at again now that they are held: the sweep may have taken one since the look above.
+  const plan = await withOwnPages(tx, ready.plan);
+  if (!plan) {
+    return { status: 'no_such_page' };
+  }
+  const written = await write(tx, course, plan, held);
   const counts = countsOf(ready.plan);
   const details = countsToRecord(counts);
   await recordAudit(tx, actor, { action: 'course.modules_changed', targetId: course.id, details });

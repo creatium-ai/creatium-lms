@@ -56,14 +56,21 @@ export interface PageWanted {
 
 /**
  * The page each of these gets, in the same order: the one it names, or a copy of it when something
- * else has that one, as writing on in one place must not change the other.
+ * else has that one, as writing on in one place must not change the other. Undefined, with nothing
+ * written, when one of them is gone.
  */
-export async function ownPages(tx: Transaction, wanted: readonly PageWanted[]): Promise<string[]> {
+export async function ownPages(
+  tx: Transaction,
+  wanted: readonly PageWanted[],
+): Promise<string[] | undefined> {
   // Someone else may be giving one of them to something right now: then this finds it taken.
-  await holdPages(
+  const areThere = await holdPages(
     tx,
     wanted.map(({ pageId }) => pageId),
   );
+  if (!areThere) {
+    return undefined;
+  }
   const given = new Set<string>();
   const own: string[] = [];
   for (const { pageId, itemId } of wanted) {
