@@ -6,6 +6,7 @@ import { PAGE_CALLS } from './pages-client';
 import { Saver } from './saver';
 import { WRITE_COPY, type SaveState } from './write-copy';
 import { firstHeading } from './clean-doc';
+import { textOf } from './clean-media';
 
 const MAX_TITLE = 200;
 const EMPTY_DOC: PageDoc = { type: 'doc', content: [] };
@@ -26,7 +27,7 @@ export interface WritingOptions {
 }
 
 const titleOf = (typed: string, doc: PageDoc): string =>
-  (typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled).slice(0, MAX_TITLE);
+  textOf(typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled, MAX_TITLE);
 
 /** Part of the browser's Navigation API, which not every browser has. */
 interface Leaving extends Event {

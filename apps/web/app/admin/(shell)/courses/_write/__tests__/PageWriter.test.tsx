@@ -49,6 +49,23 @@ describe('the writing screen', () => {
     expect(told.onWritten).toHaveBeenCalledWith({ title: 'Safety first', pageId: ONE });
   });
 
+  it('calls a lesson without a title by its first heading, never cut in the middle of an emoji', async () => {
+    const most = 'a'.repeat(199);
+    const heading = {
+      type: 'heading',
+      attrs: { level: 2 },
+      content: [{ type: 'text', text: `${most}😀` }],
+    };
+    const data = { id: ONE, revision: 3, doc: { type: 'doc', content: [heading] } };
+    calls.read.mockResolvedValue({ ok: true, data });
+    show({ pageId: ONE });
+    await body();
+    await add(C.line);
+    await press(C.done);
+    await waitFor(() => expect(told.onClose).toHaveBeenCalled());
+    expect(told.onWritten).toHaveBeenCalledWith({ title: most, pageId: ONE });
+  });
+
   it('moves between matches with Enter in either field', async () => {
     show({ title: 'Kept', pageId: ONE });
     const page = await body();

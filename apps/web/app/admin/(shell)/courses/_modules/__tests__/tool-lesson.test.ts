@@ -39,6 +39,11 @@ describe('a new lesson in an outside tool', () => {
     expect(nameOfTool(typed({ title: '' }), 'x'.repeat(300))).toHaveLength(MAX_TITLE_LENGTH);
   });
 
+  it('is not cut in the middle of an emoji, which the API would refuse', () => {
+    const most = 'x'.repeat(MAX_TITLE_LENGTH - 1);
+    expect(nameOfTool(typed({ title: `${most}😀` }))).toBe(most);
+  });
+
   it.each([
     ['no tool', { toolId: null }, { tool: true }],
     ['words for a link', { url: 'the call' }, { url: expect.stringContaining('https://') }],

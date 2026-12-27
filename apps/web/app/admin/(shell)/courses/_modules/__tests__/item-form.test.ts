@@ -38,6 +38,9 @@ describe('an item as typed', () => {
     };
     expect(named(PAGE)).toBe('learn.example.org/price-talk');
     expect(named(`${PAGE}${'price-'.repeat(60)}`)).toHaveLength(200);
+    // The API would refuse half an emoji.
+    const most = 'a.test/'.padEnd(199, 'x');
+    expect(named(`https://${most}😀`)).toBe(most);
   });
 
   it('asks only for the address when that is missing', () => {

@@ -1,4 +1,4 @@
-import { LtiInput, MAX_TITLE_LENGTH } from '@open-lms/contracts';
+import { LtiInput, MAX_TITLE_LENGTH, withoutHalfCharacters } from '@open-lms/contracts';
 import { isTooLongAddress } from '../_form/course-form';
 import { FIELD_ERRORS } from '../_form/form-copy';
 import { CHANGE_COPY } from '../_tool/change-copy';
@@ -28,7 +28,7 @@ export const toolValuesOf = ({ title, content }: DraftItem): ToolValues =>
 
 /** What learners see: what was typed, else what the tool is called. */
 export const nameOfTool = ({ title }: ToolValues, tool = ''): string =>
-  (oneLine(title) || tool).slice(0, MAX_TITLE_LENGTH);
+  withoutHalfCharacters((oneLine(title) || tool).slice(0, MAX_TITLE_LENGTH));
 
 export interface ToCheck {
   values: ToolValues;
