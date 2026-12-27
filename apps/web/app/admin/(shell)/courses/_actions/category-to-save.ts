@@ -1,5 +1,7 @@
 import 'server-only';
+import type { Course } from '../../../../_api/course-shape';
 import { fetchCourse } from '../../../../_api/courses';
+import { hasLostPicture, type MaybePictured } from './lost-picture';
 import { failureOf, type Failure } from './outcome';
 
 export interface AskedCategory {
@@ -11,6 +13,7 @@ export interface AskedCategory {
    * form opened with it.
    */
   unansweredSince?: string;
+  opened?: MaybePictured;
 }
 
 /**
@@ -21,11 +24,16 @@ export type CategoryToSave =
   | { ok: true; category: string | null | undefined; readAt?: string }
   | { ok: false; failure: Failure };
 
+/** Nothing was saved since, or a picture of its own, which leaves the category as it was. */
+const isUntouched = (now: Course, { unansweredSince, shownCategory, opened }: AskedCategory) =>
+  now.updatedAt === unansweredSince ||
+  (opened !== undefined && hasLostPicture(now, opened) && (now.category ?? '') === shownCategory);
+
 /**
  * The category, only when it is not the one the form opened with: somebody may have renamed that
  * since, and sending it would bring the old name back. A save that got no answer may have been
  * stored, and its category renamed since. So the course is read first, and it is sent again only
- * when nothing at all was changed in between. Otherwise the author decides.
+ * when nothing but its own picture was changed in between. Otherwise the author decides.
  */
 export async function categoryToSave(id: string, asked: AskedCategory): Promise<CategoryToSave> {
   const wanted = asked.values.category.trim() || null;
@@ -41,7 +49,7 @@ export async function categoryToSave(id: string, asked: AskedCategory): Promise<
   if (stored === wanted) {
     return { ok: true, category: undefined, readAt: now.data.updatedAt };
   }
-  return now.data.updatedAt === asked.unansweredSince
+  return isUntouched(now.data, asked)
     ? { ok: true, category: chosen }
     : { ok: false, failure: { kind: 'category_moved', category: stored ?? '' } };
 }

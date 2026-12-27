@@ -1,3 +1,4 @@
+export { findCmi5CourseToJudge } from './course.js';
 export * from './documents.js';
 export * from './launch.js';
 export * from './packages.js';

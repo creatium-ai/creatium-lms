@@ -52,9 +52,12 @@ export interface Seat {
 }
 
 /** A published cmi5 course with one enrolled learner. */
-export async function seat(w: PlayerWorld, au: AuSpec = {}): Promise<Seat> {
+export const seat = (w: PlayerWorld, au: AuSpec = {}): Promise<Seat> => seatOn(w, courseXml(au));
+
+/** The same with a course structure of its own. */
+export async function seatOn(w: PlayerWorld, xml: string): Promise<Seat> {
   const courseId = await newCourse(w);
-  await uploadCmi5(w, courseId, cmi5Zip(courseXml(au)));
+  await uploadCmi5(w, courseId, cmi5Zip(xml));
   await w.author.call('post', `/courses/${courseId}/publish`);
   const learner = await w.actor();
   await w.db

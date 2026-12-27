@@ -99,6 +99,7 @@ const look = async (all = false): Promise<GivenOwed | 'nobody'> =>
     : 'nobody';
 const gave = (given: number) => ({ status: 'applied', given });
 const sorted = (...ids: string[]) => [...ids].sort();
+const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000);
 
 describe('a rule for the people who finish a course', () => {
   it('gives the next course at once to those who finished before, and to nobody else', async () => {
@@ -325,8 +326,6 @@ describe('someone who finishes the first course later', () => {
 });
 
 describe('the look for those who were missed', () => {
-  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000);
-
   it('gives the course to who finished in the last day, and finds nothing the second time', async () => {
     await create();
     const userId = await finished();
@@ -356,6 +355,17 @@ describe('the look for those who were missed', () => {
     await create();
     await finished(basics, { removedAt: daysAgo(1) });
     expect(await companiesOwedCourses(t.db, { all: true })).not.toContain(org);
+  });
+
+  it('gives back a next course that was taken away before the first was finished', async () => {
+    const userId = await person();
+    await enrol(t.db, { organisationId: org, userId, courseId: next });
+    await removeEnrolment(t.db, { organisationId: org, userId, courseId: next });
+    await create();
+    await finish(userId);
+
+    expect(await look()).toEqual(gave(1));
+    expect(await standing(t.db, next)).toEqual([userId]);
   });
 
   it('starts a due date that was missed, and then finds nothing', async () => {
@@ -494,6 +504,31 @@ describe('losing the next course', () => {
     await applyAll(t.db, org);
 
     expect(await standing(t.db, next)).toEqual([userId]);
+  });
+});
+
+describe('taking away a course that was finished long ago', () => {
+  /** Whether it was recorded as lost now, and not on the day it was finished. */
+  const isLostNow = async (userId: string, courseId: string) => {
+    const removedAt = (await enrolmentOf(t.db, userId, courseId))?.removedAt;
+    return removedAt instanceof Date && removedAt > daysAgo(1);
+  };
+
+  it('is recorded as of now when it is removed by hand', async () => {
+    const userId = await finished(basics, { completedAt: daysAgo(100) });
+    await removeEnrolment(t.db, { organisationId: org, userId, courseId: basics });
+
+    expect(await isLostNow(userId, basics)).toBe(true);
+  });
+
+  it('is recorded as of now when the rule that gave it ends', async () => {
+    const userId = await finished();
+    const ruleId = idOf(await create());
+    await finish(userId, next, { completedAt: daysAgo(100) });
+
+    await drop(ruleId);
+
+    expect(await isLostNow(userId, next)).toBe(true);
   });
 });
 

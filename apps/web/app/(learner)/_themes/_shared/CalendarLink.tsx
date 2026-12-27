@@ -78,8 +78,13 @@ function Question({ link }: { link: CalendarLinkState }): JSX.Element {
   );
 }
 
+interface CalendarLinkProps extends Link {
+  /** It came in place of the button that was pressed, which had the focus. */
+  takesFocus?: boolean;
+}
+
 /** The person's due dates as an address for their own calendar app. */
-export function CalendarLink({ since }: Link): JSX.Element {
+export function CalendarLink({ since, takesFocus = false }: CalendarLinkProps): JSX.Element {
   const { myLms: card } = useLook();
   const link = useCalendarLink(since);
   const next = useRef<HTMLButtonElement>(null);
@@ -90,6 +95,11 @@ export function CalendarLink({ since }: Link): JSX.Element {
       next.current?.focus();
     }
   }, [changes]);
+  useEffect(() => {
+    if (takesFocus && document.activeElement === document.body) {
+      next.current?.focus();
+    }
+  }, [takesFocus]);
   return (
     <section className={card.panel} aria-label={COPY.title}>
       <div className={card.head}>

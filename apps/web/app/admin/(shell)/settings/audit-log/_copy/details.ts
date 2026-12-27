@@ -4,9 +4,11 @@ import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
 import { CATEGORY_DETAILS } from './category-details';
 import { coversText } from './covers';
+import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
+import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
@@ -46,16 +48,6 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   coachName: 'name',
   coachLink: 'link',
   coachPicture: 'picture',
-};
-const TOOL_FIELDS: Readonly<Record<string, string>> = {
-  name: 'name',
-  loginUrl: 'sign-in address',
-  redirectUris: 'return addresses',
-  jwksUrl: 'key address',
-  publicJwk: 'public key',
-  targetLinkUri: 'launch address',
-  custom: 'custom settings',
-  allowedFields: 'what it may know about learners',
 };
 const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   unit: UNIT_FIELDS,
@@ -146,11 +138,11 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   version: ([version]) => `Package version ${version}`,
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
-  courseEmails: ([stands]) => `Course emails: ${stands}`,
   itemId: () => 'For one item of the course',
   ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
   pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...CATEGORY_DETAILS,
+  ...EMAIL_DETAILS,
   ...MEMBERSHIP_DETAILS,
   ...TOOL_GROUP_DETAILS,
 };
