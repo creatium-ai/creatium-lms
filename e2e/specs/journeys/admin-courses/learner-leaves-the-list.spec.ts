@@ -16,6 +16,8 @@ test('the keyboard stays in the list when a removed learner leaves it', async ({
   const courses = new CoursesPage(page);
   await signInAs('admin');
   await courses.open(`/admin/courses/${COURSES.crowded}?status=not_finished`);
+  // The heading is there before the rows are.
+  await expect(courses.learnerNames.nth(1)).toBeVisible();
   const [first, second] = await courses.learnerNames.allTextContents();
   await courses.learnerNames.first().press('Enter');
   await courses.dialogButton('Remove from course').press('Enter');
