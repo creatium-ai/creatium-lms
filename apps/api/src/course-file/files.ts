@@ -1,6 +1,6 @@
 import { type Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
-import { hasTooManyValues } from '../http/json-values.js';
+import { halfCharacterAt, hasTooManyValues } from '../http/json-values.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { type ZipListing } from '../scorm/package/zip.js';
 import { refusedFile } from './refused.js';
@@ -42,6 +42,9 @@ export class Files {
     const value = parsed(await this.read(name, maxBytes), name);
     if (hasTooManyValues(value)) {
       throw refusedFile('This file in the course file has too many values', name);
+    }
+    if (halfCharacterAt(value)) {
+      throw refusedFile('This file in the course file has a character that is cut in half', name);
     }
     return value;
   }

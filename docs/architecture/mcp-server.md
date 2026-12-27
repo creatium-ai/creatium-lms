@@ -47,7 +47,7 @@ flag in `apps/api/src/http/route.ts` and `http/mcp-flag.ts`.
   check is ours (`apps/api/src/mcp/origin.ts`), not the SDK's `enableDnsRebindingProtection`,
   which is deprecated and skips an empty list.
 - **Body:** read after sign-in by the same reader as the routes: 1 MB and 50,000 values at
-  most, JSON only.
+  most, JSON only, and no text cut through the middle of a character.
   A JSON array (a JSON-RPC batch) gets 400 with `-32600` Invalid Request before the SDK sees
   it: the current MCP spec dropped batching, and one POST must not fan out into many calls.
 - **Server:** the SDK's `McpServer`. Each request registers only the tools its caller may call,

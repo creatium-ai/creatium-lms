@@ -134,7 +134,8 @@ many seconds to wait. Nothing was changed, so the directory can send the request
 Each API instance counts for itself.
 
 A `400 invalidValue` for a value the LMS cannot take names the attribute, for example
-`emails.value`. The answer never repeats the value.
+`emails.value`. The answer never repeats the value. A text cut through the middle of an emoji is such
+a value, in any attribute.
 
 Supply one equality expression in the URL-encoded `filter` query parameter. Only `externalId`
 is case-sensitive. An unsupported expression returns `400 invalidFilter`.
