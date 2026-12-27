@@ -41,6 +41,8 @@ There are two exceptions:
 
 ## What is not recorded
 
+- Saving something that is as it was. Saving a due date again is recorded only if it reached someone who
+  was missed before
 - Which people the directory sync puts in a group or takes out: only how many
 - Who an enrollment rule or a learning path enrolls. The rule or the path itself is recorded
 - Reading: opening a page, or a coach reading a learner's data, leaves no record. Only the file of a
