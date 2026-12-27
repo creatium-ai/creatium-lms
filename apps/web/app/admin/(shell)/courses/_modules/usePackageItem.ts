@@ -2,7 +2,7 @@
 
 import { useRef } from 'react';
 import type { CourseModules } from '../../../../_api/course-shape';
-import { foundIn } from '../_package/found';
+import { foundIn, type Found } from '../_package/found';
 import type { PackageUse } from '../_package/run';
 import type { StoredItem } from '../_package/send';
 import { useReplacing } from '../_package/useReplacing';
@@ -42,18 +42,20 @@ interface Options {
   onClose: () => void;
 }
 
+/** What the item has now. The page behind shows it, too, unless the item is gone. */
+async function lookAt(host: PackageHost, courseId: string, place: Place): Promise<Found> {
+  const stored = await host.read(courseId);
+  const found = foundIn(stored, 'item', place.idIn(stored) ?? '');
+  if (stored && found.kind === 'now') {
+    host.take(stored);
+  }
+  return found;
+}
+
 /** Uploads a package into a place of the course, after saving what was changed. */
 export function usePackageItem(options: Options) {
   const { host, has, place, shown, onPlaced, onAdded, onClose } = options;
   const course = useRef('');
-  const look = async () => {
-    const stored = await host.read(course.current);
-    const found = foundIn(stored, 'item', place.idIn(stored) ?? '');
-    if (stored && found.kind === 'now') {
-      host.take(stored);
-    }
-    return found;
-  };
   const use: PackageUse = {
     has,
     into: place.kind,
@@ -84,6 +86,7 @@ export function usePackageItem(options: Options) {
       }
     },
   };
+  const look = () => lookAt(host, course.current, place);
   return useReplacing(use, { shown, look });
 }
 

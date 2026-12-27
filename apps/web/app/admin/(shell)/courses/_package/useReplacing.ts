@@ -25,35 +25,15 @@ interface Place {
   look: () => Promise<Found>;
 }
 
-/**
- * Uploads a package in the place of another. It says which one was shown when this began, however
- * the page changes since, so nobody replaces one they never saw.
- */
-export function useReplacing(use: PackageUse, { shown, look }: Place): Replacing {
+/** What is known about the place: the package that was seen there, and what a look found since. */
+function usePlace({ shown, look }: Place) {
   const seen = useRef(shown);
   const looks = useRef(0);
   const [found, setFound] = useState<Found | null>(null);
-  const upload = usePackageUpload({
-    ...use,
-    target: async () => {
-      const target = await use.target();
-      return target && { ...target, seen: seen.current };
-    },
-    onReplaced: () => setFound({ kind: 'changed' }),
-  });
-
   /** What was found belongs to the file before, and so does a look that is still on its way. */
-  const anew = () => {
+  const forget = () => {
     looks.current += 1;
     setFound(null);
-  };
-  const choose = (file: File) => {
-    anew();
-    upload.choose(file);
-  };
-  const retry = () => {
-    anew();
-    upload.retry();
   };
   const lookAgain = async () => {
     looks.current += 1;
@@ -68,7 +48,31 @@ export function useReplacing(use: PackageUse, { shown, look }: Place): Replacing
     }
     setFound(now);
   };
+  return { seen, found, forget, lookAgain, changed: () => setFound({ kind: 'changed' }) };
+}
 
+/**
+ * Uploads a package in the place of another. It says which one was shown when this began, however
+ * the page changes since, so nobody replaces one they never saw.
+ */
+export function useReplacing(use: PackageUse, place: Place): Replacing {
+  const { seen, found, forget, lookAgain, changed } = usePlace(place);
+  const upload = usePackageUpload({
+    ...use,
+    target: async () => {
+      const target = await use.target();
+      return target && { ...target, seen: seen.current };
+    },
+    onReplaced: changed,
+  });
+  const choose = (file: File) => {
+    forget();
+    upload.choose(file);
+  };
+  const retry = () => {
+    forget();
+    upload.retry();
+  };
   const { refused } = upload;
   const replaced =
     refused && found

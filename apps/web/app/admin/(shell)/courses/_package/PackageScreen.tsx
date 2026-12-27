@@ -19,7 +19,7 @@ import { PackagesOff } from './PackagesOff';
 import { useTakesPackages } from './PackagesStatus';
 import { ReplacedMeanwhile } from './ReplacedMeanwhile';
 import type { PackageUse } from './run';
-import { useReplacing } from './useReplacing';
+import { useReplacing, type Replacing } from './useReplacing';
 import { Working } from './Working';
 
 export interface PackageScreenProps {
@@ -76,6 +76,13 @@ function Ahead({ course }: PackageScreenProps): JSX.Element {
   );
 }
 
+function NotAdded({ refused, replaced }: Pick<Replacing, 'refused' | 'replaced'>) {
+  if (replaced) {
+    return <ReplacedMeanwhile {...replaced} gone={C.replaced.goneCourse} />;
+  }
+  return refused ? <Refused {...refused} /> : null;
+}
+
 /** Pages kept for Back were made before the package was in the course, so they are dropped. */
 function useFreshPages(isDone: boolean): void {
   const router = useRouter();
@@ -102,8 +109,7 @@ function PackageUploadScreen(props: PackageScreenProps): JSX.Element {
     <Page>
       <Header course={course} />
       {stage.kind === 'done' ? null : <Ahead course={course} />}
-      {refused ? <Refused {...refused} /> : null}
-      {replaced ? <ReplacedMeanwhile {...replaced} gone={C.replaced.goneCourse} /> : null}
+      <NotAdded refused={refused} replaced={replaced} />
       {stage.kind === 'choosing' ? <Choosing onChoose={choose} takeFocus={said !== ''} /> : null}
       {isWorking ? <Working stage={stage} onRetry={retry} onCancel={cancel} /> : null}
       {stage.kind === 'done' ? <Added added={stage.added} /> : null}
