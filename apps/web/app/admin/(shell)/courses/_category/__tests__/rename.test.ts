@@ -59,6 +59,13 @@ describe('renaming a category', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it('knows the one in use also when it is typed with another space', async () => {
+    const inUse = [{ category: 'Field  sales', count: 2, courses: [] }];
+    vi.mocked(loadCourseCategories).mockResolvedValue(inUse);
+    vi.mocked(renameCourseCategory).mockResolvedValue({ ok: false, kind: 'conflict' });
+    expect(await renameCategory(ASKED)).toMatchObject({ kind: 'in_use' });
+  });
+
   it('does not say that when it cannot tell which one has the name', async () => {
     vi.mocked(renameCourseCategory).mockResolvedValue({ ok: false, kind: 'conflict' });
     expect(await renameCategory({ from: 'Sales', to: 'Growth' })).toEqual({ kind: 'conflict' });

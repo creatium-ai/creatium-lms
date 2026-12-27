@@ -87,6 +87,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'a category is counted for as long as a course of it can come back': [
     'courses/category-limit.ts countNew',
     'courses/category-limit.ts requireRoom',
+    'courses/category-spelling.ts categoriesInUse',
   ],
   'it is the condition for pages and pictures itself': [
     'lesson-pages/findable.ts isInCourse',

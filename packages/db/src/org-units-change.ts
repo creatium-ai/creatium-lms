@@ -1,6 +1,7 @@
 import { and, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction, type UnitField } from './audit.js';
 import { changeTree, type UnitRefusal } from './org-tree-change.js';
+import { oneSpelling, readsAs, sameText } from './courses/same-text.js';
 import { findUnit, type UnitRow } from './org-units-read.js';
 import { orgUnits } from './schema.js';
 import { requireSeen } from './seen-name.js';
@@ -49,8 +50,14 @@ async function parentRefusal(tx: Transaction, unit: Placement): Promise<UnitRefu
     : undefined;
 }
 
+const isNamed = (name: string): SQL => sql`lower(${orgUnits.name}) = lower(${name})`;
+
 // Checked against every unit under the parent, whoever made it; Postgres compares the case.
-async function nameRefusal(tx: Transaction, unit: Placement): Promise<UnitRefusal | undefined> {
+async function nameRefusal(
+  tx: Transaction,
+  unit: Placement,
+  isTaken = readsAs(orgUnits.name, unit.name),
+): Promise<UnitRefusal | undefined> {
   const sameParent: SQL =
     unit.parentId === null ? isNull(orgUnits.parentId) : eq(orgUnits.parentId, unit.parentId);
   const [taken] = await tx
@@ -60,7 +67,7 @@ async function nameRefusal(tx: Transaction, unit: Placement): Promise<UnitRefusa
       and(
         eq(orgUnits.organisationId, unit.organisationId),
         sameParent,
-        sql`lower(${orgUnits.name}) = lower(${unit.name})`,
+        isTaken,
         unit.id === undefined ? undefined : ne(orgUnits.id, unit.id),
       ),
     )
@@ -94,6 +101,10 @@ export function createUnit(
   });
 }
 
+/** A name from before names had one spelling is sent along as it is shown, which is no new name. */
+const renamed = (name: string, sent = name): string =>
+  oneSpelling(sent) === oneSpelling(name) ? name : sent;
+
 interface Stored extends NewUnit {
   source: string;
 }
@@ -105,6 +116,18 @@ async function holdsDivision(tx: Transaction, id: string): Promise<boolean> {
     .where(and(eq(orgUnits.parentId, id), eq(orgUnits.kind, 'division')))
     .limit(1);
   return division !== undefined;
+}
+
+async function renameRefusal(
+  tx: Transaction,
+  current: Stored,
+  target: Placement & { id: string },
+): Promise<UnitRefusal | undefined> {
+  if (target.parentId !== current.parentId || sameText(target.name) !== sameText(current.name)) {
+    return nameRefusal(tx, target);
+  }
+  // Two from before that only look the same: neither stands in the way of the other's capitals.
+  return target.name === current.name ? undefined : nameRefusal(tx, target, isNamed(target.name));
 }
 
 // Only what the change touches is checked, so a unit a sync left in an odd place can still be renamed.
@@ -128,7 +151,7 @@ async function patchRefusal(
   if (kindChanged && target.kind === 'team' && (await holdsDivision(tx, target.id))) {
     return { refused: 'holds_division' };
   }
-  return moved || target.name !== current.name ? nameRefusal(tx, target) : undefined;
+  return renameRefusal(tx, current, target);
 }
 
 const FIELDS: readonly UnitField[] = ['name', 'kind', 'parentId'];
@@ -160,7 +183,7 @@ export function updateUnit(
       return { refused: 'synced', source: current.source };
     }
     const target = {
-      name: patch.name ?? current.name,
+      name: renamed(current.name, patch.name),
       kind: patch.kind ?? current.kind,
       parentId: patch.parentId === undefined ? current.parentId : patch.parentId,
     };

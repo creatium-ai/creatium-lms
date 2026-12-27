@@ -52,18 +52,18 @@ export function createCourse(
   actor: AuditActor,
   values: NewCourse,
 ): Promise<CourseRow | undefined> {
-  const { content, ...rest } = values;
+  const { content, ...sent } = values;
   const { organisationId } = actor;
   return db.transaction(async (tx) => {
-    await holdCategories(tx, organisationId, [rest.category]);
-    await requireRoom(tx, organisationId, [rest.category]);
+    const [category] = await holdCategories(tx, organisationId, [sent.category]);
+    await requireRoom(tx, organisationId, [category]);
     const held = content && (await withLiveTool(tx, organisationId, content));
     if (content && !held) {
       return undefined;
     }
     const [course] = await tx
       .insert(courses)
-      .values({ ...rest, organisationId, ...(held ? contentColumns(held) : {}) })
+      .values({ ...sent, category, organisationId, ...(held ? contentColumns(held) : {}) })
       .returning();
     await recordAudit(tx, actor, { action: 'course.created', targetId: course.id, details: {} });
     return course;
@@ -98,12 +98,13 @@ export const updateCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
-  changes: CourseChanges,
+  sent: CourseChanges,
   was: CourseSeen = {},
 ): Promise<CourseUpdateResult> =>
   db.transaction(async (tx) => {
     const { organisationId } = actor;
-    await holdCategories(tx, organisationId, [changes.category]);
+    const [category] = await holdCategories(tx, organisationId, [sent.category]);
+    const changes = { ...sent, category };
     const mine = inOrganisation(organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
     // `changeCourse` looks again, and would find a course that was restored since.
@@ -115,7 +116,7 @@ export const updateCourse = (
       return refused;
     }
     requireSeen('title', changes.title, before.title);
-    await requireRoom(tx, organisationId, [changes.category], id);
+    await requireRoom(tx, organisationId, [category], id);
     const result = await changeCourse(tx, organisationId, id, changes, actor);
     if (result.status === 'updated') {
       await recordChange(tx, actor, before, result.course);
