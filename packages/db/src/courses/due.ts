@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { enrolments } from '../schema.js';
+import { stillOpen } from './access.js';
 import { timeText } from './raw.js';
 
 /** By when a person has to complete a course, and whether that has passed. */
@@ -72,17 +73,21 @@ export const soonestDueOfEnrolment = sql`(select ${soonest(sql`own.at`, BY_PATHS
   from (select ${dueAtOfEnrolment} as at offset 0) own)`;
 
 /**
- * That day of every enrolment of a company that stands, is not completed and that `which` allows.
+ * That day of every enrolment of a company that somebody can still work on: it stands, is open and
+ * not completed, and its course is published.
  * The learning paths are read once for all: asking for each enrolment takes minutes in a large
  * company while Postgres has no statistics of a new path.
  */
-export const soonestDuesOf = (organisationId: string, which: SQL): SQL => sql`(
+export const soonestDuesOf = (organisationId: string): SQL => sql`(
   select own.id, own.user_id, own.course_id, ${soonest(sql`own.at`, sql`by_paths.at`)} as at
   from (
     select enrolments.id, enrolments.user_id, enrolments.course_id, ${dueAtOfEnrolment} as at
     from enrolments
     where enrolments.organisation_id = ${organisationId}
-      and enrolments.removed_at is null and enrolments.completed_at is null and ${which}
+      and enrolments.removed_at is null and enrolments.completed_at is null
+      and ${stillOpen(sql`enrolments`)}
+      and enrolments.course_id in
+        (select c.id from courses c where c.organisation_id = ${organisationId} and c.published)
     offset 0) own
   left join (
     select l.user_id, pc.course_id, min(l.due_at) as at from ${PATH_DAYS}
