@@ -29,6 +29,9 @@ export const AUDIT_ACTIONS = [
   'person.two_step_off',
   'person.google_linked',
   'person.google_unlinked',
+  'person.calendar_link_made',
+  'person.calendar_link_renewed',
+  'person.calendar_link_ended',
   'role.given',
   'role.removed',
   'lti_tool.registered',
@@ -55,11 +58,14 @@ export const AUDIT_ACTIONS = [
   'course.scorm_package_added',
   'course.cmi5_package_added',
   'course.modules_changed',
+  'course.exported',
   'course.learners_exported',
   'course.category_renamed',
   'enrolment.added',
   'enrolment.removed',
   'enrolment.due_changed',
+  'enrolment.marked_complete',
+  'enrolment.mark_removed',
   'enrolment.end_changed',
   'enrolment.exported',
   'enrolment_rule.created',
@@ -112,6 +118,7 @@ export const AUDIT_ACTIONS = [
   'mail_settings.saved',
   'mail_settings.removed',
   'course_emails.changed',
+  'reminders.changed',
 ] as const;
 export const AuditAction = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof AuditAction>;

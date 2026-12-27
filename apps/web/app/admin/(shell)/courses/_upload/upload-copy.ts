@@ -68,7 +68,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   video_unreadable:
     'The video was sent, but it cannot be played here. It may be damaged, have no length, or use a format such as HEVC (H.265). Export it as MP4 (H.264), then upload it again.',
   not_found:
-    'This upload is no longer there. Someone may have canceled it or deleted the course, the LMS may not be able to play the file, or a day passed without anything sent. Look at the course before you start again.',
+    'This upload is no longer there. Someone may have canceled it, deleted the course or given it other content, the LMS may not be able to play the file, or a day passed without anything sent. Look at the course before you start again.',
   conflict:
     'This video cannot be added. The course may have been divided into modules, people may have started it with other content, or too many uploads are open. Look at the course, cancel an open upload, or use another course.',
   unauthenticated: 'Your session has ended. Sign in again in another tab, then carry on here.',

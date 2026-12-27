@@ -1,0 +1,36 @@
+import { type CourseContents, type FileOfVideo, type StoredFiles } from '@open-lms/db';
+
+const PICTURE_ENDS = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' } as const;
+export type PictureType = keyof typeof PICTURE_ENDS;
+const VIDEO_ENDS = { 'video/mp4': 'mp4', 'video/webm': 'webm' } as const;
+
+export const pageName = (number: number) => `pages/${number}.json`;
+export const pictureName = (number: number, type: PictureType) =>
+  `pictures/${number}.${PICTURE_ENDS[type]}`;
+export const packageFolder = (number: number) => `packages/${number}`;
+
+/** Each uploaded video and its captions, with the names they have in the file. */
+export const namedVideos = (videos: readonly FileOfVideo[]) =>
+  videos.map((video, at) => ({
+    ...video,
+    file: `videos/${at + 1}.${VIDEO_ENDS[video.contentType]}`,
+    captions: video.captions.map((one) => ({
+      ...one,
+      file: `videos/${at + 1}.${one.language}.vtt`,
+    })),
+  }));
+export type NamedVideo = ReturnType<typeof namedVideos>[number];
+
+/** The type of a picture by its name in the file, which its bytes must bear out. */
+export const pictureTypeOf = (name: string): PictureType =>
+  (Object.keys(PICTURE_ENDS) as PictureType[]).find((type) =>
+    name.endsWith(`.${PICTURE_ENDS[type]}`),
+  ) ?? 'image/png';
+
+/** The folder in the file for the files of each upload, by where they are stored. */
+export const foldersOf = (uploads: readonly StoredFiles[]): ReadonlyMap<string, string> =>
+  new Map(uploads.map(({ storagePrefix }, at) => [storagePrefix, packageFolder(at + 1)]));
+
+/** The name in the file of each page, by its id, in the order of the lessons. */
+export const pagesOf = (items: CourseContents['items']): ReadonlyMap<string, string> =>
+  new Map(items.flatMap(({ pageId }) => pageId ?? []).map((id, at) => [id, pageName(at + 1)]));

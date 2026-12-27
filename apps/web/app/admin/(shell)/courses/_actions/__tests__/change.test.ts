@@ -13,6 +13,7 @@ import {
 } from '../../../../../../test/courses';
 import {
   createCourse,
+  createToolCourse,
   fetchCourse,
   setCoursePublished,
   updateCourse,
@@ -26,6 +27,7 @@ import { addCourse, addToolCourse, changeCourse, publishCourse, sendPicture } fr
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({
   createCourse: vi.fn(),
+  createToolCourse: vi.fn(),
   fetchCourse: vi.fn(),
   setCoursePublished: vi.fn(),
   updateCourse: vi.fn(),
@@ -46,12 +48,12 @@ beforeEach(() => {
 describe('adding a course that opens an outside tool', () => {
   const TOOL_ID = '3f0a6f52-8a43-4c1c-9d0f-5d8c1b0f7a11';
   const refuse = (paths: string[]) =>
-    vi.mocked(createCourse).mockResolvedValue({ ok: false, kind: 'invalid', paths });
+    vi.mocked(createToolCourse).mockResolvedValue({ ok: false, kind: 'invalid', paths });
 
   it('creates it with the tool, whatever address the form held', async () => {
-    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aToolCourse() });
+    vi.mocked(createToolCourse).mockResolvedValue({ ok: true, data: aToolCourse() });
     expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'saved', id: aToolCourse().id });
-    expect(createCourse).toHaveBeenCalledWith({
+    expect(createToolCourse).toHaveBeenCalledWith({
       coverPhoto: PHOTO,
       title: 'Price talk',
       description: null,
@@ -68,7 +70,7 @@ describe('adding a course that opens an outside tool', () => {
     for (const tool of [null, 'coach', '../me']) {
       expect(await addToolCourse(VALUES, tool)).toEqual({ kind: 'failed', requestId: null });
     }
-    expect(createCourse).not.toHaveBeenCalled();
+    expect(createToolCourse).not.toHaveBeenCalled();
   });
 
   it('tells a tool that is gone from a field that is wrong', async () => {
@@ -79,6 +81,11 @@ describe('adding a course that opens an outside tool', () => {
       kind: 'invalid',
       errors: { title: FIELD_ERRORS.title },
     });
+  });
+
+  it('says that this server opens no tools', async () => {
+    vi.mocked(createToolCourse).mockResolvedValue({ ok: false, kind: 'tools_off' });
+    expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'tools_off', title: null });
   });
 });
 
@@ -231,7 +238,8 @@ describe('changing a course', () => {
     const LATER = '2026-12-01T09:00:00.000Z';
     const again = async (
       category: string,
-      stored: { category: string | null; updatedAt: string },
+      stored: { category: string | null; updatedAt: string; coverVersion?: string },
+      coverBefore?: string,
     ) => {
       vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
       vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: { ...aCourse(), ...stored } });
@@ -240,6 +248,13 @@ describe('changing a course', () => {
         rules: { contentFixed: true },
         shownCategory: 'Sales',
         unansweredSince: OPENED_AT,
+        opened: {
+          values: { ...VALUES, title: 'Before', category: 'Sales' },
+          videoId: null,
+          updatedAt: OPENED_AT,
+          unanswered: [],
+          coverBefore,
+        },
       });
       return { result, sent: vi.mocked(updateCourse).mock.calls[0]?.[1] };
     };
@@ -278,6 +293,25 @@ describe('changing a course', () => {
         expect(sent).toBeUndefined();
       },
     );
+
+    describe('and one of a picture that got none either', () => {
+      it('sends it when that picture is all that was stored since', async () => {
+        const stored = { category: 'Sales', updatedAt: LATER, coverVersion: 'mine' };
+        const { result, sent } = await again('Safety', stored, 'before');
+        expect(result).toMatchObject({ kind: 'saved' });
+        expect(sent?.category).toBe('Safety');
+      });
+
+      it.each([
+        ['someone renamed it beside my picture', 'Compliance', 'mine'],
+        ['the picture is the one from before', 'Sales', 'before'],
+      ])('asks when %s', async (_why, category, coverVersion) => {
+        const stored = { category, updatedAt: LATER, coverVersion };
+        const { result, sent } = await again('Safety', stored, 'before');
+        expect(result).toEqual({ kind: 'category_moved', category });
+        expect(sent).toBeUndefined();
+      });
+    });
 
     it('saves nothing when the course cannot be read', async () => {
       vi.mocked(fetchCourse).mockResolvedValue({

@@ -4,7 +4,7 @@ import { rowsOf } from '../courses/raw.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { isInUse } from './in-use.js';
-import { UPLOAD_IDLE } from './uploads.js';
+import { UPLOAD_IDLE } from './states.js';
 
 const { videoPlaybackGrants, videos } = schema;
 

@@ -194,7 +194,7 @@ describe('coming back after the tab was closed', () => {
     const { desk } = deskWith({ read: gone, complete: gone }, [half]);
     await remember(half.uploadId, file());
     await desk.choose(file());
-    expect(desk.state().problem).toMatch(/no longer there/);
+    expect(desk.state().problem).toMatch(/no longer there.*given it other content/);
     expect(desk.state().open).toEqual([]);
   });
 

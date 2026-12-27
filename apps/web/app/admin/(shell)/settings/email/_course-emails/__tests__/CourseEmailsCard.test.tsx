@@ -2,10 +2,16 @@ import type { CourseEmails } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
-import { changeCourseEmailsAction } from '../actions';
+import { changeCourseEmailsAction, readCourseEmailsAction } from '../actions';
+import { failureText } from '../copy';
 import { CourseEmailsCard } from '../CourseEmailsCard';
 
-vi.mock('../actions', () => ({ changeCourseEmailsAction: vi.fn() }));
+vi.mock('../actions', () => ({
+  changeCourseEmailsAction: vi.fn(),
+  readCourseEmailsAction: vi.fn(),
+}));
+const router = { refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const action = vi.mocked(changeCourseEmailsAction);
 
 const OFF: CourseEmails = { enabled: false, problem: null, notSent: 0, unsure: 0 };
@@ -38,11 +44,77 @@ it.each([
   expect(isOn()).toBe(false);
 });
 
-it('says so when no answer came', async () => {
-  action.mockRejectedValue(new Error('offline'));
+const read = vi.mocked(readCourseEmailsAction);
+const LOST = [
+  ['no answer came from the LMS', () => action.mockResolvedValue({ kind: 'unreachable' })],
+  ['the call itself was cut', () => action.mockRejectedValue(new Error('offline'))],
+] as const;
+
+it.each(LOST)('shows that it was saved after all, when %s', async (_case, lose) => {
+  lose();
+  read.mockResolvedValue({ ...OFF, enabled: true });
   show();
   fireEvent.click(toggle());
-  expect(await screen.findByText(/No answer came back/)).toBeTruthy();
+  await vi.waitFor(() => expect(read).toHaveBeenCalled());
+  await vi.waitFor(() => expect(isOn()).toBe(true));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it.each(LOST)('shows what is saved, and that the change is not, when %s', async (_case, lose) => {
+  lose();
+  read.mockResolvedValue(OFF);
+  show();
+  fireEvent.click(toggle());
+  expect(await screen.findByText(/The switch shows what is saved now/)).toBeTruthy();
+  expect(isOn()).toBe(false);
+});
+
+// A gateway that answers with a page of its own may have passed the change on.
+const BROKEN = { kind: 'failed', requestId: 'r-1' } as const;
+
+it('shows that it was saved, when a gateway answered in place of the LMS', async () => {
+  action.mockResolvedValue(BROKEN);
+  read.mockResolvedValue({ ...OFF, enabled: true });
+  show();
+  fireEvent.click(toggle());
+  await vi.waitFor(() => expect(read).toHaveBeenCalled());
+  await vi.waitFor(() => expect(isOn()).toBe(true));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('says that it could not be saved only after reading that it is not', async () => {
+  action.mockResolvedValue(BROKEN);
+  read.mockResolvedValue(OFF);
+  show();
+  fireEvent.click(toggle());
+  expect(await screen.findByText(failureText(BROKEN))).toBeTruthy();
+  expect(read).toHaveBeenCalled();
+  expect(isOn()).toBe(false);
+});
+
+it.each([
+  ['nothing can be read either', () => read.mockResolvedValue(null)],
+  ['that call is cut too', () => read.mockRejectedValue(new Error('offline'))],
+])('has no switch that claims either, when %s', async (_case, lose) => {
+  action.mockRejectedValue(new Error('offline'));
+  lose();
+  show();
+  fireEvent.click(toggle());
+  expect(await screen.findByText(/is not known/)).toBeTruthy();
+  expect(screen.queryByRole('switch')).toBeNull();
+  // Drawing it anew at once would take the message away, while the LMS is down.
+  expect(router.refresh).not.toHaveBeenCalled();
+  cleanup();
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('leaves the pages kept for Back alone where it is known what is saved', async () => {
+  action.mockResolvedValue({ kind: 'done', emails: { ...OFF, enabled: true } });
+  show();
+  fireEvent.click(toggle());
+  await vi.waitFor(() => expect(isOn()).toBe(true));
+  cleanup();
+  expect(router.refresh).not.toHaveBeenCalled();
 });
 
 it.each([

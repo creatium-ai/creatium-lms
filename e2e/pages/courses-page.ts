@@ -240,15 +240,18 @@ export class CoursesPage {
     return this.dialog.getByRole('button', { name, exact: true });
   }
 
-  /** The groups and teams the course is assigned to. */
+  /** Who the course is assigned to. */
   get assigned(): Locator {
     return this.main.getByRole('region', { name: 'Assigned to' });
   }
 
-  /** Opens the assign popup and chooses a group or team by its name. */
-  async chooseAudience(name: string): Promise<void> {
+  /**
+   * In the assign popup: a group or team by its name. `search` is a part of the name, for one that
+   * is longer than a search may be.
+   */
+  async chooseAudience(name: string, search = name): Promise<void> {
     await this.dialog.getByRole('button', { name: /^Group or team/ }).click();
-    await this.page.getByRole('combobox', { name: 'Search groups and teams' }).fill(name);
+    await this.page.getByRole('combobox', { name: 'Search groups and teams' }).fill(search);
     // The list first opens unfiltered and still moves, so a click then can miss.
     await expect(this.page.getByRole('option').first()).toContainText(name);
     await this.page

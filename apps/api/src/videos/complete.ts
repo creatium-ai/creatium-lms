@@ -80,7 +80,7 @@ async function toAnswer(db: Database, { course, itemId }: Done): Promise<Complet
 }
 
 /** Reads ranges of a stored object into memory; the probe bounds how much. */
-function storedFile(store: MediaStore, key: string, size: number): ByteSource {
+export function storedFile(store: Pick<MediaStore, 'get'>, key: string, size: number): ByteSource {
   return {
     size,
     async read(start, length) {
@@ -146,7 +146,7 @@ async function alreadyDone({ db, actor }: UploadContext, uploadId: string): Prom
   return { course, itemId: null };
 }
 
-/** Ends or reopens an upload that was not completed, unless its course was deleted meanwhile. */
+/** Ends or reopens an upload that was not completed, unless a change of its course ended it meanwhile. */
 async function letGo({ db, actor }: UploadContext, uploadId: string, err: unknown) {
   if (!(err instanceof Refused || err instanceof PlaceGone)) {
     await reopenUpload(db, uploadId);

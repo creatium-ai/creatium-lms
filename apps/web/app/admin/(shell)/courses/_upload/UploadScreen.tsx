@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../_ui/parts';
 import { coursePath } from '../_course/model';
+import { StorageText } from '../_deleted/StorageText';
 import { Page } from '../_form/styles';
 import { COURSES_PATH } from '../_list/list-state';
 import { startUpload } from './api';
@@ -137,7 +138,9 @@ export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenPro
       {stage.kind === 'done' ? null : <Ahead {...{ course, has, hasCaptions }} />}
       {problem !== null && running ? (
         <div role="alert">
-          <Notice tone="warning">{problem}</Notice>
+          <Notice tone="warning">
+            <StorageText>{problem}</StorageText>
+          </Notice>
         </div>
       ) : null}
       <Current desk={desk} state={state} onCancel={askCancel} />

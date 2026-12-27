@@ -169,38 +169,37 @@ async function expectApart(left: Locator, right: Locator): Promise<void> {
   expect((from?.x ?? Infinity) + (from?.width ?? 0)).toBeLessThanOrEqual(to?.x ?? 0);
 }
 
-test('Next and Back stay on a phone screen, upright and on its side', async ({
-  page,
-  signInAs,
-  isMobile,
-}) => {
-  test.skip(isMobile, 'sets its own sizes');
-  const courses = new CoursesPage(page);
-  await signInAs('author');
-  for (const [width, height] of PHONES) {
-    await test.step(`${width} x ${height}`, async () => {
-      await page.setViewportSize({ width, height });
-      await courses.startCourse('Price talk');
-      await courses.addPage('https://learn.example.org/price-talk');
-      await expectPressable(courses.button('Back'));
-      await expectPressable(courses.button('Next: review'));
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await expectPressable(courses.button('Back'));
-      await courses.button('Next: review').click();
-      await expect(courses.heading('Review and publish')).toBeFocused();
-      await expectNoHorizontalOverflow(page);
-      await expectPressable(courses.button(/^Save/));
-      await expectPressable(courses.button(/^Publish/));
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await expectPressable(courses.button(/^Publish/));
-      if (width > height) {
-        const steps = courses.main.getByRole('navigation', { name: 'Steps' });
-        await expectApart(courses.button('Back'), steps.locator('p b'));
-        await expectApart(steps.getByText('Step 3 of 3'), courses.button(/^Save/));
-      }
-    });
-  }
-});
+// A test for each size: all of them in one took most of the time a test is given.
+for (const [width, height] of PHONES) {
+  test(`Next and Back stay on a phone screen of ${width} x ${height}`, async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'sets its own sizes');
+    const courses = new CoursesPage(page);
+    await signInAs('author');
+    await page.setViewportSize({ width, height });
+    await courses.startCourse('Price talk');
+    await courses.addPage('https://learn.example.org/price-talk');
+    await expectPressable(courses.button('Back'));
+    await expectPressable(courses.button('Next: review'));
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expectPressable(courses.button('Back'));
+    await courses.button('Next: review').click();
+    await expect(courses.heading('Review and publish')).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+    await expectPressable(courses.button(/^Save/));
+    await expectPressable(courses.button(/^Publish/));
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expectPressable(courses.button(/^Publish/));
+    if (width > height) {
+      const steps = courses.main.getByRole('navigation', { name: 'Steps' });
+      await expectApart(courses.button('Back'), steps.locator('p b'));
+      await expectApart(steps.getByText('Step 3 of 3'), courses.button(/^Save/));
+    }
+  });
+}
 
 test('turning the phone keeps the open dialog and what is typed', async ({
   page,

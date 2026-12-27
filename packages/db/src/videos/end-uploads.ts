@@ -1,13 +1,14 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { videos } from '../schema.js';
-import { AT_REST, COMPLETING_LEASE, OPEN_STATES } from './uploads.js';
+import { AT_REST, COMPLETING_LEASE, OPEN_STATES } from './states.js';
 
 /**
- * Hands the open uploads of a course that is being deleted to the sweep. The caller holds it.
+ * Hands the open uploads of a course that is deleted, or given something else to open, to the sweep.
+ * The caller holds the course.
  *
- * Also one that is being completed: the course can be restored and have another video before that
- * is done, and would lose it to this one. Its file may still be written then, so the sweep waits
+ * Also one that is being completed: it would take the place of what was saved since, or of what the
+ * course gets once it is restored. Its file may still be written then, so the sweep waits
  * until the time to complete it is over.
  */
 export async function endUploadsOf(tx: Transaction, courseId: string): Promise<void> {

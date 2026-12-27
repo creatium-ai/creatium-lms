@@ -5,9 +5,13 @@ this have none.
 
 - **To people:** Enroll people, then "Set a due date". It is a day.
 - **To a group, a team or everyone:** a day, or a number of days after each person gets the course.
+- **To whoever finishes another course:** the same. Their days start when they get this course: at once
+  when they finish the other one, or when it was assigned if they had finished it before.
 
 Both can be changed or taken away later, from the menu of the row. It needs the same permission as
 assigning (`enrolments.manage`), and the audit log keeps each change.
+
+Learners can get [an email before and after the date](due-reminders.md).
 
 ## The rules
 

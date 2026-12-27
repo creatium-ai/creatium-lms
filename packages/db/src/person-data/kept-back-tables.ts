@@ -9,6 +9,7 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.googleAccounts, is: 'sign_in', why: 'ties a Google account to a sign-in' },
   { table: schema.vouchedAccounts, is: 'sign_in', why: 'says which service signs an account in' },
   { table: schema.personInvites, is: 'sign_in', why: 'an invitation, with the hash of its link' },
+  { table: schema.calendarLinks, is: 'sign_in', why: 'the hash of a link that needs no sign-in' },
   { table: schema.companySignUps, is: 'sign_in', why: 'a sign-up that waits for its code' },
   { table: schema.companySignUpWrongCodes, is: 'sign_in', why: 'limits guessing of codes' },
   { table: schema.connectorSignIns, is: 'sign_in', why: 'somebody on their way to a service' },

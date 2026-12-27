@@ -4,6 +4,7 @@ import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import type { CompletedUpload } from '../../../../_api/course-shape';
 import { VisuallyHidden } from '../../../_ui/parts';
+import { StorageText } from '../_deleted/StorageText';
 import { useCloseWarning, useHeldBack, useScreenOn } from '../_upload/browser';
 import { CancelQuestion } from '../_upload/CancelQuestion';
 import { Choosing, saidOf } from '../_upload/Choosing';
@@ -54,7 +55,9 @@ const Running = ({ desk, stage, problem, onCancel }: RunningProps): JSX.Element 
   <>
     {problem !== null ? (
       <div role="alert">
-        <Notice tone="warning">{problem}</Notice>
+        <Notice tone="warning">
+          <StorageText>{problem}</StorageText>
+        </Notice>
       </div>
     ) : null}
     <S.Plain>

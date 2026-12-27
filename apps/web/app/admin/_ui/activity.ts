@@ -17,7 +17,7 @@ import {
   type AfterName,
 } from './membership-words';
 import { ORGANISATION_DID } from './organisation-words';
-import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
+import { CALENDAR_LINK_DID, changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
 import { VIDEO_DID } from './video-words';
@@ -80,6 +80,7 @@ const DID: Readonly<Record<string, string>> = {
   'course.scorm_package_added': 'added a SCORM package to',
   'course.cmi5_package_added': 'added a cmi5 package to',
   'course.modules_changed': 'changed the modules of',
+  'course.exported': 'exported',
   'course.learners_exported': 'exported the learners of',
   'course.category_renamed': 'renamed a course category of',
   'library_item.created': 'added',
@@ -88,6 +89,7 @@ const DID: Readonly<Record<string, string>> = {
   'library_item.restored': 'restored',
   ...MEMBERSHIP_DID,
   ...OWN_SIGN_IN_DID,
+  ...CALENDAR_LINK_DID,
   'ai_coach.changed': 'changed the AI coach of',
   ...BRAND_DID,
   'connector.connected': 'connected the LMS to',
@@ -104,6 +106,7 @@ const DID: Readonly<Record<string, string>> = {
   'mail_settings.saved': 'changed the mail server for',
   'mail_settings.removed': 'removed the mail server for',
   'course_emails.changed': 'changed the course emails of',
+  'reminders.changed': 'changed the due date reminders of',
   'ai_provider.saved': 'changed the AI settings for',
   'ai_provider.removed': 'removed the key for',
   'ai_provider.chosen': 'chose the AI provider',

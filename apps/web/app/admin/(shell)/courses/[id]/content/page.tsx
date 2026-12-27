@@ -23,7 +23,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     const abilities = abilitiesOf(me.permissions);
     return <CourseScreen view={view} learners={null} abilities={abilities} mark={null} />;
   }
-  const { id, title, published } = view.course;
+  const { id, title, published, inOrder } = view.course;
   // Without the list the modules can still be changed.
   const [content, open] = await Promise.all([loadModules(view.course), listVideoUploads(id)]);
   if (content.kind === 'whole') {
@@ -31,7 +31,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
   }
   return (
     <ContentScreen
-      course={{ id, title, published }}
+      course={{ id, title, published, inOrder }}
       owner={ownerOf(me)}
       view={content}
       uploads={open.ok ? open.data.items.filter((upload) => !isWhole(upload)) : []}

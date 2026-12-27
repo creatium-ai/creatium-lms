@@ -2,11 +2,12 @@
 // one, with small parts so that a small file has many. It keeps no bytes, only how many came.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Course, CourseContent, ErrorCode, VideoUpload } from '@open-lms/contracts';
-import { courseNow } from './admin-courses.ts';
+import type { Course, CourseContent, ErrorBody, ErrorCode, VideoUpload } from '@open-lms/contracts';
+import { courseNow, whenDeleted } from './admin-courses.ts';
 import { contentAt, isDivided, placeRefusal, putPackage, type Place } from './admin-modules.ts';
 import type { Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
+import { BROKEN_REQUEST_ID } from './personas.ts';
 import { PART_BYTES } from './video-part-size.ts';
 
 export const UPLOADED_SECONDS = 754;
@@ -15,7 +16,7 @@ export const UPLOADED_SECONDS = 754;
 export type UploadsControl =
   /** Parts are answered until this many are there; the rest wait until `null` lets them go. */
   | { op: 'hold'; after: number | null }
-  | { op: 'fail'; mode: 'down' | 'storage' | 'signed_out' | null }
+  | { op: 'fail'; mode: 'down' | 'storage' | 'full' | 'signed_out' | null }
   | { op: 'limit'; bytes: number }
   | { op: 'unreadable' }
   | { op: 'expire' }
@@ -40,6 +41,8 @@ interface State {
   unreadable: boolean;
   /** Every part that arrived whole, in order. */
   seen: PartSeen[];
+  /** How many parts are here and held back now. */
+  held: number;
 }
 
 const CONTROL_PATH = '/__uploads/control';
@@ -82,6 +85,7 @@ function stateFor(token: string): State {
     limit: NO_LIMIT,
     unreadable: false,
     seen: [],
+    held: 0,
   };
   states.set(token, fresh);
   return fresh;
@@ -176,7 +180,10 @@ async function takePart(
     state.uploads = state.uploads.filter((other) => other !== upload);
     return no('unsupported_video');
   }
-  if (!(await released(req, state, upload))) {
+  state.held += 1;
+  const isWanted = await released(req, state, upload);
+  state.held -= 1;
+  if (!isWanted) {
     return null;
   }
   state.seen.push({ part, bytes: body.length });
@@ -265,6 +272,12 @@ function complete(token: string, state: State, upload: VideoUpload): Answer {
   return done;
 }
 
+// Restored, a course does not have the uploads again that were not finished.
+whenDeleted((token, courseId) => {
+  const state = stateFor(token);
+  state.uploads = state.uploads.filter((upload) => upload.courseId !== courseId);
+});
+
 function finishAll(token: string, state: State): void {
   for (const upload of state.uploads) {
     upload.receivedParts = Array.from({ length: upload.partCount }, (_, index) => index + 1);
@@ -332,7 +345,20 @@ async function answerCourse(
   return ok(upload, 201);
 }
 
-const FAILED = { storage: 'storage_unavailable', signed_out: 'unauthenticated' } as const;
+/** The company has used all the storage it may. */
+const FULL: ErrorBody = {
+  error: {
+    code: 'company_storage_limit',
+    message: 'mock company_storage_limit: this text must never reach the page',
+    limit: 500,
+    requestId: BROKEN_REQUEST_ID,
+  },
+};
+const FAILED = {
+  storage: no('storage_unavailable'),
+  full: { status: 409, body: FULL },
+  signed_out: no('unauthenticated'),
+} satisfies Record<string, Answer>;
 
 async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   const caller = whoCalls(req);
@@ -342,7 +368,7 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   const { token } = caller;
   const state = stateFor(token);
   if (state.failure !== null) {
-    return state.failure === 'down' ? null : no(FAILED[state.failure]);
+    return state.failure === 'down' ? null : FAILED[state.failure];
   }
   if (!permissionsNow(token).includes('courses.manage')) {
     return no('forbidden');
@@ -390,7 +416,7 @@ export async function answerUploads(
   const token = url.searchParams.get('token') ?? '';
   const state = stateFor(token);
   if (url.pathname === LOG_PATH) {
-    send(res, ok({ seen: state.seen }));
+    send(res, ok({ seen: state.seen, held: state.held }));
     return;
   }
   if (url.pathname === CONTROL_PATH) {

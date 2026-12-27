@@ -6,6 +6,7 @@ export * from './authoring.js';
 export { type CourseSeen } from './changed-meanwhile.js';
 export { copyCourse } from './copy/index.js';
 export { deleteCourse, type CourseDeleteResult } from './delete.js';
+export { type DueCourse } from './due-courses.js';
 export * from './delete-for-good.js';
 export * from './deleted-list.js';
 export { lastDeletionOf } from './last-deletion.js';
@@ -13,6 +14,9 @@ export { restoreCourse, type CourseRestoreResult, type NotRestored } from './res
 export * from './categories.js';
 export * from './rename-category.js';
 export * from './cmi5/index.js';
+export * from './completion-mark.js';
+export * from './file/index.js';
+export { type PackageFileRow } from './package-files.js';
 export { type ContentResult } from './content-result.js';
 export * from './course-list.js';
 export {
@@ -45,6 +49,7 @@ export * from './learners-file.js';
 export * from './learners-of-all.js';
 export { type LearnerStatus } from './learner-status.js';
 export * from './lists.js';
+export { type CompletionMark } from './mark-read.js';
 export * from './modules/index.js';
 export { findMyCourse, type MyCourse, type MyCourseResult } from './my-course.js';
 export { readMySummary, type MySummary } from './my-summary.js';
@@ -63,6 +68,7 @@ export {
   type TitleHere,
   titlesHere,
 } from './import-drafts.js';
+export { madeBefore } from './made-once.js';
 export { sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';

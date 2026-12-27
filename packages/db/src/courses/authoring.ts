@@ -24,6 +24,7 @@ import {
 import { dropPicture, inPlaceOfOthers } from './cover.js';
 import { publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
+import { endUploadsFor } from './opens-another.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
 export { type CourseChanges };
@@ -139,9 +140,8 @@ export async function changeCourse(
   // Held to the end, and a launch asks for a share of the same row: the kind cannot change
   // between this look at the attempts and the write. No key update: a package asks for the company
   // next, and whoever adds a person holds that while the rules enrol them in this course.
-  const { kind, published, hasModules, videoId } = courses;
   const [current] = await tx
-    .select({ kind, published, hasModules, videoId })
+    .select()
     .from(courses)
     .where(inOrganisation(organisationId, id))
     .for('no key update');
@@ -162,6 +162,7 @@ export async function changeCourse(
     .where(inOrganisation(organisationId, id))
     .returning();
   await dropPicture(tx, course);
+  await endUploadsFor(tx, current, course, held);
   if (actor && course.videoId === null) {
     await recordDetached(tx, actor, id, current.videoId);
   }
@@ -208,6 +209,11 @@ export async function setPublished(
   }
   if (found?.published === published) {
     return { status: 'updated', course: found };
+  }
+  // It can be back, or changed, since the first look: what is in its way is asked of it as it is.
+  const late = found && (await turn(db, actor, id, published));
+  if (late) {
+    return { status: 'updated', course: late };
   }
   return { status: found ? 'not_launchable' : 'not_found' };
 }

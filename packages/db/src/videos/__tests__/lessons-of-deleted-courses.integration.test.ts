@@ -283,7 +283,7 @@ describe('the library and a deleted course that is an uploaded video', () => {
     expect(await usedIn()).toBe(2);
     await remove(courseId);
     expect(await usedIn()).toBe(1);
-    await remove(copy?.id ?? '');
+    await remove(typeof copy === 'object' ? copy.course.id : '');
     expect(await usedIn()).toBe(0);
     expect(await t.db.$count(videos, sql`${videos.id} = ${videoId}`)).toBe(1);
   });

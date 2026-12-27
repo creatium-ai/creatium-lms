@@ -6,6 +6,7 @@ import {
   type NewCmi5Package,
   type NewXapiDocument,
   openCmi5Launch,
+  type PlayedCmi5Package,
 } from '../courses/cmi5/index.js';
 import { type Database } from '../sign-in.js';
 import { type SeededEnrolment } from './course-seeds.js';
@@ -50,7 +51,7 @@ export async function launchCmi5(
   const tokenHash = hashOf(randomUUID());
   const grantId = randomUUID();
   let opened = { packageId: '', registrationId: '' };
-  const open = async (chosen: Cmi5PackageRow, record: unknown): Promise<Cmi5Opening> => {
+  const open = async (chosen: PlayedCmi5Package, record: unknown): Promise<Cmi5Opening> => {
     const before = record as { registrationId: string; launches: number } | undefined;
     const registrationId = before?.registrationId ?? randomUUID();
     opened = { packageId: chosen.id, registrationId };

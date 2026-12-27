@@ -1,5 +1,5 @@
 import type { Failure } from '../_actions/outcome';
-import { notInLibrary, toolRefused } from '../_copy/reasons';
+import { notInLibrary, toolRefused, toolsOff } from '../_copy/reasons';
 import { quoted } from './editor-copy';
 import type { Clashes } from './merge';
 
@@ -65,6 +65,8 @@ export function contentFailure(failure: Failure, isLive: boolean): string {
       return `${notInLibrary(failure.title)} Nothing was saved. Take it out of the course, then save again.`;
     case 'tool_refused':
       return `${toolRefused(failure.title)} Nothing was saved. Change the lesson, then save again.`;
+    case 'tools_off':
+      return `${toolsOff(failure.title)} Nothing was saved. Take it out, then save again.`;
     case 'unreachable':
       return 'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.';
     default:

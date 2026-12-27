@@ -29,6 +29,12 @@ import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
 import { launchItem, readOutline } from './outline.ts';
+import {
+  answerCalendar,
+  answerCalendarLink,
+  endCalendarLink,
+  makeCalendarLink,
+} from './calendar-link.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
 import {
   disconnectOwnGoogle,
@@ -73,7 +79,16 @@ interface Route {
 const withId = (run: (call: Call) => Answer) => (call: Call) =>
   new RegExp(`^${ID}$`).test(call.id) ? run(call) : NOT_VALID;
 
+const CALENDAR_ROUTES: readonly Route[] = (
+  [
+    ['GET', (c) => answerCalendarLink(c.session)],
+    ['POST', (c) => makeCalendarLink(c.session, c.body)],
+    ['DELETE', (c) => endCalendarLink(c.session)],
+  ] as const satisfies readonly [Route['method'], Route['run']][]
+).map(([method, run]) => ({ method, run, path: /^\/me\/calendar-link$/, name: 'calendarLink' }));
+
 const ROUTES: readonly Route[] = [
+  ...CALENDAR_ROUTES,
   { method: 'GET', path: /^\/me\/name$/, name: 'readName', run: (c) => readOwnName(c.session) },
   {
     method: 'PUT',
@@ -304,6 +319,7 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'lose-answers': (session, { count }) => void (session.loseAnswers = count ?? 1),
   'fail-saves': (session, { count }) => void (session.failSaves = count ?? 1),
   'fail-names': (session, { count }) => void (session.failNames = count ?? 1),
+  'fail-calendar': (session, { count }) => void (session.failCalendar = count ?? 1),
   'fail-choices': (session, { count }) => void (session.choice.fail = count ?? 1),
   'no-choices': (session) => void (session.choice.isKept = false),
   'short-launches': (session, { count }) => void (session.launchLastsSeconds = count ?? 1),
@@ -382,6 +398,9 @@ function answerStoppedMe(req: IncomingMessage, res: ServerResponse): boolean {
   return failure !== null;
 }
 
+// Each knows its own addresses, and is false for any other.
+const CONTENT = [answerCalendar, answerUploaded, answerPackage, answerTool, answerMedia];
+
 /** Answers a learner route, test address or content address. False when it is none of them. */
 export function answerLearner(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
   if (url.pathname === '/me') {
@@ -404,10 +423,7 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
   }
   return (
     answerCoach(res, url) ||
-    answerUploaded(req, res, url) ||
     answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
-    answerPackage(req, res, url) ||
-    answerTool(req, res, url) ||
-    answerMedia(req, res, url)
+    CONTENT.some((answer) => answer(req, res, url))
   );
 }

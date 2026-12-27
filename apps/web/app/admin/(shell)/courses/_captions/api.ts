@@ -1,20 +1,33 @@
-import { CAPTIONS_MEDIA_TYPE, CaptionsList, type CaptionLanguage } from '@open-lms/contracts';
+import {
+  CAPTIONS_MEDIA_TYPE,
+  CaptionsList,
+  type CaptionLanguage,
+  type SeenTime,
+} from '@open-lms/contracts';
 import { UploadRefusal } from '../../../../_api/upload-refusal';
 import type { CaptionsProblem } from './captions-copy';
 
+/** The captions of one language, and what the author saw there. */
+interface Asked {
+  videoId: string;
+  language: CaptionLanguage;
+  savedAt: SeenTime;
+}
+
 export type CaptionsAnswer =
-  { ok: true; languages: CaptionLanguage[] } | { ok: false; problem: CaptionsProblem };
+  { ok: true; list: CaptionsList } | { ok: false; problem: CaptionsProblem };
 
 const no = (problem: CaptionsProblem): CaptionsAnswer => ({ ok: false, problem });
 
-async function call(
-  videoId: string,
-  language: CaptionLanguage,
-  init: RequestInit,
-): Promise<CaptionsAnswer> {
+const listOf = (videoId: string): string =>
+  `/admin-api/videos/${encodeURIComponent(videoId)}/captions`;
+
+const oneOf = ({ videoId, language, savedAt }: Asked): string =>
+  `${listOf(videoId)}/${language}?${new URLSearchParams({ savedAt })}`;
+
+async function call(path: string, init?: RequestInit): Promise<CaptionsAnswer> {
   let response: Response;
   try {
-    const path = `/admin-api/videos/${encodeURIComponent(videoId)}/captions/${language}`;
     response = await fetch(path, { cache: 'no-store', ...init });
   } catch {
     return no({ code: 'unreachable' });
@@ -25,16 +38,18 @@ async function call(
     return no(refusal.success ? refusal.data.error : { code: 'unexpected' });
   }
   const list = CaptionsList.safeParse(json);
-  return list.success ? { ok: true, languages: list.data.languages } : no({ code: 'unexpected' });
+  return list.success ? { ok: true, list: list.data } : no({ code: 'unexpected' });
 }
 
 /** Adds the captions of one language, or puts them in place of those the video has. */
-export const sendCaptions = (videoId: string, language: CaptionLanguage, file: File) =>
-  call(videoId, language, {
+export const sendCaptions = (asked: Asked, file: File) =>
+  call(oneOf(asked), {
     method: 'PUT',
     body: file,
     headers: { 'content-type': CAPTIONS_MEDIA_TYPE },
   });
 
-export const removeCaptions = (videoId: string, language: CaptionLanguage) =>
-  call(videoId, language, { method: 'DELETE' });
+export const removeCaptions = (asked: Asked) => call(oneOf(asked), { method: 'DELETE' });
+
+/** The captions the video has now. */
+export const readCaptions = (videoId: string) => call(listOf(videoId));

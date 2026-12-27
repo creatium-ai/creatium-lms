@@ -9,6 +9,7 @@ import {
   seedModule,
   VIDEO_ITEM,
 } from '../../__tests__/module-seeds.js';
+import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import {
   fileItem,
@@ -17,6 +18,7 @@ import {
   seedFileEnrolment,
   seedVideo,
 } from '../../__tests__/video-seeds.js';
+import { updateCourse } from '../../courses/authoring.js';
 import { launchItem } from '../../courses/items/launch.js';
 import { launchCourse } from '../../courses/launch.js';
 import { findMyOutline } from '../../courses/items/outline.js';
@@ -24,13 +26,14 @@ import { findCourseModules, type PackageTarget, saveCourseModules } from '../../
 import { reportProgress } from '../../courses/progress.js';
 import { addScormPackage } from '../../courses/scorm/index.js';
 import { newPackage } from '../../__tests__/scorm-seeds.js';
+import { savePage } from '../../lesson-pages/change.js';
 import * as schema from '../../schema.js';
 import { attachVideo, type ProbedVideo } from '../attach.js';
 import { findAttachedItem } from '../attached.js';
 import { claimVideoGarbage } from '../sweep.js';
 import { claimCompletion, endVideoUpload, listVideoUploads, startVideoUpload } from '../uploads.js';
 
-const { attempts, auditEvents, courseItems, courseModules, courses, videos } = schema;
+const { attempts, auditEvents, courseItems, courseModules, courses, lessonPages, videos } = schema;
 const { MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
 
 const EMPTY = { published: false, kind: null, contentUrl: null, completionRule: null } as const;
@@ -343,6 +346,26 @@ describe('an item that was given other content while an upload for it came in', 
     expect(await itemRow(ids[0])).toEqual(before);
   });
 
+  it('keeps a page that was written on, with its new text', async () => {
+    const { pageId } = await seedPage(t.db, org);
+    const { courseId, ids } = await aModule([{ ...PAGE_ITEM, pageId }]);
+    const target = { itemId: ids[0] };
+    const upload = await completing(courseId, target);
+    const text = pageDoc('What a colleague wrote since');
+    const page = { doc: text, pictureIds: [] };
+    expect(await savePage(t.db, org, { id: pageId, revision: 1 }, page)).toMatchObject({
+      status: 'saved',
+    });
+
+    expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
+    expect(await itemRow(ids[0])).toMatchObject({ kind: 'page', pageId, videoId: null });
+    const [kept] = await t.db.select().from(lessonPages).where(eq(lessonPages.id, pageId));
+    expect(kept).toMatchObject({ doc: text, revision: 2 });
+    // One that began after that knows the text it replaces.
+    const late = await completing(courseId, target);
+    expect(await attach(late.id)).toMatchObject({ status: 'attached' });
+  });
+
   it('keeps a newer version of the package it had', async () => {
     const { courseId, ids } = await aModule([SCORM_ITEM]);
     const target = { itemId: ids[0] };
@@ -379,10 +402,60 @@ describe('an item that was given other content while an upload for it came in', 
     expect(await itemRow(ids[0])).toMatchObject({ title: 'Renamed', videoId: upload.id });
   });
 
+  it('is replaced after a save of its address that is only written out in full', async () => {
+    const at = (contentUrl: string) => ({ ...VIDEO_ITEM, contentUrl });
+    const { courseId, ids } = await aModule([at('https://example.test')]);
+    const upload = await completing(courseId, { itemId: ids[0] });
+    const { contentUrl } = at('https://example.test/');
+    await t.db.update(courseItems).set({ contentUrl }).where(eq(courseItems.id, ids[0]));
+    expect(await attach(upload.id)).toMatchObject({ status: 'attached' });
+  });
+
   it('is not replaced by an upload that does not know what the item held', async () => {
     const { courseId, ids } = await aModule([VIDEO_ITEM]);
     const upload = await seedVideo(t.db, org, courseId, { state: 'completing', itemId: ids[0] });
     expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
+  });
+});
+
+// One rule for a course as a whole, whichever of its two addresses an upload was sent to.
+describe('an upload to the one item of a course without modules', () => {
+  const link = (contentUrl: string) =>
+    ({ content: { kind: 'link', completionRule: 'on_confirm', contentUrl } }) as const;
+  const save = async (courseId: string, contentUrl: string) =>
+    (await updateCourse(t.db, unnamed(org), courseId, link(contentUrl))).status;
+
+  it('ends when the course is given something else to open', async () => {
+    const courseId = await seedCourse(t.db, org, { published: false });
+    const upload = await completing(courseId, { itemId: courseId });
+    expect(await save(courseId, 'https://example.test/new')).toBe('updated');
+    expect(await attach(upload.id)).toEqual({ status: 'not_completing' });
+    const [course] = await t.db.select().from(courses).where(eq(courses.id, courseId));
+    expect(course).toMatchObject({ contentUrl: 'https://example.test/new', videoId: null });
+  });
+
+  it('is what the course plays when it is the last of two to finish', async () => {
+    const courseId = await seedCourse(t.db, org, { published: false });
+    const target = { itemId: courseId };
+    const [first, second] = [
+      await completing(courseId, target),
+      await completing(courseId, target),
+    ];
+    expect(await attach(second.id)).toMatchObject({ status: 'attached' });
+    expect(await attach(first.id)).toMatchObject({ status: 'attached' });
+    const [course] = await t.db.select().from(courses).where(eq(courses.id, courseId));
+    expect(course.videoId).toBe(first.id);
+  });
+
+  it('does not take the place of what the item got once the course was divided', async () => {
+    const courseId = await seedCourse(t.db, org, { published: false });
+    const upload = await completing(courseId, { itemId: courseId });
+    const items = [{ id: courseId, title: 'A', description: null }];
+    const modules = [{ id: courseId, title: 'One', items }];
+    await saveCourseModules(t.db, unnamed(org), { courseId, revision: 0, modules });
+    const newer = await attached(courseId, { itemId: courseId });
+    expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
+    expect(await itemRow(courseId)).toMatchObject({ videoId: newer.video.id });
   });
 });
 

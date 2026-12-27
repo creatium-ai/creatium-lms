@@ -31,11 +31,13 @@ const MICROSOFT = {
 };
 
 const show = (settings = saved({}, OPENED)) =>
-  renderInTheme(<EmailScreen settings={settings} courseEmails={null} />);
+  renderInTheme(<EmailScreen settings={settings} courseEmails={null} reminders={null} />);
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const type = (label: string, value: string) =>
   fireEvent.change(field(label), { target: { value } });
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const isChosen = (provider: RegExp) =>
+  screen.getByRole('radio', { name: provider }).getAttribute('aria-checked');
 const refusedOnce = (now: MailSettings | null) =>
   action.mockResolvedValueOnce({ kind: 'changed_meanwhile', now });
 const warning = async () => (await screen.findByRole('alert')).textContent;
@@ -97,10 +99,26 @@ describe('settings that were changed since the page was opened', () => {
     type('Sender name', 'Mine');
     await press('Save');
     await warning();
-    expect(screen.getByRole('radio', { name: 'Microsoft 365' }).getAttribute('aria-checked')).toBe(
-      'true',
-    );
+    expect(isChosen(/^Microsoft 365$/)).toBe('true');
     expect(field('Email address').value).toBe('theirs@example.org');
+  });
+
+  it.each<[string, MailSettings]>([
+    ['changed the rest', saved({ fromName: 'Theirs' })],
+    ['removed them', { source: 'none' }],
+  ])('keeps the provider chosen here for the account typed, when someone %s', async (_, now) => {
+    refusedOnce(now);
+    show();
+    await userEvent.click(screen.getByRole('radio', { name: /^Microsoft 365$/ }));
+    type('Email address', 'mine@example.org');
+    type('App password', 'for mine');
+    await press('Save');
+    await warning();
+    expect(isChosen(/^Microsoft 365$/)).toBe('true');
+    expect(field('Email address').value).toBe('mine@example.org');
+    await press('Save');
+    const { host, port, secure } = MICROSOFT;
+    expect(sent(1)).toMatchObject({ body: { host, port, secure, password: 'for mine' } });
   });
 
   it('never takes a password typed for one server to another', async () => {
@@ -112,6 +130,8 @@ describe('settings that were changed since the page was opened', () => {
     expect(said).toContain('Account is now theirs@example.org at smtp.office365.com, port 587.');
     expect(said).toContain('Your password would replace the saved one.');
     expect(said).not.toContain('for mine');
+    // The provider chosen here, not the saved one: the account typed is for it.
+    expect(isChosen(/Google/)).toBe('true');
     await press('Save');
     expect(sent(1)).toEqual({
       do: 'save',
@@ -145,6 +165,24 @@ describe('settings that were changed since the page was opened', () => {
     type('App password', 'once more');
     await press('Save');
     expect(sent(1)).toMatchObject({ savedAt: 'none', body: { password: 'once more' } });
+  });
+
+  const NO_LOGIN = { host: 'mail.example.org', port: 25, secure: false, username: '' };
+  const ASKED = 'Enter the password, then save again to set them up once more.';
+  const NOT_ASKED = 'Save again to set them up once more.';
+  it.each([
+    ['asks for the password first', {}, '', ASKED],
+    ['asks for none that was typed already', {}, 'mine', NOT_ASKED],
+    ['asks for none where there is no login', NO_LOGIN, '', NOT_ASKED],
+  ])('says how to set removed settings up again, and %s', async (_, now, password, how) => {
+    refusedOnce({ source: 'none' });
+    const hasPassword = !('username' in now);
+    show(saved({ ...now, hasPassword }, OPENED));
+    if (password) {
+      type('App password', password);
+    }
+    await press('Save');
+    expect(await warning()).toContain(`The form still shows them. ${how}`);
   });
 
   it('removes nothing that was not on screen, and shows it instead', async () => {
@@ -232,7 +270,7 @@ describe('a save that got no answer, and may have been stored', () => {
     await press('Save');
     expect(await warning()).not.toContain('is now');
     expect(field('Email address').value).toBe(fields.username);
-    expect(screen.getByRole('radio', { name: /Google/ }).getAttribute('aria-checked')).toBe('true');
+    expect(isChosen(/Google/)).toBe('true');
   });
 
   it('is forgotten once an answer comes', async () => {

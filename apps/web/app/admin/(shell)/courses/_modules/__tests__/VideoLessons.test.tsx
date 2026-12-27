@@ -342,6 +342,20 @@ describe('a new lesson from an uploaded video', () => {
     choose();
     expect(await screen.findByText(VIDEO_WORDS.module_full!)).toBeTruthy();
   });
+
+  it('leads to the deleted courses when the storage is full, before a file goes and after', async () => {
+    const full = { ok: false, code: 'company_storage_limit', limit: 500 } as const;
+    const deleted = () => screen.findByRole('link', { name: 'See deleted courses' });
+    vi.mocked(startUpload).mockResolvedValueOnce(full);
+    show();
+    await startNew();
+    choose();
+    expect((await deleted()).getAttribute('href')).toBe('/admin/courses/deleted');
+    vi.mocked(browserApi.send).mockResolvedValue(full);
+    choose();
+    await waitFor(() => expect(browserApi.send).toHaveBeenCalled());
+    expect(await deleted()).toBeTruthy();
+  });
 });
 
 describe('a lesson that has an uploaded video', () => {

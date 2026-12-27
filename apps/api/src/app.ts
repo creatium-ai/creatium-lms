@@ -142,7 +142,7 @@ function registerDataRoutes(
   { lti, invites }: { lti: () => LtiContext; invites: InviteSetup },
   options: WithMail,
 ): void {
-  const { scorm, sampleCourses } = options;
+  const { sampleCourses } = options;
   registerPeopleRoutes(api, db, invites);
   if (options.firstAdminPage) {
     registerFirstAdminRoutes(api, db, options.firstAdminPage, sampleCourses);
@@ -162,7 +162,7 @@ function registerDataRoutes(
   registerOrgTreeRoutes(api, db);
   registerOverviewRoutes(api, db);
   registerAuditEventRoutes(api, db);
-  registerContentRoutes(api, db, lti, { scorm, sampleCourses, webOrigin: invites.webOrigin });
+  registerContentRoutes(api, db, lti, { ...options, webOrigin: invites.webOrigin });
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);

@@ -1390,6 +1390,21 @@ uploaded file, so they move and are deleted with it, and a new file in its place
 
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
 
+## Due dates in a calendar
+
+A person can give their calendar app a link to their due dates, under **Settings**. The app reads
+`/learner-api/calendar/<key>.ics` on the web app without signing in, so that address is a key: only its
+digest is stored, and it works until the person turns it off or is deactivated. There is nothing to set
+up besides `LMS_WEB_URL`, but:
+
+- Keep that path out of your proxy's access log and error log, and out of any cache. The HTTPS proxy of
+  the Compose file does this with a `log` of its own, so `CADDY_GLOBAL_OPTIONS` must not hold another
+  unnamed one: the proxy may not start with two. The API leaves the key out of its logs and traces.
+- Do not put a sign-in of your own in front of it, or the calendar app gets a page in place of the file.
+- One link may be read 60 times an hour. An address that asks for 300 links that open nothing is
+  refused further ones for up to 15 minutes; a link that works opens for it all the while. Each API
+  replica counts for itself.
+
 ## SCORM and cmi5 courses
 
 An uploaded SCORM or cmi5 package is someone else's web page with scripts in it. It plays from a host
@@ -1614,7 +1629,8 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
 
-With email set up, an admin can also [email learners about new courses](course-emails.md).
+With email set up, an admin can also [email learners about new courses](course-emails.md) and
+[remind them of due dates](due-reminders.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in

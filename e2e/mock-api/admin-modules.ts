@@ -12,7 +12,7 @@ import {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
-import { hasTool, withAddress } from './lti-tools.ts';
+import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
 
 interface Divided {
@@ -76,14 +76,13 @@ export const isDivided = (token: string, id: string): boolean => dividedFor(toke
 const fileOf = (content: CourseContent | null | undefined): string | undefined =>
   content?.kind === 'video' ? content.file?.videoId : undefined;
 
-/** A deleted course takes its modules with it, and with them its use of a library video. */
-export const deleteModules = (token: string, id: string): void => void dividedFor(token).delete(id);
-
-/** How many courses have the file of this video in one of their modules. */
-export const coursesPlaying = (token: string, content: Course['content']): number =>
-  [...dividedFor(token).values()].filter(({ modules }) =>
-    itemsOf(modules).some((item) => fileOf(item.content) === fileOf(content)),
-  ).length;
+/** The ids of the courses that have the file of this video in one of their modules. */
+export const coursesPlaying = (token: string, content: Course['content']): string[] =>
+  [...dividedFor(token)]
+    .filter(([, { modules }]) =>
+      itemsOf(modules).some((item) => fileOf(item.content) === fileOf(content)),
+    )
+    .map(([id]) => id);
 
 /** Something to open, and each video with its length. */
 export function canOpen(token: string, { id, content }: Course): boolean {
@@ -151,15 +150,30 @@ function withoutAddress(now: CourseModules, sent: readonly SavedModule[]): strin
   return paths[0];
 }
 
-/** Where the first lesson is whose tool is gone. */
-const goneTool = (token: string, sent: readonly SavedModule[]): string | undefined =>
+/** Where the first lesson is that is sent with a tool, or with one that `isWanted`. */
+const toolAt = (
+  sent: readonly SavedModule[],
+  isWanted: (toolId: string) => boolean = () => true,
+): string | undefined =>
   sent.flatMap(({ items }, at) =>
     items.flatMap(({ content }, place) =>
-      content?.kind === 'lti' && !hasTool(token, content.toolId)
+      content?.kind === 'lti' && isWanted(content.toolId)
         ? [`modules.${at}.items.${place}.content.toolId`]
         : [],
     ),
   )[0];
+
+/** Why a tool among the lessons cannot be opened. */
+function toolRefusal(token: string, sent: readonly SavedModule[]): Answer | null {
+  const whileOff = toolsAreOff(token) ? toolAt(sent) : undefined;
+  if (whileOff) {
+    return failure('lti_unavailable', [{ path: whileOff, message: 'mock: tools are off' }]);
+  }
+  const gone = toolAt(sent, (toolId) => !hasTool(token, toolId));
+  return gone
+    ? failure('validation_failed', [{ path: gone, message: 'mock: no such tool' }])
+    : null;
+}
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
 function storedItem(
@@ -229,9 +243,9 @@ export function saveModules(
   if (noAddress) {
     return failure('validation_failed', [{ path: noAddress, message: 'mock: no address' }]);
   }
-  const gone = goneTool(token, read.data.modules);
-  if (gone) {
-    return failure('validation_failed', [{ path: gone, message: 'mock: no such tool' }]);
+  const refused = toolRefusal(token, read.data.modules);
+  if (refused) {
+    return refused;
   }
   const next = storedModules(token, now, read.data.modules);
   if (next === null) {

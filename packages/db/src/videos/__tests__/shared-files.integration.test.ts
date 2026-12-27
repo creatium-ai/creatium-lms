@@ -108,14 +108,15 @@ describe('the storage of a company', () => {
 it('a copy of a course plays the same file in its own item', async () => {
   const file = await ready();
   const who = await seedInModules(t.db, org, [fileItem(file.id)]);
-  const copy = (await copyCourse(t.db, unnamed(org), who.courseId))!;
-  const modules = await findCourseModules(t.db, org, copy.id);
+  const copy = await copyCourse(t.db, unnamed(org), who.courseId);
+  const copyId = typeof copy === 'object' ? copy.course.id : '';
+  const modules = await findCourseModules(t.db, org, copyId);
   const [item] = modules?.modules[0].items ?? [];
   expect(item).toMatchObject({ kind: 'video', videoId: file.id, durationSeconds: 600 });
   expect(item.id).not.toBe(who.items[0]);
   expect(await usedBytes()).toBe(file.byteSize);
   await emptied(who);
   expect(await swept()).toEqual([]);
-  await emptied({ courseId: copy.id });
+  await emptied({ courseId: copyId });
   expect(await swept()).toEqual([file.id]);
 });

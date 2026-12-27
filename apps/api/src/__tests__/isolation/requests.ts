@@ -51,6 +51,9 @@ const requests: Record<string, With | With[]> = {
     () => '/me/name',
     () => ({ displayName: 'New name' }),
   ),
+  'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'POST /me/calendar-link': at(() => '/me/calendar-link'),
+  'DELETE /me/calendar-link': at(() => '/me/calendar-link'),
   'GET /me/sign-in': at(() => '/me/sign-in'),
   'PUT /me/password': at(
     () => '/me/password',
@@ -247,6 +250,12 @@ const requests: Record<string, With | With[]> = {
       (a) => ({ content: { kind: 'lti', toolId: a.ltiTool } }),
     ),
   ],
+  'GET /courses/:courseId/export': at((a) => `/courses/${a.course}/export`),
+  'POST /courses/import': at(
+    () => '/courses/import',
+    () => FILE,
+    'application/zip',
+  ),
   'POST /courses/:courseId/copy': at((a) => `/courses/${a.course}/copy`),
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
@@ -385,6 +394,13 @@ const requests: Record<string, With | With[]> = {
   'DELETE /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
+  'PUT /courses/:courseId/enrolments/:userId/completion': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
+    () => ({ day: '2026-01-05', reason: 'Attended the class' }),
+  ),
+  'DELETE /courses/:courseId/enrolments/:userId/completion': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
+  ),
   'GET /courses/:courseId/enrolment-rules': at((a) => `/courses/${a.course}/enrolment-rules`),
   'POST /courses/:courseId/enrolment-rules/dry-run': [
     at(
@@ -399,6 +415,10 @@ const requests: Record<string, With | With[]> = {
       (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
       () => ({ target: { kind: 'organisation' } }),
     ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
+    ),
   ],
   'POST /courses/:courseId/enrolment-rules': [
     at(
@@ -412,6 +432,10 @@ const requests: Record<string, With | With[]> = {
     at(
       (a) => `/courses/${a.dividedCourse}/enrolment-rules`,
       () => ({ target: { kind: 'organisation' } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
     ),
   ],
   'PATCH /courses/:courseId/enrolment-rules/:ruleId': at(
@@ -586,6 +610,11 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/course-emails',
     () => ({ enabled: false }),
   ),
+  'GET /admin/reminders': at(() => '/admin/reminders'),
+  'PUT /admin/reminders': at(
+    () => '/admin/reminders',
+    () => ({ enabled: false, daysBefore: [7], daysAfter: [] }),
+  ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',
     () => ({ label: 'New' }),
@@ -669,6 +698,7 @@ export const leftOut: Record<string, string> = {
   'GET /invites/open/:token': 'the secret link is the credential',
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',
+  'GET /calendar/:key': 'the secret link is the credential',
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',

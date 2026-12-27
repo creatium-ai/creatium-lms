@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
-import { countNotEmailed } from '../../course-emails/index.js';
 import * as schema from '../../schema.js';
 import {
+  countNotEmailed,
   emailFailed,
   emailSent,
   endOverdueEmails,
@@ -107,7 +107,7 @@ describe.skipIf(!url)('a long queue that Postgres knows nothing of', { timeout: 
   it('ends what is over, counts for the admin, and notices a backup', async () => {
     await db.execute(sql`update mail_queue_turn set paused_since = now()`);
     await longest('looked for what is over', () => endOverdueEmails(db, KINDS));
-    await longest('counted', () => countNotEmailed(db, org));
+    await longest('counted', () => countNotEmailed(db, org, KINDS[0]));
     await longest('looked for a backup', () => endRestoredEmails(db));
   });
 });

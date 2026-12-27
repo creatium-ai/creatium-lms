@@ -2,6 +2,7 @@
 
 import { Button, FileDrop, Spinner } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { StorageText } from '../_deleted/StorageText';
 import { percentOf } from './amounts';
 import type { DeskState, UploadDesk } from './desk';
 import * as S from './styles';
@@ -39,7 +40,7 @@ export function Choosing({ desk, state, note }: ChoosingProps): JSX.Element {
         dropText={C.drop}
         buttonLabel={C.choose}
         accept={ACCEPT}
-        error={problem ?? undefined}
+        error={problem === null ? undefined : <StorageText>{problem}</StorageText>}
         value={null}
         onChange={(file) => (file ? void desk.choose(file) : undefined)}
       />
