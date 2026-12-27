@@ -9,5 +9,5 @@ hdiutil attach Your-LMS-Test-*.dmg -mountpoint "$volume" -nobrowse -readonly
 trap 'hdiutil detach "$volume"' EXIT
 ditto "$volume/Your LMS Test.app" "$destination/Your LMS Test.app"
 binary="$destination/Your LMS Test.app/Contents/MacOS/Your LMS Test"
-lipo -verify_arch "$(uname -m)" "$binary"
+lipo "$binary" -verify_arch "$(uname -m)"
 "$binary" --sample-lesson
