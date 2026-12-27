@@ -3,6 +3,7 @@ import { schema } from '@open-lms/db';
 import { LINK_CONTENT } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, idOf, KEPT, momentOf, nameOf, ROWS, uniqueNameOf } from './alike.js';
+import { seedRemovedLessons } from './removed-lessons.js';
 
 const s = schema;
 type Db = World['db'];
@@ -184,6 +185,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
   await seedUnitPeople(db, company, people);
   await givePaths(db, company, paths, groups);
   await giveCourse(db, company, groups);
+  await seedRemovedLessons(company);
   await seedLibraryAndLog(db, organisationId);
   return company;
 }

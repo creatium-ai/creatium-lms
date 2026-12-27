@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { momentOf, ROWS } from './alike.js';
 import { type ListedCompany } from './company.js';
+import { bringBack, removedMomentOf } from './removed-lessons.js';
 
 /** What somebody else does to a list while a person goes through its pages. */
 export interface Changes {
@@ -80,6 +81,18 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (id) => sql`update courses set deleted_at = now(), published = false where id = ${id}`,
   },
   '/courses/:courseId/enrolment-rules': { remove: removeFrom('enrolment_rules') },
+  '/courses/:courseId/removed-items': {
+    remove: bringBack,
+    add: ({ course }) =>
+      [0, ROWS - 1].map((index) =>
+        copyOf(
+          'course_items',
+          sql`select id from course_items where course_id = ${course}
+            and removed_at is not null limit 1`,
+          { removed_at: removedMomentOf(index) },
+        ),
+      ),
+  },
   '/deleted-courses': {
     remove: (id) => sql`update courses set deleted_at = null where id = ${id}`,
     add: (company) => [

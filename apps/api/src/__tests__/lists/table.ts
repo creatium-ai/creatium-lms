@@ -44,6 +44,7 @@ export const LISTS: readonly List[] = [
     filters: ['search=asha', 'search=आशा', 'published=true&kind=link', 'single=true&category='],
   },
   { route: '/courses/:courseId/enrolment-rules', who: 'admin', of: course },
+  { route: '/courses/:courseId/removed-items', who: 'admin', of: course },
   { route: '/deleted-courses', who: 'admin', filters: ['search=zoe'] },
   {
     route: '/groups',
