@@ -71,6 +71,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/progress/courses/:courseId/learners/export', OVER_UNITS],
   ['get', '/progress/learners/export', OVER_UNITS],
   ['get', '/progress/people/:id/courses', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/lessons', OVER_UNITS],
   ['get', '/progress/summary', OVER_UNITS],
   ['get', '/progress/units', OVER_UNITS],
   ['get', '/courses/:courseId/enrolment-rules', 'enrolments.manage'],

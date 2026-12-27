@@ -1378,6 +1378,11 @@ either has to let these requests through:
 - An upload arrives as `PUT` requests of up to 8 MiB each, so allow a request body of 8 MiB. For
   nginx: `client_max_body_size 9m; proxy_request_buffering off;`. An upload from the admin pages goes
   through the web app first, so set the same for the web app's host.
+- Let the proxy keep its connections to the LMS open. For nginx:
+  `proxy_http_version 1.1; proxy_set_header Connection "";`. Otherwise the answer to an upload that is
+  refused before all of it has arrived can get lost, and the page cannot say why it was refused.
+  nginx ignores `proxy_set_header` lines further out once a block has one of its own, so put this one
+  next to those you already have.
 - Playback is streamed as the player takes it. One answer can carry a whole video and stay open while
   it plays, so do not limit how long an answer may take. For nginx: `proxy_buffering off;`.
 - `/media/videos/<token>` on the API and `/learner-api/media/videos/<token>` on the web app play a
@@ -1425,7 +1430,8 @@ LMS_WEB_URL=https://lms.example.com
    `client_max_body_size 512m` and, with its ingress controller, the annotation
    `nginx.ingress.kubernetes.io/proxy-body-size: 512m`. Give the request up to an hour.
    An upload from the admin pages goes through the web app first, so give the web app's host the
-   same size and time.
+   same size and time. On both, let nginx keep its connections open, as
+   [for videos](#uploaded-videos).
 
 The development Compose file and `.env.example` set `http://127.0.0.1:4000`, which is right for
 trying the LMS on one computer. There the API answers at `http://localhost:4000`, not at

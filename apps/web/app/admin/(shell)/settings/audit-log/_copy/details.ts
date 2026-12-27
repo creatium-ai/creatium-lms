@@ -76,6 +76,7 @@ const learnerFields = (fields: string[]): string =>
     : fields.map((field) => LEARNER_FIELDS[field] ?? field).join(', ');
 // Only of use to a machine. A kept name is said already, as what the record is about.
 const UNSAID: readonly string[] = [
+  'fontVersion',
   'name',
   'ruleId',
   'afterCourseId',
@@ -140,6 +141,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   to: ([day = '']) => `Access ends: ${endDay(day)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
   version: ([version]) => `Package version ${version}`,
+  fontSlot: ([slot]) => `Font file ${slot}`,
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',

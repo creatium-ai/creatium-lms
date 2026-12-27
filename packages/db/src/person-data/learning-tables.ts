@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { dueAtOfEnrolment } from '../courses/due.js';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
 import { cleanState } from './clean.js';
@@ -24,7 +25,8 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     gives: columns('id completed_at completed_day removed_at by_hand due_at ends_at created_at'),
     // The reason is a note for the staff. The person does not see it anywhere else either.
     leaves: [...IN_COURSE, ...columns('completed_by completed_reason')],
-    reads: COURSE,
+    // The day that counts wherever the LMS shows one, and the day of this person alone.
+    reads: { ...COURSE, due_at: dueAtOfEnrolment, own_due_at: sql`due_at` },
     whose: own,
   },
   {
