@@ -25,6 +25,9 @@ vi.mock('next/headers', async () => (await import('../../../test/next-headers'))
 vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
+vi.mock('../../_api/calendar-link', () => ({
+  readCalendarLink: vi.fn(async () => ({ ok: true, data: undefined })),
+}));
 vi.mock('../../_api/learning', () => ({
   listMyCourses: vi.fn(),
   readMyCourse: vi.fn(),
@@ -54,7 +57,10 @@ type Page = keyof typeof PAGES;
 /** Opens the page and leaves it; true when it said that there is no course. */
 async function visit(name: Page): Promise<boolean> {
   renderInTheme((await PAGES[name]({ searchParams: Promise.resolve({}) })) as ReactNode);
-  const isCard = page.queryByRole('heading', { name: /^(No courses yet|Welcome)$/ }) !== null;
+  const isCard =
+    page.queryByRole('heading', {
+      name: /^(No courses yet|No courses are open right now\.|Welcome)$/,
+    }) !== null;
   cleanup();
   return isCard;
 }

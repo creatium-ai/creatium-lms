@@ -109,6 +109,7 @@ describe('what the viewer can do with a person, before any click', () => {
     expect(abilitiesFor(viewer('admin'), someone())).toMatchObject({
       canEdit: true,
       canSetStatus: true,
+      canDownloadData: true,
       locked: null,
     });
   });
@@ -118,6 +119,7 @@ describe('what the viewer can do with a person, before any click', () => {
       canEdit: false,
       canSetStatus: false,
       canManageRoles: false,
+      canDownloadData: false,
       deactivateBlocked: null,
       locked: null,
     });
@@ -134,6 +136,7 @@ describe('what the viewer can do with a person, before any click', () => {
       canEdit: false,
       canSetStatus: false,
       canManageRoles: false,
+      canDownloadData: false,
       deactivateBlocked: null,
       locked: 'above_you',
     });

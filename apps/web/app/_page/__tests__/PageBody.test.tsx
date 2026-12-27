@@ -1,6 +1,6 @@
 import type { PageBlock, PageParagraph } from '@open-lms/contracts';
 import { cleanup, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { PageBody } from '../PageBody';
 
@@ -104,6 +104,93 @@ describe('a page as it is read', () => {
     // The column without a width keeps some room on a phone.
     expect(page.querySelector('table')?.style.minWidth).toBe('216px');
     expect(page.querySelector('[data-cell="main"]')?.textContent).toBe('One');
+  });
+
+  function moveHeading(heading: HTMLElement, top: number, pageTop: number) {
+    const owner = heading.parentElement;
+    if (!owner) {
+      throw new Error('Expected the heading on the lesson page');
+    }
+    vi.spyOn(owner, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, pageTop, 320, 2500));
+    vi.spyOn(heading, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 160, 30));
+  }
+
+  it.each(['wheel', 'scroll', 'resize'])(
+    'tracks a shared heading through late pictures and handles %s',
+    (event) => {
+      const before = window.location.href;
+      const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+      const scroll = vi.fn();
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value: scroll,
+      });
+      try {
+        window.history.replaceState(null, '', '#page-part-2');
+        const page = show(
+          { type: 'image', attrs: { pictureId: 'one', alt: 'One' } },
+          { type: 'image', attrs: { pictureId: 'two', alt: 'Two' } },
+          { type: 'heading', attrs: { level: 2 }, content: [text('Second')] },
+          { type: 'image', attrs: { pictureId: 'three', alt: 'Three' } },
+        );
+        expect(scroll.mock.contexts[0]).toBe(page.querySelector('#page-part-2'));
+        expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+        screen.getByRole('img', { name: 'Three' }).dispatchEvent(new Event('load'));
+        expect(scroll).toHaveBeenCalledTimes(1);
+        const heading = screen.getByRole('heading', { name: 'Second' });
+        // The first picture has dimensions before its load event.
+        moveHeading(heading, 320, 0);
+        window.dispatchEvent(new Event('scroll'));
+        screen.getByRole('img', { name: 'One' }).dispatchEvent(new Event('load'));
+        expect(scroll).toHaveBeenCalledTimes(2);
+        if (event === 'scroll') {
+          moveHeading(heading, 16, -304);
+        } else if (event === 'resize') {
+          moveHeading(heading, 640, 0);
+        }
+        window.dispatchEvent(new Event(event === 'resize' ? 'scroll' : event));
+        screen.getByRole('img', { name: 'Two' }).dispatchEvent(new Event('load'));
+        expect(scroll).toHaveBeenCalledTimes(event === 'resize' ? 3 : 2);
+      } finally {
+        window.history.replaceState(null, '', before);
+        if (original) {
+          Object.defineProperty(Element.prototype, 'scrollIntoView', original);
+        } else {
+          Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+        }
+      }
+    },
+  );
+
+  it('lists the headings, each leading to its place', () => {
+    const page = show(
+      { type: 'contents' },
+      { type: 'heading', attrs: { level: 2 }, content: [text('Before')] },
+      { type: 'heading', attrs: { level: 3 }, content: [text('  ')] },
+      { type: 'heading', attrs: { level: 3 }, content: [text('After')] },
+      { type: 'heading', attrs: { level: 3 }, content: [{ type: 'math', attrs: { tex: 'x=5' } }] },
+    );
+    const links = [...page.querySelectorAll('nav a')];
+    expect(links.map((one) => one.textContent)).toEqual(['Before', 'After', 'x=5']);
+    const place = links[1]?.getAttribute('href') ?? '';
+    expect(page.querySelector(place)?.textContent).toBe('After');
+  });
+
+  it('numbers footnotes as they are read, and says them at the end', () => {
+    const note = (words: string) => ({ type: 'footnote', attrs: { text: words } }) as never;
+    const line = (...content: never[]) => ({ type: 'paragraph' as const, content });
+    const page = show(
+      { type: 'note', content: [line(text('In a note'), note('First'))] },
+      line(text('Later'), note('Second'), note('First')),
+    );
+    const marks = screen.getAllByRole('link', { name: /^Footnote/ });
+    expect(marks.map((one) => one.textContent)).toEqual(['1', '2', '3']);
+    const place = marks[1]?.getAttribute('href') ?? '';
+    expect(page.querySelector(place)?.textContent).toContain('Second');
+    for (const number of [1, 2, 3]) {
+      const back = screen.getByRole('link', { name: `Back to the text, footnote ${number}` });
+      expect(back.getAttribute('href')).toBe(`#page-note-mark-${number}`);
+    }
   });
 
   it('separates paragraphs in checkbox names and names an empty item', () => {

@@ -1,3 +1,4 @@
+import type { Access } from '../_courses/access';
 import type { PathDue } from '../_courses/path-groups';
 import type { CourseItem, CourseTotals, Standing } from '../_learning/model';
 
@@ -39,6 +40,8 @@ export interface CourseCard {
   due?: PathDue;
   /** The moment it was completed. Left out while there is something to do in it. */
   completedAt?: string;
+  /** Undefined while open, access dates when ended, null when taken offline with no page. */
+  closed?: Access | null;
 }
 
 /** One card beside the course. Only one of them is `current`: where Continue leads. */
@@ -78,10 +81,15 @@ export interface HomeCourse {
 }
 
 export interface HomeCourses {
-  /** The courses that can open, the started ones first. Null when they could not be read. */
+  /**
+   * The courses that can open, and the finished ones that closed. The started ones come first. Null
+   * when they could not be read.
+   */
   courses: readonly CourseCard[] | null;
   /** There are more than these: the page with all courses has them. */
   hasMore: boolean;
+  /** Includes past courses even if there are no cards left to show. */
+  hasHistory?: boolean;
   /** They had courses and finished every one. */
   hasFinishedAll: boolean;
   /** Null when there is no course to open. */
@@ -93,7 +101,7 @@ export interface HomeCourses {
 /** What all their courses add up to, also those the home does not list. */
 export type HomeTotals = Pick<
   CourseTotals,
-  'inProgress' | 'finished' | 'notStarted' | 'dueSoon' | 'timeSpentSeconds'
+  'all' | 'inProgress' | 'finished' | 'notStarted' | 'dueSoon' | 'timeSpentSeconds'
 >;
 
 export interface LearnerHome extends HomeCourses {

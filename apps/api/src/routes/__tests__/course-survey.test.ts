@@ -99,7 +99,7 @@ describe('the survey after a course', () => {
     const cursor = encodeURIComponent(first.nextCursor!);
     const rest = await author.call('get', `${course.texts}?limit=2&cursor=${cursor}`);
     const items = [...first.items, ...SurveyTexts.parse(rest.body).items];
-    expect(items.toSorted((a, b) => a.text.localeCompare(b.text))).toEqual(
+    expect(items.sort((a, b) => a.text.localeCompare(b.text))).toEqual(
       ['Gave 3', 'Gave 4', 'Gave 5'].map((text) => ({ text })),
     );
   });

@@ -3,15 +3,19 @@ import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
-import { schema } from '@open-lms/db';
+import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_CONTENT,
+  seedCaptions,
+  seedCourse,
   seedCourseFile,
+  unnamed,
   VIDEO_CONTENT,
   type OpenTestDb,
 } from '@open-lms/db/testing';
 import { type MultipartStore } from '../../storage/multipart-store.js';
 import { type ObjectStore } from '../../storage/object-store.js';
+import { keepRealCmi5Records } from './played-package.js';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -43,16 +47,20 @@ export interface Things {
   attempt: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
+  /** The file it plays, which has captions in English. */
+  playedVideo: string;
   /** The caller's, of a coach. */
   launch: string;
   video: string;
+  /** One that was deleted, and can be brought back. */
+  deletedCourse: string;
   ltiTool: string;
   lineItem: string;
   scimToken: string;
 }
 
 /** What `seedEveryTable` leaves to be found. */
-type Found = Omit<Things, 'launch' | 'playedCourse'>;
+type Found = Omit<Things, 'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse'>;
 
 export type Db = OpenTestDb['db'];
 export type Server = Express;
@@ -157,14 +165,19 @@ async function launchCoach(db: Db, organisationId: string, userId: string): Prom
 }
 
 /** An uploaded video the person may watch. */
-async function videoToWatch(db: Db, organisationId: string, userId: string): Promise<string> {
+async function videoToWatch(
+  db: Db,
+  organisationId: string,
+  userId: string,
+): Promise<Pick<Things, 'playedCourse' | 'playedVideo'>> {
   const values = { organisationId, title: 'Real video', ...VIDEO_CONTENT, published: false };
   const [course] = await db.insert(schema.courses).values(values).returning();
-  await seedCourseFile(db, organisationId, course.id);
+  const video = await seedCourseFile(db, organisationId, course.id);
+  await seedCaptions(db, organisationId, video.id);
   const isIt = eq(schema.courses.id, course.id);
   await db.update(schema.courses).set({ published: true }).where(isIt);
   await db.insert(schema.enrolments).values({ organisationId, userId, courseId: course.id });
-  return course.id;
+  return { playedCourse: course.id, playedVideo: video.id };
 }
 
 /** Puts the bytes of `playedCourse` in storage. */
@@ -180,6 +193,17 @@ export async function storeVideo(db: Db, media: ObjectStore, things: Things): Pr
   await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
 }
 
+/** Which deletion that is, for a request that has to say so. */
+export const DELETION = '2026-03-01T10:00:00.000000Z';
+
+async function deletedCourse(db: Db, organisationId: string): Promise<string> {
+  const id = await seedCourse(db, organisationId, { published: false });
+  await deleteCourse(db, unnamed(organisationId), id);
+  const deletedAt = new Date(DELETION);
+  await db.update(schema.courses).set({ deletedAt }).where(eq(schema.courses.id, id));
+  return id;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -188,10 +212,12 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
   const things = await thingsOf(db, organisationId);
   await join(db, organisationId, things);
   const { lead } = things;
+  await keepRealCmi5Records(db, organisationId, lead);
   return {
     ...things,
-    playedCourse: await videoToWatch(db, organisationId, lead),
+    ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
+    deletedCourse: await deletedCourse(db, organisationId),
   };
 }
 

@@ -2,7 +2,8 @@ import 'server-only';
 import { z } from 'zod';
 import { askApi, readAnswer, type ApiAsk, type ApiCallContext, type ApiResult } from './call';
 
-const FILE_TIMEOUT_MS = 30_000;
+/** The largest files take minutes. The guide has a proxy wait 5, so ours is the shorter wait. */
+const FILE_TIMEOUT_MS = 3 * 60_000;
 
 /** `callApi` for an answer that is a file: its bytes as they came, or the same failures. */
 export async function callApiFile(

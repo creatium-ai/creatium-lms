@@ -4,6 +4,7 @@ import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseKindName, type CourseRow } from '../authoring.js';
 import { linkColumns } from '../content-values.js';
+import { notDeleted } from '../not-deleted.js';
 import { isCourseStarted } from '../started.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
@@ -17,7 +18,6 @@ export interface ReadItem extends StoredItem {
 /** An item as it is read: the only one of a course that was never divided can be of any kind. */
 export type ShownItem = Omit<ReadItem, 'kind'> & {
   kind: CourseKindName;
-  ltiToolId?: string | null;
   videoId?: string | null;
 };
 
@@ -50,6 +50,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         completionPercent: courseItems.completionPercent,
         durationSeconds: courseItems.durationSeconds,
         launchTargetId: courseItems.launchTargetId,
+        ltiToolId: courseItems.ltiToolId,
         activity: courseItems.activity,
         openIn: courseItems.openIn,
         mayRecord: courseItems.mayRecord,
@@ -85,7 +86,7 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const { contentUrl, completionPercent, durationSeconds, launchTargetId } = course;
   const { ltiToolId, videoId } = course;
   // What only a whole course has yet.
-  const own = { ...(ltiToolId && { ltiToolId }), ...(videoId && { videoId }) };
+  const own = { ltiToolId, ...(videoId && { videoId }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
   const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null };
   const item = { id, title, description: null, ...shown, started };
@@ -114,7 +115,9 @@ export const findCourseModules = (
       const [course] = await tx
         .select()
         .from(courses)
-        .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)));
+        .where(
+          and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted),
+        );
       return course && readModules(tx, course);
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },

@@ -3,7 +3,9 @@
 Learners can use their LMS from AI assistants such as Claude and ChatGPT. The API serves the
 [Model Context Protocol](https://modelcontextprotocol.io) at `POST /mcp`, so an assistant can
 ask who the learner is, read their profile, and check their enrolled courses and progress.
-People who make courses can also have it read the courses of their company, drafts too.
+People who make courses can also have it read the courses of their company, drafts too. Once an
+admin turns that on, people who can view others, such as admins, managers and auditors, can have it
+find people, groups and teams, and read how their learning goes.
 
 The tools are not written separately. They are the API's own read routes, flagged with one line.
 Each tool call runs through the same route steps as the HTTP request, so a tool can't skip
@@ -23,7 +25,7 @@ sign-in or an access rule.
         ▼
  McpServer (SDK; stateless, one per request)
         │
-        ├─ tools/list → flagged routes the caller's access allows
+        ├─ tools/list → flagged routes the caller's access allows, less the groups that are off
         │
         └─ tools/call → the route's own steps, run as the caller:
                  verified learner → access rule → params/query (zod) → handler → response shape
@@ -44,7 +46,8 @@ flag in `apps/api/src/http/route.ts` and `http/mcp-flag.ts`.
   connectors call from their servers, and browsers always send one on a cross-site POST. The
   check is ours (`apps/api/src/mcp/origin.ts`), not the SDK's `enableDnsRebindingProtection`,
   which is deprecated and skips an empty list.
-- **Body:** read after sign-in by the same reader as the routes: 1 MB at most, JSON only.
+- **Body:** read after sign-in by the same reader as the routes: 1 MB and 50,000 values at
+  most, JSON only.
   A JSON array (a JSON-RPC batch) gets 400 with `-32600` Invalid Request before the SDK sees
   it: the current MCP spec dropped batching, and one POST must not fan out into many calls.
 - **Server:** the SDK's `McpServer`. Each request registers only the tools its caller may call,
@@ -96,10 +99,14 @@ The install administrator registers each client once. Every learner grants acces
    Without a token, `POST /mcp` should return 401 with a discovery challenge. Fetch the
    metadata URL and verify that `resource` matches the public MCP URL and
    `authorization_servers` includes the issuer. Stop on a mismatch.
-6. An admin opens **Settings → Connections → MCP** in the LMS. **Assistants**, **ChatGPT** and
+6. An admin opens **Settings → Connections → Claude and ChatGPT** in the LMS. **Assistants**, **ChatGPT** and
    **Claude** start on. Switch off what the organisation does not allow.
 
 ## Tools
+
+`apps/api/src/mcp/catalog.ts` is the list for people: each tool's group, a short label and whether it
+reads or changes. The groups are `learning`, `courses`, `people` and `progress`. A group shows once it
+has a tool. An organisation can turn each one off: see [Organization access](#organization-access).
 
 | Tool                      | Route                       | What the assistant gets                                               |
 | ------------------------- | --------------------------- | --------------------------------------------------------------------- |
@@ -118,6 +125,30 @@ and a call by name is "not found".
 | `get_course_content`    | `GET /courses/:courseId/content`     | Details, modules and lessons in order, and the revision of the course and pages |
 | `get_lesson_page`       | `GET /lesson-pages/:pageId/markdown` | One written page as Markdown, with its revision                                 |
 
+Six more read people, groups and teams. They are the group `people`, which is off until an admin turns
+it on. Then admins, managers of the whole company and auditors have all six. The manager of a team has
+the four that know about teams, and sees only their own teams and the people in them.
+
+| Tool                 | Route                        | Who             | What the assistant gets                                                 |
+| -------------------- | ---------------------------- | --------------- | ----------------------------------------------------------------------- |
+| `find_people`        | `GET /people`                | Over a team too | ID, name, email, status, roles, and teams; the search and filters       |
+| `get_person`         | `GET /people/:id`            | Over a team too | ID, name, email, status, and roles over the whole company               |
+| `list_groups`        | `GET /groups`                | Whole company   | ID, name and how many people                                            |
+| `list_group_members` | `GET /groups/:id/members`    | Whole company   | ID, name, email and status of each person                               |
+| `list_teams`         | `GET /org-units`             | Over a team too | ID, name, division or team, the teams above it, and how many are inside |
+| `list_team_members`  | `GET /org-units/:id/members` | Over a team too | ID, name, email and status of each person, and the IDs of their teams   |
+
+Five more read how learning goes, for the same people: admins, managers of the whole company and
+auditors, and the manager of a team for that team and those below it.
+
+| Tool                   | Route                                      | What the assistant gets                                                                         |
+| ---------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `get_progress_summary` | `GET /progress/summary`                    | Active learners, courses given and completed over 7, 30 or 90 days, each day, the period before |
+| `list_course_progress` | `GET /progress/courses`                    | ID, title, published or not, how many have it and completed it                                  |
+| `list_course_learners` | `GET /progress/courses/:courseId/learners` | ID, name (or email without one), status, dates, progress, time spent and scores of each person  |
+| `get_person_progress`  | `GET /progress/people/:id/courses`         | The same facts for each course of one person                                                    |
+| `list_team_progress`   | `GET /progress/units`                      | ID, name, the teams above it, courses given and completed                                       |
+
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have
 no aliases. The HTTP routes and response formats are unchanged.
@@ -134,8 +165,9 @@ courses that were later unpublished. Removed enrolments are excluded. The counts
 `total`, `notStarted`, `inProgress` and `completed`. Retries count once. With `courseId`,
 the same API returns `courseId`, `state`, `completedAt` and `attempt`, and `itemCounts` for a
 course made of modules. A course stays completed when lessons are added later: `completed` is then
-lower than `total`. An unstarted course has a null attempt. An attempt includes progress from 0 to
-1 and time spent in seconds. Use the course state for completion because a video can meet its
+lower than `total`. It is also lower when an admin marked the course as completed by hand. The
+answer then has `completedByHand: true` and the day as `completedDay`, without the name or the reason. An unstarted course has a
+null attempt. An attempt includes progress from 0 to 1 and time spent in seconds. Use the course state for completion because a video can meet its
 completion threshold below 100%. These reads neither launch a course nor change its progress.
 
 ### Reading the courses of a company
@@ -155,6 +187,39 @@ completion threshold below 100%. These reads neither launch a course nor change 
 - **What authors wrote is data.** It comes as the content of a field, and each tool's description
   tells the assistant not to take it as instructions.
 - **Logs:** `course content read` and `lesson page read as markdown`, with ids, revisions and counts.
+
+### Reading people, groups and teams
+
+- **Who sees whom:** the route's own rule decides, as on the People and Teams pages. A person or a
+  team outside a manager's teams is "not found", the same as one that doesn't exist or belongs to
+  another company. The groups of a company are not made of teams, so only somebody who may see
+  everyone has them.
+- **What is left out:** how someone is doing in their courses, invites, dates, and what a sync or
+  a sign-in server knows about a person. Progress has tools of its own.
+- **Emails** are in the answers, as they are on the same pages.
+- **Pages:** `limit` takes up to 100, and `nextCursor` goes back as `cursor`.
+- **Names are data.** Each description tells the assistant not to take them as instructions.
+- **Logs:** the line `mcp tool call`, with the tool and the caller. Never who was found, or the
+  words of a search.
+
+### Reading progress
+
+- **Who sees whom:** as on the Analytics pages. The figures of a manager of teams count only
+  the people of those teams, and a course that none of them has isn't listed. A manager of the whole
+  company sees everyone. A person, team or course outside that is
+  "not found".
+- **What is left out:** the picture of a course, the ids of enrolments and attempts, and whether
+  somebody was given a course by hand. An email comes only for a person without a name, as on the page.
+- **Who can't open it:** `overdue` counts somebody whose access has ended too, as the page does.
+  `endsAt` is when it ended or ends. The `status` in `list_course_learners` marks somebody
+  deactivated, who is never overdue and whom the counts of `list_course_progress` leave out.
+- **Only some people:** ask `list_course_learners` with `status` as `finished`, `not_finished` or
+  `late`, as in the filter of the page, and with a team (`unitId`) or a group (`groupId`).
+- **Scores** name the lesson they belong to.
+- **Length:** an answer holds up to 100,000 characters here too. Only scores make one longer, so a
+  page that would be keeps every person or course, leaves out the scores, and `leftOut` says so. The
+  same `cursor` with a smaller `limit` has them: one course of 200 scored lessons still fits.
+- **Pages and logs** are as above.
 
 ### A page as Markdown
 
@@ -196,7 +261,7 @@ manual verification.
 
 ## Adding a tool
 
-Add `mcp` to a read route. Nothing else is needed:
+Add `mcp` to a read route, and a line for people to `mcp/catalog.ts`:
 
 ```ts
 api.route({
@@ -219,7 +284,11 @@ api.route({
 - Write the description for the assistant: say what the tool returns and when it helps.
 - The tool's arguments are the route's `params` and `query`, which must be `z.object`s so the
   SDK can list their fields.
-- The tool shows only to callers the route's `access` allows.
+- An argument's pattern must also work outside JavaScript, so without `\p{…}`. An assistant that
+  can't read it may refuse every tool. A test checks it.
+- The tool shows only to callers the route's `access` allows, and only while its group is on.
+- The line in the catalog has its group and a label that says what it does, such as `reads('courses', 'Read a written lesson')`.
+  A flagged route without one fails `mcp/__tests__/catalog.test.ts`.
 - The app refuses to start when a flag breaks a rule:
   - only `get` routes may carry `mcp`;
   - `access` must not be `public`;
@@ -255,17 +324,31 @@ The installation switch is the upper limit. A missing organization policy preser
 previous behavior for an enabled installation. It permits both registered clients. When
 the server is off or its configuration is invalid, no organization can enable the endpoint.
 
-| Route                    | Caller             | Behavior                                                                                                                             |
-| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /admin/mcp`         | `platform.manage`  | Returns the installation state and URL, plus the saved organization and client switches and version.                                 |
-| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude` and the current `version`. A stale write returns 409. An unavailable server returns 403. |
-| `GET /me/mcp-connection` | Signed-in web user | Returns a URL only if the server, organization and at least one provider are enabled.                                                |
+| Route                    | Caller             | Behavior                                                                                                                                                |
+| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/mcp`         | `platform.manage`  | Returns the installation state and URL, the saved organization and client switches and version, and `groups`: each with its tools and whether it is on. |
+| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude`, `groups` and the current `version`. A stale write returns 409. An unavailable server returns 403.          |
+| `GET /me/mcp-connection` | Signed-in web user | Returns a URL only if the server, organization and at least one provider are enabled, with the groups and tools this person is offered now.             |
 
 Only the signed-in admin's organization is editable. The database rechecks permission
 and writes the policy and audit event together. The audit event names changed fields.
 Clients keep their saved preferences when the organization switch is off.
 Saving the same preferences at the current version leaves the version and audit log unchanged.
 During rolling upgrades, wait until every API replica enforces the policy before changing access.
+
+**Groups of tools.** `learning` and `courses` start on. `people` and `progress` start off for every
+organisation, also for one that had assistants on before there were groups: they show an assistant
+other people's names and results, so an admin turns them on. `MCP_GROUPS_OFF_AT_FIRST` in
+`packages/db/src/schema/mcp-settings.ts` is the one place that says so.
+
+`PATCH /admin/mcp` takes `groups: [{ id, on }]`, with only the groups to move. One that isn't named
+keeps the state it has, so a page that was opened before an update can't turn on a group it never
+showed. The same group twice, or a group that has no tool on this server, is refused with 400.
+
+A tool of a group that is off isn't listed, and a call by name is "not found", the same as for a tool
+that doesn't exist. It works from the next request, with the token the assistant already has. The
+pages of the LMS don't change. The audit event names the groups turned off and on, and the line
+`mcp settings saved` in the log has the ids of those that are off.
 
 Every assistant request checks the verified client and current policy, including requests
 using a previously issued token. A denied request cannot link a first-time account.
@@ -279,8 +362,13 @@ data already shared. Discovery remains public on an enabled installation.
   roles, job role, teams, and skill levels, targets and gaps. Course tools also share enrolments,
   course metadata, link host, attempt IDs, timestamps and progress. For people who make courses it is
   also the courses of their company: titles, descriptions, lesson addresses and whole written pages,
-  published or not. There is no switch of its own for that: it goes with MCP. Turn MCP on only where
-  that may leave the install for the assistants people use.
+  published or not. Once an admin turns on the tools for people, it is also names, emails, roles,
+  groups and teams of the people that admins, managers and auditors may see. Once an admin turns on
+  the tools for progress, it is also how each of them does in their courses: progress, dates, time
+  spent and scores. **Progress names people too, with the tools for people off:** each learner comes
+  with their name, or with their email when they have no name, and with the names of the teams.
+  Each group of tools has a switch of its own. Turn MCP on only where the rest may leave the
+  install for the assistants people use.
 - **Token isolation.** The assistant receives a bearer token for the exact MCP resource.
   A normal web token is refused here. The API rejects assistant grants on normal signed-in
   routes, even when a token also names the web audience. Existing web clients retain their
@@ -338,15 +426,17 @@ not host a sign-in page, accept passwords or issue tokens.
 ### Update the consent text
 
 The consent screen names what an assistant can read. For people who manage courses that includes
-their organization's courses, with other authors' unpublished drafts. An `mcp:read` scope that was
-registered before this says only "Read my LMS account, skills, courses and progress". The script
-never changes a scope that exists, so do this once, before you turn on the new version:
+their organization's courses, with other authors' unpublished drafts. For people who can view
+others, such as admins, managers and auditors, it includes the people they may see, and how those do
+in their courses. Both only count once an admin has turned them on. An `mcp:read` scope that was
+registered by an earlier version says less. The script never changes a scope that exists, so do this
+once, before you turn on the new version:
 
 1. In the Keycloak console, choose the realm, then **Client scopes**, then **mcp:read**.
 2. Put this in **Consent screen text**, exactly, and choose **Save**:
 
    ```text
-   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts.
+   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts. If I can view other people and my organization allows it, also read their names, emails, roles, groups and teams within my access. If I can view their progress and my organization allows it, also read their names or emails, progress and scores.
    ```
 
 3. Run the registration command again for each assistant. It ends without an error when the scope
@@ -373,14 +463,29 @@ An assistant sign-in reads the roles already stored for the person. It never syn
   `assistantAccess` must pass the assistant loader too.
 - **Not the mapper:** the groups mapper is deliberately left off the assistant clients. It
   would send the person's group names to the assistant's provider.
+- **For 24 hours:** a mapped role counts for an assistant for 24 hours after the person's last web
+  sign-in. An assistant can stay connected for weeks, and nothing in its token would tell the LMS
+  that the person has left the group. Each mapped role keeps the time of that sign-in in
+  `role_assignments.signed_in_at`, read from `auth_time` in the web token, so a renewed session
+  does not count. Without `auth_time` the time stays empty, and the role doesn't count for an
+  assistant. Roles given by hand or by a directory have no limit.
+- **What the person sees:** the tools of that role are gone from the list, and `get_current_user`
+  answers `rolesNeedSignIn: true`. After they sign in and open the LMS in a browser, the same
+  connection has the role again. Someone with several LMSs has to open the first one, which is the
+  one an assistant uses.
 - **What follows:** a change in someone's group membership reaches their assistant after
-  their next web sign-in. Someone whose first sign-in is from an assistant holds no mapped
-  roles until then. Editing or deleting a mapping still withdraws its roles at once.
+  their next web sign-in, or after those 24 hours. Someone whose first sign-in is from an assistant
+  holds no mapped roles until they use the web. Editing or deleting a mapping still withdraws its
+  roles at once.
+- **After an upgrade:** nobody's time is known yet, so mapped roles count for an assistant again from
+  the person's next visit to the web, or their next sign-in if the last one is over 24 hours old.
 
-The signed-in learner reads `GET /me/mcp-connection` to get `{enabled, url, providers}`.
+The signed-in learner reads `GET /me/mcp-connection` to get `{enabled, url, providers, groups}`.
 The list contains only providers allowed by the learner's organization, in the order
 `claude`, `chatgpt`. Both use the same URL. When the installation or organization disables
-MCP, or neither provider is allowed, the result is `{enabled: false, url: null, providers: []}`.
+MCP, or neither provider is allowed, the result is `{enabled: false, url: null, providers: [], groups: []}`.
+`groups` has only the tools this person's role opens and the organization left on, and says nothing of
+the switches themselves.
 The web app does not show it to learners, so an admin passes the address on. The API still checks access on every MCP request.
 With MCP off at installation, discovery and the MCP endpoint are absent and the API requires
 no connector configuration.

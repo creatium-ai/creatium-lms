@@ -13,6 +13,7 @@ import {
 } from '../../../../../../test/courses';
 import {
   createCourse,
+  createToolCourse,
   fetchCourse,
   setCoursePublished,
   updateCourse,
@@ -26,6 +27,7 @@ import { addCourse, addToolCourse, changeCourse, publishCourse, sendPicture } fr
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({
   createCourse: vi.fn(),
+  createToolCourse: vi.fn(),
   fetchCourse: vi.fn(),
   setCoursePublished: vi.fn(),
   updateCourse: vi.fn(),
@@ -46,12 +48,12 @@ beforeEach(() => {
 describe('adding a course that opens an outside tool', () => {
   const TOOL_ID = '3f0a6f52-8a43-4c1c-9d0f-5d8c1b0f7a11';
   const refuse = (paths: string[]) =>
-    vi.mocked(createCourse).mockResolvedValue({ ok: false, kind: 'invalid', paths });
+    vi.mocked(createToolCourse).mockResolvedValue({ ok: false, kind: 'invalid', paths });
 
   it('creates it with the tool, whatever address the form held', async () => {
-    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aToolCourse() });
+    vi.mocked(createToolCourse).mockResolvedValue({ ok: true, data: aToolCourse() });
     expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'saved', id: aToolCourse().id });
-    expect(createCourse).toHaveBeenCalledWith({
+    expect(createToolCourse).toHaveBeenCalledWith({
       coverPhoto: PHOTO,
       title: 'Price talk',
       description: null,
@@ -68,7 +70,7 @@ describe('adding a course that opens an outside tool', () => {
     for (const tool of [null, 'coach', '../me']) {
       expect(await addToolCourse(VALUES, tool)).toEqual({ kind: 'failed', requestId: null });
     }
-    expect(createCourse).not.toHaveBeenCalled();
+    expect(createToolCourse).not.toHaveBeenCalled();
   });
 
   it('tells a tool that is gone from a field that is wrong', async () => {
@@ -79,6 +81,11 @@ describe('adding a course that opens an outside tool', () => {
       kind: 'invalid',
       errors: { title: FIELD_ERRORS.title },
     });
+  });
+
+  it('says that this server opens no tools', async () => {
+    vi.mocked(createToolCourse).mockResolvedValue({ ok: false, kind: 'tools_off' });
+    expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'tools_off', title: null });
   });
 });
 
@@ -212,6 +219,118 @@ describe('changing a course', () => {
     });
   });
 
+  it.each([
+    ['Sales', 'Sales', undefined],
+    ['', '', undefined],
+    ['Safety', 'Sales', 'Safety'],
+    ['', 'Sales', null],
+  ])(
+    'sends the category (%j) only when it is not the one the form opened with (%j): someone may have renamed that',
+    async (category, shownCategory, sent) => {
+      vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
+      await changeCourse(COURSE_ID, { values: { ...VALUES, category }, rules: {}, shownCategory });
+      expect(vi.mocked(updateCourse).mock.calls[0]?.[1].category).toBe(sent);
+    },
+  );
+
+  describe('after a save of another category that got no answer', () => {
+    const OPENED_AT = '2026-12-01T08:00:00.000Z';
+    const LATER = '2026-12-01T09:00:00.000Z';
+    const again = async (
+      category: string,
+      stored: { category: string | null; updatedAt: string; coverVersion?: string },
+      coverBefore?: string,
+    ) => {
+      vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
+      vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: { ...aCourse(), ...stored } });
+      const result = await changeCourse(COURSE_ID, {
+        values: { ...VALUES, category },
+        rules: { contentFixed: true },
+        shownCategory: 'Sales',
+        unansweredSince: OPENED_AT,
+        opened: {
+          values: { ...VALUES, title: 'Before', category: 'Sales' },
+          videoId: null,
+          updatedAt: OPENED_AT,
+          unanswered: [],
+          coverBefore,
+        },
+      });
+      return { result, sent: vi.mocked(updateCourse).mock.calls[0]?.[1] };
+    };
+
+    it.each([
+      ['it never arrived', 'Safety', { category: 'Sales', updatedAt: OPENED_AT }, 'Safety'],
+      ['it had arrived', 'Safety', { category: 'Safety', updatedAt: LATER }, undefined],
+      [
+        'it never arrived and was put back',
+        'Sales',
+        { category: 'Sales', updatedAt: OPENED_AT },
+        undefined,
+      ],
+    ])('saves the rest, and the category if needed: %s', async (_why, wanted, stored, category) => {
+      const { result, sent } = await again(wanted, stored);
+      expect(result).toMatchObject({ kind: 'saved' });
+      expect(sent).toMatchObject({ title: VALUES.title });
+      expect(sent?.category).toBe(category);
+    });
+
+    it.each([
+      ['renamed since', 'Safety', { category: 'Compliance', updatedAt: LATER }, 'Compliance'],
+      ['renamed to what it had before', 'Safety', { category: 'Sales', updatedAt: LATER }, 'Sales'],
+      ['taken away since', 'Safety', { category: null, updatedAt: LATER }, ''],
+      [
+        'renamed since, and put back here',
+        'Sales',
+        { category: 'Compliance', updatedAt: LATER },
+        'Compliance',
+      ],
+    ])(
+      'asks and saves nothing when the category was %s',
+      async (_why, wanted, stored, category) => {
+        const { result, sent } = await again(wanted, stored);
+        expect(result).toEqual({ kind: 'category_moved', category });
+        expect(sent).toBeUndefined();
+      },
+    );
+
+    describe('and one of a picture that got none either', () => {
+      it('sends it when that picture is all that was stored since', async () => {
+        const stored = { category: 'Sales', updatedAt: LATER, coverVersion: 'mine' };
+        const { result, sent } = await again('Safety', stored, 'before');
+        expect(result).toMatchObject({ kind: 'saved' });
+        expect(sent?.category).toBe('Safety');
+      });
+
+      it.each([
+        ['someone renamed it beside my picture', 'Compliance', 'mine'],
+        ['the picture is the one from before', 'Sales', 'before'],
+      ])('asks when %s', async (_why, category, coverVersion) => {
+        const stored = { category, updatedAt: LATER, coverVersion };
+        const { result, sent } = await again('Safety', stored, 'before');
+        expect(result).toEqual({ kind: 'category_moved', category });
+        expect(sent).toBeUndefined();
+      });
+    });
+
+    it('saves nothing when the course cannot be read', async () => {
+      vi.mocked(fetchCourse).mockResolvedValue({
+        ok: false,
+        kind: 'unavailable',
+        reason: 'network',
+      });
+      const values = { ...VALUES, category: 'Safety' };
+      const input = {
+        values,
+        rules: { contentFixed: true },
+        shownCategory: 'Sales',
+        unansweredSince: OPENED_AT,
+      };
+      expect(await changeCourse(COURSE_ID, input)).toEqual({ kind: 'unreachable' });
+      expect(updateCourse).not.toHaveBeenCalled();
+    });
+  });
+
   it('asks for the length of a published video before sending', async () => {
     expect(await changeCourse(COURSE_ID, { values: VIDEO, rules: { needsLength: true } })).toEqual({
       kind: 'invalid',
@@ -302,4 +421,12 @@ describe('publishing', () => {
     expect(await publishCourse(COURSE_ID, 'yes')).toMatchObject({ kind: 'failed' });
     expect(setCoursePublished).not.toHaveBeenCalled();
   });
+});
+
+it('passes on whether the lessons open in order, and says nothing where the form does not', async () => {
+  vi.mocked(updateCourse).mockReset().mockResolvedValue({ ok: true, data: aCourse() });
+  await changeCourse(COURSE_ID, { values: { ...VALUES, inOrder: true }, rules: {} });
+  await changeCourse(COURSE_ID, { values: VALUES, rules: {} });
+  const sent = vi.mocked(updateCourse).mock.calls.map(([, body]) => body.inOrder);
+  expect(sent).toEqual([true, undefined]);
 });

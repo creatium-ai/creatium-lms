@@ -3,6 +3,7 @@ import {
   Group,
   GroupChangesBody,
   GroupParams,
+  GroupSeen,
   GroupsPage,
   GroupsQuery,
   NewGroupBody,
@@ -11,7 +12,7 @@ import {
   countGroups,
   createGroupByHand,
   deleteGroupByHand,
-  findGroup,
+  findGroupToChange,
   listGroups,
   updateGroupByHand,
   type Database,
@@ -21,6 +22,7 @@ import { decodeCursor, encodeCursor } from '../groups/cursor.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { registerGroupMemberRoutes } from './group-members.js';
+import { listGroupsTool } from './people-tools.js';
 
 const GROUP_PATH = '/groups/:id';
 const READ_PEOPLE = 'people.read';
@@ -34,6 +36,7 @@ function registerReading(api: Api, db: () => Database): void {
     access: READ_PEOPLE,
     query: GroupsQuery,
     response: GroupsPage,
+    mcp: listGroupsTool,
     handler: async ({ principal, query }) => {
       const { organisationId } = principal;
       const { q: search, source, limit } = query;
@@ -53,7 +56,9 @@ function registerReading(api: Api, db: () => Database): void {
     params: GroupParams,
     response: Group,
     handler: async ({ principal, params }) =>
-      toGroup(foundOr(await findGroup(db(), principal.organisationId, params.id), NO_SUCH_GROUP)),
+      toGroup(
+        foundOr(await findGroupToChange(db(), principal.organisationId, params.id), NO_SUCH_GROUP),
+      ),
   });
 }
 
@@ -80,17 +85,24 @@ function registerChanging(api: Api, db: () => Database): void {
     handler: async ({ principal, params, body, requestId }) =>
       groupOr(await updateGroupByHand(db(), actorOf(principal, requestId), params.id, body)),
   });
+}
 
-  /** Removes the group and every membership in it; the people stay. Only a group made by hand. */
+/**
+ * Removes the group and every membership in it; the people stay. Only a group made by hand, and only
+ * while the people in it are those the sender saw.
+ */
+function registerDeletion(api: Api, db: () => Database): void {
   api.route({
     method: 'delete',
     path: GROUP_PATH,
     access: MANAGE_PEOPLE,
     params: GroupParams,
+    query: GroupSeen,
     response: z.null(),
     status: 204,
-    handler: async ({ principal, params, requestId }) => {
-      const outcome = await deleteGroupByHand(db(), actorOf(principal, requestId), params.id);
+    handler: async ({ principal, params, query, requestId }) => {
+      const actor = actorOf(principal, requestId);
+      const outcome = await deleteGroupByHand(db(), actor, params.id, query.seenMembersHash);
       if (outcome !== 'deleted') {
         throw refusalOf(outcome);
       }
@@ -102,5 +114,6 @@ function registerChanging(api: Api, db: () => Database): void {
 export function registerGroupRoutes(api: Api, db: () => Database): void {
   registerReading(api, db);
   registerChanging(api, db);
+  registerDeletion(api, db);
   registerGroupMemberRoutes(api, db);
 }

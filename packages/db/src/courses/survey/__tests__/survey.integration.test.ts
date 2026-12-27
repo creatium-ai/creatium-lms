@@ -131,7 +131,12 @@ describe('what a course asks', () => {
       await finisher(course.courseId),
       sent(course, 'More examples', true),
     );
-    const copy = (await copyCourse(t.db, unnamed(org), course.courseId))!;
+    const result = await copyCourse(t.db, unnamed(org), course.courseId);
+    if (!result || result === 'copy_deleted') {
+      throw new Error('Expected a new copy of the course');
+    }
+    expect(result.isNew).toBe(true);
+    const copy = result.course;
     expect(await settingsOf(copy.id)).toEqual(await settingsOf(course.courseId));
     expect(await tallySurvey(t.db, { organisationId: org, courseId: copy.id })).toEqual({
       answers: 0,

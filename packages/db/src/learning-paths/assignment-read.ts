@@ -1,12 +1,14 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { toPage, type Page } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
+import { movedSince } from '../moved-since.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { pathIn } from './paths.js';
 import {
   type AssignmentKey,
   type AssignmentRecord,
+  type DueRequest,
   type DueValues,
   type NamedAssignmentTarget,
 } from './types.js';
@@ -26,6 +28,17 @@ export const dueColumns = (due: DueValues) => ({
   dueAt: due.kind === 'fixed' ? new Date(due.at) : null,
   dueDays: due.kind === 'relative' ? due.days : null,
 });
+
+const sameDue = (one: DueValues, other: DueValues): boolean => {
+  const [mine, theirs] = [dueColumns(one), dueColumns(other)];
+  return mine.dueDays === theirs.dueDays && mine.dueAt?.getTime() === theirs.dueAt?.getTime();
+};
+
+/** Whether the due date in this row was changed since the sender saw it. */
+export const dueMovedSince = (
+  row: Pick<AssignmentRow, 'dueAt' | 'dueDays'>,
+  { due, dueWas }: DueRequest,
+): boolean => movedSince(sameDue, dueOf(row), { at: due, was: dueWas });
 
 interface Named {
   row: AssignmentRow;

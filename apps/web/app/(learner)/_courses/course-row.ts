@@ -1,6 +1,7 @@
 import { ACTIVITY_LABEL, type LinkShown } from '../../_api/link-activity';
 import type { MyCourse, MyCourseKind } from '../../_api/my-course';
 import { percentOfAll, percentSoFar } from '../../admin/_ui/percent';
+import { accessOf, type Access } from './access';
 import { coverOf } from './cover';
 import { coursePath } from '../_ui/routes';
 
@@ -12,12 +13,18 @@ export interface CourseRow {
   title: string;
   /** The address of its picture, the one the admin area shows. */
   cover: string;
-  /** Null once the course is taken offline: it is listed because it was completed. */
+  /**
+   * Null once the course is taken offline: it is listed because it was completed. One whose access
+   * ended keeps its page, which says so and opens nothing.
+   */
   href: string | null;
+  access: Access | null;
   /** What it is, or how many lessons it has. Null for a course completed before it had content. */
   kind: string | null;
   duration: string | null;
   state: CourseState;
+  /** The access ended before it was completed: no state's filter shows it, as no figure counts it. */
+  isOver?: true;
   /** How far, 0 to 100, while in progress. */
   percent: number | null;
   /** Kept from the first time every lesson was done, also when one is added later. */
@@ -126,10 +133,12 @@ export function toCourseRow(item: MyCourse): CourseRow {
     courseId: item.course.id,
     title: item.course.title,
     cover: coverOf(item.course),
-    href: item.available ? coursePath(item.course.id) : null,
+    href: item.available || item.ended ? coursePath(item.course.id) : null,
+    access: accessOf(item),
     kind: kindOf(item, standing.state),
     duration: durationText(item.course.durationSeconds),
-    dueAt: item.dueAt,
+    dueAt: item.ended ? null : item.dueAt,
     ...standing,
+    ...(item.countedAs === 'ended' ? { isOver: true } : {}),
   };
 }

@@ -101,6 +101,7 @@ export interface Abilities {
   canEdit: boolean;
   canSetStatus: boolean;
   canManageRoles: boolean;
+  canDownloadData: boolean;
   deactivateBlocked: 'yourself' | null;
   /** Set when the viewer could change people but not this one. */
   locked: 'above_you' | null;
@@ -114,11 +115,13 @@ export function abilitiesFor(viewer: Viewer, target: Person): Abilities {
   const people = holds(viewer, [MANAGE_PEOPLE]);
   const roles = holds(viewer, [MANAGE_ROLES]);
   const locked = (people || roles) && mayDoMore(viewer, target);
+  const onPerson = people && !locked;
   return {
-    canEdit: people && !locked,
-    canSetStatus: people && !locked,
+    canEdit: onPerson,
+    canSetStatus: onPerson,
     canManageRoles: roles && !locked,
-    deactivateBlocked: people && !locked && target.id === viewer.id ? 'yourself' : null,
+    canDownloadData: onPerson,
+    deactivateBlocked: onPerson && target.id === viewer.id ? 'yourself' : null,
     locked: locked ? 'above_you' : null,
   };
 }

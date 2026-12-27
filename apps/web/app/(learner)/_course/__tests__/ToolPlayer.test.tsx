@@ -5,6 +5,7 @@ import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { launch, readCourse } from '../../_client/learner-api';
 import { CourseView } from '../CourseView';
+import { DONE_BY_TOOL, HOW_IT_COUNTS, NOT_DONE_YET, WAITS_FOR_TOOL } from '../package-copy';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -83,6 +84,39 @@ it('names the site to the start of the launch, and no longer once the learner le
   expect(policy()).toBeUndefined();
 });
 
+it('says that the tool sends the result, and waits for it once the tool is open', async () => {
+  expect(screen.getByText(DONE_BY_TOOL)).toBeTruthy();
+  expect(screen.queryByText(HOW_IT_COUNTS)).toBeNull();
+  await start();
+  expect(screen.queryByText(WAITS_FOR_TOOL)).toBeNull();
+  await openTool();
+  expect(screen.getByText(WAITS_FOR_TOOL)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /finish|done/i })).toBeNull();
+});
+
+it('does not say it waits once a result came that leaves the course open', async () => {
+  await start();
+  await openTool();
+  const { attempt: launched } = ltiAnswer();
+  const read = (lastActivityAt: string) => ({
+    ok: true as const,
+    data: launchedCourse('lti', {
+      state: 'in_progress',
+      attempt: { ...launched, lastActivityAt },
+    }),
+  });
+  vi.mocked(readCourse).mockResolvedValue(read(launched.lastActivityAt));
+  window.dispatchEvent(new Event('focus'));
+  await pass(1000);
+  expect(screen.getByText(WAITS_FOR_TOOL)).toBeTruthy();
+
+  vi.mocked(readCourse).mockResolvedValue(read(DONE));
+  window.dispatchEvent(new Event('focus'));
+  await pass(1000);
+  expect(screen.queryByText(WAITS_FOR_TOOL)).toBeNull();
+  expect(screen.getByText(NOT_DONE_YET)).toBeTruthy();
+});
+
 it('offers a new launch once the tool was opened, as a launch works once', async () => {
   await start();
   await openTool();
@@ -103,4 +137,5 @@ it('shows the completion when the learner comes back after the tool sent its res
   window.dispatchEvent(new Event('focus'));
   await pass(1000);
   expect(screen.getByText('Course completed')).toBeTruthy();
+  expect(screen.queryByText(WAITS_FOR_TOOL)).toBeNull();
 });

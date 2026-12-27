@@ -55,7 +55,7 @@ describe('the AI coach page', () => {
     expect(button(COPY.save).disabled).toBe(true);
     type(COPY.name, ' Ada ');
     type(COPY.link, LINK);
-    const coach = { isOn: true, name: 'Ada', url: LINK };
+    const coach = { name: 'Ada', url: LINK };
     vi.mocked(changeCoachAction).mockResolvedValue({ kind: 'done', coach: { ...NONE, ...coach } });
     fireEvent.click(button(COPY.save));
     expect(await screen.findByText(COPY.saved)).toBeTruthy();
@@ -64,14 +64,64 @@ describe('the AI coach page', () => {
     await waitFor(() => expect(button(COPY.save).disabled).toBe(true));
   });
 
+  it('shows what a colleague changed meanwhile, and does not undo it with the next save', async () => {
+    show({ name: 'Ada', url: LINK });
+    type(COPY.name, 'Bea');
+    const off = { ...NONE, isOn: false, name: 'Bea', url: LINK };
+    vi.mocked(changeCoachAction).mockResolvedValue({ kind: 'done', coach: off });
+    fireEvent.click(button(COPY.save));
+    expect(await screen.findByText(COPY.saved)).toBeTruthy();
+    expect(screen.getByRole('switch', { name: COPY.show }).getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    expect(button(COPY.save).disabled).toBe(true);
+    type(COPY.name, 'Cleo');
+    fireEvent.click(button(COPY.save));
+    await waitFor(() => expect(changeCoachAction).toHaveBeenLastCalledWith({ name: 'Cleo' }));
+  });
+
   it('switches the coach off', async () => {
     show({ name: 'Ada', url: LINK });
     fireEvent.click(screen.getByRole('switch', { name: COPY.show }));
     vi.mocked(changeCoachAction).mockResolvedValue({ kind: 'refused' });
     fireEvent.click(button(COPY.save));
     expect(await screen.findByText(/^Your account may not change this/)).toBeTruthy();
-    expect(changeCoachAction).toHaveBeenCalledWith({ isOn: false, name: 'Ada', url: LINK });
+    expect(changeCoachAction).toHaveBeenCalledWith({ isOn: false });
     expect(button(COPY.save).disabled).toBe(false);
+  });
+
+  it('can be switched on again after a save without an answer, which may have switched it off', async () => {
+    show({ name: 'Ada', url: LINK });
+    const toggle = screen.getByRole('switch', { name: COPY.show });
+    vi.mocked(changeCoachAction).mockResolvedValue({ kind: 'unreachable' });
+    fireEvent.click(toggle);
+    fireEvent.click(button(COPY.save));
+    await waitFor(() => expect(toggle).toHaveProperty('disabled', false));
+    fireEvent.click(toggle);
+    expect(button(COPY.save).disabled).toBe(false);
+
+    const coach = { ...NONE, name: 'Ada', url: LINK };
+    vi.mocked(changeCoachAction).mockResolvedValue({ kind: 'done', coach });
+    fireEvent.click(button(COPY.save));
+    expect(await screen.findByText(COPY.saved)).toBeTruthy();
+    expect(changeCoachAction).toHaveBeenLastCalledWith({ isOn: true });
+    await waitFor(() => expect(button(COPY.save).disabled).toBe(true));
+  });
+
+  it('takes a picture away again that a save without an answer may have stored', async () => {
+    vi.mocked(shrink).mockResolvedValue({ contentType: 'image/png', data: 'AAAA' });
+    show();
+    const file = new File(['x'], 'ada.png', { type: 'image/png' });
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+    await waitFor(() => expect(button(COPY.save).disabled).toBe(false));
+    vi.mocked(changeCoachPictureAction).mockRejectedValue(new Error('offline'));
+    fireEvent.click(button(COPY.save));
+    await waitFor(() => expect(button(COPY.removePicture)).toHaveProperty('disabled', false));
+    fireEvent.click(button(COPY.removePicture));
+    vi.mocked(changeCoachPictureAction).mockResolvedValue({ kind: 'done', coach: NONE });
+    fireEvent.click(button(COPY.save));
+    expect(await screen.findByText(COPY.saved)).toBeTruthy();
+    expect(changeCoachPictureAction).toHaveBeenLastCalledWith(null);
   });
 
   it.each(['http://coach.example.org', 'javascript:alert(1)', 'coach'])(

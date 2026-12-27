@@ -35,6 +35,7 @@ import { registerConsentRoutes } from './routes/consents.js';
 import { registerContextLaunchRoutes } from './routes/context-launch.js';
 import { registerConnectorAppRoutes } from './routes/connector-apps.js';
 import { registerContextPolicyRoutes } from './routes/context-policy.js';
+import { registerDataExportRoutes } from './routes/data-export.js';
 import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
@@ -141,13 +142,14 @@ function registerDataRoutes(
   { lti, invites }: { lti: () => LtiContext; invites: InviteSetup },
   options: WithMail,
 ): void {
-  const { scorm, sampleCourses } = options;
+  const { sampleCourses } = options;
   registerPeopleRoutes(api, db, invites);
   if (options.firstAdminPage) {
     registerFirstAdminRoutes(api, db, options.firstAdminPage, sampleCourses);
   }
   registerProfileRoutes(api, db);
   registerMyAccountRoutes(api, db, invites);
+  registerDataExportRoutes(api, db);
   registerContextPolicyRoutes(api, db);
   registerBrandRoutes(api, db);
   registerWebsiteBrandRoutes(api);
@@ -160,11 +162,11 @@ function registerDataRoutes(
   registerOrgTreeRoutes(api, db);
   registerOverviewRoutes(api, db);
   registerAuditEventRoutes(api, db);
-  registerContentRoutes(api, db, lti, { scorm, sampleCourses, webOrigin: invites.webOrigin });
+  registerContentRoutes(api, db, lti, { ...options, webOrigin: invites.webOrigin });
   registerLtiToolRoutes(api, db, lti);
-  registerLibraryRoutes(api, db);
+  registerLibraryRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
-  registerMailRoutes(api, db, options.mail);
+  registerMailRoutes(api, db, options.mail, invites);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */

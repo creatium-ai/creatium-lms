@@ -3,6 +3,7 @@ import { type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { picturesCanBeFound } from './findable.js';
 import { ofOrganisation, type LessonPageRow } from './read.js';
 
 export interface WrittenPage {
@@ -31,12 +32,30 @@ async function holdPictures(tx: Transaction, organisationId: string, ids: string
   const mine = and(
     eq(lessonPictures.organisationId, organisationId),
     inArray(lessonPictures.id, ids),
+    picturesCanBeFound(organisationId, ids),
   );
   const { id } = lessonPictures;
   return (
     (await tx.select({ id }).from(lessonPictures).where(mine).for('key share')).length ===
     ids.length
   );
+}
+
+/**
+ * Held before the page is looked at, so that its course is neither deleted nor published until the
+ * page is written. The company is held after it, as wherever else both are.
+ */
+async function holdCourseOf(tx: Transaction, organisationId: string, pageId: string) {
+  const { courseId } = courseItems;
+  const itsCourse = tx.select({ courseId }).from(courseItems).where(eq(courseItems.pageId, pageId));
+  await tx
+    .select({ id: courses.id })
+    .from(courses)
+    .where(
+      // A deleted one too: it can be restored, and then published, before the page is written.
+      and(eq(courses.organisationId, organisationId), inArray(courses.id, itsCourse)),
+    )
+    .for('share');
 }
 
 async function isLive(tx: Transaction, pageId: string): Promise<boolean> {
@@ -81,6 +100,7 @@ export const savePage = (
   page: WrittenPage,
 ): Promise<SavePageResult> =>
   db.transaction(async (tx) => {
+    await holdCourseOf(tx, organisationId, id);
     await holdOpenCompany(tx, organisationId, 'share');
     const [held] = await tx
       .select(saved)

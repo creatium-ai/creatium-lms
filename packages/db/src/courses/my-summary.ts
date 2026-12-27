@@ -1,8 +1,16 @@
 import { eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
 import { dueOfEnrolment, toDue } from './due.js';
-import { currentAttempt, itemCounts, visibleTo, type Learner } from './my-course.js';
+import { onlyMarked } from './mark-read.js';
+import {
+  accessOfEnrolment,
+  currentAttempt,
+  itemCounts,
+  visibleTo,
+  type Learner,
+} from './my-course.js';
 
 const { attempts, courses, enrolments } = schema;
 
@@ -15,7 +23,7 @@ export interface MySummaryRequest extends Learner {
 }
 
 export interface MySummary {
-  courses: { total: number; notStarted: number; inProgress: number; completed: number };
+  courses: CourseFigures;
   /** How many of the completed ones have lessons added since. */
   reopened: number;
   dueSoon: number;
@@ -45,11 +53,14 @@ const mine = (db: Database, learner: Learner) =>
       title: courses.title,
       published: courses.published,
       completedAt: enrolments.completedAt,
+      onlyMarked,
       itemCounts,
       progress: attempts.progress,
       timeSpentSeconds: attempts.timeSpentSeconds,
       lastActivityAt: attempts.lastActivityAt,
       due: dueOfEnrolment,
+      access: accessOfEnrolment,
+      countedAs,
     })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
@@ -58,16 +69,24 @@ const mine = (db: Database, learner: Learner) =>
 
 type Row = Awaited<ReturnType<typeof mine>>[number];
 
-/** Lessons to do in a course they had completed. One taken offline has nothing to do. */
-const addedTo = ({ published, completedAt, itemCounts: counts }: Row): number =>
-  published && completedAt && counts ? counts.total - counts.completed : 0;
+const hasEnded = ({ access }: Row): boolean => access?.ended === true;
+
+/**
+ * Lessons to do in a course they had completed. One that cannot be opened has nothing to do, and
+ * neither has one that somebody marked as completed: what they did not do in it is not new.
+ */
+function addedTo(row: Row): number {
+  const { published, completedAt, itemCounts: counts } = row;
+  const isOver = row.onlyMarked || hasEnded(row);
+  return published && completedAt && counts && !isOver ? counts.total - counts.completed : 0;
+}
 
 const DAY_MS = 86_400_000;
 
 /** Still to complete, with a date that has not passed at `asOf` and comes within the days asked. */
-function isDueSoon({ completedAt, due }: Row, { asOf, dueSoonDays }: MySummaryRequest): boolean {
-  const { dueAt } = toDue(due);
-  if (completedAt || dueAt === null) {
+function isDueSoon(row: Row, { asOf, dueSoonDays }: MySummaryRequest): boolean {
+  const { dueAt } = toDue(row.due);
+  if (row.completedAt || hasEnded(row) || dueAt === null) {
     return false;
   }
   const left = dueAt.getTime() - asOf.getTime();
@@ -85,11 +104,14 @@ function monthsOf(rows: readonly Row[], { asOf, months }: MySummaryRequest): MyS
   });
 }
 
-/** Nothing for a course not started. One completed without being opened was last seen then. */
+/**
+ * Nothing for a course not started, nor for one left unfinished whose access ended: there is
+ * nothing to carry on with. One completed without being opened was last seen then.
+ */
 function recentlyIn(row: Row): RecentlyIn[] {
   const { courseId, title, completedAt } = row;
   const lastActivityAt = row.lastActivityAt ?? completedAt;
-  if (!lastActivityAt) {
+  if (!lastActivityAt || (!completedAt && hasEnded(row))) {
     return [];
   }
   const added = addedTo(row);
@@ -114,15 +136,8 @@ export async function readMySummary(db: Database, request: MySummaryRequest): Pr
   const rows = await mine(db, request);
   const visits = rows.flatMap(recentlyIn).sort(latestFirst);
   const lastOpen = visits.find((visit) => visit.state === 'in_progress' || (visit.added ?? 0) > 0);
-  const completed = rows.filter((row) => row.completedAt).length;
-  const inProgress = rows.filter((row) => !row.completedAt && row.lastActivityAt).length;
   return {
-    courses: {
-      total: rows.length,
-      notStarted: rows.length - completed - inProgress,
-      inProgress,
-      completed,
-    },
+    courses: figuresOf(rows),
     reopened: rows.filter((row) => addedTo(row) > 0).length,
     dueSoon: rows.filter((row) => isDueSoon(row, request)).length,
     timeSpentSeconds: rows.reduce((sum, row) => sum + (row.timeSpentSeconds ?? 0), 0),

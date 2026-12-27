@@ -88,7 +88,7 @@ interface CurriculumProps {
   currentId: string;
 }
 
-/** Every module of the course and how far it is, with the lessons of the open one. Any lesson opens at any time. */
+/** Every module of the course and how far it is, with the lessons of the open one. A locked one says what it opens after. */
 export function Curriculum({ outline, currentId }: CurriculumProps): JSX.Element {
   const items = itemsOf(outline);
   const done = doneIn(items);

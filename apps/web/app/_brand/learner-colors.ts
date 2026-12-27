@@ -2,7 +2,7 @@ import type { BrandLook } from '@open-lms/contracts';
 import type { CSSProperties } from 'react';
 import { readable, toHex, toHsl, wordsOn } from './color';
 import { lessonColors } from './lesson-colors';
-import { ALMOST_WHITE, drawnLook, paletteOf, sameLook, STANDARD_LOOK } from './palette';
+import { ALMOST_WHITE, COMPANY_VEIL, drawnLook, hasCompanyLook, paletteOf } from './palette';
 
 /** What a filled shape needs to be seen on teal, such as the button on the current module. */
 const SHAPE_ON_TEAL = 3;
@@ -16,10 +16,12 @@ const UNDER_POINTER = 0.945;
 
 /** Large cards, and the glass of the smaller ones. Buttons, progress and circles have the tint. */
 function surfacesOf({ h, s }: { h: number; s: number }): Record<string, string> {
-  const surface = toHex({ h, s: Math.min(s, 0.7), l: ALMOST_WHITE });
+  const surface = toHex({ h, s: Math.min(s, 0.15), l: ALMOST_WHITE });
   const hover = toHex({ h, s: Math.min(s, 0.7), l: UNDER_POINTER });
   return {
     '--surface': surface,
+    '--white': '#FFFFFF',
+    '--veil': COMPANY_VEIL,
     '--surface-hover': hover,
     '--warm': surface,
     '--glass': 'rgb(255 255 255 / 72%)',
@@ -35,7 +37,7 @@ function surfacesOf({ h, s }: { h: number; s: number }): Record<string, string> 
  * it must. The standard look sets nothing, so a learner theme keeps its own.
  */
 export function learnerStyle(look: BrandLook | null): CSSProperties & Record<string, string> {
-  if (look === null || sameLook(look, STANDARD_LOOK)) {
+  if (!hasCompanyLook(look)) {
     return {};
   }
   const { accentColor } = drawnLook(look);

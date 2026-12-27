@@ -5,6 +5,7 @@ import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-
 import { LINK_ITEM } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { removeEnrolment } from '../../courses/enrolments.js';
 import * as schema from '../../schema.js';
 import { searchMyLessons } from '../search.js';
@@ -62,6 +63,22 @@ describe('what a search in lessons finds', () => {
       },
     ]);
     expect((await search(who, 'a page')).items[0].piece).toBeNull();
+  });
+
+  it('finds and highlights words in a top-level checklist', async () => {
+    const who = await withPage('Before');
+    const [item] = await t.db.select().from(courseItems).where(eq(courseItems.id, who.items[0]));
+    const paragraph = { type: 'paragraph', content: [{ type: 'text', text: 'Wear gloves' }] };
+    const task = { type: 'taskItem', attrs: { checked: false }, content: [paragraph] };
+    const list = { type: 'taskList', content: [task] };
+    await t.db
+      .update(lessonPages)
+      .set({ doc: { type: 'doc', content: [list] } })
+      .where(eq(lessonPages.id, item.pageId as string));
+    expect((await search(who, 'gloves')).items).toMatchObject([
+      { title: 'A page', piece: { text: 'Wear gloves', marks: [[5, 11]] } },
+    ]);
+    expect(await titles(who, 'before')).toEqual([]);
   });
 
   it('is the same with and without accents, in any script', async () => {
@@ -169,6 +186,7 @@ describe('what a search in lessons never finds', () => {
       },
     ],
     ['the lesson was removed', (who) => hideItem(t.db, who.items[0])],
+    ['access has ended', (who) => setEnd(t.db, who, ENDED)],
   ])('is a lesson once %s', async (_what, change) => {
     const who = await withPage('Secret words');
     expect(await titles(who, 'secret')).toEqual(['A page']);

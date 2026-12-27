@@ -27,6 +27,9 @@ import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { startMoveLimit } from './move/overdue.js';
 import { movePauseHours } from './move/settings.js';
+import { startMailQueue } from './mail-queue/start.js';
+import { startMailSweep } from './mail-queue/sweep.js';
+import { queueMail } from './mail-queue/writers.js';
 import { storageAnswers } from './readiness.js';
 import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
@@ -38,6 +41,7 @@ import { startMovingIn } from './move-in/worker.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
+import { startNextCourses } from './next-courses/look.js';
 import { startPageSweep } from './lesson-pages/sweep.js';
 import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
@@ -150,14 +154,22 @@ server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
 const stopMovingIn = moveIn && startMovingIn(moveIn);
+const stopMail = startMailQueue({
+  db,
+  ...queueMail(mailer, invites.webOrigin),
+  log: logTo(logger),
+});
 // The connections kept open to the mail server are ended with the API.
 process.once('SIGTERM', () => {
   void stopMovingIn?.();
-  closeMailer(mailer);
+  // An email that is on its way gets the time to end.
+  void stopMail().finally(() => closeMailer(mailer));
   server.close();
 });
 
 startPageSweep(db, logTo(logger));
+startNextCourses(db, logTo(logger));
+startMailSweep(db, logTo(logger));
 if (sampleCourses) {
   startReadyCourses(db, sampleCourses, logTo(logger));
 }

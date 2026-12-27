@@ -42,6 +42,20 @@ describe('the sentence', () => {
     expect(row(enrolled).facts).toEqual([]);
   });
 
+  it('says who marked a course as completed for whom, with the day and the reason', () => {
+    const within = { type: 'course', id: 'c1', name: 'Fire safety', status: 'active' } as const;
+    const details = { courseId: 'c1', day: '2026-12-01', reason: 'Attended the class' };
+    const marked = row({ action: 'enrolment.marked_complete', details, within });
+    expect(said(marked)).toBe('Maria Santos marked Farid Haddad as completed in Fire safety');
+    expect(marked.facts).toEqual(['Completed on 1 December 2026', 'Why: Attended the class']);
+
+    const undone = { action: 'enrolment.mark_removed', details: { courseId: 'c1' }, within };
+    expect(said(row(undone))).toBe(
+      'Maria Santos undid the completion of Farid Haddad in Fire safety',
+    );
+    expect(row(undone).facts).toEqual([]);
+  });
+
   it('names the team that Home calls "a team"', () => {
     const given = row({ action: 'unit.role_given', details: { role: 'manager', unitId: 'u1' } });
     expect(said(given)).toBe('Maria Santos gave Farid Haddad the Manager role in Sales');
@@ -155,5 +169,15 @@ describe('who is named', () => {
     const self = { type: 'person', id: PERSON_ID, name: 'Farid Haddad', status: 'active' } as const;
     const own = row({ action: 'person.password_changed', actor: self, subject: self, details: {} });
     expect(said(own)).toBe('Farid Haddad changed the password of their own account');
+  });
+
+  it.each([
+    ['person.calendar_link_made', 'made a calendar link for'],
+    ['person.calendar_link_renewed', 'replaced the calendar link of'],
+    ['person.calendar_link_ended', 'turned off the calendar link of'],
+  ] as const)('says %s about the person themselves', (action, did) => {
+    const self = { type: 'person', id: PERSON_ID, name: 'Farid Haddad', status: 'active' } as const;
+    const own = row({ action, actor: self, subject: self, details: {} });
+    expect(said(own)).toBe(`Farid Haddad ${did} their own account`);
   });
 });
