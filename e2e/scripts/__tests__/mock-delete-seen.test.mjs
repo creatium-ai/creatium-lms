@@ -1,6 +1,7 @@
 // The mock API does not delete a draft that was published since it was seen, as the real one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { URLSearchParams } from 'node:url';
 import { publishedUnseen } from '../../mock-api/delete-seen.ts';
 
 const answer = (published, query) =>
