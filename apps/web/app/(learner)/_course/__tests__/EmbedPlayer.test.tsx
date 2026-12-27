@@ -185,12 +185,13 @@ describe('a lesson shown inside the page, once started', () => {
   it('notices a score that came in when the learner comes back from it', async () => {
     show('assessment');
     await press('Start the assessment');
+    expect(screen.queryByText('Lesson completed')).toBeNull();
     const finished = changed(framed('assessment'), (item) =>
       item.id === ITEMS.pricing ? done(item) : item,
     );
     vi.mocked(readOutline).mockResolvedValue({ ok: true, data: finished });
     await act(async () => void window.dispatchEvent(new Event('focus')));
-    expect(screen.getByText('Item completed')).toBeTruthy();
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
     expect(frame()).toBeTruthy();
   });
