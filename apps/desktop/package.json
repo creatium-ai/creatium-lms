@@ -8,7 +8,7 @@
   "main": "main.mjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test __tests__/*.test.mjs",
+    "test": "node --test __tests__/*.test.mjs background/__tests__/*.test.mjs",
     "test:desktop": "node __tests__/smoke.mjs",
     "lint": "eslint ."
   },
