@@ -8,6 +8,9 @@ import { nextMidnight, remindersFor, utcDay, type Reminder } from '../../_home/d
 import { FrameTheme } from '../same-theme';
 
 const Section = styled('section')(({ theme }) => ({
+  width: '100%',
+  maxWidth: theme.breakpoints.values.sm,
+  alignSelf: 'center',
   marginTop: theme.maker.space.xl,
   '& h2': {
     ...theme.typography.sectionTitle,
@@ -45,6 +48,7 @@ const Course = styled('span')(({ theme }) => ({
     ...theme.typography.bodySm,
     fontFamily: 'inherit',
     display: 'block',
+    textWrap: 'balance',
     color: theme.maker.text.secondary,
     '&[data-tone="late"]': { color: theme.maker.status.error.fg },
     '&[data-tone="soon"]': { color: theme.maker.status.warning.fg },
