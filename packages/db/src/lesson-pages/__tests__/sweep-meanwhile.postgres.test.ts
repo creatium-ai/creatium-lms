@@ -1,15 +1,19 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { pageDoc, seedPicture } from '../../__tests__/page-seeds.js';
+import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
+import { PAGE_ITEM, pageDoc, seedPicture } from '../../__tests__/page-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { partOf, whileChanging } from '../../__tests__/while-changing.js';
-import { lessonPictures } from '../../schema.js';
+import { copyCourse } from '../../courses/copy/index.js';
+import { lessonPages, lessonPictures } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
-import { addPage, sweepPages } from '../index.js';
+import { addPage, savePage, sweepPages } from '../index.js';
 
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
+const DRAFT = { published: false, kind: null, contentUrl: null, completionRule: null } as const;
 
 it.runIf(process.env.CI)('has a real Postgres to run on in CI', () => {
   expect(url).toBeTruthy();
@@ -48,6 +52,41 @@ describe.skipIf(!url)(
         (other) => write(partOf(other)),
         () => sweepPages(db),
       );
+      expect(await isThere()).toBe(true);
+    });
+
+    /** A course with a lesson that shows the picture. */
+    async function courseWithIt() {
+      const courseId = await seedCourse(db, org, DRAFT);
+      const module = await seedModule(db, { organisationId: org, courseId });
+      const pictureIds = [pictureId];
+      const [{ id }] = await db
+        .insert(lessonPages)
+        .values({ organisationId: org, doc: pageDoc('Now', pictureIds), pictureIds })
+        .returning();
+      await seedItem(db, module, 0, { ...PAGE_ITEM, pageId: id });
+      const save = async (on: Database, revision: number, pictures: string[]) => {
+        const page = { doc: pageDoc('Now', pictures), pictureIds: pictures };
+        expect(await savePage(on, org, { id, revision }, page)).toMatchObject({ status: 'saved' });
+      };
+      return { courseId, save };
+    }
+
+    it('stays when it is put back into a page', async () => {
+      const { save } = await courseWithIt();
+      await save(db, 1, []);
+      const putBack = (other: TestDb) => save(partOf(other), 2, [pictureId]);
+      await whileChanging(pg, putBack, () => sweepPages(db));
+      expect(await isThere()).toBe(true);
+    });
+
+    it('stays when only the copy of a course still shows it', async () => {
+      const { courseId, save } = await courseWithIt();
+      const copyAlone = async (other: TestDb) => {
+        await copyCourse(partOf(other), unnamed(org), courseId);
+        await save(db, 1, []);
+      };
+      await whileChanging(pg, copyAlone, () => sweepPages(db));
       expect(await isThere()).toBe(true);
     });
 

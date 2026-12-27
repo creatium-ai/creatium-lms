@@ -4,6 +4,11 @@ import { rowsOf } from '../courses/raw.js';
 
 /** The same words under a new id. The pictures are the organisation's, so both show the same ones. */
 export async function copyPage(tx: Transaction, pageId: string): Promise<string> {
+  // Held first, so the sweep takes none of them away: the page can be saved without one before its
+  // copy is there to be found.
+  await tx.execute(sql`select from lesson_pictures
+    where id = any(select unnest(picture_ids) from lesson_pages where id = ${pageId})
+    for key share`);
   const [copy] = await rowsOf<{ id: string }>(
     tx,
     sql`insert into lesson_pages (organisation_id, doc, picture_ids)
