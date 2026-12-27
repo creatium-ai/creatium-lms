@@ -4,6 +4,8 @@ import type { Editor } from '@tiptap/core';
 import { Button } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import { Desk, useDesk } from './Desk';
+import { EditorFrame } from './_frame/EditorFrame';
+import { frameEnabled } from './_frame/enabled';
 import type { PackageAsk, Packing } from './packing';
 import { putPart } from './put';
 import { SaveNote } from './SaveNote';
@@ -16,6 +18,8 @@ import * as S from './write-styles';
 
 export interface WritingScreenProps {
   writing: Writing;
+  /** An existing lesson was loaded and the title still matches it. */
+  hasSavedPage?: boolean;
   packing?: Packing;
   /** Reads the page again, for what someone else saved. */
   onReread: () => void;
@@ -94,6 +98,14 @@ interface PageProps {
 function Page(props: PageProps): JSX.Element {
   const { editor, pictures, writing, note, out, onPackage, children } = props;
   const desk = useDesk({ editor, pictures, onPackage });
+  if (frameEnabled()) {
+    return (
+      <>
+        <EditorFrame desk={desk} writing={writing} note={note} out={out} />
+        {children}
+      </>
+    );
+  }
   return (
     <>
       <S.Bar>

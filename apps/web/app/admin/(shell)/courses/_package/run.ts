@@ -6,7 +6,14 @@ import { lookAt } from './look';
 import { lessonsOf, type AddedLessons } from './lessons';
 import { watchQuiet } from './quiet';
 import { lookText, ONLY_SCORM, refusalTexts } from './refusals';
-import type { AddedPackage, PackageTarget, PackageToSend, SendPackage, StoredItem } from './send';
+import type {
+  AddedPackage,
+  PackageTarget,
+  PackageToSend,
+  SendEnd,
+  SendPackage,
+  StoredItem,
+} from './send';
 
 export type Stage =
   | { kind: 'choosing' }
@@ -42,6 +49,8 @@ export interface PackageUse {
   onStored?: (stored: StoredItem) => void;
   /** No answer came, so the package may be there: looks, before anything is said about it. */
   onLost?: (signal: AbortSignal) => Promise<void>;
+  /** Someone else changed the package there since the one that was shown. */
+  onReplaced?: () => void;
 }
 
 export interface PackageRun extends PackageUse {
@@ -89,7 +98,20 @@ function follow({ file, now }: PackageRun, show: Show) {
   return { onSent, allSent, stop: quiet.stop };
 }
 
+/** The path the API names when the package is not the one that was seen. */
+const REPLACED = 'package';
+type NotAdded = Extract<SendEnd, { ok: false }>;
 const isLost = (code: string): boolean => code === 'unreachable' || code === 'unexpected';
+
+/** The page around the upload hears what this says about the place, before anything is shown. */
+async function tellPlace(run: PackageRun, end: NotAdded, allSent: boolean): Promise<void> {
+  if (allSent && isLost(end.code)) {
+    await run.onLost?.(run.signal);
+  }
+  if (end.problems.includes(REPLACED)) {
+    run.onReplaced?.();
+  }
+}
 
 /** Sends the file to its place. Null: it is there now. */
 async function sendTo(run: PackageRun, what: PackageToSend, show: Show): Promise<string[] | null> {
@@ -107,9 +129,7 @@ async function sendTo(run: PackageRun, what: PackageToSend, show: Show): Promise
     return null;
   }
   const allSent = progress.allSent();
-  if (allSent && isLost(end.code)) {
-    await run.onLost?.(signal);
-  }
+  await tellPlace(run, end, allSent);
   const changesType = has !== 'nothing' && has !== what.kind;
   return refusalTexts({ ...end, changesType, allSent, into });
 }

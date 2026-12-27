@@ -303,6 +303,15 @@ const requests: Record<string, With | With[]> = {
       }),
     ),
   ],
+  'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
+  'PUT /courses/:courseId/survey': at(
+    (a) => `/courses/${a.course}/survey`,
+    () => ({ enabled: false, withNames: false, questions: [] }),
+  ),
+  // A question is only looked for in the survey of the course.
+  'GET /courses/:courseId/survey/questions/:questionId/texts': at(
+    (a) => `/courses/${a.course}/survey/questions/${LAUNCH}/texts`,
+  ),
   'PUT /courses/:courseId/scorm-package': at(
     (a) => `/courses/${a.course}/scorm-package`,
     () => FILE,
@@ -494,6 +503,12 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
+  'GET /me/courses/:courseId/survey': at((a) => `/me/courses/${a.course}/survey`),
+  'POST /me/courses/:courseId/survey': at(
+    (a) => `/me/courses/${a.course}/survey`,
+    () => ({ withNames: true, answers: [{ questionId: LAUNCH, stars: 5 }] }),
+  ),
+  'POST /me/courses/:courseId/survey/skip': at((a) => `/me/courses/${a.course}/survey/skip`),
   'GET /me/lesson-search': at(() => '/me/lesson-search?q=real'),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
   'GET /me/courses/:courseId/items/:itemId/page': at(
@@ -560,6 +575,11 @@ const requests: Record<string, With | With[]> = {
   'GET /progress/courses': [
     at(() => '/progress/courses'),
     at((a) => `/progress/courses?unit=${a.unit}`),
+  ],
+  'GET /progress/courses/:courseId/lessons': [
+    at((a) => `/progress/courses/${a.course}/lessons`),
+    at((a) => `/progress/courses/${a.course}/lessons?unitId=${a.unit}`),
+    at((a) => `/progress/courses/${a.course}/lessons?groupId=${a.group}`),
   ],
   'GET /progress/courses/:courseId/learners': [
     at((a) => `/progress/courses/${a.course}/learners`),

@@ -81,6 +81,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/sweep.ts unusedPictures',
     'videos/sweep.ts claimVideoGarbage',
   ],
+  'a category is counted for as long as a course of it can come back': [
+    'courses/category-limit.ts countNew',
+    'courses/category-limit.ts requireRoom',
+  ],
   'it is the condition for pages and pictures itself': [
     'lesson-pages/findable.ts isInCourse',
     'lesson-pages/findable.ts isOnPage',

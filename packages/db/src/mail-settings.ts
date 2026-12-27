@@ -44,7 +44,10 @@ export interface MailEdit {
   seen?: SeenMail;
   /** For a blank password, the sealed value the API opened for this edit. */
   previous?: string;
-  /** Whether a newer row is what this same save made: its answer was lost, and it came again. */
+  /**
+   * Whether a row is what this same save made, as when its answer was lost and it came again. It is
+   * written once more all the same, and not recorded twice.
+   */
   isSaved?: (row: MailSettingsRow) => boolean;
 }
 
@@ -67,8 +70,9 @@ export function saveMailSettings(
       return 'not_allowed';
     }
     const current = await lockedSettings(tx);
+    const same = current && isSaved?.(current) ? current : undefined;
     if (!isMailAsSeen(current, seen)) {
-      return current && isSaved?.(current) ? current : 'changed_meanwhile';
+      return same ?? 'changed_meanwhile';
     }
     if (previous && !keepsPassword(current, input, previous)) {
       return 'changed_meanwhile';
@@ -79,11 +83,13 @@ export function saveMailSettings(
       .values(values)
       .onConflictDoUpdate({ target: mailSettings.id, set: values })
       .returning();
-    await recordAudit(tx, actor, {
-      action: 'mail_settings.saved',
-      targetId: actor.organisationId,
-      details: { host: saved.host, sender: saved.fromAddress },
-    });
+    if (!same) {
+      await recordAudit(tx, actor, {
+        action: 'mail_settings.saved',
+        targetId: actor.organisationId,
+        details: { host: saved.host, sender: saved.fromAddress },
+      });
+    }
     return saved;
   });
 }

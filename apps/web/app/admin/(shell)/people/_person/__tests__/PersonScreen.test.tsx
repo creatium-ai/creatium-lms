@@ -221,13 +221,15 @@ describe('editing the details', () => {
     ['spaces around the name', { displayName: ' Farid Haddad\u00a0' }, 'Email', 'new@example.com'],
     ['capitals in the email', { email: 'Farid@Example.com' }, 'Name', 'Farid New'],
   ])('sends only what was changed of a person stored with %s', async (_, stored, label, typed) => {
-    show(aPerson({ hasSignedIn: false, ...stored }));
+    const person = aPerson({ hasSignedIn: false, ...stored });
+    show(person);
     answer(done(aPerson()));
     await edit();
     await retype(label, typed);
     await save();
-    const field = label === 'Name' ? 'displayName' : 'email';
-    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'edit', changes: { [field]: typed } });
+    const changes =
+      label === 'Name' ? { displayName: typed } : { email: typed, was: { email: person.email } };
+    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'edit', changes });
   });
 
   it('sends nothing after a save that was refused, when all is as it was again', async () => {
@@ -251,7 +253,7 @@ describe('editing the details', () => {
     await save();
     expect(action).toHaveBeenCalledWith(PERSON_ID, {
       kind: 'edit',
-      changes: { email: 'new@example.org' },
+      changes: { email: 'new@example.org', was: { email: invited.email } },
     });
   });
 
@@ -366,7 +368,7 @@ describe('editing the details', () => {
     await save();
     expect(action).toHaveBeenCalledWith(PERSON_ID, {
       kind: 'edit',
-      changes: { email: 'new@example.org' },
+      changes: { email: 'new@example.org', was: { email: invited.email } },
     });
   });
 

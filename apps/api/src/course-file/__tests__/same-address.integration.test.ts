@@ -1,3 +1,4 @@
+import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { seedCourse, seedModule } from '@open-lms/db/testing';
 import { and, asc, eq, isNull } from 'drizzle-orm';
@@ -11,10 +12,9 @@ const { courseItems, scormPackages } = schema;
 const EXAM = `<item identifier="exam" identifierref="res1"><title>The exam</title>
   <adlcp:masteryscore>50</adlcp:masteryscore></item>`;
 /** Two lessons that open the same file. Only their settings differ. */
-const PACKAGE = buildZip([
-  { name: 'imsmanifest.xml', data: manifest12('index.html', EXAM) },
-  ...validEntries().slice(1),
-]);
+const packageOf = (manifest: string) =>
+  buildZip([{ name: 'imsmanifest.xml', data: manifest }, ...validEntries().slice(1)]);
+const PACKAGE = packageOf(manifest12('index.html', EXAM));
 
 let w: CourseWorld;
 let author: Actor;
@@ -25,11 +25,11 @@ beforeAll(async () => {
 });
 afterAll(() => w.close());
 
-async function course(): Promise<string> {
+async function course(zip = PACKAGE): Promise<string> {
   const courseId = await seedCourse(w.db, w.org, EMPTY);
   const { id } = await seedModule(w.db, { organisationId: w.org, courseId }, 0, 'Practice');
   const path = `/courses/${courseId}/modules/${id}/scorm-package`;
-  expect((await author.upload(path, PACKAGE, 'application/zip', 'post')).status).toBe(201);
+  expect((await author.upload(path, zip, 'application/zip', 'post')).status).toBe(201);
   return courseId;
 }
 
@@ -42,6 +42,12 @@ const lessonsOf = async (courseId: string) =>
     .orderBy(asc(courseItems.position));
 const scoresOf = async (courseId: string) =>
   (await lessonsOf(courseId)).map(({ title, settings }) => [title, settings.masteryScore]);
+
+const takeOut = (itemId: string) =>
+  w.db
+    .update(courseItems)
+    .set({ moduleId: null, removedAt: new Date() })
+    .where(eq(courseItems.id, itemId));
 
 describe('two lessons of one package with the same address', () => {
   it('keep their own settings when they changed places', async () => {
@@ -61,10 +67,26 @@ describe('two lessons of one package with the same address', () => {
   it('do so too when the first was taken out', async () => {
     const id = await course();
     const [first] = await lessonsOf(id);
-    const removed = { moduleId: null, removedAt: new Date() };
-    await w.db.update(courseItems).set(removed).where(eq(courseItems.id, first.id));
+    await takeOut(first.id);
     const { course: made } = await w.bringIn(author, await w.download(author, id));
     expect(await scoresOf(made.id)).toEqual([['The exam', 50]]);
+  });
+
+  it('do so too when their titles were stored before a title had a limit', async () => {
+    const long = (start: string) => start.padEnd(MAX_TITLE_LENGTH + 50, '.');
+    const inFull = [long('Fire safety basics'), long('The exam')];
+    const manifest = manifest12('index.html', EXAM)
+      .replace('Fire safety basics', inFull[0])
+      .replace('The exam', inFull[1]);
+    const id = await course(packageOf(manifest));
+    const [first, second] = await lessonsOf(id);
+    const inPackage = (itemId: string, title: string) =>
+      w.db.update(scormPackages).set({ title }).where(eq(scormPackages.itemId, itemId));
+    await inPackage(first.id, inFull[0]);
+    await inPackage(second.id, inFull[1]);
+    await takeOut(first.id);
+    const { course: made } = await w.bringIn(author, await w.download(author, id));
+    expect(await scoresOf(made.id)).toEqual([[inFull[1].slice(0, MAX_TITLE_LENGTH), 50]]);
   });
 
   it('are taken in the order of the package when the file does not say which is which', async () => {
