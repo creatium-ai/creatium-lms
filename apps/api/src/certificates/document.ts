@@ -89,14 +89,37 @@ function layout(doc: Doc, award: CertificateDetails, logo: boolean) {
   throw new Error('The full certificate does not fit on one page.');
 }
 
-function dates(doc: Doc, award: CertificateDetails, top: number) {
+/** Preserve logical names, including RTL text and long names wrapped over several lines. */
+function readingOrder(doc: Doc) {
+  const parts: PDFKit.PDFStructureElement[] = [];
+  function add(tag: 'H1' | 'P', actual: string, draw: () => number) {
+    const content = doc.markStructureContent(tag);
+    const bottom = draw();
+    doc.endMarkedContent();
+    parts.push(doc.struct(tag, { actual }, content));
+    return bottom;
+  }
+  return {
+    add,
+    finish: () => doc.addStructure(doc.struct('Document', {}, parts)),
+  };
+}
+
+function dates(
+  doc: Doc,
+  award: CertificateDetails,
+  top: number,
+  order: ReturnType<typeof readingOrder>,
+) {
   const x = doc.page.width / 2;
   const span = space.xl * 6;
+  doc.markContent('Artifact');
   doc
     .moveTo(x - span, top)
     .lineTo(x + span, top)
     .lineWidth(t.borderWidth.default)
     .stroke(t.gold[400]);
+  doc.endMarkedContent();
   const items = [
     ['Completed', award.completedOn],
     ['Expiration', award.expiresOn],
@@ -104,15 +127,17 @@ function dates(doc: Doc, award: CertificateDetails, top: number) {
   items.forEach(([name, day], i) => {
     const middle = x + ((i === 0 ? -1 : 1) * span) / 2;
     const label = measure(doc, name, type.label, weight.regular);
-    const y = center(doc, label, top + space.sm, t.text.secondary, middle);
     const value = day ? date.format(new Date(day)) : 'Never';
-    center(
-      doc,
-      measure(doc, value, type.body, weight.medium),
-      y + space.xxs,
-      t.text.primary,
-      middle,
-    );
+    order.add('P', `${name} ${value}`, () => {
+      const y = center(doc, label, top + space.sm, t.text.secondary, middle);
+      return center(
+        doc,
+        measure(doc, value, type.body, weight.medium),
+        y + space.xxs,
+        t.text.primary,
+        middle,
+      );
+    });
   });
 }
 
@@ -120,12 +145,10 @@ function rows(doc: Doc, lines: Line[], top: number, color: string) {
   return lines.reduce((y, line) => center(doc, line, y, color), top);
 }
 
-export function drawCertificate(doc: Doc, award: CertificateDetails, brand?: PrintBrand) {
-  const primary = brand?.primary;
-  const color = primary && /^#[0-9a-f]{6}$/i.test(primary) ? primary : t.surface.action;
-  const plan = layout(doc, award, Boolean(brand?.logo));
+function background(doc: Doc, top: number, brand?: PrintBrand) {
+  doc.markContent('Artifact');
   frame(doc);
-  let y = plan.top;
+  let y = top;
   if (brand?.logo) {
     const width = space.xl * 6;
     doc.image(brand.logo, (doc.page.width - width) / 2, y, {
@@ -135,11 +158,28 @@ export function drawCertificate(doc: Doc, award: CertificateDetails, brand?: Pri
     });
     y += maxLogo + space.xs;
   }
-  y = rows(doc, plan.company, y, t.text.primary);
+  doc.endMarkedContent();
+  return y;
+}
+
+export function drawCertificate(doc: Doc, award: CertificateDetails, brand?: PrintBrand) {
+  const primary = brand?.primary;
+  const color = primary && /^#[0-9a-f]{6}$/i.test(primary) ? primary : t.surface.action;
+  const plan = layout(doc, award, Boolean(brand?.logo));
+  const order = readingOrder(doc);
+  let y = background(doc, plan.top, brand);
+  y = order.add('P', award.company, () => rows(doc, plan.company, y, t.text.primary));
+  doc.markContent('Artifact');
   y = seal(doc, y + space.sm, color);
-  y = center(doc, plan.heading, y + space.sm, t.text.primary);
-  y = rows(doc, plan.name, y + space.sm, color);
-  y = center(doc, plan.completed, y + space.sm, t.text.secondary);
-  y = rows(doc, plan.course, y + space.sm, t.text.primary);
-  dates(doc, award, y + space.sm);
+  doc.endMarkedContent();
+  y = order.add('H1', 'Certificate of completion', () =>
+    center(doc, plan.heading, y + space.sm, t.text.primary),
+  );
+  y = order.add('P', award.recipient, () => rows(doc, plan.name, y + space.sm, color));
+  y = order.add('P', 'completed the course', () =>
+    center(doc, plan.completed, y + space.sm, t.text.secondary),
+  );
+  y = order.add('P', award.course, () => rows(doc, plan.course, y + space.sm, t.text.primary));
+  dates(doc, award, y + space.sm, order);
+  order.finish();
 }

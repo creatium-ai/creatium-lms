@@ -34,6 +34,9 @@ export async function certificatePdf(
     const doc = new PDFDocument({
       size: 'A4',
       layout: 'landscape',
+      tagged: true,
+      displayTitle: true,
+      lang: 'en',
       margin: 0,
       info: { Title: 'Certificate of completion' },
     });

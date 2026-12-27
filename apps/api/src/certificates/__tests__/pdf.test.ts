@@ -48,6 +48,10 @@ describe('local certificate PDF', () => {
     const bytes = pdf?.toString('latin1');
     expect(bytes).toMatch(/^%PDF-/);
     expect(bytes).toContain('/FontFile');
+    expect(bytes).toContain('/StructTreeRoot');
+    expect(bytes).toContain('/Marked true');
+    expect(bytes).toContain('/S /H1');
+    expect(bytes).toContain('/ActualText (Amelia Rose)');
     for (const text of [
       record.award.userId,
       record.award.courseId,
