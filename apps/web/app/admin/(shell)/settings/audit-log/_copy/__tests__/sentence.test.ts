@@ -76,6 +76,18 @@ describe('the sentence', () => {
 });
 
 describe('what the sentence does not say', () => {
+  it('is how many people a removed connector was used by', () => {
+    const subject = party('connector_app', null, 'deleted');
+    const removed = (disconnected: string) =>
+      row({
+        action: 'connector_app.removed',
+        subject,
+        details: { provider: 'google_drive', disconnected },
+      }).facts;
+    expect(removed('1')).toEqual(['1 person disconnected']);
+    expect(removed('0')).toEqual([]);
+  });
+
   it('stands behind it', () => {
     const changed = row({ action: 'person.updated', details: { changed: ['displayName'] } });
     expect(changed.facts).toEqual(['Changed: name']);

@@ -176,11 +176,11 @@ export function removeApp(
     if (!removed) {
       return 'not_found';
     }
-    await endAll(tx, actor.organisationId, provider);
+    const ended = await endAll(tx, actor.organisationId, provider);
     await recordAudit(tx, actor, {
       action: 'connector_app.removed',
       targetId: removed.id,
-      details: { provider },
+      details: { provider, disconnected: String(ended) },
     });
     return 'removed';
   });

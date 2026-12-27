@@ -162,7 +162,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'connector.own_connected': ['connector', { provider: 'google_drive' }],
   'connector.own_disconnected': ['connector', { provider: 'google_drive' }],
   'connector_app.saved': ['connector_app', { provider: 'google_drive' }],
-  'connector_app.removed': ['connector_app', { provider: 'google_drive' }],
+  'connector_app.removed': ['connector_app', { provider: 'google_drive', disconnected: '3' }],
   'ai_provider.saved': [
     'ai_provider',
     { provider: 'azure_openai', changed: ['key', 'model', 'endpoint'] },
