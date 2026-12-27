@@ -5,7 +5,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
 import type {
   CourseEmailsBody,
-  MailOutcome,
   MailSettings,
   Permission,
   Person,
@@ -15,6 +14,7 @@ import { failure, invalid, withBody, withId, type Answer, type SentCode } from '
 import { GROUP_ROUTES } from './groups.ts';
 import { seedGroups, type MockGroup } from './groups-data.ts';
 import { INVITE_ROUTES } from './invites.ts';
+import type { MockMail } from './invites-rules.ts';
 import { COURSE_EMAIL_ROUTES } from './course-emails.ts';
 import { MAIL_ROUTES } from './mail.ts';
 import { REMINDER_ROUTES } from './reminders.ts';
@@ -66,7 +66,7 @@ export type PeopleControl =
   | { op: 'editGroup'; id: string; patch: Partial<MockGroup> }
   | { op: 'removeGroup'; id: string }
   /** How every invite mail goes from now on. `not_configured` also turns `/mail/status` off. */
-  | { op: 'mail'; mode: MailOutcome; needsKey?: true }
+  | { op: 'mail'; mode: MockMail; needsKey?: true }
   /** Whether the install was told its web address. Without it no invite link can be made. */
   | { op: 'web'; known: boolean }
   /** Whether invites make each person's sign-in account, as the answers to an invite say. */
@@ -86,7 +86,7 @@ export interface State {
   failure: PeopleFailureMode | null;
   slow: { q: string; ms: number } | null;
   nobodyListed: boolean;
-  mail: MailOutcome;
+  mail: MockMail;
   mailSettings?: MailSettings['settings'];
   /** The made-up password of those settings. No answer has it. */
   mailPassword?: string;
