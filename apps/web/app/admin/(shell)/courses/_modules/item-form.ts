@@ -1,4 +1,5 @@
 import {
+  cutText,
   MAX_ITEM_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH,
   type CreateCourseBody,
@@ -55,7 +56,7 @@ function titleOf({ title, url }: FormValues, isFixed: boolean): string {
     return typed;
   }
   // Without an address there is no title either, and only the address is to be asked for.
-  return addressName(url).slice(0, MAX_TITLE_LENGTH) || '-';
+  return cutText(addressName(url), MAX_TITLE_LENGTH) || '-';
 }
 
 /** What is wrong with it, said about an item instead of a course. */

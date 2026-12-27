@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   CourseParams,
+  cutText,
   MAX_SEARCH_LENGTH,
   SaveModulesBody,
   type SavedItem,
@@ -101,7 +102,7 @@ export async function findUnanswered(title: unknown, age: unknown): Promise<Foun
   }
   const name = title.trim();
   const query = new URLSearchParams({
-    search: name.slice(0, MAX_SEARCH_LENGTH).trim(),
+    search: cutText(name, MAX_SEARCH_LENGTH).trim(),
     published: 'false',
     mine: 'true',
     limit: String(PAGE),
