@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { Agent, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
-import { type AddressInfo } from 'node:net';
+import { type AddressInfo, type Socket } from 'node:net';
 import { Readable } from 'node:stream';
 import { json } from 'node:stream/consumers';
 import { finished } from 'node:stream/promises';
@@ -15,6 +15,7 @@ import { videoLimits } from '../../videos/settings.js';
 
 const PART = 5 * 1024 * 1024;
 const LIMITS = { ...videoLimits(), partSize: PART, maxBytes: 3 * PART, openPerOrganisation: 500 };
+const FIRST_BYTES = 64 * 1024;
 const TWO_PARTS = mp4({ media: box('mdat', Buffer.alloc(PART)) });
 const VIDEO_LINK = { kind: 'video', url: 'https://example.test/v.mp4' } as const;
 const EMPTY = { published: false, kind: null, contentUrl: null, completionRule: null } as const;
@@ -343,14 +344,22 @@ describe('a part over a real connection', () => {
     const page = Buffer.alloc(PART, '<p>');
     const uploadId = await started(page.length);
     const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    const connections: Socket[] = [];
+    server.on('request', (req) => connections.push(req.socket));
+    /** The rest leaves only when the refusal is read, however fast the computer is. */
     const refusal = async () => {
       const req = sending(uploadId, { 'content-length': String(page.length) }, agent);
-      req.end(page);
+      req.write(page.subarray(0, FIRST_BYTES));
       const [res] = (await once(req, 'response')) as [IncomingMessage];
-      return [res.statusCode, codeOf({ body: await json(res) }), req.reusedSocket];
+      const said = [res.statusCode, codeOf({ body: await json(res) })];
+      req.end(page.subarray(FIRST_BYTES));
+      return said;
     };
-    expect(await refusal()).toEqual([415, 'unsupported_video', false]);
-    expect(await refusal()).toEqual([415, 'unsupported_video', true]);
+    expect(await refusal()).toEqual([415, 'unsupported_video']);
+    expect(await refusal()).toEqual([415, 'unsupported_video']);
+    // As the server sees it: Node's `reusedSocket` is false for a request that waited in line.
+    expect(connections).toHaveLength(2);
+    expect(connections[1]).toBe(connections[0]);
     agent.destroy();
   });
 
