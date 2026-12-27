@@ -119,7 +119,8 @@ see all people.
 `{ "day": "2026-12-01", "reason": "Attended the class" }`, and `DELETE` undoes the completion. Both need
 `enrolments.manage`. Neither touches what the person completed themselves. The lists of learners and
 of a person's courses then have `completionMark`, with the day, the reason and who marked it. Show that
-`day`: `completedAt` is a time near it, which can be on the date before.
+`day`: `completedAt` is a time near it, which can be on the date before. A learning path that was completed
+with such a course has it as `completedDay`.
 
 Both take `was`, the mark the sender saw: `{ "day": "2026-12-01", "reason": "Attended the class" }`, or
 `null` for a new mark where there was none. If the course is marked otherwise by then, the answer is

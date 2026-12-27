@@ -45,6 +45,7 @@ export const toStanding = (row: StandingRow): PathStanding => ({
   completedCourses: row.completedCourses,
   totalCourses: row.totalCourses,
   completedAt: isoText(row.completedAt),
+  ...(row.completedDay ? { completedDay: row.completedDay } : {}),
 });
 
 export const toMyPath = (row: MyPathRow): MyPath => ({

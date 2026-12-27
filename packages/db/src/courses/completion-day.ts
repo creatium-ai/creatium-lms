@@ -8,7 +8,7 @@ export const isToCome = (day: string): SQL<boolean> =>
   sql<boolean>`${day}::date > ((now() + interval '14 hours') at time zone 'UTC')::date`;
 
 /** An hour that is on the same day from Honolulu to Auckland. */
-const hourOf = (day: SQL): SQL => sql`(${day}::date + time '10:00') at time zone 'UTC'`;
+export const hourOf = (day: SQL): SQL => sql`(${day}::date + time '10:00') at time zone 'UTC'`;
 
 /**
  * What is kept as `completedAt`: that hour, and never one still to come. Shortly after midnight far

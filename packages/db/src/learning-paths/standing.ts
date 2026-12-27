@@ -1,6 +1,10 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { hourOf } from '../courses/completion-day.js';
 import { timeText } from '../courses/raw.js';
 import { unitInScope, type UnitScope } from '../unit-scope.js';
+
+// A mark by hand is as late as the day it is for, not as the moment it was made.
+const COUNTS_AT = sql`coalesce(${hourOf(sql`e.completed_day`)}, e.completed_at)`;
 
 /**
  * How far the person of learner row `l` is: the published courses now in the path, and how many
@@ -8,7 +12,8 @@ import { unitInScope, type UnitScope } from '../unit-scope.js';
  */
 export const PROGRESS = sql`cross join lateral (
   select count(*)::int as total, count(e.completed_at)::int as done,
-         max(e.completed_at) as last_done
+         max(e.completed_at) as last_done,
+         (array_agg(e.completed_day order by ${COUNTS_AT} desc nulls last))[1] as last_day
   from learning_path_courses pc
   join courses c on c.id = pc.course_id and c.published
   left join enrolments e on e.user_id = l.user_id and e.course_id = pc.course_id
@@ -32,7 +37,8 @@ export const STANDING_COLUMNS = sql`
   case when l.due_at is null then null else ${timeText(sql`l.due_at`)} end as "dueAt",
   ${OVERDUE} as "overdue",
   s.done as "completedCourses", s.total as "totalCourses",
-  case when ${COMPLETE} then ${timeText(sql`s.last_done`)} end as "completedAt"`;
+  case when ${COMPLETE} then ${timeText(sql`s.last_done`)} end as "completedAt",
+  case when ${COMPLETE} then s.last_day::text end as "completedDay"`;
 
 export interface StandingRow {
   assignedAt: string;
@@ -41,6 +47,8 @@ export interface StandingRow {
   completedCourses: number;
   totalCourses: number;
   completedAt: string | null;
+  /** The day of a mark by hand, if that completed the path. */
+  completedDay: string | null;
 }
 
 /**
