@@ -16,14 +16,15 @@ interface Props {
   loading?: boolean;
 }
 
+const hint = (canAdd = false) => (canAdd ? '\nAssign yourself a course to see it here.' : '');
+
 /** Keep the real words under the placeholders so a long first name wraps the same way. */
 export function Welcome({ coach, loading = false }: Props): JSX.Element {
   const title = useWelcome();
   const admin = useAdminAction();
   const connected = useCoach();
   const talk = coach === undefined ? connected : coach;
-  const next = admin?.add ? '\nAssign yourself a course to see it here.' : '';
-  const message = `You don’t have any courses yet.${next}`;
+  const message = `You don’t have any courses yet.${hint(admin?.add)}`;
   return (
     <Page data-shows-picture>
       <header>
