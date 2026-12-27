@@ -29,6 +29,10 @@ export const CHANGED_MEANWHILE =
 
 export const LOOK_AGAIN = 'Someone changed the lessons. Look again, then publish.';
 
+/** Nobody publishes what they could not look at. */
+export const UNREAD =
+  'What is in this course could not be loaded, so it cannot be published right now. Nothing is lost.';
+
 export const PUBLISHED_MEANWHILE =
   'Someone else published this course in the meantime, so nothing is saved yet. What you changed is still here.';
 

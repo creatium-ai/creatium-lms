@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import type { SaveEnd } from './save-edit';
+import type { Failure } from '../_actions/outcome';
 
-/** Whether learners see what is saved right away: from the start, or as a refused save told. */
+/**
+ * Whether learners see what is saved right away, as the person was told: when the page was opened,
+ * or by a refused save. The page can be read again under an open dialog. What that finds is not
+ * taken over: nobody has read it, so the next save has to ask.
+ */
 export function useLive(atFirst: boolean) {
-  const [isFound, setFound] = useState(false);
-  const learn = (end: SaveEnd) => {
-    if (end.kind === 'refused' && end.failure.kind === 'published_meanwhile') {
-      setFound(true);
+  const [isLive, setLive] = useState(atFirst);
+  const learn = (end: { kind: string; failure?: Pick<Failure, 'kind'> }) => {
+    if (end.failure?.kind === 'published_meanwhile') {
+      setLive(true);
     }
   };
-  return { isLive: atFirst || isFound, learn };
+  return { isLive, learn };
 }

@@ -22,7 +22,7 @@ import {
   type LinkShown,
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
-import { isUnseen, publishModules, type PublishResult } from './modules/publish.js';
+import { asItIs, publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
 import { endUploadsFor } from './opens-another.js';
 import { refusedAsLive, WentLive, type PublishedMeanwhile } from './published-meanwhile.js';
@@ -201,14 +201,6 @@ const turn = (
     }
     return course;
   });
-
-/** What a course of one part answers without a change: it is another than was seen, or so already. */
-function asItIs(found: CourseRow, published: boolean, seen?: number): PublishResult | undefined {
-  if (published && isUnseen(found, seen)) {
-    return { status: 'modules_changed' };
-  }
-  return found.published === published ? { status: 'updated', course: found } : undefined;
-}
 
 /** `seen` is the revision of the modules that whoever publishes looked at. Left out: not known. */
 export async function setPublished(

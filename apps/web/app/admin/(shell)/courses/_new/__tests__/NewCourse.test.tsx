@@ -256,6 +256,15 @@ describe('the three steps of a new course', () => {
     expect(saveModulesAction).toHaveBeenCalledTimes(1);
   });
 
+  it('says that learners get a package at once after someone published the draft', async () => {
+    vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
+    await toContent();
+    await choosePackage();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openDialog(/^SCORM or cmi5/);
+    expect(screen.getByRole('dialog').textContent).toContain(EDITOR_COPY.packageSavesLive);
+  });
+
   it('stays, and says so, when the draft for a package could not be saved', async () => {
     vi.mocked(addCourseAction).mockResolvedValue({ kind: 'forbidden' });
     await toContent();

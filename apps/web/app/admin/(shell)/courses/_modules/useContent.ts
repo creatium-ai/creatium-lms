@@ -164,7 +164,7 @@ function useSaving({ courseId, isLive: wasLive }: ContentOptions, kept: Kept) {
 }
 
 /** What a package does besides going in. It never waits for "Save changes". */
-function packageNote(isReady: boolean, isLive: boolean): string | null {
+export function packageNote(isReady: boolean, isLive: boolean): string | null {
   if (!isReady) {
     return E[isLive ? 'packageSavesLive' : 'packageSaves'];
   }
@@ -179,7 +179,8 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
   const [isDivided, setDivided] = useState(modules.modules.every(({ title }) => title !== null));
   const isReady = isDivided && isStored(kept.edit);
   const packages: PackageHost = {
-    note: packageNote(isReady, saving.isLive),
+    // With nothing to save first nothing asks, so the last thing known is said.
+    note: packageNote(isReady, saving.isLive || (isReady && options.isLive)),
     ready: async () => {
       if (isReady) {
         return { ok: true, courseId, saved: null };

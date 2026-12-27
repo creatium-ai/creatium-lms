@@ -24,8 +24,20 @@ export type PublishResult =
   | { status: 'not_openable' | 'tool_removed'; item: NamedItem };
 
 /** Whether the course is made of something else than what was seen. Not known: no. */
-export const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefined): boolean =>
+const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefined): boolean =>
   seen !== undefined && seen !== modulesRevision;
+
+/** What a course of one part answers without a change: it is another than was seen, or so already. */
+export function asItIs(
+  found: CourseRow,
+  published: boolean,
+  seen?: number,
+): PublishResult | undefined {
+  if (published && isUnseen(found, seen)) {
+    return { status: 'modules_changed' };
+  }
+  return found.published === published ? { status: 'updated', course: found } : undefined;
+}
 
 /**
  * Holds a course whose items may change, to the end. The enrolment rules lock comes first, as
