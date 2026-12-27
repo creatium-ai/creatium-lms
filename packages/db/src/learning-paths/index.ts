@@ -5,6 +5,7 @@ export * from './assignments.js';
 export * from './mine.js';
 export * from './path-courses.js';
 export * from './paths.js';
+export * from './path-seen.js';
 export * from './report.js';
 export * from './types.js';
 export { type StandingRow } from './standing.js';

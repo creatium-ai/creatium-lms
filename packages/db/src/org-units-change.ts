@@ -1,6 +1,7 @@
 import { and, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction, type UnitField } from './audit.js';
 import { changeTree, type UnitRefusal } from './org-tree-change.js';
+import { movedFields } from './moved-since.js';
 import { findUnit, type UnitRow } from './org-units-read.js';
 import { orgUnits } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -19,6 +20,8 @@ export interface UnitPatch {
   kind?: Kind;
   /** `null` moves the unit to the top. */
   parentId?: string | null;
+  /** What the sender saw. Left out, the change is written whatever is there. */
+  was?: { name?: string; parentId?: string | null };
 }
 
 export interface UnitSaved {
@@ -156,6 +159,10 @@ export function updateUnit(
     }
     if (current.source !== 'manual') {
       return { refused: 'synced', source: current.source };
+    }
+    const fields = movedFields(current, patch, patch.was);
+    if (fields.length > 0) {
+      return { refused: 'changed_meanwhile', fields };
     }
     const target = {
       name: patch.name ?? current.name,
