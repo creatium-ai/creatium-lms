@@ -9,7 +9,8 @@ import { CourseEmailsCard } from '../_course-emails/CourseEmailsCard';
 import { PROVIDERS } from './account';
 import * as C from './copy';
 import { LoginFields, SenderFields } from './MailFields';
-import { useMailForm, type MailForm } from './useMailForm';
+import type { MailForm } from './useMailForm';
+import { usePageMailForm } from './usePageMailForm';
 
 function FormActions({ form }: { form: MailForm }): JSX.Element {
   const { doing, answer, run } = form;
@@ -70,7 +71,7 @@ function Problem({ settings }: { settings: MailSettings }): JSX.Element | null {
 }
 
 function Edit({ initial }: { initial: MailSettings }): JSX.Element {
-  const form = useMailForm(initial);
+  const form = usePageMailForm(initial);
   const { source, needsKey } = form.settings;
   if (source === 'server' || (source === 'none' && needsKey)) {
     return <Unavailable settings={form.settings} />;
