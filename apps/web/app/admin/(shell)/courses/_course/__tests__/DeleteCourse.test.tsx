@@ -133,6 +133,34 @@ describe('a draft that someone else published meanwhile', () => {
     },
   );
 
+  it('is not deleted either when the page reads it again behind the open question', async () => {
+    vi.mocked(deleteCourseAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
+    const { rerender } = show(DRAFT);
+    press('Delete course');
+    rerender(published());
+    agree('Delete course');
+    await waitFor(() => expect(told()?.textContent).toContain('so it was not deleted'));
+    expect(vi.mocked(deleteCourseAction).mock.calls).toEqual([[COURSE_ID, false]]);
+    await closed();
+
+    press('Delete course');
+    agree('Delete course');
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(deleteCourseAction).toHaveBeenLastCalledWith(COURSE_ID, true);
+  });
+
+  it('is asked about anew when the question was closed and opened again', async () => {
+    const { rerender } = show(DRAFT);
+    press('Delete course');
+    rerender(published());
+    agree('Cancel');
+    await closed();
+    press('Delete course');
+    agree('Delete course');
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(vi.mocked(deleteCourseAction).mock.calls).toEqual([[COURSE_ID, true]]);
+  });
+
   it('stops saying it once it is a draft again, and asks as for any draft', async () => {
     const { rerender } = await tryIt();
     rerender(published());
@@ -142,6 +170,28 @@ describe('a draft that someone else published meanwhile', () => {
     agree('Delete course');
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(deleteCourseAction).toHaveBeenLastCalledWith(COURSE_ID, false);
+  });
+});
+
+describe('a published course that is a draft by now, behind the open question', () => {
+  const draft = () => screenOf({ kind: 'course', course: { ...DIVIDED, published: false } });
+  const agreeOverDraft = () => {
+    const { rerender } = show();
+    press('Delete course');
+    rerender(draft());
+    agree('Delete course');
+  };
+
+  it('is deleted, as the person agreed to more than that', async () => {
+    agreeOverDraft();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(vi.mocked(deleteCourseAction).mock.calls).toEqual([[COURSE_ID, true]]);
+  });
+
+  it('says why when it cannot be, in the words for a draft', async () => {
+    vi.mocked(deleteCourseAction).mockResolvedValue({ kind: 'conflict' });
+    agreeOverDraft();
+    await waitFor(() => expect(refused()).toContain('Learners cannot open it'));
   });
 });
 
