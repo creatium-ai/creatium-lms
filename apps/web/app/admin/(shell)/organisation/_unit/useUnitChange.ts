@@ -27,6 +27,16 @@ async function send(action: UnitAction): Promise<ShownResult> {
   }
 }
 
+function useProblem() {
+  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState<UnitReason | null>(null);
+  const clear = (): void => {
+    setError(null);
+    setRefused(null);
+  };
+  return { error, setError, refused, setRefused, clear };
+}
+
 /**
  * Sends one change at a time. `onDone` gets the unit after it, or null after a delete. When the
  * unit is gone there is nothing left to change, so the dialog is closed.
@@ -37,8 +47,7 @@ export function useUnitChange(
 ): UnitChange {
   const tree = useOrgTree();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [refused, setRefused] = useState<UnitReason | null>(null);
+  const { setError, setRefused, ...shown } = useProblem();
   const sending = useRef(false);
 
   const run = async (action: UnitAction): Promise<ShownResult | null> => {
@@ -66,9 +75,5 @@ export function useUnitChange(
     }
     return result;
   };
-  const clear = (): void => {
-    setError(null);
-    setRefused(null);
-  };
-  return { busy, error, refused, run, clear };
+  return { busy, run, ...shown };
 }
