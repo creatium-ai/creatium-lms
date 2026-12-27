@@ -1,14 +1,7 @@
 import type { AttemptProgress } from '@open-lms/contracts';
 import { isTransient, type ClientFailure, type ClientResult } from '../_client/learner-api';
-import {
-  clamp,
-  figuresOf,
-  furtherAlong,
-  retrySeconds,
-  same,
-  type PlayerReading,
-  type ReportFigures,
-} from './report-figures';
+import { clamp, figuresOf, furtherAlong, retrySeconds, same } from './report-figures';
+import type { PlayerReading, ReportFigures } from './report-figures';
 
 /**
  * Tells the server how far a video has played, and keeps what the server answered. The player
@@ -173,11 +166,11 @@ class ProgressReporter implements Reporter {
       this.saved(result.data, body);
     } else if (body === this.lastSent || !mayPass(result.failure)) {
       this.failed(result.failure);
-    } else {
-      // The later report carries all of this one: its answer says how that went.
-      this.goOn();
-      this.show();
+      return;
     }
+    // One that failed with a later one after it changes nothing: that one carries all of it.
+    this.goOn();
+    this.show();
   }
 
   private saved(answer: AttemptProgress, body: ReportFigures): void {
@@ -187,8 +180,6 @@ class ProgressReporter implements Reporter {
     this.failures = body === this.lastSent || this.server.completedAt ? 0 : this.failures;
     this.stalled = this.server.timeSpentSeconds > before + EPSILON ? 0 : this.stalled + 1;
     this.world.adopt(this.server.timeSpentSeconds);
-    this.goOn();
-    this.show();
   }
 
   private goOn(): void {
