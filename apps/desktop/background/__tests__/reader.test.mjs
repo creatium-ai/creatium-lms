@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { backgroundCourses } from '../reader.mjs';
+import { newSite, openStore } from '../store.mjs';
+
+const address = 'https://learn.example.org/one';
+const id = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
+
+test('only the fixed learner endpoint in this partition is queried, including on subsequent pages', async () => {
+  const requests = [];
+  const request = async (url, init) => {
+    requests.push(url);
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.credentials, 'same-origin');
+    assert.equal(init.origin, 'https://learn.example.org');
+    assert.equal(init.cache, 'no-store');
+    return {
+      ok: true,
+      status: 200,
+      json: () => ({
+        items: [],
+        nextCursor: requests.length === 1 ? 'x&lms=other' : null,
+      }),
+    };
+  };
+  assert.equal(await backgroundCourses(request, address, 'not-an-id'), null);
+  assert.deepEqual(await backgroundCourses(request, address, id), { id, items: [] });
+  const base = 'https://learn.example.org/learner-api/me/courses?lms=' + id;
+  assert.deepEqual(requests, [base, base + '&cursor=x%26lms%3Dother']);
+});
+
+test('auth failures stop polling, temporary failures leave the schedule intact', async () => {
+  const result = (status) => backgroundCourses(async () => ({ status, ok: false }), address, id);
+  assert.equal(await result(401), null);
+  assert.equal(await result(403), null);
+  await assert.rejects(result(503));
+  await assert.rejects(result(429));
+});
+
+test('partition identities and pause persist independently for companies on the same host', () => {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'lms-store-')), 'background.json');
+  const { data, commit } = openStore(file);
+  const first = newSite(address);
+  const second = newSite('https://learn.example.org/two');
+  assert.notEqual(first.partition, second.partition);
+  data.sites.push(first, second);
+  data.pause = Date.now() + 3600000;
+  commit();
+  assert.deepEqual(openStore(file).data, data);
+  data.sites.shift();
+  commit();
+  assert.deepEqual(openStore(file).data.sites, [second]);
+  assert.ok(!readFileSync(file, 'utf8').includes(first.partition));
+  assert.notEqual(newSite(address).partition, first.partition);
+});
