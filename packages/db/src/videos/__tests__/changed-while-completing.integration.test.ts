@@ -75,6 +75,16 @@ describe('an upload whose course was given something else to open', () => {
     expect([await stateOf(checked), await stateOf(sending)]).toEqual(['deleting', 'deleting']);
   });
 
+  // The same kind, and no address of its own: only which tool it is tells them apart.
+  it('does not take the place of another tool put in place of a tool', async () => {
+    const [first, second] = [await lti(), await lti()];
+    await save({ content: first as CourseChanges['content'] });
+    const video = await uploadTo();
+    expect(await save({ content: second as CourseChanges['content'] })).toBe('updated');
+    expect(await attach(video)).toBe('not_completing');
+    expect(await course()).toMatchObject({ kind: 'lti', ltiToolId: second.ltiToolId });
+  });
+
   it('does not take the place of a newer version of the package', async () => {
     await seedScormPackage(t.db, org, courseId);
     const video = await uploadTo();
