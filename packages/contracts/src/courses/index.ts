@@ -15,6 +15,7 @@ export * from './deleted.js';
 export * from './embed.js';
 export * from './enrolment.js';
 export * from './for-assistants.js';
+export * from './item-package.js';
 export * from './lesson-search.js';
 export * from './linked.js';
 export * from './modules.js';
