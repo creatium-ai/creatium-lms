@@ -21,6 +21,7 @@ export interface BrandScreenProps {
   /** The logo people see until the organisation has its own. */
   logo: string;
   ownAddress?: boolean;
+  previewFonts?: boolean;
 }
 
 /** The learner theme, the logo, the color and the pictures. */
@@ -30,13 +31,20 @@ export function BrandScreen({
   fallback,
   logo,
   ownAddress,
+  previewFonts,
 }: BrandScreenProps): JSX.Element {
   const brand = useBrand(current, fallback);
   return (
     <S.Column>
       <PageHeader title={COPY.title} description={COPY.about} />
       <LiveState brand={brand} />
-      <BrandFields brand={brand} themes={themes} logo={logo} ownAddress={ownAddress} />
+      <BrandFields
+        brand={brand}
+        themes={themes}
+        logo={logo}
+        ownAddress={ownAddress}
+        previewFonts={previewFonts}
+      />
       {brand.changed ? (
         <LeaveQuestion words={brand.busy ? COPY.leavingBusy : COPY.leaving} home={ADMIN_HOME} />
       ) : null}

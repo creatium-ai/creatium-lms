@@ -35,11 +35,21 @@ describe('a cursor', () => {
   });
 });
 
+const MARK = /^[0-9a-f]{16}$/;
+
 describe('a cursor of a member list', () => {
-  it('holds the id of the last person shown and nothing else about them', () => {
+  it('holds the id of the last person shown and a mark of the name, not the name', () => {
     const cursor = encodeMemberCursor({ sortName: 'mina@example.test', id: ID }) ?? '';
-    expect(JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))).toEqual([ID]);
-    expect(decodeMemberCursor(cursor)).toBe(ID);
+    const held: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    expect(held).toEqual([ID, expect.stringMatching(MARK)]);
+    expect(decodeMemberCursor(cursor)?.personId).toBe(ID);
+  });
+
+  it('has another mark once the person has another name', () => {
+    const markOf = (sortName: string) =>
+      decodeMemberCursor(encodeMemberCursor({ sortName, id: ID }) ?? '')?.mark;
+    expect(markOf('mina')).toBe(markOf('mina'));
+    expect(markOf('mina')).not.toBe(markOf('mia'));
   });
 
   it('is nothing when there is no next page, and no person when none was sent', () => {
@@ -49,9 +59,14 @@ describe('a cursor of a member list', () => {
 
   it.each([
     ['a cursor of a list of groups', made(['mentors', ID])],
-    ['an id that is not one', made(['x'])],
+    ['an id that is not one', made(['x', 'ab12'.repeat(4)])],
+    ['an id without a mark', made([ID])],
+    ['a mark that is not one', made([ID, 'mina'])],
     ['a bare id', ID],
-    ['a statement where the id should be', made([`${ID}'; drop table users; --`])],
+    [
+      'a statement where the id should be',
+      made([`${ID}'; drop table users; --`, 'ab12'.repeat(4)]),
+    ],
   ])('is refused when it is %s', (_, cursor) => {
     expect(() => decodeMemberCursor(cursor)).toThrow('Some of the input is not valid');
   });

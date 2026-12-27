@@ -45,7 +45,9 @@ test('a deleted course is found under Status and comes back as a draft', async (
     .poll(() => page.evaluate(() => document.activeElement?.textContent))
     .toContain('is back as a draft');
   await expectSound(page);
-  expect(await courseRequests(request, token)).toContain(`POST /deleted-courses/${id}/restore`);
+  expect((await courseRequests(request, token)).join()).toContain(
+    `POST /deleted-courses/${id}/restore?deletion=`,
+  );
 
   await deleted.courses.link('Open the course').click();
   await expect(deleted.courses.heading(FORKLIFT)).toBeVisible();
@@ -112,6 +114,29 @@ test('one that was deleted again since is not deleted for good before someone lo
   await expect(deleted.said(`“${edited}” is deleted for good.`)).toBeVisible();
   await expect(deleted.row(edited)).toHaveCount(0);
   await expect(deleted.row(FIRE)).toBeVisible();
+});
+
+test('one that was deleted again since comes back only as it is now', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const deleted = new DeletedCoursesPage(page);
+  const token = await signInAs('admin');
+  const id = await deletedCourse(request, token, FORKLIFT);
+  await deleted.open();
+  const edited = `${FORKLIFT}, edited`;
+  await controlCourses(request, token, { op: 'deleted', id, daysAgo: 0, title: edited });
+  await deleted.restore(FORKLIFT).click();
+  const said = deleted.courses.main.getByRole('alert');
+  await expect(said).toContainText(`“${FORKLIFT}” was not restored.`);
+  await expect(deleted.row(edited)).toBeVisible();
+  await expect(deleted.restore(edited)).toBeFocused();
+  await expectSound(page);
+
+  await deleted.restore(edited).click();
+  await expect(deleted.said(`“${edited}” is back as a draft`)).toBeVisible();
+  await expect(deleted.row(edited)).toHaveCount(0);
 });
 
 test('one that went for good meanwhile is not restored, and the page says so', async ({

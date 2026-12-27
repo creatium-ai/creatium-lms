@@ -55,7 +55,24 @@ function take(state: Courses, id: string | undefined): DeletedOne | undefined {
   return one;
 }
 
-export function restoreDeleted(state: Courses, id: string | undefined): Answer {
+/** Only the deletion that was seen: one that was restored and deleted again since has another. */
+function newerThan(state: Courses, id: string | undefined, seen: string | null): Answer | null {
+  const one = state.deleted.find(({ course }) => course.id === id);
+  return one && deletionOf(one) !== seen
+    ? failure('conflict', [{ path: 'query.deletion', message: 'not its latest deletion' }])
+    : null;
+}
+
+/** Without a deletion it comes back as it was deleted last. */
+export function restoreDeleted(
+  state: Courses,
+  id: string | undefined,
+  seen: string | null,
+): Answer {
+  const refused = seen === null ? null : newerThan(state, id, seen);
+  if (refused) {
+    return refused;
+  }
   const one = take(state, id);
   if (!one) {
     return failure('not_found');
@@ -65,11 +82,10 @@ export function restoreDeleted(state: Courses, id: string | undefined): Answer {
   return { status: 200, body: { course: one.course, lost } };
 }
 
-/** Only the deletion that was seen: one that was restored and deleted again since has another. */
 export function dropDeleted(state: Courses, id: string | undefined, seen: string | null): Answer {
-  const one = state.deleted.find(({ course }) => course.id === id);
-  if (one && deletionOf(one) !== seen) {
-    return failure('conflict', [{ path: 'query.deletion', message: 'not its latest deletion' }]);
+  const refused = newerThan(state, id, seen);
+  if (refused) {
+    return refused;
   }
   return take(state, id) ? { status: 200, body: { id } } : failure('not_found');
 }
