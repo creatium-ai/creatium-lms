@@ -1,6 +1,6 @@
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { DELETION, type Things } from './things.js';
+import { DELETION, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
 
@@ -262,7 +262,7 @@ const requests: Record<string, With | With[]> = {
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
   'GET /courses/:courseId/removed-items': at((a) => `/courses/${a.dividedCourse}/removed-items`),
   'POST /courses/:courseId/removed-items/:itemId/restore': at(
-    (a) => `/courses/${a.dividedCourse}/removed-items/${a.removedItem}/restore`,
+    (a) => `/courses/${a.dividedCourse}/removed-items/${a.removedItem}/restore?removal=${REMOVAL}`,
   ),
   'GET /deleted-courses': [
     at(() => '/deleted-courses'),

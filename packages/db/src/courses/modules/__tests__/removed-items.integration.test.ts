@@ -5,6 +5,7 @@ import { seedLtiTool } from '../../../__tests__/lti-seeds.js';
 import {
   COACH_ITEM,
   LINK_ITEM,
+  removalOf,
   seedItem,
   seedModule,
   storedModules,
@@ -55,8 +56,9 @@ const titlesOf = async (courseId: string) =>
   (await read(courseId)).modules.map(({ title, items }) => [title, items.map((i) => i.title)]);
 const list = (courseId: string, more: object = {}) =>
   listRemovedItems(t.db, { organisationId: org, courseId, limit: 10, ...more });
-const restore = (courseId: string, itemId: string) =>
-  restoreItem(t.db, author, { courseId, itemId });
+/** Brings one back, as someone who sees the removal there is. */
+const restore = async (courseId: string, itemId: string) =>
+  restoreItem(t.db, author, { courseId, itemId, removal: await removalOf(t.db, itemId) });
 
 /** Two modules: "Basics" with A and B, and "Practice" with C. */
 async function seeded() {
@@ -227,6 +229,71 @@ describe('a lesson brought back', () => {
     expect(await course()).toMatchObject({ progress: expect.closeTo(1 / 3), completedAt: null });
   });
 
+  describe('that was taken out again since it was seen', () => {
+    const rename = async (courseId: string, itemId: string, title: string) => {
+      const { revision, modules } = await read(courseId);
+      const renamed = modules.map((module) => ({
+        id: module.id,
+        title: module.title ?? '',
+        items: module.items.map(({ id, title: before }) => ({
+          ...{ id, description: null, title: id === itemId ? title : before },
+        })),
+      }));
+      const change = { courseId, revision, modules: renamed };
+      expect((await saveCourseModules(t.db, author, change)).status).toBe('saved');
+    };
+    const seenOf = async (courseId: string) => (await list(courseId))!.items[0].removal;
+
+    it('stays out, and nothing changes; the one there is now comes back with its new name', async () => {
+      const { courseId, a } = await seeded();
+      await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
+      await takeOut(courseId, a);
+      const seen = await seenOf(courseId);
+      await restore(courseId, a);
+      await rename(courseId, a, 'Not for learners yet');
+      await takeOut(courseId, a);
+      const before = [await read(courseId), await auditAbout(t.db, courseId)];
+
+      const answer = await restoreItem(t.db, author, { courseId, itemId: a, removal: seen });
+
+      expect(answer).toEqual({ status: 'removed_again' });
+      expect([await read(courseId), await auditAbout(t.db, courseId)]).toEqual(before);
+      expect((await list(courseId))!.items).toMatchObject([{ title: 'Not for learners yet' }]);
+
+      const place = { courseId, itemId: a, removal: await seenOf(courseId) };
+      expect((await restoreItem(t.db, author, place)).status).toBe('restored');
+      expect((await titlesOf(courseId)).flat(2)).toContain('Not for learners yet');
+      // Someone who gets no answer asks again.
+      expect(await restoreItem(t.db, author, place)).toEqual({ status: 'item_not_found' });
+    });
+
+    it('stays out when nobody says which removal they saw', async () => {
+      const { courseId, a } = await seeded();
+      await takeOut(courseId, a);
+      const answer = await restoreItem(t.db, author, { courseId, itemId: a, removal: undefined });
+      expect(answer).toEqual({ status: 'removed_again' });
+      expect((await list(courseId))!.items).toHaveLength(1);
+    });
+
+    it('is told from the one before by a millionth of a second', async () => {
+      const { courseId, a } = await seeded();
+      await takeOut(courseId, a);
+      const at = (micros: string) =>
+        t.db
+          .update(courseItems)
+          .set({
+            removedAt: sql`date_trunc('day', now()) + ${`123${micros} microseconds`}::interval`,
+          })
+          .where(eq(courseItems.id, a));
+      await at('456');
+      const seen = await seenOf(courseId);
+      await at('457');
+      const answer = await restoreItem(t.db, author, { courseId, itemId: a, removal: seen });
+      expect(answer).toEqual({ status: 'removed_again' });
+      expect((await restore(courseId, a)).status).toBe('restored');
+    });
+  });
+
   it('comes back once, and only into its own course', async () => {
     const { courseId, a } = await seeded();
     const { courseId: another } = await seeded();
@@ -234,7 +301,11 @@ describe('a lesson brought back', () => {
     await takeOut(courseId, a);
     expect(await restore(another, a)).toEqual({ status: 'item_not_found' });
     const stranger = await seedActor(t.db, await seedOrganisation(t.db), 'author');
-    const theirs = await restoreItem(t.db, stranger, { courseId, itemId: a });
+    const theirs = await restoreItem(t.db, stranger, {
+      courseId,
+      itemId: a,
+      removal: await removalOf(t.db, a),
+    });
     expect(theirs).toEqual({ status: 'not_found' });
     expect(await restore(courseId, a)).toMatchObject({ status: 'restored' });
     expect(await restore(courseId, a)).toEqual({ status: 'item_not_found' });

@@ -3,6 +3,7 @@ import { CourseModules, RemovedItemList } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  removalOf,
   seedCourse,
   seedItem,
   seedLtiTool,
@@ -36,6 +37,9 @@ beforeEach(async () => {
 
 const at = (itemId?: string) =>
   `/courses/${courseId}/removed-items${itemId ? `/${itemId}/restore` : ''}`;
+/** Restores one, as someone who sees the removal there is. */
+const restore = async (itemId: string, removal?: string) =>
+  author.call('post', `${at(itemId)}?removal=${removal ?? (await removalOf(w.db, itemId))}`);
 const list = async (query = '') =>
   RemovedItemList.parse((await author.call('get', `${at()}${query}`)).body);
 
@@ -62,7 +66,7 @@ it('lists the lessons taken out, page by page', async () => {
 
 it('brings one back, answers the course and logs only ids', async () => {
   await keepOnly(lessons.guide);
-  const answer = await author.call('post', at(lessons.talk));
+  const answer = await restore(lessons.talk);
   expect(answer.status).toBe(200);
   const { modules } = CourseModules.parse(answer.body);
   expect(modules).toMatchObject([{ items: [{ title: 'Guide' }, { id: lessons.talk }] }]);
@@ -72,10 +76,30 @@ it('brings one back, answers the course and logs only ids', async () => {
   expect(JSON.stringify(line)).not.toContain('Talk');
 });
 
+it.each([
+  ['an older removal than the last one', '?removal=2026-03-01T10:00:00.000000Z'],
+  ['no removal at all', ''],
+])('refuses a restore that names %s, and says so', async (_which, query) => {
+  await keepOnly(lessons.guide);
+  const before = await list();
+  const { status, body } = await author.call('post', `${at(lessons.talk)}${query}`);
+  expect([status, body.error.code]).toEqual([409, 'conflict']);
+  expect(body.error.message).toContain('removed again');
+  expect(body.error.details).toMatchObject([{ path: 'query.removal' }]);
+  expect(await list()).toEqual(before);
+});
+
+it('answers a restore that is sent again as one of a lesson that is not removed', async () => {
+  await keepOnly(lessons.guide);
+  const { removal } = (await list()).items.find(({ id }) => id === lessons.talk)!;
+  expect((await restore(lessons.talk, removal)).status).toBe(200);
+  expect((await restore(lessons.talk, removal)).status).toBe(404);
+});
+
 it('refuses one that learners cannot open, while the course is published', async () => {
   await keepOnly(lessons.guide);
   expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
-  const answer = await author.call('post', at(lessons.coach));
+  const answer = await restore(lessons.coach);
   expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
 });
 
@@ -86,7 +110,7 @@ it('refuses one whose tool was removed, while the course is published, and says 
   await keepOnly(lessons.guide);
   await w.db.update(schema.ltiTools).set({ removedAt: new Date() });
   expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
-  const answer = await author.call('post', at(lab));
+  const answer = await restore(lab);
   expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
   expect(answer.body.error.message).toContain('Lab');
   expect((await list()).items.map(({ id }) => id)).toContain(lab);

@@ -7,6 +7,7 @@ import { type Database } from '../sign-in.js';
 import { type CourseRow } from './content-values.js';
 import { type CourseDeleteResult, wasEnrolledIn } from './delete.js';
 import { type EnrolmentKey } from './enrolment-page.js';
+import { daysAgo } from './kept-days.js';
 import { isDeleted } from './not-deleted.js';
 import { A_RUN, allOf, isAfter, oneByOne, type OnFailed } from './one-by-one.js';
 import { timeText } from './raw.js';
@@ -61,7 +62,7 @@ export const deleteCourseForGood = (
 const isOld = (db: Database | Transaction) =>
   and(
     isDeleted,
-    sql`${courses.deletedAt} < now() - make_interval(days => ${DELETED_COURSE_DAYS})`,
+    sql`${courses.deletedAt} < ${daysAgo(DELETED_COURSE_DAYS)}`,
     openOrganisation(courses.organisationId),
     notExists(
       db.select({ id: enrolments.id }).from(enrolments).where(eq(enrolments.courseId, courses.id)),

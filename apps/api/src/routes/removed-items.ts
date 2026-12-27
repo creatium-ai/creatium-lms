@@ -5,6 +5,7 @@ import {
   type RemovedItem,
   RemovedItemList,
   RemovedItemsQuery,
+  RestoreItemQuery,
 } from '@open-lms/contracts';
 import {
   type Database,
@@ -31,6 +32,12 @@ const REFUSALS: Record<RestoreItemRefusal, () => ApiError> = {
   not_found: noSuchCourse,
   item_not_found: () =>
     new ApiError('not_found', 'There is no such removed lesson. It may be back, or gone for good.'),
+  removed_again: () =>
+    new ApiError(
+      'conflict',
+      'This lesson was restored and removed again since you saw it. Look at it again.',
+      [{ path: 'query.removal', message: 'This is not its latest removal' }],
+    ),
   module_full: conflict('The last module is full. Add a module after it, or make room in it'),
   course_full: conflict('This course is full. Take another lesson out first'),
   not_launchable: conflict('This course is published, and this video has no length yet'),
@@ -78,10 +85,12 @@ export function registerRemovedItems(api: Api, db: () => Database): void {
     path: `${PATH}/:itemId/restore`,
     access: ACCESS,
     params: ItemParams,
+    query: RestoreItemQuery,
     response: CourseModules,
     errors: ['not_found', 'conflict', 'item_not_openable'],
-    handler: async ({ principal, params, requestId, log }) => {
-      const result = await restoreItem(db(), actorOf(principal, requestId), params);
+    handler: async ({ principal, params, query: { removal }, requestId, log }) => {
+      const place = { ...params, removal };
+      const result = await restoreItem(db(), actorOf(principal, requestId), place);
       const course = restored(result);
       log({ level: 'info', msg: 'removed lesson restored', ...params });
       return toCourseModules(db(), principal.organisationId, course);

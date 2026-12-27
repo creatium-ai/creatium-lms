@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
-import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
+import { removalOf, seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation } from '../../__tests__/test-db.js';
@@ -71,7 +71,11 @@ describe.skipIf(!url)(
     async function backWithText({ courseId, itemId, pageId }: Published): Promise<string> {
       const [out] = await db.select().from(courseItems).where(eq(courseItems.id, itemId));
       expect(out.removedAt).toBeInstanceOf(Date);
-      const back = await restoreItem(db, unnamed(org), { courseId, itemId });
+      const back = await restoreItem(db, unnamed(org), {
+        courseId,
+        itemId,
+        removal: await removalOf(db, itemId),
+      });
       expect(back.status).toBe('restored');
       return JSON.stringify((await findPage(db, org, pageId))?.doc);
     }
