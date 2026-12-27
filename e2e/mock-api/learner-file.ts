@@ -5,7 +5,10 @@ import { failure, type Answer } from './answers.ts';
 import type { Enrolled } from './courses-data.ts';
 
 const WHO = ['Name', 'Team'];
-const HOW_FAR = ['Status', 'Enrolled (UTC)', 'Due (UTC)', 'Late', 'Finished (UTC)', 'Score'];
+const HOW_FAR = [
+  ...['Status', 'Enrolled (UTC)', 'Due (UTC)', 'Late', 'Finished (UTC)', 'Score'],
+  'Completed by hand',
+];
 
 const STANDS: Readonly<Record<LearnerStatus, (row: Enrolled) => boolean>> = {
   all: () => true,
@@ -22,6 +25,7 @@ const howFarOf = (row: Enrolled): string[] => [
   row.overdue ? 'Yes' : 'No',
   row.completionMark?.day ?? row.completedAt?.slice(0, 10) ?? '',
   '',
+  row.completionMark ? 'Yes' : 'No',
 ];
 
 const csvOf = (header: readonly string[], rows: readonly string[][]): Answer => ({
