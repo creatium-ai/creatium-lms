@@ -4,11 +4,13 @@ import { Breadcrumbs, Button, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ActionLink, ShellLink } from '../../../_ui/parts';
 import { failureText } from '../_copy/reasons';
+import { ChangedMeanwhile } from '../_form/ChangedMeanwhile';
 import { EMPTY_FORM } from '../_form/course-form';
 import { DetailFields } from '../_form/CourseFields';
 import { Problem } from '../_form/CourseForm';
 import * as S from '../_form/styles';
-import { SUBMIT_ID, useCourseForm } from '../_form/useCourseForm';
+import type { TheirChanges } from '../_form/their-changes';
+import { SUBMIT_ID, useCourseForm, type Problem as FormProblem } from '../_form/useCourseForm';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { LIBRARY_PATH } from '../_library/library-state';
 import { PackagesOff } from '../_package/PackagesOff';
@@ -38,14 +40,28 @@ const Top = ({ title, lead }: { title: string; lead?: string }): JSX.Element => 
   />
 );
 
+interface WhyNotProps {
+  problem: FormProblem | null;
+  theirs: TheirChanges | null;
+  refused: string;
+}
+
+function WhyNot({ problem, theirs, refused }: WhyNotProps): JSX.Element {
+  if (problem?.kind === 'changed_meanwhile') {
+    return <Problem text={<ChangedMeanwhile theirs={theirs} />} />;
+  }
+  return <Problem text={problem ? failureText(problem, refused) : null} />;
+}
+
 function NewFileForm({ kind, categories }: NewFileScreenProps): JSX.Element {
   const C = { ...NEW_FILE_COPY, ...NEW_FILE_COPY[kind] };
-  const save = useSaveOnce();
+  const { save, theirs, taken } = useSaveOnce();
   const { values, errors, set, busy, problem, ...form } = useCourseForm({
     initial: EMPTY_FORM,
     rules: { contentFixed: true },
     next: UPLOAD_AT[kind],
     save,
+    taken,
   });
   return (
     <S.Page>
@@ -60,7 +76,7 @@ function NewFileForm({ kind, categories }: NewFileScreenProps): JSX.Element {
           }}
         >
           <DetailFields {...{ values, errors, set, categories }} disabled={busy} />
-          <Problem text={problem ? failureText(problem, C.refused) : null} />
+          <WhyNot {...{ problem, theirs }} refused={C.refused} />
           <S.Buttons>
             <ActionLink href={LIBRARY_PATH}>{C.cancel}</ActionLink>
             <Button id={SUBMIT_ID} type="submit" size="lg" loading={busy}>

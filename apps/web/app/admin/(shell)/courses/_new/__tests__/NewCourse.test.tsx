@@ -5,7 +5,8 @@ import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isMainButton, stepsShown } from '../../../../../../test/last-step';
 import { renderInTheme } from '../../../../../../test/render';
-import { anAddedPackage } from '../../../../../../test/courses';
+import { aCourse, anAddedPackage } from '../../../../../../test/courses';
+import { seenFormOf } from '../../_form/seen-form';
 import { anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
 import {
   addCourseAction,
@@ -510,6 +511,34 @@ describe('saving a new course', () => {
     expect(again).toBe(first);
     expect(next).not.toBe(first);
     expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows what someone else made of a lost try, then changes only what was typed', async () => {
+    const theirs = aCourse({ id: ID, title: 'Theirs now', content: null, published: false });
+    vi.mocked(addCourseAction).mockResolvedValue({
+      kind: 'changed_meanwhile',
+      now: seenFormOf(theirs),
+    });
+    await toContent();
+    await press(STEP_NAME.preview);
+    await press(/^Save/);
+
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /changed this course meanwhile.*Course name is now “Theirs now”/,
+    );
+    expect(router.push).not.toHaveBeenCalled();
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    await press(/^Save/);
+    expect(changeCourseAction).toHaveBeenCalledWith(
+      ID,
+      expect.objectContaining({
+        values: expect.objectContaining({ title: 'Price talk' }) as unknown,
+        opened: expect.objectContaining({
+          values: expect.objectContaining({ title: 'Theirs now' }) as unknown,
+        }) as unknown,
+      }),
+    );
+    expect(addCourseAction).toHaveBeenCalledTimes(1);
   });
 
   it('stays where it is while it is being saved', async () => {

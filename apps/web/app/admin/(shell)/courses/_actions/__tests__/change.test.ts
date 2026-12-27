@@ -97,6 +97,34 @@ describe('adding a course', () => {
     expect(createCourse).toHaveBeenCalledWith(expect.objectContaining({ key }));
   });
 
+  const KEY = crypto.randomUUID();
+  const made = (changes: Parameters<typeof aCourse>[0] = {}) =>
+    aCourse({
+      title: 'Price talk',
+      description: null,
+      content: { kind: 'link', url: 'https://learn.example.org/p', completionRule: 'on_confirm' },
+      ...changes,
+    });
+
+  it('says a course sent with a key is saved when it has what was sent', async () => {
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: made() });
+    expect(await addCourse(VALUES, KEY)).toEqual({ kind: 'saved', id: COURSE_ID });
+  });
+
+  it.each([
+    ['name', { title: 'Theirs now' }],
+    ['description', { description: 'Their line.' }],
+    ['category', { category: 'Sales' }],
+    ['content', { content: null }],
+  ])('says it changed meanwhile when the %s is not what was sent', async (_name, changes) => {
+    const data = made(changes);
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data });
+    expect(await addCourse(VALUES, KEY)).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { course: { id: COURSE_ID, title: data.title } },
+    });
+  });
+
   it('creates it as the form says and goes to it', async () => {
     vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aCourse() });
     expect(await addCourse(VALUES)).toEqual({ kind: 'saved', id: COURSE_ID });

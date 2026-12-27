@@ -1,35 +1,17 @@
 import 'server-only';
-import {
-  CourseParams,
-  CoverPhoto,
-  LinkCompletionRule,
-  LtiToolParams,
-  PictureBody,
-  type UpdateCourseBody,
-} from '@open-lms/contracts';
-import { revalidatePath } from 'next/cache';
+import { CourseParams, CoverPhoto, PictureBody, type UpdateCourseBody } from '@open-lms/contracts';
 import { z } from 'zod';
-import {
-  createCourse,
-  createToolCourse,
-  fetchCourse,
-  setCoursePublished,
-  updateCourse,
-} from '../../../../_api/courses';
+import { fetchCourse, setCoursePublished, updateCourse } from '../../../../_api/courses';
 import { saveCoursePicture } from '../../../../_api/course-pictures';
-import { coursePath, stateOf, type CourseState } from '../_course/model';
-import { defaultPhotoOf, loadedPictureOf } from '../_cover/picture';
-import {
-  checkForm,
-  errorsOfPaths,
-  FORM_KINDS,
-  type FieldErrors,
-  type FormValues,
-} from '../_form/course-form';
-import { COURSES_PATH } from '../_list/list-state';
+import { stateOf, type CourseState } from '../_course/model';
+import { loadedPictureOf } from '../_cover/picture';
+import { checkForm, type FieldErrors, type FormValues } from '../_form/course-form';
 import { categoryToSave } from './category-to-save';
 import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
+import { BROKEN, done, refusedFor, Text, Values } from './form-input';
 import { failureOf, type Failure } from './outcome';
+
+export { addCourse, addToolCourse } from './add-course';
 
 export type SaveResult =
   | { kind: 'saved'; id: string; updatedAt?: string }
@@ -38,23 +20,6 @@ export type SaveResult =
 
 export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
 
-const Text = z.string().max(20_000);
-// A server action can be called with anything, so what arrives is read like any other input.
-const Values = z.strictObject({
-  title: Text,
-  description: Text,
-  objectives: Text,
-  category: Text,
-  coverPhoto: CoverPhoto.or(z.literal('')),
-  url: Text,
-  kind: z.enum(FORM_KINDS),
-  completionRule: LinkCompletionRule,
-  minutes: Text,
-  seconds: Text,
-  percent: Text,
-  inOrder: z.boolean().optional(),
-});
-const TryKey = z.guid().optional();
 const Rules = z.strictObject({
   needsLength: z.boolean().optional(),
   contentOptional: z.boolean().optional(),
@@ -71,79 +36,6 @@ const SaveInput = z.strictObject({
   /** What the form knows of the course. Left out, its other details are saved whole. */
   opened: openedWith(Values).optional(),
 });
-const BROKEN = { kind: 'failed', requestId: null } as const;
-
-/** The fields that were refused. An older API that does not know `was` refuses the body as a whole. */
-const refusedFor = (paths: readonly string[]): SaveResult =>
-  paths.includes('body') ? BROKEN : { kind: 'invalid', errors: errorsOfPaths(paths) };
-
-/**
- * The photo a new course starts with, also when nobody chose one: stored, so that a new name does
- * not change its picture later.
- */
-const photoFor = ({ coverPhoto, title }: z.infer<typeof Values>): CoverPhoto | undefined =>
-  coverPhoto || defaultPhotoOf(title)?.name;
-
-function done(id: string, updatedAt?: string): SaveResult {
-  revalidatePath(COURSES_PATH);
-  revalidatePath(coursePath(id));
-  return { kind: 'saved', id, updatedAt };
-}
-
-/** Creates a course from the form, as a draft. It may have nothing to open yet. */
-export async function addCourse(input: unknown, sentKey?: unknown): Promise<SaveResult> {
-  const values = Values.safeParse(input);
-  const key = TryKey.safeParse(sentKey);
-  if (!values.success || !key.success) {
-    return BROKEN;
-  }
-  const checked = checkForm(values.data, { contentOptional: true });
-  if (!checked.ok) {
-    return { kind: 'invalid', errors: checked.errors };
-  }
-  const body = { ...checked.body, coverPhoto: photoFor(values.data) };
-  const answer = await createCourse(key.data ? { ...body, key: key.data } : body);
-  if (answer.ok) {
-    return done(answer.data.id);
-  }
-  // The only conflict of a course sent with a key: the one it made has been deleted.
-  if (key.data && answer.kind === 'conflict') {
-    return { kind: 'gone' };
-  }
-  return answer.kind === 'invalid' ? refusedFor(answer.paths) : failureOf(answer);
-}
-
-/** Creates a course that opens an outside tool, as a draft. A tool that is gone is a `conflict`. */
-export async function addToolCourse(input: unknown, tool: unknown): Promise<SaveResult> {
-  const values = Values.safeParse(input);
-  const params = LtiToolParams.safeParse({ toolId: tool });
-  if (!values.success || !params.success) {
-    return BROKEN;
-  }
-  const checked = checkForm(values.data, { contentFixed: true });
-  if (!checked.ok) {
-    return { kind: 'invalid', errors: checked.errors };
-  }
-  const content = { kind: 'lti', toolId: params.data.toolId } as const;
-  const answer = await createToolCourse({
-    ...checked.body,
-    content,
-    coverPhoto: photoFor(values.data),
-  });
-  if (answer.ok) {
-    return done(answer.data.id);
-  }
-  if (answer.kind === 'tools_off') {
-    return { kind: answer.kind, title: null };
-  }
-  if (answer.kind !== 'invalid') {
-    return failureOf(answer);
-  }
-  return answer.paths.some((path) => path.includes('content'))
-    ? { kind: 'conflict' }
-    : refusedFor(answer.paths);
-}
-
 /**
  * The photo to store: the chosen one, else the one the page showed. That one is stored only while
  * the course has no picture: somebody may have added one since the page was opened, and storing a

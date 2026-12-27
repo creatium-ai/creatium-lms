@@ -6,18 +6,14 @@ import {
   UpdateCourseBody,
 } from '@open-lms/contracts';
 import {
-  createCourse,
-  createCourseOnce,
   deleteCourse,
   findCourse,
   setPublished,
   updateCourse,
-  type AuditActor,
   type CourseChangeResult,
   type CourseRow,
   type CourseUpdateResult,
   type Database,
-  type NewCourse,
   type PublishResult,
 } from '@open-lms/db';
 import { actorOf } from '../people/answer.js';
@@ -38,6 +34,7 @@ import {
 import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
+import { courseOfRequest } from './course-try.js';
 import { noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
 import { registerDeletedCourses } from './deleted-courses.js';
 
@@ -76,31 +73,6 @@ function changed(result: PublishResult | CourseUpdateResult): CourseRow {
   throw refusedChange(result.status);
 }
 
-/** The course of this request, new or, for a try sent again, the one that is there. */
-async function made(
-  db: Database,
-  actor: AuditActor,
-  key: string | undefined,
-  sent: NewCourse,
-): Promise<{ course: CourseRow; isNew: boolean }> {
-  if (key === undefined) {
-    const course = await createCourse(db, actor, sent);
-    if (!course) {
-      throw noSuchTool();
-    }
-    return { course, isNew: true };
-  }
-  const result = await createCourseOnce(db, actor, sent, key);
-  if (result === 'deleted') {
-    const message = 'The course that was made with this key has been deleted';
-    throw new ApiError('conflict', message, [{ path: 'body.key', message }]);
-  }
-  if (!result) {
-    throw noSuchTool();
-  }
-  return result;
-}
-
 function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
     method: 'post',
@@ -114,16 +86,21 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
       if (body.content?.kind === 'video' && body.content.url === undefined) {
         throw new ApiError('conflict', REFUSED.no_file);
       }
-      const { course, isNew } = await made(db(), actorOf(principal, requestId), body.key, {
-        title: body.title,
-        description: body.description || null,
-        objectives: body.objectives,
-        category: body.category || null,
-        content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
-        thumbnailUrl: body.thumbnailUrl,
-        coverPhoto: body.coverPhoto,
-        inOrder: body.inOrder,
-      });
+      const { course, isNew } = await courseOfRequest(
+        db(),
+        actorOf(principal, requestId),
+        body.key,
+        {
+          title: body.title,
+          description: body.description || null,
+          objectives: body.objectives,
+          category: body.category || null,
+          content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
+          thumbnailUrl: body.thumbnailUrl,
+          coverPhoto: body.coverPhoto,
+          inOrder: body.inOrder,
+        },
+      );
       if (isNew) {
         logCreated(log, course);
       }
