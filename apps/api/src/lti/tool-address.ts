@@ -1,5 +1,5 @@
-import { lookup } from 'node:dns';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
+import { typedNameLookup, type Resolve } from '../http/typed-name-lookup.js';
 
 /** The address leads to this server, or to a place no tool can be. */
 export class AddressNotAllowed extends Error {
@@ -31,6 +31,10 @@ never.addAddress('::', IPV6);
 never.addSubnet('ff00::', 8, IPV6);
 // Only for translators inside a network. No tool has such an address.
 never.addSubnet('::ffff:0:0:0', 96, IPV6);
+never.addSubnet('64:ff9b:1::', 48, IPV6);
+// Older ways to put an IPv4 address in an IPv6 one, which no network uses any more.
+never.addSubnet('2002::', 16, IPV6);
+never.addRange('::1.0.0.0', '::255.255.255.255', IPV6);
 // Link-local, where clouds hand a server its own passwords, and the clouds that put that elsewhere.
 addIpv4(never, '169.254.0.0', 16);
 never.addSubnet('fe80::', 10, IPV6);
@@ -53,9 +57,7 @@ inside.addSubnet('fc00::', 7, IPV6);
 // Older ways to write an address of such a network, or to put an IPv4 address in an IPv6 one.
 inside.addSubnet('fec0::', 10, IPV6);
 inside.addSubnet('::', 96, IPV6);
-inside.addSubnet('64:ff9b:1::', 48, IPV6);
 inside.addSubnet('2001::', 32, IPV6);
-inside.addSubnet('2002::', 16, IPV6);
 
 export interface AddressRules {
   /** A tool on the same machine, for development only. */
@@ -85,7 +87,7 @@ export function mayCall(
  * connection itself, so a name cannot answer one thing when checked and another when called.
  */
 export const checkedLookup =
-  (rules: AddressRules, resolve: typeof lookup = lookup): LookupFunction =>
+  (rules: AddressRules, resolve: Resolve = typedNameLookup()): LookupFunction =>
   (hostname, options, callback) => {
     resolve(hostname, { ...options, all: true }, (error, found) => {
       if (error) {

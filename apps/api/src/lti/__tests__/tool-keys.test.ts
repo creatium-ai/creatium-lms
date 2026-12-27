@@ -7,6 +7,7 @@ const header = { alg: 'RS256', kid: 'k1' };
 const TOKEN: FlattenedJWSInput = { payload: '', signature: '' };
 const remoteTool = {
   id: crypto.randomUUID(),
+  organisationId: crypto.randomUUID(),
   jwksUrl: 'https://tool.example.test/jwks',
   publicJwk: null,
 };
