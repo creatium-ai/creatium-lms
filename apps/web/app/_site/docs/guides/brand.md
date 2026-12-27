@@ -12,11 +12,7 @@ LMS_LOGO=https://example.org/logo-white.svg
 LMS_LOGO_ON_LIGHT=https://example.org/logo-dark.svg
 ```
 
-2. Start the LMS again. On your own server:
-
-```bash
-docker compose -f deploy/compose/docker-compose.yml --env-file .env up -d --wait
-```
+2. Restart the LMS with the lines under [After a change](settings.md#after-a-change).
 
 | Setting             | Where it shows                                               |
 | ------------------- | ------------------------------------------------------------ |
