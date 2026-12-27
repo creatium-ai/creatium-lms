@@ -66,7 +66,7 @@ describe('company font specimen', () => {
     await screen.findByText('Strong.ttf');
     pick('Emphasis.ttf', 'Italic');
     await screen.findByText('Emphasis.ttf');
-    expect(loaded.size).toBe(3);
+    await waitFor(() => expect(loaded.size).toBe(3));
     expect(screen.getByText('Welcome back, Asha').style.fontFamily).toContain('Preview-');
     await click('Remove Bold font');
     expect(loaded.size).toBe(2);
@@ -97,11 +97,13 @@ describe('company font specimen', () => {
     await open();
     pick('A.ttf');
     await screen.findByText('A.ttf');
-    const first = Array.from(loaded);
+    await waitFor(() => expect(loaded.size).toBe(1));
+    const [first] = loaded;
     pick('B.ttf');
     await screen.findByText('B.ttf');
+    // The name is on the page a moment before the browser has the new face.
+    await waitFor(() => expect(loaded.has(first)).toBe(false));
     expect(loaded.size).toBe(1);
-    expect(Array.from(loaded)).not.toEqual(first);
     cleanup();
     expect(loaded.size).toBe(0);
   });
