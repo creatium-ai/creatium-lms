@@ -5,7 +5,8 @@ import { setInterval } from 'node:timers';
 import { app, net, powerMonitor, session } from 'electron';
 import { openSaved } from './open.mjs';
 import { createTray } from './tray.mjs';
-import { closePanels, notifications, owner, registerPanels, today } from './panels.mjs';
+import { closePanels, owner, registerPanels, today } from './panels.mjs';
+import { preferences } from './preferences.mjs';
 import { openStore, newSite } from './store.mjs';
 import { Monitor } from './monitor.mjs';
 import { watchAccount, watchWindow } from './account.mjs';
@@ -41,14 +42,12 @@ export class Background {
     for (const data of this.data.sites) {
       this.track(data);
     }
-    this.settings = () => {
-      const site = this.active();
-      if (site) {
-        notifications(site);
-      } else {
-        this.select();
-      }
-    };
+    this.settings = preferences({
+      add: this.select,
+      find: (address) => this.#sites.get(address),
+      addresses: () => this.addresses(),
+      remove: (address) => this.remove(address),
+    });
     if (!temporary) {
       this.startTray();
     }
@@ -75,7 +74,10 @@ export class Background {
   launch() {
     app.on('activate', () => this.open());
     app.on('second-instance', () => this.open());
-    this.select();
+    const login = process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin;
+    if (!process.argv.includes('--background') && !login) {
+      this.select();
+    }
   }
 
   closed() {

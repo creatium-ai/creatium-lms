@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { startupControl } from '../startup.mjs';
+
+for (const platform of ['win32', 'darwin']) {
+  test(platform + ' startup stays off until explicitly enabled and is reversible', () => {
+    let saved;
+    const app = {
+      isPackaged: true,
+      getLoginItemSettings: () => saved ?? { openAtLogin: false },
+      setLoginItemSettings: (options) => {
+        saved = options;
+      },
+    };
+    const control = startupControl(app, platform, 'app.exe');
+    assert.equal(control.read(), false);
+    assert.equal(saved, undefined);
+    assert.throws(() => control.set('true'));
+    control.set(true);
+    assert.equal(control.read(), true);
+    if (platform === 'darwin') {
+      assert.deepEqual(saved, { openAtLogin: true });
+    } else {
+      assert.deepEqual(saved.args, ['--background']);
+      assert.equal(saved.path, 'app.exe');
+    }
+    control.set(false);
+    assert.equal(control.read(), false);
+  });
+}
+
+test('reports a login item blocked by the system', () => {
+  const control = startupControl(
+    {
+      isPackaged: true,
+      setLoginItemSettings() {},
+      getLoginItemSettings: () => ({ openAtLogin: false }),
+    },
+    'win32',
+    'app.exe',
+  );
+  assert.throws(() => control.set(true), /did not change/);
+});

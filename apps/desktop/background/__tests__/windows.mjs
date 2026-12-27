@@ -55,12 +55,21 @@ const address = 'http://127.0.0.1:' + server.address().port;
 const course = address + '/courses/' + courses[0].course.id;
 let app;
 
-async function start() {
+async function start(background = false) {
   app = await electron.launch({
     executablePath,
-    args: [path.resolve(import.meta.dirname, '../..'), '--user-data-dir=' + profile],
+    args: [
+      path.resolve(import.meta.dirname, '../..'),
+      '--user-data-dir=' + profile,
+      ...(background ? ['--background'] : []),
+    ],
     timeout: 60000,
   });
+  if (background) {
+    // On a slow shutdown the alarm can become due before the new process
+    // starts. In that case the reminder itself must be the first window.
+    return app.firstWindow({ timeout: 60000 });
+  }
   const chooser = await app.firstWindow();
   await expect(chooser.getByLabel('LMS address')).toBeVisible();
   return chooser;
@@ -133,8 +142,8 @@ async function empty() {
   info('Confirmed zero BrowserWindows.');
 }
 
-async function clickReminder(title = 'Course reminder') {
-  const toast = await app.waitForEvent('window', { timeout: 60000 });
+async function clickReminder(title = 'Course reminder', restored) {
+  const toast = restored ?? (await app.waitForEvent('window', { timeout: 60000 }));
   await expect(toast.locator('strong')).toHaveText(title);
   await capture(toast, title === 'Course reminder' ? 'reminder' : 'overdue');
   const opened = app.waitForEvent('window', { timeout: 30000 });
@@ -159,19 +168,59 @@ async function courseReminder(home) {
   return clickReminder('A course is overdue');
 }
 
+async function settings() {
+  const saved = JSON.parse(await readFile(path.join(profile, 'background.json'), 'utf8'));
+  const partition = 'persist:lms-' + saved.sites[0].partition;
+  const opened = app.waitForEvent('window');
+  await app.evaluate(({ Menu }) => {
+    const file = Menu.getApplicationMenu().items.find((entry) => entry.label === 'File');
+    file.submenu.items.find((entry) => entry.label === 'Settings…').click();
+  });
+  const page = await opened;
+  await expect(page.locator('li')).toHaveCount(1);
+  await capture(page, 'settings');
+  const win = await app.browserWindow(page);
+  for (const width of [390, 1440]) {
+    await win.evaluate((win, width) => win.setContentSize(width, 560), width);
+    if ((await page.evaluate(() => window.innerWidth)) !== width) {
+      await page.setViewportSize({ width, height: 560 });
+    }
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+    await capture(page, 'settings-' + width);
+  }
+  await win.evaluate((win) => win.setContentSize(520, 540));
+  if (page.viewportSize()) {
+    await page.setViewportSize({ width: 520, height: 540 });
+  }
+  await page.getByText('Remove', { exact: true }).click();
+  await capture(page, 'remove');
+  await page.getByText('Remove LMS', { exact: true }).click();
+  await expect(page.locator('li')).toHaveCount(0);
+  await expect
+    .poll(() =>
+      app.evaluate(async ({ session }, name) => {
+        const cookies = await session.fromPartition(name).cookies.get({ name: 'fictional' });
+        return cookies.length;
+      }, partition),
+    )
+    .toBe(0);
+  const cleared = JSON.parse(await readFile(path.join(profile, 'background.json'), 'utf8'));
+  assert.deepEqual(cleared.sites, []);
+  await capture(page, 'empty');
+}
+
 try {
   const launcher = await start();
   await arm(await connect(launcher), true);
   const first = await clickReminder();
   await arm(first, false);
   await app.close();
-  const restored = await start();
-  await expect(restored.locator('li')).toHaveCount(1);
-  await restored.close();
-  await empty();
-  const afterRestart = await clickReminder();
+  const restored = await start(true);
+  assert.equal(app.windows().length, 1);
+  const afterRestart = await clickReminder('Course reminder', restored);
   await courseReminder(afterRestart);
-  info('Restart and second click passed.');
+  await settings();
+  info('Restart, second click and removal passed.');
 } finally {
   server.close();
   await app?.close();

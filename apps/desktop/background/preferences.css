@@ -1,0 +1,69 @@
+:root {
+  background: #fff;
+}
+header,
+li div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+h2 {
+  font-weight: 550;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+li {
+  padding: 18px 0 12px;
+  border-bottom: 1px solid #e0e6e3;
+}
+strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  margin-bottom: 4px;
+}
+li button {
+  padding: 6px 0;
+  color: #14666a;
+  font-size: 14px;
+}
+.remove {
+  color: #943d2c;
+}
+#add {
+  color: white;
+  background: #104d52;
+  border-radius: 7px;
+}
+#add:hover {
+  background: #073c41;
+}
+dialog {
+  color: inherit;
+  border: 0;
+  border-radius: 14px;
+  padding: 24px;
+  width: min(94%, 420px);
+}
+dialog::backdrop {
+  background: #0c32365c;
+}
+dialog p {
+  margin-top: 12px;
+}
+#status:empty {
+  margin: 0;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
