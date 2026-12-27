@@ -64,6 +64,15 @@ export const FIELDS: Readonly<Record<PlainField, FieldCopy>> = {
       'This is not a public key we can use. Paste an RSA key of 2048 bits or more, or an EC key (P-256 or P-384), and never a private key.',
   },
 };
+/** A tool that is there since an earlier try, and that somebody else has changed. */
+export const movedText = (both: string): string =>
+  [
+    'This tool was changed since you added it, so your changes were not saved.',
+    'The form shows what is there now, with what you typed.',
+    ...(both ? [`You both changed ${both}.`] : []),
+    'Look it over and save again.',
+  ].join(' ');
+
 export const KEEP_KEY =
   'A key is saved, and is not shown again. Paste a new one only to replace it.';
 

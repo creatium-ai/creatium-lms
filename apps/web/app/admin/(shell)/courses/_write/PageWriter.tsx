@@ -21,6 +21,8 @@ export interface PageWriterProps {
   onWritten: (written: Written) => void;
   onClose: () => void | Promise<boolean>;
   onLeave: () => void;
+  /** What holds the page was changed by somebody else: said here, over the words. */
+  meanwhile?: string | null;
 }
 
 type Opened = { page: LessonPage | null } | 'opening' | 'failed';

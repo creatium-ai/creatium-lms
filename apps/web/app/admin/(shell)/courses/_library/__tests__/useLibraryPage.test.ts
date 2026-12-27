@@ -142,3 +142,56 @@ describe('a new page whose first answer was lost', () => {
     expect(next).not.toBe(first);
   });
 });
+
+describe('a new page that someone else changed after its first answer was lost', () => {
+  const theirs = () => pageItem('Theirs now');
+
+  /** The first try arrives without an answer, and the item is renamed before the second. */
+  async function retried() {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(async () => {
+      stored = theirs();
+      return { ok: true, data: stored };
+    });
+    const added = vi.fn();
+    const shown = renderHook(() => useLibraryPage(added, vi.fn())).result;
+    act(() => shown.current.write());
+    await write(shown, 'Our plan');
+    await write(shown, 'Our plan', NEW_PAGE);
+    return { shown, added };
+  }
+
+  it('stays open, says what it is called now, and overwrites nothing', async () => {
+    const { shown, added } = await retried();
+
+    expect(shown.current.open).not.toBeNull();
+    expect(shown.current.meanwhile).toMatch(/was changed after you opened this page.*“Theirs now”/);
+    expect(shown.current.meanwhile).toMatch(/Its words there are not these.*Done again/);
+    await write(shown, 'Our plan for spring', NEW_PAGE);
+    expect(sent()).toEqual([]);
+    expect(added).not.toHaveBeenCalled();
+  });
+
+  it('gives it what was written here once Done is chosen again', async () => {
+    const { shown, added } = await retried();
+    await close(shown);
+
+    expect(sent()).toEqual([{ title: 'Our plan', content: { kind: 'page', pageId: NEW_PAGE } }]);
+    expect(stored).toMatchObject({ title: 'Our plan', content: { pageId: NEW_PAGE } });
+    expect(shown.current.open).toBeNull();
+    expect(added).toHaveBeenCalledWith('Our plan');
+  });
+
+  it('does not send it by the Done that found the change', async () => {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(async () => {
+      stored = theirs();
+      return { ok: true, data: stored };
+    });
+    const shown = show();
+    act(() => shown.current.write());
+    await write(shown, 'Our plan');
+    await close(shown);
+
+    expect(shown.current.open).not.toBeNull();
+    expect(sent()).toEqual([]);
+  });
+});

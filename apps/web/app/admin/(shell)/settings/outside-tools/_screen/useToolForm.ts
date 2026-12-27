@@ -8,8 +8,10 @@ import type { AddResult, ChangeResult } from '../_actions/tools';
 import { reasonText } from '../_copy/reasons';
 import { SAID } from '../_copy/screen';
 import { TOOL_FIELDS, valuesOf, type ToolField, type ToolValues } from '../_state/form';
+import { movedTool } from '../_state/moved-tool';
 import type { OutsideTool } from '../_state/tool';
 import { useSeenTool } from './useSeenTool';
+import type { Refused } from '../_actions/outcome';
 
 interface FormState {
   wrong: readonly ToolField[];
@@ -24,6 +26,8 @@ export interface ToolForm extends FormState {
   set: (change: Partial<ToolValues>) => void;
   idOf: (field: ToolField) => string;
   submit: (event: FormEvent) => void;
+  /** The tool the form changes: the given one, or one an earlier try added. Null: a new one. */
+  tool: OutsideTool | null;
   /** The tool that was just added: from then on the dialog is about our addresses. */
   added: OutsideTool | null;
 }
@@ -44,33 +48,71 @@ function useFocusOnWrong(wrong: readonly ToolField[], base: string): void {
   }, [wrong, base]);
 }
 
+interface Heard {
+  changes: Changes;
+  onChanged: () => void;
+  setAdded: (tool: OutsideTool) => void;
+  setState: (state: FormState) => void;
+  onMoved: (tool: OutsideTool) => void;
+  onRefused: (refused: Refused) => void;
+}
+
+/** What the form does with each answer. */
+function answersOf(on: Heard) {
+  return (result: AddResult | ChangeResult | null): void => {
+    if (result === null) {
+      return;
+    }
+    if (result.kind === 'added') {
+      on.setAdded(result.tool);
+    } else if (result.kind === 'moved') {
+      on.onMoved(result.tool);
+    } else if (result.kind === 'changed') {
+      on.changes.say({ tone: 'done', text: SAID.changed });
+      on.onChanged();
+    } else if (result.kind === 'invalid') {
+      on.setState({ wrong: result.fields, problem: null });
+    } else if (result.kind === 'refused') {
+      on.onRefused(result);
+    }
+  };
+}
+
+/** The tool the form changes: the given one, or one that an earlier try to add had made. */
+function useThere(tool: OutsideTool | null) {
+  const [met, meet] = useState<OutsideTool | null>(null);
+  // Of a tool that is being added: the same for every try, so it is registered once.
+  const [addKey] = useState(newId);
+  return { there: tool ?? met, seen: useSeenTool(tool, met), meet, addKey };
+}
+
 /** The form that adds a tool, or changes one. */
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
   const base = useId();
-  const seen = useSeenTool(tool);
-  // Of a tool that is being added: the same for every try, so it is registered once.
-  const [addKey] = useState(newId);
+  const { there, seen, meet, addKey } = useThere(tool);
   const [values, setValues] = useState(() => valuesOf(tool));
   const [state, setState] = useState<FormState>(CLEAN);
   const [added, setAdded] = useState<OutsideTool | null>(null);
   useFocusOnWrong(state.wrong, base);
+  const onMoved = (found: OutsideTool) => {
+    const moved = movedTool(found, values);
+    meet(found);
+    setValues(moved.values);
+    setState({ wrong: [], problem: moved.problem });
+  };
+  const onRefused = (refused: Refused) => {
+    seen.hear(refused, values);
+    setState({ wrong: [], problem: reasonText(refused.reason, refused.requestId) });
+  };
+  const hear = answersOf({ changes, onChanged, setAdded, setState, onMoved, onRefused });
   const send = async (body: unknown): Promise<void> => {
-    const result = await changes.run<AddResult | ChangeResult>(() =>
-      tool
-        ? changeToolAction(tool.id, body, seen.allowedBefore(values))
-        : addToolAction({ ...(body as object), addKey }),
+    hear(
+      await changes.run<AddResult | ChangeResult>(() =>
+        there
+          ? changeToolAction(there.id, body, seen.allowedBefore(values))
+          : addToolAction({ ...(body as object), addKey }),
+      ),
     );
-    if (result?.kind === 'added') {
-      setAdded(result.tool);
-    } else if (result?.kind === 'changed') {
-      changes.say({ tone: 'done', text: SAID.changed });
-      onChanged();
-    } else if (result?.kind === 'invalid') {
-      setState({ wrong: result.fields, problem: null });
-    } else if (result?.kind === 'refused') {
-      seen.hear(result, values);
-      setState({ wrong: [], problem: reasonText(result.reason, result.requestId) });
-    }
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
@@ -83,5 +125,5 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
     }
   };
   const set = (change: Partial<ToolValues>) => setValues((now) => ({ ...now, ...change }));
-  return { values, set, idOf: (field) => `${base}-${field}`, ...state, submit, added };
+  return { values, set, idOf: (field) => `${base}-${field}`, ...state, submit, added, tool: there };
 }
