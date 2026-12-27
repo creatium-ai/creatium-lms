@@ -2,9 +2,10 @@ import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { dueColumns, dueMovedSince, dueOf, findAssignment } from './assignment-read.js';
+import { applyPathAgain } from './apply-again.js';
+import { dueColumns, dueMovedSince, dueOf, findAssignment, sameDue } from './assignment-read.js';
 import { duePassed } from './assignments.js';
-import { type AssignmentRecord, type DueRequest, type PathActor } from './types.js';
+import { type AssignmentRecord, type DueRequest, type DueValues, type PathActor } from './types.js';
 
 const { learningPathAssignments: a } = schema;
 
@@ -25,6 +26,19 @@ export type RedateResult =
   | { status: 'changed'; assignment: AssignmentRecord }
   | { status: 'not_found' | 'due_passed' | 'due_moved' };
 
+/** Whether it changed anything. The same date again still finds people an apply had missed. */
+async function redate(
+  tx: Transaction,
+  current: typeof a.$inferSelect,
+  due: DueValues,
+): Promise<boolean> {
+  if (sameDue(dueOf(current), due)) {
+    return applyPathAgain(tx, current.organisationId, current.pathId);
+  }
+  await tx.update(a).set(dueColumns(due)).where(eq(a.id, current.id));
+  return true;
+}
+
 /** A new due date for everyone the assignment covers; the update fires the apply that redates. */
 export function changeAssignmentDue(
   db: Database,
@@ -44,13 +58,14 @@ export function changeAssignmentDue(
     if (!current || dueMovedSince(current, change)) {
       return { status: current ? 'due_moved' : 'not_found' };
     }
-    await tx.update(a).set(dueColumns(change.due)).where(eq(a.id, current.id));
-    const details = { assignmentId: current.id, kind: current.kind, due: change.due.kind };
-    await recordAudit(tx, actor, {
-      action: 'learning_path.assignment_changed',
-      targetId: change.pathId,
-      details,
-    });
+    if (await redate(tx, current, change.due)) {
+      const details = { assignmentId: current.id, kind: current.kind, due: change.due.kind };
+      await recordAudit(tx, actor, {
+        action: 'learning_path.assignment_changed',
+        targetId: change.pathId,
+        details,
+      });
+    }
     const assignment = await findAssignment(tx, actor.organisationId, current.id);
     return { status: 'changed', assignment: assignment as AssignmentRecord };
   });
