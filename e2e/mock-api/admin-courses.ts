@@ -314,7 +314,8 @@ function savePicture({ token, state, body }: Call, course: Course): Answer {
 
 function change(call: Call, course: Course): Answer {
   const refused =
-    changedMeanwhile(course, call.body) ?? categoryRefused(call.state.courses, call.body.category);
+    changedMeanwhile(course, call.body) ??
+    categoryRefused(call.state.courses, call.body.category, course);
   if (refused) {
     return refused;
   }

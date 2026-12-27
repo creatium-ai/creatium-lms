@@ -16,14 +16,22 @@ const FULL: ErrorBody = {
 const namesOf = (courses: readonly Course[]): Set<string> =>
   new Set(courses.flatMap(({ category }) => category?.toLowerCase() ?? []));
 
-/** Null when a course may be filed under it: there is room, or it is a category in use. */
+/**
+ * Null when a course may be filed under it: there is room, or it is a category in use. `moved`: the
+ * course that is filed under it from now on, which may be the last one of the category it leaves.
+ */
 export function categoryRefused(
   courses: readonly Course[],
   category: string | null | undefined,
+  moved?: Course,
 ): Answer | null {
   const names = namesOf(courses);
-  const isNew = Boolean(category) && !names.has(category?.toLowerCase() ?? '');
-  return isNew && names.size >= LIMIT ? { status: 409, body: FULL } : null;
+  if (!category || names.has(category.toLowerCase())) {
+    return null;
+  }
+  const staying = namesOf(courses.filter((course) => course !== moved));
+  const isFull = staying.size + 1 > Math.max(names.size, LIMIT);
+  return isFull ? { status: 409, body: FULL } : null;
 }
 
 /** The names of the categories that are missing until there is no room for another one. */
