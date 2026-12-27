@@ -2,6 +2,7 @@
 
 import type { ContextLaunchResponse } from '@open-lms/contracts';
 import { useCallback, useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
 import type { LivePlayable } from '../_course/use-course';
 import { isTransient, sendLaunchResult, type ClientFailure } from '../_client/learner-api';
 
@@ -48,6 +49,7 @@ export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayabl
   const known = useRef<number | undefined>(undefined);
   const sent = useRef<Set<string>>(new Set());
   const { took, fail } = live;
+  const leaveStale = useFreshAfterLeaving();
   const save = useCallback(async () => {
     const given = known.current;
     setSaving('saving');
@@ -59,12 +61,13 @@ export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayabl
       return;
     }
     const { failure } = result;
+    leaveStale();
     if (isElsewhere(failure) || isTransient(failure)) {
       setSaving(isElsewhere(failure) ? 'elsewhere' : 'failed');
     } else {
       fail(failure);
     }
-  }, [launchId, took, fail]);
+  }, [launchId, took, fail, leaveStale]);
   const send = useOneAtATime(save);
   const finish = useCallback(
     (given?: number) => {
