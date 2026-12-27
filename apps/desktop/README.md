@@ -24,9 +24,19 @@ pnpm --filter @open-lms/desktop test:desktop
 
 The desktop check needs a graphical session and the Electron runtime. It starts an ephemeral loopback server, serves the LMS sample lesson from this repository, and checks navigation, bad addresses, unreachable pages, embedded frames and session isolation. Set `DESKTOP_EVIDENCE` to a folder to save launcher and lesson screenshots.
 
+## Course reminders
+
+From a signed-in LMS window, choose **File → Course notifications**. Enable desktop notifications, select the events and quiet hours, then save. Each window starts with reminders off. Preferences last only for that window and sign-in. Turning them off cancels the next check, closes the current reminder and ignores pending results.
+
+The app checks the existing learner course list on save and every 15 minutes. It uses the same-origin learner endpoint and the LMS identifier of the open page. Requests run in the main frame's isolated world. Authentication stays with that window. The network request is read-only and redirects are disabled.
+
+New enrolments after opt-in, deadlines three days away or tomorrow, and the first day overdue are supported. Due days follow the LMS in UTC. Quiet hours follow this computer's clock. One notification groups changes, without course names. Clicking it rechecks access before opening the course or course list. The computer's own notification permissions still apply.
+
+The smoke test uses an isolated loopback site, a stub notification sink and the local settings window. No system notification is sent. Unit tests use a fake clock and scheduler.
+
 ## Scope of this draft
 
-- The local chooser alone has a preload script. The main process checks its sender and frame, validates addresses and exposes two named actions. Remote windows and lesson frames have no native bridge or Node integration.
+- Only the bundled chooser and settings pages have preload scripts. Each page gets its own named actions. The main process checks the sender and frame. Remote windows and lesson frames have no native bridge or Node integration.
 - Each site uses a sandboxed, isolated session. Downloads and permission requests are disabled. Top-level redirects outside the site are blocked. Other web destinations require confirmation before opening in the default browser. Same-site popups reuse the current window.
 - Use sites with same-origin sign-in. Company or Google sign-in with a return link requires a separate browser handoff and secure credential storage. There is no native token store in this draft.
-- No notifications, calendar access, auto-start, updates or installers. Keep distribution and download links disabled until signed releases are available for the supported systems. This development launcher loads the existing web font and picture directly from the checkout.
+- Feedback and newly unlocked lessons need a shared event feed. No calendar access, auto-start, updates or installers. Keep distribution and download links disabled until signed releases are available for the supported systems. This development launcher loads the existing web font and picture directly from the checkout.

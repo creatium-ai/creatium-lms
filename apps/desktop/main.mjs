@@ -3,7 +3,8 @@ import process from 'node:process';
 import { pathToFileURL, URL } from 'node:url';
 import { app, ipcMain, Menu } from 'electron';
 import { siteAddress } from './address.mjs';
-import { createWindow, loadSite, reveal } from './windows.mjs';
+import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
+import { attachReminders, notificationMenu, registerSettings } from './reminders/desktop.mjs';
 
 app.enableSandbox();
 app.setName('Your LMS');
@@ -19,16 +20,12 @@ function selectSite() {
     reveal(chooser);
     return;
   }
-  const win = createWindow(app.name, path.join(import.meta.dirname, 'preload.cjs'));
+  const win = localWindow(app.name, path.join(import.meta.dirname, 'preload.cjs'));
   chooser = win;
-  win.webContents.on('will-navigate', (event) => event.preventDefault());
-  win.webContents.on('will-redirect', (event) => event.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.once('closed', () => {
     chooser = undefined;
     pending?.destroy();
   });
-  win.once('ready-to-show', () => reveal(win));
   void win.loadFile(launcher);
 }
 
@@ -53,6 +50,7 @@ async function connect(value) {
       return 'Couldn’t open this LMS. Check the address and your connection, then try again.';
     }
     sites.set(address, win);
+    attachReminders(win, address);
     win.once('closed', () => {
       sites.delete(address);
       if (!quitting && !sites.size) {
@@ -88,6 +86,7 @@ function makeMenu() {
       label: 'File',
       submenu: [
         { label: 'Open or switch LMS…', accelerator: 'CmdOrCtrl+L', click: selectSite },
+        notificationMenu,
         { type: 'separator' },
         { role: 'close' },
         ...(!mac ? [{ role: 'quit' }] : []),
@@ -119,6 +118,7 @@ app.on('window-all-closed', () => {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(makeMenu());
+  registerSettings();
   fromLauncher('connect', connect);
   fromLauncher('addresses', () => [...sites.keys()]);
   app.on('activate', () => {

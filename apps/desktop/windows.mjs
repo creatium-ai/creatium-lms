@@ -5,13 +5,14 @@ import { URL } from 'node:url';
 import { BrowserWindow, dialog, shell } from 'electron';
 import { destination } from './address.mjs';
 
-export function createWindow(title, preload) {
+export function createWindow(title, preload, size = {}) {
   const win = new BrowserWindow({
     title,
     width: 1180,
     height: 780,
     minWidth: 480,
     minHeight: 530,
+    ...size,
     show: false,
     backgroundColor: '#fffcf7',
     webPreferences: {
@@ -29,6 +30,15 @@ export function createWindow(title, preload) {
   session.setPermissionCheckHandler(() => false);
   session.on('will-download', (event) => event.preventDefault());
   win.on('page-title-updated', (event) => event.preventDefault());
+  return win;
+}
+
+export function localWindow(title, preload, size) {
+  const win = createWindow(title, preload, size);
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
+  win.webContents.on('will-redirect', (event) => event.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.once('ready-to-show', () => reveal(win));
   return win;
 }
 

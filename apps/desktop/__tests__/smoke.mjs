@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect as check } from '@playwright/test';
 import executablePath from 'electron';
+import { checkReminderSettings, companyPage, serveCourses } from './settings.mjs';
 
 const output = process.env.DESKTOP_EVIDENCE;
 const expect = check.configure({ timeout: 15000 });
@@ -18,7 +19,9 @@ const picture = await readFile(path.join(entry, 'sample.webp'));
 const profile = await mkdtemp(path.join(tmpdir(), 'your-lms-test-'));
 const server = createServer((request, response) => {
   response.setHeader('Content-Type', 'text/html');
-  if (request.url === '/entry/sample.html') {
+  if (request.url.startsWith('/learner-api/me/courses?')) {
+    serveCourses(request, response);
+  } else if (request.url === '/entry/sample.html') {
     response.end(lesson);
   } else if (request.url === '/entry/sample.webp') {
     response.setHeader('Content-Type', 'image/webp');
@@ -30,8 +33,15 @@ const server = createServer((request, response) => {
   } else if (request.url === '/embed') {
     response.end('<p>Embedded lesson</p>');
   } else {
+    if (['/one', '/two'].includes(request.url)) {
+      response.setHeader(
+        'Set-Cookie',
+        'fictional=' + request.url.slice(1) + '; HttpOnly; SameSite=Lax; Path=/',
+      );
+    }
     response.end(
-      '<h1>Northwind Learning</h1><a href="/lesson">Open lesson</a>' +
+      companyPage +
+        '<h1>Northwind Learning</h1><a href="/lesson">Open lesson</a>' +
         '<a href="/elsewhere">Redirect</a><a href="file:///fake">Local file</a>' +
         '<iframe src="/embed"></iframe>',
     );
@@ -123,6 +133,7 @@ async function checkSessions(app, launcher) {
   await checkRemote(first);
   const second = await openSite(app, launcher, address + '/two');
   assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);
+  await checkReminderSettings(app, first, second, screenshot);
   await launcher.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(launcher.locator('li')).toHaveCount(2);
   await launcher.getByText(address + '/one').click();
