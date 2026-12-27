@@ -93,6 +93,17 @@ it('does not take it for a result of the tool that was there before it', async (
   expect(await toolsWithResults(t.db, org)).toEqual(new Set([second]));
 });
 
+it('does not take it for a result of a tool that the lesson went back to', async () => {
+  const learner = await seedToolLessons(t.db, org);
+  const { id: second } = await seedLtiTool(t.db, org);
+  await sends(learner, GOING_ON);
+  await opensNow(learner.items[0], second);
+  await sends({ ...learner, toolId: second });
+  await opensNow(learner.items[0], learner.toolId);
+  await sends(learner, { ...GOING_ON, timestamp: later() });
+  expect(await toolsWithResults(t.db, org)).toEqual(new Set([second]));
+});
+
 it('says nothing of the results of another company', async () => {
   const other = await seedOrganisation(t.db);
   await sends(await seedToolLessons(t.db, other));
