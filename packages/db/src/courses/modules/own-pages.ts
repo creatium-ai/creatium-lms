@@ -1,5 +1,6 @@
 import { type Transaction } from '../../audit.js';
 import { ownPages } from '../../lesson-pages/copy.js';
+import { haveAllPages } from '../../lesson-pages/read.js';
 import { type ModulePlan, type PlacedItem } from './plan.js';
 
 /**
@@ -7,10 +8,7 @@ import { type ModulePlan, type PlacedItem } from './plan.js';
  * the library, gets a copy: writing on in one place must not change the other. Undefined when one
  * of the pages is gone.
  */
-export async function withOwnPages(
-  tx: Transaction,
-  plan: ModulePlan,
-): Promise<ModulePlan | undefined> {
+async function withOwnPages(tx: Transaction, plan: ModulePlan): Promise<ModulePlan | undefined> {
   const { added, changed, removed } = plan.items;
   const wanted = [...changed, ...added].flatMap(({ id, pageId }) =>
     pageId ? [{ pageId, itemId: id }] : [],
@@ -26,3 +24,14 @@ export async function withOwnPages(
   });
   return { ...plan, items: { changed: changed.map(withOwn), added: added.map(withOwn), removed } };
 }
+
+const pagesOf = ({ items }: ModulePlan): string[] =>
+  [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
+
+/** Undefined when it names a page that is not the company's, or that the sweep just took. */
+export const withItsPages = async (
+  tx: Transaction,
+  organisationId: string,
+  plan: ModulePlan,
+): Promise<ModulePlan | undefined> =>
+  (await haveAllPages(tx, organisationId, pagesOf(plan))) ? withOwnPages(tx, plan) : undefined;

@@ -13,8 +13,7 @@ import {
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
-import { haveAllPages } from '../../lesson-pages/read.js';
-import { withOwnPages } from './own-pages.js';
+import { withItsPages } from './own-pages.js';
 import { type MayOpenAt, overHttps, withLiveTools } from './tools.js';
 import { nextRevision } from './revision.js';
 import { requireSeenTitles } from './seen-titles.js';
@@ -123,9 +122,6 @@ function prepare(
   return kindFixed ? 'kind_in_use' : { plan, modules };
 }
 
-const pagesOf = ({ items }: ModulePlan): string[] =>
-  [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
-
 function refusalBefore(
   course: CourseRow,
   { canChange, modules }: ReadModules,
@@ -176,10 +172,6 @@ async function completed(
 const closedIn = ({ published }: CourseRow, { plan, modules }: Ready): NamedItem | undefined =>
   published ? closedItem(modules) : closedItem([{ items: plan.items.added }]);
 
-/** Undefined when it names a page that is not the company's, or that the sweep just took. */
-const withItsPages = async (tx: Transaction, { organisationId }: CourseRow, plan: ModulePlan) =>
-  (await haveAllPages(tx, organisationId, pagesOf(plan))) ? withOwnPages(tx, plan) : undefined;
-
 const noteChange = (tx: Transaction, actor: AuditActor, targetId: string, counts: ModuleCounts) =>
   recordAudit(tx, actor, {
     action: 'course.modules_changed',
@@ -215,7 +207,7 @@ async function saveInto(
   if (course.published && !canBePublished(ready.modules)) {
     return { status: 'not_launchable' };
   }
-  const plan = await withItsPages(tx, course, ready.plan);
+  const plan = await withItsPages(tx, course.organisationId, ready.plan);
   if (!plan) {
     return { status: 'no_such_page' };
   }
