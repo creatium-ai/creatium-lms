@@ -123,6 +123,114 @@ describe('a server that does not answer', () => {
   });
 });
 
+describe('work that is saved a part at a time after a failed try', () => {
+  const FAILED = { status: 503 };
+  const ON_ITS_WAY = { event: 'saved', waiting: true };
+  const numbered = (length: number) => Array.from({ length }, (_, index) => String(index));
+
+  it('is not called saved before the last part is: too many calls for one request', async () => {
+    const p = player([FAILED]);
+    p.add(...numbered(4001));
+    p.sender.commit(false);
+    await settled();
+    expect(p.sent.map((s) => [s.from, s.calls.length])).toEqual([
+      [0, 4000],
+      [0, 4000],
+      [4000, 1],
+    ]);
+    expect(p.events).toEqual([WAITING, ON_ITS_WAY, { event: 'saved' }]);
+  });
+
+  it('is not called saved before the last part is: too large for one request', async () => {
+    const p = player([FAILED]);
+    p.add(...Array.from({ length: 20 }, () => 'é'.repeat(64_000)));
+    p.sender.commit(false);
+    await settled();
+    const parts = p.sent.length - 1;
+    expect(parts).toBeGreaterThan(2);
+    const before = Array.from({ length: parts - 1 }, () => ON_ITS_WAY);
+    expect(p.events).toEqual([WAITING, ...before, { event: 'saved' }]);
+  });
+
+  it('is finished with the last part', async () => {
+    const p = player([FAILED]);
+    p.add(...numbered(4001));
+    p.sender.commit(true);
+    await settled();
+    expect(p.sent.map((s) => s.end)).toEqual(['commit', 'commit', 'finish']);
+    expect(p.events).toEqual([WAITING, ON_ITS_WAY, { event: 'finished' }]);
+  });
+
+  it('waits on while the end of the session is still to be sent', async () => {
+    const p = player([FAILED]);
+    p.add('a');
+    p.sender.commit(false);
+    while (p.sent.length < 2) {
+      await Promise.resolve();
+    }
+    p.sender.commit(true);
+    await settled();
+    expect(p.sent.map((s) => s.end)).toEqual(['commit', 'commit', 'finish']);
+    expect(p.events).toEqual([WAITING, ON_ITS_WAY, { event: 'finished' }]);
+  });
+
+  it('is said to wait once, also when a later part fails', async () => {
+    const p = player([FAILED, { status: 200, applied: 4000 }, FAILED]);
+    p.add(...numbered(4001));
+    p.sender.commit(false);
+    await settled();
+    expect(p.events).toEqual([WAITING, ON_ITS_WAY, { event: 'saved' }]);
+    p.add('more');
+    p.sender.commit(false);
+    await settled();
+    expect(p.events.at(-1)).toEqual({ event: 'saved' });
+  });
+
+  it('is told apart from a part that is too much', async () => {
+    const refusal = { status: 413, code: 'payload_too_large' };
+    const p = player([FAILED, { status: 200, applied: 4000 }, refusal]);
+    p.add(...numbered(4001));
+    p.sender.commit(false);
+    await settled();
+    const tooLarge = { event: 'stopped', reason: 'too_large' };
+    expect(p.events).toEqual([WAITING, ON_ITS_WAY, tooLarge]);
+    p.sender.commit(false);
+    await settled();
+    expect(p.events.at(-1)).toEqual({ event: 'saved' });
+  });
+
+  it('says both when what comes after it is held back as too much', async () => {
+    const p = player([FAILED]);
+    p.add(...numbered(4001));
+    p.sender.commit(false);
+    p.add('large');
+    p.sender.hold();
+    await settled();
+    expect(p.events.slice(1)).toEqual([
+      WAITING,
+      { ...ON_ITS_WAY, unsaved: true },
+      { event: 'saved', unsaved: true },
+    ]);
+  });
+
+  it('counts only what the content committed', async () => {
+    const p = player([FAILED]);
+    p.add(...numbered(4000));
+    p.sender.commit(false);
+    p.add('set, not committed');
+    await settled();
+    expect(p.events).toEqual([WAITING, { event: 'saved' }, { event: 'saved' }]);
+  });
+
+  it('is said of nothing when no try failed', async () => {
+    const p = player();
+    p.add(...numbered(4001));
+    p.sender.commit(false);
+    await settled();
+    expect(p.events).toEqual([{ event: 'saved' }, { event: 'saved' }]);
+  });
+});
+
 describe('a server that refuses', () => {
   it.each([
     [409, 'launch_superseded', 'superseded'],

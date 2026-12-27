@@ -80,6 +80,11 @@ function setUp(attempt = attemptProgress()) {
       waiting.shift()?.(answer);
       await tick();
     },
+    /** It answers the newest one first. */
+    async answerLast(answer: Answer) {
+      waiting.pop()?.(answer);
+      await tick();
+    },
     pause() {
       video.playing = false;
       reporter.now();
@@ -473,6 +478,46 @@ describe('whether the server has said its last word', () => {
     player.pause();
     await player.answer(OFFLINE);
     expect(player.view()).toMatchObject({ waiting: true, retrying: true });
+  });
+});
+
+describe('an answer to an earlier report after a later one failed', () => {
+  /** The beat's report is on its way when the tab is hidden, whose own report fails first. */
+  async function hiddenBesideAReport() {
+    const player = setUp();
+    player.reporter.wake();
+    await player.pass(EVERY + 5);
+    player.video.playing = false;
+    player.video.visible = false;
+    player.reporter.leaving();
+    await player.answerLast(OFFLINE);
+    return player;
+  }
+  const EARLIER = ok({ timeSpentSeconds: EVERY });
+
+  it('does not say that all is saved, and the later one is sent again', async () => {
+    const player = await hiddenBesideAReport();
+    await player.answer(EARLIER);
+    expect(player.view()).toMatchObject({ retrying: true, waiting: true });
+    await player.pass(2);
+    expect(player.sent.map((body) => body.watchedSeconds)).toEqual([EVERY, EVERY + 5, EVERY + 5]);
+    await player.answer(ok({ timeSpentSeconds: EVERY + 5 }));
+    expect(player.view()).toMatchObject({ retrying: false, waiting: false });
+  });
+
+  it('leaves the later one to be sent when the page goes', async () => {
+    const player = await hiddenBesideAReport();
+    await player.answer(EARLIER);
+    player.reporter.leaving();
+    expect(player.sent).toHaveLength(3);
+  });
+
+  it('ends the tries when it brings the completion', async () => {
+    const player = await hiddenBesideAReport();
+    await player.answer(ok({ completedAt: DONE, progress: 1 }));
+    expect(player.view()).toMatchObject({ retrying: false, waiting: false });
+    await player.pass(EVERY);
+    expect(player.sent).toHaveLength(2);
   });
 });
 

@@ -5,8 +5,9 @@ export type StopReason =
 export type PlayerEvent =
   | { event: 'ready' }
   /** `unsaved`: only the earlier part is saved, and what was too much is held back. */
-  | { event: 'saved' | 'finished'; unsaved?: true }
-  /** Work could not be sent and will be tried again; `saved` or `stopped` ends it. */
+  /** `waiting`: a part is saved of what could not be sent before, and the rest is on its way. */
+  | { event: 'saved' | 'finished'; unsaved?: true; waiting?: true }
+  /** Work could not be sent and will be tried again; `saved` without `waiting` ends it. */
   | { event: 'waiting' }
   /** `unsaved`: work was refused, so the latest of it is not saved. */
   | { event: 'stopped'; reason: StopReason; unsaved?: true };

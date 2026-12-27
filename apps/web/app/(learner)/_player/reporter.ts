@@ -158,25 +158,26 @@ class ProgressReporter implements Reporter {
     if (!this.toldWaiting) {
       this.show();
     }
-    void this.world.send(body).then((result) => this.settle(result));
+    void this.world.send(body).then((result) => this.settle(result, body));
   }
 
-  private settle(result: ClientResult<AttemptProgress>): void {
+  private settle(result: ClientResult<AttemptProgress>, body: ReportFigures): void {
     this.inFlight -= 1;
     if (this.quiet()) {
       return;
     }
     if (result.ok) {
-      this.saved(result.data);
+      this.saved(result.data, body);
     } else {
       this.failed(result.failure);
     }
   }
 
-  private saved(answer: AttemptProgress): void {
+  private saved(answer: AttemptProgress, body: ReportFigures): void {
     const before = this.server.timeSpentSeconds;
     this.server = furtherAlong(this.server, answer);
-    this.failures = 0;
+    // An earlier report does not hold what a later one failed to bring.
+    this.failures = body === this.lastSent || this.server.completedAt ? 0 : this.failures;
     this.stalled = this.server.timeSpentSeconds > before + EPSILON ? 0 : this.stalled + 1;
     this.world.adopt(this.server.timeSpentSeconds);
     this.goOn();
@@ -212,10 +213,11 @@ class ProgressReporter implements Reporter {
 
   /** While playing: one beat from now. Paused: once the uncredited time has really passed. */
   private plan(): void {
-    this.clearTimer();
-    if (this.quiet()) {
+    // A try that is planned already carries the rest.
+    if (this.quiet() || (this.failures > 0 && this.cancel !== null)) {
       return;
     }
+    this.clearTimer();
     const reading = this.world.reading();
     if (reading.playing) {
       this.after(this.everySeconds);

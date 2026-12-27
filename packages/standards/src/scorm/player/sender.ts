@@ -39,6 +39,8 @@ export class Sender {
   private finishing = false;
   private finished = false;
   private failures = 0;
+  /** The page knows that work waits. It holds until all that was committed is saved. */
+  private toldWaiting = false;
   private leavingBytes = 0;
   private stopped: StopReason | undefined;
 
@@ -115,7 +117,8 @@ export class Sender {
       return;
     }
     this.failures += 1;
-    if (this.failures === 1) {
+    if (!this.toldWaiting) {
+      this.toldWaiting = true;
       this.options.notify({ event: 'waiting' });
     }
     if (this.failures === OFFLINE_AFTER) {
@@ -175,7 +178,16 @@ export class Sender {
     this.failures = 0;
     this.queue.confirm(applied);
     this.finished = finished === true;
-    const event = this.finished ? 'finished' : 'saved';
-    this.options.notify({ event, ...(this.queue.isHolding && { unsaved: true }) });
+    this.tellSaved();
+  }
+
+  /** What was too much, and what still waits after a failure, are said apart. */
+  private tellSaved(): void {
+    this.toldWaiting &&= !this.finished && (this.finishing || this.queue.isBehind);
+    this.options.notify({
+      event: this.finished ? 'finished' : 'saved',
+      ...(this.queue.isHolding && { unsaved: true }),
+      ...(this.toldWaiting && { waiting: true }),
+    });
   }
 }

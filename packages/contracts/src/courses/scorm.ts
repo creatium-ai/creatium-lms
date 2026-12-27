@@ -56,8 +56,10 @@ export const ScormPlayerMessage = z.discriminatedUnion('event', [
     event: z.enum(['saved', 'finished']),
     /** Only the earlier part is saved: what came after it was too much and is held back. */
     unsaved: z.literal(true).optional(),
+    /** Only a part is saved of what could not be sent before: the rest is still on its way. */
+    waiting: z.literal(true).optional(),
   }),
-  // Work could not be sent and will be tried again; `saved` or `stopped` ends it.
+  // Work could not be sent and will be tried again; `saved` without `waiting` ends it.
   z.object({ source: FROM_PLAYER, event: z.literal('waiting') }),
   z.object({
     source: FROM_PLAYER,

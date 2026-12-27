@@ -367,6 +367,26 @@ describe('content whose latest work has not reached the server', () => {
     expect(screen.getByText(STAGE_NOTE.too_large)).toBeTruthy();
   });
 
+  it('is still asked about while only a part of it is saved, and no more after the last', async () => {
+    await waiting();
+    await says({ event: 'stopped', reason: 'offline' });
+    await says({ event: 'saved', waiting: true });
+    // The connection works again.
+    expect(screen.queryByText(STAGE_NOTE.offline)).toBeNull();
+    fireEvent.click(button(CLOSE));
+    expect(within(question() as HTMLElement).getByText(CLOSE_QUESTION.waiting)).toBeTruthy();
+    // Another part must not take the question away from under the learner.
+    await says({ event: 'saved', waiting: true });
+    await pass(1000);
+    expect(question()).not.toBeNull();
+    await says({ event: 'saved' });
+    await pass(1000);
+    expect(question()).toBeNull();
+    fireEvent.click(button(CLOSE));
+    await pass(CLOSING);
+    expect(screen.getByText(COVER_NOTE.closed.text)).toBeTruthy();
+  });
+
   it('is asked about when the browser is offline, before a save was even tried', async () => {
     show();
     await start();

@@ -65,6 +65,11 @@ export class CallQueue {
     return this.calls.length > this.size;
   }
 
+  /** Whether something the content committed still has to be sent. What is held back has not. */
+  get isBehind(): boolean {
+    return Math.min(this.committed, this.sendable) > this.confirmed;
+  }
+
   /** As many of the oldest calls as fit in `maxBytes`. */
   next(maxBytes: number): Chunk {
     let bytes = 0;

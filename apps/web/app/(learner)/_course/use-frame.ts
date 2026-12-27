@@ -50,8 +50,9 @@ function heard(now: Said, message: ScormPlayerMessage): Said {
       return { ...now, trouble: null };
     default: {
       const finished = now.finished || message.event === 'finished';
-      const unsaved = message.unsaved === true;
-      return { trouble: unsaved ? 'too_large' : null, finished, unsaved };
+      const isTooMuch = message.unsaved === true;
+      const unsaved = isTooMuch || message.waiting === true;
+      return { trouble: isTooMuch ? 'too_large' : null, finished, unsaved };
     }
   }
 }
