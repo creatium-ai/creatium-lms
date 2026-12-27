@@ -1,5 +1,6 @@
 import {
   CancelledVideoUpload,
+  CompleteVideoUploadQuery,
   Course,
   CourseParams,
   CreateVideoUploadBody,
@@ -105,9 +106,11 @@ function registerForUpload(api: Api, options: VideoOptions): void {
     path: `${ONE}/complete`,
     access: ACCESS,
     params: VideoUploadParams,
+    query: CompleteVideoUploadQuery,
     response: Course,
     errors: [...FILE_ERRORS, 'conflict', 'video_unreadable'],
-    handler: (input) => completeUpload(contextOf(options, input), input.params.uploadId),
+    handler: (input) =>
+      completeUpload(contextOf(options, input), input.params.uploadId, input.query),
   });
 
   api.route({

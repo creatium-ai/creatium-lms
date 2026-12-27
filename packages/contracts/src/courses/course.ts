@@ -124,7 +124,7 @@ export const Course = z.object({
 });
 export type Course = z.infer<typeof Course>;
 
-const YesOrNo = z.enum(['true', 'false']).transform((value) => value === 'true');
+export const YesOrNo = z.enum(['true', 'false']).transform((value) => value === 'true');
 /**
  * True for the courses that open one thing of their own, such as an uploaded package. False for
  * those made of modules, and those that have nothing in them yet.

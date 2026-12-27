@@ -46,27 +46,53 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('says that the course is live now, and puts the video in at a second press', async () => {
-  const course = { id: COURSE_ID, title: 'Course', published: false };
-  const { container } = renderInTheme(
-    <UploadScreen course={course} has="link" open={[{ ...UPLOAD, receivedParts: [1] }]} />,
-  );
-  expect(screen.queryByText(C.published)).toBeNull();
-  const picker = container.querySelector<HTMLInputElement>('input[type=file]');
-  await userEvent.upload(
-    picker as HTMLInputElement,
+const pageOf = (published: boolean) => (
+  <UploadScreen
+    course={{ id: COURSE_ID, title: 'Course', published }}
+    has="link"
+    open={[{ ...UPLOAD, receivedParts: [1] }]}
+  />
+);
+const choose = (container: HTMLElement) =>
+  userEvent.upload(
+    container.querySelector<HTMLInputElement>('input[type=file]') as HTMLInputElement,
     new File(['abcd'], 'talk.mp4', { type: 'video/mp4' }),
   );
+const asked = () => screen.findByRole('heading', { name: C.liveTitle });
+const putIn = () => userEvent.click(screen.getByRole('button', { name: C.putIn }));
+const isDone = () => screen.findByRole('heading', { name: C.doneTitle });
 
-  const title = await screen.findByRole('heading', { name: C.liveTitle });
-  expect(document.activeElement).toBe(title);
+it('says that the course is live now, and puts the video in at a second press', async () => {
+  const { container } = renderInTheme(pageOf(false));
+  expect(screen.queryByText(C.published)).toBeNull();
+  await choose(container);
+
+  expect(document.activeElement).toBe(await asked());
   expect(screen.getByRole('alert').textContent).toContain(C.liveBody);
   expect(screen.getByText(C.published)).toBeTruthy();
   expect(screen.getByText('talk.mp4')).toBeTruthy();
   expect(screen.getByRole('button', { name: C.cancel })).toBeTruthy();
   expect(completed).toEqual(['?wasPublished=false']);
 
-  await userEvent.click(screen.getByRole('button', { name: C.putIn }));
-  expect(await screen.findByRole('heading', { name: C.doneTitle })).toBeTruthy();
+  await putIn();
+  expect(await isDone()).toBeTruthy();
   expect(completed).toEqual(['?wasPublished=false', '?wasPublished=true']);
+});
+
+it('still asks, and still has the video, once the page has read the course again', async () => {
+  const { container, rerender } = renderInTheme(pageOf(false));
+  await choose(container);
+  await asked();
+  rerender(pageOf(true));
+  expect(await asked()).toBeTruthy();
+  expect(screen.getAllByText(C.published)).toHaveLength(1);
+  await putIn();
+  expect(await isDone()).toBeTruthy();
+});
+
+it('takes the same file without a question on a page that was opened anew', async () => {
+  const { container } = renderInTheme(pageOf(true));
+  await choose(container);
+  expect(await isDone()).toBeTruthy();
+  expect(completed).toEqual(['?wasPublished=true']);
 });

@@ -1,6 +1,6 @@
 import type { CreateVideoUploadBody, VideoUpload } from '@open-lms/contracts';
-import type { Course } from '../../../../_api/course-shape';
-import type { Answer, UploadApi } from './api';
+import { PUBLISHED_MEANWHILE, type Answer, type UploadApi } from './api';
+import { progressOf, uploadAt, type DeskState, type Stage } from './desk-state';
 import { hasEnded, whatBecameOf, type RunEnd } from './ending';
 import { problemWith } from './look';
 import { createPace } from './pace';
@@ -8,25 +8,7 @@ import { runUpload, type Progress, type RunOptions } from './run';
 import { forget, remember, uploadOf } from './same-file';
 import { fileProblemText, refusalText, UPLOAD_COPY as C } from './upload-copy';
 
-export type Stage =
-  | { kind: 'choosing' }
-  | { kind: 'starting'; fileName: string }
-  | {
-      kind: 'sending' | 'paused';
-      upload: VideoUpload;
-      progress: Progress;
-      secondsLeft: number | null;
-    }
-  | { kind: 'done'; course: Course };
-
-export interface DeskState {
-  stage: Stage;
-  /** Every upload of this course that is not finished, the one being sent included. */
-  open: readonly VideoUpload[];
-  problem: string | null;
-  /** For a screen reader: what just happened, when nothing else on the page says it. */
-  said: string;
-}
+export type { DeskState, Stage };
 
 export interface DeskTools extends UploadApi {
   start: (body: CreateVideoUploadBody) => Promise<Answer<VideoUpload>>;
@@ -34,18 +16,13 @@ export interface DeskTools extends UploadApi {
   /** Runs the work, or answers null when another tab is sending the same upload. */
   alone: <T>(uploadId: string, work: () => Promise<T>) => Promise<T | null>;
   wait: RunOptions['wait'];
+  /** Whether the page shows a published course right now. Left out where it does not know. */
+  isPublished?: () => boolean;
   now: () => number;
 }
 
 // The file and what was sent are fine: once the person is signed in again, it carries on.
 const CAN_CARRY_ON = 'unauthenticated';
-
-const progressOf = (upload: VideoUpload): Progress => ({
-  phase: 'sending',
-  sentBytes: Math.min(upload.receivedParts.length * upload.partSize, upload.byteSize),
-  totalBytes: upload.byteSize,
-  waiting: null,
-});
 
 /** One page's uploads: the file being sent, and those left open earlier. React only draws it. */
 export class UploadDesk {
@@ -92,9 +69,17 @@ export class UploadDesk {
     this.#set({ open: this.#state.open.filter((upload) => upload.uploadId !== uploadId) });
   }
 
+  /** The API, which hears with each completion what the person knows of the course. */
+  #api(): UploadApi {
+    const { read, send, complete } = this.tools;
+    return { read, send, complete: (uploadId) => complete(uploadId, this.#state.live) };
+  }
+
   /** A file was chosen: checks it, then carries on with its upload or starts one. */
   readonly choose = async (file: File): Promise<void> => {
-    this.#set({ stage: { kind: 'starting', fileName: file.name }, problem: null, said: '' });
+    // Kept while the file is sent: the page can read the course again, and nobody may look.
+    const live = this.#state.live || this.tools.isPublished?.();
+    this.#set({ stage: { kind: 'starting', fileName: file.name }, problem: null, said: '', live });
     const wrong = await problemWith(file);
     if (wrong) {
       this.#refuse(fileProblemText(wrong));
@@ -123,7 +108,7 @@ export class UploadDesk {
       return;
     }
     if (now.code === 'not_found') {
-      this.#settle(upload, await whatBecameOf(this.tools, upload.uploadId));
+      this.#settle(upload, await whatBecameOf(this.#api(), upload.uploadId));
       return;
     }
     this.#refuse(refusalText(now.code, now.limit));
@@ -147,7 +132,7 @@ export class UploadDesk {
       runUpload({
         upload,
         file,
-        api: tools,
+        api: this.#api(),
         wait: tools.wait,
         signal: mine.signal,
         onProgress: (progress) => {
@@ -179,6 +164,10 @@ export class UploadDesk {
         this.#pauseWith(refusalText(end.code));
         return;
       }
+      if (end.code === PUBLISHED_MEANWHILE) {
+        this.#set({ stage: { kind: 'asking', upload }, problem: null, live: true });
+        return;
+      }
       if (hasEnded(end.code)) {
         this.#drop(upload.uploadId);
       }
@@ -200,7 +189,7 @@ export class UploadDesk {
 
   readonly resume = async (): Promise<void> => {
     const { stage } = this.#state;
-    if (stage.kind === 'paused' && this.#file) {
+    if ((stage.kind === 'paused' || stage.kind === 'asking') && this.#file) {
       this.#set({ stage: { kind: 'starting', fileName: stage.upload.fileName }, problem: null });
       await this.#carryOn(stage.upload, this.#file);
     }
@@ -209,8 +198,7 @@ export class UploadDesk {
   /** Removes what was sent. The course stays as it is. */
   readonly cancel = async (uploadId: string): Promise<void> => {
     const { stage } = this.#state;
-    const isMine =
-      (stage.kind === 'sending' || stage.kind === 'paused') && stage.upload.uploadId === uploadId;
+    const isMine = uploadAt(stage)?.uploadId === uploadId;
     if (isMine) {
       this.pause();
     }

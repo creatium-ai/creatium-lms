@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CaptionLanguage } from './captions.js';
 import { VideoType } from './content.js';
+import { YesOrNo } from './course.js';
 
 /** Parts are this size, the last one the remainder. 8 MiB passes Node's 300 s request limit at 220 kbit/s. */
 export const VIDEO_PART_BYTES = 8 * 1024 * 1024;
@@ -35,6 +36,10 @@ export type CreateVideoUploadBody = z.infer<typeof CreateVideoUploadBody>;
 
 export const VideoUploadParams = z.object({ uploadId: z.guid().toLowerCase() });
 export type VideoUploadParams = z.infer<typeof VideoUploadParams>;
+
+/** Whether the caller saw a published course. Left out, the video goes in whichever it is. */
+export const CompleteVideoUploadQuery = z.strictObject({ wasPublished: YesOrNo.optional() });
+export type CompleteVideoUploadQuery = z.infer<typeof CompleteVideoUploadQuery>;
 
 export const VideoPartParams = VideoUploadParams.extend({
   partNumber: z.coerce.number().int().min(1).max(MAX_VIDEO_PARTS),

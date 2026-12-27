@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   CancelledVideoUpload,
+  CompleteVideoUploadQuery,
   Course,
   CourseParams,
   CreateVideoUploadBody,
@@ -61,16 +62,28 @@ export const readVideoUpload = (id: string, context?: ApiCallContext) =>
 export const cancelVideoUpload = (id: string, context?: ApiCallContext) =>
   onUpload(id, (path) => callApi({ method: 'DELETE', path, shape: CancelledVideoUpload }, context));
 
-/** Makes the file the course's video. Asking again after a lost answer is safe. */
-export const completeVideoUpload = (id: string, context?: ApiCallContext) =>
-  onUpload(id, (path) =>
+/**
+ * Makes the file the course's video. Asking again after a lost answer is safe. `seen`: whether the
+ * page showed a published course, as its address says it.
+ */
+export async function completeVideoUpload(
+  id: string,
+  seen: Readonly<Record<string, string>> = {},
+  context?: ApiCallContext,
+): Promise<ApiResult<Course>> {
+  if (!CompleteVideoUploadQuery.safeParse(seen).success) {
+    return invalid;
+  }
+  return onUpload(id, (path) =>
     callApi(
       {
         method: 'POST',
         path: `${path}/complete`,
+        query: seen,
         shape: Course,
         timeoutMs: COMPLETE_TIMEOUT_MS,
       },
       context,
     ),
   );
+}

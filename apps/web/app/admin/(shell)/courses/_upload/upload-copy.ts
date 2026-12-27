@@ -39,6 +39,10 @@ export const UPLOAD_COPY = {
     'The LMS cannot store the video right now. Its storage may be full: ask an admin to make room. It keeps trying by itself.',
   paused: 'Paused. What was sent is kept for 24 hours.',
   stayHere: 'Keep this page open until it is done.',
+  liveTitle: 'The video is not in the course yet',
+  liveBody:
+    'Someone else published this course in the meantime. The whole video is sent and is kept for 24 hours.',
+  putIn: 'Add the video',
   doneTitle: 'The video is in the course',
   toCourse: 'Go to the course',
   cancelled: 'Upload canceled.',

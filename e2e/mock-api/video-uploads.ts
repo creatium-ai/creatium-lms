@@ -8,6 +8,7 @@ import { isDivided } from './admin-modules.ts';
 import type { Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { BROKEN_REQUEST_ID } from './personas.ts';
+import { liveUnseen } from './upload-seen.ts';
 import { PART_BYTES } from './video-part-size.ts';
 
 export const UPLOADED_SECONDS = 754;
@@ -144,7 +145,12 @@ async function takePart(
   return ok({ partNumber: part, byteSize: body.length });
 }
 
-function complete(token: string, state: State, upload: VideoUpload): Answer {
+function complete(
+  token: string,
+  state: State,
+  upload: VideoUpload,
+  query: URLSearchParams,
+): Answer {
   const course = courseNow(token, upload.courseId);
   if (!course) {
     return no('not_found');
@@ -152,6 +158,10 @@ function complete(token: string, state: State, upload: VideoUpload): Answer {
   const isWhole = upload.receivedParts.length === upload.partCount;
   if (!isWhole || isDivided(token, course.id)) {
     return no('conflict');
+  }
+  const waits = liveUnseen(course, query);
+  if (waits) {
+    return waits;
   }
   state.uploads = state.uploads.filter((other) => other !== upload);
   if (state.unreadable) {
@@ -188,7 +198,7 @@ async function answerOne(
     return takePart(req, state, upload, Number(part));
   }
   if (verb === 'complete') {
-    return complete(token, state, upload);
+    return complete(token, state, upload, new URL(req.url ?? '', 'http://mock').searchParams);
   }
   if (req.method === 'DELETE') {
     state.uploads = state.uploads.filter((other) => other !== upload);

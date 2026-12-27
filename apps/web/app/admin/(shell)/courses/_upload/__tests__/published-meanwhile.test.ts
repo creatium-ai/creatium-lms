@@ -21,8 +21,11 @@ const UPLOAD: VideoUpload = {
 const PUBLISHED = { ok: false, code: 'published_meanwhile' } as const;
 const DONE = { ok: true, data: anUploadedVideo() } as const;
 
+type CompleteAnswer = Awaited<ReturnType<UploadApi['complete']>>;
+const DRAFT = { isPublished: () => false };
+
 /** A page that showed a draft, and an LMS where somebody else has published the course. */
-function aDesk(answers: Awaited<ReturnType<UploadApi['complete']>>[]) {
+function aDesk(answers: CompleteAnswer[], page: Pick<DeskTools, 'isPublished'> = DRAFT) {
   const seen: (boolean | undefined)[] = [];
   const have = { ...UPLOAD };
   const send = vi.fn(async (): Promise<Answer<null>> => {
@@ -30,7 +33,7 @@ function aDesk(answers: Awaited<ReturnType<UploadApi['complete']>>[]) {
     return { ok: true, data: null };
   });
   const tools: DeskTools = {
-    wasPublished: false,
+    ...page,
     start: async () => ({ ok: true, data: UPLOAD }),
     cancel: async () => ({ ok: true, data: null }),
     read: async () => ({ ok: true, data: have }),
@@ -90,10 +93,33 @@ describe('a video for a draft that somebody else published', () => {
   });
 });
 
-it('says nothing of a course that the page knows nothing of', async () => {
-  const { desk, seen } = aDesk([]);
-  const quiet = new UploadDesk({ ...desk['tools'], wasPublished: undefined }, []);
-  quiet.subscribe(() => undefined);
-  await quiet.choose(FILE);
-  expect(seen).toEqual([undefined]);
+describe('what the page showed', () => {
+  it('is what it showed when the file was chosen, also when it changes while that is sent', async () => {
+    let published = false;
+    const { desk, seen, send } = aDesk([PUBLISHED], { isPublished: () => published });
+    send.mockImplementationOnce(async () => {
+      published = true;
+      return { ok: true, data: null };
+    });
+    await desk.choose(FILE);
+    expect(seen).toEqual([false]);
+    expect(desk.state().stage.kind).toBe('asking');
+  });
+
+  it('is taken anew for the next file', async () => {
+    let published = false;
+    const { desk, seen } = aDesk([{ ok: false, code: 'video_unreadable' }], {
+      isPublished: () => published,
+    });
+    await desk.choose(FILE);
+    published = true;
+    await desk.choose(FILE);
+    expect(seen).toEqual([false, true]);
+  });
+
+  it('is not said by a page that does not know', async () => {
+    const { desk, seen } = aDesk([], {});
+    await desk.choose(FILE);
+    expect(seen).toEqual([undefined]);
+  });
 });

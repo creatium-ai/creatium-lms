@@ -20,11 +20,20 @@ export interface ProbedVideo {
   durationSeconds: number;
 }
 
-/** `has_modules`: it was divided into modules while the file came in. */
-export type AttachRefusal = 'not_found' | 'kind_in_use' | 'has_modules' | 'not_completing';
+/**
+ * `has_modules`: it was divided into modules while the file came in. `published_meanwhile`: it was a
+ * draft when the caller saw it.
+ */
+export type AttachRefusal =
+  'not_found' | 'kind_in_use' | 'has_modules' | 'not_completing' | 'published_meanwhile';
 export type AttachResult =
   | { status: 'attached'; course: CourseRow; video: VideoRow; replacedVideoId: string | null }
   | { status: AttachRefusal };
+
+/** What the caller saw before it sent the video. Left out: it does not say. */
+export interface CourseSeenToAttach {
+  wasPublished?: boolean;
+}
 
 async function lockedFor(tx: Transaction, organisationId: string, videoId: string) {
   // The course first, as deleting a course does: the other way round the two could deadlock.
@@ -92,6 +101,7 @@ export function attachVideo(
   actor: AuditActor,
   videoId: string,
   probed: ProbedVideo,
+  { wasPublished }: CourseSeenToAttach = {},
 ): Promise<AttachResult> {
   return db.transaction(async (tx) => {
     const { video, course } = await lockedFor(tx, actor.organisationId, videoId);
@@ -106,6 +116,10 @@ export function attachVideo(
     }
     if (changesKind(course.kind) && (await isCourseStarted(tx, course.id))) {
       return { status: 'kind_in_use' };
+    }
+    // Last, as the file is kept for a second try: no such try helps against the others.
+    if (wasPublished === false && course.published) {
+      return { status: 'published_meanwhile' };
     }
     const swapped = await swapIn(tx, course, videoId, probed);
     // The reservation is now a ready file. Count the resulting course exactly once.
