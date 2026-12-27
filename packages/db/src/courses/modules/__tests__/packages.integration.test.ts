@@ -5,9 +5,15 @@ import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../../__tests__/cour
 import { SCORM_ITEM, seedItem, seedModule } from '../../../__tests__/module-seeds.js';
 import { newPackage } from '../../../__tests__/scorm-seeds.js';
 import { PAGE_ITEM, seedPage } from '../../../__tests__/page-seeds.js';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
-import { findPage, sweepPages } from '../../../lesson-pages/index.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../../__tests__/test-db.js';
+import { findMyItemPage, findPage, sweepPages } from '../../../lesson-pages/index.js';
 import * as schema from '../../../schema.js';
+import { deleteCourse } from '../../delete.js';
 import { addScormPackage } from '../../scorm/index.js';
 import {
   findCourseModules,
@@ -146,6 +152,32 @@ describe('a package in a page', () => {
     contentUrl: null,
     completionRule: 'content_reports',
     pageId,
+  });
+
+  it('shows the page to an enrolled learner only while the course is available', async () => {
+    const { courseId, itemId, pageId } = await packed();
+    const userId = await seedPerson(t.db, org, { status: 'active' });
+    await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
+    await t.db.insert(schema.enrolments).values({ organisationId: org, userId, courseId });
+    const request = { organisationId: org, userId, courseId, itemId };
+    expect(await findMyItemPage(t.db, request)).toMatchObject({ id: pageId });
+    expect(await deleteCourse(t.db, actor(), courseId)).toBe('has_enrolments');
+    await t.db.update(courses).set({ published: false }).where(eq(courses.id, courseId));
+    expect(await findMyItemPage(t.db, request)).toBeUndefined();
+  });
+
+  it('keeps the package for restore but refuses to edit a deleted course', async () => {
+    const { courseId, itemId, pageId } = await packed();
+    const { revision, modules } = await read(courseId);
+    const item = { id: itemId, title: 'Edited', description: null, content: packaged(pageId) };
+    const saved = {
+      courseId,
+      revision,
+      modules: [{ id: modules[0].id, title: 'M', items: [item] }],
+    };
+    expect(await deleteCourse(t.db, actor(), courseId)).toBe('deleted');
+    expect(await packagesOf(courseId)).toMatchObject([{ itemId }]);
+    expect(await saveCourseModules(t.db, actor(), saved)).toEqual({ status: 'not_found' });
   });
 
   it('keeps what is written, also when the next package comes', async () => {
