@@ -14,9 +14,9 @@ export interface FileDone {
 export type FileRun = UploadRun<FileDone> & { send: SendCourseFile; keys: FileKeys };
 
 /** Whatever breaks on the way, the page gets an end to show. */
-async function sent({ file, send, signal, keys }: FileRun, onSent: (bytes: number) => void) {
+async function sent(run: FileRun, key: string, onSent: (bytes: number) => void) {
   try {
-    return await send({ file, key: keys.of(file) }, onSent, signal);
+    return await run.send({ file: run.file, key }, onSent, run.signal);
   } catch {
     return notStored('unexpected');
   }
@@ -32,12 +32,13 @@ export async function runCourseFile(run: FileRun): Promise<void> {
     refuse([lookText(problem)]);
     return;
   }
+  const key = await keys.of(file);
   const progress = follow(run, show);
   progress.onSent(0);
-  const end = await sent(run, progress.onSent);
+  const end = await sent(run, key, progress.onSent);
   progress.stop();
   if (end.ok || end.code === 'conflict') {
-    keys.forget(file);
+    keys.forget(key);
   }
   if (end.ok) {
     show({ kind: 'done', made: end.made });
