@@ -80,6 +80,10 @@ config:
   # LMS_WEB_URL: https://lms.example.com # Invite links start with it. Only it may show SCORM courses.
   # Left out, the API gets the web app's address: webUrl above, or the first ingress.web host.
   # SCORM_MAX_DATA_MB: '10' # Most data one attempt at a SCORM course may keep, 1 to 100.
+  # Signed desktop downloads are off until all three values are set. See docs/desktop-downloads.md.
+  # DESKTOP_DOWNLOADS_URL: ''
+  # DESKTOP_RELEASE: '' # Signed release.json as a quoted string.
+  # DESKTOP_PUBLIC_KEY: '' # Publisher's public verification key.
   # SCIM_BASE_URL: https://lms.example.com/scim/v2 # Where a directory syncs accounts. See docs/scim.md.
   # SMTP_HOST: smtp.example.org # With SMTP_PORT and MAIL_FROM, turns invite emails on.
   # SMTP_PORT: '587' # Quoted. 465 uses TLS from the first byte, other ports upgrade with STARTTLS.

@@ -172,6 +172,9 @@
       ],
       "properties": {
         "DB_EXTRA_SCHEMAS": { "type": "string" },
+        "DESKTOP_DOWNLOADS_URL": { "type": "string" },
+        "DESKTOP_RELEASE": { "type": "string" },
+        "DESKTOP_PUBLIC_KEY": { "type": "string" },
         "SCORM_CONTENT_ORIGIN": {
           "description": "Origin of course content. A * as its first label gives each package a host name.",
           "pattern": "^(https?://(\\*\\.)?[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?)?$",

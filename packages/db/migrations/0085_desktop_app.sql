@@ -1,1 +1,0 @@
-ALTER TABLE "organisations" ADD COLUMN "desktop_app" boolean DEFAULT false NOT NULL;

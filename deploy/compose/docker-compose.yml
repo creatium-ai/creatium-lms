@@ -290,6 +290,9 @@ services:
       LMS_COACH_NAME: ${LMS_COACH_NAME:-}
       LMS_COACH_IMAGE: ${LMS_COACH_IMAGE:-}
       LEARNER_THEME: ${LEARNER_THEME:-}
+      DESKTOP_DOWNLOADS_URL: ${DESKTOP_DOWNLOADS_URL:-}
+      DESKTOP_RELEASE: ${DESKTOP_RELEASE:-}
+      DESKTOP_PUBLIC_KEY: ${DESKTOP_PUBLIC_KEY:-}
       # Browsers sign in at the public issuer; the web server swaps the code for a token privately.
       OIDC_ISSUER: ${KC_HOSTNAME:-http://localhost:8080}/realms/lms
       OIDC_INTERNAL_ISSUER: http://keycloak:8080/realms/lms
