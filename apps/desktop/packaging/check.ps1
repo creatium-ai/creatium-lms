@@ -2,12 +2,13 @@ $ErrorActionPreference = 'Stop'
 $folder = (Get-ChildItem "$PSScriptRoot/../dist" -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
 
 function Invoke-TestProgram([string]$File, [string]$Arguments) {
+  Write-Output (Split-Path -Leaf $File)
   $result = Start-Process -FilePath $File -ArgumentList $Arguments -WindowStyle Hidden -PassThru -Wait
   if ($result.ExitCode -ne 0) { throw "$File exited with $($result.ExitCode)" }
 }
 
 function Get-TestInstall {
-  Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+  Get-ItemProperty -ErrorAction SilentlyContinue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
     Where-Object { $_.DisplayName -like 'Your LMS Test*' }
 }
 
