@@ -28,6 +28,7 @@ import { logFinished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
+import { publishedMeanwhile } from './course-refused.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
@@ -37,11 +38,6 @@ const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
 
 const conflict = (message: string) => () => new ApiError('conflict', message);
-
-const publishedMeanwhile = () =>
-  new ApiError('conflict', 'This course was published meanwhile, so nothing was saved', [
-    { path: 'wasPublished', message: 'Learners get what is saved now. Send true to save it' },
-  ]);
 
 const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   not_found: noSuchCourse,

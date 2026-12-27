@@ -92,10 +92,16 @@ export const UpdateCourseBody = z
     inOrder: z.boolean().optional(),
     /** Left out, the fields sent are replaced whatever they are now. */
     was: CourseWas.optional(),
+    /**
+     * Whether learners could see the course when the caller read it. False is refused (409, at
+     * `wasPublished`) for a change to one that is published by now. Left out, it goes live at once.
+     */
+    wasPublished: z.boolean().optional(),
   })
   .refine(oneCover, ONE_COVER)
   .refine(
-    ({ was: _was, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+    ({ was: _was, wasPublished: _wasPublished, ...changes }) =>
+      Object.values(changes).some((value) => value !== undefined),
     'Nothing to change',
   );
 export type UpdateCourseBody = z.infer<typeof UpdateCourseBody>;

@@ -19,13 +19,16 @@ const isSame = (before: CourseRow, after: CourseRow, column: keyof CourseRow): b
     ? JSON.stringify(before.objectives) === JSON.stringify(after.objectives)
     : before[column] === after[column];
 
-/** Keeps a record of the fields a save changed. One that leaves the course as it was has none. */
+/**
+ * Keeps a record of the fields a save changed. One that leaves the course as it was has none.
+ * Answers whether there was anything to record.
+ */
 export async function recordChange(
   tx: Transaction,
   actor: AuditActor,
   before: CourseRow,
   after: CourseRow,
-): Promise<void> {
+): Promise<boolean> {
   const changed = COURSE_FIELDS.filter((field) =>
     COLUMNS[field].some((column) => !isSame(before, after, column)),
   );
@@ -33,6 +36,7 @@ export async function recordChange(
     const details = { changed };
     await recordAudit(tx, actor, { action: 'course.updated', targetId: after.id, details });
   }
+  return changed.length > 0;
 }
 
 /** Keeps a record when the course had an uploaded video, which is now let go. */
