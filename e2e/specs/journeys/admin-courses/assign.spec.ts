@@ -21,6 +21,8 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
   request,
   isMobile,
 }) => {
+  // Many short steps and five accessibility checks: 23 to 45 s on a busy machine.
+  test.slow();
   const courses = new CoursesPage(page);
   const token = await signInAs('admin');
   const saved = async (): Promise<number> =>
