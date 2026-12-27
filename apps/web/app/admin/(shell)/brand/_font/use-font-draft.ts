@@ -32,20 +32,46 @@ async function send(style: Style, file?: File, removal?: Removal) {
   });
 }
 
-/** File objects belong in memory only. Brand's picture recovery data never includes a font. */
-export function useFontDraft(live: { current: BrandView }, edited: () => void) {
-  const scope = useCompanyFonts();
-  const preview = usePreviewFonts();
-  const [licensed, setLicensed] = useState(false);
-  const [removal, setRemoval] = useState<Removal>();
-  const [names, setNames] = useState<Record<string, string>>({});
-  const style = removal?.style ?? STYLES.find((kind) => preview.fonts[kind]);
-  const file = style && preview.fonts[style]?.file;
-  const pending = useRef<Part | undefined>(undefined);
+type Scope = NonNullable<ReturnType<typeof useCompanyFonts>>;
+type Live = { current: BrandView };
+type Change = { style: Style; file?: File; removal?: Removal };
 
+function publication(
+  scope: Scope,
+  live: Live,
+  change: Change,
+  done: (version: string) => void,
+): Part {
+  const { style, file, removal } = change;
+  return {
+    of: 'font',
+    send: async () => {
+      if (pageLms() !== scope.company) {
+        return { kind: 'company_changed' };
+      }
+      const result = await send(style, file, removal);
+      if (result.status === 409) {
+        return { kind: 'company_limit', message: 'Check your company storage and try again.' };
+      }
+      if (!result.ok) {
+        return { kind: result.status === 403 ? 'refused' : 'failed' };
+      }
+      done(answer.parse(await result.json()).version);
+      scope.reload();
+      return { kind: 'done', brand: live.current };
+    },
+  };
+}
+
+function useSelection(scope: Scope | null, edited: () => void) {
+  const preview = usePreviewFonts();
+  const [removal, setRemoval] = useState<Removal>();
+  const [licensed, confirm] = useState(false);
+  const style = removal?.style ?? STYLES.find((kind) => preview.fonts[kind]);
   function clear() {
-    pending.current = undefined;
-    if (style) preview.remove(style);
+    if (style) {
+      preview.remove(style);
+    }
     setRemoval(undefined);
   }
   function remove(kind: Style) {
@@ -55,52 +81,55 @@ export function useFontDraft(live: { current: BrandView }, edited: () => void) {
       return;
     }
     const version = versionOf(scope?.fonts[kind]);
-    if (version) setRemoval({ style: kind, version });
+    if (version) {
+      setRemoval({ style: kind, version });
+    }
   }
-  const part: Part | undefined =
+  const choose = async (kind: Style, file: File) => {
+    edited();
+    await preview.choose(kind, file);
+  };
+  function setLicensed(value: boolean) {
+    if (!value) {
+      clear();
+    }
+    confirm(value);
+  }
+  const selection = { style, removal, clear, remove, licensed, setLicensed };
+  return { ...selection, preview: { ...preview, choose } };
+}
+
+/** File objects belong in memory only. Brand's picture recovery data never includes a font. */
+export function useFontDraft(live: Live, edited: () => void) {
+  const scope = useCompanyFonts();
+  const selection = useSelection(scope, edited);
+  const { style, removal, licensed, preview } = selection;
+  const [names, setNames] = useState<Record<string, string>>({});
+  const file = style && preview.fonts[style]?.file;
+  const pending = useRef<Part | undefined>(undefined);
+  function clear() {
+    pending.current = undefined;
+    selection.clear();
+  }
+  function saved(version: string) {
+    if (file) {
+      setNames((old) => ({ ...old, [version]: file.name }));
+    }
+    clear();
+  }
+  const part =
     scope && style && (removal || (file && licensed))
-      ? {
-          of: 'font',
-          send: async () => {
-            if (pageLms() !== scope.company) return { kind: 'company_changed' };
-            const result = await send(style, file, removal);
-            if (result.status === 409)
-              return {
-                kind: 'company_limit',
-                message: 'Check your company storage and try again.',
-              };
-            if (!result.ok) return { kind: result.status === 403 ? 'refused' : 'failed' };
-            const { version } = answer.parse(await result.json());
-            if (file) setNames((old) => ({ ...old, [version]: file.name }));
-            clear();
-            scope.reload();
-            return { kind: 'done', brand: live.current };
-          },
-        }
+      ? publication(scope, live, { style, removal, file }, saved)
       : undefined;
   useEffect(() => {
     pending.current = part;
   }, [part]);
   return {
+    ...selection,
     scope,
-    preview: {
-      ...preview,
-      choose: async (kind: Style, file: File) => {
-        edited();
-        await preview.choose(kind, file);
-      },
-    },
-    licensed,
-    setLicensed: (value: boolean) => {
-      if (!value) clear();
-      setLicensed(value);
-    },
     part,
-    now: () => pending.current,
     clear,
-    remove,
-    removal,
-    style,
+    now: () => pending.current,
     name: (kind: Style) => names[versionOf(scope?.fonts[kind]) ?? ''],
   };
 }

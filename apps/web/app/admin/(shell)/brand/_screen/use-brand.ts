@@ -1,6 +1,6 @@
 'use client';
 
-import type { BrandLook, LearnerThemeId, PictureBody } from '@open-lms/contracts';
+import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook } from '../../../../_brand/palette';
@@ -12,6 +12,7 @@ import {
   lookFor,
   partsOf,
   picturesAfter,
+  picturesOf,
   sendAll,
   type Choice,
   type OnSaved,
@@ -69,21 +70,6 @@ export interface BrandDraft {
   /** Goes on with changes from before a reload. */
   putBack: (unsaved: Unsaved) => void;
 }
-
-const addressOf = (picked: PictureBody | null): string | null =>
-  picked && `data:${picked.contentType};base64,${picked.data}`;
-
-function shown(kind: PictureKind, picked: Picked, saved: BrandView): string | null {
-  const own = picked[kind];
-  return own === undefined ? saved[kind] : addressOf(own);
-}
-
-const picturesOf = (picked: Picked, saved: BrandView): BrandDraft['pictures'] => ({
-  logo: shown('logo', picked, saved),
-  background: shown('background', picked, saved),
-  signIn: shown('signIn', picked, saved),
-  adminHome: shown('adminHome', picked, saved),
-});
 
 /** The colors and the theme chosen here. */
 function useChoice(first: Choice, say: Say) {
@@ -182,7 +168,9 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
   const partsIn = (choice: Choice, picked: Picked, inUse: BrandView) =>
     partsOf(choice, choiceOf(inUse, fallback), changedPictures(picked, inUse));
   const onSaved: OnSaved = ({ picture, of }, brand, sent) => {
-    if (of === 'font') return;
+    if (of === 'font') {
+      return;
+    }
     const [before, now] = [choiceOf(live.current, fallback), choiceOf(brand, fallback)];
     chosen.change(choiceAfter(chosen.now.current, before, now, sent));
     pictures.change(picturesAfter(pictures.now.current, live.current, sent));
@@ -198,7 +186,9 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
     return pending ? [...parts, pending] : parts;
   };
   const waiting = partsIn(chosen.choice, pictures.picked, saved);
-  if (font.part) waiting.push(font.part);
+  if (font.part) {
+    waiting.push(font.part);
+  }
   return { saved, chosen, pictures, waiting, partsNow, onSaved, font };
 }
 
@@ -208,11 +198,8 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
  */
 export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDraft {
   const [message, setMessage] = useState<Message>(null);
-  const { saved, chosen, pictures, waiting, partsNow, onSaved, font } = useChosen(
-    current,
-    fallback,
-    setMessage,
-  );
+  const draft = useChosen(current, fallback, setMessage);
+  const { saved, chosen, pictures, waiting, partsNow, onSaved, font } = draft;
   const { busy, onWay, unsure, publish } = usePublish(setMessage, partsNow, onSaved);
   const { choice, edit } = chosen;
   const inUse = choiceOf(saved, fallback);

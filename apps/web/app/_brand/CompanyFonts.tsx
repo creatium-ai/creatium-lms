@@ -59,6 +59,8 @@ export function CompanyFontScope({ company, children }: { company: string; child
       {family && (
         <GlobalStyles
           styles={{
+            // Paper and Studio set a font on their shell instead of inheriting the body's.
+            'html body': { '--font': family },
             'html body,body input,body textarea,body select,body button': { fontFamily: family },
           }}
         />
