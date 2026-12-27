@@ -20,6 +20,7 @@ const STATUS = {
   conflict: 409,
   course_circle: 409,
   modules_changed: 409,
+  page_changed: 409,
   library_item_unavailable: 409,
   too_many_requests: 429,
   auth_unavailable: 503,
