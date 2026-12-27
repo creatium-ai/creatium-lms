@@ -105,6 +105,8 @@ export type CoursesControl =
   | { op: 'score' }
   /** The next enrolment asked for fails, once. */
   | { op: 'refuse_enrolment' }
+  /** The next read of what a course is made of fails, once. */
+  | { op: 'refuse_modules' }
   /** The next import of a file is saved, and its answer never comes. */
   | { op: 'lose_import' }
   | { op: 'file' };
@@ -123,6 +125,7 @@ interface State {
   byRule: Set<string>;
   tooMany: boolean;
   refuseNext: boolean;
+  refuseModules: boolean;
   loseNext: boolean;
   /** The courses each import of a file made, by its key. */
   imports: Map<string, number>;
@@ -207,6 +210,7 @@ function stateFor(token: string): State {
     byRule: new Set(),
     failure: null,
     refuseNext: false,
+    refuseModules: false,
     tooMany: false,
     loseNext: false,
     imports: new Map(),
@@ -736,9 +740,13 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${ONE}\\/modules`),
     access: MANAGE,
     run: (call, [id]) =>
-      withCourse(call, id, (course) =>
-        ok(readModules(call.token, course, isStarted(call, course))),
-      ),
+      withCourse(call, id, (course) => {
+        const isRefused = call.state.refuseModules;
+        call.state.refuseModules = false;
+        return isRefused
+          ? failure(FAILED.broken)
+          : ok(readModules(call.token, course, isStarted(call, course)));
+      }),
   },
   {
     method: 'PUT',
@@ -959,6 +967,7 @@ function takeAway(
 const SWITCHES = {
   too_many: 'tooMany',
   refuse_enrolment: 'refuseNext',
+  refuse_modules: 'refuseModules',
   lose_import: 'loseNext',
 } as const;
 
