@@ -104,9 +104,8 @@ export function Colors(props: Props) {
     setField(undefined);
   };
   const done = () => {
-    const [first, second] = Object.keys(preview) as Field[];
-    if (first) {
-      brand.setLook(look, second ? undefined : first);
+    if (Object.keys(preview).length) {
+      brand.setLook(look, preview);
     }
     close();
   };

@@ -118,7 +118,7 @@ it('saves a chosen color once Continue is pressed', async () => {
   expect(changeLookAction).not.toHaveBeenCalled();
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
-  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(INK);
+  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith({ mainColor: INK.mainColor });
 });
 
 type Body = Awaited<ReturnType<typeof shrinkFor>>;

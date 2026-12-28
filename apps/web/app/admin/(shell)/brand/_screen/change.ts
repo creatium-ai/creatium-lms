@@ -1,7 +1,7 @@
 import 'server-only';
 import {
   BRAND_PICTURES,
-  BrandLook,
+  BrandLookChange,
   LearnerThemeChoice,
   PictureBody,
   type Brand,
@@ -88,7 +88,7 @@ const isKind = (kind: unknown): kind is PictureKind =>
 // The inputs are read as untrusted, like any server action's.
 
 export async function changeLook(input: unknown): Promise<BrandResult> {
-  const look = BrandLook.safeParse(input);
+  const look = BrandLookChange.safeParse(input);
   return look.success ? outcomeOf(await saveLook(look.data)) : INVALID;
 }
 

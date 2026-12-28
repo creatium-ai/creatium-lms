@@ -83,6 +83,28 @@ it('goes along with a color another tab published, when only the theme was chang
   expect(changeLookAction).not.toHaveBeenCalled();
 });
 
+it.each([true, false])('keeps a newer Second when saving Main (theme first: %s)', async (theme) => {
+  const brand: BrandView = { ...OPENED, theme: theme ? 'studio' : 'paper', look: NAVY };
+  vi.mocked(changeThemeAction).mockResolvedValueOnce({
+    kind: 'done',
+    brand: { ...brand, look: { ...NAVY, mainColor: PLUM.mainColor } },
+  });
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand });
+  renderInTheme(screenOf({ ...OPENED, look: PLUM }));
+  if (theme) {
+    await userEvent.click(radio('Room'));
+  }
+  await press('Main color, ' + PLUM.mainColor);
+  const input = screen.getByLabelText('Color code');
+  await userEvent.clear(input);
+  await userEvent.type(input, NAVY.mainColor);
+  await press('Done');
+  await publishAll();
+  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith({ mainColor: NAVY.mainColor });
+  expect(radio('Navy and orange').checked).toBe(true);
+  expect(canPublish()).toBe(false);
+});
+
 it('shows a logo another tab published, when only a color was changed here', async () => {
   const brand: BrandView = { ...OPENED, look: NAVY, logo: '/logo?v=1' };
   vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand });

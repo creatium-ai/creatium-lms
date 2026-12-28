@@ -35,6 +35,7 @@ export const picturesOf = (
 
 export interface Part {
   of: PartOf;
+  colors?: Partial<BrandLook>;
   /** What is sent, for a part that is a picture. */
   picture?: { kind: PictureKind; body: PictureBody | null };
   send: () => Promise<BrandResult>;
@@ -42,6 +43,7 @@ export interface Part {
 
 /** What is chosen, and not a picture. */
 export interface Choice {
+  explicitGold?: boolean;
   look: BrandLook;
   theme: LearnerThemeId;
 }
@@ -98,7 +100,11 @@ export function partsOf(choice: Choice, inUse: Choice, picked: Picked): Part[] {
     parts.push({ of: 'theme', send: () => changeThemeAction(theme) });
   }
   if (!sameLook(look, inUse.look)) {
-    parts.push({ of: 'look', send: () => changeLookAction(look) });
+    const colors = {
+      ...(look.mainColor !== inUse.look.mainColor && { mainColor: look.mainColor }),
+      ...(look.accentColor !== inUse.look.accentColor && { accentColor: look.accentColor }),
+    };
+    parts.push({ of: 'look', colors, send: () => changeLookAction(colors) });
   }
   return [...parts, ...pictures];
 }
@@ -110,13 +116,17 @@ const isAmong = (parts: readonly Part[], of: PartOf): boolean => parts.some((one
  * part since. One that was not changed here goes along with it, and one that is being sent does not.
  */
 export function choiceAfter(
-  { look, theme }: Choice,
+  { look, theme, explicitGold }: Choice,
   before: Choice,
   now: Choice,
   sent: readonly Part[],
 ): Choice {
+  const pending = sent.find((part) => part.of === 'look')?.colors;
+  const color = (key: keyof BrandLook) =>
+    pending?.[key] === undefined && look[key] === before.look[key] ? now.look[key] : look[key];
   return {
-    look: !isAmong(sent, 'look') && sameLook(look, before.look) ? now.look : look,
+    explicitGold: explicitGold && color('accentColor') === look.accentColor,
+    look: { mainColor: color('mainColor'), accentColor: color('accentColor') },
     theme: !isAmong(sent, 'theme') && theme === before.theme ? now.theme : theme,
   };
 }

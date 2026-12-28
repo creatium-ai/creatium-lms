@@ -416,6 +416,28 @@ it('keeps a manually chosen tab icon while the website is being read', async () 
   expect(shrinkFor).toHaveBeenCalledWith('icon', file);
 });
 
+it('keeps explicit gold after Done when the website supplies Main later', async () => {
+  const pending = Promise.withResolvers<typeof look>();
+  vi.mocked(suggestBrand).mockReturnValueOnce(pending.promise);
+  await show();
+  await start();
+  await click('Second color, #D9A73E');
+  const code = screen.getByLabelText('Color code');
+  await userEvent.clear(code);
+  await userEvent.type(code, '#D9A73E');
+  await click('Done');
+  await act(async () => pending.resolve(look));
+  await screen.findByRole('button', { name: 'Main color, #123456' });
+  expect(screen.getByRole('button', { name: 'Second color, #D8A63D' })).toBeTruthy();
+  const pair = { mainColor: '#123456', accentColor: '#D8A63D' };
+  vi.mocked(changeLookAction).mockResolvedValueOnce({
+    kind: 'done',
+    brand: { ...current, look: pair },
+  });
+  await click(COPY.publish);
+  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(pair);
+});
+
 it('keeps a second color picked while reading and still offers the original website pair', async () => {
   const pending = Promise.withResolvers<typeof look>();
   vi.mocked(suggestBrand).mockReturnValueOnce(pending.promise);

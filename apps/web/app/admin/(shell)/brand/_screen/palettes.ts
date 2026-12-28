@@ -31,7 +31,7 @@ export interface ColorEdits {
   accentColor?: string | null;
 }
 
-export function previewLook(draft: BrandLook, edits: ColorEdits): BrandLook {
+export function previewLook(draft: BrandLook, edits: ColorEdits, explicitGold = false): BrandLook {
   const main = edits.mainColor ?? draft.mainColor;
   if (edits.accentColor === null) {
     return lookOf(main);
@@ -39,5 +39,5 @@ export function previewLook(draft: BrandLook, edits: ColorEdits): BrandLook {
   if (edits.accentColor !== undefined) {
     return withSecond(main, edits.accentColor);
   }
-  return { ...draft, mainColor: main };
+  return explicitGold ? withSecond(main, STANDARD_LOOK.accentColor) : { ...draft, mainColor: main };
 }

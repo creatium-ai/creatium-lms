@@ -102,6 +102,14 @@ describe('ColorPicker shade area', () => {
 });
 
 describe('ColorPicker hue slider', () => {
+  it('announces the translated value as the hue changes', async () => {
+    const { user } = setup({ labels: { hue: 'Tono', hueValue: (h) => h + ' grados' } });
+    const slider = screen.getByRole('slider', { name: 'Tono' });
+    slider.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(slider).toHaveAttribute('aria-valuetext', '4 grados');
+  });
+
   it('is a named 0–360 slider', () => {
     setup({ defaultValue: '#10515A' });
     expect(hue()).toHaveAttribute('aria-valuemin', '0');

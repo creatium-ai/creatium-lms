@@ -3,6 +3,7 @@
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
+import { STANDARD_LOOK } from '../../../../_brand/palette';
 import { useFontDraft, type FontDraft } from '../_font/use-font-draft';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import {
@@ -25,6 +26,7 @@ import type { PictureFailure } from './change';
 import { COPY, wordsFor } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
+import { previewLook, type ColorEdits } from './palettes';
 import { usePictures, type Say } from './use-pictures';
 
 /** What was changed here and not saved. */
@@ -50,7 +52,8 @@ export interface BrandDraft {
   message: Message;
   /** Setup still offers one color. */
   setColor: (mainColor: string) => void;
-  setLook: (look: BrandLook, field?: keyof BrandLook) => void;
+  explicitGold?: boolean;
+  setLook: (look: BrandLook, edits?: ColorEdits) => void;
   suggestLook: (colors: Partial<BrandLook>) => void;
   setTheme: (theme: LearnerThemeId) => void;
   pick: (kind: PictureKind, file: File, current?: () => boolean) => Promise<void>;
@@ -88,11 +91,18 @@ function useChoice(first: Choice, say: Say) {
     say(null);
     change({ ...now.current, ...part });
   };
+  const setLook: BrandDraft['setLook'] = (look, edits) => {
+    const mainOnly = edits && edits.accentColor === undefined;
+    const explicitGold = mainOnly
+      ? now.current.explicitGold
+      : edits?.accentColor === STANDARD_LOOK.accentColor;
+    edit({ look, explicitGold });
+  };
   const suggestLook = (colors: Partial<BrandLook>) => {
     const current = now.current;
-    change({ ...current, look: { ...current.look, ...colors } });
+    change({ ...current, look: previewLook(current.look, colors, current.explicitGold) });
   };
-  return { choice, now, change, edit, suggestLook };
+  return { choice, now, change, edit, setLook, suggestLook };
 }
 
 type SetMessage = Dispatch<SetStateAction<Message>>;
@@ -121,13 +131,19 @@ function usePublish(setMessage: SetMessage, partsNow: PartsNow, onSaved: OnSaved
     let someSaved = false;
     const result = await sendAll(parts, (part, brand, sent) => {
       someSaved = true;
-      setUnsure(null);
+      // Font uploads return a version only. They cannot confirm what is live.
+      if (part.of !== 'font') {
+        setUnsure(null);
+      }
       setOnWay((before) => before.filter((of) => of !== part.of));
       onSaved(part, brand, sent);
     });
     setBusy(false);
     setOnWay([]);
     if (result?.kind === 'done') {
+      if (unsure && parts.every(({ of }) => of === 'font')) {
+        return false;
+      }
       // Why another file could not be read, said meanwhile, is not lost.
       setMessage((before) => before ?? { tone: 'done', text: COPY.published });
       return partsNow().length === 0;
@@ -203,9 +219,9 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     font,
     busy,
     ...state,
-    message: message ?? (state.changed ? null : unsure),
+    message: message ?? unsure,
     pictures: picturesOf(pictures.picked, saved),
-    setLook: (look) => chosen.edit({ look }),
+    setLook: chosen.setLook,
     suggestLook: chosen.suggestLook,
     setColor: (color) => chosen.edit({ look: lookFor(color, saved) }),
     setTheme: (theme) => chosen.edit({ theme }),

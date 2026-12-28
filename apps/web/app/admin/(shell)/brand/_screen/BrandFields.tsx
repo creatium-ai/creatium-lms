@@ -76,7 +76,7 @@ function Pictures({ themes, brand, site, ownAddress }: BrandFieldsProps) {
 export function BrandFields(props: BrandFieldsProps): JSX.Element {
   const { brand, site, themes, logo, previewFonts } = props;
   const [preview, setPreview] = useState<ColorEdits>({});
-  const look = previewLook(brand.look, preview);
+  const look = previewLook(brand.look, preview, brand.explicitGold);
   const themeProps = {
     themes,
     look,

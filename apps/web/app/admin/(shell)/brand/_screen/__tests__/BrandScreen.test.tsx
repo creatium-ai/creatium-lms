@@ -477,6 +477,19 @@ it('opens either color, marks custom pairs and publishes deliberate gold', async
   await press(COPY.publish);
   expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(look);
 });
+it('remembers explicit gold when Main is picked in a later session', async () => {
+  show();
+  await press('Second color, #D9A73E');
+  const code = screen.getByLabelText('Color code');
+  await userEvent.clear(code);
+  await userEvent.type(code, 'D9A73E');
+  await press('Done');
+  await press('Main color, #10515A');
+  fireEvent.change(screen.getByLabelText('Color code'), { target: { value: '#443584' } });
+  await press('Done');
+  expect(button('Second color, #D8A63D')).toBeTruthy();
+});
+
 it('resets Second inside the picker and Escape preserves the legacy tint', async () => {
   show({ look: { mainColor: '#FF0000', accentColor: STANDARD_LOOK.accentColor } });
   await press('Second color, #FF6666');
@@ -518,6 +531,23 @@ it('previews both colors, cancels the pair and keeps the earlier unpublished pal
   expect(radio('Navy and orange').checked).toBe(true);
   expect(button('Your own colors')).toBe(document.activeElement);
   expect(changeLookAction).not.toHaveBeenCalled();
+});
+
+it('blocks switching with an incomplete code and clears the typed draft on Reset', async () => {
+  show();
+  await press('Your own colors');
+  const code = screen.getByLabelText<HTMLInputElement>('Color code');
+  await userEvent.clear(code);
+  await userEvent.type(code, '12345');
+  await press('Second');
+  await press('Done');
+  expect(document.activeElement).toBe(code);
+  expect(code.value).toBe('12345');
+  expect(code.getAttribute('aria-invalid')).toBe('true');
+  await press('Reset');
+  expect(screen.getByDisplayValue(STANDARD_LOOK.mainColor)).toBeTruthy();
+  await press('Done');
+  expect(publish()?.disabled).toBe(true);
 });
 
 it('rejects a bad code and keeps the two valid colors on Done', async () => {

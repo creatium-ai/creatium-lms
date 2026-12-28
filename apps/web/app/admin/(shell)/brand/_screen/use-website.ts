@@ -41,7 +41,7 @@ type Turns = Record<'icon' | 'logo' | keyof BrandLook, number> & { main?: string
 function startLookup(draft: BrandDraft, edits: Turns) {
   if (!draft.unsaved.look) {
     edits.mainColor = 0;
-    edits.accentColor = 0;
+    edits.accentColor = draft.explicitGold ? 1 : 0;
     delete edits.main;
   }
   return { ...edits };
@@ -181,15 +181,15 @@ function manualDraft(
   }
   return {
     ...draft,
-    setLook(look, field) {
-      if (field !== 'accentColor') {
+    setLook(look, colors) {
+      if (!colors || colors.mainColor !== undefined) {
         edits.current.mainColor++;
         edits.current.main = look.mainColor;
       }
-      if (field !== 'mainColor') {
+      if (!colors || colors.accentColor !== undefined) {
         edits.current.accentColor++;
       }
-      draft.setLook(look);
+      draft.setLook(look, colors);
     },
     pick(kind, file) {
       manual(kind);

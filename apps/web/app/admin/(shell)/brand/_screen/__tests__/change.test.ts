@@ -46,6 +46,13 @@ describe('changing the brand', () => {
     expect(removePicture).toHaveBeenCalledWith('logo');
   });
 
+  it('forwards just the submitted color and returns the complete look', async () => {
+    vi.mocked(saveLook).mockResolvedValue({ ok: true, data: { ...NONE, look: LOOK } });
+    const change = { accentColor: LOOK.accentColor };
+    expect(await changeLook(change)).toEqual({ kind: 'done', brand: { ...NONE, look: LOOK } });
+    expect(saveLook).toHaveBeenCalledExactlyOnceWith(change);
+  });
+
   it('saves the colors', async () => {
     vi.mocked(saveLook).mockResolvedValue({ ok: true, data: { ...NONE, look: LOOK } });
     expect(await changeLook(LOOK)).toEqual({ kind: 'done', brand: { ...NONE, look: LOOK } });
@@ -64,6 +71,7 @@ describe('changing the brand', () => {
       changePicture('logo', svg),
       changePicture('logo', undefined),
       changePicture('favicon', BODY),
+      changeLook({}),
       changeLook({ ...LOOK, mainColor: 'red;}' }),
       changeTheme('neon'),
     ]) {

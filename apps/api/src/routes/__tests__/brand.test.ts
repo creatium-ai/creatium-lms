@@ -225,6 +225,19 @@ describe('the colors', () => {
     expect((await brandOf(otherAdmin)).look).toBeNull();
   });
 
+  it('merges either color into the latest pair and defaults only the first insert', async () => {
+    const { mainColor, accentColor } = LOOK;
+    expect((await putLook(otherAdmin, { accentColor })).body.look).toEqual({
+      mainColor: '#10515A',
+      accentColor,
+    });
+    expect((await putLook(otherAdmin, { mainColor })).body.look).toEqual(LOOK);
+    await putLook(otherAdmin, { accentColor: '#ABCDEF' });
+    expect((await brandOf(otherAdmin)).look).toEqual({ mainColor, accentColor: '#ABCDEF' });
+    await putLook(otherAdmin, {}).expect(400);
+    await putLook(otherAdmin, { mainColor, extra: true }).expect(400);
+  });
+
   it('are refused from a learner, and when a color is not one', async () => {
     expect((await putLook(learner, LOOK)).status).toBe(403);
     expect((await putLook(admin, { ...LOOK, mainColor: 'red;}' })).status).toBe(400);

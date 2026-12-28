@@ -168,13 +168,14 @@ export async function removeBrandPicture(
 export async function saveBrandLook(
   db: Database,
   actor: AuditActor,
-  look: BrandLookRow,
+  look: Partial<BrandLookRow>,
 ): Promise<void> {
   const { organisationId } = actor;
   await db.transaction(async (tx) => {
     await tx
       .insert(brandLooks)
-      .values({ organisationId, ...look })
+      // Defaults apply only on insert. On conflict Postgres updates just the submitted columns.
+      .values({ organisationId, mainColor: '#10515A', accentColor: '#D9A73E', ...look })
       .onConflictDoUpdate({
         target: brandLooks.organisationId,
         set: { ...look, updatedAt: sql`now()` },

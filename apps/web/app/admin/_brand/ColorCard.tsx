@@ -97,16 +97,18 @@ export interface ColorCardProps {
 
 export function useDone(onClose: () => void) {
   const card = useRef<HTMLDivElement>(null);
-  const done = () => {
+  const valid = () => {
     const wrong = card.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     // A code that is no color must be seen, not quietly dropped.
-    if (wrong) {
-      wrong.focus();
-    } else {
+    wrong?.focus();
+    return !wrong;
+  };
+  const done = () => {
+    if (valid()) {
       onClose();
     }
   };
-  return { card, done };
+  return { card, done, valid };
 }
 
 /** Any color at all. The page follows along; Escape puts back the color there was. */

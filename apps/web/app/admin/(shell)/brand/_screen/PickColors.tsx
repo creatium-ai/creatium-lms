@@ -76,12 +76,22 @@ function colorControls(props: Props) {
 
 function Controls(props: Props) {
   const { field, look, colors, main, value, darker, pick, reset } = colorControls(props);
-  const { card, done } = useDone(props.done);
+  const { card, done, valid } = useDone(props.done);
+  const [revision, setRevision] = useState(0);
+  const switchTo = (next: Field) => {
+    if (valid()) {
+      props.setField(next);
+    }
+  };
+  const startOver = () => {
+    reset();
+    setRevision((n) => n + 1);
+  };
   return (
     <S.Card ref={card}>
-      <Switch {...props} />
+      <Switch {...props} setField={switchTo} />
       <ColorPicker
-        key={field}
+        key={field + revision}
         label={<VisuallyHidden>{main ? 'Main color' : 'Second color'}</VisuallyHidden>}
         labels={{ ...COLOR_LABELS, palette: 'From your website' }}
         value={value}
@@ -93,7 +103,7 @@ function Controls(props: Props) {
       <S.Footer data-colors={colors.length > 0}>
         <span role="status">{darker ? 'Shown a little darker so words stay readable.' : ''}</span>
         {look[field] !== STANDARD_LOOK[field] && (
-          <Button variant="tertiary" onClick={reset}>
+          <Button variant="tertiary" onClick={startOver}>
             Reset
           </Button>
         )}
