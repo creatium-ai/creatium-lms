@@ -369,6 +369,11 @@ const requests: Record<string, With | With[]> = {
     () => FILE,
     'application/zip',
   ),
+  'GET /page-draft': at(() => '/page-draft'),
+  'POST /page-draft': at(
+    () => '/page-draft',
+    () => ({ topic: 'Clouds' }),
+  ),
   'POST /lesson-pages': [
     at(
       () => '/lesson-pages',
