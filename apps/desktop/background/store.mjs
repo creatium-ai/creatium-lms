@@ -160,6 +160,6 @@ function restore(saved) {
 }
 
 export function openStore(file) {
-  const { data, save, recovered = false } = openSettings(file, restore);
-  return { data, recovered, commit: () => save(data) };
+  const { data, save, backup, readOnly = false } = openSettings(file, restore);
+  return { data, recovered: Boolean(backup), backup, readOnly, commit: () => save(data) };
 }

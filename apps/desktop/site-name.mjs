@@ -13,7 +13,8 @@ export function cleanName(value) {
 // The learner web app sets "<page> · <company>" in tabTitle(). Read only the suffix.
 export function siteName(title, url, address) {
   try {
-    if (new URL(url).origin !== new URL(address).origin) {
+    const page = new URL(url);
+    if (page.origin !== new URL(address).origin || /^\/admin(?:\/|$)/.test(page.pathname)) {
       return;
     }
   } catch {

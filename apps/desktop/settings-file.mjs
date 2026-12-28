@@ -50,15 +50,16 @@ export function openSettings(file, clean) {
     const parsed = parse(previous);
     data = clean(parsed);
     let saved = JSON.stringify(data);
-    const recovered = Boolean(previous && !isDeepStrictEqual(parsed, JSON.parse(saved)));
-    if (recovered) {
+    let backup;
+    if (previous && !isDeepStrictEqual(parsed, JSON.parse(saved))) {
       // Keep the original bytes before publishing the recovered settings.
-      writeFileSync(file + '.damaged-' + randomUUID(), previous, create);
+      backup = file + '.damaged-' + randomUUID();
+      writeFileSync(backup, previous, create);
       previous = replace(file, saved, previous);
     }
     return {
       data,
-      recovered,
+      backup,
       save(value) {
         const json = JSON.stringify(value);
         if (json !== saved || !previous) {
@@ -71,6 +72,7 @@ export function openSettings(file, clean) {
     // An unreadable file or a failed backup must never become a fresh profile.
     return {
       data,
+      readOnly: true,
       save() {
         throw error;
       },

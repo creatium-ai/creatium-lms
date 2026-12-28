@@ -125,8 +125,8 @@ export class Background {
     return openSaved(this.#sites, site, route, this, company);
   }
 
-  warn() {
-    return dialog.showMessageBox({ message: 'This page belongs to another company.' });
+  warn(message) {
+    return dialog.showMessageBox({ message });
   }
 
   prepare(address) {

@@ -132,9 +132,15 @@ if (!app.requestSingleInstanceLock()) {
     fromLauncher('addresses', () => background.labels());
     background.start();
     registerQuick(background, chooser);
-    if (background.store.recovered) {
+    const { readOnly, backup } = background.store;
+    if (readOnly) {
       void dialog.showMessageBox({
-        message: 'Some LMS settings were damaged. We saved a copy and restored what we could.',
+        message: 'Could not load LMS settings. Changes will not be saved.',
+      });
+    } else if (backup) {
+      void dialog.showMessageBox({
+        message: 'Some LMS settings were damaged. We saved a copy here.',
+        detail: backup,
       });
     }
   });

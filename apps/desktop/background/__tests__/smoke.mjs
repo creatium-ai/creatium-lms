@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,6 +23,10 @@ const server = createServer((request, response) => {
   if (request.url.startsWith('/learner-api/me/courses?')) {
     const send = courseReads.shift();
     return send ? send(response) : response.writeHead(401).end();
+  }
+  if (request.url === '/admin/people') {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return response.end('<title>People · Art school admin</title>');
   }
   if (request.url === '/again') {
     response.setHeader(
@@ -94,6 +98,9 @@ async function checkNames(origin) {
       await page.evaluate(() => {
         document.title = 'Home · Other\u202e school';
       });
+      await page.goto(origin + '/admin/people');
+      await expect(page).toHaveTitle('People · Art school admin');
+      await expect.poll(title).toBe('Art school · ' + first.host);
       const next = await open(app, launcher, second.href);
       const secondWin = await app.browserWindow(next);
       assert.equal(await secondWin.evaluate((w) => w.getTitle()), 'Art school · ' + second.host);
@@ -351,15 +358,18 @@ async function checkQuickOpen(app, firstMonitor, second) {
   }
 }
 
+function followLink(app, address, route) {
+  return app.evaluate(
+    ({ app }, link) => app.emit('second-instance', {}, ['app', link]),
+    'yourlms://open?site=' + encodeURIComponent(address) + '&path=' + encodeURIComponent(route),
+  );
+}
+
 async function checkLinks(app, page, address, origin) {
   await app.evaluate(({ dialog }) => {
     dialog.messages = [];
   });
-  const follow = (route) =>
-    app.evaluate(
-      ({ app }, link) => app.emit('second-instance', {}, ['app', link]),
-      'yourlms://open?site=' + encodeURIComponent(address) + '&path=' + encodeURIComponent(route),
-    );
+  const follow = (route) => followLink(app, address, route);
   const messages = () => app.evaluate(({ dialog }) => dialog.messages);
   await page.goto(origin + '/two');
   requests.length = 0;
@@ -387,14 +397,37 @@ try {
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
   await checkNames(origin);
-  const notice = 'Some LMS settings were damaged. We saved a copy and restored what we could.';
+  const file = join(profile, 'background.json');
+  await rm(file, { force: true });
+  await mkdir(file);
+  await launch(undefined, async (app) => {
+    assert.deepEqual(await app.evaluate(({ dialog }) => dialog.messages), [
+      'Could not load LMS settings. Changes will not be saved.',
+    ]);
+  });
+  await rm(file, { recursive: true });
+  const notice = 'Some LMS settings were damaged. We saved a copy here.';
   for (const text of ['', '{"sites":[', undefined]) {
     await launch(text, async (app, launcher) => {
       assert.deepEqual(await launcher.evaluate(() => window.desktop.addresses()), []);
       const messages = await app.evaluate(({ dialog }) => dialog.messages);
       assert.deepEqual(messages, text === undefined ? [] : [notice]);
+      if (text !== undefined) {
+        const backup = await app.evaluate(({ dialog }) => dialog.detail);
+        assert.ok(backup.startsWith(file + '.damaged-'));
+        assert.equal(await readFile(backup, 'utf8'), text);
+      }
     });
   }
+  const home = newSite(origin + '/one');
+  await launch(JSON.stringify({ sites: [home] }), async (app) => {
+    requests.length = 0;
+    await followLink(app, home.address, '/courses');
+    await expect.poll(() => app.evaluate(({ dialog }) => dialog.messages)).toEqual([
+      'Sign in to your LMS first.',
+    ]);
+    assert.deepEqual(requests, []);
+  });
   await launch('{"sites":[]}', (app, launcher) => checkCourseLists(app, launcher, origin));
   const one = { ...newSite(origin + '/one'), id: firstId };
   const two = { ...newSite(origin + '/two'), id: secondId };

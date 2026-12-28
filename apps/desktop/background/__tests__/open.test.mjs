@@ -77,6 +77,17 @@ test('a reminder needs both the page and the session to match its company', asyn
   }
 });
 
+test('a saved link asks for sign-in before the first company is known', async () => {
+  const { site, state, open, actions } = setup();
+  delete site.data.id;
+  state.cookie = state.page = null;
+  const messages = [];
+  actions.warn = (message) => messages.push(message);
+  assert.equal(await open('/learner'), true);
+  assert.deepEqual(messages, ['Sign in to your LMS first.']);
+  assert.deepEqual(state.opened, []);
+});
+
 test('a closed site needs a known company before opening a saved destination', async () => {
   const { site, state, open, actions } = setup();
   delete site.window;

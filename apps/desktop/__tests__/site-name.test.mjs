@@ -20,6 +20,14 @@ test('uses only the same-origin learner tab title suffix', () => {
   assert.equal(siteName('Home · Different', 'https://example.com/', address), undefined);
 });
 
+test('admin pages leave the saved learner name alone', () => {
+  const address = 'https://learn.example/';
+  for (const path of ['admin', 'admin/', 'admin/people?tab=all']) {
+    assert.equal(siteName('People · School admin', address + path, address), undefined);
+  }
+  assert.equal(siteName('Home · School admin', address + 'learner', address), 'School admin');
+});
+
 test('keeps up to 60 Unicode characters of plain text on one line', () => {
   const address = 'https://learn.example/';
   const name = (value) => siteName('Home · ' + value, address, address);

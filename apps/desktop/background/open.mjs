@@ -53,14 +53,14 @@ export async function openSaved(sites, site, route, actions, company) {
 
 async function follow(sites, site, target, expected, actions) {
   // A warning handles the link here, so the protocol handler skips its browser fallback.
-  const warn = async () => {
+  const warn = async (message = 'This page belongs to another company.') => {
     if (current(sites, site)) {
-      await actions.warn();
+      await actions.warn(message);
     }
     return true;
   };
   if (!validId(expected)) {
-    return warn();
+    return warn('Sign in to your LMS first.');
   }
   if (!site.window && !(await matchesCookie(site, target.href, expected).catch(() => false))) {
     return warn();

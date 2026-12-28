@@ -6,6 +6,7 @@ import { today } from '../panels.mjs';
 dialog.messages = [];
 dialog.showMessageBox = async (...args) => {
   dialog.messages.push(args.at(-1).message);
+  dialog.detail = args.at(-1).detail;
   return { response: 0 };
 };
 

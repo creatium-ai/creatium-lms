@@ -131,8 +131,10 @@ test('each damaged file is kept intact and the next start reads the repaired set
     const store = openStore(file);
     assert.deepEqual(store.data, { sites: [] });
     assert.equal(store.recovered, true);
+    assert.equal(readFileSync(store.backup, 'utf8'), text);
     const next = openStore(file);
     assert.equal(next.recovered, false);
+    assert.equal(next.backup, undefined);
     assert.deepEqual(next.data, store.data);
   }
   assert.deepEqual(backups().sort(), originals.sort());
@@ -264,6 +266,8 @@ test('an unreadable file is left alone even if it becomes readable later', (t) =
   const { file } = fixture(t);
   mkdirSync(file);
   const store = openStore(file);
+  assert.equal(store.readOnly, true);
+  assert.equal(store.backup, undefined);
   assert.deepEqual(store.data.sites, []);
   rmSync(file, { recursive: true });
   const original = JSON.stringify({ sites: [newSite(address)] });
