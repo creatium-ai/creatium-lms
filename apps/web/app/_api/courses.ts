@@ -217,14 +217,10 @@ export const fetchLessonHistory = (
   courseId: string,
   userId: string,
   session?: ApiSession,
-): Promise<ApiResult<LessonHistory>> =>
-  callAdminApi(
-    {
-      path: `/progress${one(courseId)}/learners/${encodeURIComponent(userId)}/lessons`,
-      shape: LessonHistory,
-    },
-    session,
-  );
+): Promise<ApiResult<LessonHistory>> => {
+  const path = `/progress${one(courseId)}/learners/${encodeURIComponent(userId)}/lessons`;
+  return callAdminApi({ path, shape: LessonHistory }, session);
+};
 
 /** The same filters as the people list, across all pages. */
 export async function fetchLessonReport(
