@@ -116,7 +116,7 @@ describe('the removed lessons', () => {
     });
     await open();
     expect(dialog().getByText(C.published, { exact: false })).toBeTruthy();
-    await userEvent.click(button('Restore Ropes to published course'));
+    await userEvent.click(button('Restore to published course: Ropes'));
     expect(actions.restoreLessonAction).toHaveBeenCalledWith(
       COURSE_ID,
       ROPES.id,
@@ -143,7 +143,7 @@ describe('the removed lessons', () => {
     expect(document.activeElement?.contains(notice)).toBe(true);
     expect(actions.restoreLessonAction).toHaveBeenCalledTimes(1);
 
-    await userEvent.click(button('Restore Ropes to published course'));
+    await userEvent.click(button('Restore to published course: Ropes'));
     expect(actions.restoreLessonAction).toHaveBeenLastCalledWith(
       COURSE_ID,
       ROPES.id,

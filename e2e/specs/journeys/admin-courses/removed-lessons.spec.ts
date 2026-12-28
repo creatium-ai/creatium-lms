@@ -129,7 +129,7 @@ test('publishing elsewhere requires a fresh restore confirmation', async ({
   await courses.dialogButton(`Restore ${D.welcome}`).click();
   await expect(courses.dialog.getByRole('alert')).toContainText('was published');
   await expect(courses.dialog.getByRole('listitem')).toHaveCount(1);
-  await courses.dialogButton(`Restore ${D.welcome} to published course`).click();
+  await courses.dialogButton(`Restore to published course: ${D.welcome}`).click();
   await expect(courses.dialog.getByRole('status')).toContainText('Learners see it now.');
   await expect(courses.dialog.getByRole('listitem')).toHaveCount(0);
 });
@@ -145,11 +145,11 @@ test('one that learners could not open stays out of a published course, with the
   await removeLessonAndItsTool(request, token, { courseId: COURSES.divided, title });
   await courses.openCourse(COURSES.divided);
   await courses.button(REMOVED).click();
-  await courses.dialogButton(`Restore ${title} to published course`).click();
+  await courses.dialogButton(`Restore to published course: ${title}`).click();
   await expect(courses.dialog.getByRole('alert')).toContainText(
     'people could not open this lesson',
   );
-  await expect(courses.dialogButton(`Restore ${title} to published course`)).toBeVisible();
+  await expect(courses.dialogButton(`Restore to published course: ${title}`)).toBeVisible();
   await expectSound(page);
 });
 

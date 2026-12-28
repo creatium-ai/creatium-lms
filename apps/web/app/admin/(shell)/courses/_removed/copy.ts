@@ -22,7 +22,7 @@ export const REMOVED_COPY = {
 } as const;
 
 export const restoreLessonLabel = (lesson: string, isLive: boolean): string =>
-  `Restore ${lesson}${isLive ? ' to published course' : ''}`;
+  isLive ? `${REMOVED_COPY.restorePublished}: ${lesson}` : `${REMOVED_COPY.restore} ${lesson}`;
 
 /** For a screen reader, which is not told that a list grew. */
 export const shownText = (count: number, loading: boolean): string =>
