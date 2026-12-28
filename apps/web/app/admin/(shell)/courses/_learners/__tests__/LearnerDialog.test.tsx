@@ -8,6 +8,7 @@ import { LearnerDialog } from '../LearnerDialog';
 import { toRow } from '../model';
 import type { LearnerActions } from '../useLearnerActions';
 
+const HISTORY = 'Show lesson history';
 const DAY = '2026-11-05T09:00:00.000Z';
 // Marked for 6 Nov shortly after midnight in India, when it was still 5 Nov in UTC.
 const MARKED = {
@@ -144,25 +145,25 @@ describe('what can be changed of a learner', () => {
 
   it('is no mark for someone who completed it themselves', () => {
     show(aLearner({ completedAt: DAY }));
-    expect(buttons()).toEqual(['Show lesson history', 'Change due date', 'Remove from course']);
+    expect(buttons()).toEqual([HISTORY, 'Change due date', 'Remove from course']);
   });
 
   it('leaves out a due date that a group or team gives', () => {
     show(aLearner({ byHand: false }));
-    expect(buttons()).toEqual(['Show lesson history', 'Mark as complete', 'Remove from course']);
+    expect(buttons()).toEqual([HISTORY, 'Mark as complete', 'Remove from course']);
   });
 
   it('is only enrolling again for someone removed, with what they did kept', () => {
     show(aLearner({ removedAt: DAY }));
     expect(dialog().textContent).toContain('Removed');
     expect(facts()[0]).toBe('Progress: 34% done');
-    expect(buttons()).toEqual(['Show lesson history', 'Enroll again']);
+    expect(buttons()).toEqual([HISTORY, 'Enroll again']);
   });
 
-  it('lets someone who only reads see lesson history, and why it was marked', () => {
+  it('is nothing for someone who only reads, who still sees the lesson history and why it was marked', () => {
     const row = toRow(aLearner(MARKED));
     renderInTheme(<LearnerDialog courseId={COURSE_ID} row={row} onClose={vi.fn()} />);
-    expect(buttons()).toEqual(['Show lesson history']);
+    expect(buttons()).toEqual([HISTORY]);
     expect(facts()).toContain('Reason: Attended the class on site');
   });
 });
@@ -182,20 +183,10 @@ describe('a learner whose access ends', () => {
   it('has the dates first, then the mark, also once it has ended, and the removal last', () => {
     const ended = { endsAt: '2020-01-14T23:59:59.000Z' };
     show(aLearner(ended));
-    expect(buttons()).toEqual([
-      'Show lesson history',
-      'Change dates',
-      'Mark as complete',
-      'Remove from course',
-    ]);
+    expect(buttons()).toEqual([HISTORY, 'Change dates', 'Mark as complete', 'Remove from course']);
     cleanup();
     show(aLearner({ ...MARKED, ...ended }));
-    expect(buttons()).toEqual([
-      'Show lesson history',
-      'Change dates',
-      'Undo completion',
-      'Remove from course',
-    ]);
+    expect(buttons()).toEqual([HISTORY, 'Change dates', 'Undo completion', 'Remove from course']);
   });
 
   it('offers only the end where the due date comes from a rule', () => {
