@@ -61,6 +61,13 @@ const MEASURED: Words = {
   verdict: (verdict) => ({ 'cmi.progress_measure': '1', 'cmi.success_status': verdict }),
 };
 
+const PASS_MARK = `<imsss:sequencing xmlns:imsss="http://www.imsglobal.org/xsd/imsss">
+  <imsss:objectives><imsss:primaryObjective satisfiedByMeasure="true">
+    <imsss:minNormalizedMeasure>0.8</imsss:minNormalizedMeasure>
+  </imsss:primaryObjective></imsss:objectives>
+</imsss:sequencing></item>`;
+const JUDGED: Words = { ...V2004, manifest: V2004.manifest.replace('</item>', PASS_MARK) };
+
 const SUSPEND = { 'cmi.exit': 'suspend' };
 const NONE = { item: null, scaled: null, raw: null, verdict: null };
 const scored = (points: number, verdict: Verdict | null, final = true): ReportedScore[] => [
@@ -156,7 +163,9 @@ describe.each([
 
 describe.each([
   ['SCORM 1.2', V12],
+  ['SCORM 1.2 with a mastery score', { ...V12, manifest: manifest12() }],
   ['SCORM 2004', V2004],
+  ['SCORM 2004 with a passing score', JUDGED],
 ])('a first round of %s', (_name, words) => {
   it('counts its newest score, which is not final', async () => {
     const { open, now } = await learnerIn(words.manifest);
@@ -166,3 +175,19 @@ describe.each([
     expect(await now()).toEqual(scored(25, null, false));
   });
 });
+
+it.each([
+  [25, 'failed'],
+  [90, 'passed'],
+] as const)(
+  'holds %i%% against the passing score once it is completed',
+  async (points, verdict) => {
+    const { open, now } = await learnerIn(JUDGED.manifest);
+    const first = await open();
+    await first({ ...JUDGED.score(points), ...SUSPEND }, 'finish');
+    expect(await now()).toEqual(scored(points, null, false));
+    const second = await open();
+    await second({ ...JUDGED.completed, ...SUSPEND }, 'finish');
+    expect(await now()).toEqual(scored(points, verdict));
+  },
+);
