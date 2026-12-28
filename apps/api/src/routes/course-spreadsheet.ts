@@ -34,7 +34,7 @@ export function registerCourseSpreadsheet(api: Api, db: () => Database): void {
     query: SpreadsheetQuery,
     rawBody: IMPORT_MEDIA_TYPE,
     response: SpreadsheetImportResponse,
-    errors: ['payload_too_large', 'conflict'],
+    errors: ['payload_too_large', 'conflict', 'company_categories_limit'],
     handler: ({ principal, requestId, query, raw, log }) =>
       importCourses({ db: db(), log }, { ...query, actor: actorOf(principal, requestId) }, raw),
   });

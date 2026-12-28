@@ -20,6 +20,7 @@ export default adminPage('brand', async ({ entry }) => {
       fallback={installTheme().id}
       logo={brandOf('dark', brand.data.name).picture ?? DEFAULT_ICON}
       ownAddress={companyAddresses()}
+      previewFonts={process.env.LMS_FONT_PREVIEW === 'true'}
     />
   ) : (
     <BrandProblem path={entry.path} problem={problemOf(brand)} />

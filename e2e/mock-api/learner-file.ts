@@ -15,6 +15,7 @@ const STANDS: Readonly<Record<LearnerStatus, (row: Enrolled) => boolean>> = {
   finished: (row) => row.removedAt === null && row.completedAt !== null,
   late: (row) => row.overdue,
   not_finished: (row) => row.removedAt === null && row.completedAt === null,
+  not_started: (row) => row.removedAt === null && row.completedAt === null && row.attempt === null,
 };
 
 const whoOf = (row: Enrolled): string[] => [row.displayName ?? row.email ?? '', ''];

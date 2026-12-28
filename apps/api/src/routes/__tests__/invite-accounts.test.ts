@@ -84,7 +84,7 @@ describe('the sign-in account an invite asks for', () => {
     expect(asked.map((person) => person.personId)).toEqual([byHand]);
   });
 
-  it('is asked for nobody who is already a member, and for no address that is not one', async () => {
+  it('is asked for nobody who is a member or was just invited, and for no address that is not one', async () => {
     const known = anAddress();
     await seedSignedIn(w.t, w.org, { email: known });
     const waiting = anAddress();
@@ -95,7 +95,7 @@ describe('the sign-in account an invite asks for', () => {
 
     expect(res.body.results.map((result: { outcome: string }) => result.outcome)).toEqual([
       'already_member',
-      'already_member',
+      'just_invited',
       'invalid',
       'invalid',
     ]);

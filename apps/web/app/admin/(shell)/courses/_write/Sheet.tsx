@@ -3,7 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import { EditorContent } from '@tiptap/react';
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
-import type { JSX, KeyboardEvent } from 'react';
+import type { JSX, KeyboardEvent, Ref, ReactNode } from 'react';
 import { AddMenu } from './AddMenu';
 import { StartFrom } from './StartFrom';
 import type { AddMenuState } from './useAddMenu';
@@ -16,10 +16,13 @@ interface SheetProps {
   editor: Editor;
   writing: Writing;
   menu: AddMenuState;
+  heading?: ReactNode;
 }
 
-/** The title and the page under it, as a learner sees them. */
-export function Sheet({ editor, writing, menu }: SheetProps): JSX.Element {
+type TitleProps = Pick<SheetProps, 'editor' | 'writing'> & { inputRef?: Ref<HTMLTextAreaElement> };
+
+/** Both layouts edit the same lesson title. Enter takes the writer into the page. */
+export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Element {
   const toWords = (event: KeyboardEvent) => {
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -27,22 +30,30 @@ export function Sheet({ editor, writing, menu }: SheetProps): JSX.Element {
     }
   };
   return (
+    <S.Title
+      ref={inputRef}
+      autoFocus={writing.title === ''}
+      aria-label={C.title}
+      placeholder={C.title}
+      rows={1}
+      maxLength={MAX_TITLE_LENGTH}
+      value={writing.title}
+      onKeyDown={toWords}
+      onChange={(event) => writing.setTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
+    />
+  );
+}
+
+/** The page as the learner sees it, with a single editable title. */
+export function Sheet({ editor, writing, menu, heading }: SheetProps): JSX.Element {
+  return (
     <S.Sheet
       // Under the last words there is only more of the page to write on.
       onClick={(event) =>
         event.target === event.currentTarget ? editor.commands.focus('end') : undefined
       }
     >
-      <S.Title
-        autoFocus={writing.title === ''}
-        aria-label={C.title}
-        placeholder={C.title}
-        rows={1}
-        maxLength={MAX_TITLE_LENGTH}
-        value={writing.title}
-        onKeyDown={toWords}
-        onChange={(event) => writing.setTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
-      />
+      {heading ?? <WriterTitle editor={editor} writing={writing} />}
       <Words onKeyDownCapture={menu.onTyping}>
         <EditorContent editor={editor} />
         {menu.way === null ? <StartFrom editor={editor} /> : null}

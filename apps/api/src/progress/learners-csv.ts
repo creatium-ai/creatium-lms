@@ -1,4 +1,11 @@
-import { scorePercent, type LearnerProgress, type ReportedScore } from '@open-lms/contracts';
+import {
+  DEFAULT_LEARNER_FIELDS,
+  LEARNER_FIELD_LABELS,
+  scorePercent,
+  type LearnerFileField,
+  type LearnerProgress,
+  type ReportedScore,
+} from '@open-lms/contracts';
 import { toCsv } from '../http/csv.js';
 
 const NO_NAME = 'Name not given';
@@ -47,21 +54,25 @@ function scoreOf(score: ReportedScore): string {
 
 type Column<T> = readonly [name: string, cell: (learner: T) => string | null];
 
-const WHO: Column<LearnerOfFile>[] = [
-  ['Name', ({ displayName, email }) => displayName ?? email ?? NO_NAME],
-  ['Team', ({ teams }) => teams.join('; ')],
+const CELLS: Record<LearnerFileField, (learner: LearnerOfFile) => string | null> = {
+  name: ({ displayName, email }) => displayName ?? email ?? NO_NAME,
+  team: ({ teams }) => teams.join('; '),
+  status: statusOf,
+  enrolledAt: ({ enrolledAt }) => dayOf(enrolledAt),
+  dueAt: ({ dueAt }) => dayOf(dueAt),
+  overdue: ({ overdue }) => (overdue ? 'Yes' : 'No'),
+  completedAt: finishedOn,
+  score: ({ scores }) => scores.map(scoreOf).join('; '),
+  completedByHand: ({ completionMark }) => (completionMark ? 'Yes' : 'No'),
+  timeSpentSeconds: ({ attempt }) => attempt?.timeSpentSeconds.toString() ?? null,
+  // As in the report, a completion can predate recorded attempts.
+  lastActivityAt: ({ attempt, completedAt }) => attempt?.lastActivityAt ?? completedAt,
+};
+const columnOf = (field: LearnerFileField): Column<LearnerOfFile> => [
+  LEARNER_FIELD_LABELS[field],
+  CELLS[field],
 ];
 const COURSE: Column<LearnerOfAllFile> = ['Course', ({ course }) => course.title];
-const HOW_FAR: Column<LearnerOfFile>[] = [
-  ['Status', statusOf],
-  ['Enrolled (UTC)', ({ enrolledAt }) => dayOf(enrolledAt)],
-  ['Due (UTC)', ({ dueAt }) => dayOf(dueAt)],
-  ['Late', ({ overdue }) => (overdue ? 'Yes' : 'No')],
-  ['Finished (UTC)', finishedOn],
-  ['Score', ({ scores }) => scores.map(scoreOf).join('; ')],
-  // Scripts of others read these files by the place of a column: a new one goes at the end.
-  ['Completed by hand', ({ completionMark }) => (completionMark ? 'Yes' : 'No')],
-];
 
 const fileOf = <T>(columns: readonly Column<T>[], learners: readonly T[]): string =>
   toCsv(
@@ -70,9 +81,13 @@ const fileOf = <T>(columns: readonly Column<T>[], learners: readonly T[]): strin
   );
 
 /** The learners of a course as a CSV file, in the order of the list. */
-export const learnersCsv = (learners: readonly LearnerOfFile[]): string =>
-  fileOf([...WHO, ...HOW_FAR], learners);
+export const learnersCsv = (
+  learners: readonly LearnerOfFile[],
+  fields: readonly LearnerFileField[] = DEFAULT_LEARNER_FIELDS,
+): string => fileOf(fields.map(columnOf), learners);
 
 /** The learners of every course, a line for each person and course. */
-export const allLearnersCsv = (learners: readonly LearnerOfAllFile[]): string =>
-  fileOf([...WHO, COURSE, ...HOW_FAR], learners);
+export const allLearnersCsv = (learners: readonly LearnerOfAllFile[]): string => {
+  const [name, team, ...progress] = DEFAULT_LEARNER_FIELDS.map(columnOf);
+  return fileOf([name, team, COURSE, ...progress], learners);
+};

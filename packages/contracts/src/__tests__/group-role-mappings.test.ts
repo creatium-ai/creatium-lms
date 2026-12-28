@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GroupPath,
   GroupRoleMapping,
+  GroupRoleMappingList,
   GroupRoleMappingChangesBody,
   NewGroupRoleMappingBody,
 } from '../index.js';
@@ -113,5 +114,13 @@ describe('sign-in group role mappings', () => {
     const answer = { ...mapping, id: orgUnitId, orgUnitId, createdAt: '2026-12-22T00:00:00.000Z' };
     expect(GroupRoleMapping.parse({ ...answer, organisationId: orgUnitId })).toEqual(answer);
     expect(GroupRoleMapping.safeParse({ ...answer, role: 'author' }).success).toBe(false);
+  });
+
+  it('lists a mapping with the name of its unit, which an older API leaves out', () => {
+    const answer = { ...mapping, id: orgUnitId, orgUnitId, createdAt: '2026-12-22T00:00:00.000Z' };
+    const items = [{ ...answer, orgUnitName: 'North' }, answer];
+    expect(GroupRoleMappingList.parse({ items })).toEqual({ items });
+    const wrong = { ...answer, role: 'author' };
+    expect(GroupRoleMappingList.safeParse({ items: [wrong] }).success).toBe(false);
   });
 });

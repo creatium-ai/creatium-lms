@@ -165,6 +165,20 @@ export function finishMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinish
 }
 
 /**
+ * Whether the company opens now, and what goes for it is the admin's own one with nothing in it.
+ * Its files may go then. It is only asked in the last step, when `checkMoveIn` found the admin.
+ */
+export function onlyAnEmptyCompanyGoes(db: Database, end: MoveInEnd): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const ready = end.personId ? await closedThere(tx, end, end.personId) : undefined;
+    if (!ready || 'status' in ready) {
+      return false;
+    }
+    return Object.keys(await addedTo(tx, ready.admin.organisationId)).length === 0;
+  });
+}
+
+/**
  * What `finishMoveIn` would answer, without opening anything. It is asked before the old LMS
  * closes for good, because after that the company has to be able to open here.
  */
