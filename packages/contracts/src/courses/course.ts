@@ -73,6 +73,8 @@ export const CreateCourseBody = z
     coverPhoto: CoverPhoto.nullable().optional(),
     /** Its lessons open one after another. Says nothing about a course that is one thing. */
     inOrder: z.boolean().optional(),
+    /** Nobody chose that photo, so a picture made for the course may take its place. */
+    coverIsDefault: z.boolean().optional(),
   })
   .refine(oneCover, ONE_COVER);
 export type CreateCourseBody = z.infer<typeof CreateCourseBody>;
