@@ -33,8 +33,8 @@ async function lessonPage() {
 async function added(pageId: string) {
   const item = { title, description: null, thumbnailUrl: null, content: { ...PAGE, pageId } };
   const stored = await addLibraryItem(t.db, unnamed(org), item);
-  if (stored === 'no_such_tool') {
-    throw new Error('a page needs no tool');
+  if (typeof stored === 'string') {
+    throw new Error('it was refused');
   }
   return stored;
 }

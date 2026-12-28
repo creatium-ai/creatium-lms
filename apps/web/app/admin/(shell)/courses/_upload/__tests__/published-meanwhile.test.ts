@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { anUploadedVideo } from '../../../../../../test/courses';
 import type { Answer, UploadApi } from '../api';
 import { UploadDesk, type DeskTools } from '../desk';
+import { UPLOAD_COPY as C } from '../upload-copy';
 
 const FILE = new File(['\0\0\0\x18ftypisom'], 'talk.mp4', { lastModified: 1000 });
 const UPLOAD: VideoUpload = {
@@ -48,7 +49,7 @@ function aDesk(answers: CompleteAnswer[], page: Pick<DeskTools, 'isPublished'> =
   };
   const desk = new UploadDesk(tools, []);
   desk.subscribe(() => undefined);
-  return { desk, seen, send };
+  return { desk, seen, send, tools };
 }
 
 beforeEach(() => {
@@ -90,6 +91,39 @@ describe('a video for a draft that somebody else published', () => {
     await desk.choose(FILE);
     await desk.cancel(UPLOAD.uploadId);
     expect(desk.state()).toMatchObject({ stage: { kind: 'choosing' }, live: true, open: [] });
+  });
+
+  it('shows the attached video if another tab added it before cancellation', async () => {
+    const { desk, tools } = aDesk([PUBLISHED, DONE]);
+    await desk.choose(FILE);
+    tools.cancel = async () => ({ ok: false, code: 'not_found' });
+    await desk.cancel(UPLOAD.uploadId);
+    expect(desk.state()).toMatchObject({ stage: { kind: 'done', course: DONE.data }, open: [] });
+    expect(desk.state().said).not.toBe(C.cancelled);
+  });
+
+  it('keeps the question open when it cannot check what happened to a missing upload', async () => {
+    const { desk, tools } = aDesk([PUBLISHED, { ok: false, code: 'unreachable' }]);
+    await desk.choose(FILE);
+    tools.cancel = async () => ({ ok: false, code: 'not_found' });
+    await desk.cancel(UPLOAD.uploadId);
+    expect(desk.state()).toMatchObject({ stage: { kind: 'asking' }, problem: C.notCancelled });
+    expect(desk.state().said).not.toBe(C.cancelled);
+    expect(desk.state().open).toHaveLength(1);
+  });
+
+  it('reports cancellation when the missing video is also absent from the course', async () => {
+    const missing = { ok: false, code: 'not_found' } as const;
+    const { desk, tools, seen } = aDesk([PUBLISHED, missing]);
+    await desk.choose(FILE);
+    tools.cancel = async () => missing;
+    await desk.cancel(UPLOAD.uploadId);
+    expect(seen).toHaveLength(2);
+    expect(desk.state()).toMatchObject({
+      stage: { kind: 'choosing' },
+      open: [],
+      said: C.cancelled,
+    });
   });
 });
 

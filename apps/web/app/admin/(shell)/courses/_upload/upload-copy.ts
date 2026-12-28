@@ -41,7 +41,7 @@ export const UPLOAD_COPY = {
   stayHere: 'Keep this page open until it is done.',
   liveTitle: 'The video is not in the course yet',
   liveBody:
-    'Someone else published this course in the meantime. The whole video is sent and is kept for 24 hours.',
+    'This course was published during the upload. The whole video is sent and is kept for 24 hours.',
   putIn: 'Add the video',
   doneTitle: 'The video is in the course',
   toCourse: 'Go to the course',

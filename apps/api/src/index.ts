@@ -26,6 +26,7 @@ import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
+import { pictureSettings, type PictureSettings } from './modules/course-picture/settings.js';
 import { startMoveLimit } from './move/overdue.js';
 import { movePauseHours } from './move/settings.js';
 import { startMailQueue } from './mail-queue/start.js';
@@ -43,6 +44,7 @@ import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
 import { startNextCourses } from './next-courses/look.js';
+import { startPreviewSweep } from './modules/course-picture/sweep.js';
 import { startPageSweep } from './lesson-pages/sweep.js';
 import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
@@ -59,8 +61,10 @@ logMistypedSettings(process.env, logTo(logger));
 
 // Settings that cannot be used stop the start before anything is written. The reason is already
 // logged as one line, so the process ends without a stack trace on top of it.
+let coursePictures: PictureSettings;
 try {
   companyLimits();
+  coursePictures = pictureSettings(process.env);
 } catch (error) {
   logger.error((error as Error).message);
   process.exit(1);
@@ -137,6 +141,7 @@ const app = createApp({
   connectors: connectors.on,
   connectorsBroken: connectors.broken,
   aiProviders,
+  coursePictures,
   scimBaseUrl: scimBaseUrl(process.env),
   lti: { settings: lti, installMode: contextInstallMode(process.env) },
   media,
@@ -172,6 +177,7 @@ process.once('SIGTERM', () => {
 startPageSweep(db, logTo(logger));
 startNextCourses(db, logTo(logger));
 startMailSweep(db, logTo(logger));
+startPreviewSweep(db, logTo(logger));
 if (sampleCourses) {
   startReadyCourses(db, sampleCourses, logTo(logger));
 }

@@ -142,7 +142,7 @@ export async function resendInvite(
   const sent = await sendInvite(deps, from, { inviteId, personId, email, secret, ...standing });
   deps.log({ level: 'info', msg: 'invite resent', personId, inviteId, sendCount, mail: sent.mail });
   // Nobody waits when nothing was mailed: the next link may be made at once.
-  const wait = wasNotMailed(sent.mail) ? 0 : GAP_MS;
+  const wait = wasNotMailed(sent.mail) && !sent.unsure ? 0 : GAP_MS;
   return {
     ...sent,
     sentAt: terms.now.toISOString(),

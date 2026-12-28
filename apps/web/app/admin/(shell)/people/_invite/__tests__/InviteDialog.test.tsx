@@ -389,6 +389,16 @@ describe('the results', () => {
     expect(line(email).getByText(tag)).toBeTruthy();
   });
 
+  it('says of one that may have arrived to ask before sending it again', async () => {
+    await show(sent(invited('fay@example.com', { mail: 'failed', unsure: true, link: LINK })));
+    expect(line('fay@example.com').getByText('May have arrived')).toBeTruthy();
+    expect(
+      line('fay@example.com').getByText(/^The mail server did not confirm this email\. Ask/),
+    ).toBeTruthy();
+    expect(line('fay@example.com').getByRole('button', { name: C.RESEND })).toBeTruthy();
+    expect(results().queryByText(C.ROW_COPY.failed.label)).toBeNull();
+  });
+
   it.each([
     ['with email set up', sent(invited('ana@example.com'))],
     [

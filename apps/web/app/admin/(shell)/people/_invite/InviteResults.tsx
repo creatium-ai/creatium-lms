@@ -55,6 +55,9 @@ function aboutOf({ status, wayBack }: ResultRow): string | null {
   if (status === 'recent') {
     return C.JUST_INVITED;
   }
+  if (status === 'unsure') {
+    return C.ASK_FIRST;
+  }
   return wayBack === null ? null : C.WAY_BACK[wayBack];
 }
 

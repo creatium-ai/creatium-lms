@@ -36,7 +36,7 @@ async function answer(url: string, init?: RequestInit): Promise<Response> {
       ? new Response(null, { status })
       : Response.json({ error: { code: 'conflict' } }, { status });
   }
-  if (init?.method !== 'POST') {
+  if (init?.method !== 'POST' || url.endsWith('/video-uploads')) {
     return Response.json(UPLOAD);
   }
   completed.push(new URL(url, 'https://lms.example.org').search);
@@ -85,6 +85,9 @@ it('says that the course is live now, and puts the video in at a second press', 
 
   expect(document.activeElement).toBe(await asked());
   expect(screen.getByRole('alert').textContent).toContain(C.liveBody);
+  expect(screen.getByRole('alert').textContent).toContain(
+    'This course was published during the upload.',
+  );
   expect(screen.getByText(C.published)).toBeTruthy();
   expect(screen.getByText('talk.mp4')).toBeTruthy();
   expect(screen.getByRole('button', { name: C.cancel })).toBeTruthy();
@@ -121,6 +124,20 @@ it('says that it was not canceled, and cancels at the next try without adding th
   expect(screen.queryByText(C.notCancelled)).toBeNull();
   expect(screen.queryByRole('heading', { name: C.liveTitle })).toBeNull();
   expect(completed).toEqual(['?wasPublished=false']);
+});
+
+it('asks again if a refreshed draft is published during the next upload', async () => {
+  const { container, rerender } = renderInTheme(pageOf(false));
+  await choose(container);
+  await asked();
+  await cancelIt();
+  expect(screen.getByText(C.published)).toBeTruthy();
+
+  rerender(pageOf(false));
+  expect(screen.queryByText(C.published)).toBeNull();
+  await choose(container);
+  expect(await asked()).toBeTruthy();
+  expect(completed).toEqual(['?wasPublished=false', '?wasPublished=false']);
 });
 
 it('takes the same file without a question on a page that was opened anew', async () => {

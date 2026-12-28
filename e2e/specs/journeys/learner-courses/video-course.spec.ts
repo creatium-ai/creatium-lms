@@ -21,6 +21,12 @@ const ENDED = /has ended, but not enough of it has played/;
 
 const seconds = (ms: number): number => ms / 1000;
 
+/** By the picture and not by the clock: on a busy machine a clip starts to move seconds late. */
+const hasPlayedTo = (learner: LearnerPage, position: number) =>
+  expect
+    .poll(() => learner.position(), { intervals: [100], timeout: 20_000 })
+    .toBeGreaterThan(position);
+
 test.describe('a video course', () => {
   test('nothing starts until the learner presses start; then the browser plays it', async ({
     page,
@@ -205,8 +211,7 @@ test.describe('a video course', () => {
     await change(request, token, { action: 'slow-reports' });
     await learner.openCourse(COURSE_IDS.fire);
     await learner.button('Resume video').click();
-    await expect.poll(() => learner.isPaused()).toBe(false);
-    await page.waitForTimeout(3500);
+    await hasPlayedTo(learner, 22.5);
     expect((await stored(request, token, COURSE_IDS.fire)).calls.progress).toBe(0);
     await learner.link('My courses').click();
     await expect(learner.heading('My courses')).toBeVisible();
@@ -225,8 +230,7 @@ test.describe('a video course', () => {
     await change(request, token, { action: 'slow-reports' });
     await learner.openCourse(COURSE_IDS.fire);
     await learner.button('Resume video').click();
-    await expect.poll(() => learner.isPaused()).toBe(false);
-    await page.waitForTimeout(3500);
+    await hasPlayedTo(learner, 22.5);
     await page.goto('about:blank');
     await expect
       .poll(async () => (await stored(request, token, COURSE_IDS.fire)).attempt?.timeSpentSeconds)

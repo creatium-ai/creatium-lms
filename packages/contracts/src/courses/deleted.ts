@@ -51,5 +51,13 @@ export const RestoredCourse = z.object({
   lost: z.object({ enrolmentRules: z.int().min(0), learningPaths: z.int().min(0) }).optional(),
   /** It was an outside tool that was removed meanwhile, so it has no content now. */
   toolRemoved: z.boolean().optional(),
+  /**
+   * Lessons that opened an outside tool that was removed meanwhile: the titles of the first ones,
+   * and how many there are. Each needs another tool before the course can be published. Left out
+   * when there are none.
+   */
+  lessonsWithoutTool: z
+    .object({ titles: z.array(z.string()).min(1).max(3), count: z.int().min(1) })
+    .optional(),
 });
 export type RestoredCourse = z.infer<typeof RestoredCourse>;

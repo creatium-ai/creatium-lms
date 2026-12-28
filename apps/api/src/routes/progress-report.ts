@@ -30,6 +30,7 @@ import { learnersPage, progressPage } from '../progress/learners-page.js';
 import { mustSee, mustSeeAmong } from '../progress/must-see.js';
 import { coursePage } from './course-page.js';
 import { EnrolmentListKey } from './course-shapes.js';
+import { registerLessonHistory } from './lesson-history.js';
 import { courseLearnersTool, courseProgressTool, personProgressTool } from './progress-tools.js';
 
 // Someone who holds it over a unit reads about the people in it and below it, and nobody else:
@@ -106,8 +107,8 @@ function registerLearnersFile(api: Api, db: () => Database): void {
     handler: async ({ principal, scope, params: { courseId }, query, requestId }) => {
       await mustSeeAmong(db(), { principal, scope }, query);
       const { csv, rows } = await learnersFile(db(), { scope, courseId, ...query });
-      const { status: filter, ...among } = query;
-      const details = { filter, rows: String(rows), ...among };
+      const { status: filter, unitId, groupId } = query;
+      const details = { filter, rows: String(rows), unitId, groupId };
       await recordLearnersFile(db(), actorOf(principal, requestId), courseId, details);
       return csv;
     },
@@ -161,6 +162,7 @@ function registerPersonReport(api: Api, db: () => Database): void {
 
 export function registerProgressReportRoutes(api: Api, db: () => Database): void {
   registerCourseReports(api, db);
+  registerLessonHistory(api, db);
   registerLearnersFile(api, db);
   registerAllLearnersFile(api, db);
   registerPersonReport(api, db);

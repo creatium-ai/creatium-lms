@@ -43,7 +43,7 @@ test('a video for a draft that someone else published goes in at a second press'
   await sendMeanwhile(upload, request, token, testInfo);
 
   await expect(upload.waiting).toBeFocused();
-  await expect(upload.text(/^Someone else published this course in the meantime\./)).toBeVisible();
+  await expect(upload.text(/^This course was published during the upload\./)).toBeVisible();
   await expect(upload.text(LIVE)).toBeVisible();
   await expect(upload.openUploads).toHaveCount(0);
   await expectClearOfTabs(upload.button('Add the video'));

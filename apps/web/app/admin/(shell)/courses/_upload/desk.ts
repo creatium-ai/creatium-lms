@@ -1,7 +1,7 @@
 import type { CreateVideoUploadBody, VideoUpload } from '@open-lms/contracts';
 import { PUBLISHED_MEANWHILE, type Answer, type UploadApi } from './api';
 import { progressOf, uploadAt, type DeskState, type Stage } from './desk-state';
-import { hasEnded, whatBecameOf, type RunEnd } from './ending';
+import { cancelOrFind, hasEnded, whatBecameOf, type RunEnd } from './ending';
 import { problemWith } from './look';
 import { createPace } from './pace';
 import { runUpload, type Progress, type RunOptions } from './run';
@@ -31,6 +31,7 @@ export class UploadDesk {
   #run: AbortController | null = null;
   #ended: Promise<unknown> = Promise.resolve();
   #file: File | null = null;
+  #wasPublished?: boolean;
   #left = false;
 
   constructor(
@@ -55,6 +56,12 @@ export class UploadDesk {
 
   readonly state = (): DeskState => this.#state;
 
+  draftShown(): void {
+    if (this.#state.live) {
+      this.#set({ live: false });
+    }
+  }
+
   #set(change: Partial<DeskState>): void {
     this.#state = { ...this.#state, ...change };
     this.#listeners.forEach((listener) => listener());
@@ -72,14 +79,14 @@ export class UploadDesk {
   /** The API, which hears with each completion what the person knows of the course. */
   #api(): UploadApi {
     const { read, send, complete } = this.tools;
-    return { read, send, complete: (uploadId) => complete(uploadId, this.#state.live) };
+    return { read, send, complete: (uploadId) => complete(uploadId, this.#wasPublished) };
   }
 
   /** A file was chosen: checks it, then carries on with its upload or starts one. */
   readonly choose = async (file: File): Promise<void> => {
     // Kept while the file is sent: the page can read the course again, and nobody may look.
-    const live = this.#state.live || this.tools.isPublished?.();
-    this.#set({ stage: { kind: 'starting', fileName: file.name }, problem: null, said: '', live });
+    this.#wasPublished = this.#state.live || this.tools.isPublished?.();
+    this.#set({ stage: { kind: 'starting', fileName: file.name }, problem: null, said: '' });
     const wrong = await problemWith(file);
     if (wrong) {
       this.#refuse(fileProblemText(wrong));
@@ -165,6 +172,7 @@ export class UploadDesk {
         return;
       }
       if (end.code === PUBLISHED_MEANWHILE) {
+        this.#wasPublished = true;
         this.#set({ stage: { kind: 'asking', upload }, problem: null, live: true });
         return;
       }
@@ -202,17 +210,18 @@ export class UploadDesk {
     if (isMine) {
       this.pause();
     }
-    const answer = await this.tools.cancel(uploadId);
-    // Not found is what was asked for: it is gone.
-    if (!answer.ok && answer.code !== 'not_found') {
-      this.#set({ problem: C.notCancelled });
+    const result = await cancelOrFind(this.tools, uploadId);
+    if (result === 'unknown') {
+      this.#set({ problem: C.notCancelled, said: '' });
       return;
     }
     this.#drop(uploadId);
+    const canceled = result === 'canceled';
+    const next: Stage = canceled ? { kind: 'choosing' } : { kind: 'done', course: result };
     this.#set({
-      problem: null,
-      said: C.cancelled,
-      ...(isMine ? { stage: { kind: 'choosing' } } : {}),
+      problem: !isMine && !canceled ? C.doneTitle : null,
+      said: canceled ? C.cancelled : '',
+      ...(isMine ? { stage: next } : {}),
     });
   };
 }

@@ -1,3 +1,4 @@
+import { colorOf, isColorful } from './color.js';
 import { LONGEST_ADDRESS } from './address.js';
 import { attributeOf, elementsOf, treeOf, wordsOf, type Element } from './elements.js';
 
@@ -10,6 +11,7 @@ export interface Page {
   /** What is in its own `<style>` blocks. */
   style: string;
   themeColor?: string;
+  maskColor?: string;
 }
 
 const isForPrint = (element: Element) => attributeOf(element, 'media')?.trim() === 'print';
@@ -20,11 +22,19 @@ function sheetOf(link: Element, base: string): string | undefined {
   return isUsed ? URL.parse(attributeOf(link, 'href') ?? '', base)?.href : undefined;
 }
 
+function tintOf(element: Element, name: string) {
+  const color = colorOf(attributeOf(element, name)?.slice(0, MOST.color) ?? '');
+  return color && isColorful(color) ? color : undefined;
+}
+
 type Read = (element: Element, page: Page, base: string) => void;
 const READ = new Map<string, Read>([
   [
     'link',
     (element, page, base) => {
+      if (attributeOf(element, 'rel')?.toLowerCase().trim() === 'mask-icon') {
+        page.maskColor ??= tintOf(element, 'color');
+      }
       const isRoom = page.sheets.length < MOST.sheets;
       const sheet = isRoom ? sheetOf(element, base) : undefined;
       if (sheet && sheet.length <= LONGEST_ADDRESS && !page.sheets.includes(sheet)) {
@@ -44,9 +54,9 @@ const READ = new Map<string, Read>([
   [
     'meta',
     (element, page) => {
-      const isDark = attributeOf(element, 'media')?.includes('dark');
+      const isDark = attributeOf(element, 'media')?.toLowerCase().includes('dark');
       if (attributeOf(element, 'name')?.toLowerCase() === 'theme-color' && !isDark) {
-        page.themeColor ??= attributeOf(element, 'content')?.slice(0, MOST.color);
+        page.themeColor ??= tintOf(element, 'content');
       }
     },
   ],

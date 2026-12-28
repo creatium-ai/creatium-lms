@@ -1,5 +1,10 @@
 // The deleted courses of the mock API: kept for 30 days, and nothing else finds them.
-import { DELETED_COURSE_DAYS, type Course, type RestorableCourse } from '@open-lms/contracts';
+import {
+  DELETED_COURSE_DAYS,
+  type Course,
+  type RestorableCourse,
+  type RestoredCourse,
+} from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { daysFromNow } from './course-due.ts';
 
@@ -9,6 +14,8 @@ export interface DeletedOne {
   /** How many enrolment rules went with it, and in how many learning paths it was. */
   rules: number;
   paths: number;
+  /** Lessons of it opened a tool that was removed since. */
+  lessonsWithoutTool?: RestoredCourse['lessonsWithoutTool'];
 }
 interface Courses {
   courses: Course[];
@@ -79,7 +86,8 @@ export function restoreDeleted(
   }
   state.courses.push(one.course);
   const lost = { enrolmentRules: one.rules, learningPaths: one.paths };
-  return { status: 200, body: { course: one.course, lost } };
+  const { course, lessonsWithoutTool } = one;
+  return { status: 200, body: { course, lost, lessonsWithoutTool } };
 }
 
 export function dropDeleted(state: Courses, id: string | undefined, seen: string | null): Answer {
@@ -97,17 +105,19 @@ export interface DeletedChange {
   paths?: number;
   /** What it is called since someone restored it, changed it and deleted it again. */
   title?: string;
+  lessonsWithoutTool?: DeletedOne['lessonsWithoutTool'];
 }
 
 export const withDeleted = (
   deleted: readonly DeletedOne[],
   id: string,
-  { daysAgo, paths = 0, title }: DeletedChange,
+  { daysAgo, paths = 0, title, lessonsWithoutTool }: DeletedChange,
 ): DeletedOne[] =>
   deleted.flatMap((one) => {
     if (one.course.id !== id) {
       return [one];
     }
     const course = { ...one.course, title: title ?? one.course.title };
-    return daysAgo === null ? [] : [{ ...one, course, deletedAt: daysFromNow(-daysAgo), paths }];
+    const changed = { ...one, course, paths, lessonsWithoutTool };
+    return daysAgo === null ? [] : [{ ...changed, deletedAt: daysFromNow(-daysAgo) }];
   });

@@ -14,12 +14,13 @@ vi.mock('../../../../../_api/deleted-courses', () => ({
 const ID = '0c1f7f2e-7f0c-4b53-9c1b-0f1f7a5f2b10';
 const DELETION = '2026-03-01T10:00:00.123456Z';
 const LOST = { enrolmentRules: 2, learningPaths: 1 };
+const lessonsWithoutTool = { titles: ['Practice'], count: 1 };
 const drawnAgain = () => vi.mocked(revalidatePath).mock.calls.flat();
 const EVERY_LIST = ['/admin/courses/deleted', '/admin/courses', '/admin/courses/library/own'];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  const data = { course: { id: ID } as Course, lost: LOST, toolRemoved: true };
+  const data = { course: { id: ID } as Course, lost: LOST, toolRemoved: true, lessonsWithoutTool };
   vi.mocked(restoreCourse).mockResolvedValue({ ok: true, data });
   vi.mocked(deleteCourseForGood).mockResolvedValue({ ok: true, data: { id: ID } });
 });
@@ -30,6 +31,7 @@ describe('a deleted course', () => {
       kind: 'restored',
       lost: LOST,
       toolRemoved: true,
+      lessonsWithoutTool,
     });
     expect(restoreCourse).toHaveBeenCalledWith(ID, DELETION);
     expect(drawnAgain()).toEqual(EVERY_LIST);

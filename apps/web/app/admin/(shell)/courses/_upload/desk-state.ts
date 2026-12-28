@@ -22,10 +22,7 @@ export interface DeskState {
   problem: string | null;
   /** For a screen reader: what just happened, when nothing else on the page says it. */
   said: string;
-  /**
-   * Whether the course is published, as the person read it when the file was chosen or was told
-   * since. Undefined on a page that does not know.
-   */
+  /** Publication learned from an upload since the page last received a draft. */
   live?: boolean;
 }
 

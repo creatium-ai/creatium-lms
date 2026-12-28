@@ -34,6 +34,8 @@ export interface PagePicture {
   attrs: {
     pictureId: string;
     alt: string;
+    /** Keep the author's words for later, but use an empty alt while checked. */
+    decorative?: boolean;
     size?: PictureSize;
     side?: PictureSide;
     caption?: string;
@@ -91,6 +93,7 @@ const picture = z.strictObject({
     .strictObject({
       pictureId: z.guid(),
       alt: PageText.max(MAX_PICTURE_TEXT_LENGTH).or(z.literal('')),
+      decorative: z.boolean().optional(),
       size: z.enum(PICTURE_SIZES).optional(),
       side: z.enum(PICTURE_SIDES).optional(),
       caption: PageText.max(MAX_PICTURE_TEXT_LENGTH).optional(),

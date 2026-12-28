@@ -8,19 +8,16 @@ import { UploadDesk, type DeskState } from './desk';
 
 /** This page's uploads, in this browser. */
 export function useDesk(
-  { id, published }: { id: string; published: boolean },
+  course: { id: string; published: boolean },
   found: readonly VideoUpload[],
 ): { desk: UploadDesk; state: DeskState } {
-  const shown = useRef(published);
-  useEffect(() => {
-    shown.current = published;
-  }, [published]);
+  const shown = useRef(course.published);
   const [desk] = useState(
     () =>
       new UploadDesk(
         {
           ...browserApi,
-          start: (body) => startUpload(id, body),
+          start: (body) => startUpload(course.id, body),
           cancel: cancelUpload,
           alone: aloneWith,
           wait: waitOrWake,
@@ -30,5 +27,12 @@ export function useDesk(
         found,
       ),
   );
+  // A fresh draft can replace a draft even when only the upload learned of publication.
+  useEffect(() => {
+    shown.current = course.published;
+    if (!course.published) {
+      desk.draftShown();
+    }
+  }, [course, desk]);
   return { desk, state: useSyncExternalStore(desk.subscribe, desk.state, desk.state) };
 }

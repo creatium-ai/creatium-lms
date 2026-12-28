@@ -12,6 +12,8 @@ export interface AiProviderDetails {
   'ai_provider.saved': OfProvider & { changed: (typeof FIELDS)[number][] };
   'ai_provider.removed': OfProvider;
   'ai_provider.chosen': OfProvider;
+  /** Whether new courses get a made picture. */
+  'ai_provider.new_course_pictures_set': { pictures: 'on' | 'off' };
 }
 
 const provider = (given: OfProvider): OfProvider => ({
@@ -25,6 +27,11 @@ export const AI_PROVIDER_DETAILS = {
   }),
   'ai_provider.removed': provider,
   'ai_provider.chosen': provider,
+  'ai_provider.new_course_pictures_set': ({
+    pictures,
+  }: AiProviderDetails['ai_provider.new_course_pictures_set']) => ({
+    pictures: oneOf(['on', 'off'] as const, pictures, 'on or off'),
+  }),
 };
 
 const TARGET = 'ai_provider';
@@ -32,4 +39,5 @@ export const AI_PROVIDER_TARGETS: Record<keyof AiProviderDetails, string> = {
   'ai_provider.saved': TARGET,
   'ai_provider.removed': TARGET,
   'ai_provider.chosen': TARGET,
+  'ai_provider.new_course_pictures_set': 'organisation',
 };

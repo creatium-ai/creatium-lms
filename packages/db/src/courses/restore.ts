@@ -8,6 +8,8 @@ import { type Database } from '../sign-in.js';
 import { setPublished } from './authoring.js';
 import { type CourseRow, NO_CONTENT } from './content-values.js';
 import { lastDeletion } from './last-deletion.js';
+import { readModules } from './modules/read.js';
+import { lessonsWithoutTool } from './modules/tools.js';
 import { isDeleted } from './not-deleted.js';
 import { timeText } from './raw.js';
 
@@ -17,13 +19,27 @@ export interface NotRestored {
   learningPaths: number;
 }
 
+/** The titles of the first lessons whose tool was removed, and how many such lessons there are. */
+export interface LessonsWithoutTool {
+  titles: string[];
+  count: number;
+}
+const NAMED_LESSONS = 3;
+
 /**
  * `lost` is left out when the audit log no longer says. `toolRemoved`: the course was an LTI tool
- * that is not there any more, so it has no content. `deleted_again`: it came back since the deletion
+ * that is not there any more, so it has no content. `lessonsWithoutTool`: the same happened to
+ * lessons of it, which are still there. `deleted_again`: it came back since the deletion
  * that was seen, and what is there now is newer.
  */
 export type CourseRestoreResult =
-  | { status: 'restored'; course: CourseRow; lost?: NotRestored; toolRemoved: boolean }
+  | {
+      status: 'restored';
+      course: CourseRow;
+      lost?: NotRestored;
+      toolRemoved: boolean;
+      lessonsWithoutTool?: LessonsWithoutTool;
+    }
   | { status: 'not_found' | 'deleted_again' };
 
 /** `deletion` tells this deletion from an earlier one: its time as text, as a Date loses digits. */
@@ -58,6 +74,19 @@ async function withoutRemovedTool(tx: Transaction, course: CourseRow) {
   return isThere ? {} : { ...NO_CONTENT, modulesRevision: modulesRevision + 1 };
 }
 
+async function withoutTool(
+  tx: Transaction,
+  course: CourseRow,
+): Promise<LessonsWithoutTool | undefined> {
+  if (!course.hasModules) {
+    return undefined;
+  }
+  const { modules } = await readModules(tx, course);
+  const lessons = await lessonsWithoutTool(tx, course.organisationId, modules);
+  const titles = lessons.slice(0, NAMED_LESSONS).map(({ title }) => title);
+  return lessons.length === 0 ? undefined : { titles, count: lessons.length };
+}
+
 /**
  * Brings a deleted course back as a draft: the same id, with all that was in it. `seen` is the
  * deletion the caller saw in the list. Without it, it is the last one.
@@ -84,7 +113,10 @@ export const restoreCourse = (
       .returning();
     await recordAudit(tx, actor, { action: 'course.restored', targetId: id, details: {} });
     const toolRemoved = held.ltiToolId !== null && course.ltiToolId === null;
-    return { status: 'restored', course, lost: await lostWith(tx, course), toolRemoved };
+    const lost = await lostWith(tx, course);
+    const lessons = await withoutTool(tx, course);
+    const told = { lost, toolRemoved, ...(lessons && { lessonsWithoutTool: lessons }) };
+    return { status: 'restored', course, ...told };
   });
 
 /**

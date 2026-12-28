@@ -25,6 +25,20 @@ describe('which learners of a course are asked for', () => {
     expect(LEARNERS_FILE_ROWS).toBe(AUDIT_LIMITS.exportRows);
   });
 
+  it('keeps the requested order for one course and leaves the default file alone', () => {
+    const fields = 'lastActivityAt,name,timeSpentSeconds,status';
+    expect(LearnersFileQuery.parse({ fields }).fields).toEqual(fields.split(','));
+    expect(LearnersFileQuery.parse({})).toEqual({ status: 'all' });
+    expect(AllLearnersFileQuery.safeParse({ fields }).success).toBe(false);
+  });
+
+  it.for(['', 'name,', 'name,name', 'userId', 'name,unknown', ['name', 'score']])(
+    'rejects invalid CSV columns %j',
+    (fields) => {
+      expect(LearnersFileQuery.safeParse({ fields }).success).toBe(false);
+    },
+  );
+
   it('can be of one team in the file with every course, and of no other thing', () => {
     const unit = '11111111-1111-4111-8111-111111111111';
     expect(AllLearnersFileQuery.parse({ unit, status: 'late' })).toEqual({ unit, status: 'late' });

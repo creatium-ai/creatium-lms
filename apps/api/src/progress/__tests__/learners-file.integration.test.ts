@@ -11,7 +11,7 @@ import {
 import { learnersFile } from '../learners-file.js';
 import { learnersPage } from '../learners-page.js';
 
-it('shows only the learner who has not started in the manager list and CSV', async () => {
+it('matches the manager list for the default and four-column CSV with status filters', async () => {
   const { db, close } = await openTestDb();
   try {
     const organisationId = await seedOrganisation(db);
@@ -28,7 +28,12 @@ it('shows only the learner who has not started in the manager list and CSV', asy
         .returning();
       // Opening the course counts even before any progress is reported.
       if (displayName === 'Ada') {
-        await db.insert(schema.attempts).values({ organisationId, enrolmentId: row.id });
+        await db.insert(schema.attempts).values({
+          organisationId,
+          enrolmentId: row.id,
+          timeSpentSeconds: 125,
+          lastActivityAt: new Date('2026-03-02T09:10:11Z'),
+        });
       }
     }
 
@@ -38,6 +43,33 @@ it('shows only the learner who has not started in the manager list and CSV', asy
     const file = await learnersFile(db, { scope, courseId, ...LearnersFileQuery.parse(query) });
     expect(file.csv.trimEnd().split('\r\n').slice(1)).toEqual([
       expect.stringMatching(/^"Cy","Sales","Not started",/),
+    ]);
+
+    const filter = { status: 'not_finished', unitId: orgUnitId };
+    const report = await learnersPage(db, {
+      scope,
+      courseId,
+      ...CourseLearnersQuery.parse(filter),
+    });
+    const fields = 'name,status,timeSpentSeconds,lastActivityAt';
+    const selected = await learnersFile(db, {
+      scope,
+      courseId,
+      ...LearnersFileQuery.parse({ ...filter, fields }),
+    });
+    expect(selected.rows).toBe(2);
+    expect(selected.csv.trimEnd().split('\r\n')).toEqual([
+      '\ufeff"Name","Status","Time spent (seconds)","Last activity (UTC)"',
+      ...report.items.map(({ displayName, attempt }) =>
+        [
+          displayName,
+          attempt ? 'In progress' : 'Not started',
+          attempt?.timeSpentSeconds ?? '',
+          attempt?.lastActivityAt ?? '',
+        ]
+          .map((value) => `"${value}"`)
+          .join(','),
+      ),
     ]);
   } finally {
     await close();

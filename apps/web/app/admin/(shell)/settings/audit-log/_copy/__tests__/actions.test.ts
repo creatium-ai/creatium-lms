@@ -18,6 +18,7 @@ describe('what the log calls each change', () => {
       'course.exported',
       'course.learners_exported',
       'course.modules_changed',
+      'course.picture_ordered',
       'course.published',
       'course.restored',
       'course.scorm_package_added',
@@ -85,6 +86,7 @@ describe('what the log calls each change', () => {
       'ai_provider.saved',
       'ai_provider.removed',
       'ai_provider.chosen',
+      'ai_provider.new_course_pictures_set',
     ]);
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });
