@@ -39,11 +39,17 @@ function useSending(courseId: string) {
   };
 }
 
+interface OpenedMarks {
+  marking: Markable | null;
+  undoing: Markable | null;
+  mark: (who: Markable) => void;
+  undo: (who: Markable) => void;
+  close: () => void;
+}
+
 /** Marking a learner as complete, and taking that back, which is asked first. */
-export function useMarks(courseId: string, say: Say) {
+export function useMarks(courseId: string, say: Say, opened: OpenedMarks) {
   const router = useRouter();
-  const [marking, setMarking] = useState<Markable | null>(null);
-  const [undoing, setUndoing] = useState<Markable | null>(null);
   const [busy, setBusy] = useState(false);
   const { send, left } = useSending(courseId);
 
@@ -55,28 +61,24 @@ export function useMarks(courseId: string, say: Say) {
     );
     say(said(result, name));
     setBusy(false);
-    setUndoing(null);
+    opened.close();
     router.refresh();
   };
 
   return {
-    marking,
-    undoing,
+    ...opened,
     busy,
-    mark: (who: Markable) => setMarking(who),
-    undo: (who: Markable) => setUndoing(who),
     close: () => {
-      setMarking(null);
-      setUndoing(null);
+      opened.close();
       left();
     },
     send,
     onMarked: ({ name }: Markable) => {
       say({ ok: true, text: marked(name) });
-      setMarking(null);
+      opened.close();
       router.refresh();
     },
-    takeBack: () => (undoing && !busy ? takeBack(undoing) : Promise.resolve()),
+    takeBack: () => (opened.undoing && !busy ? takeBack(opened.undoing) : Promise.resolve()),
   };
 }
 

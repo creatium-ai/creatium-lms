@@ -4,6 +4,7 @@ import {
   JobRoleList,
   ListJobRolesQuery,
   OrgUnitParams,
+  RenameJobRoleBody,
 } from '@open-lms/contracts';
 import { listJobRoles, saveJobRole } from '@open-lms/db';
 import { ApiError } from '../errors.js';
@@ -24,6 +25,10 @@ function saved(result: Awaited<ReturnType<typeof saveJobRole>>): JobRole {
       throw new ApiError('not_found', 'There is no such job title');
     case 'synced':
       throw new ApiError('conflict', 'A sync manages this job title');
+    case 'changed':
+      throw new ApiError('conflict', 'The job title has changed', [
+        { path: 'body.expectedName', message: 'Read the current title before renaming it' },
+      ]);
     case 'name_taken':
       throw new ApiError('conflict', 'This job title already exists', [
         { path: 'body.name', message: 'This name is taken' },
@@ -61,9 +66,14 @@ export function registerJobRoleRoutes(api: Api, db: UseDb): void {
     path: `${path}/:id`,
     access,
     params: OrgUnitParams,
-    body: JobRoleBody,
+    body: RenameJobRoleBody,
     response: JobRole,
     handler: async ({ principal, requestId, params, body }) =>
-      saved(await saveJobRole(db(), actorOf(principal, requestId), body.name, params.id)),
+      saved(
+        await saveJobRole(db(), actorOf(principal, requestId), body.name, {
+          id: params.id,
+          name: body.expectedName,
+        }),
+      ),
   });
 }
