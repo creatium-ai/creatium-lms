@@ -41,7 +41,7 @@ async function fixture() {
     files: [{ path: 'index.html', pathKey: 'index.html', size: 10, contentType: 'text/html' }],
     entries: [{ title: 'Safety', structure: {}, warnings: [] }],
   });
-  const request = { libraryItemId: item.id, courseId, moduleId, revision: 0 };
+  const request = { libraryItemId: item.id, courseId, moduleId, revision: 0, wasPublished: false };
   return { actor, item, request, prefix };
 }
 

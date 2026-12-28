@@ -14,6 +14,7 @@ interface Attach {
   courseId: string;
   moduleId: string;
   revision: number;
+  wasPublished: boolean;
 }
 
 class RefusedPackage extends Error {
@@ -117,6 +118,9 @@ async function attach(tx: Transaction, actor: AuditActor, request: Attach) {
   }
   if (course.modulesRevision !== request.revision) {
     return { status: 'changed' } as const;
+  }
+  if (!request.wasPublished && course.published) {
+    return { status: 'published_meanwhile' } as const;
   }
   const [item] = await tx
     .select({ kind: libraryItems.kind })
