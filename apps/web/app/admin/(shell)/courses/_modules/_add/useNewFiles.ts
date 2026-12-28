@@ -2,7 +2,7 @@
 
 import type { StoredItem } from '../../_package/send';
 import type { PackageUpload } from '../../_package/usePackageUpload';
-import { draftOf, type Draft, type DraftItem, type DraftModule } from '../draft';
+import { calledIn, draftOf, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { useClosing } from '../PackagePart';
 import { inModule, usePackageItem, type PackageHost } from '../usePackageItem';
 import { useVideoItem, type VideoItem } from '../useVideoItem';
@@ -15,8 +15,11 @@ export interface NewFilesOptions {
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
   onInto: (moduleKey: string) => void;
-  /** A file was uploaded, and is stored as this item, or as so many of which this is the first. */
-  onUploaded: (item: DraftItem, module: DraftModule, count: number) => void;
+  /**
+   * A file was uploaded, and is stored as this item, or as so many of which this is the first.
+   * `into`: what its module is called.
+   */
+  onUploaded: (item: DraftItem, into: string, count: number) => void;
   onClose: () => void;
 }
 
@@ -34,10 +37,11 @@ export function useNewFiles(options: NewFilesOptions): NewFiles {
     place: inModule(draft, module),
     onPlaced: onInto,
     onAdded: ({ itemId, itemIds = [itemId], course: stored }: StoredItem) => {
-      const home = draftOf(stored).find(({ items }) => items.some(({ id }) => id === itemId));
+      const saved = draftOf(stored);
+      const home = saved.find(({ items }) => items.some(({ id }) => id === itemId));
       const item = home?.items.find(({ id }) => id === itemId);
       if (item && home) {
-        onUploaded(item, home, itemIds.length);
+        onUploaded(item, calledIn(saved, home), itemIds.length);
       }
     },
     onClose,

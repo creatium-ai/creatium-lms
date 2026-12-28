@@ -2,7 +2,7 @@
 
 import { useId, type FormEvent } from 'react';
 import { isCourseFull, isModuleFull, roomIn } from '../changes';
-import type { Draft, DraftItem, DraftModule } from '../draft';
+import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
@@ -62,7 +62,7 @@ export function useAdding(props: AddDialogProps) {
   const formId = useId();
   const { upload, video, closing } = useNewFiles(props);
   const save = (item: DraftItem) => props.onSave(item, module);
-  const form = useAddForm({ draft, start, into: module.title, onSave: save });
+  const form = useAddForm({ draft, start, into: calledIn(draft, module), onSave: save });
   const picking = usePicking({ draft, room: roomIn(draft, module), form, onSave: save });
   const direct = useDirectLessons({ draft, room: picking.room, save, report: form.wentIn });
   const steps = useSteps(start);

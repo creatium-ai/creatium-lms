@@ -12,6 +12,13 @@ export const RECENT_REMINDERS = sql`(
   select days from (select -unnest(s.days_before) as days union all select unnest(s.days_after)) every
   where ${dayOf(sql`due.at`)} + days between ${TODAY} - ${CATCH_UP_DAYS}::int and ${TODAY})`;
 
+/** Whether the company wants no reminder of a due day any more, neither today nor later. */
+export const remindersOver =
+  (organisationId: string) =>
+  (day: SQL): SQL =>
+    sql`(${dayOf(day)} + (select greatest(0, s.days_after[cardinality(s.days_after)])
+      from due_reminder_settings s where s.organisation_id = ${organisationId}) < ${TODAY})`;
+
 /** Moving the time within the same UTC day does not start the reminders over. */
 export const keyOf = (enrolment: SQL): SQL =>
   sql`'course_due ' || ${enrolment} || ' ' || to_char(due.at at time zone 'UTC', 'YYYY-MM-DD')
