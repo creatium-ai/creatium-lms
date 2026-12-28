@@ -2,7 +2,8 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-const read = (file) => readFileSync(file, 'utf8');
+// A checkout on Windows may end its lines with CRLF.
+const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 /** The lines of one service of a Compose file. */
 const service = (compose, name) =>
   compose.match(new RegExp(`^ {2}${name}:\\n(?: {3,}.*\\n)+`, 'm'))[0];
