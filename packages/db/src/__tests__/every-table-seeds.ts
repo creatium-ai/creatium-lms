@@ -256,6 +256,18 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.dueReminderSettings)
     .values({ organisationId: org, enabled: true, daysBefore: [7, 1], daysAfter: [1, 7] });
   // One for the whole server, so they are there already when a second company is seeded.
+  const now = new Date();
+  await db
+    .insert(schema.backgroundJobs)
+    .values({
+      name: 'mail',
+      runId: randomUUID(),
+      startedAt: now,
+      heartbeatAt: now,
+      outcome: 'running',
+      failures: 0,
+    })
+    .onConflictDoNothing();
   await db.insert(schema.mailQueueTurn).values({}).onConflictDoNothing();
   await db
     .insert(schema.mailQueueLook)

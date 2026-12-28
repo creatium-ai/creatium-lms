@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { schema } from '@open-lms/db';
+import { readJobs, requestRetry, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { type LogEntry } from '../../http/request-context.js';
+import { trackJob } from '../../jobs/track.js';
 import { fakeMailer, noMailer, type Mailer, type MailResult } from '../../mail/mailer.js';
 import { EMAILS_PER_ROUND, sendWaiting, type WriteEmail } from '../send.js';
 import { lookAtMailQueue, startMailQueue } from '../start.js';
@@ -23,7 +24,7 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 beforeEach(async () => {
-  for (const table of [mailQueue, mailQueueLook, mailQueueTurn]) {
+  for (const table of [mailQueue, mailQueueLook, mailQueueTurn, schema.backgroundJobs]) {
     await t.db.delete(table);
   }
   logged = [];
@@ -60,6 +61,24 @@ const failed = (reason: string, unsure?: true): MailResult => ({
 });
 
 describe('a round of sending', () => {
+  it('a job retry leaves an uncertain email alone and sends later eligible mail', async () => {
+    const [first, second] = await queue(2);
+    const broken = queueOf(fakeMailer(() => failed('DEADLINE', true)));
+    const track = trackJob(t.db, 'mail', broken.log);
+    await track(() => sendWaiting(broken, go));
+    const [job] = await readJobs(t.db);
+    expect(job.outcome).toBe('failed');
+    expect(await requestRetry(t.db, 'mail', job.runId)).toBe('requested');
+    await itIsTime();
+    const back = fakeMailer();
+    await track(() => sendWaiting(queueOf(back), go), true);
+    expect(back.sent).toHaveLength(1);
+    const [{ subject }] = back.sent;
+    const uncertain = subject === first ? second : first;
+    expect(await rowOf(uncertain)).toMatchObject({ state: 'unsure' });
+    expect(await rowOf(subject)).toMatchObject({ state: 'sent' });
+  });
+
   it('sends what waits once, and logs no address and no text', async () => {
     const [person] = await queue();
     const mailer = fakeMailer();
