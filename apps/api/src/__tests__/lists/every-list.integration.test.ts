@@ -14,6 +14,7 @@ import {
   rowsOf,
   type List,
 } from './table.js';
+import { SELECTED } from './selected.js';
 import { openCase } from './undo.js';
 
 const PAGE = { limit: 17 };
@@ -65,11 +66,28 @@ describe.each(LISTS)('$route', (list) => {
 
     expect(rows.length).toBeGreaterThan(SMALL.limit * 2);
     expect(rows).toEqual(all.filter((id) => rows.includes(id)));
-    expect(first.total ?? rows.length).toBe(rows.length);
+    expect(first.total).toBe(list.counted && rows.length);
     // One order for all, so the cursor of the whole list goes on in the narrowed one.
     const { next } = await pageOf(company, list, PAGE);
     const later = all.slice(PAGE.limit).filter((id) => rows.includes(id));
     expect(await restOf(company, list, { ...filter, ...SMALL }, next)).toEqual(later);
+  });
+});
+
+const listAt = (route: string): List => LISTS.find((list) => list.route === route)!;
+
+describe('a filter', () => {
+  it('is compared with the rows as they were made, in every list that takes one', () => {
+    const filtered = LISTS.filter(({ filters }) => filters).map(({ route }) => route);
+    expect([...new Set(SELECTED.map(({ route }) => route))].sort()).toEqual(filtered.sort());
+  });
+
+  it.each(SELECTED)('of $route finds the rows of $filter, and no other', async (selected) => {
+    const { route, filter, rows, finds } = selected;
+    const asked = { limit: 100, ...Object.fromEntries(new URLSearchParams(filter)) };
+    const found = await restOf(company, listAt(route), asked);
+    const made = company.rows[rows].filter((_, index) => finds(index));
+    expect(found.sort()).toEqual(made.sort());
   });
 });
 
@@ -87,8 +105,6 @@ const COUNTS = [
 ] as const;
 
 describe('a number beside a list', () => {
-  const listAt = (route: string): List => LISTS.find((list) => list.route === route)!;
-
   it.each(COUNTS)('of %s, %s, is the rows of the list', async (route, name, rows, asked) => {
     const list = listAt(rows);
     const { body } = await answerOf(company, { ...list, route }, {});
