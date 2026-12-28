@@ -3,6 +3,7 @@ import { type Transaction } from '../audit.js';
 import { courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { notDeleted } from './not-deleted.js';
+import { BY_RULES } from './due.js';
 import { rowsOf, timeText } from './raw.js';
 
 export interface CourseName {
@@ -30,11 +31,15 @@ export interface PersonAndCourse {
 export interface HeldCourse extends PersonAndCourse {
   removed: boolean;
   byHand: boolean;
+  completed: boolean;
   dueAt: Date | null;
+  /** The due date that rules give them. Looked for only where the course is not theirs by hand. */
+  ruleDueAt: Date | null;
   endsAt: Date | null;
 }
 
-type HeldRow = Omit<HeldCourse, 'dueAt' | 'endsAt'> & Record<'dueAt' | 'endsAt', string | null>;
+type Times = 'dueAt' | 'ruleDueAt' | 'endsAt';
+type HeldRow = Omit<HeldCourse, Times> & Record<Times, string | null>;
 const at = (time: string | null): Date | null => (time === null ? null : new Date(time));
 
 /** Those of these people and courses that have an enrolment. Two parameters, however many. */
@@ -47,14 +52,21 @@ export async function heldAmong(
   const theirs = sql.param(asked.map(({ courseId }) => courseId));
   const rows = await rowsOf<HeldRow>(
     db,
-    sql`select e.user_id::text as "userId", e.course_id::text as "courseId",
-          e.removed_at is not null as "removed", e.by_hand as "byHand",
-          ${timeText(sql`e.due_at`)} as "dueAt", ${timeText(sql`e.ends_at`)} as "endsAt"
+    sql`select enrolments.user_id::text as "userId", enrolments.course_id::text as "courseId",
+          enrolments.removed_at is not null as "removed", enrolments.by_hand as "byHand",
+          enrolments.completed_at is not null as "completed",
+          ${timeText(sql`enrolments.due_at`)} as "dueAt",
+          case when not enrolments.by_hand then ${timeText(BY_RULES)} end as "ruleDueAt",
+          ${timeText(sql`enrolments.ends_at`)} as "endsAt"
         from unnest(${people}::uuid[], ${theirs}::uuid[]) as asked (user_id, course_id)
-        join enrolments e on e.user_id = asked.user_id and e.course_id = asked.course_id
-        where e.organisation_id = ${organisationId}`,
+        join enrolments on enrolments.user_id = asked.user_id
+          and enrolments.course_id = asked.course_id
+        where enrolments.organisation_id = ${organisationId}`,
   );
-  return rows.map((row) => ({ ...row, dueAt: at(row.dueAt), endsAt: at(row.endsAt) }));
+  return rows.map((row) => ({
+    ...{ ...row, dueAt: at(row.dueAt) },
+    ...{ ruleDueAt: at(row.ruleDueAt), endsAt: at(row.endsAt) },
+  }));
 }
 
 /** The time a change made now is held against: the database's own. */

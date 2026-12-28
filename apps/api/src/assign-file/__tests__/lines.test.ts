@@ -24,9 +24,29 @@ describe('reading a file of assignments', () => {
         line: 2,
         extra: false,
         typed: { email: 'a@example.test', course: 'Fire, first aid', due: '2027-01-14', ends: '' },
+        fromCourse: ['Fire, first aid', ''],
       },
     ]);
   });
+
+  it.each([
+    ['email,user name,course', 'a@example.test,E-1042,Fire', 'user name'],
+    ['User Name,E-mail,course', 'E-1042,a@example.test,Fire', 'User Name'],
+    ['email,course id,course', 'a@example.test,HR-7,Fire', 'course id'],
+  ])('takes the plain name of a column when there is another one: %s', (head, line, unused) => {
+    const { lines, ignoredColumns } = read(`${head}\n${line}\n`);
+    expect(lines[0].typed).toMatchObject({ email: 'a@example.test', course: 'Fire' });
+    expect(ignoredColumns).toEqual([unused]);
+  });
+
+  it.each(['user name,course', 'username,course id'])(
+    'takes the other when it is alone: %s',
+    (head) => {
+      const { lines, ignoredColumns } = read(`${head}\nE-1042,Fire\n`);
+      expect(lines[0].typed).toMatchObject({ email: 'E-1042', course: 'Fire' });
+      expect(ignoredColumns).toEqual([]);
+    },
+  );
 
   it('counts the lines as a spreadsheet does, past empty ones and breaks in quotes', () => {
     const { lines } = read('email,course\n\na@example.test,"Fire\nsafety"\nb@example.test,Fire\n');
@@ -44,6 +64,8 @@ describe('reading a file of assignments', () => {
     ['email,name\na@example.test,A\n', 'file.columns'],
     ['course\nFire\n', 'file.columns'],
     ['email,course,due,due date\na,b,,\n', 'file.columns'],
+    ['email,e-mail,course\na,a,b\n', 'file.columns'],
+    ['user name,username,course\na,a,b\n', 'file.columns'],
     ['email,course\n"a,b\n', 'file.quotes'],
     ['email,course\na\0,b\n', 'file.encoding'],
   ])('%j: %s', (text, problem) => {

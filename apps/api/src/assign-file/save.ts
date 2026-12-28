@@ -17,7 +17,7 @@ import { type Log } from '../http/request-context.js';
 import { refusalOf } from '../people/answer.js';
 import { readUpload } from '../people/import/body.js';
 import { peoplePolicy } from '../people/policy.js';
-import { assignmentsOf, seenKey } from './assignments.js';
+import { assignmentsOf, isAllThere, seenKey } from './assignments.js';
 import { type Judged } from './judge.js';
 import { readFile } from './lines.js';
 import { countsOf, weighLines } from './weigh.js';
@@ -55,13 +55,13 @@ export async function saveAssignFile(
   raw: RawBody,
 ): Promise<AssignFileResponse> {
   const bytes = await readUpload(raw, ASSIGN_FILE_LIMITS.bytes);
-  const { lines } = readFile(bytes);
+  const file = readFile(bytes);
   let judged: Judged[] = [];
   const { status } = await assignByFile(db, actor, RULES, async (tx) => {
-    judged = await weighLines(tx, actor.organisationId, lines);
+    judged = await weighLines(tx, actor.organisationId, file);
     const given = assignmentsOf(judged);
     if (given.length === 0) {
-      return given;
+      return isAllThere(bytes, judged, seen) ? given : 'changed_since';
     }
     const emails = await courseEmailsOn(tx, actor.organisationId);
     return seenKey(bytes, judged, emails) === seen ? given : 'changed_since';
