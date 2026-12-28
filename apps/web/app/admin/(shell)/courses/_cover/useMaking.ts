@@ -11,6 +11,8 @@ const MOST_ASKS = 60;
 
 export interface Making {
   isMaking: boolean;
+  /** Only this page can receive the preview it requested. */
+  waitsForPreview: boolean;
   /** What came of the last one. Null: there was none here, or it is on its way. */
   answer: 'made' | 'preview' | 'missingOrder' | 'busy' | 'noPreview' | MadePictureProblem | null;
   start: () => void;
@@ -19,6 +21,7 @@ export interface Making {
 }
 
 type State = Pick<Making, 'isMaking' | 'answer'> & { orderId?: string; requesting?: boolean };
+const expectsPreview = (state: State) => Boolean(state.requesting || state.orderId);
 const LOST = { kind: 'making' } as const;
 
 /** Asks how the picture is going, until there is something to say. */
@@ -125,6 +128,6 @@ export function useMaking(
     setState({ isMaking: false, answer: null });
   };
   return initial?.available || state.isMaking
-    ? { ...state, start: () => void start(), drop }
+    ? { ...state, waitsForPreview: expectsPreview(state), start: () => void start(), drop }
     : null;
 }

@@ -137,7 +137,7 @@ function useFormWithCover(opened: CourseFormProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // Until then the course would be saved without the picture.
-    if (!reading.isReading && !making?.isMaking) {
+    if (!reading.isReading && !making?.waitsForPreview) {
       void form.submit();
     }
   };
@@ -149,7 +149,7 @@ type SaveActionsProps = Pick<SavedCoverProps, 'form' | 'reading' | 'making'> & {
 function SaveActions({ courseId, form, reading, making }: SaveActionsProps): JSX.Element {
   return (
     <>
-      {making?.isMaking ? (
+      {making?.waitsForPreview ? (
         <Notice tone="info">
           Stay on this page until the picture is ready, then save your changes.
         </Notice>
@@ -161,7 +161,7 @@ function SaveActions({ courseId, form, reading, making }: SaveActionsProps): JSX
           type="submit"
           size="lg"
           loading={form.busy || reading.isReading}
-          disabled={making?.isMaking}
+          disabled={making?.waitsForPreview}
         >
           Save changes
         </Button>
@@ -174,7 +174,7 @@ function SaveActions({ courseId, form, reading, making }: SaveActionsProps): JSX
 export function CourseForm(props: CourseFormProps): JSX.Element {
   const { categories, silentTools } = props;
   const { course, rules, theirs, cover, form, reading, making, submit } = useFormWithCover(props);
-  const waiting = reading.isReading || making?.isMaking;
+  const waiting = reading.isReading || making?.waitsForPreview;
   return (
     <S.Page>
       <FormHeader course={course} />
