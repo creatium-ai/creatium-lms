@@ -182,10 +182,20 @@ describe('a learner whose access ends', () => {
   it('has the dates first, then the mark, also once it has ended, and the removal last', () => {
     const ended = { endsAt: '2020-01-14T23:59:59.000Z' };
     show(aLearner(ended));
-    expect(buttons()).toEqual(['Change dates', 'Mark as complete', 'Remove from course']);
+    expect(buttons()).toEqual([
+      'Show lesson history',
+      'Change dates',
+      'Mark as complete',
+      'Remove from course',
+    ]);
     cleanup();
     show(aLearner({ ...MARKED, ...ended }));
-    expect(buttons()).toEqual(['Change dates', 'Undo completion', 'Remove from course']);
+    expect(buttons()).toEqual([
+      'Show lesson history',
+      'Change dates',
+      'Undo completion',
+      'Remove from course',
+    ]);
   });
 
   it('offers only the end where the due date comes from a rule', () => {
