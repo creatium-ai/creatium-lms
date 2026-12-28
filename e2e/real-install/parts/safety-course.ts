@@ -51,7 +51,7 @@ export async function makeSafetyCourse(page: Page): Promise<void> {
   const modules = new ModulesPage(page);
   const { courses } = modules;
   await courses.startCourse(SAFETY);
-  await courses.addPage(`${SITE}/price-talk.html`, 'Untitled', PAGE);
+  await courses.addPage(`${SITE}/price-talk.html`, 'Module 1', PAGE);
   await modules.name(1).fill(FIRST);
   await addVideo(page);
   await courses.button('New module').click();

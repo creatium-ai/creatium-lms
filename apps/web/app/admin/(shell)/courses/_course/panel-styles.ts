@@ -1,9 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { WARNING } from '../../../../_brand/warning';
-import { Card } from '../../../_ui/parts';
-import { TouchButton } from '../../../_ui/TouchButton';
+import { ActionLink, Card } from '../../../_ui/parts';
 import { paleGold } from '../_outline/rows-styles';
 
 /** One column, or two where there is something beside the main one and room for it. */
@@ -15,8 +13,6 @@ export const Columns = styled('div')(({ theme }) => ({
   minWidth: 0,
   [theme.breakpoints.up('md')]: {
     '&[data-both]': {
-      // Two cards side by side are as tall as each other.
-      alignItems: 'stretch',
       gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
       gap: 'clamp(24px, 4vw, 56px)',
     },
@@ -151,8 +147,7 @@ export const Head = styled('div')(({ theme }) => ({
   justifyContent: 'space-between',
   gap: '0 16px',
   marginBottom: 10,
-  '& > a': { marginBlock: -10 },
-  [theme.breakpoints.down('sm')]: { marginBottom: 4, '& > a': { fontSize: 14 } },
+  [theme.breakpoints.down('sm')]: { marginBottom: theme.maker.space.xxs },
 }));
 
 /**
@@ -191,24 +186,13 @@ export const About = styled('p')(({ theme }) => ({
   overflowWrap: 'anywhere',
 }));
 
-/** Words alone, in line with the row above it on a phone. */
-export const TextButton = styled(TouchButton)({ '&&': { paddingInline: 0 } });
-
-/** As dark as the "Edit details" link beside it. */
-export const CopyButton = styled(TextButton)(({ theme }) => ({
-  '&&:not(:disabled)': { color: theme.maker.text.link },
+export const EditDetails = styled(ActionLink)(({ theme: { maker } }) => ({
+  border: `${maker.borderWidth.default}px solid ${maker.border.default}`,
+  paddingInline: maker.controlPaddingX.md,
+  borderRadius: maker.corner.controlMd,
+  color: maker.scale.teal['700'],
+  background: maker.surface.card,
+  textDecoration: 'none',
+  '&:hover': { borderColor: 'currentColor' },
+  '&:focus-visible': { boxShadow: maker.ring.focused },
 }));
-
-/** The same in brown: it cannot be undone. */
-export const DeleteButton = styled(TextButton)({
-  '&&:not(:disabled)': { color: WARNING.strong },
-});
-
-export const Changes = styled('div')({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: '8px 16px',
-  marginTop: 14,
-});
