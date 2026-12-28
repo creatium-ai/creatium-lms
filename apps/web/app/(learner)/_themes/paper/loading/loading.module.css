@@ -48,7 +48,7 @@
 .start {
   width: 170px;
   height: 48px;
-  border-radius: 99px;
+  border-radius: var(--button-large);
 }
 
 .ring {
@@ -68,7 +68,7 @@
 .step {
   width: 130px;
   height: 48px;
-  border-radius: 99px;
+  border-radius: var(--button-large);
 }
 
 @media (width < 700px) {

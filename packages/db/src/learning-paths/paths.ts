@@ -1,8 +1,10 @@
-import { and, asc, eq, ilike, notExists, sql } from 'drizzle-orm';
+import { and, asc, eq, notExists, sql } from 'drizzle-orm';
+import { hasText } from '../search-text.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
 import { coverColumns } from '../courses/cover.js';
-import { likePattern, toPage, type Page } from '../courses/paging.js';
+import { notDeleted } from '../courses/not-deleted.js';
+import { toPage, type Page } from '../courses/paging.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import {
@@ -41,7 +43,7 @@ export function coursesOf(db: Database, pathId: string) {
     })
     .from(learningPathCourses)
     .innerJoin(courses, eq(courses.id, learningPathCourses.courseId))
-    .where(eq(learningPathCourses.pathId, pathId))
+    .where(and(eq(learningPathCourses.pathId, pathId), notDeleted))
     .orderBy(asc(learningPathCourses.position), asc(courses.id));
 }
 
@@ -80,7 +82,7 @@ export async function listPaths(
     .where(
       and(
         eq(learningPaths.organisationId, organisationId),
-        search ? ilike(learningPaths.title, likePattern(search)) : undefined,
+        search ? hasText(learningPaths.title, search) : undefined,
         after
           ? sql`(${sortTitle}, ${learningPaths.id}) > (${after.title}, ${after.id})`
           : undefined,
@@ -112,22 +114,31 @@ export function createPath(db: Database, actor: PathActor, given: NewPath) {
   });
 }
 
-const changedFields = (changes: PathChanges) =>
-  (['title', 'description'] as const).filter((field) => changes[field] !== undefined);
+const changedFields = (changes: PathChanges, before: PathChanges) =>
+  (['title', 'description'] as const).filter(
+    (field) => changes[field] !== undefined && changes[field] !== before[field],
+  );
 
 export function updatePath(db: Database, actor: PathActor, id: string, changes: PathChanges) {
   return db.transaction(async (tx) => {
-    const changed = changedFields(changes);
-    const [updated] = await tx
-      .update(learningPaths)
-      .set({ ...changes, updatedAt: sql`now()` })
-      .where(pathIn(actor.organisationId, id))
-      .returning({ id: learningPaths.id });
-    if (!updated) {
+    const mine = pathIn(actor.organisationId, id);
+    const [before] = await tx
+      .select({ title: learningPaths.title, description: learningPaths.description })
+      .from(learningPaths)
+      .where(mine)
+      .for('no key update');
+    if (!before) {
       return undefined;
     }
-    const details = { changed };
-    await recordAudit(tx, actor, { action: 'learning_path.updated', targetId: id, details });
+    const changed = changedFields(changes, before);
+    if (changed.length > 0) {
+      await tx
+        .update(learningPaths)
+        .set({ ...changes, updatedAt: sql`now()` })
+        .where(mine);
+      const details = { changed };
+      await recordAudit(tx, actor, { action: 'learning_path.updated', targetId: id, details });
+    }
     return findPath(tx, actor.organisationId, id);
   });
 }

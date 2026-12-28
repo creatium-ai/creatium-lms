@@ -1,4 +1,4 @@
-import { PageDocInput, type PageDoc, type SavedPage } from '@open-lms/contracts';
+import { MAX_PAGE_EMBEDS, PageDocInput, type PageDoc, type SavedPage } from '@open-lms/contracts';
 import type { PageCalls } from './pages-client';
 import type { SaveState } from './write-copy';
 
@@ -118,6 +118,9 @@ export class Saver {
   private async send(doc: PageDoc): Promise<SaveState | null> {
     const checked = PageDocInput.safeParse(doc);
     if (!checked.success) {
+      if (doc.content.filter((part) => part.type === 'embed').length > MAX_PAGE_EMBEDS) {
+        return 'too_many_embeds';
+      }
       return checked.error.issues.some(({ path }) => path.length === 0) ? 'too_long' : 'refused';
     }
     const answer = await this.put(checked.data);

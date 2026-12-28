@@ -6,7 +6,13 @@ export type VideoPlace =
   { kind: 'file' | 'frame'; src: string; isPlayer: boolean } | { kind: 'none' };
 
 const FILE = /\.(mp4|webm|m4v|mov)$/i;
-const YOUTUBE = new Set(['youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'youtu.be']);
+const YOUTUBE = new Set([
+  'youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+  'youtube-nocookie.com',
+  'youtu.be',
+]);
 const YOUTUBE_ID = /^[\w-]{6,20}$/;
 const YOUTUBE_PATH = /^\/(?:embed|shorts|live)\/([^/]+)/;
 

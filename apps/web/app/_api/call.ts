@@ -20,9 +20,13 @@ export interface ApiFailure {
   /** What the API refused, as `body.email` or `query.cursor`, when it said. */
   paths?: string[];
   lmsLimit?: 'full' | 'account_limit';
+  /** Only for `course_circle`: the titles of the courses, in the order of the circle. */
+  circle?: string[];
   /** Only for a company limit. Never pass a server's own words to the page. */
   limit?: number;
   refused?: number;
+  /** Seconds to wait before another try, when the API said. */
+  retryAfter?: number;
 }
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; failure: ApiFailure };
@@ -55,6 +59,7 @@ export interface ApiCallContext {
 const TIMEOUT_MS = 8000;
 const AUTH_UNAVAILABLE = 503;
 const SIGNED_OUT = 401;
+const TOO_MANY = 429;
 const NO_ANSWER = 0;
 const REQUEST_ID_HEADER = 'x-request-id';
 
@@ -137,13 +142,29 @@ export async function readAnswer<T>(
       ? { ok: true, data: body.data }
       : failed('unexpected', response.status, toSafeReference(headerId));
   }
-  return readFailure(response.status, json, headerId);
+  const failure = readFailure<T>(response.status, json, headerId);
+  const retryAfter = Number(response.headers.get('retry-after'));
+  return !failure.ok &&
+    response.status === TOO_MANY &&
+    Number.isSafeInteger(retryAfter) &&
+    retryAfter > 0
+    ? { ok: false, failure: { ...failure.failure, retryAfter } }
+    : failure;
 }
 
 function lmsLimitOf({ details }: z.infer<typeof FailureBody>['error']): ApiFailure['lmsLimit'] {
   const reason = details?.find(({ path }) => path === 'companies')?.message;
   return reason === 'full' || reason === 'account_limit' ? reason : undefined;
 }
+
+const COMPANY_LIMITS: ReadonlySet<FailureCode> = new Set([
+  'company_people_limit',
+  'company_storage_limit',
+  'company_categories_limit',
+]);
+
+const circleOf = ({ details = [] }: z.infer<typeof FailureBody>['error']): string[] =>
+  details.map(({ message }) => message).filter((title) => typeof title === 'string');
 
 function readFailure<T>(status: number, json: unknown, headerId: string | null): ApiResult<T> {
   const parsed = FailureBody.safeParse(json);
@@ -158,11 +179,10 @@ function readFailure<T>(status: number, json: unknown, headerId: string | null):
   if (code === 'conflict' && lmsLimit) {
     return { ok: false, failure: { code, status, requestId, paths, lmsLimit } };
   }
-  if (
-    status === 409 &&
-    error.limit &&
-    (code === 'company_people_limit' || code === 'company_storage_limit')
-  ) {
+  if (code === 'course_circle') {
+    return { ok: false, failure: { code, status, requestId, circle: circleOf(error) } };
+  }
+  if (status === 409 && error.limit && COMPANY_LIMITS.has(code)) {
     const { limit, refused } = error;
     return { ok: false, failure: { code, status, requestId, limit, refused } };
   }

@@ -1,18 +1,21 @@
 'use client';
 
 import type { MySignIn } from '@open-lms/contracts';
-import { useState, type JSX, type ReactNode } from 'react';
+import { useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
+import { useCleanAddress } from '../../../_list/paging';
 import type { ListProblem } from '../../../_list/problem';
 import { ProblemCard } from '../../../_list/ProblemCard';
 import { AdminIcon } from '../../../_ui/AdminIcon';
 import { SettingsPageTop, SettingsStack } from '../../../_ui/settings';
-import { Rows, RowTile } from '../../../_ui/settings-styles';
+import { Rows } from '../../../_ui/settings-styles';
 import type { ShellEntry } from '../../../_ui/shell-model';
 import { TouchButton } from '../../../_ui/TouchButton';
 import { Outcome, type Message } from '../../brand/_screen/Outcome';
 import type { AccountAddresses } from './addresses';
 import { COPY as C } from './copy';
+import { GoogleSetting } from './GoogleSetting';
 import { PasswordDialog } from './PasswordDialog';
+import { Setting } from './Setting';
 import * as S from './styles';
 import { TurnOffDialog } from './TurnOffDialog';
 
@@ -27,44 +30,33 @@ export function AccountProblem(props: { entry: ShellEntry; problem: ListProblem 
   );
 }
 
-function Setting(props: {
-  icon: 'key' | 'lock';
-  name: string;
-  state: string;
-  children: ReactNode;
-}): JSX.Element {
-  return (
-    <S.Setting>
-      <RowTile>
-        <AdminIcon name={props.icon} size={22} />
-      </RowTile>
-      <S.Words>
-        <S.Name>{props.name}</S.Name>
-        <S.State>{props.state}</S.State>
-      </S.Words>
-      {props.children}
-    </S.Setting>
-  );
-}
-
 const stateOf = (has: boolean | null, yes: string, no: string): string =>
   ({ true: yes, false: no, null: C.elsewhere })[`${has}`];
 
-type Opened = 'password' | 'off' | null;
+type Question = 'password' | 'off';
+type Opened = Question | null;
+
+/** What has the focus once a question is closed: the button of its row, whatever that says by then. */
+type Buttons = Readonly<Record<Question, RefObject<HTMLButtonElement | null>>>;
 
 function TwoStep(
   props: Omit<SettingsProps, 'signIn'> & { twoStep: NonNullable<MySignIn['twoStep']> },
 ): JSX.Element {
-  const { twoStep, turnOnHref, onAsk } = props;
+  const { twoStep, turnOnHref, buttons, onAsk } = props;
+  const state = twoStep.asked === false ? C.notAsked : stateOf(twoStep.on, C.on, C.off);
   return (
-    <Setting icon="lock" name={C.twoStep} state={stateOf(twoStep.on, C.on, C.off)}>
+    <Setting icon={<AdminIcon name="lock" size={22} />} name={C.twoStep} state={state}>
       {twoStep.on && twoStep.canTurnOff ? (
-        <TouchButton variant="secondary" onClick={() => onAsk('off')}>
+        <TouchButton ref={buttons.off} variant="secondary" onClick={() => onAsk('off')}>
           {C.turnOff}
         </TouchButton>
       ) : null}
       {!twoStep.on && twoStep.canTurnOn ? (
-        <TouchButton variant="secondary" onClick={() => window.location.assign(turnOnHref)}>
+        <TouchButton
+          ref={buttons.off}
+          variant="secondary"
+          onClick={() => window.location.assign(turnOnHref)}
+        >
           {C.turnOn}
         </TouchButton>
       ) : null}
@@ -74,13 +66,18 @@ function TwoStep(
 
 /** One row for each way. Only what this person may change has a button. */
 function Settings(props: SettingsProps): JSX.Element {
-  const { signIn, turnOnHref, onAsk } = props;
+  const { signIn, turnOnHref, buttons, onAsk } = props;
   const { password, twoStep } = signIn;
   return (
     <Rows component="ul">
-      <Setting icon="key" name={C.password} state={stateOf(password.set, C.set, C.notSet)}>
+      <Setting
+        icon={<AdminIcon name="key" size={22} />}
+        name={C.password}
+        state={stateOf(password.set, C.set, C.notSet)}
+      >
         {password.canChange ? (
           <TouchButton
+            ref={buttons.password}
             variant="secondary"
             aria-label={password.set ? C.change : C.create}
             onClick={() => onAsk('password')}
@@ -89,7 +86,8 @@ function Settings(props: SettingsProps): JSX.Element {
           </TouchButton>
         ) : null}
       </Setting>
-      {twoStep ? <TwoStep twoStep={twoStep} turnOnHref={turnOnHref} onAsk={onAsk} /> : null}
+      {twoStep ? <TwoStep {...{ twoStep, turnOnHref, buttons, onAsk }} /> : null}
+      {signIn.google ? <GoogleSetting /> : null}
     </Rows>
   );
 }
@@ -97,7 +95,8 @@ function Settings(props: SettingsProps): JSX.Element {
 interface SettingsProps {
   signIn: MySignIn;
   turnOnHref: string;
-  onAsk: (what: Opened) => void;
+  buttons: Buttons;
+  onAsk: (what: Question) => void;
 }
 
 function useAccount(initial: MySignIn, openPassword: boolean) {
@@ -109,7 +108,7 @@ function useAccount(initial: MySignIn, openPassword: boolean) {
     open,
     said,
     close: () => setOpen(null),
-    ask: (what: Opened) => {
+    ask: (what: Question) => {
       setSaid(null);
       setOpen(what);
     },
@@ -131,18 +130,32 @@ export interface AccountScreenProps {
   children?: ReactNode;
 }
 
+/** The button of the row, or what was said once the row and its button are gone. */
+const orElse = (
+  button: RefObject<HTMLElement | null>,
+  said: RefObject<HTMLElement | null>,
+): RefObject<HTMLElement | null> => ({
+  get current() {
+    return button.current ?? said.current;
+  },
+});
+
 /** One card: the password, and the second step where the install has one. */
 export function AccountScreen(props: AccountScreenProps): JSX.Element {
   const { entry, initial, addresses, openPassword } = props;
   const { signIn, open, said, close, ask, saved } = useAccount(initial, openPassword);
+  // Read once: a reload must not open the form again.
+  useCleanAddress(true, entry.path);
   const { password, fresh } = signIn;
+  const buttons: Buttons = { password: useRef(null), off: useRef(null) };
+  const outcome = useRef<HTMLDivElement>(null);
   const dialog = { fresh, onClose: close };
   return (
     <SettingsStack>
       <SettingsPageTop entry={entry} />
       <S.Cards>
-        <Outcome message={said} />
-        <Settings signIn={signIn} turnOnHref={addresses.turnOn} onAsk={ask} />
+        <Outcome message={said} place={outcome} />
+        <Settings signIn={signIn} turnOnHref={addresses.turnOn} buttons={buttons} onAsk={ask} />
       </S.Cards>
       {props.children}
       {open === 'password' ? (
@@ -150,11 +163,17 @@ export function AccountScreen(props: AccountScreenProps): JSX.Element {
           {...dialog}
           title={password.set ? C.change : C.create}
           againHref={addresses.passwordAgain}
+          returnFocus={buttons.password}
           onSaved={saved(C.saved)}
         />
       ) : null}
       {open === 'off' ? (
-        <TurnOffDialog {...dialog} againHref={addresses.again} onSaved={saved(C.isOff)} />
+        <TurnOffDialog
+          {...dialog}
+          againHref={addresses.again}
+          returnFocus={orElse(buttons.off, outcome)}
+          onSaved={saved(C.isOff)}
+        />
       ) : null}
     </SettingsStack>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import type { OrgUnit, OrgUnitList } from '@open-lms/contracts';
+import type { OrgUnit } from '@open-lms/contracts';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   createContext,
@@ -17,6 +17,7 @@ import {
 } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import type { Answer } from '../_data/answer';
+import type { UnitPage } from '../_data/unit-page';
 import { askData } from '../_data/client';
 import { ORGANISATION_PATH, unitHref } from '../_actions/rules';
 import { rowsOf } from './rows';
@@ -90,7 +91,7 @@ function useChoice(): Choice {
 
 interface TreeProviderProps {
   /** The first page of the top of the tree. */
-  first: Answer<OrgUnitList>;
+  first: Answer<UnitPage>;
   canManage: boolean;
   children: ReactNode;
 }

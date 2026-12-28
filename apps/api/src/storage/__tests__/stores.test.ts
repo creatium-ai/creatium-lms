@@ -92,6 +92,14 @@ describe.each(stores)('an object store %s', (_name, make) => {
     expect(await text(store, 'q/1')).toMatchObject({ body: 'x' });
   });
 
+  it('removes nothing of a prefix once it may not go on', async () => {
+    const store = make();
+    await store.put('s/1', body('x'), { length: 1, contentType: 'text/plain' });
+    const stopped = store.deletePrefix('s/', () => Promise.reject(new Error('not ours any more')));
+    await expect(stopped).rejects.toThrow('not ours any more');
+    expect(await text(store, 's/1')).toMatchObject({ body: 'x' });
+  });
+
   it('refuses a body longer or shorter than its declared length', async () => {
     const store = make();
     await expect(store.put('l/a', body('abc'), { length: 2, contentType: 'x' })).rejects.toThrow();

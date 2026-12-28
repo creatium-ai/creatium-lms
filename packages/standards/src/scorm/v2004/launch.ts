@@ -10,6 +10,7 @@ export type Scorm2004ItemLaunch = Required<
     | 'timeLimitAction'
     | 'launchData'
     | 'objectiveIds'
+    | 'completionSetByContent'
   >
 >;
 
@@ -25,5 +26,6 @@ export function scorm2004ItemLaunchSettings(item: Scorm2004ItemSettings): Scorm2
     timeLimitAction: item.timeLimitAction,
     launchData: item.dataFromLms,
     objectiveIds: [...item.objectiveIds],
+    completionSetByContent: item.completionSetByContent,
   };
 }

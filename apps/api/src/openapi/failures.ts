@@ -12,7 +12,7 @@ export interface Failure {
 const MEANING: Partial<Record<ErrorCode, string>> = {
   validation_failed: 'the input is not valid, and `details` names each field.',
   bad_json: 'the body is not JSON that can be read.',
-  payload_too_large: 'the body is too large.',
+  payload_too_large: 'the body, or the file that is asked for, is too large.',
   unauthenticated: 'no sign-in was sent, or it is not valid or has ended.',
   sign_in_again: 'the sign-in is too old for this change, so sign in again first.',
   forbidden: 'the person does not hold the permission.',
@@ -25,11 +25,13 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   invite_not_accepted: 'the invite is not for this account, which opens one LMS here.',
   company_people_limit: 'the organization cannot add that many people.',
   company_storage_limit: 'the files would exceed the organization’s storage limit.',
+  company_categories_limit: 'the organization has as many course categories as it can.',
   auth_unavailable: 'the sign-in cannot be checked right now.',
   not_found: 'what the request names is not there.',
   conflict: 'the change clashes with what is stored.',
   provider_unavailable: 'the connected system did not answer.',
   storage_unavailable: 'files cannot be stored or read right now.',
+  course_circle: 'finishing the courses would lead back to the first, and `details` names them.',
   modules_changed: 'someone else changed the modules, so nothing was saved.',
   module_full: 'the module holds as many items as it can.',
   course_full: 'the course holds as many items as it can.',
@@ -42,6 +44,8 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   playback_expired: 'the address no longer plays, so ask for a new one.',
   package_refused: 'the package cannot be used, and `details` says why.',
   move_finishing: 'another LMS is moving here right now, so nothing can be added until it is done.',
+  move_waiting:
+    'a move to this LMS waits for the old one, so nothing can be added until it goes on.',
   content_unavailable: 'this server is not set up for this kind of course.',
 };
 

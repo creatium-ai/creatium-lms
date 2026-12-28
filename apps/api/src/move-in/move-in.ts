@@ -18,8 +18,12 @@ import { FIRST_ADMIN_ROLE } from '../first-admin.js';
 import { copyFiles, type FileStopped } from './copy-files.js';
 import { copyRows, firstRows, type RowsPlace } from './copy-rows.js';
 import { keyOwner, type MoveInDeps } from './deps.js';
+import { clearBeforeOpening } from './empty-company.js';
 import { oldLms, type OldLms, type Trouble } from './old-lms.js';
 import { patiently, type Patience } from './patiently.js';
+
+/** An old LMS that is silent for this long in the last step is worth a word. It is still asked. */
+const SAY_AFTER_MS = 15 * 60_000;
 
 /** Why the copy stopped, as the admin is told. */
 export type Stopped =
@@ -95,8 +99,12 @@ const endOf = ({ adminId, arrivingId, counts, personId }: Arrival): MoveInEnd =>
 });
 
 /** This takes the arrival away too, in the same moment as the company opens. */
-async function open({ db, log }: MoveInDeps, arrival: Arrival): Promise<void> {
-  const ended = await finishMoveIn(db, endOf(arrival));
+async function open({ deps, worker, signal }: MoveInRun, arrival: Arrival): Promise<void> {
+  const { db, store, log } = deps;
+  const end = endOf(arrival);
+  const who = { organisationId: arrival.organisationId, worker };
+  await clearBeforeOpening({ db, store, who, signal }, end);
+  const ended = await finishMoveIn(db, end);
   if (ended.status !== 'finished') {
     throw new MoveStopped(ended.status);
   }
@@ -125,7 +133,8 @@ async function takeStep(going: Going, arrival: Arrival): Promise<void> {
     });
   } else {
     // The old LMS closes for good first. People can never work in both.
-    await patiently(() => old.finish(key), patience);
+    const enough = { afterMs: deps.sayAfterMs ?? SAY_AFTER_MS };
+    await patiently(() => old.finish(key), patience, enough);
     await keep({ step: 'opening' });
   }
 }
@@ -162,7 +171,7 @@ export async function moveIn(run: MoveInRun): Promise<void> {
     }
     // The old LMS is not needed for the last step, and neither is its key.
     await (now.step === 'opening'
-      ? open(run.deps, now)
+      ? open(run, now)
       : takeStep(goingOn({ ...run, arrival: now }), now));
   }
 }

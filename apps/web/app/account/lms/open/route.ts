@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { LEARNER_HOME, coursePath, itemPath } from '../../../(learner)/_ui/routes';
 import { readMyLms } from '../../../_api/my-lms';
 import { sendTo } from '../../../_auth/answers';
 import { wantedHome } from '../../../_lms/after-sign-in';
@@ -9,6 +10,17 @@ import { newLmsSetup } from '../../../admin/setup/steps';
 /** Our own lists open an LMS by its id. A link on another site must not choose for the person. */
 const chosenElsewhere = (request: NextRequest): boolean =>
   request.nextUrl.searchParams.has('id') && request.headers.get('sec-fetch-site') === 'cross-site';
+
+/** The course a link names, or the item in it. */
+const learningAt = (asked: URLSearchParams): string | null => {
+  const [course, item] = ['course', 'item'].map((name) =>
+    encodeURIComponent(asked.get(name) ?? ''),
+  );
+  if (!course) {
+    return null;
+  }
+  return item ? itemPath(course, item) : coursePath(course);
+};
 
 /**
  * Opens one of the account's own LMSs, by its id or by its company address. An address can come
@@ -28,5 +40,9 @@ export async function GET(request: NextRequest): Promise<Response> {
   if (!lms) {
     return sendTo(MY_LMS_PATH);
   }
-  return enter(await whoIn({ open: lms.id }), wantedHome(Object.fromEntries(asked)), setupAt);
+  const who = await whoIn({ open: lms.id });
+  const learning = learningAt(asked);
+  return learning
+    ? enter(who, LEARNER_HOME, undefined, learning)
+    : enter(who, wantedHome(Object.fromEntries(asked)), setupAt);
 }

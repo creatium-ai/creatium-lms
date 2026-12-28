@@ -39,6 +39,16 @@ describe('what a resend ended as', () => {
       resent({ mail: 'failed', link: LINK }),
       { kind: 'link', link: LINK, because: 'failed' },
     ],
+    [
+      'the mail may have arrived',
+      resent({ mail: 'failed', unsure: true, link: LINK }),
+      { kind: 'link', link: LINK, because: 'unsure' },
+    ],
+    [
+      'the mail may have arrived, with no link',
+      resent({ mail: 'failed', unsure: true }),
+      { kind: 'said', text: LINK_BECAUSE.unsure, because: 'unsure' },
+    ],
     // No link to pass on: all that can be said is that nothing went out.
     [
       'the mail failed with no link',

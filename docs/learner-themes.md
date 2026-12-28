@@ -15,9 +15,9 @@ themes can place the same things in different ways. Everything lives in
 | `_themes/types.ts`      | What every theme must provide: the frame and each screen.            |
 | `_themes/navigation.ts` | The menu items. A theme can show fewer.                              |
 | `_themes/_shared/`      | Parts that are the same in every theme. Each colors them itself.     |
-| `_themes/paper/`        | "Paper", the default: ink on warm paper, a course and its modules.   |
+| `_themes/atlas/`        | "Atlas", the default: Paper with a board of all courses as its home. |
+| `_themes/paper/`        | "Paper": ink on warm paper, a course and its modules.                |
 | `_themes/studio/`       | "Room": dark glass over a picture of a room, the coach beside it.    |
-| `_themes/atlas/`        | "Atlas": Paper with another home: a board of all their courses.      |
 
 ## Add a theme
 
@@ -26,8 +26,8 @@ themes can place the same things in different ways. Everything lives in
 2. Make a folder next to `paper` with your own version of everything in `types.ts`, and list it in
    `_themes/index.ts`. Leave one out and the type check fails. A part of `_shared` gets the theme's own
    styles with `withLook`: see `paper/look.ts` and `paper/parts.ts`.
-3. Take a picture of its home with sample courses, 960 by 600 pixels, for the choice on
-   **Admin > Brand**: `apps/web/app/admin/(shell)/brand/_screen/previews/<id>.webp`.
+3. Take the picture of its home for the choice on **Admin > Brand** (see below), and list it in
+   `apps/web/app/admin/(shell)/brand/_screen/previews.ts`.
 4. Put its pictures in its own folder and import them, so browsers can keep them. Give the one behind
    the pages as `picture`: it loads first. Use only pictures the project may publish.
 5. Run `pnpm --filter @open-lms/web test`. The theme tests run on every theme in the list.
@@ -54,14 +54,29 @@ each shape from the page's own classes and parts, so nothing moves once the page
 nothing in it that takes the focus. `LOADING_SCREENS` in `types.ts` lists the shapes; pages with the
 same layout share one.
 
+## Take the sample pictures
+
+**Admin > Brand** shows a small picture of each theme's home, with a sample learner's courses. When
+a home or its colors change, take all pictures again and look at them before you commit them:
+
+```bash
+pnpm --filter @open-lms/e2e take:look-previews
+```
+
+It builds the web app, opens each home with the mock API at 1440 by 900 pixels, and writes to
+`apps/web/app/admin/(shell)/brand/_screen/previews/`: `<id>.webp`, 960 by 600 pixels, and
+`<id>.json`, which says where the photos, the large card, the accent and the dark glass are. There
+the page draws a company's own colors (`preview-colors.ts`). `look-pictures.spec.ts` compares each
+picture with the home learners get, and is red when one is out of date.
+
 ## Use a theme
 
 An admin picks one theme on **Admin > Brand**, and every learner of the organisation sees that one.
 Learners have no choice of their own. The API gives the choice with the rest of the brand, so a page
 and its loading screen are drawn in the right theme from the start.
 
-Until an admin has picked one, the install decides: set `LEARNER_THEME` to `paper`, `studio` or `atlas`. Empty,
-or an unknown id, is `paper`. A saved theme that no longer exists counts as none picked, so
+Until an admin has picked one, the install decides: set `LEARNER_THEME` to `atlas`, `paper` or `studio`. Empty,
+or an unknown id, is `atlas`. A saved theme that no longer exists counts as none picked, so
 the install decides again. When the brand cannot be read, a learner keeps the theme they last saw.
 
 ## Name the install
@@ -117,7 +132,7 @@ must start with `https://` and can't be a page of this LMS.
 Every change is in the audit log, by the name of the field and not its value.
 
 Docker Compose passes these and `LEARNER_THEME` from `.env`. The Helm chart takes them as
-`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.frontPage.enabled`, `.mark` and `.link`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
+`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.frontPage.enabled`, `.mark`, `.link` and `.hostedPrice`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
 
 ## Show a front page
 
@@ -132,6 +147,10 @@ It is off by default, and `/` then leads to sign-in. With it on:
   "LMS" beside it. Without a logo it shows a book and the name.
 - `LMS_FRONT_PAGE_MARK` is a small square logo for the browser tab and the round picture: an https
   address, or a path on this site. `LMS_FRONT_PAGE_LINK` is the https address of your own website, for the footer.
+- `LMS_HOSTED_PRICE` is what you charge to run the LMS for a company, as in `$3 per learner per year`.
+  The page says it only while companies can sign themselves up. It takes no payment. Empty says no price.
+  A line under it can follow a `|`, as in `$3 per learner per year|Free while we launch`.
+  In a `.env` file, put the whole value in single quotes, or Compose reads `$3` as a variable.
 - Its docs are at `/docs`. `/llms.txt`, `/llms-full.txt` and `/install-prompt.txt` hold them as text for AI assistants.
 - Search engines may list the front page and the docs, and nothing else: every other page answers with
   `X-Robots-Tag: noindex`. `/robots.txt` and `/sitemap.xml` use the address in `LMS_WEB_URL`. To keep a

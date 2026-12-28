@@ -10,6 +10,7 @@ import type {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { LIBRARY_ITEMS, manyLinks } from './library-data.ts';
+import { withAddress } from './lti-tools.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
 /** What a test can make the library do for one token (see helpers/library-api.ts). */
@@ -88,7 +89,7 @@ function list({ items, empty }: State, token: string, query: URLSearchParams): A
     ({ title, content }) =>
       title.toLowerCase().includes(search) &&
       (kind === null || shownAs(content) === kind) &&
-      (!forCourse || content.kind === 'link' || content.kind === 'video'),
+      (!forCourse || ['link', 'video', 'lti'].includes(content.kind)),
   );
   const start = Number(query.get('cursor') ?? 0);
   const end = start + Number(query.get('limit') ?? DEFAULT_LIMIT);
@@ -104,8 +105,12 @@ export const libraryContent = (token: string, id: string): LibraryItem['content'
   stateFor(token).items.find((item) => item.id === id && item.archivedAt === null)?.content;
 
 type NewContent = AddLibraryItemBody['content'];
-const stored = (content: NewContent): LibraryItem['content'] =>
-  content.kind === 'video' ? { ...content, file: null } : content;
+function stored(content: NewContent): LibraryItem['content'] {
+  if (content.kind === 'lti') {
+    return withAddress(content);
+  }
+  return content.kind === 'video' ? { ...content, file: null } : content;
+}
 
 function add({ items }: State, body: AddLibraryItemBody): Answer {
   const now = new Date().toISOString();
@@ -124,6 +129,11 @@ function add({ items }: State, body: AddLibraryItemBody): Answer {
 
 const isStale = (item: LibraryItem, seen: string | undefined): boolean =>
   seen !== undefined && seen !== item.updatedAt;
+
+function read({ items }: State, pathname: string): Answer {
+  const item = items.find(({ id }) => id === ONE.exec(pathname)?.[1]);
+  return item ? { status: 200, body: item } : failure('not_found');
+}
 
 /** Changes one item in place: its fields, or whether it is offered. */
 async function change(state: State, req: IncomingMessage, pathname: string): Promise<Answer> {
@@ -164,6 +174,9 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
     return failure('forbidden');
   }
   if (url.pathname !== PATH) {
+    if (req.method === 'GET') {
+      return read(state, url.pathname);
+    }
     return change(state, req, url.pathname);
   }
   return req.method === 'POST'

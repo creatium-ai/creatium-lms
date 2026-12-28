@@ -1,11 +1,18 @@
 import 'server-only';
-import { GroupChangesBody, GroupParams, NewGroupBody, type Group } from '@open-lms/contracts';
+import {
+  GroupChangesBody,
+  GroupParams,
+  GroupSeen,
+  NewGroupBody,
+  type Group,
+} from '@open-lms/contracts';
 import type { z } from 'zod';
 import type { ApiFailure } from '../../../../../_api/admin-call';
 import { createGroup, deleteGroup, fetchGroup, updateGroup } from '../../../../../_api/groups';
 import {
   FAILED,
   forgetShownGroups,
+  GROUP_FIELDS,
   invalidOf,
   reasonOf,
   refused,
@@ -15,8 +22,16 @@ import {
 } from './outcome';
 
 export type CreateResult = { kind: 'created'; id: string } | Invalid | Refused;
-export type EditResult = { kind: 'saved'; group: Group } | Invalid | Refused;
-export type DeleteResult = { kind: 'deleted' } | Refused;
+export type EditResult =
+  | { kind: 'saved'; group: Group }
+  /** Someone else changed the same first. `group` is how it is now, or null when it can't be read. */
+  | { kind: 'moved'; group: Group | null }
+  | Invalid
+  | Refused;
+/** `moved`: other people are in it than were seen, so it was kept. `group` is how it is now. */
+export type DeleteResult = { kind: 'deleted' } | { kind: 'moved'; group: Group } | Refused;
+
+const Seen = GroupSeen.required();
 
 const issueNames = (error: z.ZodError): string[] =>
   error.issues.map((issue) => issue.path.join('.'));
@@ -48,6 +63,19 @@ export async function makeGroup(input: unknown): Promise<CreateResult> {
   return { kind: 'created', id: answer.data.id };
 }
 
+const isMoved = (failure: ApiFailure): boolean =>
+  failure.kind === 'conflict' &&
+  GROUP_FIELDS.some((field) => failure.paths?.includes(field) === true);
+
+async function movedGroup(id: string): Promise<EditResult> {
+  forgetShownGroups();
+  const now = await fetchGroup(id);
+  if (!now.ok && now.kind === 'not_found') {
+    return refused('gone');
+  }
+  return { kind: 'moved', group: now.ok ? now.data : null };
+}
+
 /** Renames a group made by hand, or changes its description; `''` clears the description. */
 export async function changeGroup(id: unknown, changes: unknown): Promise<EditResult> {
   const params = GroupParams.safeParse({ id });
@@ -60,35 +88,40 @@ export async function changeGroup(id: unknown, changes: unknown): Promise<EditRe
   }
   const answer = await updateGroup(params.data.id, body.data);
   if (!answer.ok) {
-    return refusal(answer, 'synced');
+    return isMoved(answer) ? movedGroup(params.data.id) : refusal(answer, 'synced');
   }
   forgetShownGroups();
   return { kind: 'saved', group: answer.data };
 }
 
-// A 409 on delete is a sync's group or one still in use; only a fresh read tells them apart.
-async function whyNotDeleted(id: string): Promise<Refused> {
+// A 409 on delete that names nothing is a sync's group or one still in use; only a fresh read tells
+// them apart.
+async function whyNotDeleted(id: string, isMoved: boolean): Promise<DeleteResult> {
   const fresh = await fetchGroup(id);
   if (!fresh.ok) {
     return fresh.kind === 'not_found' ? refused('gone') : FAILED;
+  }
+  if (isMoved) {
+    return { kind: 'moved', group: fresh.data };
   }
   return refused(fresh.data.source === 'manual' ? 'in_use' : 'synced');
 }
 
 /** Deletes a group made by hand and every membership in it. The people stay. */
-export async function removeGroup(id: unknown): Promise<DeleteResult> {
+export async function removeGroup(id: unknown, seen: unknown): Promise<DeleteResult> {
   const params = GroupParams.safeParse({ id });
-  if (!params.success) {
+  const people = Seen.safeParse(seen);
+  if (!params.success || !people.success) {
     return FAILED;
   }
-  const answer = await deleteGroup(params.data.id);
+  const answer = await deleteGroup(params.data.id, people.data);
   if (answer.ok) {
     forgetShownGroups();
     return { kind: 'deleted' };
   }
   if (answer.kind === 'conflict') {
     forgetShownGroups();
-    return whyNotDeleted(params.data.id);
+    return whyNotDeleted(params.data.id, answer.paths?.includes('seenMembersHash') === true);
   }
   const result = refusal(answer, 'in_use');
   return result.kind === 'invalid' ? FAILED : result;

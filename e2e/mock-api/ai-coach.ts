@@ -1,7 +1,15 @@
-// The organisation's coach, as its admins set it. Each signed-in test keeps its own.
+// The organisation's coach, as its admins set it. Each test keeps its own, for
+// everyone who signs in with it.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AiCoach, AiCoachBody, AiCoachPicture, PictureBody } from '@open-lms/contracts';
+import type {
+  AiCoach,
+  AiCoachBody,
+  AiCoachChange,
+  AiCoachPicture,
+  PictureBody,
+} from '@open-lms/contracts';
+import { keyOf } from './brand.ts';
 import { BROKEN_REQUEST_ID, PEOPLE } from './personas.ts';
 
 interface Kept {
@@ -20,8 +28,16 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-const refuse = (res: ServerResponse, status: number, code: string): void =>
-  send(res, status, { error: { code, message: `mock ${code}`, requestId: BROKEN_REQUEST_ID } });
+const refuse = (
+  res: ServerResponse,
+  status: number,
+  code: string,
+  paths: readonly string[] = [],
+): void => {
+  const details = paths.map((path) => ({ path, message: `mock ${code}` }));
+  const error = { code, message: `mock ${code}`, requestId: BROKEN_REQUEST_ID };
+  send(res, status, { error: paths.length > 0 ? { ...error, details } : error });
+};
 
 async function bodyOf(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
@@ -31,7 +47,7 @@ async function bodyOf(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString() || 'null') as unknown;
 }
 
-const coachOf = (token: string): Kept => kept.get(token) ?? UNCHANGED;
+const coachOf = (token: string): Kept => kept.get(keyOf(token)) ?? UNCHANGED;
 
 function sendCoach(res: ServerResponse, token: string): void {
   const { values, picture } = coachOf(token);
@@ -39,11 +55,52 @@ function sendCoach(res: ServerResponse, token: string): void {
   send(res, 200, body);
 }
 
-async function change(req: IncomingMessage, token: string, isPicture: boolean): Promise<void> {
-  const body = await bodyOf(req);
+const isSame = (one: AiCoachBody, other: AiCoachBody): boolean =>
+  one.isOn === other.isOn && one.name === other.name && one.url === other.url;
+
+/** Answers whether it was saved: as the API, not when the page showed another picture. */
+async function changePicture(
+  req: IncomingMessage,
+  token: string,
+  seen: string | null,
+): Promise<boolean> {
+  const body = (await bodyOf(req)) as PictureBody | null;
   const now = coachOf(token);
-  const picture = body === null ? null : { ...(body as PictureBody), version: randomUUID() };
-  kept.set(token, isPicture ? { ...now, picture } : { ...now, values: body as AiCoachBody });
+  const isThere = (body?.data ?? null) === (now.picture?.data ?? null);
+  if (seen !== null && seen !== (now.picture?.version ?? 'none')) {
+    return isThere;
+  }
+  const picture = body && { ...body, version: randomUUID() };
+  kept.set(keyOf(token), { ...now, picture });
+  return true;
+}
+
+/** Answers whether it was saved: as the API, not when someone else saved since `was` was read. */
+async function changeValues(req: IncomingMessage, token: string): Promise<boolean> {
+  const { was, ...values } = (await bodyOf(req)) as AiCoachChange;
+  const now = coachOf(token);
+  const isSaved = !was || isSame(was, now.values) || isSame(values, now.values);
+  if (isSaved) {
+    kept.set(keyOf(token), { ...now, values });
+  }
+  return isSaved;
+}
+
+async function sendChange(
+  req: IncomingMessage,
+  res: ServerResponse,
+  token: string,
+  { pathname, searchParams }: URL,
+): Promise<void> {
+  const isPicture = pathname.endsWith('/picture');
+  const isSaved = isPicture
+    ? await changePicture(req, token, searchParams.get('seenPicture'))
+    : await changeValues(req, token);
+  if (isSaved) {
+    sendCoach(res, token);
+  } else {
+    refuse(res, 409, 'conflict', isPicture ? ['picture'] : []);
+  }
 }
 
 function permissionsOf(token: string): readonly string[] | null {
@@ -66,8 +123,7 @@ export async function answerAiCoach(
       refuse(res, 403, 'forbidden');
       return;
     }
-    await change(req, token, part !== undefined);
-    sendCoach(res, token);
+    await sendChange(req, res, token, url);
   } else if (part === undefined) {
     sendCoach(res, token);
   } else {

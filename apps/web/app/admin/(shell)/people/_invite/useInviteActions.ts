@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import * as C from '../_copy/invites';
 import { askCancel } from './cancel-outcome';
+import type { NotMailed } from './invited-when';
 import { askResend } from './resend-outcome';
 
 /** A person who holds an invite, as far as these actions need to know them. */
@@ -27,7 +28,7 @@ export interface InviteSaid {
 export interface NewLink {
   email: string;
   link: string;
-  because: 'not_configured' | 'failed';
+  because: NotMailed;
   /** The first link this person was given. */
   first: boolean;
 }
@@ -68,20 +69,20 @@ function useSaid() {
   };
   const done = (text: string, takesFocus = false): void =>
     setSaid({ tone: 'done', text, takesFocus });
-  const forget = (): void => setSaid(null);
+  const forget = useCallback((): void => setSaid(null), []);
   return { said, refuse, done, forget };
 }
 
-/** Sends an invite again or cancels it, one at a time, and keeps how it ended. */
-export function useInviteActions() {
-  const { said, refuse, done, forget } = useSaid();
-  const { busy, pending, run } = useOneAtATime(forget);
+type Run = ReturnType<typeof useOneAtATime>['run'];
+type Say = Pick<ReturnType<typeof useSaid>, 'done' | 'refuse'>;
+
+function useResend(run: Run, { done, refuse }: Say) {
   const [link, setLink] = useState<NewLink | null>(null);
-  const [asked, setAsked] = useState<Asked>({ person: null, open: false });
-  const close = (): void => setAsked((current) => ({ ...current, open: false }));
+  const [unsure, setUnsure] = useState(false);
   /** Sends an invite: the first one, or a new one in place of the one they hold. */
   const resend = async (person: Invitee): Promise<void> => {
     const outcome = await run(person.id, askResend);
+    setUnsure(outcome !== null && outcome.kind !== 'sent' && outcome.because === 'unsure');
     if (outcome?.kind === 'sent') {
       done(person.invited ? C.resentCopy(person.email) : C.firstSentCopy(person.email));
     } else if (outcome?.kind === 'link') {
@@ -91,6 +92,22 @@ export function useInviteActions() {
       refuse(outcome);
     }
   };
+  return {
+    link,
+    /** The last one sent from here got no answer from the mail server. */
+    unsure,
+    resend,
+    closeLink: () => setLink(null),
+  };
+}
+
+/** Sends an invite again or cancels it, one at a time, and keeps how it ended. */
+export function useInviteActions() {
+  const { said, refuse, done, forget } = useSaid();
+  const { busy, pending, run } = useOneAtATime(forget);
+  const sending = useResend(run, { done, refuse });
+  const [asked, setAsked] = useState<Asked>({ person: null, open: false });
+  const close = (): void => setAsked((current) => ({ ...current, open: false }));
   const cancel = async (): Promise<void> => {
     const { person } = asked;
     const outcome = person ? await run(person.id, askCancel) : null;
@@ -103,22 +120,16 @@ export function useInviteActions() {
     }
   };
   return {
+    ...sending,
     pending,
     said,
-    link,
+    /** Clears what was said, once something else has changed the person. */
+    forget,
     asked,
-    resend,
     cancel,
     askCancel: (person: Invitee) => setAsked({ person, open: !busy.current }),
     keep: close,
-    closeLink: () => setLink(null),
   };
 }
 
 export type InviteActions = ReturnType<typeof useInviteActions>;
-
-/** The actions for a list, and the same again only for a viewer they are offered to. */
-export function useListInvites(offered: boolean | undefined) {
-  const actions = useInviteActions();
-  return { actions, offered: offered ? actions : null };
-}

@@ -1,2 +1,2 @@
 export { RowList } from './RowList';
-export type { RowListItem, RowListProps } from './RowList.types';
+export type { RowListItem, RowListProps, RowListTick } from './RowList.types';

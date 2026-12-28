@@ -1,11 +1,16 @@
 'use client';
 
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
-import { VisuallyHidden } from '../../../_ui/parts';
+import { ActionLink, VisuallyHidden } from '../../../_ui/parts';
+import { FROM_SPREADSHEET } from '../_copy/spreadsheet';
+import { mainStepOf } from '../_course/model';
 import { DetailFields } from '../_form/CourseFields';
+import { SPREADSHEET_PATH } from '../_list/list-state';
+import { isUntouched } from '../_modules/draft';
 import { ContentHead } from './ContentHead';
 import { ContentStep } from './ContentStep';
 import { CoverCard } from './CoverCard';
+import { FirstHead } from './FirstLesson';
 import * as F from './frame-styles';
 import { LeaveNew } from './LeaveNew';
 import { NEW_COPY as C, STEP_NAME } from './new-copy';
@@ -39,12 +44,15 @@ function DetailsForm({ at, course, categories }: DetailsProps): JSX.Element {
   const { values, errors, set, go } = course;
   return (
     <S.FormCard>
-      <div>
-        <S.Title ref={at} tabIndex={-1}>
-          {C.detailsTitle}
-        </S.Title>
-        <S.Lead>{C.detailsLead}</S.Lead>
-      </div>
+      <S.DetailsHead>
+        <div>
+          <S.Title ref={at} tabIndex={-1}>
+            {C.detailsTitle}
+          </S.Title>
+          <S.Lead>{C.detailsLead}</S.Lead>
+        </div>
+        <ActionLink href={SPREADSHEET_PATH}>{FROM_SPREADSHEET}</ActionLink>
+      </S.DetailsHead>
       <form
         id={DETAILS_FORM_ID}
         noValidate
@@ -71,26 +79,37 @@ function DetailsStep(props: DetailsProps): JSX.Element {
   );
 }
 
-/** Moves focus to the new step's heading, so nobody is left on a button that is gone. */
-function useFocusOnStep(step: Step): RefObject<HTMLHeadingElement | null> {
+/**
+ * Moves focus to the heading of a new step, and of the first question once it is back, so nobody is
+ * left on a button that is gone.
+ */
+function useFocusOnStep(step: Step, isFirst: boolean): RefObject<HTMLHeadingElement | null> {
   const title = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(step);
+  const shown = useRef({ step, isFirst });
   useEffect(() => {
-    if (shown.current !== step) {
-      shown.current = step;
+    const before = shown.current;
+    shown.current = { step, isFirst };
+    if (before.step !== step || (isFirst && !before.isFirst)) {
       title.current?.focus();
     }
-  }, [step]);
+  }, [step, isFirst]);
   return title;
 }
 
 interface HeadingProps extends TitleProps {
   step: Step;
   title: string;
+  isFirst: boolean;
 }
 
-/** The second step is named after the course. The last has no heading in sight. */
-function StepTitle({ at, step, title }: HeadingProps): JSX.Element {
+/**
+ * The second step asks what comes first, and is named after the course once something is in it. The
+ * last has no heading in sight.
+ */
+function StepTitle({ at, step, title, isFirst }: HeadingProps): JSX.Element {
+  if (isFirst) {
+    return <FirstHead at={at} />;
+  }
   return step === 'content' ? (
     <ContentHead at={at} title={title} />
   ) : (
@@ -109,8 +128,10 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
   const { draft } = course.edit;
   const saved = useSaveCourse(course);
   const { save, saving, failed } = saved;
-  const title = useFocusOnStep(step);
+  const isFirst = step === 'content' && isUntouched(draft);
+  const title = useFocusOnStep(step, isFirst);
   const guard = useDoubleTapGuard(step);
+  const main = mainStepOf(stateOfDraft(draft));
   // While it is being saved, what was sent stays as it is.
   const go = (next: Step) => {
     if (saving === null) {
@@ -118,27 +139,23 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
     }
   };
   return (
-    <F.Frame data-step={step} onClickCapture={guard}>
+    <F.Frame data-step={step} data-first={isFirst || undefined} onClickCapture={guard}>
       <LeaveNew {...course} corner disabled={saving !== null} />
       <F.StepsCell>
-        <Steps current={step} onGo={go} />
+        <Steps current={step} onGo={go} isEmpty={main === 'content'} />
       </F.StepsCell>
       <NoticedBody course={course} heading={title} saving={saving !== null}>
         {step === 'details' ? (
           <DetailsStep at={title} course={course} categories={categories} />
         ) : (
-          <StepTitle at={title} step={step} title={values.title} />
+          <StepTitle at={title} title={values.title} {...{ step, isFirst }} />
         )}
         {step === 'content' ? <ContentStep {...{ course, saved }} /> : null}
         {step === 'preview' ? (
           <PreviewStep {...{ values, picture, reading, draft, failed, go }} />
         ) : null}
       </NoticedBody>
-      <StepButtons
-        {...course}
-        {...{ go, saving, save }}
-        canPublish={stateOfDraft(draft) === 'ready'}
-      />
+      <StepButtons {...course} {...{ go, saving, save, main, isFirst }} />
     </F.Frame>
   );
 }

@@ -8,7 +8,6 @@ import { findUnitsAction } from '../../../roles/_actions/actions';
 import { invitePeopleAction, resendInviteAction } from '../../_actions/invite-actions';
 import type { SendResult } from '../../_actions/invites';
 import * as C from '../../_copy/invites';
-import { giveRoleMessage } from '../../_copy/roles';
 import { InviteButton } from '../InviteDialog';
 import type { InviteSetup } from '../setup';
 
@@ -33,7 +32,6 @@ const UNIT = {
 const LINK = 'https://lms.test/invite/one-time-part';
 // The team picker opens from a button named by its label and what is chosen.
 const TEAM = /^Team \(optional\)/;
-const CODE_NOTE = /one-time code/;
 const SETUP: InviteSetup = { roles: ['manager', 'author'], teams: 'some', mailReady: true };
 const invited = (email: string, changes: Partial<InviteResult> = {}): InviteResult => ({
   email,
@@ -75,11 +73,6 @@ describe('the invite form', () => {
     expect(dialog.getByRole('button', { name: C.SEND })).toBeTruthy();
     expect(dialog.getByRole('button', { name: C.CANCEL })).toBeTruthy();
     expect(dialog.queryByText(C.NO_MAIL)).toBeNull();
-  });
-
-  it('opens the emails box two lines tall', async () => {
-    const dialog = await open();
-    expect(dialog.getByRole('textbox', { name: C.EMAILS_LABEL }).getAttribute('rows')).toBe('2');
   });
 
   it('sizes the emails box itself, so it has no grip to drag it past its tallest', async () => {
@@ -134,14 +127,24 @@ describe('the invite form', () => {
     expect(names[2]).toContain('Creator');
   });
 
-  it('says which roles may need a one-time code, as the other ways to give a role do', async () => {
-    const dialog = await open({ roles: ['manager', 'admin'] });
+  it('says in one short line each what a role gives, across the whole organization', async () => {
+    const dialog = await open({ roles: ['manager', 'author', 'admin'] });
     await userEvent.click(dialog.getByRole('combobox', { name: C.ROLE_LABEL }));
-    const said = (name: RegExp) => screen.getByRole('option', { name }).textContent;
-    expect(said(/^Admin/)).toContain(giveRoleMessage('admin'));
-    expect(said(/^Admin/)).toMatch(CODE_NOTE);
-    expect(said(/^Manager/)).not.toMatch(CODE_NOTE);
-    expect(said(/^Learner/)).not.toMatch(CODE_NOTE);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'LearnerTakes courses. No access to the admin area.',
+      'ManagerSees all people and their progress.',
+      'CreatorMakes and publishes courses.',
+      'AdminRuns the whole LMS and its settings.',
+    ]);
+  });
+
+  it('has the role over the whole width, and the team below it', async () => {
+    const dialog = await open();
+    const form = dialog.getByRole('form', { name: C.INVITE_PEOPLE });
+    const rows = [...form.children];
+    const rowOf = (field: HTMLElement) => rows.findIndex((row) => row.contains(field));
+    const role = rowOf(dialog.getByRole('combobox', { name: C.ROLE_LABEL }));
+    expect(rowOf(dialog.getByRole('button', { name: TEAM }))).toBe(role + 1);
   });
 
   it('says people join as learners when the admin may give no role', async () => {
@@ -176,7 +179,8 @@ describe('the addresses as they are typed', () => {
   it('marks the ones that are not addresses before anything is sent', async () => {
     const dialog = await open();
     type('ana@example.com, ben@, cy,');
-    expect(dialog.getByText(C.notValidCopy(['ben@', 'cy']))).toBeTruthy();
+    fireEvent.blur(emails());
+    expect(await dialog.findByText(C.notValidCopy(['ben@', 'cy']))).toBeTruthy();
     expect(invite).not.toHaveBeenCalled();
   });
 
@@ -196,24 +200,25 @@ describe('the addresses as they are typed', () => {
       Array.from({ length: 101 }, (_, index) => `p${index}@example.com`).join('\n'),
       C.tooManyCopy(1),
     ],
-  ])('cannot send when %s, and says why on the field at once', async (_what, text, error) => {
+  ])('sends nothing when %s, and says why on the field', async (_what, text, error) => {
     const dialog = await open();
     type(text);
+    await send();
     expect(dialog.getByText(error)).toBeTruthy();
     expect(emails().getAttribute('aria-invalid')).toBe('true');
-    expect((dialog.getByRole('button', { name: C.SEND }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.submit(screen.getByRole('form', { name: C.INVITE_PEOPLE }));
+    expect(document.activeElement).toBe(emails());
     expect(invite).not.toHaveBeenCalled();
   });
 
-  it('can send again once an address is added', async () => {
+  it('can send once an address is added', async () => {
+    invite.mockResolvedValue(sent(invited('ben@example.com')));
     const dialog = await open();
     type('ben@');
+    await send();
     type('ben@example.com');
-    expect((dialog.getByRole('button', { name: C.SEND }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
     expect(dialog.queryByText(C.NONE_VALID)).toBeNull();
+    await send();
+    expect(invite).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -384,6 +389,16 @@ describe('the results', () => {
     expect(line(email).getByText(tag)).toBeTruthy();
   });
 
+  it('says of one that may have arrived to ask before sending it again', async () => {
+    await show(sent(invited('fay@example.com', { mail: 'failed', unsure: true, link: LINK })));
+    expect(line('fay@example.com').getByText('May have arrived')).toBeTruthy();
+    expect(
+      line('fay@example.com').getByText(/^The mail server did not confirm this email\. Ask/),
+    ).toBeTruthy();
+    expect(line('fay@example.com').getByRole('button', { name: C.RESEND })).toBeTruthy();
+    expect(results().queryByText(C.ROW_COPY.failed.label)).toBeNull();
+  });
+
   it.each([
     ['with email set up', sent(invited('ana@example.com'))],
     [
@@ -446,6 +461,19 @@ describe('the results', () => {
     await show(sent(goneAs('gus@example.com', marks)));
     expect(line('gus@example.com').getByText(text)).toBeTruthy();
     expect(line('gus@example.com').getAllByText(/This person is deactivated/)).toHaveLength(1);
+  });
+
+  it('does not call someone a member who was invited a moment ago', async () => {
+    const recent = { email: 'dee@example.com', outcome: 'just_invited' as const };
+    await show(sent({ ...recent, personId: PERSON_ID }));
+    expect(results().getByRole('heading', { name: '1 invited a moment ago' })).toBeTruthy();
+    const about = line('dee@example.com');
+    expect(about.getByText('Invited a moment ago')).toBeTruthy();
+    expect(
+      about.getByText('Nothing was changed. You can invite them again in a minute.'),
+    ).toBeTruthy();
+    expect(about.queryByRole('button')).toBeNull();
+    expect(results().queryByText(/member|sign-in account/)).toBeNull();
   });
 
   it('says nothing about sign-in accounts when the install has just made them', async () => {

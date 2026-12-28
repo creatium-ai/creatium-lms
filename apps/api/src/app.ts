@@ -3,7 +3,7 @@ import helmet from 'helmet';
 import { type Database, type UploadLimits } from '@open-lms/db';
 import { httpLogger, type Logger } from '@open-lms/logger';
 import { checkCompany, checkNoMoveFinishing, signInNotWired } from './auth/authenticate.js';
-import { ApiError } from './errors.js';
+import { databaseOf } from './database-of.js';
 import { type FirstAdminPage } from './first-admin-page.js';
 import { errorHandler, notFound } from './http/error-handler.js';
 import { assignRequestId, logTo, requestFields, silentLog } from './http/request-context.js';
@@ -16,10 +16,11 @@ import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
 import { type LaunchKey } from './modules/context/launch-keys.js';
+import { PICTURE_DEFAULTS, type PictureSettings } from './modules/course-picture/settings.js';
 import { type InviteSetup } from './invites/setup.js';
 import { registerManyLms } from './my-lms/register.js';
 import { registerVideoRoutes } from './videos/register.js';
-import { invitesOf } from './my-lms/shared-accounts.js';
+import { registerWaysIn } from './my-lms/ways-in.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { type MailAdmin } from './modules/mail-settings/settings.js';
@@ -35,10 +36,10 @@ import { registerConsentRoutes } from './routes/consents.js';
 import { registerContextLaunchRoutes } from './routes/context-launch.js';
 import { registerConnectorAppRoutes } from './routes/connector-apps.js';
 import { registerContextPolicyRoutes } from './routes/context-policy.js';
+import { registerDataExportRoutes } from './routes/data-export.js';
 import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
-import { registerInviteRoutes } from './routes/invites.js';
 import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
@@ -55,6 +56,7 @@ import { registerProfileRoutes } from './routes/profile.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
 import { registerStatusRoutes } from './routes/status.js';
+import { registerWebsiteBrandRoutes } from './routes/website-brand.js';
 import { type SampleCourses } from './sample-courses/settings.js';
 import { mountScim } from './scim/endpoint.js';
 import { type ScormContent } from './scorm/launch.js';
@@ -88,6 +90,8 @@ export interface AppOptions {
   lti?: LtiOptions;
   /** Keeps the AI provider keys. Without it the page says what IT has to set. */
   aiProviders?: AiProviders;
+  /** The model that makes course pictures, and how many a company may make in a day. */
+  coursePictures?: PictureSettings;
   /** Where uploaded videos are kept. Without it their routes answer `storage_unavailable`. */
   media?: MediaStore;
   /** Brings a company here from another LMS. Without it the routes do not exist. */
@@ -115,18 +119,6 @@ function withMail(given: AppOptions): WithMail {
   return { ...given, mail, invites: { ...given.invites, mailer } };
 }
 
-// Declared with or without a database, so the route list is the same however the app starts.
-function databaseOf(options: AppOptions): () => Database {
-  return () => {
-    if (!options.db) {
-      throw new ApiError('internal', 'Something went wrong', undefined, {
-        cause: new Error('the app was created without a database'),
-      });
-    }
-    return options.db;
-  };
-}
-
 // Optional features that are set up but cannot run: /ready shows each one as a false check.
 const notWorking = (options: AppOptions): string[] => [
   ...(options.launchSigningBroken ? ['launchSigning'] : []),
@@ -138,20 +130,20 @@ const notWorking = (options: AppOptions): string[] => [
 function registerDataRoutes(
   api: Api,
   db: () => Database,
-  lti: () => LtiContext,
+  { lti, invites }: { lti: () => LtiContext; invites: InviteSetup },
   options: WithMail,
 ): void {
-  const { scorm, sampleCourses } = options;
-  const invites = invitesOf(db, options);
+  const { sampleCourses } = options;
   registerPeopleRoutes(api, db, invites);
-  registerInviteRoutes(api, db, invites);
   if (options.firstAdminPage) {
     registerFirstAdminRoutes(api, db, options.firstAdminPage, sampleCourses);
   }
   registerProfileRoutes(api, db);
   registerMyAccountRoutes(api, db, invites);
+  registerDataExportRoutes(api, db);
   registerContextPolicyRoutes(api, db);
   registerBrandRoutes(api, db);
+  registerWebsiteBrandRoutes(api);
   registerAiCoachRoutes(api, db);
   registerConsentRoutes(api, db, options.connectors);
   registerGroupRoutes(api, db);
@@ -161,11 +153,13 @@ function registerDataRoutes(
   registerOrgTreeRoutes(api, db);
   registerOverviewRoutes(api, db);
   registerAuditEventRoutes(api, db);
-  registerContentRoutes(api, db, lti, { scorm, sampleCourses, webOrigin: invites.webOrigin });
+  const ai = options.aiProviders ?? NO_AI_PROVIDERS;
+  const maker = { ai, ...(options.coursePictures ?? PICTURE_DEFAULTS) };
+  registerContentRoutes(api, db, lti, { ...options, maker, webOrigin: invites.webOrigin });
   registerLtiToolRoutes(api, db, lti);
-  registerLibraryRoutes(api, db);
-  registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
-  registerMailRoutes(api, db, options.mail);
+  registerLibraryRoutes(api, db, lti);
+  registerAiProviderRoutes(api, db, ai);
+  registerMailRoutes(api, db, options.mail, invites);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */
@@ -210,12 +204,13 @@ export function createApp(given: AppOptions = {}): Express {
   const api = createApi(app, authenticate, log, checkNoMoveFinishing(options.db));
   registerStatusRoutes(api, options.readiness, notWorking(options));
   registerLaunchRoutes(api, options);
-  registerManyLms(api, databaseOf(options), options, log);
+  const signUp = registerManyLms(api, databaseOf(options), options, log);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp?.resource);
   registerOpenApiRoutes(api);
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
-  registerDataRoutes(api, databaseOf(options), lti, options);
+  const invites = registerWaysIn(api, databaseOf(options), options, { signUp, log });
+  registerDataRoutes(api, databaseOf(options), { lti, invites }, options);
   registerCompanyRoutes(api, databaseOf(options), app);
   registerMoveOutRoutes(api, databaseOf(options), options.media);
   registerMoveInRoutes(api, options.moveIn);

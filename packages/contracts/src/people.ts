@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Role, ROLES } from './access.js';
 import { NO_INVISIBLE_CHARACTERS } from './groups.js';
 import { PersonInvite } from './invites.js';
+import { searchText } from './search-text.js';
 
 export const PERSON_STATUSES = ['invited', 'active', 'deactivated'] as const;
 export const PersonStatus = z.enum(PERSON_STATUSES);
@@ -16,7 +17,7 @@ export const PEOPLE_LIMITS = {
   cursor: 2048,
 } as const;
 
-// The database cannot store a NUL, and nobody means a line break in a name or a search.
+// The database cannot store a NUL, and nobody means a line break in a name.
 const NO_CONTROL_CHARACTERS = /^[^\p{Cc}]*$/u;
 
 const text = (max: number, typed = z.string()) =>
@@ -25,11 +26,10 @@ const text = (max: number, typed = z.string()) =>
 // Direction overrides and isolates turn the text around a name, and nobody can see them. Marks and
 // joiners stay: names are written with them.
 const DIRECTION_OVERRIDES = /[\u202A-\u202E\u2066-\u2069]/g;
+export const withoutTurnedText = (text: string): string => text.replace(DIRECTION_OVERRIDES, '');
+
 // An overwrite keeps it a plain string with its limits in the API's document, and runs before them.
-const DisplayName = text(
-  PEOPLE_LIMITS.displayName,
-  z.string().overwrite((name) => name.replace(DIRECTION_OVERRIDES, '')),
-);
+const DisplayName = text(PEOPLE_LIMITS.displayName, z.string().overwrite(withoutTurnedText));
 const Email = z.string().trim().toLowerCase().max(PEOPLE_LIMITS.email).pipe(z.email());
 // Any id Postgres can hold, in lower case so the same person is the same id however it was typed.
 const PersonId = z.guid().toLowerCase();
@@ -44,7 +44,12 @@ export const NewPersonBody = z.strictObject({ email: Email, displayName: Display
 export type NewPersonBody = z.infer<typeof NewPersonBody>;
 
 export const PersonChangesBody = z
-  .strictObject({ email: Email.optional(), displayName: DisplayName.optional() })
+  .strictObject({
+    email: Email.optional(),
+    displayName: DisplayName.optional(),
+    /** The email the sender saw. A change is refused (409) when someone else gave another since. */
+    was: z.strictObject({ email: z.string().trim().toLowerCase().optional() }).optional(),
+  })
   .refine((changes) => changes.email !== undefined || changes.displayName !== undefined, {
     message: 'Give a display name or an email to change',
   });
@@ -78,7 +83,7 @@ export const PeopleRoleFilter = z.enum(PEOPLE_ROLE_FILTERS);
 export type PeopleRoleFilter = z.infer<typeof PeopleRoleFilter>;
 
 export const PeopleQuery = z.object({
-  q: text(PEOPLE_LIMITS.search).optional(),
+  q: searchText(PEOPLE_LIMITS.search).optional(),
   status: PersonStatus.optional(),
   role: PeopleRoleFilter.optional(),
   limit: z.coerce
@@ -94,6 +99,21 @@ export type PeopleQuery = z.infer<typeof PeopleQuery>;
 export const PersonRole = z.object({ role: z.string(), sources: z.array(z.string()) });
 export type PersonRole = z.infer<typeof PersonRole>;
 
+export const PersonLearning = z.object({
+  /** Published courses the person is enrolled in now. */
+  given: z.number().int().min(0),
+  /** How many of those they completed. */
+  done: z.number().int().min(0),
+  /** How many of them they opened and have not completed. An older API leaves it out. */
+  inProgress: z.number().int().min(0).optional(),
+  /**
+   * When they last opened a course, made progress or confirmed they were done; up to an hour
+   * behind. Null when they never have. Signing in does not count.
+   */
+  lastActiveAt: z.iso.datetime().nullable(),
+});
+export type PersonLearning = z.infer<typeof PersonLearning>;
+
 export const Person = z.object({
   id: z.guid(),
   email: z.string(),
@@ -107,6 +127,11 @@ export const Person = z.object({
   deactivatedAt: z.iso.datetime().nullable(),
   /** Null for everyone who is not waiting on an invite link. */
   invite: PersonInvite.nullable(),
+  /**
+   * How this person is doing, where one person is read. Null when the caller may not see it; left
+   * out of the answer to a change, and by an older API.
+   */
+  learning: PersonLearning.nullable().optional(),
 });
 export type Person = z.infer<typeof Person>;
 
@@ -157,19 +182,6 @@ export type PersonTeams = z.infer<typeof PersonTeams>;
 /** A role a person holds over units, with those units as `PersonTeams` gives them. */
 export const RoleOverTeams = PersonTeams.extend({ role: z.string() });
 export type RoleOverTeams = z.infer<typeof RoleOverTeams>;
-
-export const PersonLearning = z.object({
-  /** Published courses the person is enrolled in now. */
-  given: z.number().int().min(0),
-  /** How many of those they completed. */
-  done: z.number().int().min(0),
-  /**
-   * When they last opened a course, made progress or confirmed they were done; up to an hour
-   * behind. Null when they never have. Signing in does not count.
-   */
-  lastActiveAt: z.iso.datetime().nullable(),
-});
-export type PersonLearning = z.infer<typeof PersonLearning>;
 
 /** A person as the list shows them. */
 export const ListedPerson = Person.extend({

@@ -1,8 +1,9 @@
 'use client';
 
+import type { LessonReport as Report } from '@open-lms/contracts';
 import { Breadcrumbs, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { PageStack, ShellLink } from '../../../_ui/parts';
+import { Fact, PageStack, ShellLink } from '../../../_ui/parts';
 import {
   PROGRESS_INTRO_ONE,
   PROGRESS_INTRO_TEAMS,
@@ -16,10 +17,16 @@ import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
 import { reportPath } from '../_list/areas';
 import { PROGRESS_PATH } from '../_list/list-state';
+import { LessonReport } from './LessonReport';
 
 export interface ReportScreenProps {
   /** Null for an address that is not a course's. */
-  report: { id: string; title: string | null; view: LearnersView } | null;
+  report: {
+    id: string;
+    title: string | null;
+    view: LearnersView;
+    lessons: Promise<Report | null> | null;
+  } | null;
   abilities: Abilities;
   /** False for a manager of some teams, whom the API gives only their own people. */
   everyone: boolean;
@@ -39,7 +46,7 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
     <PageStack>
       <PageHeader
         title={<Wrap>{title}</Wrap>}
-        description={everyone ? PROGRESS_INTRO_ONE : PROGRESS_INTRO_TEAMS}
+        description={everyone ? PROGRESS_INTRO_ONE : <Fact>{PROGRESS_INTRO_TEAMS}</Fact>}
         breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
       />
       <LearnersSection
@@ -48,7 +55,9 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
         base={base}
         abilities={abilities}
         everyone={everyone}
-      />
+      >
+        {report.lessons && <LessonReport lessons={report.lessons} />}
+      </LearnersSection>
     </PageStack>
   );
 }

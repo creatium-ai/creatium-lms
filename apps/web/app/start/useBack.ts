@@ -3,7 +3,11 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 /** `later` is any screen after the first. When all is `done`, Back is the browser's own again. */
 type Place = 'first' | 'later' | 'done';
 
-const addStep = () => window.history.pushState(null, '');
+const OWN_STEP = 'signUpStep';
+const addStep = () => window.history.pushState({ [OWN_STEP]: true }, '');
+/** After a reload the step added before it is still there. */
+const isOnStep = (): boolean =>
+  Boolean((window.history.state as Record<string, unknown> | null)?.[OWN_STEP]);
 
 /**
  * The browser's Back returns to the first screen, where it would otherwise leave the page. Asked
@@ -37,7 +41,9 @@ export function useBack(place: Place, busy: boolean, onBack: () => void): void {
     if (place !== 'later') {
       return undefined;
     }
-    addStep();
+    if (!isOnStep()) {
+      addStep();
+    }
     added.current = true;
     const listen = () => goBack();
     window.addEventListener('popstate', listen);

@@ -1,0 +1,94 @@
+'use client';
+
+import { type FoundLesson, MAX_SEARCH_LENGTH, MIN_LESSON_SEARCH_LENGTH } from '@open-lms/contracts';
+import { useEffect, useRef, useState } from 'react';
+import { notYetIn } from '../../_ui/not-yet-in';
+import { findLessons } from '../_client/lesson-search';
+import type { CourseFilter } from './filter-rows';
+
+const PAUSE_MS = 300;
+
+interface Found {
+  /** What these lessons were found for. */
+  words: string;
+  items: readonly FoundLesson[];
+  cursor: string | null;
+  status: 'idle' | 'loading' | 'failed';
+  /** Where the lessons added last start; -1 before any were added. */
+  firstAdded: number;
+}
+
+export interface LessonsFound extends Found {
+  /** Nobody knows yet what there is for the words typed last. */
+  isSearching: boolean;
+  /** The next lessons, or the same search again after it failed. */
+  more: () => void;
+}
+
+const NONE: Found = { words: '', items: [], cursor: null, status: 'idle', firstAdded: -1 };
+
+/** The words to look for, or none: lessons have no state, so only "All" searches them. */
+function wordsOf({ shown, query }: CourseFilter): string {
+  const words = query.trim();
+  const fits = words.length >= MIN_LESSON_SEARCH_LENGTH && words.length <= MAX_SEARCH_LENGTH;
+  return shown === 'all' && fits ? words : '';
+}
+
+/** An undivided course is found as itself. */
+export const keyOfLesson = ({ itemId, courseId }: FoundLesson): string => itemId ?? courseId;
+
+type Page = Awaited<ReturnType<typeof findLessons>>;
+
+/** `before` are the lessons this page comes after. */
+function withPage(now: Found, words: string, before: readonly FoundLesson[], page: Page): Found {
+  if (!page.ok) {
+    const cursor = before.length > 0 ? now.cursor : null;
+    return { words, items: before, cursor, status: 'failed', firstAdded: -1 };
+  }
+  const added = notYetIn(before, page.data.items, keyOfLesson);
+  return {
+    words,
+    items: [...before, ...added],
+    cursor: page.data.nextCursor,
+    status: 'idle',
+    firstAdded: now.status === 'loading' && added.length > 0 ? before.length : -1,
+  };
+}
+
+/** Lessons with the typed words in them, once the person stops typing. */
+export function useFoundLessons(filter: CourseFilter): LessonsFound {
+  const words = wordsOf(filter);
+  const [found, setFound] = useState(NONE);
+  const generation = useRef(0);
+  const ask = async (cursor: string | null): Promise<void> => {
+    const requested = generation.current;
+    const page = await findLessons(words, cursor);
+    // They typed on, or left: this answer is to a question nobody asks any more.
+    if (requested === generation.current) {
+      setFound((now) => withPage(now, words, cursor === null ? [] : now.items, page));
+    }
+  };
+  useEffect(() => {
+    setFound((old) => (words === '' ? NONE : { ...NONE, items: old.items }));
+    if (words === '') {
+      return undefined;
+    }
+    const pause = setTimeout(() => void ask(null), PAUSE_MS);
+    return () => {
+      clearTimeout(pause);
+      generation.current += 1;
+    };
+    // Only other words are another search.
+  }, [words]);
+  const more = (): void => {
+    if (found.status !== 'loading' && found.words === words) {
+      setFound((now) => ({ ...now, status: 'loading' }));
+      void ask(found.cursor);
+    }
+  };
+  return {
+    ...(words === '' ? NONE : found),
+    isSearching: words !== '' && (found.words !== words || found.status === 'loading'),
+    more,
+  };
+}

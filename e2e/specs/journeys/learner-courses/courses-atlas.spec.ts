@@ -48,4 +48,12 @@ test.describe('Courses and Progress in Atlas', () => {
       expect(learner.message('Courses completed each month')).toBeVisible(),
     );
   });
+
+  test('says in the middle that there are no courses yet', async ({ page, signInAs }) => {
+    const learner = new LearnerPage(page);
+    await signInAs('new-learner');
+    await learner.open('/analytics');
+    const none = learner.main.getByRole('heading', { name: 'No courses yet' });
+    await expect(none).toHaveCSS('text-align', 'center');
+  });
 });

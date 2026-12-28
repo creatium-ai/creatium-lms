@@ -8,7 +8,6 @@ export const PACKAGE_COPY = {
   lead: 'Choose the zip your course tool made. It is kept on this LMS.',
   replaceLead:
     'People in the middle of the course finish on the package they started with. Everyone else gets the new one.',
-  itemAdd: 'Choose the zip your course tool made. All its lessons are added.',
   itemLead: (item: string): string =>
     `“${item}” keeps its name and its place. People in the middle of it finish on the package they started with. Everyone else gets the new one.`,
   overLink: 'This replaces the link the course opens now.',
@@ -17,6 +16,9 @@ export const PACKAGE_COPY = {
   published: 'This course is published, so learners get the new package as soon as it is added.',
   offTitle: 'Packages are not set up on this LMS',
   offBody: 'Ask the person who runs it to set them up.',
+  unreadTitle: 'This course could not be read',
+  unreadBody:
+    'We cannot see which package it has now, so you cannot upload one yet. Try again in a moment.',
   file: 'Package file',
   hint: 'A zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB, with one lesson in it.',
   moduleHint: 'A zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB.',
@@ -27,6 +29,9 @@ export const PACKAGE_COPY = {
   looking: 'Looking inside the file',
   saving: 'Saving your changes first',
   stayHere: 'Keep this page open until it is done. If you leave, you start again.',
+  stalled:
+    'The upload has stopped moving. Check your connection, then try again. The file is sent from the start.',
+  retry: 'Try again',
   cancel: 'Cancel upload',
   cancelled: 'Upload canceled.',
   next: 'Ready for another lesson.',
@@ -59,6 +64,19 @@ export const PACKAGE_COPY = {
   doneTitle: 'The package is in the course',
   toCourse: 'Go to the course',
   refused: (fileName: string): string => `${fileName} was not added`,
+  replaced: {
+    changed:
+      'Someone else changed the package here while you had this open, so theirs is still there.',
+    kept: (fileName: string): string => `${fileName} is still chosen.`,
+    look: 'Look again',
+    nowTitle: 'What is there now',
+    now: (title: string, added: string): string => `“${title}”, added on ${added}.`,
+    none: 'No package. Someone else put something else there.',
+    unread: 'The course could not be read just now. Try again in a moment.',
+    goneCourse: 'This course has modules now. Open the course, and add the package to one of them.',
+    goneLesson: 'This lesson is no longer there. Someone may have removed it.',
+    replace: 'Replace it anyway',
+  },
   worthKnowing: 'Worth knowing',
   rules:
     'This package has rules about order and scoring that this LMS does not apply. Learners can open it and finish it.',

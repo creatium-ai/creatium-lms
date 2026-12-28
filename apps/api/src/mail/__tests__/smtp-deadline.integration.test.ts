@@ -37,13 +37,13 @@ afterEach(async () => {
 // Without a deadline these wait for the library's own timeouts: 10 seconds and 30.
 describe('smtpMailer, when the server stops answering', { timeout: 5000 }, () => {
   it.each([
-    ['never greets', neverGreets],
-    ['takes the message and then says nothing', stallsAfterData],
-  ])('says the mail failed at the deadline when the server %s', async (_what, script) => {
+    ['never greets', neverGreets, LATE],
+    ['takes the message and then says nothing', stallsAfterData, { ...LATE, unsure: true }],
+  ])('says the mail failed at the deadline when the server %s', async (_what, script, result) => {
     const stalling = await mailerFor(script);
     const started = performance.now();
 
-    expect(await mailer?.send(mail)).toEqual(LATE);
+    expect(await mailer?.send(mail)).toEqual(result);
 
     expect(performance.now() - started).toBeLessThan(DEADLINE_MS + 1500);
     expect(stalling.accepted()).toBe(1);

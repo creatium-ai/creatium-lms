@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLibraryItem, LIBRARY_ITEM_ID, UPLOAD_COURSE_ID } from '../../../../../../test/library';
 import { fetchLibrary } from '../../../../../_api/library';
+import { kindAndUse } from '../copy';
 import { loadLibrary } from '../load';
 
 vi.mock('../../../../../_api/library', () => ({ fetchLibrary: vi.fn() }));
@@ -38,11 +39,18 @@ describe('loading the library', () => {
     });
   });
 
-  it('leaves out what an item of a newer type opens, which cannot be changed here', async () => {
-    const newer = aLibraryItem({ content: { kind: 'other' } });
-    vi.mocked(fetchLibrary).mockResolvedValue({ ok: true, data: { ...page.data, items: [newer] } });
+  it.each([
+    ['of a newer type', { kind: 'other' } as const],
+    ['that is an outside tool', { kind: 'lti', toolId: 'tool-1', url: 'https://t.test/' } as const],
+  ])('leaves out what an item %s opens, which cannot be changed here', async (_, content) => {
+    const item = aLibraryItem({ content });
+    vi.mocked(fetchLibrary).mockResolvedValue({ ok: true, data: { ...page.data, items: [item] } });
     const view = await loadLibrary(FIRST);
     expect(view.kind === 'rows' && view.rows[0]).not.toHaveProperty('content');
+  });
+
+  it('calls an outside tool that', () => {
+    expect(kindAndUse({ kind: 'lti' }, 2)).toBe('Outside tool, in 2 courses');
   });
 
   it('looks for archived items only when the whole library is empty', async () => {

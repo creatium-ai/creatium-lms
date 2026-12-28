@@ -7,6 +7,7 @@ import { controlSignIn } from '../../../helpers/sign-in-api';
 const SIGN_IN_PATH = '/admin/settings/sign-in';
 const GROUP = '/Sales/Regional managers';
 const SECRET = /scim_[\w-]{20,}/;
+const REVOKE_UNNAMED = /^Revoke the token with no name, created \d\d:\d\d/;
 
 async function open(page: Page): Promise<void> {
   await page.goto(SIGN_IN_PATH);
@@ -125,11 +126,30 @@ test.describe('the sign-in settings', () => {
     await expect(row.getByRole('button')).toHaveCount(0);
   });
 
+  test('a token without a name is asked about by the time it was made', async ({
+    page,
+    signInAs,
+  }) => {
+    await signInAs('it-admin');
+    await open(page);
+    await unfold(page, SYNC);
+    await main(page).getByRole('button', { name: 'Create token' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Create token' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await tokens(page).first().getByRole('button', { name: REVOKE_UNNAMED }).click();
+    await atEverySize(page, async () => {
+      const question = page.getByRole('alertdialog', { name: REVOKE_UNNAMED });
+      await expect(question.getByRole('button', { name: 'Revoke token' })).toBeInViewport();
+    });
+  });
+
   test('an admin manages every group and the sync tokens', async ({ page, signInAs }) => {
     await signInAs('admin');
     await open(page);
     await unfold(page, GROUPS, SYNC);
     await expect(mappings(page)).toHaveCount(4);
+    const leads = mappings(page).filter({ hasText: '/Engineering/Leads' });
+    await expect(leads).toContainText('Manager over Engineering');
     await main(page).getByRole('button', { name: 'Add a mapping' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add a mapping' });
     await dialog.getByRole('combobox', { name: 'Role' }).click();

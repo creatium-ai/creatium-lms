@@ -1,11 +1,14 @@
 import type { Course } from '../../../../_api/course-shape';
+import { openAddress } from '../../../../_lms/address';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import { loadAssigned } from '../_assigned/load';
 import { abilitiesOf, type Abilities } from '../_course/abilities';
+import { loadAssistants } from '../_course/assistants';
 import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { amongOf, statusOf } from '../_learners/learner-filter';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
@@ -19,17 +22,22 @@ interface PageProps {
 
 export const generateMetadata = adminTitle('courses', { name: courseName });
 
-const MARKS = ['added', 'changed', 'enrol'] as const;
+const MARKS = ['added', 'changed', 'copied', 'enrol'] as const;
 
 function markOf(query: AddressParams | undefined): Mark {
   return MARKS.find((mark) => query?.[mark] === '1') ?? null;
 }
 
+/** A later page of the learners, or a filter of them. */
+const asksLearners = (query: AddressParams): boolean =>
+  typeof query.after === 'string' || statusOf(query.status) !== 'all' || amongOf(query) !== null;
+
 /** Who gets the course and who is on it, each only for someone who may see it. */
-function loadPeople(id: string, abilities: Abilities, after: AddressParams[string]) {
+function loadPeople(id: string, abilities: Abilities, query: AddressParams) {
+  const { after, status } = query;
   return Promise.all([
     abilities.remove ? loadAssigned(id) : null,
-    abilities.readProgress ? loadLearners(id, after) : null,
+    abilities.readProgress ? loadLearners(id, after, status, amongOf(query)) : null,
   ]);
 }
 
@@ -56,13 +64,16 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead, tools] = await Promise.all([
-    loadPeople(view.course.id, abilities, query?.after),
-    loadModules(view.course),
-    loadNumbers(course, abilities),
-    loadMayRead(view.course, me.permissions),
-    loadOtherTools(course),
-  ]);
+  const [[assigned, learners], content, numbers, mayRead, address, tools, assistants] =
+    await Promise.all([
+      loadPeople(view.course.id, abilities, query ?? {}),
+      loadModules(view.course),
+      loadNumbers(course, abilities),
+      loadMayRead(view.course, me.permissions),
+      openAddress(),
+      loadOtherTools(course),
+      loadAssistants(course),
+    ]);
   return (
     <CourseScreen
       {...shared}
@@ -72,9 +83,11 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       learners={learners}
       content={content}
       {...numbers}
-      laterLearners={typeof query?.after === 'string'}
+      atLearners={asksLearners(query ?? {})}
       mayRead={mayRead}
+      address={address}
       tools={tools}
+      assistants={assistants}
     />
   );
 });

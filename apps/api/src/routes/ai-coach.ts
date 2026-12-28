@@ -1,12 +1,14 @@
-import { AiCoach, AiCoachBody, AiCoachPicture } from '@open-lms/contracts';
+import { AiCoach, AiCoachChange, AiCoachPicture, CoachPictureSeen } from '@open-lms/contracts';
 import {
   findAiCoach,
   findAiCoachPicture,
   saveAiCoach,
   saveAiCoachPicture,
+  type AiCoachPictureSaved,
   type Database,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { pictureOf, pictureUpload } from './picture.js';
@@ -43,33 +45,29 @@ function registerReadRoutes(api: Api, db: () => Database): void {
   });
 }
 
-/** The coach that learners see on every screen, for the caller's organisation only. */
-export function registerAiCoachRoutes(api: Api, db: () => Database): void {
-  registerReadRoutes(api, db);
+/** Undefined when the caller does not say what it saw. */
+const versionOf = ({ seenPicture }: CoachPictureSeen): string | null | undefined =>
+  seenPicture === 'none' ? null : seenPicture;
 
-  /** Switches the coach on or off, and sets its name and address. */
-  api.route({
-    method: 'put',
-    path: PATH,
-    access: MANAGE,
-    body: AiCoachBody,
-    response: AiCoach,
-    handler: async ({ principal, requestId, body, log }) => {
-      await saveAiCoach(db(), actorOf(principal, requestId), body);
-      log({ level: 'info', msg: 'ai coach saved', isOn: body.isOn });
-      return findAiCoach(db(), principal.organisationId);
-    },
-  });
+function assertSaved({ status }: AiCoachPictureSaved): void {
+  if (status === 'changed_meanwhile') {
+    throw changedMeanwhile('the picture of the coach', ['picture']);
+  }
+}
 
+function registerPictureRoutes(api: Api, db: () => Database): void {
   api.route({
     method: 'put',
     path: PICTURE_PATH,
     access: MANAGE,
     ...pictureUpload(db, 'coach'),
+    query: CoachPictureSeen,
     response: AiCoach,
-    handler: async ({ principal, requestId, body, log }) => {
+    errors: ['conflict', 'company_storage_limit'],
+    handler: async ({ principal, requestId, query, body, log }) => {
       const picture = pictureOf(body);
-      await saveAiCoachPicture(db(), actorOf(principal, requestId), picture);
+      const actor = actorOf(principal, requestId);
+      assertSaved(await saveAiCoachPicture(db(), actor, picture, versionOf(query)));
       log({ level: 'info', msg: 'ai coach picture saved', byteSize: picture.bytes.length });
       return findAiCoach(db(), principal.organisationId);
     },
@@ -79,10 +77,37 @@ export function registerAiCoachRoutes(api: Api, db: () => Database): void {
     method: 'delete',
     path: PICTURE_PATH,
     access: MANAGE,
+    query: CoachPictureSeen,
     response: AiCoach,
-    handler: async ({ principal, requestId, log }) => {
-      await saveAiCoachPicture(db(), actorOf(principal, requestId), null);
+    errors: ['conflict'],
+    handler: async ({ principal, requestId, query, log }) => {
+      const actor = actorOf(principal, requestId);
+      assertSaved(await saveAiCoachPicture(db(), actor, null, versionOf(query)));
       log({ level: 'info', msg: 'ai coach picture removed' });
+      return findAiCoach(db(), principal.organisationId);
+    },
+  });
+}
+
+/** The coach that learners see on every screen, for the caller's organisation only. */
+export function registerAiCoachRoutes(api: Api, db: () => Database): void {
+  registerReadRoutes(api, db);
+  registerPictureRoutes(api, db);
+
+  /** Switches the coach on or off, and sets its name and address. */
+  api.route({
+    method: 'put',
+    path: PATH,
+    access: MANAGE,
+    body: AiCoachChange,
+    response: AiCoach,
+    errors: ['conflict'],
+    handler: async ({ principal, requestId, body: { was, ...body }, log }) => {
+      const result = await saveAiCoach(db(), actorOf(principal, requestId), body, was);
+      if (result.status === 'changed_meanwhile') {
+        throw changedMeanwhile('the coach', result.fields);
+      }
+      log({ level: 'info', msg: 'ai coach saved', isOn: body.isOn });
       return findAiCoach(db(), principal.organisationId);
     },
   });

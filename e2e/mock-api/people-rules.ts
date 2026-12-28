@@ -321,6 +321,8 @@ export function giveRole(scene: Scene, id: string, role: Role): Outcome {
     const held = target.roles.find((entry) => entry.role === role);
     if (!held) {
       target.roles.push({ role, sources: [BY_HAND] });
+      // The link was sent before the role, so it no longer works.
+      target.invite = null;
       target.roles.sort((a, b) => a.role.localeCompare(b.role));
     } else if (!held.sources.includes(BY_HAND)) {
       held.sources = [...held.sources, BY_HAND].sort();

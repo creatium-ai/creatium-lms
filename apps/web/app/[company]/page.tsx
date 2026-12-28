@@ -82,5 +82,6 @@ export default async function CompanyPage({ params }: PageProps) {
     }
     return <NotMine company={result.data.name} home={homeOf(who)} signOutPath={SIGN_OUT_PATH} />;
   }
-  return signInPage(true, companyBrand(company, result.data));
+  const { ownSignIn } = result.data;
+  return signInPage(true, companyBrand(company, result.data), { ownSignIn });
 }

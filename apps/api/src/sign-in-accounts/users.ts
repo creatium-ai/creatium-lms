@@ -7,6 +7,7 @@ import { type AccountSettings } from './settings.js';
 /** An account on the sign-in server, as far as this module needs to know it. */
 export interface Account {
   id: string;
+  email?: string;
   disabled?: boolean;
   /** Whoever holds this account has shown that the address is theirs. */
   confirmed?: boolean;
@@ -38,12 +39,13 @@ export async function listFrom(call: AdminCall, path: string, step: Step): Promi
 }
 
 function toAccount(found: Json): Account {
-  const { id, federationLink } = found;
+  const { id, email, federationLink } = found;
   if (typeof id !== 'string' || id === '') {
     throw new AccountsFault('unreadable', { step: 'lookup' });
   }
   return {
     id,
+    ...(typeof email === 'string' ? { email } : {}),
     directory: typeof federationLink === 'string' && federationLink !== '',
     ...(found.emailVerified === true ? { confirmed: true } : {}),
     ...(found.enabled === false ? { disabled: true } : {}),
@@ -68,9 +70,12 @@ export async function findAccount(call: AdminCall, email: string): Promise<Accou
   return exact.length === 1 ? toAccount(exact[0]) : undefined;
 }
 
-/** The account a sign-in came from. One the server no longer has is a fault. */
-export async function accountById(call: AdminCall, id: string): Promise<Account> {
+/** The account with this id, if the server still has it. */
+export async function accountIfThere(call: AdminCall, id: string): Promise<Account | undefined> {
   const { status, body } = await call({ method: 'GET', path: userPath(id) });
+  if (status === 404) {
+    return undefined;
+  }
   if (status !== 200) {
     throw new AccountsFault('status', { step: 'lookup', status });
   }
@@ -78,6 +83,15 @@ export async function accountById(call: AdminCall, id: string): Promise<Account>
     throw new AccountsFault('unreadable', { step: 'lookup' });
   }
   return toAccount(body);
+}
+
+/** The account a sign-in came from. One the server no longer has is a fault. */
+export async function accountById(call: AdminCall, id: string): Promise<Account> {
+  const account = await accountIfThere(call, id);
+  if (!account) {
+    throw new AccountsFault('status', { step: 'lookup', status: 404 });
+  }
+  return account;
 }
 
 /** Allowed in an email address, but refused by Keycloak in a username. */

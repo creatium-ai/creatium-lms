@@ -75,6 +75,31 @@ export const rowListExamples: MakerExampleSet = {
       ),
     },
     {
+      title: 'Rows to choose',
+      render: () => (
+        <RowList
+          aria-label="People to choose"
+          items={[
+            {
+              key: 'a',
+              title: 'Maya Ruiz',
+              select: { label: 'Select Maya Ruiz', checked: true, onChange: () => undefined },
+            },
+            {
+              key: 'b',
+              title: 'Ari Chen',
+              select: {
+                label: 'Select Ari Chen',
+                checked: false,
+                onChange: () => undefined,
+                unavailable: 'Deactivated',
+              },
+            },
+          ]}
+        />
+      ),
+    },
+    {
       title: 'Activity with times',
       render: () => (
         <RowList

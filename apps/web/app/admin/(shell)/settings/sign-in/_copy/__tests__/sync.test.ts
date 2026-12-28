@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { nameOf, REVOKE, revokeLabel } from '../sync';
+import { calledBy, nameOf, REVOKE, revokeLabel } from '../sync';
 
 describe('what a token is called', () => {
   it('is its name, or that it has none', () => {
     expect(nameOf('Okta')).toBe('Okta');
     expect(nameOf(null)).toBe('No name');
+  });
+
+  it('is said with the time it was made when it has none', () => {
+    expect(calledBy('Okta', '12:53')).toBe('Okta');
+    expect(calledBy(null, '12:53')).toBe('with no name, created 12:53');
   });
 
   // Speech input finds a button by the words on it (WCAG 2.5.3), so the name starts with them.

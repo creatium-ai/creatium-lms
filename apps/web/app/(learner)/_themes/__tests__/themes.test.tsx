@@ -76,9 +76,10 @@ it('has a theme for every id that an admin can pick, the default first', () => {
 
 it('picks the named theme, and the default for a name it does not know', () => {
   expect(themeFrom('studio').name).toBe('Room');
-  expect(themeFrom('atlas').name).toBe('Atlas');
+  expect(themeFrom('paper').name).toBe('Paper');
   expect(themeFrom('gone')).toBe(THEMES[0]);
   expect(themeFrom(null)).toBe(THEMES[0]);
+  expect(THEMES[0]?.name).toBe('Atlas');
 });
 
 // Any theme added to THEMES has to pass these too.
@@ -204,15 +205,17 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
       <theme.Analytics key="2" learning={NO_LEARNING} />,
       'Your progress shows here once you have a course.',
     ],
-    [
-      'connectors',
-      <theme.Settings key="3" connectors={[]} />,
-      'Your admin has not turned on any connectors yet.',
-    ],
   ])('says so when there are no %s', (_, page, text) => {
     renderInTheme(page);
     expect(screen.getByText(text)).toBeTruthy();
   });
+});
+
+// It has no card for the person, so without this line the page would be only its title.
+it('says so in the Room when there are no connectors', () => {
+  const { Settings } = themeFrom('studio');
+  renderInTheme(<Settings connectors={[]} />);
+  expect(screen.getByText('Your admin has not turned on any connectors yet.')).toBeTruthy();
 });
 
 it('sorts scores into levels', () => {

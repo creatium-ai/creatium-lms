@@ -53,7 +53,7 @@ describe('the tree: opening units', () => {
     await user.keyboard('{ArrowRight}');
     await waitFor(() => expect(names()).toEqual(['North', 'Harbour', 'Mill', 'South']));
     await user.keyboard('{ArrowLeft}{ArrowRight}');
-    expect(api.asked.map(String)).toEqual([`view=units&parent=${NORTH.id}`]);
+    expect(api.asked.map(String)).toEqual([`view=units&progress=true&parent=${NORTH.id}`]);
     expect(row('Harbour').getAttribute('aria-level')).toBe('2');
   });
 

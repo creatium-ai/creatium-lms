@@ -53,7 +53,7 @@ function keepSaying(
   }, keepEveryMs);
 }
 
-/** The company the admin began in is gone, and so are its files. */
+/** Once more after the company is gone: a file may have been on its way until then. */
 async function clearOwnFiles({ store, log }: MoveInDeps, organisationId: string): Promise<void> {
   await clearFiles(store, organisationId).catch((err: unknown) => {
     const msg = 'the files of the empty company are still in storage';
@@ -75,10 +75,14 @@ async function bring(run: Omit<MoveInRun, 'read'>): Promise<void> {
   await clearOwnFiles(deps, organisationId);
 }
 
-/** Nobody writes these files any more: the server that did has let go. */
+/**
+ * Nobody writes these files any more: the server that did has let go. This one asks before each
+ * delete whether the arrival is still its own. If it stood still for longer than its minute,
+ * another server may have cleared up, and the same company may be arriving again.
+ */
 async function clearUp({ db, store }: MoveInDeps, { arrivingId }: Arrival, who: Worker) {
   if (arrivingId) {
-    await clearFiles(store, arrivingId);
+    await clearFiles(store, arrivingId, () => keepArrival(db, who));
   }
   await forgetArrival(db, who);
 }

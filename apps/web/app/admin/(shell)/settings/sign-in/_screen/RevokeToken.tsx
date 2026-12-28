@@ -3,6 +3,7 @@
 import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { ScimToken } from '@open-lms/contracts';
+import { useWhen } from '../../audit-log/_screen/When';
 import { revokeTokenAction } from '../_actions/actions';
 import * as C from '../_copy/sync';
 import { problemOf, type Changes } from './useChanges';
@@ -15,12 +16,9 @@ export interface RevokeTokenProps {
   onClose: () => void;
 }
 
-/** Revokes a token, after saying what stops with it. */
-export function RevokeToken(props: RevokeTokenProps): JSX.Element | null {
+function Question(props: RevokeTokenProps & { token: ScimToken }): JSX.Element {
   const { open, token, changes, onClose } = props;
-  if (token === null) {
-    return null;
-  }
+  const made = useWhen(token.createdAt);
   const confirm = async (): Promise<void> => {
     const result = await changes.run(() => revokeTokenAction(token.id));
     onClose();
@@ -34,7 +32,7 @@ export function RevokeToken(props: RevokeTokenProps): JSX.Element | null {
     <ConfirmDialog
       open={open}
       tone="danger"
-      title={C.revokeTitle(C.nameOf(token.label))}
+      title={C.revokeTitle(C.calledBy(token.label, made))}
       message={C.REVOKE_TEXT}
       confirmLabel={C.REVOKE.confirm}
       loading={changes.pending}
@@ -42,4 +40,10 @@ export function RevokeToken(props: RevokeTokenProps): JSX.Element | null {
       onConfirm={() => void confirm()}
     />
   );
+}
+
+/** Revokes a token, after saying what stops with it. */
+export function RevokeToken(props: RevokeTokenProps): JSX.Element | null {
+  const { token } = props;
+  return token && <Question {...props} token={token} />;
 }

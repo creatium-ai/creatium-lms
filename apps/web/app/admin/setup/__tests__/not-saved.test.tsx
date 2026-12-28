@@ -33,11 +33,11 @@ const status = () =>
 const title = (words: string) => waitFor(() => expect(heading().textContent).toBe(words));
 const worn = () => getComputedStyle(heading()).color;
 
-/** Picks a color and a logo, and presses Continue while the server does not answer. */
-async function failToSave(): Promise<void> {
-  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'unreachable' });
+/** Picks a color and a logo, and presses Continue while they cannot be saved. */
+async function failToSave(kind: 'failed' | 'unreachable' = 'failed'): Promise<void> {
+  vi.mocked(changeLookAction).mockResolvedValue({ kind });
   vi.mocked(shrinkFor).mockResolvedValueOnce(LOGO);
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   const file = new File(['x'], 'logo.png', { type: 'image/png' });
   fireEvent.change(screen.getByLabelText('Upload a logo', { selector: 'input' }), {
     target: { files: [file] },
@@ -80,7 +80,7 @@ it('keeps what could not be saved after Skip, worn as before', async () => {
   await title('Start with a course');
   expect(worn()).toBe(ink);
   press('Back');
-  expect(radio('Ink').checked).toBe(true);
+  expect(radio('Black').checked).toBe(true);
   expect(button('Change logo')).toBeTruthy();
 });
 
@@ -102,6 +102,17 @@ it('offers to save it at the end, and says when that is done', async () => {
   expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('logo', LOGO);
   // The button is gone, and the focus must be somewhere.
   expect(heading()).toBe(document.activeElement);
+});
+
+it('says that they may not be saved when no answer came, and that they are not after a no', async () => {
+  openWizard();
+  await failToSave('unreachable');
+  press('Skip');
+  await skipToTheEnd();
+  expect(status()).toContain('Your logo and color may not be saved yet.');
+  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'failed' });
+  press('Save again');
+  await waitFor(() => expect(status()).toContain(NOT_YET));
 });
 
 it('says why when it fails again, and can be tried once more', async () => {
@@ -150,7 +161,7 @@ it('names on the last page what a reload took away', async () => {
 
 it('says nothing on the last page when all is saved or was only tried', async () => {
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   press('Skip');
   await skipToTheEnd();
   expect(status()).toBe('');

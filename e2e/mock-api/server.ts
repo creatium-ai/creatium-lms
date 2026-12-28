@@ -8,14 +8,18 @@ import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath } from './brand.ts';
 import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
+import { answerCaptions, isCaptionsPath } from './captions.ts';
 import { answerCompany, isCompanyPath } from './company.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
 import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
+import { answerRoleExport } from './role-export.ts';
+import { answerDataExport, isDataExportPath } from './data-export.ts';
+import { answerGoogle, isGooglePath } from './google.ts';
 import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
-import { answerMcp } from './mcp.ts';
+import { answerMcp, answerMcpConnection, controlMcp } from './mcp.ts';
 import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
 import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
@@ -47,6 +51,9 @@ type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 // Routes that live at one exact address.
 const FIXED_ROUTES = new Map<string, Handler>([
   ['/admin/mcp', answerMcp],
+  ['/__mcp/control', controlMcp],
+  ['/me/google', answerMySignIn],
+  ['/me/mcp-connection', answerMcpConnection],
   ['/me/password', answerMySignIn],
   ['/me/sign-in', answerMySignIn],
   ['/me/two-step', answerMySignIn],
@@ -107,7 +114,11 @@ interface Area {
 
 /** The first one that holds the path answers. */
 const AREAS: readonly Area[] = [
+  { holds: isCaptionsPath, answer: answerCaptions },
+  { holds: isGooglePath, answer: answerGoogle },
   { holds: isMyLmsPath, answer: answerMyLms },
+  { holds: (path) => path === '/roles/export', answer: answerRoleExport },
+  { holds: isDataExportPath, answer: answerDataExport },
   { holds: isPeoplePath, answer: answerPeople },
   { holds: isAiCoachPath, answer: answerAiCoach },
   { holds: isBrandPath, answer: answerBrand },

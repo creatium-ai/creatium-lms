@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
+import { changePersonAction } from '../../_actions/actions';
 import { cancelInviteAction, resendInviteAction } from '../../_actions/invite-actions';
 import * as C from '../../_copy/invites';
 import { PersonScreen } from '../PersonScreen';
@@ -76,6 +77,52 @@ describe('the invite of a person who has not signed in', () => {
       expect(section().queryByText(C.SENT_LABEL)).toBeNull();
     },
   );
+
+  describe('when the mail server did not confirm the email', () => {
+    const unsure = (secondsAgo: number) => ({
+      ...{ sentAt: at(-secondsAgo / 86_400), expiresAt: at(4), sendCount: 1 },
+      ...{ mail: 'failed' as const, unsure: true },
+    });
+
+    it('says that it may have arrived, and to ask first', async () => {
+      show(invitedPerson({ invite: unsure(60) }));
+      expect(await section().findByText('May have arrived')).toBeTruthy();
+      expect(section().getByText(/Ask them first\. A new invite stops the old link/)).toBeTruthy();
+      expect(section().queryByText(C.MAIL_LINE.failed)).toBeNull();
+    });
+
+    it('does not tell a viewer without the button to ask', async () => {
+      show(invitedPerson({ invite: unsure(60) }), MANAGER);
+      expect(await section().findByText('May have arrived')).toBeTruthy();
+      expect(section().queryByText(/Ask them first/)).toBeNull();
+    });
+
+    it('does not ask to spare a link that ran out', async () => {
+      show(invitedPerson({ invite: { ...unsure(8 * 86_400), expiresAt: at(-1) } }));
+      expect(await section().findByText(C.EXPIRED_HELP)).toBeTruthy();
+      expect(section().getByText('May have arrived')).toBeTruthy();
+      expect(section().queryByText(/Ask them first/)).toBeNull();
+    });
+
+    it('says neither that nor that it failed while the mail may still be on its way', async () => {
+      show(invitedPerson({ invite: unsure(20) }));
+      expect(await section().findByText('just now')).toBeTruthy();
+      expect(section().getByText(C.LINK_MADE)).toBeTruthy();
+      expect(section().queryByText('May have arrived')).toBeNull();
+      expect(section().queryByText(C.MAIL_LINE.failed)).toBeNull();
+    });
+
+    it('says the same as the box right after sending it again', async () => {
+      const answer = { kind: 'resent', mail: 'failed', unsure: true, link: LINK } as const;
+      resend.mockResolvedValue({ ...answer, nextResendAt: '' });
+      show(invitedPerson({ invite: unsure(12) }));
+      await userEvent.click(button(C.RESEND_INVITE));
+      const dialog = within(await screen.findByRole('dialog', { name: C.LINK_TITLE }));
+      expect(dialog.getByText(/did not confirm this email, so it may have arrived\./)).toBeTruthy();
+      await userEvent.click(dialog.getByRole('button', { name: C.DONE }));
+      expect(await section().findByText('May have arrived')).toBeTruthy();
+    });
+  });
 
   it('offers to send it again or cancel it', () => {
     show(invitedPerson());
@@ -222,5 +269,41 @@ describe('cancelling it from the page', () => {
     await userEvent.click(button(C.CANCEL_INVITE));
     await userEvent.click(confirm().getByRole('button', { name: C.KEEP_INVITE }));
     await waitFor(() => expect(document.activeElement).toBe(button(C.CANCEL_INVITE)));
+  });
+});
+
+describe('what was said about an invite', () => {
+  const change = vi.mocked(changePersonAction);
+  const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+  async function sentAgain(): Promise<string> {
+    resend.mockResolvedValue({ kind: 'resent', mail: 'sent', link: null, nextResendAt: at(1) });
+    const person = invitedPerson();
+    show(person);
+    await click(C.RESEND_INVITE);
+    const said = C.resentCopy(person.email);
+    expect(screen.getByText(said)).toBeTruthy();
+    return said;
+  }
+
+  it('goes when the person gets a role, which ends the invite', async () => {
+    const said = await sentAgain();
+    change.mockResolvedValue({
+      kind: 'done',
+      person: invitedPerson({ invite: null, roles: [held('manager')] }),
+    });
+    await click('Change roles');
+    await userEvent.click(screen.getByRole('switch', { name: /^Manager/ }));
+    await userEvent.click(confirm().getByRole('button', { name: 'Give role' }));
+    await waitFor(() => expect(change).toHaveBeenCalled());
+    expect(screen.queryByText(said)).toBeNull();
+  });
+
+  it('goes as soon as another change is on its way', async () => {
+    const said = await sentAgain();
+    change.mockReturnValue(new Promise(() => {}));
+    await click('Deactivate');
+    await userEvent.click(confirm().getByRole('button', { name: 'Deactivate' }));
+    expect(screen.queryByText(said)).toBeNull();
   });
 });

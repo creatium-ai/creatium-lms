@@ -7,11 +7,12 @@ import {
   LearnerThemeChoice,
   type BrandPictureKind,
   type Permission,
-  UNNAMED_ORGANISATION,
+  isUnnamedOrganisation,
 } from '@open-lms/contracts';
 import {
   findBrand,
   findBrandPicture,
+  localCompanyFonts,
   removeBrandPicture,
   saveBrandLook,
   saveBrandPicture,
@@ -22,6 +23,7 @@ import {
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
+import { registerBrandFontRoutes } from './brand-fonts.js';
 import { pictureOf, pictureUpload } from './picture.js';
 
 const CHANGE: Permission = 'org.manage';
@@ -29,7 +31,7 @@ const CHANGE: Permission = 'org.manage';
 /** Neither the first name of an install nor that of the sample data is a company's own. */
 async function brandOf(db: Database, organisationId: string): Promise<Brand> {
   const brand = await findBrand(db, organisationId);
-  const isNamed = organisationId !== SAMPLE_ORGANISATION_ID && brand.name !== UNNAMED_ORGANISATION;
+  const isNamed = organisationId !== SAMPLE_ORGANISATION_ID && !isUnnamedOrganisation(brand.name);
   return { ...brand, name: isNamed ? brand.name : null };
 }
 
@@ -110,6 +112,9 @@ function registerThemeRoute(api: Api, db: () => Database): void {
 }
 
 export function registerBrandRoutes(api: Api, db: () => Database): void {
+  if (localCompanyFonts()) {
+    registerBrandFontRoutes(api, db);
+  }
   registerReadRoutes(api, db);
   registerThemeRoute(api, db);
   BRAND_PICTURE_KINDS.forEach((kind) => registerPictureRoutes(api, db, kind));

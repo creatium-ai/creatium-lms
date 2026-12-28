@@ -39,35 +39,32 @@ describe('reading the sign-in settings', () => {
       ways: WAYS,
       mappings: {
         roles: ['admin', 'author', 'manager', 'auditor'],
-        rows: { kind: 'list', items: [{ ...aMapping(), unitName: null }] },
+        rows: { kind: 'list', items: [{ ...aMapping(), savedRole: 'admin', unitName: null }] },
       },
       sync: { address: ADDRESS, tokens: { kind: 'list', items: [aToken()] } },
     });
     expect(api.fetchUnit).not.toHaveBeenCalled();
   });
 
-  it('shows a mapping to the other admin role as the one admin role', async () => {
+  it('shows a mapping to the other admin role as the one admin role, and keeps which it is', async () => {
     api.fetchGroupRoleMappings.mockResolvedValue(list(aMapping({ role: 'it_admin' })));
     expect((await loadSignIn(BOTH)).mappings).toMatchObject({
-      rows: { items: [{ role: 'admin' }] },
+      rows: { items: [{ role: 'admin', savedRole: 'it_admin' }] },
     });
   });
 
-  it('names the team a mapping gives its role over, asking once for each team', async () => {
+  it('names the team a mapping gives its role over, without asking for any team', async () => {
     const scoped = aMapping({ role: 'manager', orgUnitId: UNIT_ID });
-    api.fetchGroupRoleMappings.mockResolvedValue(list(scoped, { ...scoped, groupPath: '/Leads' }));
-    api.fetchUnit.mockResolvedValue(ok({ name: 'Sales' }));
+    api.fetchGroupRoleMappings.mockResolvedValue(list({ ...scoped, orgUnitName: 'Sales' }));
     const view = await loadSignIn(BOTH);
-    expect(view.mappings?.rows).toMatchObject({
-      items: [{ unitName: 'Sales' }, { unitName: 'Sales' }],
-    });
-    expect(api.fetchUnit).toHaveBeenCalledTimes(1);
+    expect(view.mappings?.rows).toMatchObject({ items: [{ unitName: 'Sales' }] });
+    expect(api.fetchUnit).not.toHaveBeenCalled();
   });
 
-  it('still lists a mapping whose team could not be read', async () => {
+  it('still lists a mapping of an older API, which does not say the name', async () => {
     api.fetchGroupRoleMappings.mockResolvedValue(list(aMapping({ orgUnitId: UNIT_ID })));
-    api.fetchUnit.mockResolvedValue({ ok: false, kind: 'not_found' });
     expect((await loadSignIn(BOTH)).mappings?.rows).toMatchObject({ items: [{ unitName: null }] });
+    expect(api.fetchUnit).not.toHaveBeenCalled();
   });
 });
 

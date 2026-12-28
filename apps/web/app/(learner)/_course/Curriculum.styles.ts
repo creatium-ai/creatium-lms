@@ -19,7 +19,12 @@ const CENTER = 'center';
 const COMPACT = '@media (width < 1200px)';
 const COMPACT_BOX = 36;
 const NAME = { fontWeight: 500, letterSpacing: '-0.015em' };
-const SMALL = { fontSize: 14, fontWeight: 400, lineHeight: '20px', letterSpacing: 0 };
+const SMALL = {
+  fontSize: 14,
+  fontWeight: 'var(--words-weight, 400)',
+  lineHeight: '20px',
+  letterSpacing: 0,
+};
 
 const focusRing = (theme: Theme) => ({
   outline: `2px solid ${theme.maker.border.focused}`,
@@ -120,6 +125,9 @@ export const ModuleTitle = styled('h3')(({ theme }) => ({
   '& [aria-expanded="true"] > svg': { rotate: '180deg' },
 }));
 
+/** Where the lesson on screen is in the list. */
+const HERE = { background: 'color-mix(in srgb, var(--gold-tint) 60%, transparent)' };
+
 /** The room of a row that is not a link yet, while the page loads. */
 export const RowBox = styled('div')(line);
 
@@ -128,8 +136,15 @@ export const Row = styled(ShellLink)(({ theme }) => ({
   color: TEAL,
   textDecoration: 'none',
   '&:hover': { background: 'var(--hover)' },
-  '&[aria-current]': { background: 'color-mix(in srgb, var(--gold-tint) 60%, transparent)' },
+  '&[aria-current]': HERE,
   '&:focus-visible': { ...focusRing(theme), outlineOffset: 2 },
+}));
+
+/** A lesson that is still locked: the same room as a link, without being one. */
+export const Waiting = styled('div')(({ theme }) => ({
+  ...line,
+  color: theme.maker.text.secondary,
+  '&[aria-current]': HERE,
 }));
 
 /** The place of a module, or a check once all of it is done. */

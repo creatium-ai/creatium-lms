@@ -12,7 +12,7 @@ import {
   aVideo,
   COURSE_ID,
 } from '../../../../../../test/courses';
-import { anItem, moduleId, theModules } from '../../../../../../test/modules';
+import { anItem, aPage, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
 import { publishCourseAction, removeLearnerAction } from '../../_actions/actions';
 import { PUBLISH_COPY } from '../../_copy/courses';
@@ -35,10 +35,12 @@ const rows = [toRow(aLearner())];
 const SHOWN: CourseScreenProps = {
   view: { kind: 'course', course: aCourse() },
   assigned: { kind: 'assigned', rows: [], more: false },
-  learners: { kind: 'learners', rows, after: null, next: null },
+  learners: { kind: 'learners', status: 'all', rows, after: null, next: null },
   abilities: ADMIN,
   mark: null,
 };
+/** The first page of a list that goes on. */
+const MORE = { kind: 'learners', status: 'all', rows, after: null, next: 'later' } as const;
 const show = (changes: Partial<CourseScreenProps> = {}) =>
   renderInTheme(<CourseScreen {...SHOWN} {...changes} />);
 const showWith = (...objectives: string[]) =>
@@ -65,6 +67,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
+  it('links from Details to the audit log for this course with permission to read it', () => {
+    show({ abilities: abilitiesOf(['courses.manage', 'audit.read']) });
+    openTab(/^Details/);
+    const link = screen.getByRole('link', { name: 'Audit log' });
+    expect(link.getAttribute('href')).toBe(`/admin/settings/audit-log?course=${COURSE_ID}`);
+  });
+
   it('says what it is, where it stands and who is enrolled', () => {
     show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Handling price objections');
@@ -75,7 +84,7 @@ describe('one course', () => {
     openTab(/^People/);
     const table = within(screen.getByRole('table', { name: 'Learners of this course' }));
     expect(table.getByText('Grace Mbeki')).toBeTruthy();
-    expect(table.getByText('34% done')).toBeTruthy();
+    expect(table.getByText('34%')).toBeTruthy();
   });
 
   it('shows an author the course but not who is enrolled', () => {
@@ -85,6 +94,7 @@ describe('one course', () => {
     expect(button('Enroll people')).toBeNull();
     openTab(/^Details/);
     expect(button('Unpublish')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Audit log' })).toBeNull();
     expect(screen.queryByText('Assigned to')).toBeNull();
     expect(screen.getByText(/Admins enroll people/)).toBeTruthy();
   });
@@ -120,7 +130,7 @@ describe('the parts of the page', () => {
     show();
     expect(screen.getAllByRole('tab').map((one) => one.textContent)).toEqual([
       'Course',
-      'People',
+      'People 1',
       'Details',
     ]);
     expect(openPanel()).toBe(tab(/^Course/).id);
@@ -130,19 +140,32 @@ describe('the parts of the page', () => {
   });
 
   it('say how many people have the course only where that is known', () => {
-    show({ counts: { learners: 24, completed: 3 } });
+    show({ learners: MORE, counts: { learners: 24, completed: 3 } });
     expect(tab(/^People/).textContent).toBe('People 24');
     cleanup();
-    show({ counts: null });
+    show({ learners: MORE, counts: null });
     expect(tab(/^People/).textContent).toBe('People');
     cleanup();
-    show({ counts: { learners: 0, completed: 0 } });
+    show({ learners: { ...MORE, rows: [], next: null }, counts: { learners: 0, completed: 0 } });
     expect(tab(/^People/).textContent).toBe('People');
+  });
+
+  it('say as many people as the list shows, with those who left', () => {
+    const left = toRow(aLearner({ removedAt: '2026-12-01T10:00:00.000Z' }));
+    const all = { ...MORE, rows: [...rows, left], next: null };
+    show({ learners: all, counts: { learners: 1, completed: 0 } });
+    expect(tab(/^People/).textContent).toBe('People 2');
+  });
+
+  it('say how many people the course has while a filter shows a few of them', () => {
+    const late = { ...MORE, status: 'late', next: null } as const;
+    show({ learners: late, counts: { learners: 24, completed: 3 } });
+    expect(tab(/^People/).textContent).toBe('People 24');
   });
 
   it.each([
     ['to enroll people', { mark: 'enrol' }],
-    ['at a later page of the learners', { laterLearners: true }],
+    ['at a later page or a filter of the learners', { atLearners: true }],
   ] as const)('open at the people when the page was opened %s', (_why, changes) => {
     show(changes);
     // The dialog hides the page behind it from a screen reader.
@@ -174,7 +197,7 @@ describe('the parts of the page', () => {
     expect(outcomes.queryByRole('button')).toBeNull();
   });
 
-  it('opens the outcomes a phone leaves out, and closes them again', () => {
+  it('shows three outcomes at first, then all of them, and three again', () => {
     showWith('One', 'Two', 'Three', 'Four');
     const left = () => document.querySelectorAll('li[data-more]').length;
     const press = (name: string) => fireEvent.click(screen.getByText(name));
@@ -205,7 +228,7 @@ describe('changing a course from its page', () => {
 describe('uploading from a course', () => {
   const uploads = () =>
     screen
-      .queryAllByRole('link', { name: /^(Upload|Replace) / })
+      .queryAllByRole('link', { name: /^(Upload |Replace |Captions$)/ })
       .map((link) => [link.textContent, link.getAttribute('href')]);
 
   it.each([
@@ -226,7 +249,10 @@ describe('uploading from a course', () => {
     [
       'an uploaded video',
       anUploadedVideo(),
-      [['Replace the video', `/admin/courses/${COURSE_ID}/video`]],
+      [
+        ['Captions', `/admin/courses/${COURSE_ID}/captions`],
+        ['Replace the video', `/admin/courses/${COURSE_ID}/video`],
+      ],
     ],
     ['a coach', aCoach(), []],
     ['a type it does not know', anOtherCourse(), []],
@@ -353,13 +379,13 @@ describe('publishing', () => {
 
 describe('what the page does not wait for', () => {
   it('says how many learners there are once that is known', async () => {
-    show({ learnerCount: Promise.resolve(24) });
+    show({ learners: MORE, learnerCount: Promise.resolve(24) });
     expect(tab(/^People/).textContent).toBe('People');
     await waitFor(() => expect(tab(/^People/).textContent).toContain('24'));
   });
 
   it('goes without the number when it could not be read', async () => {
-    show({ learnerCount: Promise.reject(new Error('down')) });
+    show({ learners: MORE, learnerCount: Promise.reject(new Error('down')) });
     await waitFor(() => expect(tab(/^People/).textContent).toBe('People'));
   });
 
@@ -377,9 +403,9 @@ describe('what the page does not wait for', () => {
 
 describe('the link for learners', () => {
   const link = `${window.location.origin}/courses/${COURSE_ID}`;
-  const copyWith = (writeText: () => Promise<void>) => {
+  const copyWith = (writeText: () => Promise<void>, changes: Partial<CourseScreenProps> = {}) => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    show();
+    show(changes);
     fireEvent.click(button('Copy link') as HTMLElement);
   };
   afterEach(() => vi.unstubAllGlobals());
@@ -389,6 +415,13 @@ describe('the link for learners', () => {
     copyWith(writeText);
     await waitFor(() => expect(button('Link copied')).toBeTruthy());
     expect(writeText).toHaveBeenCalledWith(link);
+  });
+
+  it('has the address of the company where it has one', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    copyWith(writeText, { address: 'north-1' });
+    const own = `${window.location.origin}/north-1/courses/${COURSE_ID}`;
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(own));
   });
 
   it('is said where the browser does not copy it', async () => {
@@ -406,10 +439,8 @@ describe('the link for learners', () => {
 describe('removing a learner', () => {
   const askToRemove = () => {
     openTab(/^People/);
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Actions for Grace Mbeki' })[0] as HTMLElement,
-    );
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Grace Mbeki' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from course' }));
   };
   it('asks first, then says what was kept', async () => {
     vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });
@@ -487,6 +518,22 @@ describe('a course made of modules', () => {
     openTab(/^Details/);
     const details = within(screen.getByRole('group', { name: 'Course details' }));
     expect(details.getByText('Lessons').nextSibling?.textContent).toBe('2');
+  });
+
+  it('shows a course of one part as its modules were read, and what is known of it when not', () => {
+    const view = { kind: 'course', course: aCourse({ content: aPage('before') }) } as const;
+    const items = [anItem(1, 'Safety', { content: aPage('now') })];
+    const modules = theModules({ modules: [{ id: COURSE_ID, title: null, items }] });
+    showDivided({ view, content: { kind: 'modules', modules } });
+    expect(screen.getByRole('link', { name: /example\.org\/now/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /example\.org\/before/ })).toBeNull();
+    cleanup();
+    showDivided({
+      view,
+      content: { kind: 'problem', problem: { kind: 'error', requestId: null } },
+    });
+    expect(screen.getByRole('link', { name: /example\.org\/before/ })).toBeTruthy();
+    expect(button('Try again')).toBeNull();
   });
 
   it('leads an empty course to its content, and back to an upload that was not finished', () => {

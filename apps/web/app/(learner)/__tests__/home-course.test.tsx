@@ -51,6 +51,8 @@ const open = async (course?: string) =>
 const active = () => within(screen.getByRole('region', { name: 'Active course' }));
 
 beforeEach(() => {
+  // Written on Paper. The home of Atlas has a test of its own.
+  vi.stubEnv('LEARNER_THEME', 'paper');
   vi.resetAllMocks();
   vi.mocked(loadMe).mockResolvedValue(signedInAs());
   vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: PROFILE });
@@ -58,7 +60,10 @@ beforeEach(() => {
   vi.mocked(readMyCourse).mockResolvedValue(DOWN);
   hasCourses([NEW, BEGUN]);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 it('opens on the started course, at its next lesson, with its modules', async () => {
   await open();

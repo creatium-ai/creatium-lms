@@ -1,31 +1,33 @@
 import 'server-only';
-import type { AuditEvent, AuditParty } from '@open-lms/contracts';
+import type { AuditEvent, AuditParty, Permission } from '@open-lms/contracts';
 import type { ApiFailure } from '../../../../../_api/admin-call';
 import { fetchAuditEvents } from '../../../../../_api/audit-events';
+import { loadCourse } from '../../../../../_api/courses';
 import { loadPerson } from '../../../../../_api/people';
 import { nameOf } from '../../../people/_copy/people';
+import { firstPage } from '../../../../_list/page-numbers';
 import { onlyTheCursor, problemOf, type ListProblem } from '../../../../_list/problem';
-import type { UnitNames } from '../_copy/details';
-import type { ConnectionTimes } from '../_copy/party';
+import { toAuditRow, type AuditRow } from '../_copy/sentence';
 import { DIRECTORY, toApiQuery, type AuditState } from './address';
 import { connectionTimesOf } from './connections';
 import { unitNamesOf } from './units';
 
 export type AuditProblem = ListProblem | { kind: 'too_broad' };
 
-/** The names of the people the filters hold, so the fields read as people and not as ids. */
+/** Names for the active filters. */
 export interface FilterNames {
   who: string | null;
   about: string | null;
+  course: string | null;
 }
 
 export type AuditView = { state: AuditState; names: FilterNames } & (
   | {
       kind: 'records';
-      records: AuditEvent[];
-      units: UnitNames;
-      connections: ConnectionTimes;
+      rows: AuditRow[];
       next: string | null;
+      /** All records the filters leave, unless counting them took too long. */
+      total: number | undefined;
       recovered: boolean;
     }
   | { kind: 'problem'; problem: AuditProblem }
@@ -37,6 +39,7 @@ type Answer =
       state: AuditState;
       records: AuditEvent[];
       next: string | null;
+      total: number | undefined;
       recovered: boolean;
     }
   | { kind: 'problem'; state: AuditState; problem: AuditProblem };
@@ -47,11 +50,11 @@ const problemFor = (failure: ApiFailure): AuditProblem =>
 async function read(state: AuditState, recovered: boolean): Promise<Answer> {
   const answer = await fetchAuditEvents(toApiQuery(state));
   if (answer.ok) {
-    const { items, nextCursor } = answer.data;
-    return { kind: 'records', state, records: items, next: nextCursor, recovered };
+    const { items, nextCursor, total } = answer.data;
+    return { kind: 'records', state, records: items, next: nextCursor, total, recovered };
   }
   return onlyTheCursor(answer, state.after)
-    ? read({ ...state, after: null }, true)
+    ? read(firstPage(state), true)
     : { kind: 'problem', state, problem: problemFor(answer) };
 }
 
@@ -73,18 +76,44 @@ async function nameFor(id: string | null, answer: Answer): Promise<string | null
   return person.ok ? nameOf({ name: person.data.displayName, email: person.data.email }) : null;
 }
 
-/** One page of the log for the state in the address, or the reason there is none. */
-export async function loadAudit(asked: AuditState): Promise<AuditView> {
+async function courseName(
+  answer: Answer,
+  permissions: readonly Permission[],
+): Promise<string | null> {
+  const { course } = answer.state;
+  if (course === null || answer.kind === 'problem') {
+    return null;
+  }
+  const subject = answer.records[0]?.subject;
+  if (subject || !permissions.includes('courses.manage')) {
+    return subject?.name ?? null;
+  }
+  const result = await loadCourse(course);
+  return result.ok ? result.data.title : null;
+}
+
+/**
+ * One page of the log for the state in the address, or the reason there is none. The names in it
+ * are links to what `permissions` let the reader open.
+ */
+export async function loadAudit(
+  asked: AuditState,
+  permissions: readonly Permission[],
+): Promise<AuditView> {
   const answer = await read(asked, false);
   const records = answer.kind === 'records' ? answer.records : [];
-  const [who, about, units, connections] = await Promise.all([
+  const [who, about, course, units, connections] = await Promise.all([
     nameFor(asked.who, answer),
     nameFor(asked.about, answer),
+    courseName(answer, permissions),
     unitNamesOf(records),
     connectionTimesOf(records),
   ]);
-  const names = { who, about };
-  return answer.kind === 'records'
-    ? { ...answer, units, connections, names }
-    : { ...answer, names };
+  const names = { who, about, course };
+  if (answer.kind === 'problem') {
+    return { ...answer, names };
+  }
+  const { records: _records, ...page } = answer;
+  const known = { units, connections };
+  return { ...page, rows: records.map((event) => toAuditRow(event, known, permissions)), names };
 }

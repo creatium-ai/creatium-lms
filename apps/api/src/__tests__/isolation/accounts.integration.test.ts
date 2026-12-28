@@ -4,7 +4,13 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { companyCount, keepAccountsOf, schema } from '@open-lms/db';
-import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
+import {
+  openTestDb,
+  seedCourse,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '@open-lms/db/testing';
 import { createLogger } from '@open-lms/logger';
 import { captureLogs } from '@open-lms/logger/testing';
 import { createApp, type AppOptions } from '../../app.js';
@@ -174,6 +180,29 @@ describe('the company of a request', () => {
     expect(JSON.stringify(body)).not.toContain(second);
     expect(body).not.toHaveProperty('elsewhere');
   });
+});
+
+it('one account has an active course of its own in each company', async () => {
+  const { claims, first, second, inFirst, inSecond } = await twoCompanies();
+  const enrolled = async (organisationId: string, userId: string) => {
+    const courseId = await seedCourse(t.db, organisationId);
+    await t.db.insert(schema.enrolments).values({ organisationId, userId, courseId });
+    return courseId;
+  };
+  const [mineInFirst, mineInSecond] = [
+    await enrolled(first, inFirst),
+    await enrolled(second, inSecond),
+  ];
+  const pick = (org: string, courseId: string) =>
+    call(claims, 'PUT /me/active-course', { opened: org, page: org }, { courseId });
+  const active = async (org: string) =>
+    (await call(claims, 'GET /me/courses', { opened: org })).body.activeCourseId;
+
+  expect((await pick(first, mineInFirst)).status).toBe(200);
+  expect([await active(first), await active(second)]).toEqual([mineInFirst, null]);
+  expect((await pick(second, mineInFirst)).code).toBe('not_found');
+  expect((await pick(second, mineInSecond)).status).toBe(200);
+  expect([await active(first), await active(second)]).toEqual([mineInFirst, mineInSecond]);
 });
 
 describe('a page left open in another tab', () => {
@@ -764,6 +793,13 @@ describe('making another LMS', () => {
     await call(claims, 'POST /me/lms', page, { ...lms(), slug: 'no' });
     const given = await t.db.select().from(schema.courses).where(eq(schema.courses.title, 'Fire'));
     expect(given.map(({ organisationId }) => organisationId)).toEqual([made.body.id]);
+  });
+
+  it('leaves the setup of the new LMS to do, so its Home offers to finish it', async () => {
+    const { claims, first } = await twoCompanies();
+    const { body } = await call(claims, 'POST /me/lms', { opened: first, page: first }, lms());
+    const setup = await call(claims, 'GET /admin/setup', { opened: body.id, page: body.id });
+    expect(setup).toMatchObject({ status: 200, body: { completedAt: null } });
   });
 
   it('warns the server when it takes the last place, and not when it was refused', async () => {

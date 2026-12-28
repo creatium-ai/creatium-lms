@@ -98,6 +98,13 @@ describe('with the sign-in server answering', () => {
   });
 
   it.each([
+    ['Noa -', 'Noa'],
+    ['Noa Harbor-Lee', 'Noa Harbor-Lee'],
+  ])('leaves out the dash that stands for no last name: %s', async (name, expected) => {
+    expect((await verify(await idp.token({ name }))).name).toBe(expected);
+  });
+
+  it.each([
     ['is missing', undefined],
     ['is blank', '  '],
     ['is not text', 7],

@@ -30,12 +30,31 @@ interface CoursePicture {
   courseId: string;
 }
 
-type Replacing = keyof typeof pictures | Document | CoursePicture;
+/** The captions of one video in one language. */
+interface Captions {
+  videoId: string;
+  language: string;
+}
+
+type Replacing = keyof typeof pictures | Document | CoursePicture | Captions | { fontSlot: number };
+
+/** Only a local fixture has the company font table until its migration is allocated. */
+export function localCompanyFonts() {
+  const local = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
+  return local && process.env.LMS_COMPANY_FONT_LOCAL === 'true';
+}
 
 /** The files of an upload are stored once, however many packages play from them. */
-const scormBytes = sql`(select sum(bytes) from (
-  select max(total_bytes) as bytes from scorm_packages
+const packageBytes = (table: 'scorm_packages' | 'cmi5_packages') => sql`(select sum(bytes) from (
+  select max(total_bytes) as bytes from ${sql.identifier(table)}
   where organisation_id = organisations.id group by storage_prefix) as uploads)`;
+
+/** A file counts once while any course plays it: a copied course plays that of the first. */
+const videoBytes = sql`(select sum(v.byte_size) from videos v
+  where v.organisation_id = organisations.id and (
+    (v.state = 'ready' and exists (select 1 from courses c where c.video_id = v.id))
+    or (v.state in ('uploading', 'completing') and v.expires_at > now()
+      and v.course_id is not null)))`;
 
 /**
  * Select alongside organisations. Each version of a package keeps its files. An open video
@@ -43,12 +62,12 @@ const scormBytes = sql`(select sum(bytes) from (
  * sweep no longer belongs to the course. LMS-generated launch data is not an uploaded file.
  */
 export const companyStorageBytes = sql<number>`(
-  coalesce(${scormBytes}, 0)
-  + coalesce((select sum(total_bytes) from cmi5_packages where organisation_id = organisations.id), 0)
-  + coalesce((select sum(v.byte_size) from videos v join courses c on c.id = v.course_id
-    where v.organisation_id = organisations.id and (
-      (v.state = 'ready' and c.video_id = v.id)
-      or (v.state in ('uploading', 'completing') and v.expires_at > now()))), 0)
+  coalesce(${packageBytes('scorm_packages')}, 0)
+  + coalesce(${packageBytes('cmi5_packages')}, 0)
+  + coalesce(${videoBytes}, 0)
+  + coalesce((select sum(octet_length(t.vtt)) from video_captions t
+    where t.organisation_id = organisations.id
+      and exists (select 1 from courses c where c.video_id = t.video_id)), 0)
   + coalesce(${pictures.logo}, 0)
   + coalesce(${pictures.background}, 0)
   + coalesce(${pictures.signIn}, 0)
@@ -61,6 +80,16 @@ export const companyStorageBytes = sql<number>`(
     and (d.registration_id is null or d.document_id <> ${LAUNCH_DATA})), 0)
 )`.mapWith(Number);
 
+/** The same total is used for the operator view and every kind of upload. */
+export function currentStorageBytes() {
+  if (!localCompanyFonts()) {
+    return companyStorageBytes;
+  }
+  return sql<number>`(${companyStorageBytes} +
+    coalesce((select sum(octet_length(bytes)) from brand_fonts
+      where organisation_id = organisations.id), 0))`.mapWith(Number);
+}
+
 function replacedBytes(file: Replacing | undefined) {
   if (!file) {
     return sql`0`;
@@ -68,9 +97,18 @@ function replacedBytes(file: Replacing | undefined) {
   if (typeof file === 'string') {
     return pictures[file];
   }
+  if ('fontSlot' in file) {
+    return sql`(select octet_length(bytes) from brand_fonts
+      where organisation_id = organisations.id and slot = ${file.fontSlot})`;
+  }
   if ('courseId' in file) {
     return sql`(select octet_length(bytes) from course_pictures
       where organisation_id = organisations.id and course_id = ${file.courseId})`;
+  }
+  if ('language' in file) {
+    return sql`(select octet_length(vtt) from video_captions
+      where organisation_id = organisations.id and video_id = ${file.videoId}
+      and language = ${file.language})`;
   }
   return sql`(select octet_length(d.content) from xapi_documents d
     join users u on u.id = d.user_id where u.organisation_id = organisations.id
@@ -91,7 +129,7 @@ export async function checkCompanyStorage(
   }
   const [row] = await db
     .select({
-      used: companyStorageBytes,
+      used: currentStorageBytes(),
       old: sql<number>`coalesce(${replacedBytes(replacing)}, 0)`,
     })
     .from(organisations)

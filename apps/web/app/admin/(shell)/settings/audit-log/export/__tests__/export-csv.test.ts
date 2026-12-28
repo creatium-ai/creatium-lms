@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { COURSE_ID } from '../../../../../../../test/courses';
 import { signedInAs } from '../../../../../../../test/me';
 import { fetchAuditCsv } from '../../../../../../_api/audit-events';
 import { loadMe } from '../../../../../../_api/me';
@@ -35,6 +36,16 @@ describe('the file of the audit log', () => {
     expect(vi.mocked(fetchAuditCsv).mock.calls[0]?.[0]).toBe(
       'actorType=scim_token&from=2026-12-01T00%3A00%3A00.000Z',
     );
+  });
+
+  it('exports only records against the selected course, across all pages', async () => {
+    await get(`?course=${COURSE_ID}&after=c2&page=2`);
+    expect(fetchAuditCsv).toHaveBeenCalledWith(`subjectType=course&subjectId=${COURSE_ID}`);
+  });
+
+  it('takes the first of a repeated filter, as the page does', async () => {
+    await get('?who=directory&who=person');
+    expect(vi.mocked(fetchAuditCsv).mock.calls[0]?.[0]).toBe('actorType=scim_token');
   });
 
   it('is refused, unread, to someone who may not open the page', async () => {

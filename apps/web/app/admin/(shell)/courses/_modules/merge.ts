@@ -1,14 +1,15 @@
 import { applyChange, itemAt, type Change } from './changes';
 import {
+  arrivedAs,
   isPackage,
   sameContent,
   sameItem,
-  saysTheSame,
   UNTITLED,
   type Draft,
   type DraftItem,
   type DraftModule,
 } from './draft';
+import { notMoved } from './not-moved';
 
 /** The modules before anyone changed them, and as someone else saved them since. */
 export interface Sides {
@@ -64,7 +65,7 @@ function itemOnce(now: Draft, change: Adding<'add_item'>): Change | null {
   if (!itemAt(now, item.key)) {
     return change;
   }
-  return sameItem(item, itemAt(now, item.key)) ? null : { do: 'change_item', home, item };
+  return arrivedAs(item, itemAt(now, item.key)) ? null : { do: 'change_item', home, item };
 }
 
 /**
@@ -116,13 +117,25 @@ export function redo(sides: Sides, log: readonly Change[]): { draft: Draft; log:
 const sameTitle = (one: { title: string }, other: { title: string }): boolean =>
   one.title === other.title;
 
-const ASPECTS: readonly ((one: DraftItem, other: DraftItem) => boolean)[] = [
+/** An item with the key of the module it is in. Its place among the others there is left out. */
+interface Placed extends DraftItem {
+  moduleKey: string;
+}
+
+const placedIn = (draft: Draft): Placed[] =>
+  draft.flatMap(({ key, items }) => items.map((item) => ({ ...item, moduleKey: key })));
+
+const placedAt = (draft: Draft, key: string): Placed | undefined =>
+  placedIn(draft).find((item) => item.key === key);
+
+const ASPECTS: readonly ((one: Placed, other: Placed) => boolean)[] = [
   sameTitle,
+  (one, other) => one.moduleKey === other.moduleKey,
   (one, other) => one.description === other.description,
   (one, other) => sameContent(one.content, other.content),
 ];
 
-const isSameItem = (one: DraftItem, other: DraftItem): boolean =>
+const isSameItem = (one: Placed, other: Placed): boolean =>
   ASPECTS.every((same) => same(one, other));
 
 /** The names of what both sides changed. */
@@ -131,8 +144,10 @@ export interface Clashes {
   shown: readonly string[];
   /** They removed it, and what was typed in it here went with it. */
   gone: readonly string[];
+  /** It was moved here, to a module that they removed or filled. */
+  unmoved: readonly string[];
 }
-export const NO_CLASHES: Clashes = { shown: [], gone: [] };
+export const NO_CLASHES: Clashes = { shown: [], gone: [], unmoved: [] };
 
 /** Whether one of these is still as this side has it, and they left it otherwise. */
 function isOverruled<T>(
@@ -152,8 +167,8 @@ export function clashesOf({ base, stored }: Sides, mine: Draft, draft: Draft): C
       const [was, theirs] = [base, stored].map((side) => moduleAt(side, module.key));
       return isOverruled({ was, theirs, mine: module }, [sameTitle]);
     }),
-    ...itemsOf(draft).filter((item) => {
-      const [was, theirs] = [base, stored].map((side) => itemAt(side, item.key));
+    ...placedIn(draft).filter((item) => {
+      const [was, theirs] = [base, stored].map((side) => placedAt(side, item.key));
       return isOverruled({ was, theirs, mine: item }, ASPECTS);
     }),
   ];
@@ -162,13 +177,14 @@ export function clashesOf({ base, stored }: Sides, mine: Draft, draft: Draft): C
       const was = moduleAt(base, module.key);
       return was && !sameTitle(was, module) && !moduleAt(draft, module.key);
     }),
-    ...itemsOf(mine).filter((item) => {
-      const was = itemAt(base, item.key);
+    ...placedIn(mine).filter((item) => {
+      const was = placedAt(base, item.key);
       return was && !isSameItem(was, item) && !itemAt(draft, item.key);
     }),
   ];
   const names = (things: readonly { title: string }[]) => things.map(({ title }) => title);
-  return { shown: names(shown), gone: names(gone) };
+  const unmoved = notMoved({ base, stored, mine, draft });
+  return { shown: names(shown), gone: names(gone), unmoved: names(unmoved) };
 }
 
 const newThings = <T extends { key: string; id: string | null }>(list: readonly T[]): T[] =>
@@ -195,7 +211,9 @@ export function idsOfArrived(sent: readonly Draft[], { base, stored }: Sides): M
     }
   };
   const items = newThings(sent.flatMap(itemsOf));
-  pair(items, itemsOf(stored), saysTheSame);
+  pair(items, itemsOf(stored), arrivedAs);
+  // Renamed by them: the same content says it is that one. A tool sent without a link has no
+  // content to go by, so another lesson in the same tool is never taken for it.
   pair(items, itemsOf(stored), (one, other) => sameContent(one.content, other.content));
   const modules = newThings(sent.flat());
   const holds = (one: DraftModule, other: DraftModule) =>

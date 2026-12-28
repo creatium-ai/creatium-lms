@@ -7,19 +7,20 @@ import { TouchButton } from '../../../_ui/TouchButton';
 import * as C from '../_copy/invites';
 import { isWaiting } from '../_person/rules';
 import * as P from '../_person/styles';
-import { ExactWhen, Since, useExpired } from './InvitedWhen';
+import type { NotMailed } from './invited-when';
+import { ExactWhen, Since, useExpired, useMailNow } from './InvitedWhen';
 import { InviteOutcome } from './InviteOutcome';
-import { useInviteActions, type InviteActions, type Invitee } from './useInviteActions';
-
-type NotMailed = Exclude<PersonInvite['mail'], 'sent'>;
+import type { InviteActions, Invitee } from './useInviteActions';
 
 interface FactsProps {
   invite: PersonInvite;
   /** The viewer has the button that sends it again, so the card may say to use it. */
   canResend: boolean;
+  /** Sending it here a moment ago got no answer, so its mail is not on its way any more. */
+  unsure: boolean;
 }
 
-/** That no email went out, and why. */
+/** That no email went out or may not have, and why. */
 function MailFact({ mail, canResend }: { mail: NotMailed; canResend: boolean }): JSX.Element {
   return (
     <>
@@ -36,12 +37,14 @@ function MailFact({ mail, canResend }: { mail: NotMailed; canResend: boolean }):
 }
 
 /** When the invite went out, and until when its link works or that it ran out. */
-function InviteFacts({ invite, canResend }: FactsProps): JSX.Element {
+function InviteFacts({ invite, canResend, unsure }: FactsProps): JSX.Element {
   const expired = useExpired(invite.expiresAt);
-  const { mail } = invite;
+  const mail = useMailNow(invite, unsure);
   return (
     <P.Facts>
-      {mail === 'sent' ? null : <MailFact mail={mail} canResend={canResend} />}
+      {mail === 'sent' || mail === 'sending' ? null : (
+        <MailFact mail={mail} canResend={canResend && !(expired && mail === 'unsure')} />
+      )}
       <P.FactLabel>{mail === 'sent' ? C.SENT_LABEL : C.LINK_MADE}</P.FactLabel>
       <P.FactValue>
         <P.Inline>
@@ -87,6 +90,7 @@ function InviteButtons({ who, actions }: { who: Invitee; actions: InviteActions 
 
 export interface InviteSectionProps {
   person: Person;
+  actions: InviteActions;
   /** The viewer may change this person's invite (`canChangeInvite`); the API decides in the end. */
   canManage: boolean;
 }
@@ -95,8 +99,7 @@ export interface InviteSectionProps {
  * The invite of a person who has yet to sign in: when it went out, and the ways to send it, send
  * it again or cancel it. How the last of those ended stays on the page after the card is gone.
  */
-export function InviteSection({ person, canManage }: InviteSectionProps): JSX.Element {
-  const actions = useInviteActions();
+export function InviteSection({ person, actions, canManage }: InviteSectionProps): JSX.Element {
   const { invite } = person;
   const who: Invitee = {
     id: person.id,
@@ -110,7 +113,7 @@ export function InviteSection({ person, canManage }: InviteSectionProps): JSX.El
         <SectionCard title={C.INVITE_SECTION} description={C.INVITE_SECTION_ABOUT}>
           <P.Stack>
             {invite ? (
-              <InviteFacts invite={invite} canResend={canManage} />
+              <InviteFacts invite={invite} canResend={canManage} unsure={actions.unsure} />
             ) : (
               <P.Small>{C.NOT_INVITED_YET}</P.Small>
             )}

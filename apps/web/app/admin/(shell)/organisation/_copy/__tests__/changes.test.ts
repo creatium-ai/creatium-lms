@@ -15,13 +15,13 @@ const NOTHING = {
 describe('the words for a change that was not made', () => {
   it('names everything still in a unit that cannot be deleted', () => {
     expect(inUseCopy({ units: 1, people: 1200, roles: true })).toBe(
-      'This team still has 1 team under it, 1,200 people in it and someone who manages it. Move or remove them first. Managers are removed on the Roles page, under "Managers over a unit".',
+      'This team still has 1 team under it, 1,200 people in it and someone who manages it. Move or remove them first. Managers are removed on the Roles page: pick Manager, then look under "Managers over a unit".',
     );
   });
 
   it('says where managers are removed only when a manager is in the way', () => {
     expect(inUseCopy({ units: 0, people: 0, roles: true })).toBe(
-      'This team still has someone who manages it. Move or remove them first. Managers are removed on the Roles page, under "Managers over a unit".',
+      'This team still has someone who manages it. Move or remove them first. Managers are removed on the Roles page: pick Manager, then look under "Managers over a unit".',
     );
     expect(inUseCopy({ units: 2, people: 0, roles: false })).not.toContain('Roles page');
   });
@@ -43,7 +43,7 @@ describe('the words for a change that was not made', () => {
 
   it('names several at once, each with its place', () => {
     expect(inUseCopy({ people: 2, roles: true, rules: true, mappings: true })).toBe(
-      `This team still has 2 people in it, someone who manages it, courses assigned to it and sign-in groups that give a role over it. Move or remove them first. Managers are removed on the Roles page, under "Managers over a unit". ${COURSES} ${GROUPS}`,
+      `This team still has 2 people in it, someone who manages it, courses assigned to it and sign-in groups that give a role over it. Move or remove them first. Managers are removed on the Roles page: pick Manager, then look under "Managers over a unit". ${COURSES} ${GROUPS}`,
     );
   });
 

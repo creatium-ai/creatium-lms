@@ -1,10 +1,22 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { personWith } from '../../../../../../test/me';
 import { aHolder, aMember, aUnit } from '../../../../../../test/org-units';
-import { fetchManagers, fetchMembers, fetchUnit, fetchUnits } from '../../../../../_api/org-units';
+import { callAdminApi } from '../../../../../_api/admin-call';
+import {
+  fetchJobRoles,
+  fetchManagers,
+  fetchMembers,
+  fetchUnit,
+  fetchUnits,
+} from '../../../../../_api/org-units';
+import { fetchUnitProgress } from '../../../../../_api/progress';
 import { readData } from '../read';
 
+vi.mock('../../../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
+vi.mock('../../../../../_api/progress', () => ({ fetchUnitProgress: vi.fn() }));
 vi.mock('../../../../../_api/org-units', () => ({
+  fetchJobRoles: vi.fn(),
   fetchManagers: vi.fn(),
   fetchMembers: vi.fn(),
   fetchUnit: vi.fn(),
@@ -13,7 +25,8 @@ vi.mock('../../../../../_api/org-units', () => ({
 
 const UNIT = aUnit();
 const page = <T>(items: T[]) => ({ ok: true as const, data: { items, nextCursor: null } });
-const ask = (query: Record<string, string>) => readData(new URLSearchParams(query));
+const ask = (query: Record<string, string>) =>
+  readData(new URLSearchParams(query), personWith('manager'));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -24,6 +37,31 @@ beforeEach(() => {
 });
 
 describe('reading the tree for the browser', () => {
+  it.each(['skills', 'jobs'])('keeps %s private from a team reader', async (view) => {
+    const viewer = { ...personWith('manager'), permissions: [] };
+    expect(await readData(new URLSearchParams({ view }), viewer)).toEqual({
+      ok: false,
+      problem: 'forbidden',
+      requestId: null,
+    });
+    expect(fetchJobRoles).not.toHaveBeenCalled();
+    expect(callAdminApi).not.toHaveBeenCalled();
+  });
+
+  it('uses the right page of each management list', async () => {
+    const admin = personWith('admin');
+    vi.mocked(fetchJobRoles).mockResolvedValue(page([]));
+    vi.mocked(callAdminApi).mockResolvedValue(page([]));
+    await readData(new URLSearchParams({ view: 'jobs', cursor: 'j2' }), admin);
+    expect(fetchJobRoles).toHaveBeenCalledWith('j2');
+    expect(callAdminApi).not.toHaveBeenCalled();
+    await readData(new URLSearchParams({ view: 'skills', cursor: 's2' }), admin);
+    expect(callAdminApi).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/skills?cursor=s2' }),
+    );
+    expect(fetchJobRoles).toHaveBeenCalledTimes(1);
+  });
+
   it('reads the top of the tree', async () => {
     expect(await ask({ view: 'units' })).toEqual(page([UNIT]));
     expect(fetchUnits).toHaveBeenCalledWith({
@@ -36,6 +74,19 @@ describe('reading the tree for the browser', () => {
   it('reads the units under a unit from a cursor', async () => {
     await ask({ view: 'units', parent: UNIT.id, cursor: 'c2' });
     expect(fetchUnits).toHaveBeenCalledWith({ parentId: UNIT.id, q: undefined, cursor: 'c2' });
+  });
+
+  it('reads how far the units are only when asked', async () => {
+    const progress = { enrolments: 2, completed: 1 };
+    const counted = { id: UNIT.id, name: UNIT.name, path: [], ...progress };
+    vi.mocked(fetchUnitProgress).mockResolvedValue(page([counted]));
+
+    expect(await ask({ view: 'units' })).toEqual(page([UNIT]));
+    expect(fetchUnitProgress).not.toHaveBeenCalled();
+    expect(await ask({ view: 'units', progress: 'true' })).toEqual({
+      ok: true,
+      data: { items: [UNIT], nextCursor: null, progress: { [UNIT.id]: progress } },
+    });
   });
 
   it('searches, trimmed', async () => {

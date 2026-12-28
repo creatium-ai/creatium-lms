@@ -6,6 +6,7 @@ import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
+import { COPY_COURSE } from '../_copy/copy';
 import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
@@ -13,11 +14,13 @@ import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
 import { CoursesProblem } from '../_list/CoursesProblem';
 import { COURSES_PATH } from '../_list/list-state';
+import { AI_KINDS } from '../_mayread/copy';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
 import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
+import type { ConnectOffer } from '../../../../_mcp/offer';
 import { CourseHero } from './CourseHero';
 import { CourseNotices, Trail } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
@@ -25,13 +28,13 @@ import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
-import { contentsOf, WHOLE } from './SavedOutline';
+import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
 import { useCopyLink } from './useCopyLink';
 import { usePublish } from './usePublish';
 
 /** Why the page was opened: after saving, or to enrol people straight away. */
-export type Mark = 'added' | 'changed' | 'enrol' | null;
+export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
 
 /** Acted on once; the mark then leaves the address so a reload does not repeat it. */
 function useMarkOnce(mark: Mark): void {
@@ -80,15 +83,26 @@ export interface CourseScreenProps {
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
   learnerCount?: Promise<number | undefined>;
-  /** The address asks for a later page of the learners, whether or not it could be read. */
-  laterLearners?: boolean;
+  /** The address asks for a later page of the learners or a filter, whether or not it could be read. */
+  atLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
+  /** Those that can change the course. Null or left out where there are none. */
+  assistants?: ConnectOffer | null;
+  /** The company's own address, for the link that is copied. */
+  address?: string | null;
 }
 
-/** What was just done. */
-function MarkNotice({ mark }: { mark: Mark }): JSX.Element | null {
-  return mark === null || mark === 'enrol' ? null : <Notice tone="info">{MARK_COPY[mark]}</Notice>;
+const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === content?.kind);
+
+/** What was just done. A copied coach starts without what the first one may read of a learner. */
+function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
+  return mark === null || mark === 'enrol' ? null : (
+    <Notice tone="info">
+      {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}
+      {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
+    </Notice>
+  );
 }
 
 type OneCourseProps = CourseScreenProps & {
@@ -113,12 +127,25 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
   );
 }
 
-/** Enrolling and a later page of the learners both open the page at its people. */
-const firstTab = ({ mark, laterLearners }: OneCourseProps): CourseTab =>
-  mark === 'enrol' || laterLearners ? 'people' : 'course';
+/** Enrolling, and a later page or a filter of the learners, open the page at its people. */
+const firstTab = ({ mark, atLearners }: OneCourseProps): CourseTab =>
+  mark === 'enrol' || atLearners ? 'people' : 'course';
 
 /** How many learners it has, or will turn out to have. */
 const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?? counts?.learners;
+
+/**
+ * The number on the tab. That of the course leaves out people who were removed or deactivated, and
+ * the list does not, so a list that is all here is counted itself.
+ */
+function peopleOf(props: CourseScreenProps): ReturnType<typeof numberOf> {
+  const list = props.learners;
+  if (list?.kind !== 'learners' || list.status !== 'all' || list.among) {
+    return numberOf(props);
+  }
+  const isWhole = list.after === null && list.next === null;
+  return isWhole ? list.rows.length : numberOf(props);
+}
 
 function Details(
   props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned' | 'learners'>,
@@ -127,7 +154,7 @@ function Details(
   const isKnown = assigned && assigned.kind !== 'missing';
   return (
     <DetailsPanel
-      {...{ course, state, content, publishing, onLeaving, tools: props.tools }}
+      {...{ course, state, content, publishing, onLeaving, abilities, tools: props.tools }}
       learners={numberOf(props)}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
@@ -143,24 +170,26 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const { course, content = WHOLE, counts, abilities, mark } = props;
   useMarkOnce(mark);
   const publishing = usePublish(course.id);
-  const { copying, refused } = useCopyLink(course.id);
+  const { copying, refused } = useCopyLink(course.id, props.address);
   const hasModules = course.moduleCounts !== undefined;
   const state = stateOf(course, hasModules ? contentsOf(content) : undefined);
-  const shared = { course, state, content, publishing };
+  const shared = { course, state, content: knownOf(course, content), publishing };
   const enrolling = { enrol: abilities.enrol, enrolNow: mark === 'enrol' };
   return (
     <S.CoursePage>
       <S.Top>
         <Trail current={course.title} />
         <CourseNotices course={course} state={state} counts={counts} refused={refused}>
-          <MarkNotice mark={mark} />
+          <MarkNotice mark={mark} course={course} />
         </CourseNotices>
       </S.Top>
       <CourseHero {...shared} {...enrolling} copying={copying} />
       <CourseTabs
         first={firstTab(props)}
-        learners={numberOf(props)}
-        course={<CoursePanel {...shared} objectives={course.objectives} />}
+        learners={peopleOf(props)}
+        course={
+          <CoursePanel {...shared} objectives={course.objectives} assistants={props.assistants} />
+        }
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}
       />

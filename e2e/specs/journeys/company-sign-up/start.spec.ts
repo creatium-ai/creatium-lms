@@ -81,6 +81,31 @@ test('start free, paste the code, make a password and go on to sign-in', async (
   await expect(page).toHaveURL(/\/protocol\/openid-connect\/auth(\?|$)/);
 });
 
+test('a reload stays on the code and on the password', async ({ page }) => {
+  await page.goto('/sign-up');
+  await page.getByLabel('Company name').fill('Oak Hill');
+  await page.getByLabel('Work email').fill(EMAIL);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(heading(page, 'Check your email')).toBeVisible();
+  await page.reload();
+  await expect(heading(page, 'Check your email')).toBeVisible();
+  await expect(page.getByRole('button', { name: `Use another email, ${EMAIL}` })).toBeVisible();
+  await page.getByLabel('Code', { exact: true }).fill(CODE);
+  await expect(heading(page, 'Create a password')).toBeVisible();
+  await page.reload();
+  await expect(heading(page, 'Create a password')).toBeVisible();
+  // One Back leads to the first screen, as it does without a reload.
+  await page.goBack();
+  await expect(heading(page, 'Sign up')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Code', { exact: true }).fill(CODE);
+  await expect(heading(page, 'Create a password')).toBeVisible();
+  await page.reload();
+  const signIn = signInRequest(page);
+  await page.getByRole('button', { name: 'Skip for now' }).click();
+  expect((await signIn).method()).toBe('POST');
+});
+
 test('sign-up works with the keyboard alone, and without a password', async ({ page }) => {
   await page.goto('/sign-up');
   await page.keyboard.press('Enter');

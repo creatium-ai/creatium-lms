@@ -10,9 +10,27 @@ import { HomeSkills } from '../paper/HomeSkills';
 import { NoCourses } from '../paper/NoCourses';
 import { EmptyCard } from '../paper/parts';
 
+/** With no course to go on with, what they have done still counts. A new person has no numbers yet. */
+function NothingOpens({ home }: { home: LearnerHome }): JSX.Element {
+  const { coach, courses, hasFinishedAll, hasHistory, hasMore, totals = null } = home;
+  return (
+    <>
+      <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} hasHistory={hasHistory} />
+      {hasHistory ? (
+        <div className={board.top} data-course="none">
+          <BoardNumbers totals={totals} />
+        </div>
+      ) : null}
+      {courses?.length ? (
+        <BoardCourses courses={courses} hasMore={hasMore} totals={totals} />
+      ) : null}
+    </>
+  );
+}
+
 /** The course to go on with and the numbers beside it, then all the courses. */
 function Main({ home }: { home: LearnerHome }): JSX.Element {
-  const { active, coach, courses, hasFinishedAll, hasMore, totals = null } = home;
+  const { active, courses, hasFinishedAll, hasMore, totals = null } = home;
   if (courses === null) {
     return (
       <div className={styles.none}>
@@ -23,7 +41,7 @@ function Main({ home }: { home: LearnerHome }): JSX.Element {
     );
   }
   if (active === null) {
-    return <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} />;
+    return <NothingOpens home={home} />;
   }
   return (
     <>
@@ -31,7 +49,7 @@ function Main({ home }: { home: LearnerHome }): JSX.Element {
         <BoardCourse course={active} hasFinishedAll={hasFinishedAll} />
         <BoardNumbers totals={totals} />
       </div>
-      <BoardCourses courses={courses} hasMore={hasMore} totals={totals} />
+      <BoardCourses courses={courses} hasMore={hasMore} totals={totals} openId={active.id} />
     </>
   );
 }

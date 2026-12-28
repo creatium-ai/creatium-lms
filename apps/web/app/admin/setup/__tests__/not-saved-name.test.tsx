@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeLookAction } from '../../(shell)/brand/_screen/actions';
+import { UNSURE_MESSAGE } from '../../_ui/state-copy';
 import { finishSetup, saveSetup } from '../actions';
 import { COMPANY, DONE, followHistory, FRESH, heading, openWizard } from './kit';
 import { PLAIN, press, radio, reload } from './kit';
@@ -19,10 +20,11 @@ vi.mock('../../(shell)/brand/_screen/actions', () => ({
 }));
 
 /** An install that was never told the company's name, before and after setup is finished. */
-const initial = { ...FRESH, slug: null, name: 'My organisation' };
-const finished = { ...DONE, slug: null, name: 'My organisation' };
+const initial = { ...FRESH, slug: null, name: 'My organization' };
+const finished = { ...DONE, slug: null, name: 'My organization' };
 const INK = { mainColor: '#1D2424', accentColor: '#D9A73E' };
 const NOT_YET = 'Your company name is not saved yet.';
+const MAYBE_NOT = 'Your company name may not be saved yet.';
 const KEEPS =
   'If you skip, your company name stays in this tab, and you can save it on the last page.';
 
@@ -68,7 +70,7 @@ it('says before Skip is pressed that the name is not lost by it', async () => {
 
 it('names the color too when that was not saved either', async () => {
   openWizard('', { initial });
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   await failToSave();
   expect(said()).toContain('If you skip, your company name and color stay in this tab');
 });
@@ -88,7 +90,7 @@ it('still has the name after Skip and Back, and after a reload', async () => {
 it('saves the name on the last page, and the color with it', async () => {
   vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...PLAIN, look: INK } });
   openWizard('', { initial });
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   await failToSave();
   press('Skip');
   await skipToTheEnd();
@@ -100,7 +102,7 @@ it('saves the name on the last page, and the color with it', async () => {
   await waitFor(() => expect(status()).toBe('Saved.'));
   expect(saveSetup).toHaveBeenLastCalledWith(COMPANY, {
     name: 'Oak Hill',
-    previousName: 'My organisation',
+    previousName: 'My organization',
     version: finished.version,
     finish: false,
   });
@@ -121,6 +123,28 @@ it('says why when it fails again there, and can be tried once more', async () =>
   expect(status()).toContain(NOT_YET);
   // There is no Skip on this page.
   expect(status()).not.toMatch(/skip/i);
+});
+
+it('says that the name may be saved when no answer came, and still keeps it on Skip', async () => {
+  openWizard('', { initial });
+  vi.mocked(saveSetup).mockRejectedValueOnce(new Error('private'));
+  fireEvent.change(field(), { target: { value: 'Oak Hill' } });
+  press('Continue');
+  await waitFor(() => expect(said()).toBe(`${UNSURE_MESSAGE} ${KEEPS}`));
+});
+
+it('says on the last page that it may not be saved, only while that is not known', async () => {
+  openWizard('', { initial });
+  await failToSave();
+  press('Skip');
+  await skipToTheEnd();
+  vi.mocked(saveSetup).mockResolvedValueOnce({ kind: 'unreachable' });
+  press('Save again');
+  await waitFor(() => expect(status()).toBe(`${MAYBE_NOT} ${UNSURE_MESSAGE}Save again`));
+  vi.mocked(saveSetup).mockResolvedValueOnce({ kind: 'refused' });
+  press('Save again');
+  await waitFor(() => expect(status()).toContain(NOT_YET));
+  expect(status()).not.toContain(MAYBE_NOT);
 });
 
 it('says that someone else changed the name, and has what was typed after a reload', async () => {
@@ -162,15 +186,15 @@ describe('when someone else saved another name meanwhile', () => {
 
   it('tells which name it was typed for, and says that it changed', async () => {
     await conflict();
-    expect(lastSent()).toMatchObject({ name: 'Oak Hill', previousName: 'My organisation' });
+    expect(lastSent()).toMatchObject({ name: 'Oak Hill', previousName: 'My organization' });
     await conflict();
-    expect(lastSent()).toMatchObject({ previousName: 'My organisation' });
+    expect(lastSent()).toMatchObject({ previousName: 'My organization' });
   });
 
   it('still knows it after a reload', async () => {
     reload({ initial: west });
     await conflict();
-    expect(lastSent()).toMatchObject({ previousName: 'My organisation' });
+    expect(lastSent()).toMatchObject({ previousName: 'My organization' });
   });
 
   it('saves over it once the person was told and reloaded the page', async () => {

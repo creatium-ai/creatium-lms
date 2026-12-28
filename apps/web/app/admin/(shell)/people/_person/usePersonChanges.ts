@@ -3,6 +3,7 @@
 import type { Person } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changePersonAction } from '../_actions/actions';
 import type { ChangeResult } from '../_actions/change';
 import { changedBehindYou, type PersonAction } from './rules';
@@ -30,7 +31,8 @@ function isStale(shown: Person, action: PersonAction, result: SentResult): boole
   if (result.kind === 'done') {
     return changedBehindYou(shown, action, result.person);
   }
-  return result.kind === 'refused' && result.person !== null
+  // Another email is told in the form, beside what was typed.
+  return result.kind === 'refused' && result.reason !== 'email_moved' && result.person !== null
     ? changedBehindYou(shown, null, result.person)
     : false;
 }
@@ -44,9 +46,13 @@ async function send(id: string, action: PersonAction): Promise<SentResult> {
   }
 }
 
-/** Sends one change at a time for one person and keeps how it ended. */
-export function usePersonChanges(person: Person): PersonChanges {
+/**
+ * Sends one change at a time for one person and keeps how it ended. `onStart` runs as each one goes
+ * out, for what the page says that the change can make untrue.
+ */
+export function usePersonChanges(person: Person, onStart?: () => void): PersonChanges {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const busy = useRef(false);
   const [pending, setPending] = useState<PersonAction | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -60,6 +66,7 @@ export function usePersonChanges(person: Person): PersonChanges {
       busy.current = true;
       setPending(action);
       setOutcome(null);
+      onStart?.();
       const result = await send(person.id, action);
       busy.current = false;
       setPending(null);
@@ -67,10 +74,12 @@ export function usePersonChanges(person: Person): PersonChanges {
       setStale(isStale(person, action, result));
       if (result.kind === 'signed_out') {
         router.refresh();
+      } else if (result.kind === 'unreachable') {
+        leaveStale();
       }
       return result;
     },
-    [person, router],
+    [person, router, onStart, leaveStale],
   );
   const clear = useCallback(() => setOutcome(null), []);
   return { pending, outcome, stale, run, clear };

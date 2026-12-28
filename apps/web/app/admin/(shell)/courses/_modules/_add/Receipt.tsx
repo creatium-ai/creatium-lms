@@ -1,0 +1,94 @@
+'use client';
+
+import type { JSX } from 'react';
+import { RECEIPT as R } from './add-copy';
+import * as S from './add-styles';
+import { isBlank, nameOfNew } from './adding';
+import { KindIcon } from '../../_outline/KindIcon';
+import { LessonIcon } from './ChooseStep';
+import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
+import type { AddForm } from './useAddForm';
+import type { AddTool } from './useAddTool';
+import type { DirectState } from './useDirectLessons';
+import type { Picking } from './usePicking';
+
+interface ReceiptProps {
+  choice: Choice | null;
+  form: AddForm;
+  picking: Picking;
+  direct: DirectState;
+  tool: AddTool;
+  /** The module it goes to. */
+  into: string;
+  /** Why nothing more fits, or null. */
+  limit: string | null;
+}
+
+/** What is about to be added, and where. */
+function about({ choice, form, tool, picking, direct, into }: ReceiptProps): {
+  what: string;
+  where: string;
+} {
+  if (choice === null) {
+    return { what: into, where: direct.review ? '' : 'What you add belongs to this course only' };
+  }
+  if (choice === 'library') {
+    const { chosen } = picking;
+    return chosen.length > 0
+      ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
+      : { what: R.choose, where: R.place('', into) };
+  }
+  if (choice === 'package') {
+    return { what: R.package, where: R.place(R.allLessons, into) };
+  }
+  if (choice === 'tool' && tool.view?.kind === 'list') {
+    return { what: R.tool, where: R.place(tool.name, into) };
+  }
+  if (isLinked(choice)) {
+    return { what: R.of(choice, form.format), where: R.place(nameOfNew(form.values), into) };
+  }
+  return { what: '', where: '' };
+}
+
+const isTiled = (choice: Choice | null): choice is Tiled =>
+  choice !== null && choice !== 'tool' && choice !== 'library';
+
+const isPractice = (choice: Choice | null): boolean =>
+  TO_PRACTICE.some((practice) => practice === choice);
+
+/** What the last press did, while there is nothing new to tell about. */
+function saidOf({ choice, form, tool, picking, limit }: ReceiptProps): string {
+  if (choice === 'library' && picking.chosen.length > 0) {
+    return limit ?? (picking.overLimit ? R.overLimit(picking.room) : '');
+  }
+  const isTyping = choice === 'tool' ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
+  return limit ?? (isTyping ? '' : (form.added.at(-1) ?? ''));
+}
+
+function Sign({ choice }: Pick<ReceiptProps, 'choice'>): JSX.Element | null {
+  if (choice !== 'tool' && !isTiled(choice)) {
+    return null;
+  }
+  return (
+    <S.Round data-sign data-tone={isPractice(choice) ? 'gold' : undefined}>
+      {choice === 'tool' ? <KindIcon kind="lti" /> : <LessonIcon kind={choice} />}
+    </S.Round>
+  );
+}
+
+/** The start of the bottom bar: what is added and where, or what just was. */
+export function Receipt(props: ReceiptProps): JSX.Element {
+  const { choice } = props;
+  const { what, where } = about(props);
+  const said = saidOf(props);
+  return (
+    <S.Receipt>
+      {what ? <Sign choice={choice} /> : null}
+      <div>
+        {what ? <S.What>{what}</S.What> : null}
+        {said ? null : <S.Where>{where}</S.Where>}
+        <S.Where role="status">{said}</S.Where>
+      </div>
+    </S.Receipt>
+  );
+}

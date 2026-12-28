@@ -56,6 +56,10 @@ export async function searchPeople(input: unknown): Promise<SearchResult> {
 }
 
 function outcomeOf(failure: ApiFailure): EnrolOutcome {
+  // The page let only a day to come be chosen, so a refused one is past their end.
+  if (failure.kind === 'invalid' && failure.paths.includes('body.due.at')) {
+    return 'ends_before';
+  }
   const { kind } = failureOf(failure);
   // A deactivated person, or now and then a change that gave way to another one.
   return kind === 'conflict' ? 'deactivated' : kind;
@@ -79,7 +83,11 @@ export async function enrolRound(
   return Promise.all(
     round.data.map(async (userId): Promise<Enrolled> => {
       const answer = await enrolPerson(course.data.courseId, userId, due.data);
-      return { userId, outcome: answer.ok ? 'enrolled' : outcomeOf(answer) };
+      if (!answer.ok) {
+        return { userId, outcome: outcomeOf(answer) };
+      }
+      const already = answer.data.changed === false ? ({ already: true } as const) : {};
+      return { userId, outcome: 'enrolled', ...already };
     }),
   );
 }

@@ -4,6 +4,7 @@ import { SAMPLE_ORGANISATION_ID } from '../sample-data/ids.js';
 import { auditEvents, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { findCourse } from './authoring.js';
+import { holdAnyCategory } from './category-lock.js';
 import { type CourseRow } from './content-values.js';
 import { addReadyCourses, readyCourseId, type ReadyCourse } from './ready-courses.js';
 import { sameId } from './sample.js';
@@ -68,6 +69,8 @@ export function giveReadyCourses(
 ): Promise<boolean> {
   const { organisationId } = actor;
   return db.transaction(async (tx) => {
+    // Before the company, as every other save does: a rename finds the courses given here.
+    await holdAnyCategory(tx, organisationId);
     const company = await holdCompany(tx, organisationId, skipBusy);
     if (!company) {
       return false;

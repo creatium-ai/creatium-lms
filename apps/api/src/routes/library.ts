@@ -1,6 +1,5 @@
 import {
   AddLibraryItemBody,
-  LibraryContent,
   type LibraryContentInput,
   LibraryItem,
   LibraryItemParams,
@@ -12,20 +11,22 @@ import {
 import {
   addLibraryItem,
   type Database,
+  findLibraryItem,
   haveAllPages,
   type LibraryContentValues,
-  type LibraryItemRecord,
   listLibraryItems,
   listLibraryWithUploads,
   setLibraryItemArchived,
   updateLibraryItem,
-  type UploadedVideo,
 } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
-import { EnrolmentListKey, iso, isoOrNull, toContent, toContentValues } from './course-shapes.js';
+import { noSuchTool, requireOpenTool } from './course-content.js';
+import { EnrolmentListKey, toContentValues } from './course-shapes.js';
+import { found, toLibraryItem, toUploadedItem } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
@@ -33,7 +34,7 @@ const ACCESS = 'courses.manage';
 const LIBRARY = '/library-items';
 const ONE = `${LIBRARY}/:libraryItemId`;
 
-function toValues(content: LibraryContentInput): LibraryContentValues {
+export function toValues(content: LibraryContentInput): LibraryContentValues {
   if (content.kind === 'page') {
     return toPageValues(content);
   }
@@ -41,8 +42,16 @@ function toValues(content: LibraryContentInput): LibraryContentValues {
   if (kind === 'coach' || kind === 'roleplay') {
     return { kind, contentUrl, completionRule: 'on_result', launchTargetId: content.targetId };
   }
-  return { ...toContentValues(content), ...linkShown(content), kind, contentUrl };
+  // A tool without an address takes that of the tool.
+  return {
+    ...toContentValues(content),
+    ...linkShown(content),
+    kind,
+    contentUrl: contentUrl ?? '',
+  };
 }
+
+const noSuchPage = (): ApiError => new ApiError('not_found', 'There is no such page');
 
 /** A page of another organisation is answered like one that is not there. */
 async function requirePage(
@@ -51,48 +60,28 @@ async function requirePage(
   content: LibraryContentInput | undefined,
 ): Promise<void> {
   if (content?.kind === 'page' && !(await haveAllPages(db, organisationId, [content.pageId]))) {
-    throw new ApiError('not_found', 'There is no such page');
+    throw noSuchPage();
   }
 }
 
-const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
-  id: item.id,
-  title: item.title,
-  description: item.description,
-  content: LibraryContent.parse(toContent(item)),
-  thumbnailUrl: item.thumbnailUrl,
-  usedInCourses: item.usedInCourses,
-  archivedAt: isoOrNull(item.archivedAt),
-  createdAt: iso(item.createdAt),
-  updatedAt: iso(item.updatedAt),
-});
+function withItsTool<Item>(item: Item | 'no_such_tool'): Item {
+  if (item === 'no_such_tool') {
+    throw noSuchTool();
+  }
+  return item;
+}
 
-/** The library keeps no row for it: its id is that of its course. */
-const toUploadedItem = ({ course, video }: UploadedVideo): LibraryItem => ({
-  id: course.id,
-  courseId: course.id,
-  title: course.title,
-  description: course.description,
-  content: LibraryContent.parse(toContent(course, video)),
-  thumbnailUrl: course.thumbnailUrl,
-  coverPhoto: course.coverPhoto,
-  coverVersion: course.coverVersion,
-  usedInCourses: 0,
-  archivedAt: null,
-  createdAt: iso(course.createdAt),
-  updatedAt: iso(course.updatedAt),
-});
+/** The page can go after `requirePage` found it: the sweep takes old ones that nothing names. */
+function withItsPage<Item>(item: Item | 'no_such_page'): Item {
+  if (item === 'no_such_page') {
+    throw noSuchPage();
+  }
+  return item;
+}
 
 /** An uploaded video cannot be put away, nor go into another course. */
 const holdsUploads = ({ kind, forCourse, archived }: LibraryListQuery): boolean =>
   !forCourse && !archived && (kind === undefined || kind === 'video');
-
-function found(item: LibraryItemRecord | undefined): LibraryItem {
-  if (!item) {
-    throw new ApiError('not_found', 'There is no such library item');
-  }
-  return toLibraryItem(item);
-}
 
 function registerList(api: Api, db: () => Database): void {
   api.route({
@@ -122,7 +111,20 @@ function registerList(api: Api, db: () => Database): void {
   });
 }
 
-function registerAdd(api: Api, db: () => Database): void {
+function registerRead(api: Api, db: () => Database): void {
+  api.route({
+    method: 'get',
+    path: ONE,
+    access: ACCESS,
+    params: LibraryItemParams,
+    response: LibraryItem,
+    errors: ['not_found'],
+    handler: async ({ principal, params }) =>
+      found(await findLibraryItem(db(), principal.organisationId, params.libraryItemId)),
+  });
+}
+
+function registerAdd(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
     method: 'post',
     path: LIBRARY,
@@ -130,16 +132,17 @@ function registerAdd(api: Api, db: () => Database): void {
     body: AddLibraryItemBody,
     response: LibraryItem,
     status: 201,
-    errors: ['not_found'],
+    errors: ['not_found', 'lti_unavailable'],
     handler: async ({ principal, body, requestId }) => {
       const { content, description, ...rest } = body;
       await requirePage(db(), principal.organisationId, content);
+      await requireOpenTool(db, principal, content, lti);
       const item = await addLibraryItem(db(), actorOf(principal, requestId), {
         ...rest,
         description: description || null,
         content: toValues(content),
       });
-      return toLibraryItem(item);
+      return toLibraryItem(withItsTool(withItsPage(item)));
     },
   });
 }
@@ -160,7 +163,7 @@ function change(
   return updateLibraryItem(db, actor, id, changes, seen);
 }
 
-function registerChange(api: Api, db: () => Database): void {
+function registerChange(api: Api, db: () => Database, lti: () => LtiContext): void {
   /** Changes the library alone. Courses that have the item keep the copy they took. */
   api.route({
     method: 'patch',
@@ -169,18 +172,21 @@ function registerChange(api: Api, db: () => Database): void {
     params: LibraryItemParams,
     body: UpdateLibraryItemBody,
     response: LibraryItem,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'lti_unavailable'],
     handler: async ({ principal, params, body, requestId }) => {
       await requirePage(db(), principal.organisationId, body.content);
+      await requireOpenTool(db, principal, body.content, lti);
       const actor = actorOf(principal, requestId);
       const item = await change(db(), actor, params.libraryItemId, body);
       if (item === 'changed_elsewhere') {
         throw new ApiError('conflict', 'This item was changed since it was read');
       }
-      return found(item);
+      return found(withItsTool(withItsPage(item)));
     },
   });
+}
 
+function registerArchive(api: Api, db: () => Database): void {
   for (const [action, archived] of [
     ['archive', true],
     ['restore', false],
@@ -192,18 +198,24 @@ function registerChange(api: Api, db: () => Database): void {
       access: ACCESS,
       params: LibraryItemParams,
       response: LibraryItem,
-      errors: ['not_found'],
+      errors: ['not_found', 'conflict'],
       handler: async ({ principal, params, requestId }) => {
         const actor = actorOf(principal, requestId);
-        return found(await setLibraryItemArchived(db(), actor, params.libraryItemId, archived));
+        const item = await setLibraryItemArchived(db(), actor, params.libraryItemId, archived);
+        if (item === 'no_such_tool') {
+          throw new ApiError('conflict', 'The tool this item opens was removed');
+        }
+        return found(item);
       },
     });
   }
 }
 
-/** What authors can add to any course: links, videos, pages, coaches and roleplays. */
-export function registerLibraryRoutes(api: Api, db: () => Database): void {
+/** What authors can add to any course: links, videos, pages, coaches, roleplays and outside tools. */
+export function registerLibraryRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
   registerList(api, db);
-  registerAdd(api, db);
-  registerChange(api, db);
+  registerRead(api, db);
+  registerAdd(api, db, lti);
+  registerChange(api, db, lti);
+  registerArchive(api, db);
 }

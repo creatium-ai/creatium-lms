@@ -1,6 +1,9 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { CoursesPage, COURSES_PATH } from './courses-page';
 
+/** On a phone, the library's step is left by the cross of the dialog alone. */
+const CROSS_ALONE_BELOW = 560;
+
 /** Page object for the modules of a course and their items, in New course and on their own page. */
 export class ModulesPage {
   readonly courses: CoursesPage;
@@ -59,24 +62,30 @@ export class ModulesPage {
   }
 
   addItemTo(module: string): Locator {
-    return this.courses.button(`Add lesson to ${module}`);
+    return this.courses.addItemTo(module);
   }
 
   /** Opens the dialog where a package for a module is chosen. */
   async startPackage(module: string): Promise<void> {
-    await this.courses.startItem(module);
-    await this.courses.dialog.getByRole('radio', { name: 'A SCORM or cmi5 package' }).check();
+    await this.courses.startItem(module, 'SCORM or cmi5');
   }
 
   /** Adds an item of the library to a module, and closes the dialog. */
   async addFromLibrary(title: string, module = 'Untitled'): Promise<void> {
     const { dialog } = this.courses;
-    await this.addItemTo(module).click();
+    await this.courses.startItem(module, 'From the library');
     await dialog.getByRole('searchbox', { name: 'Search the library' }).fill(title);
     await expect(dialog.getByRole('listitem')).toHaveCount(1);
-    await dialog.getByRole('button', { name: `Add ${title}`, exact: true }).click();
+    await this.courses.libraryItem(title).click();
+    await this.courses.dialogButton('Add lesson').click();
     await expect(dialog.getByText(`${title} added to ${module}.`)).toBeVisible();
-    await this.courses.dialogButton('Done').click();
+    await this.leaveLibrary('Done').click();
+  }
+
+  /** What closes the dialog at the library's step: "Done" once something was added. */
+  leaveLibrary(name: 'Cancel' | 'Done'): Locator {
+    const width = this.page.viewportSize()?.width ?? 0;
+    return this.courses.dialogButton(width < CROSS_ALONE_BELOW ? 'Close' : name);
   }
 
   /** The six dots a module or an item is dragged by, on a wide page. */

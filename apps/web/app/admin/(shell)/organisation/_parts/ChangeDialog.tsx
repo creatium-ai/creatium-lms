@@ -12,7 +12,7 @@ interface ChangeDialogProps {
   submitLabel: string;
   /** True while there is nothing to send yet. */
   notReady?: boolean;
-  change: UnitChange;
+  change: Pick<UnitChange, 'busy' | 'error'>;
   onSubmit: () => void;
   onClose: () => void;
   children: ReactNode;

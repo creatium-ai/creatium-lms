@@ -31,6 +31,30 @@ test('a guide fits a narrow phone and has no accessibility problems', async ({ p
   await expectNoA11yViolations(page);
 });
 
+for (const width of [320, 360, 390]) {
+  test(`the words of the docs buttons stay inside them at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    // "Open in ChatGPT" and the longer "Install with ChatGPT".
+    for (const guide of ['settings', 'railway']) {
+      await page.goto(`/docs/${guide}`);
+      await expect(page.locator('.acts .act').first()).toBeVisible();
+      const wide = await page.locator('.acts .act').evaluateAll(
+        (buttons, edge) =>
+          buttons
+            .filter((one) => {
+              const words = document.createRange();
+              words.selectNodeContents(one);
+              const [inner, outer] = [words.getBoundingClientRect(), one.getBoundingClientRect()];
+              return inner.left < outer.left || inner.right > outer.right || outer.right > edge;
+            })
+            .map((one) => one.textContent),
+        width,
+      );
+      expect(wide).toEqual([]);
+    }
+  });
+}
+
 test('a long name leaves the buttons of the docs on the screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/docs/railway');

@@ -9,7 +9,7 @@ export const pageSkin: MakerSkin = {
   }),
   pageText: ({ breakpoints }) => ({ [breakpoints.down('md')]: { flex: '1 1 auto' } }),
   pageTitle: ({ breakpoints }) => ({
-    [breakpoints.down('md')]: { fontSize: 24, lineHeight: 1.2, letterSpacing: '-0.03em' },
+    [breakpoints.down('md')]: { fontSize: 28, lineHeight: 1.2, letterSpacing: '-0.03em' },
   }),
   // A phone says what a page is for with its title alone. Only facts stay: see `Fact`.
   pageLead: ({ typography, breakpoints }) => ({
@@ -27,7 +27,7 @@ export const pageSkin: MakerSkin = {
         minHeight: 40,
         height: 40,
         padding: '0 16px',
-        borderRadius: 999,
+        borderRadius: 10,
       },
       '& > button > svg, & > button > span > svg': { display: 'none' },
     },
@@ -69,7 +69,7 @@ export const pageSkin: MakerSkin = {
   mediaName: ({ maker, breakpoints }) => ({
     margin: '14px 10px 4px',
     color: maker.scale.teal['700'],
-    [breakpoints.down('sm')]: { margin: 0, alignSelf: 'end', fontSize: 15 },
+    [breakpoints.down('sm')]: { margin: 0, alignSelf: 'end', fontSize: 16 },
   }),
   mediaFoot: ({ breakpoints }) => ({
     margin: '0 10px',

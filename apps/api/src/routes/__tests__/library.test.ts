@@ -44,6 +44,7 @@ describe('who may use the library', () => {
   const ROUTES = [
     ['get', '/library-items'],
     ['post', '/library-items'],
+    ['get', `/library-items/${ID}`],
     ['patch', `/library-items/${ID}`],
     ['post', `/library-items/${ID}/archive`],
     ['post', `/library-items/${ID}/restore`],
@@ -202,6 +203,15 @@ describe('changing, archiving and restoring', () => {
     ]);
     expect(events[0].subject).toMatchObject({ name: 'Final', status: 'active' });
     expect(events[0].actor?.id).toBe(author.id);
+  });
+
+  it('answers one item as it is now, and none of another organisation', async () => {
+    const added = LibraryItem.parse((await add({ title: 'Alone', content: LINK })).body);
+    const read = await author.call('get', `/library-items/${added.id}`);
+    expect(LibraryItem.parse(read.body)).toEqual(added);
+    const theirs = await seedLibraryItem(w.db, w.otherOrg);
+    const refused = await author.call('get', `/library-items/${theirs}`);
+    expect([refused.status, codeOf(refused)]).toEqual([404, 'not_found']);
   });
 
   it('refuses a change from a copy someone else has changed since', async () => {

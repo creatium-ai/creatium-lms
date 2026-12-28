@@ -2,6 +2,8 @@ import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { change, stored } from '../../../helpers/learning';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { expectPlayCounted, followReports, RESUMED_AT } from '../../../helpers/play-counted';
+import { watchCompletion } from '../../../helpers/watch-completion';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSE_IDS } from '../../../mock-api/courses';
 import { LearnerPage } from '../../../pages/learner-page';
@@ -18,6 +20,12 @@ const SMALL_ON_ITS_SIDE = [
 const ENDED = /has ended, but not enough of it has played/;
 
 const seconds = (ms: number): number => ms / 1000;
+
+/** By the picture and not by the clock: on a busy machine a clip starts to move seconds late. */
+const hasPlayedTo = (learner: LearnerPage, position: number) =>
+  expect
+    .poll(() => learner.position(), { intervals: [100], timeout: 20_000 })
+    .toBeGreaterThan(position);
 
 test.describe('a video course', () => {
   test('nothing starts until the learner presses start; then the browser plays it', async ({
@@ -55,9 +63,11 @@ test.describe('a video course', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.lifting);
+    // The video ends a few seconds later, so it is looked at in the moment it is said, not after.
+    const playback = await watchCompletion(page);
     await learner.button('Play video').click();
     await expect(learner.completed).toBeVisible({ timeout: 10_000 });
-    expect(await learner.isPaused()).toBe(false);
+    expect(await playback()).toEqual({ playingWhenSaid: true, stops: 0 });
     await expect(learner.video).toBeVisible();
     await expect(learner.backToCourses).toBeVisible();
     expect((await stored(request, token, COURSE_IDS.lifting)).completedAt).not.toBeNull();
@@ -143,24 +153,20 @@ test.describe('a video course', () => {
     request,
     signInAs,
   }) => {
+    const reports = followReports(page);
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
-    const started = Date.now();
     await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
-    await learner.setSpeed(2);
+    const faster = await learner.setSpeed(2);
     await expect(learner.main).toContainText('Faster than normal speed counts as real time');
-    await page.waitForTimeout(5000);
+    // By the video's own clock: a slow machine can hold a video still that says it is playing.
+    await expect.poll(() => learner.position(), { timeout: 15_000 }).toBeGreaterThan(faster + 8);
     await learner.pause();
-    const wall = seconds(Date.now() - started);
-    await expect
-      .poll(async () => (await stored(request, token, COURSE_IDS.fire)).attempt?.claimedSeconds)
-      .toBeGreaterThan(23);
-    const after = await stored(request, token, COURSE_IDS.fire);
-    // Counting the video's own time would claim close to twice the wall clock.
-    expect((after.attempt?.claimedSeconds ?? 0) - 20).toBeLessThanOrEqual(wall * 1.2);
-    expect(await learner.position()).toBeGreaterThan(20 + wall * 1.5);
+    // Two seconds of the video take one to play. Counting the video's own time would say twice that.
+    const realTime = faster - RESUMED_AT + ((await learner.position()) - faster) / 2;
+    await expectPlayCounted({ page, learner, request, token, reports }, realTime);
   });
 
   test('a video shorter than its typed length ends with an honest note', async ({
@@ -205,8 +211,7 @@ test.describe('a video course', () => {
     await change(request, token, { action: 'slow-reports' });
     await learner.openCourse(COURSE_IDS.fire);
     await learner.button('Resume video').click();
-    await expect.poll(() => learner.isPaused()).toBe(false);
-    await page.waitForTimeout(3500);
+    await hasPlayedTo(learner, 22.5);
     expect((await stored(request, token, COURSE_IDS.fire)).calls.progress).toBe(0);
     await learner.link('My courses').click();
     await expect(learner.heading('My courses')).toBeVisible();
@@ -225,8 +230,7 @@ test.describe('a video course', () => {
     await change(request, token, { action: 'slow-reports' });
     await learner.openCourse(COURSE_IDS.fire);
     await learner.button('Resume video').click();
-    await expect.poll(() => learner.isPaused()).toBe(false);
-    await page.waitForTimeout(3500);
+    await hasPlayedTo(learner, 22.5);
     await page.goto('about:blank');
     await expect
       .poll(async () => (await stored(request, token, COURSE_IDS.fire)).attempt?.timeSpentSeconds)

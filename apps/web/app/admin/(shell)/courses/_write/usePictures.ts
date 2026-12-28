@@ -2,22 +2,29 @@
 
 import type { Editor } from '@tiptap/core';
 import { useCallback, useState } from 'react';
+import { COPY as BRAND_COPY } from '../../brand/_screen/copy';
 import { shrink } from '../../brand/_screen/shrink';
+import { whyNot, type WhyNot } from '../../brand/_screen/why-not';
 import { sendPicture } from './pages-client';
-import { putBlock } from './put-block';
+import { putPart } from './put';
 import { WRITE_COPY as C } from './write-copy';
+
+const WORDS: Record<WhyNot, string> = {
+  unreadable: C.notPicture,
+  tooLarge: BRAND_COPY.tooLarge,
+};
 
 async function addOne(editor: Editor, file: File): Promise<string | null> {
   const picture = await shrink(file, 'page');
   if (picture === null) {
-    return C.notPicture;
+    return WORDS[await whyNot(file)];
   }
   const answer = await sendPicture(picture);
   if (!answer.ok) {
     return C.notAdded;
   }
   if (!editor.isDestroyed) {
-    putBlock(editor, { type: 'image', attrs: { pictureId: answer.data.id, alt: '' } });
+    putPart(editor, { type: 'image', attrs: { pictureId: answer.data.id, alt: '' } });
   }
   return null;
 }
@@ -47,5 +54,7 @@ export function usePictures() {
       return now === C.leftOut ? null : now;
     });
   }, []);
-  return { isAdding, problem, add, leaveOut };
+  const [tableProblem, setTableProblem] = useState<string | null>(null);
+  const message = [problem, tableProblem].filter(Boolean).join(' ') || null;
+  return { isAdding, problem: message, add, leaveOut, setTableProblem };
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SeenTime } from './seen-time.js';
 
 /** The changes to connectors that the audit log records. */
 export const CONNECTOR_ACTIONS = [
@@ -47,9 +48,24 @@ export type ConnectorAppBody = z.infer<typeof ConnectorAppBody>;
  * change is refused when that is no longer so. Left out, nothing is compared.
  */
 export const ConnectorAppSeen = z.strictObject({
-  savedAt: z.union([z.literal('none'), z.iso.datetime()]).optional(),
+  savedAt: SeenTime.optional(),
 });
 export type ConnectorAppSeen = z.infer<typeof ConnectorAppSeen>;
+
+/**
+ * The providers that whoever runs the server can set up a ready-made app for. HubSpot and Salesforce
+ * limit an app that other companies use, so there each company makes its own.
+ */
+export const READY_MADE_PROVIDERS = [
+  'google_drive',
+  'onedrive',
+  'notion',
+  'google_calendar',
+  'outlook_calendar',
+  'jira',
+  'linear',
+  'github',
+] as const;
 
 /** A provider people can sign in to once its app is saved. Never holds the secret. */
 export const ConnectorAppState = z.object({
@@ -57,8 +73,12 @@ export const ConnectorAppState = z.object({
   name: z.string(),
   /** What the admin enters at the provider as the redirect address. */
   returnUrl: z.string(),
-  /** Null until an app is saved. */
+  /** The organisation's own app. Null when it has none. */
   clientId: z.string().nullable(),
+  /** The server has a ready-made app for it, so turning it on needs no details. */
+  readyMade: z.boolean(),
+  /** Whose app people sign in through; null while it is off. */
+  uses: z.enum(['own', 'ready_made']).nullable(),
   savedAt: z.iso.datetime().nullable(),
   /** How many people connected their account. */
   people: z.number().int(),

@@ -3,6 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import { courseRequests } from '../../../helpers/courses-api';
 import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { atEverySize } from '../../../helpers/every-size';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -88,6 +89,10 @@ test('a course people are enrolled in gets another tool after a question', async
   await expect(tool(page)).toContainText(NEW);
 });
 
+/** The page reads itself again after a save. A reload before that would cancel the request. */
+const nextRead = (page: Page) =>
+  page.waitForEvent('requestfinished', (request) => /[?&]_rsc=/.test(request.url()));
+
 test('nothing is asked for a draft without people, or for another link in the same tool', async ({
   page,
   signInAs,
@@ -97,8 +102,10 @@ test('nothing is asked for a draft without people, or for another link in the sa
   const { courses } = await opened({ page, request, token });
   await courses.button(CHANGE).click();
   await chooseNew(page);
+  const isRead = nextRead(page);
   await save(page).click();
   await expect(courses.main.getByText(DONE)).toBeVisible();
+  await isRead;
 
   const enrolled = await opened({ page, request, token }, [FIXTURES.plain]);
   await enrolled.courses.button(CHANGE).click();
@@ -107,13 +114,39 @@ test('nothing is asked for a draft without people, or for another link in the sa
   await expect(form(page)).toContainText('Enter a full web address that starts with https://.');
   await expectSound(page);
   await link(page).fill('https://quiz.example.org/part-2');
+  const isReadAgain = nextRead(page);
   await save(page).click();
   await expect(courses.main.getByText(DONE)).toBeVisible();
+  await isReadAgain;
   await page.reload();
   await courses.openTab('Details');
   await courses.button(CHANGE).click();
   await expect(tool(page)).toContainText(OLD);
   await expect(link(page)).toHaveValue('https://quiz.example.org/part-2');
+});
+
+test('a copy made without an answer is not opened as the copy of what the course is by now', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const token = await signInAs('it-admin');
+  const { courses } = await opened({ page, request, token });
+  const opens = courses.details.locator('dt:text-is("Outside tool") + dd');
+  const answerAgain = await loseAnswers(page, new URL(page.url()).pathname);
+  await courses.button('Copy course').click();
+  await expect(courses.main.getByText(/could not be reached/)).toBeVisible();
+  await answerAgain();
+
+  await courses.button(CHANGE).click();
+  await chooseNew(page);
+  await save(page).click();
+  await expect(opens).toHaveText(NEW);
+  await courses.button('Copy course').click();
+  await expect(courses.heading('Copy of Practice call')).toBeVisible();
+  await expect(courses.main.getByText(/This is your copy/)).toBeVisible();
+  await courses.openTab('Details');
+  await expect(opens).toHaveText(NEW);
 });
 
 test('a course that opens something else has no tool to change', async ({ page, signInAs }) => {

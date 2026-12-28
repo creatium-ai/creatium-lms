@@ -6,6 +6,7 @@ import type { TableSelection } from './Table.types';
 export interface TableSelectionView {
   page: SelectionState;
   isSelected: (id: string) => boolean;
+  unavailable: (id: string) => string | undefined;
   toggle: (id: string) => void;
   toggleAll: () => void;
 }
@@ -21,11 +22,14 @@ export function useTableSelection(
     }
     const { selected, onChange } = selection;
     const chosen = new Set(selected);
+    const unavailable = (id: string): string | undefined => selection.unavailable?.(id);
+    const open = pageIds.filter((id) => unavailable(id) === undefined);
     return {
-      page: selectionState(selected, pageIds),
+      page: selectionState(selected, open),
       isSelected: (id) => chosen.has(id),
+      unavailable,
       toggle: (id) => onChange(toggleRow(selected, id)),
-      toggleAll: () => onChange(toggleAll(selected, pageIds)),
+      toggleAll: () => onChange(toggleAll(selected, open)),
     };
   }, [selection, pageIds]);
 }

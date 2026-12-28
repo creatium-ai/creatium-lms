@@ -40,6 +40,13 @@ test.describe('the home in Atlas', () => {
     await begun.click();
     // The one not started is gone. The finished one has a new lesson, so it is in progress again.
     await expect(cardsOf(page)).toHaveCount(3);
+    const figure = (name: string): Locator =>
+      learner.main
+        .getByRole('term')
+        .filter({ hasText: name })
+        .locator('xpath=following-sibling::dd');
+    await expect(figure('In progress')).toHaveText('3');
+    await expect(figure('Completed')).toHaveText('0');
     await cardsOf(page).getByRole('link', { name: 'Data privacy basics' }).click();
     await expect(learner.heading('Data privacy basics')).toBeVisible();
   });

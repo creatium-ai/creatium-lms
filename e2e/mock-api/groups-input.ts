@@ -2,7 +2,7 @@
 import type { ErrorDetail } from '@open-lms/contracts';
 import { GROUP_LIMITS, type GroupFields, type GroupsFilter } from './groups-rules.ts';
 import { bad, failed, readCursor, readId, type Read } from './people-input.ts';
-import type { Position } from './people-rules.ts';
+import { BY_HAND, type Position } from './people-rules.ts';
 
 const CONTROL = /\p{Cc}/u;
 const CONTROL_BUT_LINES = /[^\P{Cc}\t\n\r]/u;
@@ -57,15 +57,16 @@ export function readGroupChanges(body: unknown): Read<GroupFields> {
   return details.length > 0 ? failed(...details) : { ok: true, value };
 }
 
-export function readNewGroup(body: unknown): Read<GroupFields & { name: string }> {
-  const read = readGroupChanges(body);
+export function readNewGroup(body: unknown): Read<GroupFields & { name: string; key?: string }> {
+  const { key, ...fields } = fieldsOf(body, ['name', 'description', 'key']) ?? {};
+  const read = readGroupChanges(fields);
   if (!read.ok) {
     return read;
   }
   const { name } = read.value;
   return name === undefined
     ? failed(bad('body.name'))
-    : { ok: true, value: { ...read.value, name } };
+    : { ok: true, value: { ...read.value, name, ...(typeof key === 'string' && { key }) } };
 }
 
 export function readPersonIds(body: unknown): Read<string[]> {
@@ -80,6 +81,12 @@ function searchOf(query: URLSearchParams): Read<string | undefined> {
   const q = query.get('q')?.trim();
   const wrong = q !== undefined && (q === '' || q.length > GROUP_LIMITS.search || CONTROL.test(q));
   return wrong ? failed(bad('query.q')) : { ok: true, value: q };
+}
+
+function sourceOf(query: URLSearchParams): Read<string | undefined> {
+  const source = query.get('source') ?? undefined;
+  const fits = source === undefined || source === BY_HAND;
+  return fits ? { ok: true, value: source } : failed(bad('query.source'));
 }
 
 function limitOf(query: URLSearchParams): Read<number> {
@@ -104,9 +111,12 @@ export function readGroupsQuery(
   query: URLSearchParams,
   read: ReadPosition = readCursor,
 ): Read<GroupsFilter> {
+  const total = query.get('total') === 'true';
   const [q, limit, after] = [searchOf(query), limitOf(query), afterOf(query, read)];
-  if (q.ok && limit.ok && after.ok) {
-    return { ok: true, value: { q: q.value, limit: limit.value, after: after.value } };
+  const source = sourceOf(query);
+  if (q.ok && limit.ok && after.ok && source.ok) {
+    const value = { q: q.value, source: source.value, limit: limit.value, after: after.value };
+    return { ok: true, value: { ...value, total } };
   }
-  return failed(...[q, limit, after].flatMap((read) => (read.ok ? [] : read.details)));
+  return failed(...[q, limit, after, source].flatMap((read) => (read.ok ? [] : read.details)));
 }

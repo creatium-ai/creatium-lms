@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { personWith, signedInAs } from '../../../../test/me';
 import type { ApiFailure } from '../../../_api/admin-call';
 import { loadMe } from '../../../_api/me';
@@ -80,8 +80,10 @@ it.each<[ApiFailure, string]>([
   [{ kind: 'forbidden' }, 'refused'],
   [{ kind: 'account', state: 'deactivated' }, 'refused'],
   [{ kind: 'account', state: 'company_changed' }, 'company_changed'],
-  [{ kind: 'unavailable', reason: 'network' }, 'failed'],
-  [{ kind: 'unreadable', requestId: 'req-9' }, 'failed'],
+  [{ kind: 'error', requestId: 'req-9' }, 'failed'],
+  [{ kind: 'unavailable', reason: 'auth' }, 'failed'],
+  [{ kind: 'unavailable', reason: 'network' }, 'unreachable'],
+  [{ kind: 'unreadable', requestId: 'req-9' }, 'unreachable'],
 ])('reports a refusal (%j) without revalidating the draft', async (failure, kind) => {
   vi.mocked(putSetup).mockResolvedValue({ ok: false, ...failure });
   expect(await saveSetup(organisationId, input)).toEqual({ kind });
@@ -124,6 +126,43 @@ it('finishes with the newest name, and asks nothing when someone else saved just
   expect(putSetup).toHaveBeenLastCalledWith({ name: 'West', previousName: 'West', version: 3 });
 });
 
+describe('a rename that is sent again, after an answer that was lost', () => {
+  const rename = { name: 'West', previousName: 'North School', version: 2, finish: false } as const;
+  const stored = (name: string) => ({ ok: true, data: { ...FINISHED, name } }) as const;
+
+  beforeEach(() => {
+    vi.mocked(putSetup).mockResolvedValue({ ok: false, kind: 'conflict' });
+  });
+
+  it('is saved when that is the name by now', async () => {
+    vi.mocked(fetchSetup).mockResolvedValue(stored('West'));
+    const sent = { ...rename, name: ' West ' };
+    expect(await saveSetup(organisationId, sent)).toEqual({
+      kind: 'saved',
+      setup: stored('West').data,
+    });
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/settings/general');
+  });
+
+  it.each([
+    ['someone else gave another name', stored('East')],
+    ['the name cannot be read', { ok: false, kind: 'unavailable', reason: 'network' } as const],
+  ])('is a conflict when %s', async (_why, now) => {
+    vi.mocked(fetchSetup).mockResolvedValue(now);
+    expect(await saveSetup(organisationId, rename)).toEqual({ kind: 'conflict' });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+it('tells a lost answer to finishing from one to only reading', async () => {
+  const lost = { ok: false, kind: 'unavailable', reason: 'network' } as const;
+  vi.mocked(fetchSetup).mockResolvedValueOnce(lost);
+  expect(await finishSetup(organisationId)).toEqual({ kind: 'failed' });
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: OPEN });
+  vi.mocked(putSetup).mockResolvedValue(lost);
+  expect(await finishSetup(organisationId)).toEqual({ kind: 'unreachable' });
+});
+
 it('leaves a finished setup alone, and refuses another company', async () => {
   vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FINISHED });
   expect(await finishSetup(organisationId)).toEqual({ kind: 'saved', setup: FINISHED });
@@ -138,6 +177,12 @@ it('shows the sample course in the list once it is there', async () => {
   vi.mocked(addSample).mockResolvedValueOnce({ ok: true, data: { id: 'course-1' } as never });
   expect(await addSampleAction(organisationId)).toEqual({ kind: 'added', course: 'course-1' });
   expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
+});
+
+it('tells a lost answer about the sample from a no', async () => {
+  const lost = { ok: false, kind: 'unavailable', reason: 'network' } as const;
+  vi.mocked(addSample).mockResolvedValueOnce(lost);
+  expect(await addSampleAction(organisationId)).toEqual({ kind: 'unreachable' });
 });
 
 it('adds and sends nothing once another tab is signed in to another company', async () => {

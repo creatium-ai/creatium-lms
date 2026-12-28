@@ -2,6 +2,7 @@
 // (apps/api/src/routes/groups.ts and group-members.ts). They share the people routes' state.
 import type { ErrorDetail, Permission } from '@open-lms/contracts';
 import { failure, invalid, withBody, withId, type Answer } from './answers.ts';
+import { unlessMoved } from './changed-meanwhile.ts';
 import type { MockGroup } from './groups-data.ts';
 import { readGroupChanges, readGroupsQuery, readNewGroup, readPersonIds } from './groups-input.ts';
 import {
@@ -13,7 +14,7 @@ import {
   listMembers,
   memberPositionIn,
   removeMembers,
-  toGroup,
+  toOneGroup,
   updateGroup,
   type GroupOutcome,
   type GroupRefusal,
@@ -29,12 +30,12 @@ const NAME_TAKEN: ErrorDetail[] = [{ path: 'body.name', message: 'Another group 
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
 const now = (): string => new Date().toISOString();
 
-function refusalOf(refused: GroupRefusal): Answer {
-  if (refused === 'not_found') {
-    return failure('not_found');
-  }
-  return failure('conflict', refused === 'name_taken' ? NAME_TAKEN : undefined);
-}
+const DETAILS: Partial<Record<GroupRefusal | 'members_moved', ErrorDetail[]>> = {
+  name_taken: NAME_TAKEN,
+  members_moved: [{ path: 'seenMembersHash', message: 'mock: other people are in it' }],
+};
+const refusalOf = (refused: GroupRefusal | 'members_moved'): Answer =>
+  refused === 'not_found' ? failure('not_found') : failure('conflict', DETAILS[refused]);
 const answerOf = (outcome: GroupOutcome, status = 200): Answer =>
   outcome.ok ? ok(outcome.group, status) : refusalOf(outcome.refused);
 
@@ -58,7 +59,7 @@ const LISTS: Route[] = [
     method: 'GET',
     pattern: ONE,
     access: READ,
-    run: (call, parts) => withGroup(call, parts, (group) => ok(toGroup(group))),
+    run: (call, parts) => withGroup(call, parts, (group) => ok(toOneGroup(group))),
   },
   {
     method: 'GET',
@@ -104,8 +105,13 @@ const CHANGES: Route[] = [
     access: MANAGE,
     run: ({ state, body }, parts) =>
       withId(parts, (id) =>
-        withBody(readGroupChanges(body), (given) =>
-          answerOf(updateGroup(state.groups, id, given, now())),
+        unlessMoved(
+          state.groups.find((group) => group.id === id),
+          body,
+          (sent) =>
+            withBody(readGroupChanges(sent), (given) =>
+              answerOf(updateGroup(state.groups, id, given, now())),
+            ),
         ),
       ),
   },
@@ -113,9 +119,9 @@ const CHANGES: Route[] = [
     method: 'DELETE',
     pattern: ONE,
     access: MANAGE,
-    run: ({ state }, parts) =>
+    run: ({ state, query }, parts) =>
       withId(parts, (id) => {
-        const outcome = deleteGroup(state.groups, id);
+        const outcome = deleteGroup(state.groups, id, query.get('seenMembersHash'));
         return outcome === 'deleted' ? ok(null, 204) : refusalOf(outcome);
       }),
   },

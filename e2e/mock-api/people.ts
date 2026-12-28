@@ -3,17 +3,28 @@
 // tests that change people do not see each other.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
-import type { MailOutcome, MailSettings, Permission, Person } from '@open-lms/contracts';
+import type {
+  CourseEmailsBody,
+  MailSettings,
+  Permission,
+  Person,
+  RemindersBody,
+} from '@open-lms/contracts';
 import { failure, invalid, withBody, withId, type Answer, type SentCode } from './answers.ts';
 import { GROUP_ROUTES } from './groups.ts';
+import { unlessMoved } from './changed-meanwhile.ts';
 import { seedGroups, type MockGroup } from './groups-data.ts';
 import { INVITE_ROUTES } from './invites.ts';
+import type { MockMail } from './invites-rules.ts';
+import { COURSE_EMAIL_ROUTES } from './course-emails.ts';
 import { MAIL_ROUTES } from './mail.ts';
+import { REMINDER_ROUTES } from './reminders.ts';
 import { IMPORT_ROUTES } from './people-import.ts';
 import type { CodeState } from './people-import-code.ts';
 import { treeNow } from './org-tree.ts';
 import { seedPeople } from './people-data.ts';
 import { readChanges, readNewPerson, readQuery, readRole } from './people-input.ts';
+import { learningNow } from './person-learning.ts';
 import {
   letManage,
   listed,
@@ -56,7 +67,7 @@ export type PeopleControl =
   | { op: 'editGroup'; id: string; patch: Partial<MockGroup> }
   | { op: 'removeGroup'; id: string }
   /** How every invite mail goes from now on. `not_configured` also turns `/mail/status` off. */
-  | { op: 'mail'; mode: MailOutcome; needsKey?: true }
+  | { op: 'mail'; mode: MockMail; needsKey?: true }
   /** Whether the install was told its web address. Without it no invite link can be made. */
   | { op: 'web'; known: boolean }
   /** Whether invites make each person's sign-in account, as the answers to an invite say. */
@@ -76,8 +87,12 @@ export interface State {
   failure: PeopleFailureMode | null;
   slow: { q: string; ms: number } | null;
   nobodyListed: boolean;
-  mail: MailOutcome;
+  mail: MockMail;
   mailSettings?: MailSettings['settings'];
+  /** The made-up password of those settings. No answer has it. */
+  mailPassword?: string;
+  courseEmails?: CourseEmailsBody;
+  reminders?: RemindersBody;
   /** The install has no key to seal a mail password with. */
   mailNeedsKey?: MailSettings['needsKey'];
   webKnown: boolean;
@@ -215,7 +230,9 @@ const ROUTES: Route[] = [
     run: (call, parts) =>
       withId(parts, (id) => {
         const person = call.state.people.find((candidate) => candidate.id === id);
-        return person ? { status: 200, body: shown(person) } : failure('not_found');
+        return person
+          ? { status: 200, body: { ...shown(person), learning: learningNow(call.token, id) } }
+          : failure('not_found');
       }),
   },
   {
@@ -224,8 +241,13 @@ const ROUTES: Route[] = [
     access: MANAGE,
     run: (call, parts) =>
       withId(parts, (id) =>
-        withBody(readChanges(call.body), (given) =>
-          answerOf(updatePerson(sceneOf(call, MANAGE), id, given)),
+        unlessMoved(
+          call.state.people.find((person) => person.id === id),
+          call.body,
+          (sent) =>
+            withBody(readChanges(sent), (given) =>
+              answerOf(updatePerson(sceneOf(call, MANAGE), id, given)),
+            ),
         ),
       ),
   },
@@ -265,15 +287,20 @@ const ROUTES: Route[] = [
   ...GROUP_ROUTES,
   ...INVITE_ROUTES,
   ...MAIL_ROUTES,
+  ...COURSE_EMAIL_ROUTES,
+  ...REMINDER_ROUTES,
   ...IMPORT_ROUTES,
 ];
 
 export function send(res: ServerResponse, { status, body }: Answer): void {
-  res.writeHead(status, { 'content-type': 'application/json', 'x-request-id': BROKEN_REQUEST_ID });
-  res.end(status === 204 ? undefined : JSON.stringify(body));
+  const isFile = typeof body === 'string';
+  const type = isFile ? 'text/csv; charset=utf-8' : 'application/json';
+  res.writeHead(status, { 'content-type': type, 'x-request-id': BROKEN_REQUEST_ID });
+  const text = isFile ? body : JSON.stringify(body);
+  res.end(status === 204 ? undefined : text);
 }
 
-async function readText(req: IncomingMessage): Promise<string> {
+export async function readText(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     chunks.push(chunk as Buffer);
@@ -376,8 +403,7 @@ async function run(
   if (me?.status === 'deactivated') {
     return failure('deactivated');
   }
-  const allowed = permissionsOf(me?.roles.map((held) => held.role) ?? []).includes(route.access);
-  if (!allowed && !call.overUnits) {
+  if (!permissionsNow(call.token).includes(route.access) && !call.overUnits) {
     return failure('forbidden');
   }
   try {
@@ -455,8 +481,9 @@ export function permissionsNow(token: string): string[] {
 
 /** The people and groups routes, which share one organisation per token. */
 export const isPeoplePath = (pathname: string): boolean =>
-  /^\/(?:people|groups|invites|mail|admin\/mail)(?:\/|$)/.test(pathname) ||
-  pathname.startsWith('/__people/');
+  /^\/(?:people|groups|invites|mail|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
+    pathname,
+  ) || pathname.startsWith('/__people/');
 
 /** Answers one people request, or one of a test's control requests. */
 export async function answerPeople(

@@ -3,7 +3,7 @@
 import { Button, Lozenge } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { ScimToken } from '@open-lms/contracts';
-import { When } from '../../audit-log/_screen/When';
+import { useWhen, When } from '../../audit-log/_screen/When';
 import * as C from '../_copy/sync';
 import * as S from './styles';
 
@@ -38,13 +38,13 @@ function TokenFacts({ token }: { token: ScimToken }): JSX.Element {
 }
 
 function TokenItem({ token, onRevoke }: Pick<TokenListProps, 'onRevoke'> & { token: ScimToken }) {
-  const name = C.nameOf(token.label);
+  const made = useWhen(token.createdAt);
   const works = token.revokedAt === null;
   return (
     <S.Row>
       <S.TokenText>
         <S.NameLine>
-          <S.Name>{name}</S.Name>
+          <S.Name>{C.nameOf(token.label)}</S.Name>
           <Lozenge tone={works ? 'success' : 'neutral'}>{works ? C.ACTIVE : C.REVOKED}</Lozenge>
         </S.NameLine>
         <TokenFacts token={token} />
@@ -54,7 +54,7 @@ function TokenItem({ token, onRevoke }: Pick<TokenListProps, 'onRevoke'> & { tok
           <Button
             variant="secondary"
             size="sm"
-            aria-label={C.revokeLabel(name)}
+            aria-label={C.revokeLabel(C.calledBy(token.label, made))}
             onClick={() => onRevoke(token)}
           >
             {C.REVOKE.open}

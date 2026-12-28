@@ -3,7 +3,6 @@ import { expect, test } from '../../../fixtures/test';
 import { noMockApi } from '../../../helpers/mock-api';
 import { EDGE_SIZES, SIZES } from '../../../helpers/sizes';
 import { expectSound } from '../../../helpers/sound';
-import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
 import { CoursesPage, COURSES_PATH } from '../../../pages/courses-page';
 import { LibraryPage } from '../../../pages/library-page';
@@ -41,56 +40,37 @@ async function expectNoteFits(page: Page, part: Locator): Promise<void> {
   }
 }
 
-test('a video page given as a file in a new course becomes a link in one press', async ({
+test('a new video plays in the course, and a file asks for its length', async ({
   page,
   signInAs,
-  isMobile,
 }) => {
-  test.slow();
   const courses = new CoursesPage(page);
   const modules = new ModulesPage(page);
   const { dialog } = courses;
+  const minutes = courses.dialogField('Minutes');
   await signInAs('author');
   await courses.startCourse('Talking about price');
-  await courses.startItem();
-  await dialog.getByRole('radio', { name: 'A video file' }).check();
+  await courses.startItem('Untitled', 'Video');
 
-  await test.step('it is said at the field, and the lesson does not go in', async () => {
-    await courses.dialogField('Address').fill(WATCH);
-    await courses.dialogField('Title').fill(TITLE);
-    await courses.dialogField('Minutes').fill('4');
-    await expect(dialog.getByText(NOTE)).toBeVisible();
-    await courses.dialogButton('Add').click();
-    await expect(courses.dialogField('Address')).toBeFocused();
-    await expect(dialog.getByText(REFUSED)).toBeVisible();
-    if (isMobile) {
-      await expectTouchTarget(makeLink(dialog), 'make it a link');
-    }
-    await expectNoteFits(page, dialog);
-  });
-
-  await test.step('one press makes it a link that plays on the course page', async () => {
-    await makeLink(dialog).click();
-    await expect(dialog.getByRole('radio', { name: 'A link or embed code' })).toBeChecked();
-    await expect(dialog.getByRole('switch', { name: 'Show inside the course page' })).toBeChecked();
-    await expect(courses.dialogField('Address')).toBeFocused();
-    await expect(courses.dialogField('Address')).toHaveValue(WATCH);
-    await expect(courses.dialogField('Title')).toHaveValue(TITLE);
-    await expect(dialog.getByText(NOTE)).toHaveCount(0);
-    await expect(dialog.getByText(REFUSED)).toHaveCount(0);
+  await test.step('a page of videos needs nothing but its link', async () => {
+    await courses.dialogField('Link').fill(WATCH);
+    await courses.dialogField('Name').fill(TITLE);
+    await expect(dialog.getByText(/^Opens inside the course\./)).toBeVisible();
+    await expect(minutes).toHaveCount(0);
     await expectSound(page);
-    await courses.dialogButton('Add').click();
+    await courses.dialogButton('Add video').click();
+    await expect(dialog.getByText(`${TITLE} added to Untitled.`)).toBeVisible();
   });
 
-  await test.step('a real file still goes in as a video', async () => {
-    await expect(dialog.getByRole('radio', { name: 'A video file' })).toBeChecked();
-    await courses.dialogField('Address').fill(FILE);
-    await courses.dialogField('Title').fill('Watch this');
-    await expect(dialog.getByText(NOTE)).toHaveCount(0);
-    await dialog.getByRole('button', { name: /^Add(ed)?$/ }).click();
+  await test.step('a file goes in with its length', async () => {
+    await courses.dialogField('Link').fill(FILE);
+    await courses.dialogField('Name').fill('Watch this');
+    await minutes.fill('4');
+    await expect(dialog.getByText(/^Plays in the course\./)).toBeVisible();
+    await expectSound(page);
+    await dialog.getByRole('button', { name: /^Add(ed| video)$/ }).click();
     await courses.dialogButton('Done').click();
     await modules.expectOutline([['Untitled', TITLE, 'Watch this']]);
-    await expectSound(page);
   });
 });
 

@@ -1,6 +1,7 @@
 // What the mock API remembers for one signed-in test: its enrolments, and what the test has
 // asked to go wrong. Each test signs in with a token of its own, so tests never share this.
 import type { LearnerProfile } from '@open-lms/contracts';
+import { newChoice, type MockChoice } from './choice.ts';
 import type { MockConnection } from './connections.ts';
 import { enrolmentsOf, withItems, type MockEnrolment } from './courses.ts';
 import { REPORT_EVERY_SECONDS } from './learning.ts';
@@ -12,6 +13,7 @@ export type CallName =
   | 'list'
   | 'read'
   | 'outline'
+  | 'lessonSearch'
   | 'launch'
   | 'progress'
   | 'complete'
@@ -21,9 +23,11 @@ export type CallName =
   | 'playback'
   | 'profile'
   | 'summary'
+  | 'calendarLink'
   | 'readName'
   | 'saveName'
   | 'ownSignIn'
+  | 'choice'
   | 'connections';
 
 export interface Session {
@@ -32,8 +36,11 @@ export interface Session {
   pathsDown: boolean;
   enrolments: MockEnrolment[];
   connection: MockConnection;
+  choice: MockChoice;
   profile: LearnerProfile;
   displayName: string | null;
+  /** When their calendar link was made. */
+  calendarSince: string | null;
   /** True for someone a directory added: only the directory changes their name. */
   nameFromDirectory: boolean;
   expired: boolean;
@@ -60,6 +67,8 @@ export interface Session {
   failSaves: number;
   /** How many of the next saves of the person's own name fail with a server error. */
   failNames: number;
+  /** How many of the next reads of the person's calendar link fail with a server error. */
+  failCalendar: number;
   /** How long a launched package can save. */
   launchLastsSeconds: number;
   /** True for a server that is not set up to play packages. */
@@ -83,11 +92,20 @@ export const tokenOf = (authorization: string | undefined): string =>
 function newSession(person: PersonKey): Session {
   return {
     enrolments: enrolmentsOf(person),
-    connection: { offered: true, connected: false, coachesMayUse: false, state: null },
+    connection: {
+      offered: true,
+      connected: false,
+      coachesMayUse: false,
+      state: null,
+      reading: false,
+      failReads: 0,
+    },
+    choice: newChoice(),
     paths: pathsOf(person),
     pathsDown: false,
     profile: profileOf(person),
     displayName: PEOPLE[person].displayName,
+    calendarSince: null,
     nameFromDirectory: person === 'directory-learner',
     expired: false,
     deactivated: false,
@@ -102,20 +120,24 @@ function newSession(person: PersonKey): Session {
     playbackSeconds: PLAYBACK_SECONDS,
     failSaves: 0,
     failNames: 0,
+    failCalendar: 0,
     launchLastsSeconds: TWELVE_HOURS,
     packagesOff: false,
     calls: {
       list: 0,
       read: 0,
       outline: 0,
+      lessonSearch: 0,
       launch: 0,
       progress: 0,
       complete: 0,
+      choice: 0,
       connections: 0,
       paths: 0,
       playback: 0,
       profile: 0,
       summary: 0,
+      calendarLink: 0,
       readName: 0,
       ownSignIn: 0,
       saveName: 0,

@@ -10,7 +10,8 @@ import {
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
 import { auditEvents, enrolmentRules, enrolments, orgUnitMembers, users } from '../../schema.js';
-import { importPeople, takenEmails, type ImportedPerson } from '../import.js';
+import { importPeople, type ImportedPerson } from '../import.js';
+import { takenEmails } from '../import-here.js';
 import { type PeopleActor } from '../types.js';
 
 const RULES = { people: policy('people'), roles: policy('roles') };
@@ -97,6 +98,7 @@ describe('importPeople', () => {
     expect(outcome).toEqual({
       ok: true,
       added: [{ id: await idOf('new@example.test'), ...person('new@example.test') }],
+      changed: 0,
     });
     expect((await inOrg()).find((row) => row.id === late)?.displayName).toBe('Late');
     expect(await roleRows(t.db, late)).toEqual([]);

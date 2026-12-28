@@ -99,42 +99,88 @@ const FIELDS = [
   ['url', 'coachLink'],
 ] as const;
 
-/** Sets everything but the picture. Saving what is there already changes and records nothing. */
-export async function saveAiCoach(
+const differing = (one: AiCoachValues, other: AiCoachValues) =>
+  FIELDS.filter(([field]) => one[field] !== other[field]);
+
+export type AiCoachSaved =
+  | { status: 'saved' }
+  /** Someone else changed these since the admin saw them, so nothing was saved. */
+  | { status: 'changed_meanwhile'; fields: (keyof AiCoachValues)[] };
+
+/**
+ * Sets everything but the picture. Saving what is there already changes and records nothing, also
+ * when it is no longer what `was` there: the same save may have been made before.
+ */
+export function saveAiCoach(
   db: Database,
   actor: AuditActor,
   values: AiCoachValues,
-): Promise<void> {
-  await db.transaction(async (tx) => {
+  was?: AiCoachValues,
+): Promise<AiCoachSaved> {
+  return db.transaction(async (tx) => {
     const now = await holdCoach(tx, actor.organisationId);
-    const changed = FIELDS.filter(([field]) => now[field] !== values[field]).map(
-      ([, said]) => said,
-    );
-    if (changed.length > 0) {
-      await write(tx, actor, values, changed);
+    const changed = differing(now, values);
+    if (changed.length === 0) {
+      return { status: 'saved' };
     }
+    const theirs = differing(now, was ?? now);
+    if (theirs.length > 0) {
+      return { status: 'changed_meanwhile', fields: theirs.map(([field]) => field) };
+    }
+    await write(
+      tx,
+      actor,
+      values,
+      changed.map(([, said]) => said),
+    );
+    return { status: 'saved' };
   });
 }
 
-/** Sets or replaces the picture, under a new version; null goes back to the install's. */
+export type AiCoachPictureSaved = {
+  /** `changed_meanwhile`: someone else changed it since the admin saw it, so nothing was saved. */
+  status: 'saved' | 'changed_meanwhile';
+};
+
+/** Whether that very picture is there already: the same save may have been made before. */
+async function isInUse(
+  tx: Transaction,
+  organisationId: string,
+  { contentType, bytes }: NewBrandPicture,
+): Promise<boolean> {
+  const now = await findAiCoachPicture(tx, organisationId);
+  return now?.contentType === contentType && now.bytes.equals(bytes);
+}
+
+const pictureColumns = (picture: NewBrandPicture | null): Change => ({
+  pictureVersion: picture && randomUUID(),
+  pictureType: picture && picture.contentType,
+  pictureBytes: picture && picture.bytes,
+});
+
+/**
+ * Sets or replaces the picture, under a new version; null goes back to the install's. `seen` is the
+ * version that the admin saw, null for none: left out, it is saved over anything.
+ */
 export async function saveAiCoachPicture(
   db: Database,
   actor: AuditActor,
   picture: NewBrandPicture | null,
-): Promise<void> {
-  await db.transaction(async (tx) => {
+  seen?: string | null,
+): Promise<AiCoachPictureSaved> {
+  return db.transaction(async (tx) => {
     if (picture) {
       await holdCompanyStorage(tx, actor.organisationId, picture.bytes.length, 'coach');
     }
     const now = await holdCoach(tx, actor.organisationId);
     if (picture === null && now.pictureVersion === null) {
-      return;
+      return { status: 'saved' };
     }
-    const change: Change = {
-      pictureVersion: picture && randomUUID(),
-      pictureType: picture && picture.contentType,
-      pictureBytes: picture && picture.bytes,
-    };
-    await write(tx, actor, change, ['coachPicture']);
+    if (seen !== undefined && now.pictureVersion !== seen) {
+      const isDone = picture !== null && (await isInUse(tx, actor.organisationId, picture));
+      return { status: isDone ? 'saved' : 'changed_meanwhile' };
+    }
+    await write(tx, actor, pictureColumns(picture), ['coachPicture']);
+    return { status: 'saved' };
   });
 }

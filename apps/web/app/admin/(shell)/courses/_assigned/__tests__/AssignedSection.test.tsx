@@ -32,7 +32,7 @@ const counted = (people: number, alreadyEnrolled = 0): CountResult => ({
   wouldEnrol: people - alreadyEnrolled,
 });
 const OPEN = 'Assign';
-const HEADING = 'Assign to a group or team';
+const HEADING = 'Assign this course';
 
 const show = (changes: Partial<AssignedSectionProps> = {}) =>
   renderInTheme(
@@ -223,7 +223,8 @@ describe('the due date of a group or team', () => {
     fireEvent.change(days, { target: { value: '14' } });
     fireEvent.click(change.getByRole('button', { name: 'Save' }));
     await screen.findByText('The due date for Group 1 is saved.');
-    expect(changeRuleDueAction).toHaveBeenCalledWith('c1', 'r1', { kind: 'relative', days: 14 });
+    const days14 = { kind: 'relative', days: 14 };
+    expect(changeRuleDueAction).toHaveBeenCalledWith('c1', 'r1', days14, NO_DUE);
     expect(router.refresh).toHaveBeenCalled();
   });
 

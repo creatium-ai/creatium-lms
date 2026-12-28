@@ -26,7 +26,7 @@ test('the web app finds the marks it looks for in the page that emails a code', 
 
 test('the web app and the add-on mean the same when the password is asked for first', () => {
   const java = read('deploy/keycloak/email-code/java/openlms/signin/ByPassword.java');
-  const web = ['auth/sign-in/route.ts', '_auth/sign-in-ways.ts'].map((path) =>
+  const web = ['_auth/begin.ts', '_auth/sign-in-ways.ts'].map((path) =>
     read(`apps/web/app/${path}`),
   );
   for (const [at, name] of ['lms_use_password', 'X-LMS-Use-Password'].entries()) {

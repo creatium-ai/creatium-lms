@@ -45,6 +45,18 @@ export function stateOf(
 
 export const canPublish = (state: CourseState): boolean => state === 'ready';
 
+/** What the main button of a draft's last step does: `draft` leaves it as it is for now. */
+export type MainStep = 'publish' | 'content' | 'draft';
+
+const MAIN_STEP: Readonly<Record<CourseState, MainStep>> = {
+  ready: 'publish',
+  no_content: 'content',
+  needs_length: 'draft',
+  published: 'draft',
+};
+
+export const mainStepOf = (state: CourseState): MainStep => MAIN_STEP[state];
+
 /** How many people are enrolled in a course now, and how many of them completed it. */
 export type LearnerCounts = Pick<ReportCourse, 'learners' | 'completed'>;
 
@@ -67,15 +79,19 @@ export interface CourseCard {
   counts?: LearnerCounts | null;
 }
 
-const DATE = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const DAY = { day: 'numeric', month: 'short', timeZone: 'UTC' } as const;
+const DATE = new Intl.DateTimeFormat('en-GB', { ...DAY, year: 'numeric' });
+const DATE_THIS_YEAR = new Intl.DateTimeFormat('en-GB', DAY);
 
 /** A date people read, the same on the server and in the browser. */
 export const readableDate = (iso: string): string => DATE.format(new Date(iso));
+
+/** The same for a list, where many stand one under the other: no year when it is this one. */
+export function briefDate(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const isThisYear = date.getUTCFullYear() === now.getUTCFullYear();
+  return (isThisYear ? DATE_THIS_YEAR : DATE).format(date);
+}
 
 export const toCard = (course: Course): CourseCard => ({
   id: course.id,
@@ -118,5 +134,9 @@ export const mayReadPath = (id: string): string => `${coursePath(id)}/may-read`;
 
 export const coursePath = (id: string): string => `/admin/courses/${encodeURIComponent(id)}`;
 
-/** The page learners open the course on. */
-export const learnerPath = (id: string): string => `/courses/${encodeURIComponent(id)}`;
+/**
+ * The page learners open the course on. Where a company has its own address, the link has it too,
+ * so that sign-in shows its look.
+ */
+export const learnerPath = (id: string, address: string | null = null): string =>
+  `${address === null ? '' : `/${address}`}/courses/${encodeURIComponent(id)}`;

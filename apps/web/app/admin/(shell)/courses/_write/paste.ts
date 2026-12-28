@@ -1,6 +1,8 @@
+import { plainTables } from './paste-tables';
+
 /**
  * What is pasted, before the editor reads it. The editor takes only what a page can hold, so this
- * is about the two places where a word processor writes a thing in a way of its own.
+ * is about the places where another program writes a thing in a way of its own.
  */
 
 /** Google Docs puts everything it copies in one `<b>` that is not bold. */
@@ -78,6 +80,26 @@ function wordLists(body: HTMLElement): void {
   }
 }
 
+const BLOCKS = 'p, div, ul, ol, table, h1, h2, h3, h4, h5, h6, pre, blockquote';
+
+/** White space beside a paragraph or a list, which is not a space between two words. */
+const isGap = (node: ChildNode): boolean =>
+  node.nodeType === Node.TEXT_NODE &&
+  node.textContent?.trim() === '' &&
+  [node.previousSibling, node.nextSibling].some(
+    (beside) => beside instanceof Element && beside.matches(BLOCKS),
+  );
+
+/** The line breaks between the parts of a table. The editor would make an empty line of one. */
+function tableGaps(body: HTMLElement): void {
+  for (const part of body.querySelectorAll('table, colgroup, thead, tbody, tfoot, tr')) {
+    part.replaceChildren(...part.children);
+  }
+  for (const cell of body.querySelectorAll('td, th')) {
+    [...cell.childNodes].filter(isGap).forEach((gap) => gap.remove());
+  }
+}
+
 /** Read as a document of its own, where nothing in it runs or loads. */
 const bodyOf = (html: string): HTMLElement =>
   new DOMParser().parseFromString(html, 'text/html').body;
@@ -101,13 +123,19 @@ function dropPictures(body: HTMLElement): void {
   }
 }
 
-export function cleanPaste(html: string): string {
+export function preparePaste(html: string) {
   const body = bodyOf(html);
   dropPictures(body);
   unwrapDocs(body);
   plainLinks(body);
   wordLists(body);
-  return body.innerHTML;
+  tableGaps(body);
+  const converted = plainTables(body);
+  return { html: body.innerHTML, converted };
+}
+
+export function cleanPaste(html: string): string {
+  return preparePaste(html).html;
 }
 
 /** The picture files in what was pasted or dropped. */

@@ -46,6 +46,17 @@ test('an admin adds a team, renames it past a taken name, then deletes it', asyn
     await expect(org.card('Legal and risk')).toBeVisible();
   });
 
+  await test.step('another one that would look the same is refused', async () => {
+    await org.open();
+    await org.button('Add team').click();
+    await org.nameField.fill('Legal  and risk');
+    await org.dialogButton('Add').click();
+    await expect(org.dialog().getByRole('alert')).toContainText('already has this name');
+    await org.dialogButton('Cancel').click();
+    await org.row('Legal and risk').click();
+    await expect(org.card('Legal and risk')).toBeVisible();
+  });
+
   await test.step('delete: asked first, and Cancel keeps it', async () => {
     await org.choose('Delete');
     await expectNoA11yViolations(page);
@@ -131,7 +142,9 @@ test('a unit in use is not deleted, and the reasons are named', async ({ page, s
   const dialog = org.dialog('alertdialog');
   await expect(dialog).toContainText('Engineering cannot be deleted yet');
   await expect(dialog).toContainText('2 teams under it, 3 people in it and someone who manages it');
-  await expect(dialog).toContainText('on the Roles page, under "Managers over a unit"');
+  await expect(dialog).toContainText(
+    'on the Roles page: pick Manager, then look under "Managers over a unit"',
+  );
   await expect(org.dialogButton('Delete team', 'alertdialog')).toHaveCount(0);
   await expectNoA11yViolations(page);
   await org.dialogButton('Close', 'alertdialog').click();

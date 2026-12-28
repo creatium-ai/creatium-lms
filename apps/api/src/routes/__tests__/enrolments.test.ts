@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Enrolment, ErrorBody } from '@open-lms/contracts';
+import { EnrolledByHand, Enrolment, ErrorBody } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { seedCourse, seedEnrolment, seedPerson, stored } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
@@ -34,8 +34,26 @@ describe('PUT /courses/:courseId/enrolments/:userId', () => {
       completedAt: null,
       removedAt: null,
     });
-    expect(second.body).toEqual(first.body);
+    expect(second.body).toEqual({ ...first.body, changed: false });
     expect(await stored.enrolmentsOf(w.db, userId)).toHaveLength(1);
+  });
+
+  it('says whether the request changed anything', async () => {
+    const courseId = await seedCourse(w.db, w.org);
+    const userId = await seedPerson(w.db, w.org);
+    const due = { due: { kind: 'fixed', at: '2099-01-01T00:00:00.000Z' } };
+
+    const first = await admin.call('put', path(courseId, userId));
+    const newDue = await admin.call('put', path(courseId, userId), due);
+    const sameDue = await admin.call('put', path(courseId, userId), due);
+
+    expect([first, newDue, sameDue].map(({ body }) => EnrolledByHand.parse(body).changed)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    // A client that does not know of it reads the answer as before.
+    expect(Enrolment.parse(sameDue.body)).not.toHaveProperty('changed');
   });
 
   it('enrols a person and a course whose ids are not a numbered uuid version', async () => {

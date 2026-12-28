@@ -40,7 +40,7 @@ const joined = (parts: readonly string[]): string =>
 
 // Units and people are moved on this page; these are changed on others.
 const WHERE = {
-  roles: `Managers are removed on the Roles page, under "${UNITS_TITLE}".`,
+  roles: `Managers are removed on the Roles page: pick Manager, then look under "${UNITS_TITLE}".`,
   rules: `Courses are taken from it on each course's page, under "${ASSIGN_COPY.title}".`,
   paths:
     'Learning paths are no longer part of these pages. Whoever runs your LMS can take them from it.',
@@ -69,10 +69,14 @@ const NAME_RULE = 'Give the team a name of up to 200 characters, on one line.';
 export const nameError = (value: string): string =>
   value.trim() === '' ? 'Give the team a name.' : NAME_RULE;
 
-/** What to say after a change that was not made, or null when it was. */
+/**
+ * What to say after a change that was not made, or null when it was. What someone else changed
+ * meanwhile is said in the dialog, beside what was typed or chosen.
+ */
 export function resultCopy(result: ShownResult): string | null {
   switch (result.kind) {
     case 'done':
+    case 'changed_meanwhile':
       return null;
     case 'refused':
       return refusalCopy(result.refusal);

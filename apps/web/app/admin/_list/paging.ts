@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Navigate, Paged } from './navigation';
+import { pageTurned } from './page-numbers';
 
 export type Step = 'back' | 'next';
 
@@ -53,7 +54,7 @@ export function usePaging<S extends Paged>(
     }
     moved.current = true;
     setPaging(step);
-    go((asked) => ({ ...asked, after }), 'push');
+    go((asked) => pageTurned(asked, step, after), 'push');
   };
   const change: Navigate<S> = (next, how) => {
     moved.current = false;

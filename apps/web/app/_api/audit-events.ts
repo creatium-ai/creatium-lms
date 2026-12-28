@@ -6,14 +6,14 @@ import { callApiFile } from './call-file';
 
 /** The newest changes in the audit log, newest first. */
 export const fetchRecentEvents = (
-  limit: number,
+  { limit, cursor }: { limit: number; cursor?: string },
   context?: ApiCallContext,
 ): Promise<ApiResult<AuditEventsPage>> =>
   callApi(
     {
       method: 'GET',
       path: '/audit-events',
-      query: { limit: String(limit) },
+      query: { limit: String(limit), ...(cursor ? { cursor } : {}) },
       shape: AuditEventsPage,
     },
     context,

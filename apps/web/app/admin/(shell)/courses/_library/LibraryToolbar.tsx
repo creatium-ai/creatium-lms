@@ -1,34 +1,32 @@
 'use client';
 
-import { LibraryKind, MAX_SEARCH_LENGTH } from '@open-lms/contracts';
+import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { Select } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ListSearch } from '../../../_list/ListSearch';
 import type { Navigate } from '../../../_list/navigation';
-import { Find, Pills, Status, Toolbar } from '../_list/styles';
-import { KIND_FILTERS, LIBRARY_COPY as C, PLACES } from './copy';
+import { Find, Status, Toolbar } from '../_list/styles';
+import { LIBRARY_COPY as C, PLACES } from './copy';
+import { KindPills } from './KindPills';
 import { withFilters, type LibraryState } from './library-state';
-
-const ANY = 'any';
-const OPTIONS = [{ value: ANY, label: C.anyType }, ...KIND_FILTERS];
-const kindOf = (value: string): LibraryKind | null => LibraryKind.safeParse(value).data ?? null;
 
 export interface LibraryToolbarProps {
   state: LibraryState;
   go: Navigate<LibraryState>;
+  hasOwn: boolean;
 }
 
 /** The types, what is offered or was archived, and the search. Each change is a new address, starting again with the first few. */
-export function LibraryToolbar({ state, go }: LibraryToolbarProps): JSX.Element {
+export function LibraryToolbar({ state, go, hasOwn }: LibraryToolbarProps): JSX.Element {
   return (
     <Toolbar role="search" aria-label={C.list}>
-      <Pills
-        aria-label={C.type}
-        options={OPTIONS}
-        value={state.type ?? ANY}
-        onChange={(value) => go((asked) => withFilters(asked, { type: kindOf(value) }), 'push')}
+      <KindPills
+        shown={state.type}
+        q={state.q}
+        hasOwn={hasOwn}
+        onKind={(type) => go((asked) => withFilters(asked, { type }), 'push')}
       />
-      <Find>
+      <Find data-short="">
         <Status>
           <Select
             aria-label={C.show}
@@ -46,6 +44,7 @@ export function LibraryToolbar({ state, go }: LibraryToolbarProps): JSX.Element 
           label={C.search}
           placeholder={C.search}
           maxLength={MAX_SEARCH_LENGTH}
+          size="md"
           spokenHint
         />
       </Find>

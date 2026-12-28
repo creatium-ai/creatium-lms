@@ -105,7 +105,8 @@ function registerFinish(api: Api, db: () => Database, connectors: Connectors): v
       const sealed = connectors.box.seal(token, { ...person, provider: id });
       const actor = actorOf(principal, requestId);
       const agreed = finished.coachesMayUse ? coachSourcesOf(connectors, id) : [];
-      const connection = { provider: id, ...sealed, agreed };
+      const { readyMadeClientId } = finished;
+      const connection = { provider: id, ...sealed, agreed, readyMadeClientId };
       const result = await saveOwnConnection(db(), actor, OWN, connection);
       if (result !== 'saved') {
         throw result === 'no_app' ? notOffered() : forbidden();
@@ -133,7 +134,8 @@ function registerDisconnect(api: Api, db: () => Database, connectors: Connectors
       }
       const owner = { ...personOf(principal), provider: id };
       const token = connectors.box.open(result.removed, owner);
-      const revoked = await forgetToken(db(), connectors, owner, token);
+      const { readyMadeClientId } = result.removed;
+      const revoked = await forgetToken(db(), connectors, { ...owner, readyMadeClientId }, token);
       log({ level: 'info', msg: 'own connector disconnected', provider: id, revoked });
       return null;
     },
@@ -150,15 +152,16 @@ function registerList(api: Api, db: () => Database, { personal }: Connectors): v
     handler: async ({ principal }) => {
       const apps = await listApps(db(), principal.organisationId);
       const held = await listConnections(db(), personOf(principal));
-      const offered = personal?.providers ?? [];
-      const items = offered
-        .filter(({ id }) => apps.some((app) => app.provider === id))
-        .map((provider) =>
-          stateOf(
-            provider,
-            held.find((connection) => connection.provider === provider.id),
-          ),
-        );
+      const items = (personal?.providers ?? []).flatMap((provider) => {
+        const app = apps.find((one) => one.provider === provider.id);
+        const connection = held.find((one) => one.provider === provider.id);
+        const works = app && (app.clientId !== null || personal?.readyMade?.has(provider.id));
+        if (works) {
+          return [stateOf(provider, connection)];
+        }
+        // Their account stays in the list, so that they see why it stopped and can disconnect it.
+        return connection ? [stateOf(provider, { ...connection, problem: 'app_refused' })] : [];
+      });
       return { items };
     },
   });

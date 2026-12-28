@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { AskTotal, ListTotal } from './list-total.js';
+import { oneSpelling } from './one-spelling.js';
+import { searchText } from './search-text.js';
 
 export const GROUP_LIMITS = {
   name: 200,
@@ -11,7 +14,7 @@ export const GROUP_LIMITS = {
   batch: 500,
 } as const;
 
-// The database cannot store a NUL, and nobody means a line break in a name or a search.
+// The database cannot store a NUL, and nobody means a line break in a name.
 const NO_CONTROL_CHARACTERS = /^[^\p{Cc}]*$/u;
 const NO_CONTROL_CHARACTERS_BUT_LINES = /^(?:[^\p{Cc}]|[\t\n\r])*$/u;
 // Characters nobody sees: two names that look the same must be the same. The joiners U+200C and
@@ -20,18 +23,19 @@ export const NO_INVISIBLE_CHARACTERS =
   /^[^\u00AD\u061C\u200B\u200E\u200F\u2060\u202A-\u202E\u2066-\u2069]*$/u;
 const CONTROL_MESSAGE = 'Control characters are not allowed';
 
-// A name is told apart by eye in a picker, so it is stored one way: composed letters, single
-// spaces, none at the ends. Only white space is then nothing, and refused.
+// A name is told apart by eye in a picker, so it is stored one way. Only white space is then
+// nothing, and refused.
 const GroupName = z
   .string()
-  .transform((name) => name.normalize('NFC').replace(/\s+/gu, ' ').trim())
+  .transform(oneSpelling)
   .pipe(
     z
       .string()
       .min(1, 'Give the group a name')
       .max(GROUP_LIMITS.name)
       .regex(NO_CONTROL_CHARACTERS, CONTROL_MESSAGE)
-      .regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed'),
+      .regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed')
+      .regex(/\P{Default_Ignorable_Code_Point}/u, 'Use at least one character that can be seen'),
   );
 
 // Line breaks are kept. Nothing, or only white space, means no description.
@@ -59,14 +63,34 @@ export type GroupParams = z.infer<typeof GroupParams>;
 export const GroupsOfPersonParams = IdParams;
 export type GroupsOfPersonParams = z.infer<typeof GroupsOfPersonParams>;
 
+/** Stands for exactly the people in a group: it is another one as soon as one of them is. */
+const MembersHash = z.string().regex(/^[0-9a-f]{64}$/);
+
+/**
+ * The `membersHash` of the group as the sender saw it. A deletion is refused when it is no longer
+ * so. Left out, nothing is compared.
+ */
+export const GroupSeen = z.strictObject({ seenMembersHash: MembersHash.optional() });
+export type GroupSeen = z.infer<typeof GroupSeen>;
+
 export const NewGroupBody = z.strictObject({
   name: GroupName,
   description: GroupDescription.optional(),
+  /** Send the same one again after a lost answer, and the answer is the group already made. */
+  key: z.guid().optional(),
 });
 export type NewGroupBody = z.infer<typeof NewGroupBody>;
 
 export const GroupChangesBody = z
-  .strictObject({ name: GroupName.optional(), description: GroupDescription.optional() })
+  .strictObject({
+    name: GroupName.optional(),
+    description: GroupDescription.optional(),
+    /** What the sender saw. A field sent with it is refused (409) when someone else changed it. */
+    was: z
+      .strictObject({ name: z.string(), description: z.string().nullable() })
+      .partial()
+      .optional(),
+  })
   .refine((changes) => changes.name !== undefined || changes.description !== undefined, {
     message: 'Give a name or a description to change',
   });
@@ -82,20 +106,19 @@ const page = {
   cursor: z.string().min(1).max(GROUP_LIMITS.cursor).optional(),
 };
 
-const search = z
-  .string()
-  .trim()
-  .min(1)
-  .max(GROUP_LIMITS.search)
-  .regex(NO_CONTROL_CHARACTERS, CONTROL_MESSAGE)
-  .optional();
+const search = searchText(GROUP_LIMITS.search).optional();
 
-/** `q` finds a few letters anywhere in the name. */
-export const GroupsQuery = z.object({ q: search, ...page });
+/** `q` finds a few letters anywhere in the name. `source`: only the groups made by hand. */
+export const GroupsQuery = z.object({
+  q: search,
+  source: z.literal('manual').optional(),
+  ...page,
+  total: AskTotal,
+});
 export type GroupsQuery = z.infer<typeof GroupsQuery>;
 
 /** `q` finds a few letters anywhere in a member's name or email. */
-export const GroupMembersQuery = z.object({ q: search, ...page });
+export const GroupMembersQuery = z.object({ q: search, ...page, total: AskTotal });
 export type GroupMembersQuery = z.infer<typeof GroupMembersQuery>;
 
 export const GroupsOfPersonQuery = z.object(page);
@@ -119,12 +142,18 @@ export const Group = z.object({
   source: z.string(),
   /** Each person once, deactivated people included: the number of rows the member list has. */
   memberCount: z.number().int().nonnegative(),
+  /** Stands for exactly these people. Only when one group is asked for. */
+  membersHash: MembersHash.optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
 export type Group = z.infer<typeof Group>;
 
-export const GroupsPage = z.object({ items: z.array(Group), nextCursor: z.string().nullable() });
+export const GroupsPage = z.object({
+  items: z.array(Group),
+  nextCursor: z.string().nullable(),
+  total: ListTotal,
+});
 export type GroupsPage = z.infer<typeof GroupsPage>;
 
 export const GroupMember = z.object({
@@ -141,6 +170,7 @@ export type GroupMember = z.infer<typeof GroupMember>;
 export const GroupMembersPage = z.object({
   items: z.array(GroupMember),
   nextCursor: z.string().nullable(),
+  total: ListTotal,
 });
 export type GroupMembersPage = z.infer<typeof GroupMembersPage>;
 

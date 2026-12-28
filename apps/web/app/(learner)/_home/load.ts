@@ -17,6 +17,8 @@ const MOST_PAGES = 50;
 interface Read {
   items: MyCourse[];
   hasMore: boolean;
+  /** The course they picked, kept in their account. Undefined: this API does not keep it. */
+  kept: string | null | undefined;
 }
 
 /**
@@ -26,15 +28,19 @@ interface Read {
 async function readCourses(): Promise<Read | null> {
   const items: MyCourse[] = [];
   let cursor: string | undefined;
+  let kept: Read['kept'];
   for (let page = 0; page < MOST_PAGES; page += 1) {
     const result = cursor === undefined ? await loadCourses() : await listMyCourses(cursor);
     if (!result.ok) {
       return null;
     }
-    const { items: more, nextCursor } = result.data;
+    const { items: more, nextCursor, activeCourseId } = result.data;
+    if (page === 0) {
+      kept = activeCourseId;
+    }
     items.push(...more);
     if (nextCursor === null || more.some(({ available }) => available)) {
-      return { items, hasMore: nextCursor !== null };
+      return { items, hasMore: nextCursor !== null, kept };
     }
     cursor = nextCursor;
   }
@@ -46,22 +52,27 @@ interface HomeChoice {
   asked?: string;
   /** With nothing started, open on the course due soonest. */
   bySoonest?: boolean;
+  /** The course the person was in last, for a theme that opens on it. */
+  last?: Promise<string | undefined>;
 }
 
-/** The course that was asked for, else one that was started. */
-async function homeCourses({ asked, bySoonest }: HomeChoice): Promise<HomeCourses> {
+/** The course asked for, else the one they picked before, else the last one, else a started one. */
+async function homeCourses({ asked, bySoonest, last }: HomeChoice): Promise<HomeCourses> {
   const read = await readCourses();
   if (read === null) {
     return { courses: null, hasMore: false, hasFinishedAll: false, active: null };
   }
-  const { items, hasMore } = read;
-  const found = asked === undefined ? null : await findCourse(asked, items);
+  const { items, hasMore, kept } = read;
+  const wanted = asked ?? kept ?? (await last);
+  const found = wanted === undefined ? null : await findCourse(wanted, items);
   const active = found ?? firstOf(items, bySoonest);
   return {
     courses: courseCards(items),
+    hasHistory: items.length > 0,
     hasMore,
     hasFinishedAll: !hasMore && isAllFinished(items),
     active: active === undefined ? null : await homeCourseOf(active),
+    keepsChoice: kept !== undefined,
   };
 }
 

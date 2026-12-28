@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Choice } from './_add/choices';
 import { isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
 import {
   emptyModule,
@@ -13,10 +14,12 @@ import {
 import { markOf, type Drag } from './drop';
 import { LIMIT_COPY, SAID } from './editor-copy';
 import type { Written } from '../_write/useWriting';
+import { pageItem } from './page-item';
 
 /** What is being asked, in a dialog over the list. */
 export type Asking =
-  | { kind: 'add'; moduleKey: string }
+  /** `as`: what is added, where the page asked that already. */
+  | { kind: 'add'; moduleKey: string; as?: Choice }
   /** `key`: of the page to go on with, or the one a new page gets. */
   | { kind: 'write'; moduleKey: string; key: string }
   | { kind: 'change' | 'move' | 'remove_item' | 'replace'; key: string }
@@ -33,11 +36,12 @@ function useFocusAfter(draft: Draft, asking: Asking | null) {
   const find = () =>
     wanted.current ? (list.current?.querySelector<HTMLElement>(wanted.current) ?? null) : null;
   useEffect(() => {
-    if (!isDue.current || asking) {
+    if (!isDue.current || !wanted.current || asking) {
       return;
     }
     isDue.current = false;
-    find()?.focus();
+    // Without a list, what asks for the first lesson stands in for its module.
+    (find() ?? document.querySelector<HTMLElement>(wanted.current))?.focus();
   }, [draft, asking]);
   // A dialog asks for it as it closes. Null: the button that opened it.
   const back = useMemo(
@@ -142,21 +146,14 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
   };
 }
 
-const pageItem = (key: string, was: DraftItem | undefined, written: Written): DraftItem => ({
-  key,
-  id: was?.id ?? null,
-  title: written.title,
-  description: was?.description ?? null,
-  content: { kind: 'page', pageId: written.pageId },
-  started: was?.started ?? false,
-});
-
 /** A lesson that is written here is in the draft from its first words on. */
 function writeActions({ draft, apply, tell, ask, close }: Desk) {
   return {
     /** A new page when no lesson is given. */
     write: (moduleKey: string, item?: DraftItem) =>
       ask({ kind: 'write', moduleKey, key: item?.key ?? nextKey(draft) }),
+    /** A save gave the lesson that is being written, and its module, ids of their own. */
+    writeOn: (moduleKey: string, key: string) => ask({ kind: 'write', moduleKey, key }),
     written: (key: string, { key: moduleKey, title }: DraftModule, written: Written) => {
       const item = pageItem(key, itemAt(draft, key), written);
       // One that is not there yet is added by this too.

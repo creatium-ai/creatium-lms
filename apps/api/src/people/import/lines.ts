@@ -1,7 +1,23 @@
 import { IMPORT_LIMITS, NewPersonBody, type ImportReason } from '@open-lms/contracts';
-import { readTable, type Column } from './columns.js';
+import { readTable, type Columns } from './columns.js';
 import { decodeFile, type Encoding } from './decode.js';
 import { fileFault } from './fault.js';
+
+type Column = 'email' | 'name' | 'team' | 'role';
+const COLUMNS: Columns<Column> = {
+  knownAs: new Map([
+    ['email', 'email'],
+    ['e mail', 'email'],
+    ['email address', 'email'],
+    ['e mail address', 'email'],
+    ['name', 'name'],
+    ['full name', 'name'],
+    ['display name', 'name'],
+    ['team', 'team'],
+    ['role', 'role'],
+  ]),
+  needed: ['email'],
+};
 
 /** One person of the file: the cells as typed, and what could be read from them alone. */
 export interface ImportLine {
@@ -39,7 +55,7 @@ function whoIs(typed: string, seen: Set<string>): Pick<ImportLine, 'email' | 'pr
 /** Reads the whole file, or throws what is wrong with it as a whole. Nothing is looked up. */
 export function readFile(bytes: Buffer): ImportFile {
   const { text, encoding } = decodeFile(bytes);
-  const { places, width, ignored, records } = readTable(text);
+  const { places, width, ignored, records } = readTable(text, COLUMNS);
   const seen = new Set<string>();
   const lines: ImportLine[] = [];
   for (const { line, cells } of records) {

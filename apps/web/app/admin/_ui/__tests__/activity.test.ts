@@ -36,10 +36,25 @@ describe('an audit record as a sentence', () => {
     expect(sentence(event(another))).toBe('Asha Rao changed the details of Asha Rao');
   });
 
+  it('says whose data was downloaded, and when it was their own', () => {
+    const subject = { ...PERSON, id: 'another', name: 'Li Wei' };
+    const made = event({ action: 'person.data_exported', subject });
+    expect(sentence(made)).toBe('Asha Rao downloaded the data of Li Wei');
+    const own = event({ action: 'person.data_exported' });
+    expect(sentence(own)).toBe('Asha Rao downloaded the data of their own account');
+  });
+
   it('says who completed setup without needing the organisation name', () => {
     const subject = { ...PERSON, type: 'organisation', name: null };
     expect(sentence(event({ action: 'organisation.setup_completed', subject }))).toBe(
       'Asha Rao completed setup for this organization',
+    );
+  });
+
+  it('names the assistants whose settings were changed', () => {
+    const subject = { ...PERSON, type: 'organisation', name: 'Northwind' };
+    expect(sentence(event({ action: 'mcp.settings_updated', subject }))).toBe(
+      'Asha Rao changed the Claude and ChatGPT settings for Northwind',
     );
   });
 
@@ -161,7 +176,7 @@ describe('an audit record as a sentence', () => {
 
   it('says so when nobody is recorded, or the directory did it', () => {
     const directory = { ...PERSON, type: 'scim_token', name: null };
-    expect(sentence(event({ actor: null }))).toBe('Someone added Li Wei');
+    expect(sentence(event({ actor: null }))).toBe('The system added Li Wei');
     expect(sentence(event({ actor: directory }))).toBe('Your directory added Li Wei');
   });
 
@@ -192,7 +207,7 @@ describe('an audit record as a sentence', () => {
 
   it.each([
     ['video_upload.started', 'Asha Rao started to upload the video ladders.mp4'],
-    ['video_upload.cancelled', 'Asha Rao cancelled the upload of the video ladders.mp4'],
+    ['video_upload.cancelled', 'Asha Rao canceled the upload of the video ladders.mp4'],
     ['video_upload.refused', 'Asha Rao could not upload the video ladders.mp4'],
   ])('names the file an upload is for (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'video', name: 'ladders.mp4' };
@@ -210,7 +225,7 @@ describe('an audit record as a sentence', () => {
   it('has words for an upload that is gone', () => {
     const subject = { ...PERSON, type: 'video', name: null };
     expect(sentence(event({ action: 'video_upload.cancelled', subject }))).toBe(
-      'Asha Rao cancelled the upload of a video',
+      'Asha Rao canceled the upload of a video',
     );
   });
 
@@ -219,18 +234,48 @@ describe('an audit record as a sentence', () => {
     ['course.updated', 'Asha Rao changed Safety basics'],
     ['course.published', 'Asha Rao published Safety basics'],
     ['course.unpublished', 'Asha Rao unpublished Safety basics'],
+    ['course.restored', 'Asha Rao restored Safety basics'],
+    ['course.deleted_for_good', 'Asha Rao deleted Safety basics for good'],
     ['course.scorm_package_added', 'Asha Rao added a SCORM package to Safety basics'],
     ['course.cmi5_package_added', 'Asha Rao added a cmi5 package to Safety basics'],
     ['course.modules_changed', 'Asha Rao changed the modules of Safety basics'],
+    ['course.survey_changed', 'Asha Rao changed the feedback asked for in Safety basics'],
+    ['course.exported', 'Asha Rao exported Safety basics'],
+    ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
+    ['course.picture_ordered', 'Asha Rao had a picture made for Safety basics'],
   ])('names the course that was changed (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'course', name: 'Safety basics' };
     expect(sentence(event({ action, subject }))).toBe(expected);
+  });
+
+  it('names the administrator who downloaded role assignments', () => {
+    const subject = { ...PERSON, type: 'organisation', name: null };
+    expect(sentence(event({ action: 'role.exported', subject }))).toBe(
+      'Asha Rao exported the role assignments in this organization',
+    );
+  });
+
+  it('says that someone took the learners of every course along', () => {
+    const subject = { ...PERSON, type: 'organisation', name: null };
+    expect(sentence(event({ action: 'enrolment.exported', subject }))).toBe(
+      'Asha Rao exported the learners of every course in this organization',
+    );
+  });
+
+  it('says that a category of courses got another name', () => {
+    const subject = { ...PERSON, type: 'organisation', name: 'Acme' };
+    expect(sentence(event({ action: 'course.category_renamed', subject }))).toBe(
+      'Asha Rao renamed a course category of Acme',
+    );
   });
 
   it('says that a course is gone', () => {
     const subject = { ...PERSON, type: 'course', name: null };
     expect(sentence(event({ action: 'course.deleted', subject }))).toBe(
       'Asha Rao deleted a course',
+    );
+    expect(sentence(event({ action: 'course.deleted_for_good', subject }))).toBe(
+      'Asha Rao deleted a course for good',
     );
   });
 

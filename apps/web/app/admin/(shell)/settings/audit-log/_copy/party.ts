@@ -15,6 +15,7 @@ const NAMELESS: Readonly<Record<string, string>> = {
   video: 'A deleted video',
   library_item: 'A deleted library item',
   group_role_mapping: 'A deleted sign-in group rule',
+  skill: 'A deleted skill',
   unit: 'A deleted team or division',
   connector: 'A connector that was removed',
   connector_app: 'A connector that was removed',
@@ -64,6 +65,7 @@ const KINDS: Readonly<Record<string, string>> = {
   library_item: 'Library item',
   group_role_mapping: 'Sign-in group',
   organisation: 'Organization',
+  skill: 'Skill',
   unit: 'Team or division',
   connector: 'Connector',
   connector_app: 'Connector',
@@ -101,9 +103,3 @@ export const partyStatus = (party: AuditParty | null): StatusWord | null => {
   const { status, type } = party;
   return status === 'removed' && type !== 'person' ? REMOVED : STATUS[status];
 };
-
-/** True for a person who still has a page of their own. */
-export const hasPage = (party: AuditParty | null): party is AuditParty =>
-  party !== null &&
-  party.type === 'person' &&
-  ['active', 'invited', 'deactivated'].includes(party.status);

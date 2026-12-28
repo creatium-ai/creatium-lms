@@ -1,6 +1,8 @@
-import { and, desc, eq, ilike, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { hasText } from '../search-text.js';
 import { type CourseRow } from '../courses/authoring.js';
-import { likePattern, toPage, type Page } from '../courses/paging.js';
+import { notDeleted } from '../courses/not-deleted.js';
+import { toPage, type Page } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
 import { courses, videos } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -20,7 +22,8 @@ async function uploadRows(db: Database, filter: LibraryFilter) {
   const fits = and(
     eq(courses.organisationId, filter.organisationId),
     isNotNull(courses.videoId),
-    filter.search ? ilike(courses.title, likePattern(filter.search)) : undefined,
+    notDeleted,
+    filter.search ? hasText(courses.title, filter.search) : undefined,
   );
   const further = after
     ? sql`(${courses.createdAt}, ${courses.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`

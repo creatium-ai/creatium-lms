@@ -3,7 +3,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { COACHES_NOTICE } from '@open-lms/contracts';
 import { type PersonalProvider, type RecordKind } from '@open-lms/connectors';
-import { latestOwnRecords, schema } from '@open-lms/db';
+import { latestOwnRecords, recordConsent, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { and, eq } from 'drizzle-orm';
 import { loggedApp } from '../../__tests__/logged-app.js';
@@ -23,6 +23,7 @@ const provider = (id: string, kinds: RecordKind[]): PersonalProvider => ({
   kinds,
   signInUrl: ({ state }) => `https://${id}.example.test/?state=${state}`,
   finish: async () => 'made-up-token',
+  refusesApp: async () => false,
   open: () => ({
     check: async () => {},
     records: async function* () {
@@ -142,6 +143,25 @@ describe('connecting beside the line about coaches', () => {
     expect(await agreed()).toEqual([]);
     expect(await shown()).toMatchObject({ google_calendar: null });
     await answer('google_calendar', true).expect(404);
+  });
+});
+
+describe('a yes to a newer version of the line', () => {
+  it('is recorded, although the older yes still stands', async () => {
+    const older = { source: 'tickets', granted: true, noticeVersion: 'v0' } as const;
+    await recordConsent(t.db, { organisationId: org, userId: ada.userId, ...older });
+    await connect('linear');
+    expect(await history()).toEqual([
+      ['tickets', true, 'v0'],
+      ['tickets', true, COACHES_NOTICE],
+    ]);
+    expect(await agreed()).toEqual(['tickets']);
+  });
+
+  it('is recorded once for the same version', async () => {
+    await connect('linear');
+    await connect('jira');
+    expect(await history()).toEqual([['tickets', true, COACHES_NOTICE]]);
   });
 });
 

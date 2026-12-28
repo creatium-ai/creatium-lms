@@ -1,9 +1,9 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { recordConsent, type ConsentAnswer, type ConsentEvent } from '../consents.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
-import { connectorConnections, consents } from '../schema.js';
+import { connectorConnections, consentEvents, consents } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
 /** One source of a learner's consent, and every provider whose records it covers. */
@@ -16,12 +16,21 @@ interface Person {
   userId: string;
 }
 
-async function hasConsent(tx: Transaction, { userId }: Person, source: CoachSource['source']) {
+/** The version of the line that the person's yes stands for, or null while they have none. */
+async function noticeAgreedTo(tx: Transaction, { userId }: Person, source: CoachSource['source']) {
   const [answer] = await tx
-    .select({ granted: consents.granted })
+    .select({ noticeVersion: consentEvents.noticeVersion })
     .from(consents)
-    .where(and(eq(consents.userId, userId), eq(consents.source, source)));
-  return answer?.granted ?? false;
+    .innerJoin(
+      consentEvents,
+      and(eq(consentEvents.userId, consents.userId), eq(consentEvents.source, consents.source)),
+    )
+    .where(
+      and(eq(consents.userId, userId), eq(consents.source, source), eq(consents.granted, true)),
+    )
+    .orderBy(desc(consentEvents.recordedAt))
+    .limit(1);
+  return answer?.noticeVersion ?? null;
 }
 
 async function isStillUsed(tx: Transaction, person: Person, providers: readonly string[]) {
@@ -42,7 +51,8 @@ async function isStillUsed(tx: Transaction, person: Person, providers: readonly 
 
 /**
  * Keeps the person's consent for each source in step with their connections: a yes to one of them
- * is a yes to its sources, and a source without any such connection left becomes a no.
+ * is a yes to its sources, and a source without any such connection left becomes a no. A yes to a
+ * newer line is recorded too, although they had already said yes to an older one.
  */
 export async function settleConsents(
   tx: Transaction,
@@ -51,7 +61,8 @@ export async function settleConsents(
   granted: boolean,
 ): Promise<void> {
   for (const { source, noticeVersion, providers } of sources) {
-    const changes = (await hasConsent(tx, person, source)) !== granted;
+    const agreedTo = await noticeAgreedTo(tx, person, source);
+    const changes = granted ? agreedTo !== noticeVersion : agreedTo !== null;
     if (changes && (granted || !(await isStillUsed(tx, person, providers)))) {
       await recordConsent(tx, { ...person, source, granted, noticeVersion });
     }

@@ -1,0 +1,151 @@
+'use client';
+
+import { type JSX, type RefObject } from 'react';
+import { Form } from '../../_form/styles';
+import { FromLibrary } from '../../_library/pick/FromLibrary';
+import type { PackageUpload } from '../../_package/usePackageUpload';
+import type { Draft, DraftItem, DraftModule } from '../draft';
+import { DirectLessons } from './DirectLessons';
+import type { DirectState } from './useDirectLessons';
+import { useAdding } from './useAdding';
+import { nameOfNew } from './adding';
+import { ModuleField } from '../ModuleField';
+import type { PackageHost } from '../usePackageItem';
+import { Actions } from './Actions';
+import { Back, Title } from './AddHead';
+import * as S from './add-styles';
+import { ChooseStep } from './ChooseStep';
+import { isLinked, type Choice } from './choices';
+import { LessonFields } from './LessonFields';
+import { LessonPreview } from './LessonPreview';
+import { PackageStep } from './PackageStep';
+import { ToolLessonFields } from '../ToolLessonFields';
+import { AddPanel } from './panel';
+import type { AddForm } from './useAddForm';
+import type { AddTool } from './useAddTool';
+import type { Picking } from './usePicking';
+import type { Steps } from './useSteps';
+
+export interface AddDialogProps {
+  draft: Draft;
+  /** The module it goes to. */
+  module: DraftModule;
+  /** The step it opens at, where the page asked already what is added. */
+  start?: Choice;
+  onSave: (item: DraftItem, module: DraftModule) => void;
+  packages: PackageHost;
+  /** Another module was chosen, or this one got its id. */
+  onInto: (moduleKey: string) => void;
+  /** A package was uploaded, and is stored as this item, or as so many of which this is the first. */
+  onUploaded: (item: DraftItem, module: DraftModule, count: number) => void;
+  /** A page is written on a screen of its own. */
+  onWrite: () => void;
+  onClose: () => void;
+  returnFocus: RefObject<HTMLElement | null>;
+}
+
+interface BodyProps extends AddDialogProps {
+  steps: Steps;
+  form: AddForm;
+  upload: PackageUpload;
+  tool: AddTool;
+  picking: Picking;
+  direct: DirectState;
+  limit: string | null;
+  onChoose: (choice: Choice) => void;
+}
+
+const intoOf = ({ draft, module, onInto }: BodyProps): JSX.Element | null =>
+  draft.length > 1 ? <ModuleField draft={draft} value={module.key} onChange={onInto} /> : null;
+
+/** What belongs to the step that is open. */
+function Step(props: BodyProps): JSX.Element | null {
+  const { packages, steps, form, upload, limit } = props;
+  const { choice } = steps;
+  const into = intoOf(props);
+  if (choice === null) {
+    return (
+      <>
+        <DirectLessons state={props.direct} />
+        {props.direct.review ? null : <ChooseStep limit={limit} onChoose={props.onChoose} />}
+      </>
+    );
+  }
+  if (choice === 'package') {
+    return <PackageStep {...{ upload, into }} note={packages.note} isFull={limit !== null} />;
+  }
+  if (choice === 'tool') {
+    return <ToolLessonFields lesson={props.tool} into={into} />;
+  }
+  return isLinked(choice) ? (
+    <S.WithPreview>
+      <LessonFields form={form} into={into} />
+      <LessonPreview kind={form.kind} title={nameOfNew(form.values)} />
+    </S.WithPreview>
+  ) : null;
+}
+
+function Body(props: BodyProps): JSX.Element {
+  const { steps, picking, limit } = props;
+  return (
+    <>
+      {/* A screen reader has it from the bar at the bottom. */}
+      {limit && steps.choice !== null ? <S.Limit aria-hidden>{limit}</S.Limit> : null}
+      <Step {...props} />
+      {/* Only hidden, so the search is still there after a look at another step. */}
+      {steps.wasInLibrary ? (
+        <div data-library hidden={steps.choice !== 'library'}>
+          <FromLibrary
+            chosen={picking.chosen}
+            added={picking.added}
+            isFull={picking.isFull}
+            onToggle={picking.toggle}
+            into={intoOf(props)}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
+export function AddDialog(props: AddDialogProps): JSX.Element {
+  const adding = useAdding(props);
+  const { formId, upload, closing, direct, steps } = adding;
+  const { choice } = steps;
+  const canGoBack = choice !== null && upload.stage.kind === 'choosing';
+  const hasFoot = closing.isIdle;
+  const index = props.draft.findIndex((entry) => entry.key === props.module.key);
+  const into =
+    choice === null ? 'Module ' + (index + 1) + ': ' + props.module.title : props.module.title;
+  const goBack = direct.review ? direct.back : adding.toStart;
+  return (
+    <>
+      <AddPanel
+        open
+        dividers
+        size="lg"
+        busy={closing.isSaving || direct.library.busy}
+        title={<Title steps={steps} />}
+        headerActions={canGoBack || direct.review ? <Back onClick={goBack} /> : undefined}
+        onClose={() => {
+          if (!direct.library.busy) {
+            closing.close();
+          }
+        }}
+        initialFocus={steps.first}
+        returnFocus={props.returnFocus}
+        actions={
+          hasFoot ? (
+            <Actions {...adding} choice={choice} into={into} onClose={closing.close} />
+          ) : undefined
+        }
+      >
+        <Form id={formId} noValidate data-in-dialog onSubmit={adding.onSubmit}>
+          <Body {...props} {...adding} />
+        </Form>
+      </AddPanel>
+      {closing.question}
+    </>
+  );
+}

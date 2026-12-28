@@ -44,13 +44,16 @@ The address of a YouTube or Vimeo page is not a video file. The form says so, an
 changes it to a link and keeps what you typed.
 
 A video you **upload** is in the list too, with the videos. It is a course of its own, so choosing it
-opens that course, where you publish it, assign it and replace the file. It can't be part of another
+opens that course, where you publish it, assign it, add captions and replace the file. It can't be part of another
 course yet.
 
 SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM
 package with several lessons goes into a module: each lesson is added on its own, and each folder at
-the top of the package becomes a module. Uploading the course again adds new lessons and leaves the
-old ones as they are.
+the top of the package becomes a module. Lessons the package marks as hidden are left out, and you are
+told so. Uploading the course again adds new lessons and leaves the old ones as they are.
+
+A link in a lesson can open another site in place of the lesson, if that site allows it. Many do not,
+so a link that opens a new tab is the safer choice.
 
 ## Use an item in a course
 
@@ -72,6 +75,9 @@ label, place to open or rule for when it is done is the course's own, and is no 
 The course gets its own copy. A later change in the library does not change a course that people
 are taking. The same goes the other way: a change you make in the course stays in that course.
 
+Over the API, an item can name the page of a lesson, or that of another item. It gets a copy, too, so
+`pageId` in the answer is that of the copy. Writing on in one place does not change the other.
+
 ## Change or archive an item
 
 Open the menu on an item's card.
@@ -88,5 +94,9 @@ The API does the same with `PATCH /library-items/{id}`, `POST /library-items/{id
 Two people can have the same item open. The page sends `seenUpdatedAt`, the item's `updatedAt` as it
 was read, and the API answers 409 `conflict` and saves nothing when the item has changed since. The
 field is optional: without it the change is applied as before.
+
+After such a refusal the page reads the item with `GET /library-items/{id}` and puts it in the form:
+what the person changed stays, the rest is as the other one saved it, and a field both changed is
+named with the other value. Nothing is saved until the person presses Save again.
 
 The audit log records each item that is added, changed, archived or restored.

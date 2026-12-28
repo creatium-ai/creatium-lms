@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { nameOf } from '../../people/_copy/people';
 import { doneCopy } from '../../people/_copy/reasons';
 import { sourcesNote } from '../../people/_copy/roles';
+import { takeRoleQuestion } from '../../people/_copy/take-role';
 import { ActionMessage } from '../../people/_person/ActionMessage';
 import type { Viewer } from '../../people/_person/rules';
 import { usePersonChanges } from '../../people/_person/usePersonChanges';
@@ -40,10 +41,6 @@ export function HolderRow({ person, role, viewer, onDone }: HolderRowProps): JSX
   const block = removeBlocked(viewer, person, role);
   const note = noteFor(person, role, block);
   const remove = async (): Promise<void> => {
-    // Still focusable while the change is on its way, so the keyboard does not lose its place.
-    if (changes.pending !== null) {
-      return;
-    }
     const action = { kind: 'remove_role', role } as const;
     const result = await changes.run(action);
     if (result?.kind === 'done') {
@@ -59,8 +56,9 @@ export function HolderRow({ person, role, viewer, onDone }: HolderRowProps): JSX
         {block === null ? (
           <RemoveButton
             label={removeLabel(role, name)}
+            question={takeRoleQuestion(person, role)}
             loading={changes.pending !== null}
-            onRemove={() => void remove()}
+            onRemove={remove}
           />
         ) : null}
       </S.HolderTop>

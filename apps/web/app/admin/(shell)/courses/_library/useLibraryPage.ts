@@ -14,15 +14,20 @@ export interface OpenPage {
 }
 
 const NEW_PAGE: OpenPage = { id: null, title: '', pageId: null };
-const send = (written: OpenPage): Promise<KeepPageResult> =>
-  keepPageAction(written).catch((): KeepPageResult => ({ kind: 'unreachable' }));
+const send = (item: { id: string | null } & Partial<Written>): Promise<KeepPageResult> =>
+  keepPageAction(item).catch((): KeepPageResult => ({ kind: 'unreachable' }));
+
+/** What the library has of the page. Null: nothing yet, or nobody knows after a lost answer. */
+type InLibrary = Record<'title' | 'pageId', string | null>;
 
 /** Sends one after the other: a second new one before the first answer would add it twice. */
 class Keeper {
   private last = Promise.resolve();
-  private isDue = false;
+  private inLibrary: InLibrary;
 
-  constructor(private now: OpenPage) {}
+  constructor(private now: OpenPage) {
+    this.inLibrary = { title: now.title, pageId: now.pageId };
+  }
 
   get title(): string {
     return this.now.title;
@@ -30,7 +35,6 @@ class Keeper {
 
   write(written: Written): void {
     this.now = { ...this.now, ...written };
-    this.isDue = true;
     this.last = this.last.then(() => this.send());
   }
 
@@ -38,19 +42,36 @@ class Keeper {
   async finish(): Promise<boolean> {
     await this.last;
     await this.send();
-    return !this.isDue;
+    return this.changes() === null;
+  }
+
+  /** Only what was changed here, so it undoes nothing another person changed meanwhile. */
+  private changes(): Partial<Written> | null {
+    const { title, pageId } = this.now;
+    const changes = {
+      ...(title === this.inLibrary.title ? {} : { title }),
+      ...(pageId === null || pageId === this.inLibrary.pageId ? {} : { pageId }),
+    };
+    return Object.keys(changes).length > 0 ? changes : null;
   }
 
   private async send(): Promise<void> {
-    if (!this.isDue) {
+    const changes = this.changes();
+    if (changes === null) {
       return;
     }
-    const sent = this.now;
-    const result = await send(sent);
+    const result = await send({ id: this.now.id, ...changes });
     if (result.kind === 'kept') {
       this.now = { ...this.now, id: result.id };
-      this.isDue = sent.title !== this.now.title || sent.pageId !== this.now.pageId;
+      this.inLibrary = { ...this.inLibrary, ...changes };
+      return;
     }
+    // It may have arrived, so the name of before is to be sent too when it comes back.
+    const { title, pageId } = this.inLibrary;
+    this.inLibrary = {
+      title: 'title' in changes ? null : title,
+      pageId: 'pageId' in changes ? null : pageId,
+    };
   }
 }
 

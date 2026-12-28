@@ -1,6 +1,6 @@
 import { AUDIT_PARTY_STATUSES, type AuditParty } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { hasPage, partyKind, partyName, partyStatus } from '../party';
+import { partyKind, partyName, partyStatus } from '../party';
 
 const party = (changes: Partial<AuditParty> = {}): AuditParty => ({
   type: 'person',
@@ -52,7 +52,7 @@ describe('who a record names', () => {
 
   it('calls a change with no actor the work of the system', () => {
     expect(partyName(null)).toBe('The system');
-    expect([partyKind(null), partyStatus(null), hasPage(null)]).toEqual([null, null, false]);
+    expect([partyKind(null), partyStatus(null)]).toEqual([null, null]);
   });
 
   it('says what it is when it is not a person', () => {
@@ -84,11 +84,5 @@ describe('who a record names', () => {
   it('blames the directory for people only: a tool is removed by an admin', () => {
     const tool = party({ type: 'lti_tool', name: 'Practice coach', status: 'removed' });
     expect(partyStatus(tool)).toEqual({ label: 'Removed', tone: 'neutral' });
-  });
-
-  it('links only to people who still have a page', () => {
-    expect(hasPage(party({ status: 'deactivated' }))).toBe(true);
-    expect(hasPage(party({ status: 'removed' }))).toBe(false);
-    expect(hasPage(party({ type: 'group' }))).toBe(false);
   });
 });

@@ -5,12 +5,14 @@ import { useCallback } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import { launchItem, readOutline, type ClientResult } from '../_client/learner-api';
 import { coverOf } from '../_courses/cover';
+import type { Refusal } from './midway';
 import { itemsOf, placeOf, playableOf, withAttemptAt } from './outline-model';
 import type { LivePlayable, Playable } from './use-course';
-import { useLive, type Live, type Refusal } from './use-live';
+import { useLive, type Live } from './use-live';
 
 const NOT_FOUND = 'not_found';
 const GONE = 'item_not_found';
+const LOCKED = 'opens_after';
 
 const stateOf = (outline: MyOutline): string =>
   [outline, ...itemsOf(outline)].map(({ state }) => state).join();
@@ -34,12 +36,12 @@ function itemOf(result: ClientResult<MyOutline>, itemId: string): ClientResult<P
 
 /** One item of it, for a player: what the server says of the item goes into the outline too. */
 export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
-  const { now, change, refresh, fail } = live;
+  const { now, change, launched, refresh, fail } = live;
   const { courseId } = now;
   const itemId = item.id;
   const launch = useCallback(
-    (openIn?: LinkOpening) => launchItem(courseId, itemId, openIn),
-    [courseId, itemId],
+    async (openIn?: LinkOpening) => launched(await launchItem(courseId, itemId, openIn)),
+    [courseId, itemId, launched],
   );
   const read = useCallback(
     async () => itemOf(await readOutline(courseId), itemId),
@@ -50,8 +52,15 @@ export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
     [change, itemId],
   );
   const failed = useCallback(
-    (failure: Refusal) => fail(failure.code === NOT_FOUND ? { ...failure, code: GONE } : failure),
-    [fail],
+    (failure: Refusal) => {
+      // The order was set, or changed, while this page stood open: read what is locked now.
+      if (failure.code === LOCKED) {
+        void refresh();
+        return;
+      }
+      fail(failure.code === NOT_FOUND ? { ...failure, code: GONE } : failure);
+    },
+    [fail, refresh],
   );
   const at = `${courseId}/items/${itemId}`;
   const picture = coverOf({ ...now, id: courseId });

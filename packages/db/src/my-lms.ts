@@ -1,6 +1,6 @@
 import { and, asc, count, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { type AuditActor, recordAudit, type Transaction } from './audit.js';
+import { type AuditActor, type Transaction } from './audit.js';
 import {
   type BrandLookRow,
   type NewBrandPicture,
@@ -8,8 +8,9 @@ import {
   saveBrandPicture,
 } from './brand.js';
 import { holdCompanyCount, takePlace } from './company-count.js';
+import { recordNewCompany } from './new-company-records.js';
 import { insertRole } from './people/roles.js';
-import { brandLogos, organisations, organisationSetups, roleAssignments, users } from './schema.js';
+import { brandLogos, organisations, roleAssignments, users } from './schema.js';
 import { type Database } from './sign-in.js';
 
 export interface AccountLms {
@@ -115,8 +116,6 @@ export interface NewLms {
   requestId: string | null;
   maxPerAccount: number;
   maxCompanies?: number;
-  /** The first visit opens the setup, as after a sign-up. */
-  setupToDo?: true;
 }
 
 /** `companies`: how many there are with this one, where there is a limit. */
@@ -132,12 +131,11 @@ async function firstPerson(tx: Transaction, organisationId: string, wanted: NewL
     .returning({ id: users.id });
   const actor = { organisationId, id: person.id, requestId };
   await insertRole(tx, actor, { userId: person.id, role });
-  await recordAudit(tx, actor, { action: 'person.created', targetId: person.id, details: {} });
-  await recordAudit(tx, actor, { action: 'role.given', targetId: person.id, details: { role } });
+  await recordNewCompany(tx, actor, person.id, role);
   return actor;
 }
 
-/** Makes an organisation with the account as its only admin, or nothing at all. */
+/** Makes an organisation with the account as its only admin, or nothing at all. Its setup is still to do. */
 export function createLms(db: Database, wanted: NewLms): Promise<MadeLms> {
   const { account, name, slug, look, logo, maxPerAccount, maxCompanies } = wanted;
   return db.transaction(async (tx) => {
@@ -158,9 +156,6 @@ export function createLms(db: Database, wanted: NewLms): Promise<MadeLms> {
       return 'taken';
     }
     const actor = await firstPerson(tx, company.id, wanted);
-    if (!wanted.setupToDo) {
-      await tx.insert(organisationSetups).values({ organisationId: company.id });
-    }
     if (look) {
       await saveBrandLook(tx, actor, look);
     }

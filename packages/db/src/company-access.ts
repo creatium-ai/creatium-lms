@@ -24,25 +24,37 @@ export async function requireOpenCompany(db: Database, organisationId: string): 
   }
 }
 
-/** Order the final write against closure. Use a stronger lock when counting a limited resource. */
-export async function holdOpenCompany(
-  tx: Transaction,
-  organisationId: string,
-  lock: 'share' | 'no key update',
-): Promise<void> {
+type CompanyLock = 'share' | 'no key update';
+
+// Closing takes `no key update` of the same row, so it waits for either lock, and either for it.
+async function holdCompany(tx: Transaction, organisationId: string, lock: CompanyLock) {
   const [row] = await tx
     .select({ closedAt: organisations.closedAt })
     .from(organisations)
     .where(eq(organisations.id, organisationId))
     .for(lock);
-  if (row?.closedAt) {
+  return row as typeof row | undefined;
+}
+
+/** Order the final write against closure. Use a stronger lock when counting a limited resource. */
+export async function holdOpenCompany(
+  tx: Transaction,
+  organisationId: string,
+  lock: CompanyLock,
+): Promise<void> {
+  if ((await holdCompany(tx, organisationId, lock))?.closedAt) {
     throw new CompanyClosedError();
   }
 }
 
+/** The same for a clean-up, which passes over a company that closed: it stays as it is. */
+export const isHeldOpen = async (tx: Transaction, organisationId: string): Promise<boolean> =>
+  (await holdCompany(tx, organisationId, 'share'))?.closedAt === null;
+
 /** The company of another LMS is about to open here, and this empty one goes then. */
 export class MoveFinishingError extends Error {
-  constructor() {
+  /** `waits`: for the old LMS, which may not come back, so trying again in a minute is no use. */
+  constructor(readonly waits: boolean) {
     super('A move to this LMS is finishing');
   }
 }
@@ -53,7 +65,7 @@ export async function requireNoMoveFinishing(
   organisationId: string,
 ): Promise<void> {
   const [row] = await db
-    .select({ step: companyArrivals.step })
+    .select({ step: companyArrivals.step, trouble: companyArrivals.trouble })
     .from(companyArrivals)
     .where(
       and(
@@ -62,7 +74,8 @@ export async function requireNoMoveFinishing(
       ),
     );
   if (row?.step) {
-    throw new MoveFinishingError();
+    // The old LMS is closed for good by the time of `opening`: only this server is needed then.
+    throw new MoveFinishingError(row.step === 'finishing' && row.trouble !== null);
   }
 }
 

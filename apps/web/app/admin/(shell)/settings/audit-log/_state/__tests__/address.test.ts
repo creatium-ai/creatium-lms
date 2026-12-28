@@ -1,9 +1,12 @@
 import { AuditEventsQuery } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
+import { COURSE_ID } from '../../../../../../../test/courses';
 import { ACTION_GROUPS } from '../../_copy/actions';
 import {
   AUDIT_PATH,
   auditHref,
+  clearHref,
+  exportHref,
   hasFilters,
   NO_FILTERS,
   parseAuditState,
@@ -16,7 +19,16 @@ const ID = '11111111-1111-4111-8111-111111111101';
 const FROM = '2026-12-01T00:00:00.000Z';
 const TO = '2026-12-02T00:00:00.000Z';
 const state = (changes: Partial<AuditState> = {}): AuditState => ({ ...NO_FILTERS, ...changes });
-const FULL = state({ group: 'roles', who: ID, about: ID, from: FROM, to: TO, after: 'c1' });
+const FULL = state({
+  group: 'roles',
+  who: ID,
+  about: ID,
+  from: FROM,
+  to: TO,
+  after: 'c1',
+  page: 2,
+  size: 25,
+});
 const asked = (from: AuditState) => {
   const params = new URLSearchParams(toApiQuery(from));
   return Object.fromEntries([...params.keys()].map((key) => [key, params.getAll(key)]));
@@ -36,22 +48,57 @@ describe('the address of the log', () => {
   it.each([
     { group: 'nothing' },
     { who: 'maria' },
+    { course: 'invalid' },
     { about: 'directory' },
     { from: 'yesterday' },
     { after: '' },
     { from: TO, to: FROM },
+    { size: '30' },
+    { page: '2' },
   ])('drops what the API would refuse: %j', (params) => {
     expect(parseAuditState(params)).toEqual(NO_FILTERS);
   });
 
   it('starts at the first page after a filter, and knows when one is set', () => {
-    expect(withFilters(FULL, { group: null })).toEqual({ ...FULL, group: null, after: null });
-    expect(hasFilters(state({ after: 'c1' }))).toBe(false);
+    expect(withFilters(FULL, { group: null })).toEqual({
+      ...FULL,
+      group: null,
+      after: null,
+      page: null,
+    });
+    expect(hasFilters(state({ after: 'c1', page: 2, size: 100 }))).toBe(false);
     expect(hasFilters(state({ who: 'directory' }))).toBe(true);
   });
 });
 
+describe('the way out of the filters', () => {
+  it('keeps how many records go on a page', () => {
+    expect(clearHref(FULL)).toBe(`${AUDIT_PATH}?size=25`);
+    expect(clearHref(NO_FILTERS)).toBe(AUDIT_PATH);
+  });
+});
+
 describe('what the API is asked', () => {
+  it('keeps one course as the subject across pages, filters and export', () => {
+    const first = parseAuditState({ course: COURSE_ID, about: ID, who: ID });
+    expect(first.about).toBeNull();
+    const next = { ...first, after: 'c2', page: 2 };
+    expect(asked(next)).toMatchObject({
+      subjectType: ['course'],
+      subjectId: [COURSE_ID],
+      actorId: [ID],
+      cursor: ['c2'],
+    });
+    const query = `who=${ID}&course=${COURSE_ID}`;
+    expect(auditHref(next)).toBe(`${AUDIT_PATH}?${query}&after=c2&page=2`);
+    expect(exportHref(next)).toBe(`${AUDIT_PATH}/export?${query}`);
+    expect(withFilters(next, { group: 'courses' })).toMatchObject({
+      course: COURSE_ID,
+      after: null,
+    });
+    expect(clearHref(next)).toBe(AUDIT_PATH);
+  });
+
   it('sends every filter in the shape the contract takes', () => {
     const query = asked(FULL);
     expect(query).toEqual({
@@ -62,7 +109,8 @@ describe('what the API is asked', () => {
       from: [FROM],
       to: [TO],
       cursor: ['c1'],
-      limit: ['50'],
+      limit: ['25'],
+      total: ['true'],
     });
     const flat = Object.entries(query).map(([key, all]) => [key, key === 'action' ? all : all[0]]);
     expect(AuditEventsQuery.safeParse(Object.fromEntries(flat)).success).toBe(true);
@@ -72,6 +120,7 @@ describe('what the API is asked', () => {
     expect(asked(state({ who: 'directory' }))).toEqual({
       actorType: ['scim_token'],
       limit: ['50'],
+      total: ['true'],
     });
   });
 });

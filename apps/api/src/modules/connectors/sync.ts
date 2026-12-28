@@ -4,7 +4,7 @@ import {
   CompanyClosedError,
   failSync,
   personPrincipal,
-  removeEndedConnections,
+  removeLeftBehind,
   requireOpenCompany,
   resealKey,
   saveSync,
@@ -16,7 +16,8 @@ import {
 } from '@open-lms/db';
 import { reasonOf } from '../../errors.js';
 import { type Log } from '../../http/request-context.js';
-import { forgetToken, openOwn } from './personal.js';
+import { forgetEnded } from './forget-ended.js';
+import { openOwn } from './personal.js';
 import { type Connectors } from './settings.js';
 
 const LOOK_EVERY_MS = 60_000;
@@ -113,21 +114,14 @@ async function syncOne(db: Database, connectors: Connectors, due: DueConnection,
   }
 }
 
-// Someone who was deactivated cannot sign in to disconnect, so it is done for them.
-async function forgetEnded(db: Database, connectors: Connectors, log: Log): Promise<void> {
-  for (const ended of await removeEndedConnections(db)) {
-    const token = connectors.box.open(ended, ended);
-    // A previous revocation can take long enough for a later company in the batch to close.
-    const revoked = await forgetToken(db, connectors, ended, token, () =>
-      requireOpenCompany(db, ended.organisationId),
-    ).catch((error: unknown) => {
-      if (error instanceof CompanyClosedError) {
-        return false;
-      }
-      throw error;
-    });
-    const { provider } = ended;
-    log({ level: 'info', msg: 'connector of a deactivated person removed', provider, revoked });
+// Without a return address nobody can connect at all, which says nothing about the apps.
+async function forgetLeftBehind(db: Database, { personal }: Connectors, log: Log): Promise<void> {
+  if (!personal) {
+    return;
+  }
+  const count = await removeLeftBehind(db, [...(personal.readyMade?.keys() ?? [])]);
+  if (count > 0) {
+    log({ level: 'info', msg: 'connectors of a removed ready-made app deleted', count });
   }
 }
 
@@ -152,6 +146,7 @@ export async function syncDue(
   atOnce = AT_ONCE,
 ): Promise<void> {
   await forgetEnded(db, connectors, log);
+  await forgetLeftBehind(db, connectors, log);
   const lanes = Array.from({ length: atOnce }, () => syncUntilNoneDue(db, connectors, log));
   const broken = (await Promise.allSettled(lanes)).find((lane) => lane.status === 'rejected');
   if (broken) {

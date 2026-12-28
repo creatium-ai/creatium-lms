@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { courses, type courseItems } from '../schema.js';
@@ -16,7 +16,7 @@ export interface CourseContentValues {
   completionRule: NonNullable<CourseRow['completionRule']>;
   completionPercent?: number | null;
   durationSeconds?: number | null;
-  /** For an LTI course; `contentUrl` empty means the tool's own target link. */
+  /** For a course or a lesson that is a tool; `contentUrl` empty means the tool's own target link. */
   ltiToolId?: string | null;
   /** Only a coach or roleplay has one: the id its own server knows it by. */
   launchTargetId?: string | null;
@@ -59,6 +59,17 @@ export const placedColumns = (content: PlacedContent) => ({
   launchTargetId: content.launchTargetId ?? null,
 });
 
+/** A course with nothing to open. */
+export const NO_CONTENT = {
+  kind: null,
+  contentUrl: null,
+  completionRule: null,
+  completionPercent: null,
+  durationSeconds: null,
+  launchTargetId: null,
+  ltiToolId: null,
+} as const;
+
 export const CONTENT_COLUMNS = [
   'kind',
   'contentUrl',
@@ -83,14 +94,14 @@ export const newContent = (content: CourseContentValues) => ({
 });
 
 /**
- * An LTI course names a tool that is registered and not removed, held so that a removal waits;
+ * What opens a tool names one that is registered and not removed, held so that a removal waits;
  * an empty `contentUrl` takes the tool's target link. Undefined when there is no such tool.
  */
-export async function withLiveTool(
+export async function withLiveTool<T extends CourseContentValues>(
   tx: Transaction,
   organisationId: string,
-  content: CourseContentValues,
-): Promise<CourseContentValues | undefined> {
+  content: T,
+): Promise<T | undefined> {
   if (content.kind !== 'lti') {
     return { ...content, ltiToolId: null };
   }
@@ -99,3 +110,15 @@ export async function withLiveTool(
     : undefined;
   return tool && { ...content, contentUrl: content.contentUrl || tool.targetLinkUri };
 }
+
+/** Whether it can be opened as it is: a video at an address needs its length. */
+export const isLaunchable = (content: CourseContentValues): boolean =>
+  content.kind !== 'video' ||
+  content.contentUrl === undefined ||
+  (content.durationSeconds ?? null) !== null;
+
+/** For a stored course that is played as a whole: it has something to open, and a video its length. */
+export const launchable = or(
+  inArray(courses.kind, ['link', 'scorm', 'cmi5', 'coach', 'roleplay', 'lti']),
+  and(eq(courses.kind, 'video'), isNotNull(courses.durationSeconds)),
+);

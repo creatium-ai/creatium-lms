@@ -1,12 +1,22 @@
 import { z } from 'zod';
+import { AUDIT_LIMITS } from '../audit.js';
+import { PersonStatus } from '../people.js';
 import { Cmi5Launch } from './cmi5.js';
+import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
+import { LearnerFileFields } from './learner-file-fields.js';
 import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
 import { ScormLaunch } from './scorm.js';
 import { Stretch } from './seen.js';
 import { Playback, VideoBefore } from './video.js';
+
+export {
+  DEFAULT_LEARNER_FIELDS,
+  LEARNER_FIELD_LABELS,
+  LearnerFileField,
+} from './learner-file-fields.js';
 
 const Timestamp = z.iso.datetime();
 
@@ -82,11 +92,19 @@ export type LearnerCompletion = z.infer<typeof LearnerCompletion>;
 export const ItemCounts = z.object({ total: z.int().min(0), completed: z.int().min(0) });
 export type ItemCounts = z.infer<typeof ItemCounts>;
 
+/**
+ * True while the course is completed only because somebody marked it so by hand: then lessons not
+ * done are not new ones. Left out otherwise.
+ */
+export const CompletedByHand = z.boolean().optional();
+
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
 export const MyCourse = z.object({
   enrolmentId: z.guid(),
   enrolledAt: Timestamp,
   completedAt: Timestamp.nullable(),
+  completedByHand: CompletedByHand,
+  completedDay: CompletedDay,
   /** The earliest due date of what gives them the course. Kept once completed; then never late. */
   dueAt: Timestamp.nullable(),
   /**
@@ -94,8 +112,21 @@ export const MyCourse = z.object({
    * Left out when none does, and in the list, where it is not looked up.
    */
   pathDueAt: Timestamp.optional(),
+  /** From then on nothing of the course opens. Left out without such a day. */
+  endsAt: Timestamp.optional(),
+  /** True once `endsAt` has passed, by the server's clock. */
+  ended: z.boolean().optional(),
   state: z.enum(['not_started', 'in_progress', 'completed']),
-  /** Whether it can be launched now. False once unpublished: it is shown because it was completed. */
+  /**
+   * Which figure of `MyLearningSummary` and `MyProgress` counts it, and so which filter of a list
+   * shows it: `ended` for a course whose access ended before it was completed. An API from before
+   * this leaves it out: then it is the `state`.
+   */
+  countedAs: z.enum(['not_started', 'in_progress', 'completed', 'ended']).optional(),
+  /**
+   * Whether it can be launched now. False once unpublished, when it is shown because it was
+   * completed, and once the person's access ended (`ended`).
+   */
   available: z.boolean(),
   course: z.object({
     id: z.guid(),
@@ -124,13 +155,40 @@ export const MyCourse = z.object({
 export type MyCourse = z.infer<typeof MyCourse>;
 
 const count = z.int().nonnegative();
+/**
+ * How many courses the person has, by `countedAs`. `total` is all of them. Never work it out from
+ * the others: they add up to it only together with `ended`, which an older API leaves out.
+ */
+export const MyCourseFigures = z.object({
+  total: count,
+  notStarted: count,
+  inProgress: count,
+  completed: count,
+  /** Their access ended before they completed it. */
+  ended: count.optional(),
+});
+export type MyCourseFigures = z.infer<typeof MyCourseFigures>;
+
 export const MyProgress = z.union([
-  z.object({ total: count, notStarted: count, inProgress: count, completed: count }),
-  MyCourse.pick({ state: true, completedAt: true, attempt: true }).extend({ courseId: z.guid() }),
+  MyCourseFigures,
+  MyCourse.pick({
+    state: true,
+    completedAt: true,
+    completedByHand: true,
+    completedDay: true,
+    attempt: true,
+    itemCounts: true,
+  }).extend({ courseId: z.guid() }),
 ]);
 export type MyProgress = z.infer<typeof MyProgress>;
 
-export const MyCourseList = pageOf(MyCourse);
+export const MyCourseList = pageOf(MyCourse).extend({
+  /**
+   * On the first page: the course the person picked as the active one, also when it is on a later
+   * page. Null when they picked none, or none that they still have to do.
+   */
+  activeCourseId: z.guid().nullable().optional(),
+});
 export type MyCourseList = z.infer<typeof MyCourseList>;
 
 /** A course as a progress reader sees it: none of what its author edits. */
@@ -155,6 +213,46 @@ export type ReportCourseList = z.infer<typeof ReportCourseList>;
 export const CourseProgressQuery = PageQuery;
 export type CourseProgressQuery = z.infer<typeof CourseProgressQuery>;
 
+/**
+ * Which people of a course. `late`: past their due date now. `not_finished`: every other than the
+ * finished, the late ones too. `not_started`: unfinished with no course attempt.
+ * Only `all` includes people removed from the course.
+ */
+export const LearnerStatus = z.enum(['all', 'finished', 'late', 'not_finished', 'not_started']);
+export type LearnerStatus = z.infer<typeof LearnerStatus>;
+
+/**
+ * Which people of one course, and of them only those of a team with the teams below it, or only
+ * those of a group. A person reads about teams and groups they may see, and no others.
+ */
+const LEARNER_FILTER = {
+  status: LearnerStatus.default('all'),
+  unitId: z.guid().optional(),
+  groupId: z.guid().optional(),
+};
+interface OneOf {
+  unitId?: string;
+  groupId?: string;
+}
+const notBoth = ({ unitId, groupId }: OneOf): boolean =>
+  unitId === undefined || groupId === undefined;
+const NOT_BOTH = { path: ['groupId'], error: 'Choose a team or a group, not both' };
+
+export const CourseLearnersQuery = PageQuery.extend(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
+export type CourseLearnersQuery = z.infer<typeof CourseLearnersQuery>;
+
+/** The list's filters without its pages, and optional columns in file order. */
+export const LearnersFileQuery = z
+  .strictObject({
+    ...LEARNER_FILTER,
+    fields: LearnerFileFields.optional(),
+  })
+  .refine(notBoth, NOT_BOTH);
+export type LearnersFileQuery = z.infer<typeof LearnersFileQuery>;
+
+/** The most people one CSV file holds, as in the audit log's. More are refused, never cut short. */
+export const LEARNERS_FILE_ROWS = AUDIT_LIMITS.exportRows;
+
 /** What content reported about how well someone did. A course that reports nothing has none. */
 export const ReportedScore = z.object({
   /** Null for a course that is not made of modules. */
@@ -170,6 +268,14 @@ export const ReportedScore = z.object({
 });
 export type ReportedScore = z.infer<typeof ReportedScore>;
 
+const WHOLE = 100;
+/** Digits a fraction is good for: 0.29 * 100 is 28.999999999999996. */
+const SURE_DIGITS = 12;
+
+/** The percent a score is said as. Rounded down, so 100 is only said of all of it. */
+export const scorePercent = (scaled: number): number =>
+  Math.floor(Number((scaled * WHOLE).toPrecision(SURE_DIGITS)));
+
 /** One enrolled person and how far they are. A removed enrolment keeps what it had recorded. */
 export const LearnerProgress = z.object({
   enrolmentId: z.guid(),
@@ -177,9 +283,13 @@ export const LearnerProgress = z.object({
   displayName: z.string().nullable(),
   /** Only for someone without a name, to tell them apart. Null for everyone else. */
   email: z.string().nullable(),
+  /** Someone deactivated is still listed, though no count has them. */
+  status: PersonStatus.optional(),
   enrolledAt: Timestamp,
   removedAt: Timestamp.nullable(),
   completedAt: Timestamp.nullable(),
+  /** Left out unless somebody marked them as completed by hand. */
+  completionMark: CompletionMark.optional(),
   /** The earliest due date of what gives them the course. Null for a removed enrolment. */
   dueAt: Timestamp.nullable(),
   /** Past `dueAt` and not completed, in a published course. */
@@ -188,6 +298,8 @@ export const LearnerProgress = z.object({
   byHand: z.boolean(),
   /** The due date given to this person alone, which can be changed while `byHand` is true. */
   ownDueAt: Timestamp.nullable(),
+  /** When their access ends, null for no end or for a removed person. */
+  endsAt: Timestamp.nullable().optional(),
   attempt: AttemptProgress.nullable(),
   /** One for the course, or one for each item that reported any, in the order of the course. */
   scores: z.array(ReportedScore),
@@ -202,6 +314,7 @@ export const PersonCourse = LearnerProgress.omit({
   userId: true,
   displayName: true,
   email: true,
+  status: true,
   byHand: true,
   ownDueAt: true,
 }).extend({

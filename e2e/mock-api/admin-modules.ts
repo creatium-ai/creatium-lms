@@ -1,6 +1,7 @@
 // The modules of a course in the mock API: read, save and upload into, with the real one's rules.
 import { randomUUID } from 'node:crypto';
 import {
+  PublishCourseBody,
   SaveModulesBody,
   type Course,
   type CourseContent,
@@ -12,7 +13,9 @@ import {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
+import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
+import { withPackages } from './packages-played.ts';
 
 interface Divided {
   revision: number;
@@ -43,12 +46,6 @@ const itemsOf = (modules: readonly CourseModule[]): CourseItem[] =>
   modules.flatMap(({ items }) => items);
 const opens = (content: CourseContent | null): boolean =>
   content !== null && (content.kind !== 'video' || content.durationSeconds !== null);
-
-/** Without an address of the course the real API fills in the tool's own. */
-const withAddress = (content: Extract<CourseContent, { kind: 'lti' }>): CourseContent => ({
-  ...content,
-  url: content.url || 'https://coach.example.org/lti/launch',
-});
 
 /** The API always says whether a video is a file. One sent without an address keeps its file. */
 export function stored(
@@ -87,7 +84,7 @@ export function counted(token: string, course: Course): Course {
   }
   const { modules } = divided;
   const moduleCounts = { modules: modules.length, items: itemsOf(modules).length };
-  return { ...course, content: null, moduleCounts };
+  return { ...course, content: null, moduleCounts, inOrder: course.inOrder ?? false };
 }
 
 /** A course that was never divided is one module with one item, and both have the course's id. */
@@ -100,9 +97,10 @@ function whole(course: Course, started: boolean): CourseModules {
 
 export function readModules(token: string, course: Course, started: boolean): CourseModules {
   const divided = dividedFor(token).get(course.id);
-  return divided
+  const now = divided
     ? { courseId: course.id, canChange: true, ...structuredClone(divided) }
     : whole(course, started);
+  return withPackages(token, now);
 }
 
 const wordsOf = ({ title = '', description = null }: SavedItem) => ({ title, description });
@@ -121,6 +119,31 @@ function notInLibrary(token: string, sent: readonly SavedModule[]): string | und
     ),
   );
   return paths[0];
+}
+
+/** Where the first lesson is that is sent with a tool, or with one that `isWanted`. */
+const toolAt = (
+  sent: readonly SavedModule[],
+  isWanted: (toolId: string) => boolean = () => true,
+): string | undefined =>
+  sent.flatMap(({ items }, at) =>
+    items.flatMap(({ content }, place) =>
+      content?.kind === 'lti' && isWanted(content.toolId)
+        ? [`modules.${at}.items.${place}.content.toolId`]
+        : [],
+    ),
+  )[0];
+
+/** Why a tool among the lessons cannot be opened. */
+function toolRefusal(token: string, sent: readonly SavedModule[]): Answer | null {
+  const whileOff = toolsAreOff(token) ? toolAt(sent) : undefined;
+  if (whileOff) {
+    return failure('lti_unavailable', [{ path: whileOff, message: 'mock: tools are off' }]);
+  }
+  const gone = toolAt(sent, (toolId) => !hasTool(token, toolId));
+  return gone
+    ? failure('validation_failed', [{ path: gone, message: 'mock: no such tool' }])
+    : null;
 }
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
@@ -183,9 +206,16 @@ export function saveModules(
   if (read.data.revision !== now.revision) {
     return failure('modules_changed');
   }
+  if (read.data.wasPublished === false && course.published) {
+    return failure('conflict', [{ path: 'wasPublished', message: 'mock: published meanwhile' }]);
+  }
   const path = notInLibrary(token, read.data.modules);
   if (path) {
     return failure('library_item_unavailable', [{ path, message: 'mock: not offered' }]);
+  }
+  const refused = toolRefusal(token, read.data.modules);
+  if (refused) {
+    return refused;
   }
   const next = storedModules(token, now, read.data.modules);
   if (next === null) {
@@ -194,6 +224,14 @@ export function saveModules(
   return isRefused(course, now, next)
     ? failure('conflict')
     : keep(token, course, { revision: now.revision + 1, modules: next });
+}
+
+/** Refuses to publish other modules than the ones that were seen. */
+export function publishedUnseen(token: string, course: Course, given: unknown): Answer | null {
+  const { data } = PublishCourseBody.safeParse(given ?? {});
+  const { revision } = readModules(token, course, false);
+  const isUnseen = data?.revision !== undefined && data.revision !== revision;
+  return isUnseen ? failure('modules_changed') : null;
 }
 
 function keep(token: string, course: Course, divided: Divided): Answer {
@@ -280,4 +318,18 @@ export function putLessons(
   keep(token, course, { revision: revision + 1, modules });
   const itemIds = itemsOf(packed).map(({ id }) => id);
   return { itemId: itemIds[0] ?? '', itemIds, course: readModules(token, course, false) };
+}
+
+/** Gives a copied course the same modules and lessons, which nobody has started. */
+export function copyModules(token: string, from: Course, to: Course): void {
+  const divided = dividedFor(token).get(from.id);
+  if (!divided) {
+    return;
+  }
+  const modules = structuredClone(divided.modules).map((module) => ({
+    ...module,
+    id: randomUUID(),
+    items: module.items.map((item) => ({ ...item, id: randomUUID(), started: false })),
+  }));
+  dividedFor(token).set(to.id, { revision: 0, modules });
 }

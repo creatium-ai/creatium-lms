@@ -17,16 +17,31 @@ export type CreatePathBody = z.infer<typeof CreatePathBody>;
 
 /** Only the fields sent change. */
 export const UpdatePathBody = z
-  .strictObject({ title: Title.optional(), description: Description.optional() })
-  .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change');
+  .strictObject({
+    title: Title.optional(),
+    description: Description.optional(),
+    /** What the sender saw. A field sent with it is refused (409) when someone else changed it. */
+    was: z
+      .strictObject({ title: z.string(), description: z.string().nullable() })
+      .partial()
+      .optional(),
+  })
+  .refine(
+    ({ was: _was, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+    'Nothing to change',
+  );
 export type UpdatePathBody = z.infer<typeof UpdatePathBody>;
+
+const CourseList = z
+  .array(Id)
+  .max(MAX_PATH_COURSES)
+  .refine((ids) => new Set(ids).size === ids.length, 'A course can come only once');
 
 /** The whole list of courses, in the order learners should take them. */
 export const SetPathCoursesBody = z.strictObject({
-  courseIds: z
-    .array(Id)
-    .max(MAX_PATH_COURSES)
-    .refine((ids) => new Set(ids).size === ids.length, 'A course can come only once'),
+  courseIds: CourseList,
+  /** The list as it was read. Sent, a list that changed since is refused and nothing is saved. */
+  was: CourseList.optional(),
 });
 export type SetPathCoursesBody = z.infer<typeof SetPathCoursesBody>;
 

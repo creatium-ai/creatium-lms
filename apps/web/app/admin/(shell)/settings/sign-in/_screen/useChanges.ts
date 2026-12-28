@@ -2,8 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import type { Refused } from '../_actions/outcome';
-import { reasonText } from '../_copy/reasons';
+import { movedText, reasonText } from '../_copy/reasons';
 
 /** How the last change in a card ended. */
 export interface Said {
@@ -25,7 +26,7 @@ export interface Changes {
 // The call never came back, or the page is older than the server's code.
 const NO_ANSWER: Refused = { kind: 'refused', reason: 'unreachable', requestId: null };
 // After these the page no longer shows what the API holds.
-const STALE: ReadonlySet<string> = new Set(['signed_out', 'gone', 'not_allowed']);
+const STALE: ReadonlySet<string> = new Set(['signed_out', 'gone', 'moved', 'not_allowed']);
 
 function leavesPageStale(result: { kind: string; reason?: string }): boolean {
   if (result.kind === 'invalid') {
@@ -34,6 +35,9 @@ function leavesPageStale(result: { kind: string; reason?: string }): boolean {
   return result.kind !== 'refused' || STALE.has(result.reason ?? '');
 }
 
+const isUnsure = (result: { kind: string; reason?: string }): boolean =>
+  result.kind === 'refused' && result.reason === 'unreachable';
+
 /** Why a change did not happen, as something to say. */
 export const problemOf = ({ reason, requestId }: Refused): Said => ({
   tone: 'problem',
@@ -41,9 +45,13 @@ export const problemOf = ({ reason, requestId }: Refused): Said => ({
   unsure: reason === 'unreachable',
 });
 
+/** The same for a group whose role was changed meanwhile. The card says it: its list is new. */
+export const movedOf = (group: string): Said => ({ tone: 'problem', text: movedText(group) });
+
 /** Sends one change at a time for one card and keeps what to say about the last one. */
 export function useChanges(): Changes {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [said, say] = useState<Said | null>(null);
@@ -61,10 +69,12 @@ export function useChanges(): Changes {
       setPending(false);
       if (leavesPageStale(result)) {
         router.refresh();
+      } else if (isUnsure(result)) {
+        leaveStale();
       }
       return result;
     },
-    [router],
+    [router, leaveStale],
   );
   return { pending, said, say, run };
 }

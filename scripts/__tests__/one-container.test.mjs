@@ -108,6 +108,7 @@ test('the web app gets the front page settings, which are off when left out', ()
     LMS_FRONT_PAGE: 'true',
     LMS_FRONT_PAGE_MARK: '/mark.svg',
     LMS_FRONT_PAGE_LINK: 'https://example.org',
+    LMS_HOSTED_PRICE: '$3 per learner per year',
   };
   const { web } = settings({ ...env, ...page });
   for (const [name, value] of Object.entries(page)) {

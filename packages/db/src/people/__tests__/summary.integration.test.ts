@@ -7,7 +7,7 @@ import {
   seedUnit,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { enrolments, learnerActivity, orgUnitMembers } from '../../schema.js';
+import { attempts, enrolments, learnerActivity, orgUnitMembers } from '../../schema.js';
 import { wholeOrganisation, type UnitScope } from '../../unit-scope.js';
 import { learningOf, teamsOf } from '../summary.js';
 
@@ -101,7 +101,11 @@ describe('learningOf', () => {
     published = true,
   ) => {
     const courseId = await seedCourse(t.db, org, { published });
-    await t.db.insert(enrolments).values({ organisationId: org, userId, courseId, ...extra });
+    const [row] = await t.db
+      .insert(enrolments)
+      .values({ organisationId: org, userId, courseId, ...extra })
+      .returning();
+    return row.id;
   };
 
   it('counts the published courses a person has now and those they completed', async () => {
@@ -117,8 +121,31 @@ describe('learningOf', () => {
 
     const learning = await learningOf(t.db, whole, [ada, bo]);
 
-    expect(learning.get(ada)).toEqual({ given: 3, done: 2, lastActiveAt: null });
-    expect(learning.get(bo)).toEqual({ given: 1, done: 0, lastActiveAt: null });
+    expect(learning.get(ada)).toEqual({ given: 3, done: 2, inProgress: 0, lastActiveAt: null });
+    expect(learning.get(bo)).toEqual({ given: 1, done: 0, inProgress: 0, lastActiveAt: null });
+  });
+
+  it('counts as in progress a course that was opened and is not done, however often', async () => {
+    const ada = await seedPerson(t.db, org);
+    const opened = await enrol(ada, {});
+    const again = await enrol(ada, {});
+    const finished = await enrol(ada, { completedAt: new Date() });
+    const takenAway = await enrol(ada, { removedAt: new Date() });
+    const hidden = await enrol(ada, {}, false);
+    await enrol(ada, {});
+    await t.db.insert(attempts).values(
+      [opened, again, finished, takenAway, hidden].map((enrolmentId) => ({
+        organisationId: org,
+        enrolmentId,
+      })),
+    );
+    await t.db.insert(attempts).values({ organisationId: org, enrolmentId: again, number: 2 });
+
+    expect((await learningOf(t.db, whole, [ada])).get(ada)).toMatchObject({
+      given: 4,
+      done: 1,
+      inProgress: 2,
+    });
   });
 
   it('says when a person last learned, with or without courses', async () => {
@@ -129,6 +156,7 @@ describe('learningOf', () => {
     expect((await learningOf(t.db, whole, [ada])).get(ada)).toEqual({
       given: 0,
       done: 0,
+      inProgress: 0,
       lastActiveAt,
     });
   });

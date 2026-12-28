@@ -21,7 +21,7 @@ const row = (email: string, role: string, changes: Partial<ImportRow> = {}): Imp
   ...changes,
 });
 const aCheck = (rows: ImportRow[], rowsLeftOut = 0): ImportCheckResponse => ({
-  counts: { new: rows.length + rowsLeftOut, existing: 0, refused: 0 },
+  counts: { new: rows.length + rowsLeftOut, changed: 0, existing: 0, refused: 0 },
   encoding: 'utf-8',
   ignoredColumns: [],
   rows,

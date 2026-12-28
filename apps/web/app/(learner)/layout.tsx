@@ -3,6 +3,7 @@ import { preload } from 'react-dom';
 import { loadBrand } from '../_api/brand';
 import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
+import { companyFrame } from '../_brand/company-frame';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
 import { LmsGone } from '../_lms/LmsGone';
 import { LmsTab } from '../_lms/LmsTab';
@@ -98,7 +99,8 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
   const brand = brandOf(ground, name);
   const thisLms = await aboutThisLms(me.organisationId, name);
   // Before the frame, so that it is there before anything in the page asks the server.
-  return (
+  return companyFrame(
+    me.organisationId,
     <>
       {thisLms}
       <Shell
@@ -112,6 +114,6 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
         <Unseen logo={logo} id={id} />
         <FrameTheme value={id}>{children}</FrameTheme>
       </Shell>
-    </>
+    </>,
   );
 }

@@ -119,11 +119,12 @@
         "frontPage": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["enabled", "mark", "link"],
+          "required": ["enabled", "mark", "link", "hostedPrice"],
           "properties": {
             "enabled": { "type": "boolean" },
             "mark": { "type": "string" },
-            "link": { "$ref": "#/definitions/optionalUrl" }
+            "link": { "$ref": "#/definitions/optionalUrl" },
+            "hostedPrice": { "type": "string" }
           }
         },
         "signInTitle": { "type": "string" },
@@ -176,6 +177,8 @@
           "type": "string",
           "pattern": "^([1-9]|[1-9][0-9]|1[0-5][0-9]|16[0-8])?$"
         },
+        "MOVE_OUT": { "enum": ["true", "false"] },
+        "MOVE_IN": { "enum": ["true", "false"] },
         "COMPANY_SIGN_UP": { "enum": ["true", "false"] },
         "COMPANY_SHARED_ACCOUNTS": { "enum": ["true", "false"] },
         "COMPANY_SIGN_UP_MORE": { "enum": ["", "admins", "anyone", "off"] },
@@ -233,7 +236,7 @@
         "S3_BUCKET": { "type": "string", "pattern": "^\\S+$" },
         "COMPANY_MAX_PEOPLE": { "type": "string", "pattern": "^(0*[1-9][0-9]*)?$" },
         "COMPANY_MAX_STORAGE_MB": { "type": "string", "pattern": "^(0*[1-9][0-9]*)?$" },
-        "VIDEO_MAX_BYTES": { "type": "string", "pattern": "^\\d*$" },
+        "VIDEO_MAX_BYTES": { "type": "string", "pattern": "^(0*[1-9][0-9]*)?$" },
         "OIDC_ISSUER": { "$ref": "#/definitions/httpUrl" },
         "OIDC_JWKS_URL": { "$ref": "#/definitions/optionalUrl" },
         "OIDC_AUDIENCE": { "type": "string", "pattern": "\\S" },
@@ -241,6 +244,12 @@
         "CONNECTOR_RETURN_URL": { "$ref": "#/definitions/optionalUrl" },
         "AI_ENABLED": { "enum": ["true", "false"] },
         "AI_BASE_URL": { "$ref": "#/definitions/optionalUrl" },
+        "COURSE_PICTURE_MODEL": {
+          "type": "string",
+          "pattern": "^([A-Za-z0-9][A-Za-z0-9._-]{0,127})?$"
+        },
+        "COURSE_PICTURE_QUALITY": { "enum": ["", "low", "medium", "high"] },
+        "COURSE_PICTURES_PER_DAY": { "type": "string", "pattern": "^[0-9]{0,6}$" },
         "LOG_LEVEL": { "enum": ["trace", "debug", "info", "warn", "error", "fatal", "silent"] },
         "OTEL_EXPORTER_OTLP_ENDPOINT": { "$ref": "#/definitions/optionalUrl" }
       },

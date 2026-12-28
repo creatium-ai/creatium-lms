@@ -1,10 +1,13 @@
 import {
+  ActiveCourse,
   AttemptProgress,
+  type CaptionLanguage,
   ConnectorSignIn,
   ContextLaunchResponse,
   FinishedSignIn,
   type FinishSignInBody,
   ItemLaunchResponse,
+  ItemPage,
   LaunchResponse,
   type LaunchResultBody,
   LaunchResultResponse,
@@ -14,6 +17,8 @@ import {
   type ProgressReportBody,
 } from '@open-lms/contracts';
 import { z, type ZodType } from 'zod';
+import { pageLms } from '../../_lms/page-lms';
+import { forLms } from '../../_lms/page-param';
 import { MyCourse, MyCourseList } from '../../_api/my-course';
 import { MyOutline } from '../../_api/my-outline';
 
@@ -36,6 +41,8 @@ export const OFFLINE = 'offline';
 const UNEXPECTED = 'unexpected';
 const BAD_GATEWAY = 502;
 const TIMEOUT_MS = 12_000;
+// Its web server waits 30 seconds for the last step of connecting an account.
+const FINISH_TIMEOUT_MS = 35_000;
 const ROOT = '/learner-api';
 
 interface ClientCall<T> {
@@ -45,6 +52,8 @@ interface ClientCall<T> {
   shape: ZodType<T>;
   /** Lets the request finish after the page has gone. */
   keepalive?: boolean;
+  /** For a call the server works on for longer; twelve seconds otherwise. */
+  timeoutMs?: number;
 }
 
 const SERVER_ERROR = 500;
@@ -77,11 +86,12 @@ function send(call: ClientCall<unknown>): Promise<Response> {
     credentials: 'same-origin',
     cache: 'no-store',
     keepalive: call.keepalive,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(call.timeoutMs ?? TIMEOUT_MS),
   });
 }
 
-async function callLearnerApi<T>(call: ClientCall<T>): Promise<ClientResult<T>> {
+/** For the calls that have a file of their own. */
+export async function callLearnerApi<T>(call: ClientCall<T>): Promise<ClientResult<T>> {
   let response: Response;
   try {
     response = await send(call);
@@ -112,6 +122,10 @@ export const launch = (courseId: string): Promise<ClientResult<LaunchResponse>> 
 export const readOutline = (courseId: string): Promise<ClientResult<MyOutline>> =>
   callLearnerApi({ method: 'GET', path: `/me/courses/${courseId}/outline`, shape: MyOutline });
 
+/** The words around the package of an item. `at` is the item's address under `/me/courses/`. */
+export const readItemPage = (at: string): Promise<ClientResult<ItemPage>> =>
+  callLearnerApi({ method: 'GET', path: `/me/courses/${at}/page`, shape: ItemPage });
+
 export const launchItem = (
   courseId: string,
   itemId: string,
@@ -137,6 +151,10 @@ export const sendProgress = (
 
 /** Where this site passes an uploaded video on from. */
 export const mediaAddress = (playback: Playback): string => `${ROOT}${playback.url}`;
+
+/** Where the player loads captions. It sends no header of ours, so the address names the LMS. */
+export const captionsAddress = (videoId: string, language: CaptionLanguage): string =>
+  forLms(`${ROOT}/me/videos/${videoId}/captions/${language}`, pageLms());
 
 /** A new address for the uploaded video of the player with this launch. */
 export const renewPlayback = (
@@ -196,6 +214,7 @@ export const finishSignIn = (answer: FinishSignInBody): Promise<ClientResult<Fin
     path: '/me/connectors/finish',
     body: answer,
     shape: FinishedSignIn,
+    timeoutMs: FINISH_TIMEOUT_MS,
   });
 
 export const disconnect = (provider: string): Promise<ClientResult<null>> =>
@@ -212,6 +231,16 @@ export const letCoachesUse = (provider: string, allowed: boolean): Promise<Clien
     path: `/me/connectors/${encodeURIComponent(provider)}/coaches`,
     body: { allowed },
     shape: z.null(),
+  });
+
+/** The course the person made the active one. It still arrives when the page is being left. */
+export const saveActiveCourse = (courseId: string): Promise<ClientResult<ActiveCourse>> =>
+  callLearnerApi({
+    method: 'POST',
+    path: '/me/active-course',
+    body: { courseId },
+    shape: ActiveCourse,
+    keepalive: true,
   });
 
 export const saveMyName = (displayName: string): Promise<ClientResult<MyName>> =>

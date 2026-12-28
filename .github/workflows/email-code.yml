@@ -1,19 +1,5 @@
 name: Emailed sign-in code on a real Keycloak
 on:
-  pull_request:
-    paths:
-      - 'deploy/keycloak/email-code/**'
-      - 'deploy/keycloak/themes/open-lms/login/footer.ftl'
-      - 'deploy/keycloak/lms-realm.json'
-      - 'deploy/keycloak/apply-authenticator-step.sh'
-      - 'scripts/__tests__/authenticator_step.py'
-      - 'deploy/docker/keycloak.Dockerfile'
-      - 'deploy/docker/keycloak-start.sh'
-      - 'scripts/__tests__/email-code-*'
-      - 'scripts/__tests__/keep-links-test.sh'
-      - 'scripts/sign-in-service-mappers.mjs'
-      - 'scripts/sign-in-services.mjs'
-      - '.github/workflows/email-code.yml'
   workflow_call:
   workflow_dispatch:
 permissions:

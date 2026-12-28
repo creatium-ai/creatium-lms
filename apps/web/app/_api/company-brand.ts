@@ -13,6 +13,5 @@ export function companyBrand(
     picture: logo && `${base}/logo?v=${logo.version}`,
     look,
     photo: signIn && `${base}/sign-in?v=${signIn.version}`,
-    showName: true,
   };
 }

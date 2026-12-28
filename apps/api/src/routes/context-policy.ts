@@ -5,6 +5,7 @@ import {
   type Permission,
 } from '@open-lms/contracts';
 import { saveContextPolicy, type Database } from '@open-lms/db';
+import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { type Api } from '../http/route.js';
 import { findPolicy, type PolicyRow } from '../modules/context/policy.queries.js';
 import { actorOf } from '../people/answer.js';
@@ -43,11 +44,16 @@ export function registerContextPolicyRoutes(api: Api, db: () => Database): void 
     params: ContextPolicyParams,
     body: ContextPolicyBody,
     response: ContextPolicyResponse,
+    errors: ['conflict'],
     handler: async ({ principal, requestId, params, body, log }) => {
       const saved = await saveContextPolicy(db(), actorOf(principal, requestId), {
         itemId: params.itemId,
         allowedFields: body.allowedFields,
+        was: body.was?.allowedFields,
       });
+      if (saved === 'changed_meanwhile') {
+        throw changedMeanwhile('this list', ['allowedFields']);
+      }
       // A count, not the fields: which data an item gets is read from the policy, not the logs.
       const fieldCount = saved.allowedFields.length;
       log({ level: 'info', msg: 'context policy saved', itemId: params.itemId, fieldCount });
