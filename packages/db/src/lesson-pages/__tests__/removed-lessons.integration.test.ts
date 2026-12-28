@@ -50,6 +50,36 @@ async function cleanUp({ itemId }: Removed) {
 }
 
 describe('the page of a lesson that was taken out', () => {
+  it('refuses a late edit even while the course is still a draft', async () => {
+    const { pageId } = await removedLesson();
+    const before = await findPage(t.db, org, pageId);
+    const late = { doc: pageDoc('Stale draft'), pictureIds: [] };
+    const page = { id: pageId, revision: 1 };
+    expect(await savePage(t.db, org, page, late)).toEqual({ status: 'live' });
+    expect(await findPage(t.db, org, pageId)).toEqual(before);
+  });
+
+  it('locks the course before deleting a lesson, as permanent course deletion does', async () => {
+    const lesson = await removedLesson(31);
+    await remove(lesson);
+    await t.db.transaction(async (tx) => {
+      await tx.execute(sql`create function check_course_lock() returns trigger language plpgsql as $$
+        begin
+          if not exists (select 1 from pg_locks where pid = pg_backend_pid() and granted
+            and relation = 'courses'::regclass and mode = 'RowShareLock')
+          then raise 'course not locked'; end if;
+          return old;
+        end $$`);
+      await tx.execute(sql`create trigger check_course_lock before delete on course_items
+        for each row execute function check_course_lock()`);
+      const deleted = await deleteOldItems(tx, (_one, error) => {
+        throw error;
+      });
+      expect(deleted).toBe(1);
+      await tx.execute(sql`drop function check_course_lock() cascade`);
+    });
+  });
+
   it('is found while its course is there, and hidden with it', async () => {
     const lesson = await removedLesson();
     expect(await isFound(lesson)).toEqual(FOUND);

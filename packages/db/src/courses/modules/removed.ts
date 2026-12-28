@@ -107,6 +107,15 @@ export async function deleteOldItems(
       if (!(await isHeldOpen(tx, one.organisationId))) {
         return false;
       }
+      // Permanent course deletion locks the course before touching its pages and lessons.
+      const [course] = await tx
+        .select({ id: courses.id })
+        .from(courses)
+        .where(eq(courses.id, one.courseId))
+        .for('update', { skipLocked: true });
+      if (!course) {
+        return false;
+      }
       const gone = await tx
         .delete(courseItems)
         .where(and(eq(courseItems.id, one.itemId), isOld(tx)))
