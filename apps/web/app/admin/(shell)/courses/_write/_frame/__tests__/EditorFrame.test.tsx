@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import PageWriter from '../../PageWriter';
+import { ADD_NAMES } from '../../add-choices';
 import type { Packing } from '../../packing';
 import { WRITE_COPY as C } from '../../write-copy';
 
@@ -27,13 +28,7 @@ const choose = async (menu: string, command: string) => {
   await userEvent.click(await screen.findByRole('menuitem', { name: command }));
 };
 
-async function show(
-  enabled = true,
-  pageId: string | null = ONE,
-  isCopy = false,
-  packing?: Packing,
-) {
-  vi.stubEnv('NEXT_PUBLIC_LMS_EDITOR_FRAME', String(enabled));
+async function show(pageId: string | null = ONE, isCopy = false, packing?: Packing) {
   const onWritten = vi.fn();
   const onClose = vi.fn();
   renderInTheme(
@@ -61,10 +56,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  vi.unstubAllEnvs();
 });
 
-describe('optional lesson editor frame', () => {
+describe('lesson editor frame', () => {
   it('checks a page from Tools and returns to writing with Escape', async () => {
     const { body } = await show();
     await choose('Tools', 'Check accessibility');
@@ -87,7 +81,7 @@ describe('optional lesson editor frame', () => {
     ['new', null, false],
     ['copied', ONE, true],
   ] as const)('does not announce an unsaved %s page as saved', async (_, id, copy) => {
-    await show(true, id, copy);
+    await show(id, copy);
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
@@ -100,10 +94,39 @@ describe('optional lesson editor frame', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     expect(document.activeElement).toBe(insert);
   });
-  it('keeps the existing writer when switched off', async () => {
-    await show(false);
-    expect(screen.queryByRole('navigation', { name: 'Lesson menus' })).toBeNull();
+  it('opens the lesson menus by default with exactly one title', async () => {
+    await show();
+    const menus = screen.getByRole('navigation', { name: 'Lesson menus' });
+    expect(
+      within(menus)
+        .getAllByRole('button')
+        .map((entry) => entry.textContent),
+    ).toEqual(['File', 'Edit', 'View', 'Insert', 'Format', 'Tools']);
     expect(screen.getAllByRole('textbox', { name: C.title })).toHaveLength(1);
+  });
+
+  it('keeps every add choice in Insert, in order, and also offers Link', async () => {
+    await show(ONE, false, { has: false, ask: () => null });
+    await userEvent.click(button('Insert'));
+    const menu = await screen.findByRole('menu');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual([C.link, ...ADD_NAMES.map((name) => C[name])]);
+  });
+
+  it('closes More with Escape and returns focus without editing the page', async () => {
+    await show();
+    const more = button(C.more);
+    await userEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    const extra = screen.getByRole('group', { name: C.more });
+    within(extra).getByRole('button', { name: C.strike }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(more);
+    expect(calls.save).not.toHaveBeenCalled();
   });
 
   it('keeps one title, preserves the page body and uses the same Done action', async () => {
@@ -159,7 +182,7 @@ describe('optional lesson editor frame', () => {
 it.each([undefined, { has: true, ask: () => null }])(
   'omits package insertion when unavailable or already placed',
   async (packing) => {
-    await show(true, ONE, false, packing);
+    await show(ONE, false, packing);
     await userEvent.click(button('Insert'));
     const menu = await screen.findByRole('menu');
     expect(within(menu).queryByRole('menuitem', { name: C.package })).toBeNull();
@@ -167,7 +190,7 @@ it.each([undefined, { has: true, ask: () => null }])(
 );
 
 it('shows the package dialog in the frame and surfaces a refusal instead of Saved', async () => {
-  await show(true, ONE, false, {
+  await show(ONE, false, {
     has: false,
     ask: ({ onRefused, onClose }) => (
       <button

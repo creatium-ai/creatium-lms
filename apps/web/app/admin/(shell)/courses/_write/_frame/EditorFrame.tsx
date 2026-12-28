@@ -61,7 +61,6 @@ function Ruler(): JSX.Element {
   );
 }
 
-/** Only the position of the controls changes. The editor, saver and exit action are shared. */
 export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
   const view = useFrameView();
   const { editor, menu } = desk;
@@ -74,7 +73,9 @@ export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
           {out}
           <FrameMenus desk={desk} view={view} />
         </S.Top>
-        <Desk {...desk}>{view.wide ? <FrameToolbar desk={desk} view={view} /> : null}</Desk>
+        <Desk {...desk}>
+          <FrameToolbar desk={desk} view={view} />
+        </Desk>
         {view.ruler && <Ruler />}
       </S.Header>
       <S.Workspace
