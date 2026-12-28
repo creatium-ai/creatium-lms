@@ -104,6 +104,7 @@ describe('how words look', () => {
         { type: 'color', attrs: { color: 'main' } },
         { type: 'highlight', attrs: { color: '#FFEE00' } },
         { type: 'size', attrs: { size: 'huge' } },
+        { type: 'font', attrs: { name: 'serif' } },
       ),
     ).toBe(true);
   });
@@ -115,7 +116,7 @@ describe('how words look', () => {
     ['a color with a style', { type: 'color', attrs: { color: 'main', style: 'top:0' } }],
     ['no color', { type: 'color' }],
     ['a size in pixels', { type: 'size', attrs: { size: '90px' } }],
-    ['a font', { type: 'font', attrs: { name: 'Comic' } }],
+    ['an unknown font family', { type: 'font', attrs: { name: 'Comic' } }],
     ['something on a plain mark', { type: 'strike', attrs: { onclick: 'x' } }],
   ])('refuses %s', (_, mark) => {
     expect(looks(mark)).toBe(false);

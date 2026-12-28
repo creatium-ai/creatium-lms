@@ -152,6 +152,7 @@ describe('how words look', () => {
       { type: 'color', attrs: { color: '#AA3300' } },
       { type: 'highlight', attrs: { color: 'accent' } },
       { type: 'size', attrs: { size: 'huge' } },
+      { type: 'font', attrs: { name: 'serif' } },
       { type: 'strike' },
       { type: 'superscript' },
     ];
@@ -161,6 +162,12 @@ describe('how words look', () => {
     expect(first).toMatchObject({ content: again });
     const types = again?.[0]?.type === 'text' ? again[0].marks?.map(({ type }) => type) : [];
     expect(new Set(types)).toEqual(new Set(marks.map(({ type }) => type)));
+  });
+
+  it('drops unrecognised font names and pasted font styles', () => {
+    expect(
+      words('<p><span data-word-font="unknown" style="font-family:Comic">Plain</span></p>'),
+    ).toEqual([{ type: 'text', text: 'Plain' }]);
   });
 
   it('leaves out a color it does not know, and one of another program', () => {
