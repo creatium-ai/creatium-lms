@@ -57,6 +57,7 @@ describe('a group name', () => {
     ['empty', ''],
     ['only spaces', '    '],
     ['only a no-break space and a tab', '\u00a0\t'],
+    ['only a joiner', '\u200d'],
   ])('is refused when %s', (_, name) => {
     expect(accepts(nameOf(name))).toBe(false);
   });

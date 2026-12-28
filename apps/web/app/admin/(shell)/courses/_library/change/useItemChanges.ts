@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import { isFocusLost } from '../../../../_ui/focus-lost';
 import type { SectionMessage } from '../../_course/section-parts';
 import { LIBRARY_LIST_ID } from '../library-state';
 import type { LibraryCard, LibraryView } from '../load';
 import { archiveItemAction } from './actions';
 import { archivedText, notArchived, restoredText, savedText } from './change-copy';
+import type { ArchiveItemResult } from './change-item';
 import type { AskItem } from './ItemMenu';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
@@ -28,13 +30,20 @@ function useFocusKept(view: LibraryView, asked: Asked | null) {
   return left;
 }
 
-/** What was asked from the menu of an item, doing it once, and what is said of it. */
-export function useItemChanges(view: LibraryView, say: (said: SectionMessage | null) => void) {
-  const [asked, setAsked] = useState<Asked | null>(null);
+function saidOf(result: ArchiveItemResult, title: string, archived: boolean): SectionMessage {
+  if (result.kind !== 'done') {
+    return { ok: false, text: notArchived(result) };
+  }
+  return { ok: true, text: (archived ? archivedText : restoredText)(title) };
+}
+
+type Say = (said: SectionMessage | null) => void;
+
+/** Archives or restores one item at a time. `onEnd` hears whether it was done. */
+function useArchiving(say: Say, onEnd: (isDone: boolean) => void) {
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const left = useFocusKept(view, asked);
-
+  const leaveStale = useFreshAfterLeaving();
   const setArchived = async (item: LibraryCard, archived: boolean): Promise<void> => {
     if (sending.current) {
       return;
@@ -42,14 +51,25 @@ export function useItemChanges(view: LibraryView, say: (said: SectionMessage | n
     sending.current = true;
     setBusy(true);
     const result = await archiveItemAction(item.id, archived).catch(() => UNREACHABLE);
-    const ok = result.kind === 'done';
-    const doneText = archived ? archivedText : restoredText;
     sending.current = false;
-    left.current = ok;
     setBusy(false);
-    setAsked(null);
-    say({ ok, text: ok ? doneText(item.title) : notArchived(result) });
+    onEnd(result.kind === 'done');
+    say(saidOf(result, item.title, archived));
+    if (result.kind === 'unreachable') {
+      leaveStale();
+    }
   };
+  return { busy, setArchived };
+}
+
+/** What was asked from the menu of an item, doing it once, and what is said of it. */
+export function useItemChanges(view: LibraryView, say: Say) {
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const left = useFocusKept(view, asked);
+  const { busy, setArchived } = useArchiving(say, (isDone) => {
+    left.current = isDone;
+    setAsked(null);
+  });
 
   const ask: AskItem = (kind, item) => {
     say(null);

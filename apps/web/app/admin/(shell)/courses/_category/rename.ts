@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { loadCourseCategories, renameCourseCategory } from '../../../../_api/courses';
 import { failureOf, type Failure } from '../_actions/outcome';
 import { COURSES_PATH, OWN_PATH } from '../_list/list-state';
-import { sameCategory } from './same-category';
+import { looksTheSame } from './same-category';
 
 export interface CategoryInUse {
   name: string;
@@ -38,7 +38,7 @@ async function taken(name: string): Promise<RenameResult> {
     return { kind: 'unreachable' };
   }
   // Without it in the list the page could not say what would become one.
-  return inUse.some((one) => sameCategory(one.name, name))
+  return inUse.some((one) => looksTheSame(one.name, name))
     ? { kind: 'in_use', inUse }
     : { kind: 'conflict' };
 }

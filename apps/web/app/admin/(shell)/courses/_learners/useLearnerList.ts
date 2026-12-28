@@ -1,7 +1,7 @@
 'use client';
 
-import type { LearnerStatus } from '@open-lms/contracts';
-import { useRef } from 'react';
+import type { LearnerFileField, LearnerStatus } from '@open-lms/contracts';
+import { useRef, useState } from 'react';
 import { useFileExport } from '../../../_ui/useFileExport';
 import { fileNameOf, learnersFileHref, withAmong, withStatus, type Among } from './learner-filter';
 import { EXPORT_PROBLEMS, STATUS_WORDS } from './learners-copy';
@@ -38,11 +38,14 @@ export function useLearnerList(
   const next = useAsked(view, { among, status });
   const pages = usePages(address, after);
   const words = [STATUS_WORDS[status], among?.name, course.title].filter(Boolean).join(', ');
-  const file = useFileExport(learnersFileHref(course.id, status, among), fileNameOf(words));
+  const [fields, setFields] = useState<readonly LearnerFileField[]>();
+  const file = useFileExport(learnersFileHref(course.id, status, among, fields), fileNameOf(words));
   return {
     address,
     pages,
     file,
+    fields,
+    setFields,
     refused: file.problem && { ok: false, text: EXPORT_PROBLEMS[file.problem] },
     filter: (chosen: LearnerStatus) => pages.open(at(next({ status: chosen }))),
     choose: (chosen: Among | null) => pages.open(at(next({ among: chosen }))),

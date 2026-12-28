@@ -1,6 +1,6 @@
 import { and, asc, count, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { type AuditActor, recordAudit, type Transaction } from './audit.js';
+import { type AuditActor, type Transaction } from './audit.js';
 import {
   type BrandLookRow,
   type NewBrandPicture,
@@ -8,6 +8,7 @@ import {
   saveBrandPicture,
 } from './brand.js';
 import { holdCompanyCount, takePlace } from './company-count.js';
+import { recordNewCompany } from './new-company-records.js';
 import { insertRole } from './people/roles.js';
 import { brandLogos, organisations, roleAssignments, users } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -130,8 +131,7 @@ async function firstPerson(tx: Transaction, organisationId: string, wanted: NewL
     .returning({ id: users.id });
   const actor = { organisationId, id: person.id, requestId };
   await insertRole(tx, actor, { userId: person.id, role });
-  await recordAudit(tx, actor, { action: 'person.created', targetId: person.id, details: {} });
-  await recordAudit(tx, actor, { action: 'role.given', targetId: person.id, details: { role } });
+  await recordNewCompany(tx, actor, person.id, role);
   return actor;
 }
 

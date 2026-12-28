@@ -30,8 +30,11 @@ export const accessWords = ({ endsAt, ended }: Access): string =>
   `${ended ? 'Your access ended on' : 'Open until'} ${DAY.format(new Date(endsAt))}`;
 
 /** For someone who was in the course when it closed. The day is left out while it is not known. */
-export function closedWords(endsAt: string | undefined, now = Date.now()): string {
+export function endedWords(endsAt: string | undefined, now = Date.now()): string {
   const known = endsAt !== undefined && Date.parse(endsAt) <= now;
   const day = known ? ` on ${SHORT_DAY.format(new Date(endsAt))}` : '';
-  return `Your access ended${day}. What you did before then is saved.`;
+  return `Your access ended${day}.`;
 }
+
+export const closedWords = (endsAt: string | undefined): string =>
+  `${endedWords(endsAt)} What you did before then is saved.`;

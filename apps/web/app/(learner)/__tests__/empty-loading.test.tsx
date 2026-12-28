@@ -58,9 +58,9 @@ type Page = keyof typeof PAGES;
 async function visit(name: Page): Promise<boolean> {
   renderInTheme((await PAGES[name]({ searchParams: Promise.resolve({}) })) as ReactNode);
   const isCard =
-    page.queryByRole('heading', {
+    page.queryAllByRole('heading', {
       name: /^(No courses yet|No courses are open right now\.|Welcome)$/,
-    }) !== null;
+    }).length > 0;
   cleanup();
   return isCard;
 }

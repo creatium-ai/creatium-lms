@@ -76,6 +76,25 @@ describe('the sentence', () => {
 });
 
 describe('what the sentence does not say', () => {
+  it('is where the account was that ended with somebody leaving', () => {
+    const details = { provider: 'google_drive' };
+    const ended = row({ action: 'person.account_disconnected', actor: null, details });
+    expect(said(ended)).toBe('The system disconnected an account of Farid Haddad');
+    expect(ended.facts).toEqual(['Connector: Google Drive']);
+  });
+
+  it('is how many people a removed connector was used by', () => {
+    const subject = party('connector_app', null, 'deleted');
+    const removed = (disconnected: string) =>
+      row({
+        action: 'connector_app.removed',
+        subject,
+        details: { provider: 'google_drive', disconnected },
+      }).facts;
+    expect(removed('1')).toEqual(['1 person disconnected']);
+    expect(removed('0')).toEqual([]);
+  });
+
   it('stands behind it', () => {
     const changed = row({ action: 'person.updated', details: { changed: ['displayName'] } });
     expect(changed.facts).toEqual(['Changed: name']);
@@ -153,6 +172,17 @@ describe('who is named', () => {
     const byRule = row({ actor: null, details: { role: 'author', mappingId: 'm1' } });
     expect(byRule.who).toBe('Your sign-in groups');
     expect(byRule.facts).toEqual(['From a sign-in group']);
+  });
+
+  it.each([
+    ['created', 'The system created Pine Creek'],
+    ['sign_in_service_set', 'The system set a sign-in service for Pine Creek'],
+    ['sign_in_service_removed', 'The system removed a sign-in service of Pine Creek'],
+  ])('is the system for what the operator did to the organization (%s)', (change, expected) => {
+    const subject = party('organisation', 'Pine Creek');
+    const event = { action: `organisation.${change}`, actor: null, subject, details: {} };
+    expect(said(row(event))).toBe(expected);
+    expect(row(event).facts).toEqual([]);
   });
 
   it('is a connection with no name by when it was made', () => {

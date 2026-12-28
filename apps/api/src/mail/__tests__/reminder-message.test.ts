@@ -9,6 +9,7 @@ const links: CourseMailLinks = {
 };
 const course = (id: string, inDays: number, title = `Course ${id}`) => ({
   ...{ id, title, inDays },
+  started: false,
   dueAt: new Date('2027-01-12T23:59:59Z'),
 });
 const letter = (courses: DueLetter['courses'], changes = {}): DueLetter => ({
@@ -46,7 +47,7 @@ You have a course to complete at Acme.
 
 Course one
 Due in 7 days · January 12, 2027
-Open the course:
+Start:
 https://lms.test/acme/courses/one
 
 This is an automated message. Please do not reply. You're receiving this because you have an account at Acme.`);
@@ -74,10 +75,17 @@ describe('a reminder of several', () => {
     expect(reminderMessage(letter(courses), links).subject).toBe(subject);
   });
 
-  it('has a button for each, in the order given', () => {
-    const { html, text } = reminderMessage(letter([course('b', -1), course('a', 7)]), links);
+  it('puts the late course first with one primary action and links to the rest', () => {
+    const { html, text } = reminderMessage(
+      letter([course('a', 7), { ...course('b', -1), started: true }]),
+      links,
+    );
     const buttons = [...html.matchAll(/href="([^"]+)" class="button"/g)].map(([, url]) => url);
-    expect(buttons).toEqual(['b', 'a'].map((id) => `https://lms.test/acme/courses/${id}`));
+    expect(buttons).toEqual(['https://lms.test/acme/courses/b']);
+    expect(html).toContain('href="https://lms.test/acme/courses/a" class="accent"');
+    expect(html).toContain('>Continue</a>');
+    expect(text).toContain('Continue:\nhttps://lms.test/acme/courses/b');
+    expect(text).toContain('Start:\nhttps://lms.test/acme/courses/a');
     expect(text).toContain('You have 2 courses to complete at Acme.');
     expect(text.indexOf('Course b')).toBeLessThan(text.indexOf('Course a'));
   });
@@ -90,7 +98,8 @@ describe('a reminder of several', () => {
     expect(text).toContain(
       'And 3 more\nAlso due soon or late\nOpen my courses:\nhttps://lms.test/acme\n',
     );
-    expect(html.match(/class="button"/g)).toHaveLength(11);
+    expect(html.match(/class="button"/g)).toHaveLength(1);
+    expect(html).toContain('>Open my courses</a>');
   });
 });
 
