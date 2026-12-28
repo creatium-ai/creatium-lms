@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { AdminShellPage } from './admin-shell-page';
 
 export const ASSIGN_PATH = '/admin/courses/assign';
@@ -39,12 +39,17 @@ export class AssignFilePage {
     return this.main.getByRole('button', { name });
   }
 
-  /** The file a person would pick in the browser's own window. */
+  /**
+   * The file a person would pick in the browser's own window. The page starts to react a moment after
+   * the shell around it, and a file that is picked before that is not seen.
+   */
   async choose(lines: readonly string[], name = 'assign.csv'): Promise<void> {
     const buffer = Buffer.from(['email,course,due date,access ends', ...lines].join('\r\n'));
-    await this.main
-      .locator('input[type="file"]')
-      .setInputFiles({ name, mimeType: 'text/csv', buffer });
+    const input = this.main.locator('input[type="file"]');
+    await expect(async () => {
+      await input.setInputFiles({ name, mimeType: 'text/csv', buffer }, { timeout: 5_000 });
+      await expect(this.heading('Choose your file')).toHaveCount(0, { timeout: 1_000 });
+    }).toPass();
   }
 
   lines(title: string): Locator {
