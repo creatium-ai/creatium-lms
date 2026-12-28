@@ -8,7 +8,8 @@ const local = createRequire(import.meta.url);
 const units = new Intl.Segmenter('und', { granularity: 'grapheme' });
 type Weight = 400 | 500;
 type Index = Map<number, string>;
-const weights = new Map<Weight, Index>();
+type Coverage = { text: Index; emoji: Index };
+const weights = new Map<Weight, Coverage>();
 
 /** Fontsource publishes the exact Unicode coverage alongside the local WOFF2 subsets. */
 function indexSubset(index: Index, dir: string, rule: string) {
@@ -28,25 +29,36 @@ function indexSubset(index: Index, dir: string, rule: string) {
   }
 }
 
-function indexFor(weight: Weight): Index {
+function readSheet(index: Index, sheet: string) {
+  const src = local.resolve(sheet);
+  const css = readFileSync(src, 'utf8');
+  for (const [, rule] of css.matchAll(/@font-face\s*\{([^}]+)\}/g)) {
+    indexSubset(index, dirname(src), rule);
+  }
+}
+
+function indexFor(weight: Weight): Coverage {
   const known = weights.get(weight);
   if (known) {
     return known;
   }
-  const index: Index = new Map();
+  const index: Coverage = { text: new Map(), emoji: new Map() };
   const sheets = [
     `@fontsource/inter/${weight}.css`,
     `@fontsource/noto-sans-devanagari/${weight}.css`,
     `@fontsource/noto-sans-arabic/${weight}.css`,
+    `@fontsource/noto-sans-hebrew/${weight}.css`,
+    `@fontsource/noto-sans-thai/${weight}.css`,
+    `@fontsource/noto-sans-bengali/${weight}.css`,
+    `@fontsource/noto-sans-tamil/${weight}.css`,
     '@fontsource-variable/noto-sans-sc/wght.css',
+    '@fontsource-variable/noto-sans-kr/wght.css',
   ];
   for (const sheet of sheets) {
-    const src = local.resolve(sheet);
-    const css = readFileSync(src, 'utf8');
-    for (const [, rule] of css.matchAll(/@font-face\s*\{([^}]+)\}/g)) {
-      indexSubset(index, dirname(src), rule);
-    }
+    readSheet(index.text, sheet);
   }
+  // Keep emoji separate so keycaps can use Noto without changing ordinary digits.
+  readSheet(index.emoji, `@fontsource/noto-emoji/${weight}.css`);
   weights.set(weight, index);
   return index;
 }
@@ -56,23 +68,48 @@ export interface Run {
   text: string;
 }
 
-/** Keep Arabic shaping and Indic clusters intact. Never reverse a string by code unit. */
-export function runs(text: string, weight: Weight): Run[] {
+function fileFor(segment: string, weight: Weight): string {
   const files = indexFor(weight);
+  const point = segment.codePointAt(0) ?? -1;
+  const symbol = files.emoji.get(point);
+  const pictorial = /\p{Emoji_Presentation}|\uFE0F|\u20E3/u.test(segment);
+  const file = (pictorial && symbol) || files.text.get(point) || symbol;
+  if (!file) {
+    throw new Error('No local certificate font covers this character.');
+  }
+  return file;
+}
+
+/** Use a normal text space between pictographs and Korean words, not a full glyph cell. */
+function needsTextSpace(file: string, gap: string): boolean {
+  return Boolean(gap) && /noto-(?:emoji|sans-kr)-/.test(file);
+}
+
+/** Keep shaped words intact. A gap between scripts must stay between them in either order. */
+export function runs(text: string, weight: Weight): Run[] {
   const result: Run[] = [];
+  let gap = '';
   for (const { segment } of units.segment(text)) {
-    const previous = result.at(-1);
-    const file = files.get(segment.codePointAt(0) ?? -1);
-    if (!file) {
-      throw new Error('No local certificate font covers this character.');
+    if (!segment.trim()) {
+      gap += segment;
+      continue;
     }
-    if (previous && (previous.file === file || !segment.trim())) {
-      previous.text += segment;
+    const previous = result.at(-1);
+    const file = fileFor(segment, weight);
+    if (previous?.file === file && !needsTextSpace(file, gap)) {
+      previous.text += gap + segment;
     } else {
+      if (gap) {
+        result.push({ file: fileFor(' ', weight), text: gap });
+      }
       result.push({ file, text: segment });
     }
+    gap = '';
   }
-  return /^\P{L}*\p{Script=Arabic}/u.test(text) ? result.reverse() : result;
+  if (gap) {
+    result.push({ file: fileFor(' ', weight), text: gap });
+  }
+  return /^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text) ? result.reverse() : result;
 }
 
 export function clusters(text: string) {
