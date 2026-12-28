@@ -1,9 +1,10 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { seedAssignment, seedPath } from '../../__tests__/learning-paths.js';
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import { enrolByHand } from '../../courses/enrol-by-hand.js';
 import { takeEmail, type TakenEmail } from '../../mail-queue/index.js';
-import { dueReminderSettings, enrolments, mailQueue } from '../../schema.js';
+import { dueReminderSettings, enrolments, learningPathLearners, mailQueue } from '../../schema.js';
 import { queueReminders } from '../look.js';
 import { COURSE_DUE } from '../settings.js';
 
@@ -47,6 +48,20 @@ export async function giveDue(
   await enrolByHand(db, unnamed(org), { courseId, userId });
   await moveDue(db, userId, courseId, inDays);
   return courseId;
+}
+
+/** A learning path asks one person for a course within so many days. Gives the assignment. */
+export async function pathAsks(
+  db: TestDb,
+  { org, userId, courseId }: { org: string; userId: string; courseId: string },
+  inDays: number,
+): Promise<string> {
+  const path = await seedPath(db, org, [courseId]);
+  const dueAt = endOfDay(inDays);
+  const asked = await seedAssignment(db, org, path, { kind: 'person', userId }, { dueAt });
+  // Only a day that was still ahead when it was given counts, so one that has passed is set here.
+  await db.update(learningPathLearners).set({ dueAt }).where(eq(learningPathLearners.pathId, path));
+  return asked;
 }
 
 export const moveDue = (db: TestDb, userId: string, courseId: string, inDays: number) =>

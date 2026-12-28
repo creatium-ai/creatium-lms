@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { Lines } from './CourseView.styles';
 import { Focused } from './Focused';
 import { LessonMark } from './LessonMark';
+import { MAYBE_LOST } from './midway';
 import {
   CONTINUE_HERE,
   COVER_NOTE,
@@ -24,22 +25,26 @@ import { CoverBox, Stage } from './Video.styles';
 import { useWords } from './words';
 
 /** The content the learner was in has gone: the note takes its place and its focus. */
-function CoverNoteText({ note }: { note: CoverNote }): JSX.Element {
+function CoverNoteText({ note, unsaved }: { note: CoverNote; unsaved: boolean }): JSX.Element {
   const say = useWords();
   const { tone, text } = COVER_NOTE[note];
+  // One note says it already.
+  const adds = unsaved && note !== 'refused';
   return (
     <Focused>
-      <Notice tone={tone}>{say(text)}</Notice>
+      <Notice tone={adds ? 'warning' : tone}>
+        {adds ? `${say(text)} ${MAYBE_LOST}` : say(text)}
+      </Notice>
     </Focused>
   );
 }
 
 function Cover({ course, play }: { course: Playable; play: PackageCourse }): JSX.Element {
   const say = useWords();
-  const { note, problem, starting } = play.state;
+  const { note, unsaved, problem, starting } = play.state;
   return (
     <Stage>
-      {note === null ? null : <CoverNoteText note={note} />}
+      {note === null ? null : <CoverNoteText note={note} unsaved={unsaved} />}
       <CoverBox>
         <LessonMark course={course} />
         <Button size="lg" startIcon={<PlayIcon />} loading={starting} onClick={play.begin}>

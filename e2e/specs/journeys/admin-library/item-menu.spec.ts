@@ -4,6 +4,7 @@ import { noMockApi } from '../../../helpers/mock-api';
 import { EDGE_SIZES, SIZES } from '../../../helpers/sizes';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
+import { addWrittenItem } from '../../../helpers/written-page';
 import { LibraryPage } from '../../../pages/library-page';
 
 const PRICING = 'Our pricing page';
@@ -41,6 +42,44 @@ test('an item is edited from its menu', async ({ page, signInAs, isMobile }) => 
   await expect(library.itemMenu(PRICING)).toHaveCount(0);
   await library.chooseAction(PRICES, 'Edit');
   await expect(link).toHaveValue('https://learn.example.org/prices');
+});
+
+test('the keyboard stays in the list when a new title takes an item out of the search', async ({
+  page,
+  signInAs,
+}) => {
+  const library = new LibraryPage(page);
+  await signInAs('admin');
+  await library.open('/admin/courses/library?q=pricing');
+  await library.itemMenu(PRICING).press('Enter');
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).press('Enter');
+  await library.editDialog.getByRole('textbox', { name: 'Title' }).fill(PRICES);
+  await library.editDialog.getByRole('button', { name: 'Save' }).press('Enter');
+  await expect(library.main.getByText(`${PRICES} is saved.`)).toBeInViewport();
+  await expect(library.itemMenu(PRICING)).toHaveCount(0);
+  await expect(library.main.getByRole('region', { name: 'Library items' })).toBeFocused();
+  await expectSound(page);
+});
+
+test('the keyboard stays in the list when a written page gets a title the search does not find', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  const library = new LibraryPage(page);
+  const written = 'Pricing in brief';
+  await addWrittenItem(page, request, { token: await signInAs('admin'), title: written });
+  await library.open('/admin/courses/library?q=pricing');
+  await library.itemMenu(written).press('Enter');
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).press('Enter');
+  const writer = page.getByRole('dialog', { name: 'Write a page' });
+  await writer.getByRole('textbox', { name: 'Title' }).fill(PRICES);
+  await writer.getByRole('button', { name: 'Done' }).press('Enter');
+  await expect(writer).toHaveCount(0);
+  await expect(library.itemMenu(written)).toHaveCount(0);
+  await expect(library.itemMenu(PRICING)).toBeVisible();
+  await expect(library.main.getByRole('region', { name: 'Library items' })).toBeFocused();
+  await expectSound(page);
 });
 
 test('an item is archived after a question, found again and restored', async ({

@@ -25,6 +25,7 @@ function SharedBrand() {
       logo: null,
       background: null,
       signIn: null,
+      icon: null,
       adminHome: null,
     },
     'paper',
@@ -88,6 +89,7 @@ describe('signed-in company typography', () => {
         <SharedBrand />
       </CompanyFontScope>,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Change font' }));
     await waitFor(() =>
       expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(false),
     );
@@ -108,7 +110,9 @@ describe('signed-in company typography', () => {
     fireEvent.change(await screen.findByLabelText('Regular font', { selector: 'input' }), {
       target: { files: [file] },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
+    const publish = screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement;
+    await waitFor(() => expect(publish.disabled).toBe(false));
+    fireEvent.click(publish);
     await screen.findByText(/company storage/);
     expect(screen.getByText('Sample.ttf')).toBeTruthy();
     expect(send.mock.calls[1]?.[0]).toBe('/admin-api/brand/fonts/1');

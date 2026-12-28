@@ -1,3 +1,4 @@
+import { chooseCourseAction, openMore } from '../../_course/__tests__/course-menu';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, aToolCourse, COURSE_ID } from '../../../../../../test/courses';
@@ -53,17 +54,17 @@ afterEach(cleanup);
 describe('the way to another tool', () => {
   it('is there for a course that opens one, and for no other', () => {
     show({ tools: undefined }, aCourse());
-    expect(screen.queryByRole('button', { name: 'Change tool' })).toBeNull();
+    expect(openMore().queryByRole('menuitem', { name: 'Change tool' })).toBeNull();
     cleanup();
     show();
-    press('Change tool');
+    chooseCourseAction('Change tool');
     expect(screen.getByRole('combobox').textContent).toContain(OLD.name);
     expect(linkField().value).toBe(URL_NOW);
   });
 
   it('says when the tools could not be read, and offers nothing to save', () => {
     show({ tools: { kind: 'problem', problem: { kind: 'unavailable', reason: 'network' } } });
-    press('Change tool');
+    chooseCourseAction('Change tool');
     expect(screen.getByRole('dialog').textContent).toContain('could not be loaded');
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
@@ -71,7 +72,7 @@ describe('the way to another tool', () => {
   it('says that tools are off, offers nothing to save, and still names the tool', () => {
     show({ tools: { kind: 'list', tools: [OLD, NEW], isOff: true } });
     expect(screen.getByText(OLD.name)).toBeTruthy();
-    press('Change tool');
+    chooseCourseAction('Change tool');
     expect(screen.getByRole('dialog').textContent).toContain(OFF.title);
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
@@ -107,7 +108,7 @@ describe('another tool', () => {
     ['the viewer may not know who is', {}],
   ])('is asked about first when %s', async (_when, numbers) => {
     show(numbers);
-    press('Change tool');
+    chooseCourseAction('Change tool');
     choose(NEW.name);
     press('Save');
     const asked = within(await question());
@@ -122,7 +123,7 @@ describe('another tool', () => {
 
   it('is kept as chosen after going back from the question', async () => {
     show();
-    press('Change tool');
+    chooseCourseAction('Change tool');
     choose(NEW.name);
     press('Save');
     fireEvent.click(within(await question()).getByRole('button', { name: 'Cancel' }));
@@ -132,7 +133,7 @@ describe('another tool', () => {
 
   it('is saved at once when nobody is enrolled', async () => {
     show({ counts: { learners: 0, completed: 0 } });
-    press('Change tool');
+    chooseCourseAction('Change tool');
     choose(NEW.name);
     press('Save');
     await waitFor(() => expect(changeToolAction).toHaveBeenCalledTimes(1));
@@ -141,7 +142,7 @@ describe('another tool', () => {
 
   it('starts at its own link, and the old one gets its link back', () => {
     show();
-    press('Change tool');
+    chooseCourseAction('Change tool');
     choose(NEW.name);
     expect(linkField().value).toBe('');
     choose(OLD.name);
@@ -154,7 +155,7 @@ describe('the word that it was changed', () => {
     show({ counts: { learners: 0, completed: 0 } });
     expect(reveal).not.toHaveBeenCalled();
     for (const times of [1, 2]) {
-      press('Change tool');
+      chooseCourseAction('Change tool');
       choose(NEW.name);
       press('Save');
       await waitFor(() => expect(reveal).toHaveBeenCalledTimes(times));
@@ -168,7 +169,7 @@ describe('the word that it was changed', () => {
 describe('another link in the same tool', () => {
   it('is saved without a question: the scores stay', async () => {
     show({ counts: { learners: 3, completed: 1 } });
-    press('Change tool');
+    chooseCourseAction('Change tool');
     fireEvent.change(linkField(), { target: { value: `${URL_NOW}/2` } });
     press('Save');
     await waitFor(() =>
@@ -182,7 +183,7 @@ describe('another link in the same tool', () => {
 
   it('sends nothing when nothing was changed', async () => {
     show();
-    press('Change tool');
+    chooseCourseAction('Change tool');
     press('Save');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(changeToolAction).not.toHaveBeenCalled();
@@ -199,7 +200,7 @@ describe('after a change to another tool that got no answer', () => {
   async function changeWithoutAnswer(course = aToolCourse()) {
     vi.mocked(changeToolAction).mockRejectedValueOnce(new Error('lost'));
     const again = show(SOME, course);
-    press('Change tool');
+    chooseCourseAction('Change tool');
     choose(NEW.name);
     press('Save');
     fireEvent.click(within(await question()).getByRole('button', { name: 'Change tool' }));
@@ -227,7 +228,7 @@ describe('after a change to another tool that got no answer', () => {
   it('takes a failure that nobody can explain for no answer: a gateway can say that', async () => {
     vi.mocked(changeToolAction).mockResolvedValueOnce({ kind: 'failed', requestId: null });
     show({ counts: { learners: 3, completed: 1 } });
-    press('Change tool');
+    chooseCourseAction('Change tool');
     saveAnotherLink();
     await screen.findByText(/Something went wrong on our side/);
     await cancel();
@@ -238,7 +239,7 @@ describe('after a change to another tool that got no answer', () => {
     const again = await changeWithoutAnswer();
     await cancel();
     again(aToolCourse({ content: { kind: 'lti', toolId: NEW.id, url: URL_NOW } }));
-    press('Change tool');
+    chooseCourseAction('Change tool');
     expect(screen.getByRole('combobox').textContent).toContain(NEW.name);
     saveAnotherLink();
     await waitFor(() => expect(changeToolAction).toHaveBeenCalledTimes(2));
@@ -253,7 +254,7 @@ describe('after a change to another tool that got no answer', () => {
     const again = await changeWithoutAnswer();
     await cancel();
     comes(again);
-    press('Change tool');
+    chooseCourseAction('Change tool');
     saveAnotherLink();
     const asked = within(await question());
     expect(changeToolAction).toHaveBeenCalledTimes(1);
@@ -279,12 +280,12 @@ describe('after a change to another tool that got no answer', () => {
 
   it('asks too when a change was saved, and the course was not read again yet', async () => {
     show(SOME);
-    press('Change tool');
+    chooseCourseAction('Change tool');
     choose(NEW.name);
     press('Save');
     fireEvent.click(within(await question()).getByRole('button', { name: 'Change tool' }));
     await closed('alertdialog');
-    press('Change tool');
+    chooseCourseAction('Change tool');
     saveAnotherLink();
     await question();
     expect(changeToolAction).toHaveBeenCalledTimes(1);
@@ -293,9 +294,9 @@ describe('after a change to another tool that got no answer', () => {
   it('reads nothing again on Cancel when nothing was sent, or it was refused', async () => {
     vi.mocked(changeToolAction).mockResolvedValue({ kind: 'wrong_link' });
     show(SOME);
-    press('Change tool');
+    chooseCourseAction('Change tool');
     await cancel();
-    press('Change tool');
+    chooseCourseAction('Change tool');
     saveAnotherLink();
     await screen.findByText(/full web address/);
     await cancel();
@@ -312,7 +313,7 @@ describe('a change that is refused', () => {
   ])('%o is said in the form, which keeps what was entered', async (refusal, text) => {
     vi.mocked(changeToolAction).mockResolvedValue(refusal);
     show();
-    press('Change tool');
+    chooseCourseAction('Change tool');
     fireEvent.change(linkField(), { target: { value: 'https://other.example.org' } });
     press('Save');
     expect(await screen.findByText(text)).toBeTruthy();

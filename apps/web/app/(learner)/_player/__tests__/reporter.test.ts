@@ -2,7 +2,8 @@ import type { AttemptProgress } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { attemptProgress } from '../../../../test/learning';
 import type { ClientResult } from '../../_client/learner-api';
-import { createReporter, type ReportFigures, type ReporterView } from '../reporter';
+import type { ReportFigures } from '../report-figures';
+import { createReporter, type ReporterView } from '../reporter';
 
 const EVERY = 30;
 const DONE = '2026-12-05T10:00:00.000Z';
@@ -79,6 +80,11 @@ function setUp(attempt = attemptProgress()) {
       waiting.shift()?.(answer);
       await tick();
     },
+    /** It answers the newest one first. */
+    async answerLast(answer: Answer) {
+      waiting.pop()?.(answer);
+      await tick();
+    },
     pause() {
       video.playing = false;
       reporter.now();
@@ -95,8 +101,8 @@ async function playedFor(seconds: number) {
   const player = setUp();
   player.reporter.wake();
   await player.pass(seconds);
-  while (player.sent.length > player.views.length) {
-    await player.answer(ok({ timeSpentSeconds: player.sent[player.views.length]?.watchedSeconds }));
+  for (const report of [...player.sent]) {
+    await player.answer(ok({ timeSpentSeconds: report.watchedSeconds }));
   }
   return player;
 }
@@ -343,6 +349,7 @@ describe('the sign-in ending in the middle of a video', () => {
     player.video.playing = false;
     player.reporter.resume();
     expect(player.sent.at(-1)).toEqual({ positionSeconds: 60, watchedSeconds: 60 });
+    expect(player.view()?.stopped?.code).toBe('unauthenticated');
     await player.answer(ok({ timeSpentSeconds: 60 }));
     expect(player.view()).toMatchObject({ stopped: null, retrying: false });
   });
@@ -414,16 +421,188 @@ describe('play time the server has not credited yet', () => {
   });
 });
 
+describe('whether the server has said its last word', () => {
+  it('has not while a report is on its way, and has once it holds all of it', async () => {
+    const player = await playedFor(EVERY);
+    await player.pass(5);
+    player.pause();
+    expect(player.view()?.waiting).toBe(true);
+    await player.answer(ok({ timeSpentSeconds: EVERY + 5 }));
+    expect(player.view()?.waiting).toBe(false);
+  });
+
+  it('has not when the video rests before any report was answered', async () => {
+    const player = setUp();
+    player.play();
+    await player.pass(5);
+    player.pause();
+    expect(player.view()?.waiting).toBe(true);
+  });
+
+  it('has not while time that was played is still to be credited', async () => {
+    const player = await playedFor(EVERY);
+    await player.pass(10);
+    player.pause();
+    await player.answer(ok({ timeSpentSeconds: EVERY + 4 }));
+    expect(player.view()?.waiting).toBe(true);
+    await player.pass(6);
+    await player.answer(ok({ timeSpentSeconds: EVERY + 10 }));
+    expect(player.view()?.waiting).toBe(false);
+  });
+
+  it('has not in a tab nobody is looking at, where the rest is asked for only on return', async () => {
+    const player = await playedFor(EVERY);
+    await player.pass(10);
+    player.video.visible = false;
+    player.pause();
+    await player.answer(ok({ timeSpentSeconds: EVERY + 4 }));
+    expect(player.view()?.waiting).toBe(true);
+  });
+
+  it('has once two answers in a row added nothing', async () => {
+    const player = await playedFor(EVERY);
+    await player.pass(10);
+    player.pause();
+    await player.answer(ok({ timeSpentSeconds: EVERY }));
+    expect(player.view()?.waiting).toBe(true);
+    await player.pass(10);
+    await player.answer(ok({ timeSpentSeconds: EVERY }));
+    expect(player.view()?.waiting).toBe(false);
+  });
+
+  it('has not while a report that failed is to be sent again', async () => {
+    const player = await playedFor(EVERY);
+    player.pause();
+    await player.pass(1);
+    player.video.watchedSeconds += 1;
+    player.pause();
+    await player.answer(OFFLINE);
+    expect(player.view()).toMatchObject({ waiting: true, retrying: true });
+  });
+});
+
+describe('an answer to an earlier report after a later one failed', () => {
+  /** The beat's report is on its way when the tab is hidden, whose own report fails first. */
+  async function hiddenBesideAReport() {
+    const player = setUp();
+    player.reporter.wake();
+    await player.pass(EVERY + 5);
+    player.video.playing = false;
+    player.video.visible = false;
+    player.reporter.leaving();
+    await player.answerLast(OFFLINE);
+    return player;
+  }
+  const EARLIER = ok({ timeSpentSeconds: EVERY });
+
+  it('does not say that all is saved, and the later one is sent again', async () => {
+    const player = await hiddenBesideAReport();
+    await player.answer(EARLIER);
+    expect(player.view()).toMatchObject({ retrying: true, waiting: true });
+    await player.pass(2);
+    expect(player.sent.map((body) => body.watchedSeconds)).toEqual([EVERY, EVERY + 5, EVERY + 5]);
+    await player.answer(ok({ timeSpentSeconds: EVERY + 5 }));
+    expect(player.view()).toMatchObject({ retrying: false, waiting: false });
+  });
+
+  it('leaves the later one to be sent when the page goes', async () => {
+    const player = await hiddenBesideAReport();
+    await player.answer(EARLIER);
+    player.reporter.leaving();
+    expect(player.sent).toHaveLength(3);
+  });
+
+  it('ends the tries when it brings the completion', async () => {
+    const player = await hiddenBesideAReport();
+    await player.answer(ok({ completedAt: DONE, progress: 1 }));
+    expect(player.view()).toMatchObject({ retrying: false, waiting: false });
+    await player.pass(EVERY);
+    expect(player.sent).toHaveLength(2);
+  });
+});
+
+describe('an earlier report that fails after a later one was answered', () => {
+  /** The beat's report is on its way when the tab is hidden, whose own report is saved first. */
+  async function savedBesideAReport() {
+    const player = setUp();
+    player.reporter.wake();
+    await player.pass(EVERY + 5);
+    player.video.playing = false;
+    player.reporter.leaving();
+    await player.answerLast(ok({ timeSpentSeconds: EVERY + 5 }));
+    return player;
+  }
+
+  it.each([
+    ['is lost', OFFLINE],
+    ['finds the sign-in run out', refused('unauthenticated', 401)],
+  ])('says nothing when it %s, as the later one carried it too', async (_, failure) => {
+    const player = await savedBesideAReport();
+    await player.answer(failure);
+    expect(player.view()).toMatchObject({ retrying: false, waiting: false, stopped: null });
+    await player.pass(EVERY * 2);
+    expect(player.sent).toHaveLength(2);
+  });
+
+  it('leaves the next beat of a video that plays on', async () => {
+    const player = await savedBesideAReport();
+    player.play();
+    await player.answer(OFFLINE);
+    await player.pass(EVERY);
+    expect(player.sent.at(-1)?.watchedSeconds).toBe(EVERY * 2 + 5);
+  });
+
+  it('leaves the later one to say it when that is still on its way', async () => {
+    const player = setUp();
+    player.reporter.wake();
+    await player.pass(EVERY + 5);
+    player.pause();
+    player.reporter.leaving();
+    await player.answer(OFFLINE);
+    expect(player.view()).toMatchObject({ retrying: false, waiting: true });
+    await player.answer(OFFLINE);
+    expect(player.view()).toMatchObject({ retrying: true, waiting: true });
+  });
+
+  it('still ends the player when the launch is over, with nothing lost', async () => {
+    const player = await savedBesideAReport();
+    await player.answer(refused('launch_superseded', 409));
+    expect(player.view()?.stopped).toEqual({ code: 'launch_superseded', requestId: null });
+  });
+});
+
+describe('a refusal that finds work waiting', () => {
+  it.each([
+    ['had failed before', true],
+    ['was the first try', false],
+  ])('says so when the report %s', async (_, failedBefore) => {
+    const player = await playedFor(EVERY);
+    await player.pass(5);
+    player.pause();
+    if (failedBefore) {
+      await player.answer(OFFLINE);
+      await player.pass(2);
+    }
+    await player.answer(refused('launch_superseded', 409));
+    expect(player.view()?.stopped).toEqual({
+      code: 'launch_superseded',
+      requestId: null,
+      ...(failedBefore && { unsaved: true }),
+    });
+  });
+});
+
 describe('after the page is gone', () => {
   it('sends nothing more and shows nothing, even when a late answer arrives', async () => {
     const player = setUp();
     player.reporter.wake();
     await player.pass(EVERY);
+    const shown = player.views.length;
     player.reporter.stop();
     await player.answer(ok({ timeSpentSeconds: 30 }));
     await player.pass(120);
     player.reporter.now();
     expect(player.sent).toHaveLength(1);
-    expect(player.views).toEqual([]);
+    expect(player.views).toHaveLength(shown);
   });
 });

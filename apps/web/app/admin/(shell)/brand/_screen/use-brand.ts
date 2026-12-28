@@ -49,8 +49,9 @@ export interface BrandDraft {
   message: Message;
   /** Going back to the color in use brings back the accent in use with it. */
   setColor: (mainColor: string) => void;
+  suggestColor: (color: string) => void;
   setTheme: (theme: LearnerThemeId) => void;
-  pick: (kind: PictureKind, file: File) => Promise<void>;
+  pick: (kind: PictureKind, file: File, current?: () => boolean) => Promise<void>;
   /**
    * Watches the files that are read from now on. What it gives waits for them, also for those that
    * are chosen meanwhile, and says false when one could not be read.
@@ -194,7 +195,7 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
   if (font.part) {
     waiting.push(font.part);
   }
-  return { saved, chosen, pictures, waiting, partsNow, onSaved, font };
+  return { saved, live, chosen, pictures, waiting, partsNow, onSaved, font };
 }
 
 /**
@@ -206,7 +207,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
   const draft = useChosen(current, fallback, setMessage);
   const { saved, chosen, pictures, waiting, partsNow, onSaved, font } = draft;
   const { busy, onWay, unsure, publish } = usePublish(setMessage, partsNow, onSaved);
-  const { choice, edit } = chosen;
+
   const inUse = choiceOf(saved, fallback);
   const goBack = (next: Message) => {
     chosen.change(inUse);
@@ -214,16 +215,18 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     font.clear();
     setMessage(next);
   };
-  const state = stateOf(choice, inUse, pictures.picked, changesIn(onWay, waiting));
+  const state = stateOf(chosen.choice, inUse, pictures.picked, changesIn(onWay, waiting));
   return {
-    ...choice,
+    ...chosen.choice,
     font,
     busy,
     ...state,
     message: message ?? (state.changed ? null : unsure),
     pictures: picturesOf(pictures.picked, saved),
-    setColor: (mainColor) => edit({ look: lookFor(mainColor, saved) }),
-    setTheme: (theme) => edit({ theme }),
+    setColor: (mainColor) => chosen.edit({ look: lookFor(mainColor, saved) }),
+    suggestColor: (color) =>
+      chosen.change({ ...chosen.now.current, look: lookFor(color, draft.live.current) }),
+    setTheme: (theme) => chosen.edit({ theme }),
     pick: pictures.pick,
     watchReads: pictures.watchReads,
     remove: (kind) => {
@@ -235,7 +238,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     reset: () => goBack(null),
     undo: () => goBack(unsure ?? { tone: 'done', text: COPY.undone }),
     putBack: (unsaved) => {
-      edit(unsaved.look ? { look: unsaved.look } : {});
+      chosen.edit(unsaved.look ? { look: unsaved.look } : {});
       pictures.putBack(unsaved.pictures);
     },
   };

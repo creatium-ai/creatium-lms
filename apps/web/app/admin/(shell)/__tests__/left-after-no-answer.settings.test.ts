@@ -34,7 +34,7 @@ vi.mock('../settings/mcp/actions', () => ({ saveMcp: answer }));
 const SETUP = { name: 'Example', version: 'v1' } as unknown as Setup;
 const BRAND: BrandView = {
   ...{ name: null, look: null, theme: null },
-  ...{ logo: null, background: null, signIn: null, adminHome: null },
+  ...{ logo: null, background: null, signIn: null, adminHome: null, icon: null },
 };
 const AI: AiProviderSettings = { status: 'none', inUse: null, providers: [] } as never;
 const MAIL: MailSettings = {
