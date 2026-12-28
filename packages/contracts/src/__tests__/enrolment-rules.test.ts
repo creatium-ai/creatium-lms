@@ -134,4 +134,17 @@ describe('the counts of a dry run', () => {
     expect(EnrolmentRuleDryRun.safeParse({ ...counts, wouldEnrol: -1 }).success).toBe(false);
     expect(EnrolmentRuleDryRun.safeParse({ ...counts, people: 1.5 }).success).toBe(false);
   });
+
+  it.each([{ kind: 'none' }, { kind: 'fixed', at: NOW }, { kind: 'relative', days: 14 }])(
+    'can come with the due date of the rule that is there already: %o',
+    (due) => {
+      const counts = { people: 2, alreadyEnrolled: 2, wouldEnrol: 0, assigned: { due } };
+      expect(EnrolmentRuleDryRun.parse(counts)).toEqual(counts);
+    },
+  );
+
+  it('need a due date they know for a rule that is there already', () => {
+    const counts = { people: 2, alreadyEnrolled: 2, wouldEnrol: 0 };
+    expect(EnrolmentRuleDryRun.safeParse({ ...counts, assigned: {} }).success).toBe(false);
+  });
 });

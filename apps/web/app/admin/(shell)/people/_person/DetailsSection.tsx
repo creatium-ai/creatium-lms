@@ -3,6 +3,7 @@
 import { PEOPLE_LIMITS, type Person } from '@open-lms/contracts';
 import { Avatar, SectionCard, TextField } from '@open-lms/maker-ui';
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
+import { SavedByOthers } from '../../../_form/SavedByOthers';
 import { TouchButton } from '../../../_ui/TouchButton';
 import { nameOf } from '../_copy/people';
 import { EMAIL_FIXED_HINT } from '../_copy/reasons';
@@ -13,6 +14,19 @@ import * as S from './styles';
 import { useEditForm, type EditFormProps } from './useEditForm';
 import { useFocusBack } from './useFocusBack';
 import type { PersonChanges } from './usePersonChanges';
+
+function EditButtons({ saving, onClose }: { saving: boolean; onClose: () => void }): JSX.Element {
+  return (
+    <S.Buttons>
+      <TouchButton type="submit" loading={saving} busyLabel="Saving">
+        Save
+      </TouchButton>
+      <TouchButton variant="secondary" disabled={saving} onClick={onClose}>
+        Cancel
+      </TouchButton>
+    </S.Buttons>
+  );
+}
 
 function EditForm(props: EditFormProps): JSX.Element {
   const { person, changes, onClose } = props;
@@ -43,14 +57,8 @@ function EditForm(props: EditFormProps): JSX.Element {
         error={form.errors.email}
         onChange={(event) => form.setEmail(event.target.value)}
       />
-      <S.Buttons>
-        <TouchButton type="submit" loading={saving} busyLabel="Saving">
-          Save
-        </TouchButton>
-        <TouchButton variant="secondary" disabled={saving} onClick={onClose}>
-          Cancel
-        </TouchButton>
-      </S.Buttons>
+      <SavedByOthers what="person" theirs={form.theirs} />
+      <EditButtons saving={saving} onClose={onClose} />
     </S.Form>
   );
 }

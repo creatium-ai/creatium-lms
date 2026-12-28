@@ -240,11 +240,20 @@ describe('an audit record as a sentence', () => {
     ['course.cmi5_package_added', 'Asha Rao added a cmi5 package to Safety basics'],
     ['course.modules_changed', 'Asha Rao changed the modules of Safety basics'],
     ['course.item_restored', 'Asha Rao brought a lesson back into Safety basics'],
+    ['course.survey_changed', 'Asha Rao changed the feedback asked for in Safety basics'],
     ['course.exported', 'Asha Rao exported Safety basics'],
     ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
+    ['course.picture_ordered', 'Asha Rao had a picture made for Safety basics'],
   ])('names the course that was changed (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'course', name: 'Safety basics' };
     expect(sentence(event({ action, subject }))).toBe(expected);
+  });
+
+  it('names the administrator who downloaded role assignments', () => {
+    const subject = { ...PERSON, type: 'organisation', name: null };
+    expect(sentence(event({ action: 'role.exported', subject }))).toBe(
+      'Asha Rao exported the role assignments in this organization',
+    );
   });
 
   it('says that someone took the learners of every course along', () => {

@@ -57,6 +57,14 @@ describe('my connections, as the web server asks for them', () => {
     expect(remove.sent()[0]).toBe('DELETE');
   });
 
+  it('waits as long for the last step as the API gives the provider, and no longer elsewhere', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await finishConnection({ state: 's', code: 'c' }, api({}).context);
+    await removeConnection('google_drive', api(null, 204).context);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([30_000, 8000]);
+    timeout.mockRestore();
+  });
+
   it('says which line about coaches the person saw, and sends their later answer', async () => {
     const start = api({ url: 'https://accounts.example.test/sign-in' });
     await startConnection({ provider: 'linear', coachesNotice: 'v1' }, start.context);

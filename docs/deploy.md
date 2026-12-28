@@ -93,8 +93,9 @@ one for the LMS and one for sign-in.
    The last two keep the plain HTTP ports on the server itself. Leave them in: Docker opens
    published ports even when a firewall such as `ufw` blocks them.
 
-4. Run the start command from the [install steps](development.md#run-it-on-one-server-development-setup)
-   again. On a new install it is the only time you run it.
+4. On a new install, run the start command from the
+   [install steps](development.md#run-it-on-one-server-development-setup). If the LMS runs already,
+   [restart it](upgrade.md#restart-with-new-settings).
 5. Open `https://learn.example.org`. The first certificate can take a minute.
 
 If a page does not open, read the proxy's log:
@@ -115,7 +116,7 @@ name, and one more on the sign-in name [tells an assistant its client ID](#ai-as
 
 **The Keycloak admin console is closed** to everyone. To open it for your own address, set
 `KEYCLOAK_ADMIN_FROM=203.0.113.7` (several with spaces between them, ranges such as
-`203.0.113.0/24` too), run the start command and open `https://auth.example.org/admin`. The
+`203.0.113.0/24` too), [restart](upgrade.md#restart-with-new-settings) and open `https://auth.example.org/admin`. The
 scripts in this guide work without it. List public addresses only, never a private range such as
 `172.16.0.0/12`: with some Docker setups every visitor reaches the proxy from Docker's own private
 address, and the console would then be open to all.
@@ -526,8 +527,9 @@ Use the full Keycloak and web URLs, including the scheme. On local Compose these
 
 ### Create it in the browser
 
-Set `FIRST_ADMIN_PAGE=true` on the API and leave `BOOTSTRAP_ADMIN_EMAIL` empty. The Render and
-Railway installs do. Whoever opens the web address first then gets **Create your admin account** in
+Set `FIRST_ADMIN_PAGE=true` on the API and leave `BOOTSTRAP_ADMIN_EMAIL` empty. The Render, Railway and
+Google Cloud installs do. With Helm, put it in the API Secret, not in `config`. The Compose file does not
+pass it on, so there [create the account](#create-the-account) with the script. Whoever opens the web address first then gets **Create your admin account** in
 place of sign-in. They choose their own password and go on to setup, so there is nothing to read
 from a log or to remove afterwards.
 
@@ -595,7 +597,7 @@ Step 4 is only for an install that [requires a one-time code](#require-it-of-eve
    - On Coolify and Dokploy, remove the `FIRST_ADMIN_PASSWORD` line from `auth` and the
      `BOOTSTRAP_ADMIN_EMAIL` lines from `auth` and `api` in the Compose file. Clear
      `SERVICE_PASSWORD_FIRSTADMIN` and `BOOTSTRAP_ADMIN_EMAIL` in the project and redeploy.
-   - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and rerun the [start command](development.md#run-it-on-one-server-development-setup).
+   - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and [restart](upgrade.md#restart-with-new-settings).
    - For one container, [turn off the first login](#first-sign-in-on-all-four-platforms).
    - For Helm, [update the Secret and restart the API](../deploy/helm/README.md#remove-the-bootstrap-email).
 7. [Replace the temporary Keycloak administrator](#replace-the-temporary-administrator)
@@ -987,11 +989,11 @@ pnpm --filter @open-lms/db db:companies close north-school
 pnpm --filter @open-lms/db db:companies open north-school
 ```
 
-With Compose, run the same command in the API image. Replace `list` with
+With Compose, run the same command in the API's container while it runs. Replace `list` with
 `close north-school` or `open north-school` as needed.
 
 ```bash
-docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm api \
+docker compose -f deploy/compose/docker-compose.yml --env-file .env exec api \
   node node_modules/@open-lms/db/dist/companies/main.js list
 ```
 
@@ -1379,6 +1381,11 @@ either has to let these requests through:
 - An upload arrives as `PUT` requests of up to 8 MiB each, so allow a request body of 8 MiB. For
   nginx: `client_max_body_size 9m; proxy_request_buffering off;`. An upload from the admin pages goes
   through the web app first, so set the same for the web app's host.
+- Let the proxy keep its connections to the LMS open. For nginx:
+  `proxy_http_version 1.1; proxy_set_header Connection "";`. Otherwise the answer to an upload that is
+  refused before all of it has arrived can get lost, and the page cannot say why it was refused.
+  nginx ignores `proxy_set_header` lines further out once a block has one of its own, so put this one
+  next to those you already have.
 - Playback is streamed as the player takes it. One answer can carry a whole video and stay open while
   it plays, so do not limit how long an answer may take. For nginx: `proxy_buffering off;`.
 - `/media/videos/<token>` on the API and `/learner-api/media/videos/<token>` on the web app play a
@@ -1426,7 +1433,8 @@ LMS_WEB_URL=https://lms.example.com
    `client_max_body_size 512m` and, with its ingress controller, the annotation
    `nginx.ingress.kubernetes.io/proxy-body-size: 512m`. Give the request up to an hour.
    An upload from the admin pages goes through the web app first, so give the web app's host the
-   same size and time.
+   same size and time. On both, let nginx keep its connections open, as
+   [for videos](#uploaded-videos).
 
 The development Compose file and `.env.example` set `http://127.0.0.1:4000`, which is right for
 trying the LMS on one computer. There the API answers at `http://localhost:4000`, not at
@@ -1516,12 +1524,9 @@ A course can open an outside tool, such as an AI coach, over LTI 1.3. This is of
 
 ### Restart the API with Compose
 
-`docker compose restart` keeps the settings the container was made with. This makes a new container
-with what `.env` says now:
-
-```sh
-docker compose --env-file .env -f deploy/compose/docker-compose.yml up -d --no-deps api
-```
+`docker compose restart` keeps the settings the container was made with.
+[These lines](upgrade.md#restart-with-new-settings) make a new container with what `.env` says now, and
+keep the version you installed.
 
 ### Change the LTI key
 
@@ -1840,8 +1845,8 @@ Give Keycloak the [same mail settings as the API](#email-invites). `SMTP_HOST`,
 | Render, Railway, CapRover | The environment of `auth` as well as `api`. Add `SMTP_PASSWORD` as a secret value                                                 |
 | One container             | Set the mail settings once on the app for both the API and Keycloak, then redeploy                                                |
 
-1. Restart Keycloak with the new settings. On Compose, run the
-   [start command](development.md#run-it-on-one-server-development-setup) again. On Coolify and Dokploy,
+1. Restart Keycloak with the new settings. On Compose, run
+   [these lines](upgrade.md#restart-with-new-settings). On Coolify and Dokploy,
    redeploy the Compose project. On Render, Railway and CapRover, redeploy `auth`.
    Wait for `LMS password reset turned on.` in the Keycloak log. Keycloak adds the steps one by
    one. The first start takes a minute or more, longer on a small server. People can sign in
@@ -2158,7 +2163,7 @@ and enables the offline maximum. Include every override you want to keep. Unset 
 use the defaults above.
 
 - **Compose** reads the root `.env` when creating `keycloak`. [Upgrade older installs](upgrade.md)
-  first. Rerun the [start command](development.md#run-it-on-one-server-development-setup) after edits.
+  first. [Restart](upgrade.md#restart-with-new-settings) after edits.
 - **Render, Railway and CapRover** use the settings on `auth`. Redeploy after editing them.
 - **Helm** uses external Keycloak. After editing `keycloakSession`, [run `helm upgrade`](../deploy/helm/README.md#upgrade-and-migrate)
   **before** `helm get notes open-lms -n lms`. Run the command in the new notes from

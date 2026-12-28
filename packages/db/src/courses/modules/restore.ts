@@ -10,7 +10,7 @@ import { holdForItems } from './publish.js';
 import { readModules, type ReadModules } from './read.js';
 import { canComeBack } from './removed.js';
 import { nextRevision } from './revision.js';
-import { lessonWithoutTool } from './tools.js';
+import { lessonsWithoutTool } from './tools.js';
 import { canBePublished, closedItem, type CourseItemRow, type NamedItem } from './values.js';
 
 const { courseItems, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
@@ -87,7 +87,7 @@ async function notForLearners(
   if (!canBePublished(modules)) {
     return { status: 'not_launchable' };
   }
-  const withoutTool = await lessonWithoutTool(tx, item.organisationId, modules);
+  const withoutTool = (await lessonsWithoutTool(tx, item.organisationId, modules)).at(0);
   return withoutTool && { status: 'tool_removed', item: withoutTool };
 }
 
