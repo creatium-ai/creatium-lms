@@ -57,12 +57,39 @@ it('acknowledges just one overdue ID after exact confirmation, and can be repeat
   expect(rows.map(({ personId }) => personId)).not.toContain(overdue);
 });
 
-async function importCodes() {
+it('uses an explicit organization ID for a company without an address', async () => {
+  const { slug, organisationId, overdue, fresh, other } = await importCodes(true);
+  const cli = command(overdue);
+  expect(await cli.run('import-codes', '--organisation-id', organisationId)).toBe(0);
+  expect(cli.output).toEqual([overdue]);
+  expect(await cli.run('import-codes', slug, '--organisation-id', organisationId)).toBe(2);
+  expect(await cli.run('import-codes', '--organisation-id', 'invalid')).toBe(2);
+  expect(await cli.run('list', '--organisation-id', organisationId)).toBe(2);
+  expect(cli.deps.connect).toHaveBeenCalledTimes(1);
+
+  const acknowledge = (...args: string[]) =>
+    cli.run('import-code-ack', overdue, '--organisation-id', organisationId, ...args);
+  expect(await acknowledge('--yes')).toBe(2);
+  cli.deps.confirm.mockResolvedValueOnce(organisationId);
+  expect(await acknowledge()).toBe(1);
+  expect(cli.deps.connect).toHaveBeenCalledTimes(1);
+  expect(await acknowledge()).toBe(0);
+  expect(cli.deps.confirm).toHaveBeenLastCalledWith(
+    overdue,
+    expect.stringContaining(organisationId),
+  );
+  expect(await acknowledge()).toBe(0);
+  const remaining = (await t.db.select().from(pendingImportCodes)).map(({ personId }) => personId);
+  expect(remaining).toEqual(expect.arrayContaining([fresh, other]));
+  expect(remaining).not.toContain(overdue);
+});
+
+async function importCodes(slugless = false) {
   const slug = `code-${crypto.randomUUID().slice(0, 8)}`;
   const [tenant, another] = await t.db
     .insert(organisations)
     .values([
-      { name: 'Private name', slug },
+      { name: 'Private name', slug: slugless ? null : slug },
       { name: 'Other company', slug: `${slug}-other` },
     ])
     .returning();
@@ -75,7 +102,7 @@ async function importCodes() {
     { organisationId: tenant.id, personId: fresh },
     { organisationId: another.id, personId: other, createdAt: old },
   ]);
-  return { slug, overdue, fresh, other };
+  return { slug, organisationId: tenant.id, overdue, fresh, other };
 }
 
 it('lists independent counts, closes by exact address and reopens with one audit event per change', async () => {

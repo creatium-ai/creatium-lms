@@ -27,6 +27,7 @@ interface CloseCommand {
 type Command = { addressFrom?: string } & (
   { name: 'list' } | CloseCommand | ServiceCommand | AccountCommand | ImportCodeCommand
 );
+const ORGANISATION_ID = 'organisation-id';
 
 const validAddress = (slug: string) =>
   slug.length >= 3 && slug.length <= 40 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug);
@@ -45,9 +46,17 @@ function parseCommand(args: readonly string[]): Command | undefined {
     const { values, positionals } = parseArgs({
       args: [...args],
       allowPositionals: true,
-      options: { 'address-from': { type: 'string' }, yes: { type: 'boolean', default: false } },
+      options: {
+        'address-from': { type: 'string' },
+        [ORGANISATION_ID]: { type: 'string' },
+        yes: { type: 'boolean', default: false },
+      },
     });
-    const { 'address-from': addressFrom, yes } = values;
+    const { 'address-from': addressFrom, [ORGANISATION_ID]: organisationId, yes } = values;
+    if (organisationId !== undefined) {
+      const command = yes ? undefined : parseImportCodes(positionals, organisationId);
+      return command && { ...command, addressFrom };
+    }
     if (positionals.join() === 'list' && !yes) {
       return { name: 'list', addressFrom };
     }
@@ -145,7 +154,8 @@ function run(db: Database, command: Command, operator: CompanyCli): Promise<numb
 
 async function isConfirmed(command: Command, { confirm }: CompanyCli): Promise<boolean> {
   if (command.name === IMPORT_CODE_ACK) {
-    const warning = `Acknowledge the pending record at ${command.slug} only after manual reconciliation.`;
+    const company = 'slug' in command ? command.slug : `organization ${command.organisationId}`;
+    const warning = `Acknowledge the pending record at ${company} only after manual reconciliation.`;
     return (await confirm(command.personId, warning)) === command.personId;
   }
   if (!('yes' in command) || command.yes) {
@@ -162,6 +172,9 @@ export async function runCompanies(args: readonly string[], deps: CompanyCli): P
       'Usage: list | close ADDRESS [--yes] | open ADDRESS | move-open ADDRESS [--yes] | services [ALIAS...] | sign-in ADDRESS ALIAS | sign-in-remove ALIAS | accounts-keep < LIST | account ID | account-release ID',
     );
     deps.out('import-codes ADDRESS | import-code-ack ADDRESS PERSON_ID');
+    deps.out(
+      'import-codes --organisation-id UUID | import-code-ack PERSON_ID --organisation-id UUID',
+    );
     deps.out(
       'Lists import sign-in setup pending at least 10 minutes. Setup may have been interrupted, unconfirmed, or already completed. Acknowledge an ID only after manual reconciliation.',
     );

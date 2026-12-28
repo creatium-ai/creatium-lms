@@ -6,24 +6,29 @@ import { type Database } from '../sign-in.js';
 
 export const IMPORT_CODE_ACK = 'import-code-ack';
 
-export type ImportCodeCommand =
-  | { name: 'import-codes'; slug: string }
-  | { name: typeof IMPORT_CODE_ACK; slug: string; personId: string };
+type CompanySelector = { slug: string } | { organisationId: string };
+export type ImportCodeCommand = CompanySelector &
+  ({ name: 'import-codes' } | { name: typeof IMPORT_CODE_ACK; personId: string });
 
-const PERSON_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const PAGE_SIZE = 100;
 const overdueAt = sql`now() - interval '10 minutes'`;
 
-export function parseImportCodes([name, slug, ...rest]: readonly string[]):
-  ImportCodeCommand | undefined {
-  if (!slug) {
+export function parseImportCodes(
+  [name, ...values]: readonly string[],
+  organisationId?: string,
+): ImportCodeCommand | undefined {
+  const [slug, ...followingAddress] = values;
+  if (organisationId === undefined ? !slug : !UUID.test(organisationId)) {
     return undefined;
   }
+  const company = organisationId === undefined ? { slug } : { organisationId };
+  const rest = organisationId === undefined ? followingAddress : values;
   if (name === 'import-codes' && rest.length === 0) {
-    return { name, slug };
+    return { name, ...company };
   }
-  if (name === IMPORT_CODE_ACK && rest.length === 1 && PERSON_ID.test(rest[0])) {
-    return { name, slug, personId: rest[0] };
+  if (name === IMPORT_CODE_ACK && rest.length === 1 && UUID.test(rest[0])) {
+    return { name, ...company, personId: rest[0] };
   }
   return undefined;
 }
@@ -41,20 +46,30 @@ async function showPending(db: Database, companyId: string, cutoff: number, out:
   return 0;
 }
 
-export async function runImportCodes(
-  db: Database,
-  command: ImportCodeCommand,
-  { out }: Operator,
-): Promise<number> {
-  const [company] = await db
+function companiesFor(db: Database, selector: CompanySelector) {
+  const match =
+    'slug' in selector
+      ? eq(organisations.slug, selector.slug)
+      : eq(organisations.id, selector.organisationId);
+  return db
     .select({
       id: organisations.id,
       cutoff: sql<number>`extract(epoch from (${overdueAt})) * 1000`.mapWith(Number),
     })
     .from(organisations)
-    .where(eq(organisations.slug, command.slug));
+    .where(match);
+}
+
+export async function runImportCodes(
+  db: Database,
+  command: ImportCodeCommand,
+  { out }: Operator,
+): Promise<number> {
+  const [company] = await companiesFor(db, command);
   if (!company) {
-    out('No company has that address.');
+    out(
+      'slug' in command ? 'No company has that address.' : 'No company has that organization ID.',
+    );
     return 1;
   }
   if (command.name === 'import-codes') {
