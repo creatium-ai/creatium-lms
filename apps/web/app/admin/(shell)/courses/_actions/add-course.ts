@@ -18,6 +18,14 @@ const TryKey = z.guid().optional();
 const Earlier = z.array(Values).max(MOST_TRIES).default([]);
 const Sent = z.object({ values: Values, key: TryKey, earlier: Earlier });
 
+/** Automatic artwork may replace only the stock photo the form chose on its own. */
+function coverOf(values: z.infer<typeof Values>) {
+  return {
+    coverPhoto: photoFor(values),
+    ...(values.coverPhoto ? {} : { coverIsDefault: true }),
+  };
+}
+
 /**
  * Puts the words of the form on the course that an earlier try made, as a change that is checked
  * against what the course has. A picture of its own stays where no photo was chosen.
@@ -69,7 +77,7 @@ export async function addCourse(
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const body = { ...checked.body, coverPhoto: photoFor(values) };
+  const body = { ...checked.body, ...coverOf(values) };
   const answer = await createCourse(key ? { ...body, key } : body);
   if (answer.ok) {
     return key === undefined ? done(answer.data.id) : addedAs(answer.data, values, earlier);
@@ -98,7 +106,7 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   const answer = await createToolCourse({
     ...checked.body,
     content,
-    coverPhoto: photoFor(values.data),
+    ...coverOf(values.data),
   });
   if (answer.ok) {
     return done(answer.data.id);

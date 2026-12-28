@@ -1021,6 +1021,12 @@ describe('the cover picture of a new course', () => {
     vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'saved', id: ID });
     await press(NEW_COPY.draft.full);
     expect(addCourseAction).toHaveBeenCalledTimes(2);
+    const [first, key] = vi.mocked(addCourseAction).mock.calls[0] ?? [];
+    const [retried, sameKey, earlier] = vi.mocked(addCourseAction).mock.calls[1] ?? [];
+    expect(first).toMatchObject({ coverPhoto: expect.any(String) });
+    expect(retried).toEqual(first);
+    expect(sameKey).toBe(key);
+    expect(earlier).toEqual([first]);
     expect(changeCourseAction).not.toHaveBeenCalled();
     expect(sendPictureAction).toHaveBeenCalledTimes(2);
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);

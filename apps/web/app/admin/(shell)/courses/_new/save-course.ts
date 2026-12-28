@@ -63,8 +63,11 @@ function meet(course: CourseToSave, now: SeenForm): CourseEnd {
 
 /** The try is kept before it is sent: without an answer it may have arrived all the same. */
 function sendTry(course: CourseToSave): Promise<SaveResult> {
-  const { key, earlier } = course.markSent(course.values);
-  return addCourseAction(course.values, key, earlier).catch((): SaveResult => LOST);
+  const { values, picture } = course;
+  // The API must leave the cover alone when the person's own picture is on its way.
+  const sent = picture === null ? values : withPhoto(values, values.title);
+  const { key, earlier } = course.markSent(sent);
+  return addCourseAction(sent, key, earlier).catch((): SaveResult => LOST);
 }
 
 /** The course of an earlier try was deleted since: the next one starts anew. */

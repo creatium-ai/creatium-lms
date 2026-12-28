@@ -24,6 +24,7 @@ import {
   type SearchResult,
 } from './enrol';
 import { findCourses, type CoursePick } from './find-courses';
+import { madePicture, type MakingAnswer } from './made-picture';
 import { readCourseModules, saveCourseModules, type ModulesAnswer } from './modules';
 import { publishCourse, type PublishResult } from './publish';
 import { changeTool, type ChangeToolResult } from './tool';
@@ -54,6 +55,14 @@ export async function changeToolAction(id: string, tool: unknown): Promise<Chang
 
 export async function sendPictureAction(id: string, picture: unknown): Promise<SaveResult> {
   return sendPicture(id, picture);
+}
+
+export async function makePictureAction(id: string): Promise<MakingAnswer> {
+  return madePicture(id, true);
+}
+
+export async function askPictureAction(id: string, orderId?: string): Promise<MakingAnswer> {
+  return madePicture(id, false, orderId);
 }
 
 export async function publishCourseAction(
