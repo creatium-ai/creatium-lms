@@ -101,9 +101,9 @@ describe('half a character in what is sent', () => {
 });
 
 // The bytes of half a character, as a program could write them by hand. A browser does not.
-it.each(['/people?q=%ED%A0%80', '/courses?q=%ED%A0%80', '/groups?q=%ED%A0%80'])(
+it.each(['/people?q=%ED%A0%80', '/courses?search=%ED%A0%80', '/groups?q=%ED%A0%80'])(
   'finds nothing by half a character in an address: %s',
   async (path) => {
-    expect((await admin.call('get', path)).status).toBeLessThan(500);
+    expect(await admin.call('get', path)).toMatchObject({ status: 200, body: { items: [] } });
   },
 );

@@ -58,6 +58,7 @@ test('a manager over one team sees the people of their teams, and can change not
     await expect(page).toHaveURL(/\/admin\/people\/b{8}-/);
     await expect(people.main.getByRole('heading', { level: 1 })).toBeVisible();
     expect(name).not.toBe('');
+    await expect(people.section('Teams').getByRole('link')).not.toHaveCount(0);
     await expect(people.main.getByRole('switch')).toHaveCount(0);
     await expect(people.button('Deactivate')).toHaveCount(0);
     await expect(people.button('Change roles')).toHaveCount(0);

@@ -10,6 +10,13 @@ const at =
 
 const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
 const NEW_ITEM = { title: 'New', content: { ...LINK } };
+const iconPath = ({ iconVersion }: Things) => '/admin/brand/icon?version=' + iconVersion;
+const versionedIconPath = ({ iconVersion }: Things) =>
+  '/admin/brand/v2/icon?version=' + iconVersion;
+const ICON = {
+  contentType: 'image/png',
+  data: 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAO0lEQVRIiWMQCIyiKWIYtSBwNIiiRlORwGhGixotKgRGS9PA0QpHYLTKDBxtVUSNNrwCR5uOUYO6dQ0ArcrsHzo3N5EAAAAASUVORK5CYII=',
+};
 const PICTURE = { contentType: 'image/png', data: 'iVBORw0KGgo=' };
 const pageWith = (pictureId: string) => ({
   type: 'doc',
@@ -135,6 +142,15 @@ const requests: Record<string, With | With[]> = {
     (a) => ({ role: 'manager', orgUnitId: a.unit }),
   ),
   'DELETE /admin/group-role-mappings/:id': at((a) => `/admin/group-role-mappings/${a.mapping}`),
+  'GET /skills': at(() => '/skills'),
+  'POST /skills': at(
+    () => '/skills',
+    () => ({ name: 'Facilitation' }),
+  ),
+  'PATCH /skills/:id': at(
+    (a) => `/skills/${a.skill}`,
+    () => ({ name: 'Presentation skills' }),
+  ),
   'GET /job-roles': at(() => '/job-roles'),
   'POST /job-roles': at(
     () => '/job-roles',
@@ -142,7 +158,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'PATCH /job-roles/:id': at(
     (a) => `/job-roles/${a.jobRole}`,
-    () => ({ name: 'Updated title' }),
+    () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
@@ -194,6 +210,11 @@ const requests: Record<string, With | With[]> = {
     () => PICTURE,
   ),
   'DELETE /admin/brand/sign-in': at(() => '/admin/brand/sign-in'),
+  'GET /me/brand/icon': at(() => '/me/brand/icon'),
+  'PUT /admin/brand/icon': at(iconPath, () => ICON),
+  'DELETE /admin/brand/icon': at(iconPath),
+  'PUT /admin/brand/v2/icon': at(versionedIconPath, () => ICON),
+  'DELETE /admin/brand/v2/icon': at(versionedIconPath),
   'GET /me/brand/admin-home': at(() => '/me/brand/admin-home'),
   'PUT /admin/brand/admin-home': at(
     () => '/admin/brand/admin-home',
@@ -359,6 +380,11 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.dividedCourse}/items/${a.item}/cmi5-package`,
     () => FILE,
     'application/zip',
+  ),
+  'GET /page-draft': at(() => '/page-draft'),
+  'POST /page-draft': at(
+    () => '/page-draft',
+    () => ({ topic: 'Clouds' }),
   ),
   'POST /lesson-pages': [
     at(
@@ -605,6 +631,9 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/learners?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/learners?groupId=${a.group}`),
   ],
+  'GET /progress/courses/:courseId/learners/:userId/lessons': at(
+    (a) => `/progress/courses/${a.dividedCourse}/learners/${a.lead}/lessons`,
+  ),
   'GET /progress/courses/:courseId/learners/export': [
     at((a) => `/progress/courses/${a.course}/learners/export`),
     at((a) => `/progress/courses/${a.course}/learners/export?unitId=${a.unit}`),

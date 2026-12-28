@@ -1,7 +1,7 @@
 import type { LearnerProgress, ReportedScore } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aLearner } from '../../../../../../test/courses';
+import { aLearner, COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
 import { aScore, SCORED_LESSONS } from '../../../../../../test/scores';
 import { LearnerDialog } from '../LearnerDialog';
@@ -13,7 +13,9 @@ const actions = { start: vi.fn(), changeDue: vi.fn() } as unknown as LearnerActi
 
 function show(learner: LearnerProgress, can: LearnerActions | undefined = actions) {
   const onClose = vi.fn();
-  renderInTheme(<LearnerDialog row={toRow(learner)} actions={can} onClose={onClose} />);
+  renderInTheme(
+    <LearnerDialog courseId={COURSE_ID} row={toRow(learner)} actions={can} onClose={onClose} />,
+  );
   return onClose;
 }
 const dialog = () => screen.getByRole('dialog', { name: 'Grace Mbeki' });
@@ -103,19 +105,19 @@ describe('what can be changed of a learner', () => {
 
   it('leaves out a due date that a group or team gives', () => {
     show(aLearner({ byHand: false }));
-    expect(buttons()).toEqual(['Remove from course']);
+    expect(buttons()).toEqual(['Show lesson history', 'Remove from course']);
   });
 
   it('is only enrolling again for someone removed, with what they did kept', () => {
     show(aLearner({ removedAt: DAY }));
     expect(dialog().textContent).toContain('Removed');
     expect(facts()[0]).toBe('Progress: 34% done');
-    expect(buttons()).toEqual(['Enroll again']);
+    expect(buttons()).toEqual(['Show lesson history', 'Enroll again']);
   });
 
-  it('is nothing for someone who only reads', () => {
-    renderInTheme(<LearnerDialog row={toRow(aLearner())} onClose={vi.fn()} />);
-    expect(buttons()).toEqual([]);
+  it('lets someone who only reads see lesson history', () => {
+    renderInTheme(<LearnerDialog courseId={COURSE_ID} row={toRow(aLearner())} onClose={vi.fn()} />);
+    expect(buttons()).toEqual(['Show lesson history']);
   });
 });
 

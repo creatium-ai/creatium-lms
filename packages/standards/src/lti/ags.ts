@@ -20,8 +20,15 @@ export const MAX_COMMENT = 4000;
 // Postgres text cannot hold a NUL, so one is refused here instead of failing when it is stored.
 const storable = (text: string): boolean => !text.includes('\0');
 const NUL_REFUSED = 'must not contain a NUL character';
-// What a cut through the middle of an emoji leaves.
-const HALF_A_CHARACTER = /[\uD800-\uDBFF]$/;
+
+// A character that starts at the last position may need two UTF-16 code units.
+function limitComment(text: string): string {
+  if (text.length <= MAX_COMMENT) {
+    return text;
+  }
+  const last = text.codePointAt(MAX_COMMENT - 1)!;
+  return text.slice(0, last > 0xffff ? MAX_COMMENT - 1 : MAX_COMMENT);
+}
 
 // The format allows times Postgres refuses: a year 0, an offset past any real one (14 hours is the
 // furthest in use), or endless fractions of a second.
@@ -37,11 +44,7 @@ export const Score = z
     userId: z.string().min(1).max(255).refine(storable, NUL_REFUSED),
     scoreGiven: z.number().finite().min(0).optional(),
     scoreMaximum: z.number().finite().positive().optional(),
-    comment: z
-      .string()
-      .refine(storable, NUL_REFUSED)
-      .transform((text) => text.slice(0, MAX_COMMENT).replace(HALF_A_CHARACTER, ''))
-      .optional(),
+    comment: z.string().refine(storable, NUL_REFUSED).transform(limitComment).optional(),
     timestamp: z.iso.datetime({ offset: true }).max(MAX_TIMESTAMP).regex(STORABLE_TIME),
     activityProgress: z.enum(ACTIVITY_PROGRESS),
     gradingProgress: z.enum(GRADING_PROGRESS),

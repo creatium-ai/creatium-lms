@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef } from 'react';
+import { useHasLeft } from './useHasLeft';
 
 /**
  * For a change that may have been saved without an answer. The browser keeps the page as it was
@@ -13,21 +14,19 @@ import { useCallback, useEffect, useRef } from 'react';
 export function useFreshAfterLeaving(): () => void {
   const router = useRouter();
   const isStale = useRef(false);
-  const hasLeft = useRef(false);
-  useEffect(() => {
-    // An effect may be cleaned up and run again while the page is shown, as in strict mode.
-    hasLeft.current = false;
-    return () => {
-      hasLeft.current = true;
+  const hasLeft = useHasLeft();
+  useEffect(
+    () => () => {
       if (isStale.current) {
         router.refresh();
       }
-    };
-  }, [router]);
+    },
+    [router],
+  );
   return useCallback(() => {
     isStale.current = true;
     if (hasLeft.current) {
       router.refresh();
     }
-  }, [router]);
+  }, [router, hasLeft]);
 }

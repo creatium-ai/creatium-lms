@@ -48,6 +48,7 @@ interface FoldProps {
   line?: string;
   /** Open from the start, where what is inside is short. */
   startsOpen?: boolean;
+  /** Lists that fetch their own data can wait until the panel opens. */
   lazy?: boolean;
   children: ReactNode;
 }

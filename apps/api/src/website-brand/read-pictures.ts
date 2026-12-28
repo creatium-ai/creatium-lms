@@ -7,6 +7,8 @@ import { type PicturePlaces } from './picture-places.js';
 import { TookTooLong } from './turns.js';
 import { deadline, readText, websiteReader, type ReadFile } from './website-files.js';
 
+export class UnreadableWebsite extends Error {}
+
 /** Beside the home page. */
 const MORE_PAGES = 2;
 /** How many photos are asked for, to find the few that will do. */
@@ -15,7 +17,7 @@ const MOST_ASKED = 20;
 const AT_ONCE = 5;
 const ENOUGH_BYTES = 8 * 1024 * 1024;
 const PICTURE_BYTES = 1024 * 1024;
-const LOGO_BYTES = 300 * 1024;
+export const LOGO_BYTES = 300 * 1024;
 const PICTURES = ['image/png', 'image/jpeg', 'image/webp'];
 const NONE: WebsitePictures = { logos: [], photos: [] };
 
@@ -27,7 +29,7 @@ async function logoAt(
     return place;
   }
   const file = await read(new URL(place.url), [SVG, ...PICTURES], LOGO_BYTES);
-  return file?.isWhole ? { type: file.type, bytes: file.bytes } : undefined;
+  return file?.isWhole ? { type: file.type, bytes: file.bytes, icon: place.icon } : undefined;
 }
 
 async function photosAt(read: ReadFile, places: readonly string[]): Promise<Uint8Array[]> {
@@ -57,7 +59,7 @@ function inTurn(pages: readonly PicturePlaces[]): string[] {
 
 /** With nothing found though not everything was read, there may be more another time. */
 function orLate(found: WebsitePictures, isPart: boolean): WebsitePictures {
-  if (isPart && found.logos.length + found.photos.length === 0) {
+  if (isPart && !found.icon && found.logos.length + found.photos.length === 0) {
     throw new TookTooLong();
   }
   return found;
@@ -81,7 +83,10 @@ export async function readPictures(
   };
   const home = await placesAt(website.href);
   if (!home) {
-    return orLate(NONE, signal.aborted);
+    if (signal.aborted) {
+      throw new TookTooLong();
+    }
+    throw new UnreadableWebsite();
   }
   const more = await Promise.allSettled(home.about.slice(0, MORE_PAGES).map(placesAt));
   const pages = [home, ...more.flatMap((page) => ('value' in page ? (page.value ?? []) : []))];

@@ -1,10 +1,10 @@
 import 'server-only';
 import {
   CourseParams,
+  CoursePictureBody,
   CoverPhoto,
   LinkCompletionRule,
   LtiToolParams,
-  PictureBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
@@ -13,11 +13,10 @@ import {
   createCourse,
   createToolCourse,
   fetchCourse,
-  setCoursePublished,
   updateCourse,
 } from '../../../../_api/courses';
 import { saveCoursePicture } from '../../../../_api/course-pictures';
-import { coursePath, stateOf, type CourseState } from '../_course/model';
+import { coursePath } from '../_course/model';
 import { defaultPhotoOf, loadedPictureOf } from '../_cover/picture';
 import { checkForm, FORM_KINDS, type FormValues } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
@@ -27,8 +26,6 @@ import { failureOf, type Failure } from './outcome';
 import { atFields, type AtFields } from './refused-save';
 
 export type SaveResult = { kind: 'saved'; id: string; updatedAt?: string } | AtFields | Failure;
-
-export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
 
 const Text = z.string().max(20_000);
 // A server action can be called with anything, so what arrives is read like any other input.
@@ -62,16 +59,21 @@ const SaveInput = z.strictObject({
   /** What the form knows of the course. Left out, its other details are saved whole. */
   opened: openedWith(Values).optional(),
 });
-const BROKEN = { kind: 'failed', requestId: null } as const;
+export const BROKEN = { kind: 'failed', requestId: null } as const;
 
 /**
  * The photo a new course starts with, also when nobody chose one: stored, so that a new name does
  * not change its picture later.
  */
-const photoFor = ({ coverPhoto, title }: z.infer<typeof Values>): CoverPhoto | undefined =>
-  coverPhoto || defaultPhotoOf(title)?.name;
+function photoFor({ coverPhoto, title }: z.infer<typeof Values>) {
+  return coverPhoto
+    ? { coverPhoto }
+    : // A company can have a picture made for each course nobody chose one for.
+      { coverPhoto: defaultPhotoOf(title)?.name, coverIsDefault: true };
+}
 
-function done(id: string, updatedAt?: string): SaveResult {
+/** The course is stored, so the pages that show it are drawn anew. */
+export function done(id: string, updatedAt?: string): SaveResult {
   revalidatePath(COURSES_PATH);
   revalidatePath(coursePath(id));
   return { kind: 'saved', id, updatedAt };
@@ -87,7 +89,7 @@ export async function addCourse(input: unknown): Promise<SaveResult> {
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const answer = await createCourse({ ...checked.body, coverPhoto: photoFor(values.data) });
+  const answer = await createCourse({ ...checked.body, ...photoFor(values.data) });
   if (answer.ok) {
     return done(answer.data.id);
   }
@@ -109,7 +111,7 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   const answer = await createToolCourse({
     ...checked.body,
     content,
-    coverPhoto: photoFor(values.data),
+    ...photoFor(values.data),
   });
   if (answer.ok) {
     return done(answer.data.id);
@@ -192,7 +194,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
 /** Sets the person's own picture for a course that is there. */
 export async function sendPicture(id: unknown, input: unknown): Promise<SaveResult> {
   const params = CourseParams.safeParse({ courseId: id });
-  const picture = PictureBody.safeParse(input);
+  const picture = CoursePictureBody.safeParse(input);
   if (!params.success || !picture.success) {
     return BROKEN;
   }
@@ -200,19 +202,5 @@ export async function sendPicture(id: unknown, input: unknown): Promise<SaveResu
   if (!answer.ok && answer.kind === 'conflict' && answer.companyLimit) {
     return { kind: 'no_picture', why: answer.companyLimit.message };
   }
-  return answer.ok ? done(answer.data.id) : failureOf(answer);
-}
-
-/** Publishes or unpublishes. Unpublishing keeps what learners did. */
-export async function publishCourse(id: unknown, published: unknown): Promise<PublishResult> {
-  const params = CourseParams.safeParse({ courseId: id });
-  if (!params.success || typeof published !== 'boolean') {
-    return BROKEN;
-  }
-  const answer = await setCoursePublished(params.data.courseId, published);
-  if (!answer.ok) {
-    return failureOf(answer);
-  }
-  done(answer.data.id);
-  return { kind: 'done', state: stateOf(answer.data) };
+  return answer.ok ? done(answer.data.id) : refusalOf(params.data.courseId, answer);
 }
