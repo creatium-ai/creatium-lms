@@ -1,6 +1,6 @@
 'use client';
 
-import { DateRangePicker, lastDays, Select } from '@open-lms/maker-ui';
+import { Button, CloseIcon, DateRangePicker, lastDays, Select } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ActionLink } from '../../../../_ui/parts';
 import { GROUP_KEYS, GROUP_LABELS } from '../_copy/actions';
@@ -30,7 +30,7 @@ export interface FiltersProps {
   state: AuditState;
   names: FilterNames;
   onChange: (change: FilterChange) => void;
-  /** "Clear filters" was used, and goes away once they are clear. */
+  /** The control being cleared will disappear. Move focus to the results. */
   onClear: () => void;
 }
 
@@ -64,8 +64,38 @@ function TimeFilter({ state, onChange }: OneFilterProps): JSX.Element {
   );
 }
 
+function SubjectFilter({ state, names, onChange, onClear }: FiltersProps): JSX.Element {
+  return state.course === null ? (
+    <PartyFilter
+      label={C.ABOUT_LABEL}
+      anyone={C.TO_ANYONE}
+      prefix={C.MADE_TO}
+      value={state.about}
+      name={names.about}
+      onChange={(about) => onChange({ about })}
+    />
+  ) : (
+    <Button
+      variant="secondary"
+      size="sm"
+      endIcon={<CloseIcon />}
+      aria-label={
+        names.course ? `Remove course filter for ${names.course}` : 'Remove course filter'
+      }
+      title={names.course ?? undefined}
+      onClick={() => {
+        onClear();
+        onChange({ course: null });
+      }}
+    >
+      {names.course ? `Course \u00b7 ${names.course}` : 'Selected course'}
+    </Button>
+  );
+}
+
 /** What to narrow the log by. Every choice is kept in the address, so a view can be shared. */
-export function Filters({ state, names, onChange, onClear }: FiltersProps): JSX.Element {
+export function Filters(props: FiltersProps): JSX.Element {
+  const { state, names, onChange, onClear } = props;
   return (
     <S.Filters>
       <ActionFilter state={state} onChange={onChange} />
@@ -78,14 +108,7 @@ export function Filters({ state, names, onChange, onClear }: FiltersProps): JSX.
         withDirectory
         onChange={(who) => onChange({ who })}
       />
-      <PartyFilter
-        label={C.ABOUT_LABEL}
-        anyone={C.TO_ANYONE}
-        prefix={C.MADE_TO}
-        value={state.about}
-        name={names.about}
-        onChange={(about) => onChange({ about })}
-      />
+      <SubjectFilter {...props} />
       <TimeFilter state={state} onChange={onChange} />
       {hasFilters(state) ? (
         <S.Clear>

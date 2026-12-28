@@ -184,3 +184,37 @@ describe('changing the tree: refusals', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
+
+describe('a unit that someone else changed first', () => {
+  const RENAME = { kind: 'rename', id: HARBOUR.id, name: 'Mine', was: 'Harbour' } as const;
+
+  it('is sent with what was seen, and comes back as it is now', async () => {
+    const theirs = { ...HARBOUR, name: 'Theirs' };
+    fresh(NORTH, theirs, SOUTH);
+    vi.mocked(updateUnit).mockResolvedValue(failure('conflict', { paths: ['name'] }));
+    expect(await changeUnit(RENAME)).toEqual({ kind: 'changed_meanwhile', unit: theirs });
+    expect(updateUnit).toHaveBeenCalledWith(HARBOUR.id, { name: 'Mine', was: { name: 'Harbour' } });
+    expect(revalidatePath).toHaveBeenCalled();
+  });
+
+  it('is a move too, from the top', async () => {
+    vi.mocked(updateUnit).mockResolvedValue(failure('conflict', { paths: ['parentId'] }));
+    const result = await changeUnit({ kind: 'move', id: SOUTH.id, parentId: NORTH.id, was: null });
+    expect(result).toEqual({ kind: 'changed_meanwhile', unit: SOUTH });
+    expect(updateUnit).toHaveBeenCalledWith(SOUTH.id, {
+      parentId: NORTH.id,
+      was: { parentId: null },
+    });
+  });
+
+  it('is gone when they deleted it, and a taken name is still a taken name', async () => {
+    vi.mocked(updateUnit).mockResolvedValue(failure('conflict', { paths: ['body.name'] }));
+    expect(await changeUnit(RENAME)).toEqual({
+      kind: 'refused',
+      refusal: { reason: 'name_taken' },
+    });
+    fresh(NORTH);
+    vi.mocked(updateUnit).mockResolvedValue(failure('conflict', { paths: ['name'] }));
+    expect(await changeUnit(RENAME)).toEqual({ kind: 'gone' });
+  });
+});

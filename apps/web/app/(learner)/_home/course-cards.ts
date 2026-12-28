@@ -1,6 +1,6 @@
 import type { MyCourse } from '../../_api/my-course';
 import { toCourseRow, type CourseRow } from '../_courses/course-row';
-import { dueOfRow } from '../_courses/path-groups';
+import { dueOfRow, type PathGroup } from '../_courses/path-groups';
 import { homeCoursePath } from '../_ui/routes';
 import type { CourseCard } from './model';
 
@@ -23,19 +23,23 @@ export function shownPercent({ state, percent }: CourseRow): number | null {
 const placeOf = ({ state, added }: CourseRow): number => (added > 0 ? REOPENED : FIRST[state]);
 
 /** Courses without a date come after any date. */
-function waitsUntil(row: CourseRow): number {
-  const due = row.state === 'not_started' ? dueOfRow([], row) : undefined;
+function waitsUntil(row: CourseRow, groups: readonly PathGroup[]): number {
+  const due = row.state === 'not_started' ? dueOfRow(groups, row) : undefined;
   return due === undefined ? Number.MAX_SAFE_INTEGER : Date.parse(due.at);
 }
 
 /** The course the cards start with. `bySoonest`: of those not started, the one due first. */
-export function firstOf(courses: readonly MyCourse[], bySoonest = false): MyCourse | undefined {
+export function firstOf(
+  courses: readonly MyCourse[],
+  bySoonest = false,
+  groups: readonly PathGroup[] = [],
+): MyCourse | undefined {
   return courses
     .filter(({ available }) => available)
     .map((course) => ({ course, row: toCourseRow(course) }))
     .sort(
       ({ row: a }, { row: b }) =>
-        placeOf(a) - placeOf(b) || (bySoonest ? waitsUntil(a) - waitsUntil(b) : 0),
+        placeOf(a) - placeOf(b) || (bySoonest ? waitsUntil(a, groups) - waitsUntil(b, groups) : 0),
     )[0]?.course;
 }
 
@@ -51,7 +55,10 @@ function closedAccess(row: CourseRow): CourseCard['closed'] {
 }
 
 /** The person's courses as cards: the started ones first, the finished ones last. */
-export function courseCards(courses: readonly MyCourse[]): CourseCard[] {
+export function courseCards(
+  courses: readonly MyCourse[],
+  groups: readonly PathGroup[] = [],
+): CourseCard[] {
   return courses
     .filter((course) => course.available || course.countedAs === 'completed')
     .map((course) => ({ row: toCourseRow(course), id: course.course.id }))
@@ -64,7 +71,7 @@ export function courseCards(courses: readonly MyCourse[]): CourseCard[] {
       percent: shownPercent(row),
       added: row.added,
       href: homeCoursePath(id),
-      due: dueOfRow([], row),
+      due: dueOfRow(groups, row),
       completedAt: row.state === 'completed' ? (row.completedAt ?? undefined) : undefined,
       closed: closedAccess(row),
     }));

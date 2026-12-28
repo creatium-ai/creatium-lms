@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { notYetIn } from '../../../../_ui/not-yet-in';
 import type { Answer, Problem } from './answer';
 import { askData, type DataQuery } from './client';
 
@@ -27,15 +28,20 @@ interface Held<T> {
   problem: Problem | null;
 }
 
+interface Listed {
+  id: string;
+}
+const idOf = ({ id }: Listed): string => id;
+
 const NOTHING = { items: [], next: null, status: 'idle', problem: null } as const;
 
-function after<T>(held: Held<T>, answer: Answer<Page<T>>, more: boolean): Held<T> {
+function after<T extends Listed>(held: Held<T>, answer: Answer<Page<T>>, more: boolean): Held<T> {
   if (!answer.ok) {
     return { ...held, status: 'failed', problem: answer.problem };
   }
   const { items, nextCursor } = answer.data;
   return {
-    items: more ? [...held.items, ...items] : items,
+    items: more ? [...held.items, ...notYetIn(held.items, items, idOf)] : items,
     next: nextCursor,
     status: 'loaded',
     problem: null,
@@ -51,7 +57,10 @@ function shown<T>({ next, ...held }: Held<T>, ask: (cursor: string | null) => vo
  * dropped, so a slow search can never replace a later one. `first` is the first page of the
  * query it starts with, when the server has already read it.
  */
-export function usePages<T>(query: DataQuery | null, first?: Answer<Page<T>>): Pages<T> {
+export function usePages<T extends Listed>(
+  query: DataQuery | null,
+  first?: Answer<Page<T>>,
+): Pages<T> {
   const key = query === null ? null : JSON.stringify(query);
   const [held, setHeld] = useState<Held<T>>(() => (first ? after(NOTHING, first, false) : NOTHING));
   const call = useRef<AbortController | null>(null);

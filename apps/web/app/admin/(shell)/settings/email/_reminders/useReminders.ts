@@ -4,15 +4,18 @@ import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import { failureText } from '../_course-emails/copy';
 import { changeRemindersAction, readRemindersAction } from './actions';
 import type { RemindersResult } from './change';
-import { CHANGED, NOT_KEPT, UNKNOWN } from './copy';
+import { CHANGED, UNKNOWN } from './copy';
 
 const settingsOf = ({ enabled, daysBefore, daysAfter }: Reminders): ReminderSettings => ({
   ...{ enabled, daysBefore, daysAfter },
 });
+// The API keeps the days in order, and a day ticked here comes last.
+const hasSameDays = (some: readonly number[], others: readonly number[]): boolean =>
+  some.length === others.length && some.every((day) => others.includes(day));
 const isSame = (one: ReminderSettings, other: ReminderSettings): boolean =>
   one.enabled === other.enabled &&
-  one.daysBefore.join() === other.daysBefore.join() &&
-  one.daysAfter.join() === other.daysAfter.join();
+  hasSameDays(one.daysBefore, other.daysBefore) &&
+  hasSameDays(one.daysAfter, other.daysAfter);
 
 /** What is saved after a change, and what to say. `saved` null: it cannot be told. */
 interface Outcome {
@@ -37,10 +40,8 @@ async function outcomeOf(wanted: ReminderSettings, was: ReminderSettings): Promi
     return { saved: null, said: UNKNOWN };
   }
   const saved = settingsOf(now);
-  if (isSame(saved, wanted)) {
-    return { saved, said: null };
-  }
-  return { saved, said: result.kind === 'failed' ? failureText(result) : NOT_KEPT };
+  // Not there yet: the change may still arrive, as when it waits for the look of the hour.
+  return { saved, said: isSame(saved, wanted) ? null : failureText(result) };
 }
 
 /**

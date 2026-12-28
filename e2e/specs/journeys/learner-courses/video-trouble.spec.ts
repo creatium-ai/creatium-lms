@@ -22,6 +22,7 @@ const failed = (status: number): RegExp[] => [
 
 /** Long after the first report of the pause was saved. */
 const LATE_MS = 1500;
+const TOO_SOON = /not enough of it has played/;
 const ELSEWHERE = 'This course was opened again somewhere else, so time here is no longer counted.';
 
 /** The video's own time: a slow machine can hold a video still that says it is playing. */
@@ -71,6 +72,27 @@ test.describe('a video course when things go wrong', () => {
     await expect(learner.main.getByText(NOT_SAVED)).toBeVisible({ timeout: 10_000 });
     await expect(learner.main.getByText(NOT_SAVED)).toHaveCount(0, { timeout: 15_000 });
     expect(await learner.isPaused()).toBe(false);
+  });
+
+  test('ending while reports fail: says the time is still counted, and only then what is missing', async ({
+    pageExpecting,
+    request,
+    signInAs,
+  }) => {
+    const page = await pageExpecting(failed(500));
+    const learner = new LearnerPage(page);
+    const token = await signInAs('learner');
+    await learner.openCourse(COURSE_IDS.fire);
+    await learner.button('Resume video').click();
+    await expect.poll(() => learner.isPaused()).toBe(false);
+    await change(request, token, { action: 'fail-reports', count: 3 });
+    await learner.seekTo(57);
+    await expect(learner.main.getByText(/Your time is still being counted/)).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(learner.main.getByText(TOO_SOON)).toHaveCount(0);
+    await expect(learner.main.getByText(TOO_SOON)).toBeVisible({ timeout: 45_000 });
+    await expect(learner.main.getByText(/still being counted/)).toHaveCount(0);
   });
 
   test('the session expiring mid-video pauses it; trying again carries on, no new launch', async ({
