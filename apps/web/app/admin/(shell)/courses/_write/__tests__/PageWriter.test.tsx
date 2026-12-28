@@ -113,7 +113,7 @@ describe('drafting a lesson', () => {
     expect(calls.add).not.toHaveBeenCalled();
   });
 
-  it('ignores a late answer when someone writes in the editor', async () => {
+  it('keeps a late draft for review without changing the lesson or taking focus', async () => {
     const send = await open();
     let reply!: (response: Response) => void;
     send.mockReturnValueOnce(
@@ -124,11 +124,40 @@ describe('drafting a lesson', () => {
     await userEvent.type(await screen.findByRole('textbox', { name: C.topic }), 'Clouds{Enter}');
     await screen.findByText(C.generating);
     const page = await body();
+    page.focus();
     fireEvent.paste(page, { clipboardData: { files: [], getData: () => 'My own words' } });
-    reply(Response.json({ paragraphs: ['Late answer'] }));
     await waitFor(() => expect(page.textContent).toBe('My own words'));
+    reply(Response.json({ paragraphs: ['Late answer'] }));
+    await screen.findByText('Late answer');
+    expect(document.activeElement).toBe(page);
+    expect(page.textContent).toBe('My own words');
     expect(screen.queryByText(C.insertDraft)).toBeNull();
     expect(screen.queryByText(C.draft)).toBeNull();
+    await press(C.appendDraft);
+    expect(Array.from(page.querySelectorAll('p'), (node) => node.textContent)).toEqual([
+      'My own words',
+      'Late answer',
+    ]);
+    expect(screen.queryByRole('form', { name: C.draft })).toBeNull();
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a reviewed draft through the add menu and typing, then discards only the draft', async () => {
+    const send = await open();
+    send.mockResolvedValueOnce(Response.json({ paragraphs: ['Draft to review'] }));
+    await userEvent.type(await screen.findByRole('textbox', { name: C.topic }), 'Clouds{Enter}');
+    await screen.findByText('Draft to review');
+    await press(C.plus);
+    expect(screen.getByText('Draft to review')).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    const page = await body();
+    fireEvent.paste(page, { clipboardData: { files: [], getData: () => 'My own words' } });
+    await screen.findByRole('button', { name: C.appendDraft });
+    expect(screen.getByText('Draft to review')).toBeTruthy();
+    await press(C.discard);
+    expect(screen.queryByText('Draft to review')).toBeNull();
+    expect(page.textContent).toBe('My own words');
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });
 
