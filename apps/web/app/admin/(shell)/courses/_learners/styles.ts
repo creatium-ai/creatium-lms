@@ -82,7 +82,7 @@ export const Lead = styled('p')(({ theme }) => ({
   margin: 0,
   color: theme.maker.text.secondary,
   overflowWrap: 'anywhere',
-  [DESKTOP_CONTENT]: { '&:not([data-names])': { order: 0, flex: '1 1 0' } },
+  [DESKTOP_CONTENT]: { '&:not([data-names])': { order: 0, flex: '1 1 max-content' } },
 }));
 
 /** The word, then a short bar. A phone has the bar first, so the words end on one line. */

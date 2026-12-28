@@ -2,7 +2,7 @@
 
 import { Button, ConfirmDialog, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useState, type JSX } from 'react';
+import type { JSX } from 'react';
 import { PUBLISH_COPY as C } from '../_copy/courses';
 import { CONFLICTS, failureText, LOOK_AGAIN } from '../_copy/reasons';
 import { canPublish, publishPath, type CourseState } from './model';
@@ -12,41 +12,38 @@ import type { Publishing } from './usePublish';
 export interface PublishControlProps {
   id: string;
   state: CourseState;
-  publishing: Publishing;
 }
 
-/**
- * Unpublishes a live course after asking, and leads a draft that is ready to its last step, where it
- * is published. Nothing for a course that has nothing to open yet.
- */
-export function PublishControl({ id, state, publishing }: PublishControlProps): JSX.Element | null {
+export function PublishControl({ id, state }: PublishControlProps): JSX.Element | null {
   const router = useRouter();
-  const [asking, setAsking] = useState(false);
-  if (canPublish(state)) {
-    return <Button onClick={() => router.push(publishPath(id))}>{C.toPublish}</Button>;
-  }
-  if (state !== 'published') {
-    return null;
-  }
+  return canPublish(state) ? (
+    <Button onClick={() => router.push(publishPath(id))}>{C.toPublish}</Button>
+  ) : null;
+}
+
+export function UnpublishQuestion({
+  publishing,
+  open,
+  close,
+}: {
+  publishing: Publishing;
+  open: boolean;
+  close: () => void;
+}): JSX.Element {
   const unpublish = async () => {
     await publishing.change(false);
-    setAsking(false);
+    close();
   };
   return (
-    <>
-      <Button variant="secondary" onClick={() => setAsking(true)}>
-        {C.unpublish}
-      </Button>
-      <ConfirmDialog
-        open={asking}
-        onClose={() => setAsking(false)}
-        onConfirm={() => void unpublish()}
-        title={C.unpublishTitle}
-        message={C.unpublishBody}
-        confirmLabel={C.unpublish}
-        loading={publishing.busy}
-      />
-    </>
+    <ConfirmDialog
+      open={open}
+      onClose={close}
+      onConfirm={() => void unpublish()}
+      title={C.unpublishTitle}
+      message={C.unpublishBody}
+      confirmLabel={C.unpublish}
+      loading={publishing.busy}
+    />
   );
 }
 

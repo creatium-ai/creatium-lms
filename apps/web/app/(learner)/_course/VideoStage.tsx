@@ -32,7 +32,7 @@ export interface VideoStageProps {
   /** The server says the course changed under the player. */
   onConflict: (stopped: Stopped) => void;
   /** The course was launched again, here or on another device: this player no longer counts. */
-  onSuperseded: () => void;
+  onSuperseded: (stopped: Stopped) => void;
 }
 
 type VideoRef = RefObject<HTMLVideoElement | null>;
@@ -93,6 +93,7 @@ function useAnswers(
   const [view, setView] = useState<ReporterView>(() => ({
     server: launch.attempt,
     retrying: false,
+    waiting: false,
     stopped: null,
   }));
   const relaunched = useRef(false);
@@ -109,7 +110,7 @@ function useAnswers(
         onConflict(stopped);
       }
     } else if (stopped.code === SUPERSEDED) {
-      onSuperseded();
+      onSuperseded(stopped);
     } else {
       refused.current = true;
       live.fail(stopped);
@@ -199,7 +200,7 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
       >
         <VideoCaptions playback={playback} />
       </Video>
-      <Notes flags={flags} url={launch.content.url} done={done} onReload={reload} />
+      <Notes flags={flags} view={view} url={launch.content.url} done={done} onReload={reload} />
       <ProgressBar value={done ? 1 : shareSoFar(view.server.progress)} target={target} />
       {playback?.captions?.length ? <VideoTranscript key={playback.videoId} video={video} /> : null}
       <Quiet aria-live="polite">{view.retrying ? 'Not saved yet. Trying again.' : ''}</Quiet>

@@ -2,9 +2,9 @@ import type { LearningSummary, ReportCourse, UnitProgress } from '@open-lms/cont
 import { percentDone } from '../../../_ui/percent';
 import type { PeriodDays } from './address';
 
-const WHOLE = 100;
 /** Below this share the bar is lighter, as the note beside the bars says. */
 export const LOW_PERCENT = 60;
+const NO_ONE_ENROLLED = 'No one enrolled';
 
 const COUNT = new Intl.NumberFormat('en-US');
 export const countText = (count: number): string => COUNT.format(count);
@@ -20,21 +20,28 @@ export const percentText = (percent: number | null): string =>
 export interface Figure {
   label: string;
   value: string;
-  /** What it counts or how it changed, under the number. */
-  note: string;
+  note: string | null;
+  /** The full comparison in place of the short note for a screen reader. */
+  spoken?: string;
+  more?: boolean;
 }
 
-/** How a count compares with the period before it, in whole percent. */
-export function changeText(now: number, before: number, days: PeriodDays): string {
-  const than = `the ${days} days before`;
+/** Compare counts, including changes too small to show as a whole percent. */
+export function changeText(
+  now: number,
+  before: number,
+  days: PeriodDays,
+): Pick<Figure, 'note' | 'spoken' | 'more'> {
+  const period = `in the ${days} days before`;
   if (before === 0) {
-    return now === 0 ? `None in ${than} either` : `None in ${than}`;
+    return { note: null, spoken: `None ${period}` };
   }
-  const percent = Math.round((Math.abs(now - before) / before) * WHOLE);
-  if (percent === 0) {
-    return `About the same as ${than}`;
+  if (now === before) {
+    return { note: 'Same', spoken: `Same as ${period}` };
   }
-  return `${now > before ? 'Up' : 'Down'} ${countText(percent)}% on ${than}`;
+  const more = now > before;
+  const note = `${countText(Math.abs(now - before))} ${more ? 'more' : 'fewer'}`;
+  return { note, spoken: `${note} than ${period}`, more };
 }
 
 /** What the completion rate leaves out, on the page and in the file. */
@@ -49,7 +56,7 @@ function activeLearners({ figures }: Counts, days: PeriodDays): Figure {
   return {
     label: 'Active learners',
     value: countText(week ? last7Days : last30Days),
-    note: `In the last ${week ? 7 : 30} days`,
+    note: days === '90' ? 'in 30 days' : null,
   };
 }
 
@@ -62,20 +69,18 @@ export function figuresOf(counts: Counts, days: PeriodDays): Figure[] {
       label: 'Completion rate',
       value: percentText(percentOf(completed, enrolments)),
       note:
-        enrolments === 0
-          ? 'No one is enrolled in a published course'
-          : `${countText(completed)} of ${countText(enrolments)} enrollments`,
+        enrolments === 0 ? NO_ONE_ENROLLED : `${countText(completed)} of ${countText(enrolments)}`,
     },
     activeLearners(counts, days),
     {
       label: 'Completed',
       value: countText(figures.completed),
-      note: changeText(figures.completed, previous.completed, days),
+      ...changeText(figures.completed, previous.completed, days),
     },
     {
       label: 'Enrolled',
       value: countText(figures.enrolled),
-      note: changeText(figures.enrolled, previous.enrolled, days),
+      ...changeText(figures.enrolled, previous.enrolled, days),
     },
   ];
 }
@@ -100,16 +105,14 @@ export const teamBarOf = ({ id, name, enrolments, completed }: UnitProgress): Pr
   ...shareOf(completed, enrolments),
   caption:
     enrolments === 0
-      ? 'No one enrolled'
+      ? NO_ONE_ENROLLED
       : `${countText(completed)} of ${countText(enrolments)} enrollments finished`,
 });
 
 /** One course's bar: how many of the people enrolled in it now have finished it. */
 export function barOf({ id, title, published, learners, completed }: ReportCourse): ProgressBar {
   const people =
-    learners === 0
-      ? 'No one enrolled'
-      : `${countText(completed)} of ${countText(learners)} finished`;
+    learners === 0 ? NO_ONE_ENROLLED : `${countText(completed)} of ${countText(learners)} finished`;
   return {
     id,
     title,

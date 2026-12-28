@@ -14,6 +14,15 @@ const video = (changes: Partial<ItemValues> = {}): ItemValues => ({
 const NEW_LINK = 'https://media.example.org/new.mp4';
 
 describe('what was typed, on the item as it is now', () => {
+  it('requires fresh recording consent when a retry keeps a link to another site', () => {
+    const empty = { ...EMPTY_ITEM, kind: 'link' } as const;
+    const typed = { ...empty, url: 'https://mine.example.org/coach' };
+    const now = { ...typed, url: 'https://other.example.org/coach', mayRecord: true };
+    expect(keepTyped(empty, typed, now).values).toMatchObject({ url: typed.url, mayRecord: false });
+    const sameSite = { ...now, url: 'https://mine.example.org/other' };
+    expect(keepTyped(empty, typed, sameSite).values.mayRecord).toBe(true);
+  });
+
   it('keeps what the person changed and takes the rest as it now is', () => {
     const merged = keepTyped(video(), video({ minutes: '5' }), video({ url: NEW_LINK }));
     expect(merged).toEqual({ values: video({ url: NEW_LINK, minutes: '5' }), clashes: [] });

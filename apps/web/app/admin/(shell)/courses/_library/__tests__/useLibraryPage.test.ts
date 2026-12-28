@@ -34,7 +34,8 @@ const rename = (title: string) => {
 };
 const sent = () => api.changeLibraryItem.mock.calls.map(([, body]) => body as unknown);
 
-const show = () => renderHook(() => useLibraryPage(vi.fn(), vi.fn())).result;
+const show = () =>
+  renderHook(() => useLibraryPage({ onAdded: vi.fn(), onChanged: vi.fn() })).result;
 type Shown = ReturnType<typeof show>;
 const write = (shown: Shown, title: string, pageId = PAGE) =>
   act(async () => shown.current.written({ title, pageId }));
@@ -157,7 +158,7 @@ describe('a new page that someone else changed after its first answer was lost',
       return { ok: true, data: stored };
     });
     const added = vi.fn();
-    const shown = renderHook(() => useLibraryPage(added, vi.fn())).result;
+    const shown = renderHook(() => useLibraryPage({ onAdded: added, onChanged: vi.fn() })).result;
     act(() => shown.current.write());
     await write(shown, 'Our plan');
     await write(shown, 'Our plan', NEW_PAGE);
@@ -179,10 +180,32 @@ describe('a new page that someone else changed after its first answer was lost',
     const { shown, added } = await retried();
     await close(shown);
 
-    expect(sent()).toEqual([{ title: 'Our plan', content: { kind: 'page', pageId: NEW_PAGE } }]);
+    expect(sent()).toEqual([
+      {
+        title: 'Our plan',
+        content: { kind: 'page', pageId: NEW_PAGE },
+        seenUpdatedAt: theirs().updatedAt,
+      },
+    ]);
     expect(stored).toMatchObject({ title: 'Our plan', content: { pageId: NEW_PAGE } });
     expect(shown.current.open).toBeNull();
     expect(added).toHaveBeenCalledWith('Our plan');
+  });
+
+  it('checks each version shown before Done can replace it', async () => {
+    const { shown } = await retried();
+    api.changeLibraryItem.mockImplementation(checked);
+    api.fetchLibraryItem.mockImplementation(async () => ({ ok: true, data: stored }));
+    stored = { ...pageItem('Newer title'), updatedAt: AFTER };
+
+    await close(shown);
+
+    expect(stored.title).toBe('Newer title');
+    expect(shown.current.meanwhile).toMatch(/Newer title/);
+    expect(shown.current.open).not.toBeNull();
+    await close(shown);
+    expect(sent().at(-1)).toMatchObject({ seenUpdatedAt: AFTER });
+    expect(shown.current.open).toBeNull();
   });
 
   it('does not send it by the Done that found the change', async () => {
@@ -197,6 +220,20 @@ describe('a new page that someone else changed after its first answer was lost',
 
     expect(shown.current.open).not.toBeNull();
     expect(sent()).toEqual([]);
+  });
+
+  it('asks again if a newer edit restored the words from before the warning', async () => {
+    const { shown } = await retried();
+    await write(shown, 'My new title', NEW_PAGE);
+    api.changeLibraryItem.mockImplementation(checked);
+    api.fetchLibraryItem.mockImplementation(async () => ({ ok: true, data: stored }));
+    stored = { ...pageItem('Our plan'), updatedAt: AFTER };
+
+    await close(shown);
+
+    expect(stored.title).toBe('Our plan');
+    expect(shown.current.meanwhile).toMatch(/Our plan/);
+    expect(sent()).toHaveLength(1);
   });
 });
 

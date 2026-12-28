@@ -6,6 +6,8 @@ import {
   type ItemParams,
   LessonPage,
   LessonPicture,
+  PageDraft,
+  PageDraftStatus,
   SavedPage,
   type SavePageBody,
   type ItemPictureParams,
@@ -16,6 +18,14 @@ import { callApi, type ApiResult } from './call';
 const PAGES = '/lesson-pages';
 const PICTURES = '/lesson-pictures';
 const one = (root: string, id: string): string => `${root}/${encodeURIComponent(id)}`;
+
+const DRAFT = '/page-draft';
+export const pageDraftStatus = () =>
+  callApi({ method: 'GET', path: DRAFT, shape: PageDraftStatus });
+
+// The provider has up to two minutes to answer.
+export const draftLessonPage = (body: unknown) =>
+  callApi({ method: 'POST', path: DRAFT, body, shape: PageDraft, timeoutMs: 125_000 });
 
 /** The API checks every page again, so what the browser sent is passed on as it came. */
 export const addLessonPage = (body: unknown): Promise<ApiResult<SavedPage>> =>

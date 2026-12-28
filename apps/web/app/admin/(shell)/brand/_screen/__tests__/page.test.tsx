@@ -27,7 +27,15 @@ it('starts from the saved colors', async () => {
   const look = { mainColor: '#7A1F2B', accentColor: '#C2410C' };
   vi.mocked(readBrandToEdit).mockResolvedValue({
     ok: true,
-    data: { look, logo: null, background: null, signIn: null, adminHome: null, theme: null },
+    data: {
+      look,
+      logo: null,
+      background: null,
+      signIn: null,
+      icon: null,
+      adminHome: null,
+      theme: null,
+    },
   } as Awaited<ReturnType<typeof readBrandToEdit>>);
   await open();
   expect(color()).toBeTruthy();

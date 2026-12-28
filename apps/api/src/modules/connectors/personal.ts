@@ -145,6 +145,7 @@ export interface Finished {
   provider: PersonalProvider;
   /** They were told that coaches may use what is read, and went on. */
   coachesMayUse: boolean;
+  beganAt: Date;
   readyMadeClientId: string | null;
   /** Throws `ConnectorError` when the provider does not give a token that can read. */
   token: () => Promise<string>;
@@ -165,7 +166,7 @@ export async function resumeSignIn(
   const owner = { ...person, provider: provider.id, use: 'sign_in' } as const;
   const verifier = connectors.box.open(taken, owner);
   const used = await appFor(db, connectors, person.organisationId, provider.id);
-  const { readyMadeClientId } = taken;
+  const { readyMadeClientId, coachesMayUse, beganAt } = taken;
   if (!verifier || !used || used.readyMadeClientId !== readyMadeClientId) {
     return undefined;
   }
@@ -180,7 +181,7 @@ export async function resumeSignIn(
     await provider.open(app, lasting, renewed).check(signal);
     return lasting;
   };
-  return { provider, coachesMayUse: taken.coachesMayUse, readyMadeClientId, token };
+  return { provider, coachesMayUse, beganAt, readyMadeClientId, token };
 }
 
 /**

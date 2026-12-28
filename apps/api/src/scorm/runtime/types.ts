@@ -15,7 +15,10 @@ export interface SetCall {
 /** What an attempt on SCORM content is worth to the LMS, the same for both versions. */
 export interface Outcome {
   completed: boolean;
-  /** Unknown too when the content was only given it back from an earlier round. */
+  /**
+   * Unknown too when the content was only given it back from an earlier round, and while it only
+   * follows from the score of a round that is not completed.
+   */
   success: scorm.ScormSuccess;
   /** Whether the content itself said in this round that it is done, or how it went. */
   settled: boolean;

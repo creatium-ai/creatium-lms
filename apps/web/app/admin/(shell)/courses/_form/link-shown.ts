@@ -114,7 +114,7 @@ const chosen = ({ page, before }: Embed, { activity, openIn }: Partial<Typed>): 
 });
 
 /** The site an address is on, or null while it is not one. */
-const siteOf = (url: string): string | null =>
+export const siteOf = (url: string): string | null =>
   URL.canParse(url.trim()) ? new URL(url.trim()).origin : null;
 
 /** The microphone and camera were allowed to one site. Another has to be allowed them again. */
