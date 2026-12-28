@@ -8,8 +8,9 @@ export async function restoreLessonAction(
   courseId: string,
   itemId: string,
   removal: string,
+  wasPublished?: true,
 ): Promise<RestoreLessonResult> {
-  return restoreLesson(courseId, itemId, removal);
+  return restoreLesson(courseId, itemId, removal, wasPublished);
 }
 
 export async function olderLessonsAction(courseId: string, cursor: string): Promise<PageResult> {

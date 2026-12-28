@@ -15,9 +15,9 @@ import * as S from './styles';
 import { useRemovedList, type RemovedList } from './useRemovedList';
 import { useRestoring, type Restoring, type RestoringOf } from './useRestoring';
 
-type RowProps = Pick<Restoring, 'busy' | 'restore'> & { lesson: RemovedItem };
+type RowProps = Pick<Restoring, 'busy' | 'restore' | 'published'> & { lesson: RemovedItem };
 
-function Row({ lesson, busy, restore }: RowProps): JSX.Element {
+function Row({ lesson, busy, restore, published }: RowProps): JSX.Element {
   const { id, title, kind, started, removedAt, keptUntil } = lesson;
   return (
     <S.Row>
@@ -36,11 +36,11 @@ function Row({ lesson, busy, restore }: RowProps): JSX.Element {
       </S.About>
       <TouchButton
         variant="secondary"
-        aria-label={restoreLessonLabel(title)}
+        aria-label={restoreLessonLabel(title, published)}
         loading={busy === id}
         onClick={() => void restore(lesson)}
       >
-        {C.restore}
+        {published ? C.restorePublished : C.restore}
       </TouchButton>
     </S.Row>
   );
@@ -57,7 +57,7 @@ function Lessons({ removed, ...restoring }: { removed: RemovedList } & Restoring
       {lessons.length === 0 && next === null ? <S.Facts>{C.none}</S.Facts> : null}
       <S.Rows ref={rows} tabIndex={-1} aria-label={C.title}>
         {lessons.map((lesson) => (
-          <Row key={lesson.id} lesson={lesson} busy={restoring.busy} restore={restoring.restore} />
+          <Row key={lesson.id} lesson={lesson} {...restoring} />
         ))}
       </S.Rows>
       <Older removed={removed} rows={rows} />
@@ -96,7 +96,7 @@ export function RemovedLessons({ view, ...of }: RemovedLessonsProps): JSX.Elemen
         open={open}
         onClose={close}
         title={C.title}
-        description={C.lead}
+        description={restoring.published ? `${C.lead} ${C.published}` : C.lead}
         size="form"
         phone="sheet"
         actions={<Button onClick={close}>{C.done}</Button>}

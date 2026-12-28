@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
-import { courseRequests } from '../../../helpers/courses-api';
+import { courseRequests, publishElsewhere } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { removeLessonAndItsTool, removeManyLessons } from '../../../helpers/removed-lesson-api';
@@ -116,6 +116,24 @@ test('one that was removed again meanwhile stays out, until the new one is chose
   await expect(courses.dialog.getByRole('status')).toContainText('is back');
 });
 
+test('publishing elsewhere requires a fresh restore confirmation', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  const token = await signInAs('author');
+  const { courses } = await removeLessons(page, D.welcome);
+  await courses.button(REMOVED).click();
+  await publishElsewhere(request, token, COURSES.divided);
+
+  await courses.dialogButton(`Restore ${D.welcome}`).click();
+  await expect(courses.dialog.getByRole('alert')).toContainText('was published');
+  await expect(courses.dialog.getByRole('listitem')).toHaveCount(1);
+  await courses.dialogButton(`Restore ${D.welcome} to published course`).click();
+  await expect(courses.dialog.getByRole('status')).toContainText('Learners see it now.');
+  await expect(courses.dialog.getByRole('listitem')).toHaveCount(0);
+});
+
 test('one that learners could not open stays out of a published course, with the reason', async ({
   page,
   signInAs,
@@ -127,11 +145,11 @@ test('one that learners could not open stays out of a published course, with the
   await removeLessonAndItsTool(request, token, { courseId: COURSES.divided, title });
   await courses.openCourse(COURSES.divided);
   await courses.button(REMOVED).click();
-  await courses.dialogButton(`Restore ${title}`).click();
+  await courses.dialogButton(`Restore ${title} to published course`).click();
   await expect(courses.dialog.getByRole('alert')).toContainText(
     'people could not open this lesson',
   );
-  await expect(courses.dialogButton(`Restore ${title}`)).toBeVisible();
+  await expect(courses.dialogButton(`Restore ${title} to published course`)).toBeVisible();
   await expectSound(page);
 });
 

@@ -37,7 +37,7 @@ describe('a lesson that is restored', () => {
       kind: 'restored',
       module: 'Practice',
     });
-    expect(restoreRemovedItem).toHaveBeenCalledWith(COURSE_ID, LESSON, REMOVAL);
+    expect(restoreRemovedItem).toHaveBeenCalledWith(COURSE_ID, LESSON, REMOVAL, undefined);
     expect(drawnAgain()).toEqual(PAGES);
   });
 
@@ -54,6 +54,28 @@ describe('a lesson that is restored', () => {
     expect(told).toMatch(text);
     expect(told).toContain('“Ladders” was not restored.');
     expect(drawnAgain()).toEqual([]);
+  });
+
+  it('sends the exact removal and publication confirmation', async () => {
+    await restoreLesson(COURSE_ID, LESSON, REMOVAL, true);
+
+    expect(restoreRemovedItem).toHaveBeenCalledWith(COURSE_ID, LESSON, REMOVAL, true);
+  });
+
+  it('refreshes the course and removed list when the course was published', async () => {
+    refusing({ kind: 'conflict', paths: ['query.wasPublished'] });
+    vi.mocked(fetchRemovedItems).mockResolvedValue({
+      ok: true,
+      data: { items: [], nextCursor: null },
+    });
+
+    expect(await restoreLesson(COURSE_ID, LESSON, REMOVAL)).toEqual({
+      kind: 'restore_needs_confirmation',
+      list: { kind: 'read', page: { lessons: [], next: null } },
+    });
+    expect(fetchRemovedItems).toHaveBeenCalledWith(COURSE_ID, undefined);
+    expect(drawnAgain()).toContain(`/admin/courses/${COURSE_ID}`);
+    expect(restoreRemovedItem).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the list when it is not there any more', async () => {

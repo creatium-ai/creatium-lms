@@ -10,6 +10,8 @@ export const REMOVED_COPY = {
   title: REMOVED_TITLE,
   lead: `A lesson you remove is kept for ${REMOVED_ITEM_DAYS} days. Restored, it goes to the end of the last module.`,
   restore: 'Restore',
+  restorePublished: 'Restore to published course',
+  published: 'Restored lessons are visible to learners right away.',
   removed: 'Removed',
   keptUntil: 'Kept until',
   started: 'What people did in it comes back too.',
@@ -19,7 +21,8 @@ export const REMOVED_COPY = {
   done: 'Done',
 } as const;
 
-export const restoreLessonLabel = (lesson: string): string => `Restore ${lesson}`;
+export const restoreLessonLabel = (lesson: string, isLive: boolean): string =>
+  `Restore ${lesson}${isLive ? ' to published course' : ''}`;
 
 /** For a screen reader, which is not told that a list grew. */
 export const shownText = (count: number, loading: boolean): string =>
@@ -56,6 +59,8 @@ export function answerText(lesson: string, result: RestoreLessonResult, isLive: 
       return isBack(lesson, result.module, isLive);
     case 'in_the_way':
       return `“${lesson}” was not restored. ${IN_THE_WAY[result.why]}`;
+    case 'restore_needs_confirmation':
+      return `“${lesson}” was not restored. This course was published. Choose Restore to published course to make the lesson visible to learners. ${listNow(result.list)}`;
     case 'removed_again':
       return `“${lesson}” was not restored. It was restored and removed again since you opened this list, so it may have changed. ${listNow(result.list)}`;
     case 'gone':

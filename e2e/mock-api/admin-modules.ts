@@ -249,7 +249,7 @@ function keep(token: string, course: Course, divided: Divided): Answer {
 export function restoreItem(
   token: string,
   course: Course,
-  asked: { id?: string; seen: string | null },
+  asked: { id?: string; seen: string | null; wasPublished: boolean },
 ): Answer {
   const { revision, modules } = readModules(token, course, false);
   const removed = findRemoved(token, course.id, asked);
@@ -258,6 +258,9 @@ export function restoreItem(
   }
   if (!removed.isSeen) {
     return failure('conflict', [{ path: 'query.removal', message: 'not its latest removal' }]);
+  }
+  if (course.published && !asked.wasPublished) {
+    return failure('conflict', [{ path: 'query.wasPublished', message: 'confirm publication' }]);
   }
   const { item } = removed;
   const { id, title, content } = item;

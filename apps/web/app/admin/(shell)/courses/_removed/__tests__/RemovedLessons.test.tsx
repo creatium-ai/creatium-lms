@@ -95,6 +95,7 @@ describe('the removed lessons', () => {
       COURSE_ID,
       LADDERS.id,
       LADDERS.removal,
+      undefined,
     );
     const said = await dialog().findByText('“Ladders” is back, at the end of “Practice”.');
     expect(document.activeElement?.contains(said)).toBe(true);
@@ -114,7 +115,41 @@ describe('the removed lessons', () => {
       state: 'published',
     });
     await open();
+    expect(dialog().getByText(C.published, { exact: false })).toBeTruthy();
+    await userEvent.click(button('Restore Ropes to published course'));
+    expect(actions.restoreLessonAction).toHaveBeenCalledWith(
+      COURSE_ID,
+      ROPES.id,
+      ROPES.removal,
+      true,
+    );
+    expect((await dialog().findByText(/is back/)).textContent).toContain('Learners see it now.');
+  });
+
+  it('requires an explicit published restore after refreshing an old draft dialog', async () => {
+    const next = { ...ROPES, removal: '2024-11-06T10:00:00.000002Z' };
+    actions.restoreLessonAction
+      .mockResolvedValueOnce({
+        kind: 'restore_needs_confirmation',
+        list: { kind: 'read', page: { lessons: [next], next: null } },
+      })
+      .mockResolvedValueOnce({ kind: 'restored', module: 'Practice' });
+    show([ROPES]);
+    await open();
     await userEvent.click(button('Restore Ropes'));
+
+    const notice = await dialog().findByRole('alert');
+    expect(notice.textContent).toContain('was published');
+    expect(document.activeElement?.contains(notice)).toBe(true);
+    expect(actions.restoreLessonAction).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(button('Restore Ropes to published course'));
+    expect(actions.restoreLessonAction).toHaveBeenLastCalledWith(
+      COURSE_ID,
+      ROPES.id,
+      next.removal,
+      true,
+    );
     expect((await dialog().findByText(/is back/)).textContent).toContain('Learners see it now.');
   });
 
@@ -139,7 +174,7 @@ describe('the removed lessons', () => {
     expect(document.activeElement?.contains(said)).toBe(true);
     actions.restoreLessonAction.mockResolvedValue({ kind: 'restored', module: 'Practice' });
     await userEvent.click(button('Restore Ladders at work'));
-    const asked = [COURSE_ID, now.id, now.removal];
+    const asked = [COURSE_ID, now.id, now.removal, undefined];
     expect(actions.restoreLessonAction).toHaveBeenLastCalledWith(...asked);
   });
 

@@ -819,7 +819,11 @@ const ROUTES: readonly Route[] = [
     access: MANAGE,
     run: (call, [id, itemId]) =>
       withCourse(call, id, (course) =>
-        restoreItem(call.token, course, { id: itemId, seen: call.query.get('removal') }),
+        restoreItem(call.token, course, {
+          id: itemId,
+          seen: call.query.get('removal'),
+          wasPublished: call.query.get('wasPublished') === 'true',
+        }),
       ),
   },
   {

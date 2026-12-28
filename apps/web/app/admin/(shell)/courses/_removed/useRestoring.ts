@@ -24,6 +24,8 @@ const UNREACHABLE = { kind: 'unreachable' } as const;
 
 /** Restores one lesson at a time, and says what came of it. */
 export function useRestoring({ courseId, isLive, onGone, onRead }: Restores) {
+  const [publishedMeanwhile, setPublishedMeanwhile] = useState(false);
+  const published = isLive || publishedMeanwhile;
   const [said, setSaid] = useState<SectionMessage | null>(null);
   /** The id of the lesson that is on its way back. */
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,18 +45,23 @@ export function useRestoring({ courseId, isLive, onGone, onRead }: Restores) {
     sending.current = true;
     setSaid(null);
     setBusy(id);
-    const result = await restoreLessonAction(courseId, id, removal).catch(() => UNREACHABLE);
+    const result = await restoreLessonAction(courseId, id, removal, published || undefined).catch(
+      () => UNREACHABLE,
+    );
     sending.current = false;
     setBusy(null);
     if (result.kind === 'restored' || result.kind === 'gone') {
       onGone(id);
     }
-    if (result.kind === 'removed_again' && result.list.kind === 'read') {
+    if (result.kind === 'restore_needs_confirmation') {
+      setPublishedMeanwhile(true);
+    }
+    if ('list' in result && result.list.kind === 'read') {
       onRead(result.list.page);
     }
-    setSaid({ ok: result.kind === 'restored', text: answerText(title, result, isLive) });
+    setSaid({ ok: result.kind === 'restored', text: answerText(title, result, published) });
   };
-  return { said, busy, message, restore, clear: () => setSaid(null) };
+  return { said, busy, message, restore, published, clear: () => setSaid(null) };
 }
 
 export type Restoring = ReturnType<typeof useRestoring>;
