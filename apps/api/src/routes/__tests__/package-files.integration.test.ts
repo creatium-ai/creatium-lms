@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { ErrorBody } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
@@ -62,14 +62,19 @@ describe.each(KINDS)('the files of a %s package', (kind, zip) => {
 
   it('are removed later when the server stopped while it stored them', async () => {
     const courseId = await newCourse(w);
-    const stopped = new Promise<void>((resolve) => {
-      afterFirstFile(() => {
-        resolve();
-        return new Promise(() => undefined);
-      });
+    const stopped = Promise.withResolvers<void>();
+    const over = Promise.withResolvers<void>();
+    afterFirstFile(() => {
+      stopped.resolve();
+      return over.promise;
     });
-    void w.author.upload(at(courseId, kind), zip()).then(undefined, () => undefined);
-    await stopped;
+    const upload = w.author.upload(at(courseId, kind), zip()).then(undefined, () => undefined);
+    // An upload that never ends would keep its place from the files that run after this one.
+    onTestFinished(async () => {
+      over.reject(new Error('stopped'));
+      await upload;
+    });
+    await stopped.promise;
 
     await sweep();
     expect(filesOf(courseId)).not.toEqual([]);
