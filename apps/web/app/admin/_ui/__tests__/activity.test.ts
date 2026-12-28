@@ -242,6 +242,7 @@ describe('an audit record as a sentence', () => {
     ['course.survey_changed', 'Asha Rao changed the feedback asked for in Safety basics'],
     ['course.exported', 'Asha Rao exported Safety basics'],
     ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
+    ['course.picture_ordered', 'Asha Rao had a picture made for Safety basics'],
   ])('names the course that was changed (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'course', name: 'Safety basics' };
     expect(sentence(event({ action, subject }))).toBe(expected);

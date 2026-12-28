@@ -23,6 +23,7 @@ import { describeCourse } from './course-answers.js';
 import {
   changedMeanwhile,
   changesOf,
+  hasDefaultPicture,
   logChanged,
   logCreated,
   noSuchTool,
@@ -37,6 +38,9 @@ import { registerCoursePublishing } from './course-publishing.js';
 import { REFUSED, refusedChange } from './course-refused.js';
 import { noSuchCourse } from './course-shapes.js';
 import { registerDeletedCourses } from './deleted-courses.js';
+import { type OnNewCourse } from './made-pictures.js';
+
+type GetDb = () => Database;
 
 const ACCESS = 'courses.manage';
 const ONE = '/courses/:courseId';
@@ -50,7 +54,7 @@ function changed(result: CourseUpdateResult): CourseRow {
     : refusedChange(result.status);
 }
 
-function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): void {
+function registerCreate(api: Api, db: GetDb, lti: () => LtiContext, onNew?: OnNewCourse): void {
   api.route({
     method: 'post',
     path: '/courses',
@@ -77,12 +81,13 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
         throw noSuchTool();
       }
       logCreated(log, course);
+      onNew?.(course, { principal, requestId, log, isDefault: hasDefaultPicture(body) });
       return describeCourse(db(), course);
     },
   });
 }
 
-function registerRead(api: Api, db: () => Database): void {
+function registerRead(api: Api, db: GetDb): void {
   api.route({
     method: 'get',
     path: ONE,
@@ -99,7 +104,7 @@ function registerRead(api: Api, db: () => Database): void {
   });
 }
 
-function registerChange(api: Api, db: () => Database, lti: () => LtiContext): void {
+function registerChange(api: Api, db: GetDb, lti: () => LtiContext): void {
   api.route({
     method: 'patch',
     path: ONE,
@@ -124,7 +129,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
   });
 }
 
-function registerDelete(api: Api, db: () => Database): void {
+function registerDelete(api: Api, db: GetDb): void {
   api.route({
     method: 'delete',
     path: ONE,
@@ -145,11 +150,12 @@ function registerDelete(api: Api, db: () => Database): void {
 
 export function registerCourseRoutes(
   api: Api,
-  db: () => Database,
+  db: GetDb,
   lti: () => LtiContext,
   webOrigin: string | undefined,
+  onNew?: OnNewCourse,
 ): void {
-  registerCreate(api, db, lti);
+  registerCreate(api, db, lti, onNew);
   registerCourseSpreadsheet(api, db);
   registerCourseLists(api, db, webOrigin);
   registerCourseCopyRoute(api, db);

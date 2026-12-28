@@ -149,6 +149,50 @@ describe('Export CSV', () => {
     expect(send.mock.calls).toEqual([[`/admin/analytics/c1/export?status=${status}`]]);
   });
 
+  it('exports four columns in display order for the filtered list, then restores defaults', async () => {
+    send.mockImplementation(async () => new Response('a'));
+    show({ status: 'late', after: 'c9', among: { kind: 'team', id: 't1', name: 'Sales' } });
+    const columns = () => screen.getByRole('button', { name: /^CSV columns/ });
+    const apply = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Apply' });
+    const check = (name: string) => screen.getByRole('checkbox', { name });
+    columns().focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(apply().disabled).toBe(true);
+    check('Last activity (UTC)').focus();
+    await userEvent.keyboard(' ');
+    for (const label of ['Status', 'Time spent (seconds)', 'Name']) {
+      await userEvent.click(check(label));
+    }
+    await userEvent.click(apply());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(columns().textContent).toBe('CSV columns (4)');
+    await userEvent.click(exporting()!);
+    await waitFor(() => expect(saved).toHaveLength(1));
+    const base = '/admin/analytics/c1/export?status=late&team=t1';
+    expect(send).toHaveBeenCalledWith(
+      base + '&fields=name%2Cstatus%2CtimeSpentSeconds%2ClastActivityAt',
+    );
+    await userEvent.click(columns());
+    await userEvent.click(screen.getByRole('button', { name: 'Use defaults' }));
+    await userEvent.click(apply());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(exporting()!);
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(send).toHaveBeenLastCalledWith(base);
+  });
+
+  it('discards changes on Escape and returns focus to the chooser', async () => {
+    show();
+    const columns = screen.getByRole('button', { name: 'CSV columns' });
+    await userEvent.click(columns);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Name' }));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(columns));
+    expect(send).not.toHaveBeenCalled();
+    expect(columns.textContent).toBe('CSV columns');
+  });
+
   it('names the team or group too', async () => {
     send.mockResolvedValue(new Response('a'));
     show({ status: 'late', among: { kind: 'team', id: 't1', name: 'Leeds / Night' } });

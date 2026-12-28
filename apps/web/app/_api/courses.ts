@@ -224,7 +224,7 @@ export const fetchCourseLearners = (
 /** The same filters as the people list, across all pages. */
 export async function fetchLessonReport(
   id: string,
-  filters: LearnersFileQuery,
+  filters: Omit<LearnersFileQuery, 'fields'>,
   session?: ApiSession,
 ): Promise<LessonReport | null> {
   const query = new URLSearchParams({ ...filters });
@@ -236,6 +236,10 @@ export async function fetchLessonReport(
 /** The same people as a CSV file, narrowed by the list's own filters. */
 export const fetchLearnersCsv = (
   id: string,
-  query: LearnersFileQuery,
+  { fields, ...filters }: LearnersFileQuery,
 ): Promise<AnswerOf<ArrayBuffer>> =>
-  callApiFile({ method: 'GET', path: `/progress${one(id)}/learners/export`, query });
+  callApiFile({
+    method: 'GET',
+    path: `/progress${one(id)}/learners/export`,
+    query: { ...filters, fields: fields?.join(',') },
+  });

@@ -56,8 +56,8 @@ export async function restoreDeleted(id: unknown, deletion: unknown): Promise<Re
   if (!result.ok) {
     return result.why;
   }
-  const { lost, toolRemoved } = result.data;
-  return { kind: 'restored', lost, toolRemoved };
+  const { lost, toolRemoved, lessonsWithoutTool } = result.data;
+  return { kind: 'restored', lost, toolRemoved, lessonsWithoutTool };
 }
 
 /** Deletes it now, without waiting for its days to pass. */

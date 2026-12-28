@@ -6,7 +6,7 @@ import { type CourseChangeResult, type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
 import { notDeleted } from '../not-deleted.js';
 import { readModules } from './read.js';
-import { lessonWithoutTool } from './tools.js';
+import { lessonsWithoutTool } from './tools.js';
 import { canBePublished, closedItem, type NamedItem } from './values.js';
 
 const { courses } = schema;
@@ -73,7 +73,7 @@ async function refusalOf(
   if (!course.hasModules || !canBePublished(modules)) {
     return { status: 'not_launchable' };
   }
-  const item = await lessonWithoutTool(tx, course.organisationId, modules);
+  const item = (await lessonsWithoutTool(tx, course.organisationId, modules)).at(0);
   return item && { status: 'tool_removed', item };
 }
 
