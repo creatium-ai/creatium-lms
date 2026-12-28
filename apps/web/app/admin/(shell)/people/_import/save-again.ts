@@ -36,8 +36,8 @@ async function askAgain<Answer>(
   const until = Date.now() + UNTIL_MS;
   let end = first;
   for (let wait = FIRST_MS; !signal.aborted && Date.now() < until; wait = EVERY_MS) {
-    await pause(wait, signal);
-    if (signal.aborted) {
+    await pause(Math.min(wait, until - Date.now()), signal);
+    if (signal.aborted || Date.now() >= until) {
       break;
     }
     end = await send();
