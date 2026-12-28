@@ -10,11 +10,13 @@ import { MARK_COPY } from '../_mark/mark-copy';
 import * as S from './dialog-styles';
 import { DATES_COPY } from './dates-copy';
 import { LEARNERS_COPY as C } from './learners-copy';
+import { LessonHistory } from './LessonHistory';
 import { LessonScores } from './LessonScores';
 import type { LearnerRow } from './model';
 import type { LearnerActions } from './useLearnerActions';
 
 export interface LearnerDialogProps {
+  courseId: string;
   row: LearnerRow;
   /** Left out for someone who only reads. */
   actions?: LearnerActions;
@@ -140,7 +142,7 @@ function changeWords({ own, end }: LearnerRow): string {
 }
 
 /** Each closes the dialog first: a question, a form or a message on the page comes next. */
-function Changes(props: Required<LearnerDialogProps>): JSX.Element {
+function Changes(props: Required<Omit<LearnerDialogProps, 'courseId'>>): JSX.Element {
   const { row, actions, onClose } = props;
   const leaveTo: LeaveTo = (next) => () => {
     onClose();
@@ -171,7 +173,12 @@ function Changes(props: Required<LearnerDialogProps>): JSX.Element {
 }
 
 /** One learner of the course: how they are doing, and what can be changed. */
-export function LearnerDialog({ row, actions, onClose }: LearnerDialogProps): JSX.Element {
+export function LearnerDialog({
+  courseId,
+  row,
+  actions,
+  onClose,
+}: LearnerDialogProps): JSX.Element {
   return (
     <Dialog
       open
@@ -184,6 +191,7 @@ export function LearnerDialog({ row, actions, onClose }: LearnerDialogProps): JS
       <div>
         <Facts row={row} />
         <LessonScores scores={row.scores} />
+        <LessonHistory key={row.key} courseId={courseId} userId={row.userId} />
       </div>
     </Dialog>
   );

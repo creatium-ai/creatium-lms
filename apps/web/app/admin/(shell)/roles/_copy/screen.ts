@@ -12,7 +12,7 @@ export const DESCRIPTION = 'What each person can see and do.';
 export const EXPORT = 'Export all roles (CSV)';
 const EXPORT_FAILED = 'Could not download the role report. Try again.';
 export const EXPORT_PROBLEMS: Record<FileProblem, string> = {
-  too_broad: `The report exceeds the limit of ${AUDIT_LIMITS.exportRows.toLocaleString('en-US')} role assignments.`,
+  too_broad: `The report exceeds the limit of ${AUDIT_LIMITS.exportRows.toLocaleString('en-US')} role assignments. Choose a role on this page to see who has it.`,
   refused: 'You no longer have permission to export roles.',
   gone: EXPORT_FAILED,
   failed: EXPORT_FAILED,

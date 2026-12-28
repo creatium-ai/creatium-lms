@@ -5,6 +5,7 @@ import {
   DeletedCourse,
   EnrolledByHand,
   Enrolment,
+  LessonHistory,
   RenamedCategory,
   ReportCourseList,
   type CourseContentInput,
@@ -118,10 +119,19 @@ export const changeCourseTool = (
 export const setCoursePublished = (
   id: string,
   published: boolean,
+  /** The revision of the modules that was looked at. Publishing another one is refused. */
+  revision?: number,
   session?: ApiSession,
-): Promise<ApiResult<Course>> =>
-  callAdminApi(
-    { method: 'POST', path: `${one(id)}/${published ? 'publish' : 'unpublish'}`, shape: Course },
+): Promise<Told<Course, 'modules_changed'>> =>
+  telling(
+    {
+      method: 'POST',
+      path: `${one(id)}/${published ? 'publish' : 'unpublish'}`,
+      body: published && revision !== undefined ? { revision } : undefined,
+      shape: Course,
+    },
+    'modules_changed',
+    'modules_changed',
     session,
   );
 
@@ -211,6 +221,19 @@ export const fetchCourseLearners = (
   session?: ApiSession,
 ): Promise<ApiResult<CourseProgress>> =>
   callAdminApi({ path: `/progress${one(id)}/learners?${query}`, shape: CourseProgress }, session);
+
+export const fetchLessonHistory = (
+  courseId: string,
+  userId: string,
+  session?: ApiSession,
+): Promise<ApiResult<LessonHistory>> =>
+  callAdminApi(
+    {
+      path: `/progress${one(courseId)}/learners/${encodeURIComponent(userId)}/lessons`,
+      shape: LessonHistory,
+    },
+    session,
+  );
 
 /** The same filters as the people list, across all pages. */
 export async function fetchLessonReport(
