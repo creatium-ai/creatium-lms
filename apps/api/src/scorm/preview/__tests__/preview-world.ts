@@ -49,3 +49,15 @@ export async function preview(
 
 export const load = (w: PlayerWorld, { path, host }: Played, file: string) =>
   request(w.content).get(`${path}${file}`).set('host', host);
+
+export type Answered = Pick<request.Response, 'status' | 'headers'>;
+
+// These say which answer it is, and not what a browser lets a script do.
+const OF_ITS_OWN = new Set(['date', 'etag', 'content-length', 'x-request-id']);
+/** What an answer lets a browser and the scripts in it do. */
+export const rulesOf = ({ status, headers }: Answered) => ({
+  status,
+  ...Object.fromEntries(
+    Object.entries(headers as Record<string, string>).filter(([name]) => !OF_ITS_OWN.has(name)),
+  ),
+});
