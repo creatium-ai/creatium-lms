@@ -59,11 +59,19 @@ function usePictureChoice(course: SavedCourse) {
     setUpload(null);
     setIsPictureLost(false);
   };
+  const hear = (result: SaveResult) => {
+    // The refreshed course takes over unless a newer picture arrived during this save.
+    if (result.kind === 'changed_meanwhile' && result.now) {
+      setMade((current) => (current === made ? null : current));
+    }
+    return result;
+  };
   /** What is chosen now: here, or before. */
   const photoOf = ({ coverPhoto }: FormValues): string =>
     coverPhoto || (own === null ? (course.coverPhoto ?? '') : '');
   return {
     seen,
+    hear,
     showMade,
     upload,
     isPictureLost,
@@ -83,7 +91,8 @@ export function useSavedCover(
 ) {
   const [knownAt, setKnownAt] = useState(course.updatedAt);
   const category = useShownCategory(initial.category, knownAt);
-  const { seen, upload, isPictureLost, setIsPictureLost, ...choice } = usePictureChoice(course);
+  const { seen, hear, upload, isPictureLost, setIsPictureLost, ...choice } =
+    usePictureChoice(course);
   const asked = { ...opened, ...pictureSeen(seen, isPictureLost) };
 
   const save = async (values: FormValues): Promise<SaveResult> => {
@@ -103,13 +112,19 @@ export function useSavedCover(
       setKnownAt((before) => result.now?.course.updatedAt ?? before);
     }
     if (result.kind !== 'saved' || upload === null || values.coverPhoto !== '') {
-      return result;
+      return hear(result);
     }
     const picture = { ...upload, coverVersion: asked.coverVersion };
     const sent = await sendPictureAction(course.id, picture).catch(() => UNANSWERED);
     // Refused the next time, the one before may be stored all the same.
     setIsPictureLost((before) => before || isUncertain(sent));
-    return afterUpload(result, sent);
+    return hear(afterUpload(result, sent));
   };
-  return { ...choice, hasUpload: upload !== null, isPictureLost, save };
+  return {
+    ...choice,
+    coverVersion: asked.coverVersion,
+    hasUpload: upload !== null,
+    isPictureLost,
+    save,
+  };
 }
