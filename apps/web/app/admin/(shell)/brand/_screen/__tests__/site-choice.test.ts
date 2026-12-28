@@ -23,11 +23,11 @@ describe('a website proposal', () => {
       }),
     ).toEqual(['#112233', '#EE8822', '#663377']);
   });
-  it('leaves room for six colors on a phone', () => {
+  it('leaves room for five colors and the picker on a phone', () => {
     const strongest = ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666'];
     expect(
       websiteColors({ ...empty, colors: { ...empty.colors, second: '#000000' }, strongest }),
-    ).toEqual(['#000000', ...strongest.slice(0, 5)]);
+    ).toEqual(['#000000', ...strongest.slice(0, 4)]);
   });
   it('passes the picture bytes to the upload flow', async () => {
     const picture = websiteFile({ contentType: 'image/png', data: 'AP+A' });

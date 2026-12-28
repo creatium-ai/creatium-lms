@@ -34,13 +34,14 @@ const TOOLS =
   /^--(wp--preset|bs-|tw-|swiper|fa-|ot-|cc-|toastify|plyr|mdc|mat-|chakra|ant-|rs-|el-|v-)/;
 /** What stands on a color, a state of it or a tint of it is not that color. */
 const BESIDE =
-  /[-_](text|foreground|fg|contrast|content|ink|on|hover|active|focus|disabled|light|lighter|lightest|dark|darker|darkest|soft|muted|subtle|tint|border|shadow|ring|rgb)$/;
+  /[-_](text|foreground|fg|contrast|content|ink|on|hover|active|focus|disabled|light|lighter|lightest|dark|darker|darkest|soft|muted|subtle|tint|border|shadow|ring)$/;
 /** The two ends of a scale are for words and grounds. The company's own color is in the middle. */
 const RAMP_END = /-(0|25|50|100|200|300|800|900|950|1000)$/;
 /** How something went, or a window about cookies: colored, but not the company's color. */
 const ASIDE =
   /(success|error|danger|warning|invalid|alert|onetrust|cookie|consent|focus|disabled|recaptcha|swiper)/i;
 
+const STATE = /(?:^|[-_:])(hover|active|focus|pressed|visited)(?:[-_:]|\b)/i;
 const BUTTON = /(^button\b|\bbtn|button|[._-]cta\b)/i;
 const BAR = /(^header\b|^nav\b|^footer\b|navbar|site-header|site-footer|masthead)/i;
 const LINK = /^a(:link)?$/i;
@@ -55,7 +56,13 @@ export const PAINTS: ReadonlySet<string> = new Set([
 const GROUNDS = new Set(['background', 'background-color']);
 
 function nameKind(name: string): Kind | undefined {
-  if (TOOLS.test(name) || ASIDE.test(name) || BESIDE.test(name) || RAMP_END.test(name)) {
+  if (
+    STATE.test(name) ||
+    TOOLS.test(name) ||
+    ASIDE.test(name) ||
+    BESIDE.test(name) ||
+    RAMP_END.test(name)
+  ) {
     return undefined;
   }
   if (/(^|[-_])brand([-_]|$)/.test(name)) {
@@ -109,13 +116,13 @@ export function candidatesOf({ rules, variables, themeColor }: Styles): Candidat
   const tally = new Tally();
   tally.add(themeColor, 'themeColor');
   for (const [name, value] of variables.said) {
-    const kind = nameKind(name);
+    const kind = nameKind(name.replace(/[-_]rgb$/, ''));
     if (kind) {
       tally.add(variables.filled(value), kind);
     }
   }
   for (const rule of rules) {
-    if (ASIDE.test(rule.selector)) {
+    if (ASIDE.test(rule.selector) || STATE.test(rule.selector)) {
       continue;
     }
     for (const [property, value] of rule.sets) {
@@ -135,7 +142,7 @@ export function paintOf(
 ): string | undefined {
   let found: string | undefined;
   for (const rule of rules) {
-    if (isFor(rule, selector)) {
+    if (!STATE.test(rule.selector) && isFor(rule, selector)) {
       for (const [property, value] of rule.sets) {
         found = (properties.includes(property) && colorOf(variables.filled(value))) || found;
       }
@@ -144,7 +151,7 @@ export function paintOf(
   return found;
 }
 
-const COLORS_IN = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch)a?\([^()]{1,100}\)/gi;
+const COLORS_IN = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|(?:ok)?l(?:ab|ch)|color)\([^()]{1,100}\)/gi;
 
 /** Every solid color behind the words of a page: of a gradient, all that it goes through. */
 export function groundsOf({ rules, variables }: Styles, selector: RegExp): string[] {

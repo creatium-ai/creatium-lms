@@ -1,109 +1,123 @@
 'use client';
 
-import type { WebsitePictures } from '@open-lms/contracts';
+import type { WebsiteLogo } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
-import type { PictureKind } from '../../../../_api/brand';
+import { useId, useRef, useState, type JSX } from 'react';
 import { useIsOnLight } from '../../../../_brand/logo-ground';
-import { PICTURE_NAMES } from './copy';
 import { websiteFile } from './site-choice';
-import type { BrandDraft } from './use-brand';
-import { Choices, Row, Rows } from './website-styles';
+import * as S from './website-styles';
 
-type Place = Exclude<PictureKind, 'logo'>;
 interface Props {
-  pictures: WebsitePictures;
-  brand: BrandDraft;
-  ownAddress?: boolean;
+  items: readonly WebsiteLogo[];
+  address: string;
+  logo: boolean;
+  name: string;
+  choose: () => void;
+  take: (file: File) => Promise<void>;
+  reading: boolean;
 }
 
-interface GalleryProps {
-  items: WebsitePictures['logos'];
-  brand: BrandDraft;
-  kind: PictureKind;
+function WebsiteLogoImage({ src }: { src: string }) {
+  const light = useIsOnLight(src);
+  return <img data-logo data-on-light={light || undefined} src={src} alt="" />;
 }
 
-function WebsiteLogo({ src }: { src: string }): JSX.Element {
-  const onLight = useIsOnLight(src);
-  return <img data-logo data-on-light={onLight || undefined} src={src} alt="" />;
+interface Options extends Props {
+  open: boolean;
+  close: () => void;
+  trigger: React.RefObject<HTMLButtonElement | null>;
 }
-
-function Gallery({ items, brand, kind }: GalleryProps): JSX.Element {
-  const [working, setWorking] = useState(false);
-  const logo = kind === 'logo';
-  const name = logo ? 'logo' : PICTURE_NAMES[kind];
-  const disabled = brand.busy || working;
-  const choose = async (picture: WebsitePictures['logos'][number]) => {
-    if (disabled) {
-      return;
-    }
-    setWorking(true);
-    try {
-      await brand.pick(kind, websiteFile(picture));
-    } finally {
-      setWorking(false);
-    }
-  };
+function Gallery({
+  items,
+  logo,
+  noun,
+  selected,
+  select,
+  initial,
+}: Pick<Props, 'items' | 'logo'> & {
+  noun: string;
+  selected: number;
+  select: (index: number) => void;
+  initial: React.RefObject<HTMLInputElement | null>;
+}) {
+  const group = useId();
   return (
-    <Choices role="group" aria-label={logo ? 'Website logos' : 'Website photos'}>
-      {items.map((item, index) => (
-        <button
-          type="button"
-          key={index}
-          aria-disabled={disabled}
-          aria-label={
-            'Use ' + (logo ? 'logo ' : 'photo ') + (index + 1) + (logo ? '' : ' for ' + name)
-          }
-          onClick={() => void choose(item)}
-        >
-          {logo ? (
-            <WebsiteLogo src={'data:' + item.contentType + ';base64,' + item.data} />
-          ) : (
-            <img src={'data:' + item.contentType + ';base64,' + item.data} alt="" />
-          )}
-        </button>
-      ))}
-    </Choices>
+    <S.Gallery role="radiogroup" aria-label={logo ? 'Website logos' : 'Website photos'}>
+      {items.map((item, index) => {
+        const src = 'data:' + item.contentType + ';base64,' + item.data;
+        return (
+          <label key={index}>
+            <input
+              type="radio"
+              name={group}
+              aria-label={noun + ' ' + (index + 1)}
+              ref={selected === index ? initial : undefined}
+              checked={selected === index}
+              onChange={() => select(index)}
+            />
+            {logo ? <WebsiteLogoImage src={src} /> : <img src={src} alt="" />}
+          </label>
+        );
+      })}
+    </S.Gallery>
   );
 }
-
-export function PictureOptions({ pictures, brand, ownAddress }: Props): JSX.Element {
-  const [place, setPlace] = useState<Place>('adminHome');
-  const places: Place[] = ownAddress
-    ? ['adminHome', 'background', 'signIn']
-    : ['adminHome', 'background'];
-  const { logos, photos } = pictures;
-  if (!logos.length && !photos.length) {
-    return <p role="status">No pictures found. You can upload your own below.</p>;
+function Picker({ items, logo, name, address, choose, take, open, close, trigger }: Options) {
+  const [selected, select] = useState(0);
+  const initial = useRef<HTMLInputElement>(null);
+  const noun = logo ? 'logo' : 'picture';
+  function confirm() {
+    const item = items[selected];
+    if (item) {
+      close();
+      void take(websiteFile(item));
+    }
   }
+  const upload = () => {
+    close();
+    choose();
+  };
+  const actions = (
+    <>
+      <Button variant="secondary" onClick={upload}>
+        Upload a {noun}
+      </Button>
+      <Button onClick={confirm}>Use {noun}</Button>
+    </>
+  );
+  const about = logo ? '' : ' Pick only pictures your company may use.';
   return (
-    <Rows>
-      <p>Only choose pictures your company has permission to use.</p>
-      {logos.length > 0 && (
-        <>
-          <strong>Choose a logo</strong>
-          <Gallery items={logos} kind="logo" brand={brand} />
-        </>
-      )}
-      {photos.length > 0 && (
-        <>
-          <strong>Where should the photo appear?</strong>
-          <Row>
-            {places.map((kind) => (
-              <Button
-                key={kind}
-                size="sm"
-                variant={place === kind ? 'primary' : 'secondary'}
-                aria-pressed={place === kind}
-                onClick={() => setPlace(kind)}
-              >
-                {PICTURE_NAMES[kind]}
-              </Button>
-            ))}
-          </Row>
-          <Gallery items={photos} kind={place} brand={brand} />
-        </>
-      )}
-    </Rows>
+    <S.Picker
+      open={open}
+      onClose={close}
+      size="lg"
+      phone="sheet"
+      returnFocus={trigger}
+      initialFocus={initial}
+      title={logo ? 'Logo' : name + ' picture'}
+      description={'From ' + address.trim() + '.' + about}
+      actions={actions}
+    >
+      <Gallery {...{ items, logo, noun, selected, select, initial }} />
+    </S.Picker>
+  );
+}
+export function PictureOptions(props: Props): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Button
+        ref={trigger}
+        variant="secondary"
+        loading={props.reading}
+        aria-label={'Change ' + props.name}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        Change
+      </Button>
+      <Picker {...props} open={open} close={() => setOpen(false)} trigger={trigger} />
+    </>
   );
 }

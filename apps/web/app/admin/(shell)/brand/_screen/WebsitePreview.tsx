@@ -1,126 +1,81 @@
 'use client';
 
-import type { WebsiteBrandAnswer } from '@open-lms/contracts';
-import { Button, TextField } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
-import { failureOf } from './copy';
-import { websiteColors } from './site-choice';
-import type { BrandDraft } from './use-brand';
-import { useWebsite } from './use-website';
-import { Choices, Panel, Row, Rows } from './website-styles';
-import { PictureOptions } from './PictureOptions';
+import { Button, SectionCard, TextField } from '@open-lms/maker-ui';
+import { useEffect, useRef, type JSX } from 'react';
+import { COPY } from './copy';
+import type { Website } from './use-website';
+import { Form, Result, Detail } from './website-styles';
 
-interface Props {
-  brand: BrandDraft;
-  ownAddress?: boolean;
-}
+export function WebsitePreview({ site }: { site: Website }): JSX.Element {
+  const editing = useRef(false);
+  const change = () => {
+    editing.current = true;
+    site.edit(site.address);
+  };
 
-const problems = {
-  idle: '',
-  loading: 'Reading the website…',
-  company_closed: failureOf('company_closed'),
-  company_changed: failureOf('company_changed'),
-  deactivated: failureOf('deactivated'),
-  invalid: 'Check the website address and try again.',
-  busy: 'Please wait a moment before trying again.',
-  refused: 'Ask an administrator for permission to read website suggestions.',
-  signed_out: 'Sign in again to look up a website.',
-  failed: 'We couldn’t read this website. Try again or choose your own colors and pictures below.',
-};
-
-function Colors({ answer, brand }: { answer: WebsiteBrandAnswer; brand: BrandDraft }): JSX.Element {
-  const colors = websiteColors(answer.brand);
-  if (!colors.length) {
-    return <p role="status">No colors found. You can choose a color below.</p>;
-  }
   return (
-    <Choices role="group" aria-label="Website colors">
-      {colors.map((color) => (
-        <button
-          type="button"
-          key={color}
-          disabled={brand.busy}
-          onClick={() => brand.setColor(color)}
-          aria-pressed={brand.look.mainColor === color}
+    <SectionCard title={COPY.website}>
+      {site.found ? (
+        <SearchResult site={site} change={change} />
+      ) : (
+        <Form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void site.find();
+          }}
         >
-          <i style={{ backgroundColor: color }} />
-          {color}
-        </button>
-      ))}
-    </Choices>
+          <Address site={site} editing={editing} />
+          <Button type="submit" loading={site.loading} busyLabel="Reading the website…">
+            Get my brand
+          </Button>
+        </Form>
+      )}
+    </SectionCard>
   );
 }
 
-function Reports({
-  site,
-  brand,
-  ownAddress,
-}: Props & { site: ReturnType<typeof useWebsite> }): JSX.Element {
-  const { look, pictures } = site;
+function SearchResult({ site, change }: { site: Website; change: () => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      button.current?.focus();
+    }
+  }, []);
   return (
-    <>
-      {look.kind === 'ready' ? (
-        <Colors answer={look.value} brand={brand} />
-      ) : (
-        problems[look.kind] && <p role="status">{problems[look.kind]}</p>
-      )}
-      {pictures.kind === 'ready' ? (
-        <PictureOptions pictures={pictures.value} brand={brand} ownAddress={ownAddress} />
-      ) : (
-        problems[pictures.kind] && <p role="status">{problems[pictures.kind]}</p>
-      )}
-    </>
+    <Result>
+      <div>
+        {site.address.trim()}
+        <Detail role="status">{site.summary}</Detail>
+        {site.found?.errors.map((error) => (
+          <Detail role="alert" key={error}>
+            {error}
+          </Detail>
+        ))}
+      </div>
+      <Button ref={button} variant="secondary" aria-label="Change website" onClick={change}>
+        Change
+      </Button>
+    </Result>
   );
 }
 
-function Address({ site }: { site: ReturnType<typeof useWebsite> }): JSX.Element {
+function Address({ site, editing }: { site: Website; editing: React.RefObject<boolean> }) {
   return (
     <TextField
-      label="Company website"
-      placeholder="example.com"
+      aria-label="Company website"
+      required
+      placeholder="yourcompany.com"
       inputMode="url"
       autoCapitalize="none"
       value={site.address}
       maxLength={300}
+      ref={(input) => {
+        if (input && editing.current) {
+          input.focus();
+          editing.current = false;
+        }
+      }}
       onChange={(event) => site.edit(event.target.value)}
-      hint="Choose what to use. Your changes stay private until you publish."
     />
-  );
-}
-
-export function WebsitePreview({ brand, ownAddress }: Props): JSX.Element {
-  const site = useWebsite();
-  const [open, setOpen] = useState(false);
-  const disabled = !site.address.trim() || brand.busy;
-  return (
-    <Panel onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>Use your company website</summary>
-      {open && (
-        <Rows>
-          <Address site={site} />
-          <Row>
-            <Button
-              variant="secondary"
-              disabled={disabled}
-              loading={site.look.kind === 'loading'}
-              busyLabel="Finding colors"
-              onClick={() => void site.findLook()}
-            >
-              Find colors
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={disabled}
-              loading={site.pictures.kind === 'loading'}
-              busyLabel="Finding pictures"
-              onClick={() => void site.findPictures()}
-            >
-              Find pictures
-            </Button>
-          </Row>
-          <Reports site={site} brand={brand} ownAddress={ownAddress} />
-        </Rows>
-      )}
-    </Panel>
   );
 }

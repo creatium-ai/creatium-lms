@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { suggestBrand, suggestPictures } from '../website';
+import type { BrandDraft } from '../use-brand';
 import { useWebsite } from '../use-website';
 
 vi.mock('../website', () => ({ suggestBrand: vi.fn(), suggestPictures: vi.fn() }));
@@ -8,57 +9,60 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
+const useSite = () => useWebsite({ unsaved: { pictures: {}, look: null } } as BrandDraft).site;
 describe('website previews', () => {
-  it('requests pictures only when asked and clears both previews on edit', async () => {
+  it('requests both parts only when asked and clears the result on edit', async () => {
     vi.mocked(suggestBrand).mockResolvedValue({ kind: 'ready', value: { brand: null } });
     vi.mocked(suggestPictures).mockResolvedValue({
       kind: 'ready',
       value: { logos: [], photos: [] },
     });
-    const { result } = renderHook(useWebsite);
+    const { result } = renderHook(useSite);
     act(() => result.current.edit('example.org'));
     expect(suggestBrand).not.toHaveBeenCalled();
-    await act(() => result.current.findLook());
+    await act(() => result.current.find());
     expect(suggestBrand).toHaveBeenCalledWith({ address: 'example.org' });
-    expect(suggestPictures).not.toHaveBeenCalled();
-    await act(() => result.current.findPictures());
-    expect(result.current.pictures.kind).toBe('ready');
-    expect(result.current.look.kind).toBe('ready');
+    expect(suggestPictures).toHaveBeenCalledWith({ address: 'example.org' });
+    expect(result.current.found).toEqual(
+      expect.objectContaining({ errors: [], logos: [], photos: [], colors: [] }),
+    );
     act(() => result.current.edit('sample.example'));
-    expect(result.current.pictures.kind).toBe('idle');
-    expect(result.current.look.kind).toBe('idle');
+    expect(result.current.found).toBeUndefined();
+    expect(result.current.loading).toBe(false);
   });
   it('ignores a response for a previous website', async () => {
     let finish = () => {};
+    vi.mocked(suggestPictures).mockResolvedValue({ kind: 'failed' });
     vi.mocked(suggestBrand).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           finish = () => resolve({ kind: 'ready', value: { brand: null } });
         }),
     );
-    const { result } = renderHook(useWebsite);
+    const { result } = renderHook(useSite);
     act(() => result.current.edit('example.org'));
     let pending: Promise<void> | undefined;
     act(() => {
-      pending = result.current.findLook();
+      pending = result.current.find();
     });
-    expect(result.current.look.kind).toBe('loading');
+    expect(result.current.loading).toBe(true);
     act(() => result.current.edit('sample.example'));
     await act(async () => {
       finish();
       await pending;
     });
-    expect(result.current.look.kind).toBe('idle');
+    expect(result.current.loading).toBe(false);
   });
   it('lets the author try again after a lost connection', async () => {
+    vi.mocked(suggestBrand).mockResolvedValue({ kind: 'ready', value: { brand: null } });
     vi.mocked(suggestPictures)
       .mockRejectedValueOnce(new Error())
       .mockResolvedValueOnce({ kind: 'busy' });
-    const { result } = renderHook(useWebsite);
+    const { result } = renderHook(useSite);
     act(() => result.current.edit('example.org'));
-    await act(() => result.current.findPictures());
-    expect(result.current.pictures.kind).toBe('failed');
-    await act(() => result.current.findPictures());
-    expect(result.current.pictures.kind).toBe('busy');
+    await act(() => result.current.find());
+    expect(result.current.found?.errors[0]).toContain('couldn’t read');
+    await act(() => result.current.find());
+    expect(result.current.found?.errors[0]).toContain('Please wait');
   });
 });

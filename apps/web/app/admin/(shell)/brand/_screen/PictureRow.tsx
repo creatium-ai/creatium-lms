@@ -9,19 +9,16 @@ import { ChooseButton, useDrop } from './PictureButtons';
 import { useIsOnLight } from '../../../../_brand/logo-ground';
 import * as S from './styles';
 import type { BrandDraft } from './use-brand';
+import type { Website } from './use-website';
+import { PictureOptions } from './PictureOptions';
 
 export interface PictureRowProps {
+  site: Website;
   brand: BrandDraft;
   kind: PictureKind;
   name: string;
   /** What is there while the organisation has none of its own. */
   original: string | null;
-  /** False marks a picture that is not published; left out where its card says so. */
-  isLive?: boolean;
-  /** Where it is seen. */
-  place?: string;
-  /** Large, with its name below it. On a phone it is a row all the same. */
-  tile?: boolean;
 }
 
 type ThumbProps = Pick<PictureRowProps, 'kind' | 'original'> & { own: string | null };
@@ -33,7 +30,7 @@ function Thumb({ kind, own, original }: ThumbProps): JSX.Element {
     <S.Thumb
       data-kind={kind}
       data-on-light={isOnLight || undefined}
-      data-empty={source === null || undefined}
+      data-original={(kind === 'logo' && !own) || undefined}
     >
       {source === null ? null : <img src={source} alt="" />}
     </S.Thumb>
@@ -42,10 +39,11 @@ function Thumb({ kind, own, original }: ThumbProps): JSX.Element {
 
 /** One picture: how it looks now, its name and a way to change it. */
 export function PictureRow(props: PictureRowProps): JSX.Element {
-  const { brand, kind, name, original, isLive = true, place, tile } = props;
+  const { brand, kind, name, original, site } = props;
+  const items = kind === 'logo' ? site.found?.logos : site.found?.photos;
   const own = brand.pictures[kind];
+  const options = { address: site.address, logo: kind === 'logo', name };
   const take = (file: File) => brand.pick(kind, file);
-  const drop = useDrop(take);
   const buttons = useRef<HTMLDivElement>(null);
   const reset = () => {
     brand.remove(kind);
@@ -53,22 +51,25 @@ export function PictureRow(props: PictureRowProps): JSX.Element {
     buttons.current?.querySelector('button')?.focus();
   };
   return (
-    <S.PictureRow {...drop} data-tile={tile || undefined}>
+    <S.PictureRow {...useDrop(take)}>
       <Thumb kind={kind} own={own} original={original} />
-      <S.PictureName>
-        <span>{name}</span>
-        <NotLiveYet unless={isLive} />
-        {place ? <S.Place>{place}</S.Place> : null}
-      </S.PictureName>
+      <span>{name}</span>
       <S.Buttons ref={buttons}>
-        <ChooseButton label={COPY.change} of={name} onFile={take} />
+        <NotLiveYet unless={!brand.changes.includes(kind)} />
+        <ChooseButton
+          label={COPY.change}
+          of={name}
+          onFile={take}
+          render={
+            items?.length
+              ? (choose, reading) => (
+                  <PictureOptions {...options} {...{ items, choose, take, reading }} />
+                )
+              : undefined
+          }
+        />
         {own === null ? null : (
-          <Button
-            variant={tile ? 'secondary' : 'tertiary'}
-            size="sm"
-            aria-label={resetNameOf(kind)}
-            onClick={reset}
-          >
+          <Button variant="tertiary" size="sm" aria-label={resetNameOf(kind)} onClick={reset}>
             {COPY.reset}
           </Button>
         )}

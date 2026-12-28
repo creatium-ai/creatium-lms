@@ -257,3 +257,74 @@ describe('a page made to be hard to read', () => {
     await expect(read({ [HOME]: html })).resolves.toBeNull();
   });
 });
+
+describe('colors of invented sites', () => {
+  it.each([
+    ['--primary-rgb: 242, 109, 30', '#F26D1E'],
+    ['--brand: 242 109 30', '#F26D1E'],
+    ['--primary: 30, 100%, 50%', '#FF8000'],
+    ['--brand: color(srgb 1 .5 0)', '#FF8000'],
+    ['--primary: color(display-p3 1 0 0)', '#FF0000'],
+    ['--primary: lab(54.29% 80.81 69.89)', '#FF0000'],
+    ['--brand: lch(54.29% 106.84 40.85)', '#FF0000'],
+    ['--primary: oklab(62.7955% .22486 .12585)', '#FF0000'],
+    ['--brand: oklch(62.7955% 0.25768 0.081205turn)', '#FF0000'],
+  ])('recognizes %s', async (declaration, expected) => {
+    expect((await colorsFrom(':root {' + declaration + '}'))?.main).toBe(expected);
+  });
+  it.each(['color(srgb 1 0 0 / 50%)', 'color(unknown 1 0 0)', 'lab(50% 65px 0)', '0 0 0 20px'])(
+    'ignores %s',
+    async (value) => {
+      expect(await withStyle(':root{--brand:' + value + '}')).toBeNull();
+    },
+  );
+  it('keeps interaction states out of the main color', async () => {
+    const css =
+      ':root{--brand-hover-bg:#993500;--primary:#f26d1e}' +
+      '.btn:hover{background:#993500}'.repeat(6) +
+      '.cta:active{background:#993500}';
+    expect((await colorsFrom(css))?.main).toBe('#F26D1E');
+    expect((await colorsFrom('.btn:hover{background:#904400}.btn{background:#f26d1e}'))?.main).toBe(
+      '#F26D1E',
+    );
+  });
+  it('skips a dark scheme and a neutral theme color before a useful one', async () => {
+    const meta =
+      '<meta name="theme-color" media="(prefers-color-scheme: DARK)" content="#3456ee">' +
+      '<meta name="theme-color" content="#fff"><meta name="theme-color" content="#f26d1e">';
+    expect((await colorsFrom('', meta))?.main).toBe('#F26D1E');
+  });
+  it('uses a mask tint when no theme is declared', async () => {
+    expect(
+      (await colorsFrom('', '<link rel="mask-icon" href="/m.svg" color="#f26d1e">'))?.main,
+    ).toBe('#F26D1E');
+  });
+  const mark =
+    '<svg viewBox="0 0 20 20"><path fill="#111" d="M0 0h1"/>' +
+    '<circle fill="#3366bb" r="2"/><path style="fill:#f26d1e" d="M2 2h2"/>' +
+    '<path stroke="#f26d1e" d="M2 3h2"/></svg>';
+  it('takes the most frequent colorful paint in the home mark, keeping the page font', async () => {
+    const header = '<header><a href="/">' + mark + '</a></header>';
+    const result = await withStyle('body{font-family:Inter}', header);
+    expect(result?.colors.main).toBe('#F26D1E');
+    expect(result?.strongest[0]).toBe('#F26D1E');
+    expect(result?.bodyFont?.font).toBe('Inter');
+    expect((await withStyle('a{color:#1234bb}', header))?.colors.main).toBe('#1234BB');
+    expect(await withStyle('', '<footer>' + mark + '</footer>')).toBeNull();
+  });
+  it('reads the site logo file only as a fallback, with the existing redirect checks', async () => {
+    const head = '<header><img class="logo" src="/brand.svg"></header>';
+    const url = HOME + 'brand.svg';
+    const svg = () => new Response(mark, { headers: { 'Content-Type': 'image/svg+xml' } });
+    const site = websiteWith({
+      [HOME]: head + '<style>:root{--brand:#1234bb}</style>',
+      [url]: svg,
+    });
+    await readBrand(site.fetch, new URL(HOME), here);
+    expect(site.asked).toEqual([HOME]);
+    expect((await read({ [HOME]: head, [url]: svg }))?.colors.main).toBe('#F26D1E');
+    const bad = websiteWith({ [HOME]: head, [url]: movedTo('https://127.0.0.1/secret') });
+    expect(await readBrand(bad.fetch, new URL(HOME), here)).toBeNull();
+    expect(bad.asked).toEqual([HOME, url]);
+  });
+});

@@ -172,7 +172,13 @@ class Places {
   }
 
   link(element: Element): void {
-    if (attributeOf(element, 'rel')?.toLowerCase().startsWith('apple-touch-icon')) {
+    const rel = attributeOf(element, 'rel')?.toLowerCase().split(/\s+/);
+    if (
+      rel?.some(
+        (token) =>
+          token.startsWith('apple-touch-icon') || token === 'icon' || token === 'mask-icon',
+      )
+    ) {
       this.keep(this.icons, MOST_LOGOS, attributeOf(element, 'href'));
     }
   }

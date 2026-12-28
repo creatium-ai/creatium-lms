@@ -7,7 +7,7 @@ export function websiteColors(brand: WebsiteBrand | null): string[] {
   }
   const { main, second, accent } = brand.colors;
   const colors = [main, second, accent, ...brand.strongest];
-  return [...new Set(colors.filter((color) => color !== null))].slice(0, 6);
+  return [...new Set(colors.filter((color) => color !== null))].slice(0, 5);
 }
 
 /** Use the same resize and rasterization path as a local upload. */

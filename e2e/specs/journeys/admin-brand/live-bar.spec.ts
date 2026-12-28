@@ -12,6 +12,7 @@ test.skip(noMockApi, 'signs in through the mock API');
 const ONE = '1 change is not live yet: Learner theme';
 /** A small phone, and a window of 1280 × 720 at 200% zoom. */
 const TIGHT: readonly Size[] = [
+  { name: 'narrow phone', width: 320, height: 640, shell: 'phone' },
   { name: 'small phone', width: 360, height: 640, shell: 'phone' },
   { name: '200% zoom', width: 640, height: 360, shell: 'phone' },
 ];
@@ -39,26 +40,31 @@ async function expectCalmBar(brand: BrandPage, page: Page): Promise<void> {
   const before = await brand.cardTops();
   await brand.look('Room').check({ force: true });
   await expect(brand.state).toHaveText(ONE);
-  expect(await brand.cardTops(), 'nothing jumps as the bar comes').toEqual(before);
+  expect(await brand.cardTops(), 'nothing jumps as Undo appears').toEqual(before);
   await brand.scrollTo('top');
-  expect((await boxOf(brand.title)).bottom, 'the title is clear').toBeLessThanOrEqual(
-    (await boxOf(brand.bar)).top,
-  );
+  const title = await boxOf(brand.title);
+  const publish = await boxOf(brand.publish);
+  expect(title.top).toBeLessThan(publish.bottom);
+  expect(title.bottom).toBeGreaterThan(publish.top);
   const [toCard, toNext] = await brand.gaps();
-  expect(toCard, 'the bar is as near to the cards as they are to each other').toBe(toNext);
+  expect(toCard).toBeGreaterThanOrEqual(toNext);
+  expect(toNext).toBeGreaterThan(0);
   await brand.scrollTo('foot');
   await expect(brand.undo).toBeInViewport({ ratio: 1 });
   await expect(brand.publish).toBeInViewport({ ratio: 1 });
   await expectSound(page);
   await brand.undo.click();
-  await expect(brand.said('Undone. Everything here is live.')).toBeFocused();
+  await expect(brand.said('Undone.')).toBeFocused();
   await expect(brand.look('Paper')).toBeChecked();
-  expect(await brand.cardTops(), 'nothing jumps as the bar goes').toEqual(before);
+  await expect(brand.publish).toBeDisabled();
+  await expect(brand.undo).toHaveCount(0);
+  const after = await brand.cardTops();
+  expect(after.map((top) => top - after[0])).toEqual(before.map((top) => top - before[0]));
 }
 
 // One test for each size: all of them together take longer than a slow machine gives one test.
 for (const size of [...EDGE_SIZES, ...SIZES, ...TIGHT]) {
-  test(`the bar comes and goes in its own place, and stays in view, at ${size.width} x ${size.height}`, async ({
+  test(`the header stays in place as Undo appears, at ${size.width} x ${size.height}`, async ({
     page,
     signInAs,
   }) => {
@@ -110,10 +116,12 @@ test('what is not published is not live, and is gone after a reload', async ({
   const brand = new BrandPage(page);
   await signInAs('it-admin');
   await brand.open();
-  await expect(page.getByText('Everything here is live.')).toBeVisible();
-  await expect(brand.publish).toHaveCount(0);
+  await expect(brand.state).toHaveText('');
+  await expect(brand.publish).toBeDisabled();
+  await expect(brand.undo).toHaveCount(0);
   await brand.look('Room').check({ force: true });
-  await expect(page.getByText('Live now')).toBeVisible();
+  await expect(brand.state).toHaveText(ONE);
+  await expect(brand.publish).toBeEnabled();
   await page.reload();
   await expect(brand.look('Paper')).toBeChecked();
 
@@ -122,5 +130,6 @@ test('what is not published is not live, and is gone after a reload', async ({
   await expect(brand.said('Published. People see it')).toBeFocused();
   await page.reload();
   await expect(brand.look('Room')).toBeChecked();
-  await expect(page.getByText('Everything here is live.')).toBeVisible();
+  await expect(brand.state).toHaveText('');
+  await expect(brand.publish).toBeDisabled();
 });

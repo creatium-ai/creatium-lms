@@ -78,3 +78,9 @@ export const Files = styled(Stack)(({ theme }) => ({
   },
   '& > div:last-child': { paddingBottom: 0 },
 }));
+
+export const Family = styled('span')(({ theme }) => ({
+  ...theme.typography.sectionHeader,
+  fontSize: theme.maker.space.md + theme.maker.space.xxs,
+  fontWeight: theme.typography.fontWeightRegular,
+}));

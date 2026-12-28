@@ -22,7 +22,7 @@ const outlineOf = (brand: BrandPage, name: string) =>
     .locator('> svg')
     .evaluate((picture) => getComputedStyle(picture).outlineStyle);
 
-test('each look says in one line what it is like, and the chosen one is clear', async ({
+test('each look has just a visible name and an accessible description', async ({
   page,
   signInAs,
 }) => {
@@ -34,7 +34,8 @@ test('each look says in one line what it is like, and the chosen one is clear', 
   await atEverySize(page, async () => {
     for (const [name, line] of Object.entries(LINES)) {
       await expect(brand.look(name)).toHaveAccessibleDescription(line);
-      await expect(brand.tile(name).getByText(line)).toBeVisible();
+      await expect(brand.tile(name).getByText(name, { exact: true })).toBeVisible();
+      await expect(brand.tile(name).getByText(line)).toHaveCSS('position', 'absolute');
     }
     expect(await outlineOf(brand, 'Room')).toBe('solid');
     expect(await outlineOf(brand, 'Paper')).toBe('none');

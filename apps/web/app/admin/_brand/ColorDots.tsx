@@ -27,7 +27,12 @@ const Row = styled('div')({
   '&[data-named]': { gap: NAMED_GAP, paddingBottom: 24 },
   '&[data-named] > div': { gap: NAMED_GAP },
 });
-const Radios = styled('div')({ display: 'flex', gap: 13 });
+const Radios = styled('div')({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 13,
+  '&[data-inline]': { display: 'contents' },
+});
 
 /** The color itself, which is kept where the system draws all others its own way. */
 const paint = { height: '100%', borderRadius: '50%', forcedColorAdjust: 'none' } as const;
@@ -98,6 +103,7 @@ export interface ColorDotsProps {
   disabled?: boolean;
   /** Shows the name of each color under it. */
   named?: boolean;
+  suggestions?: readonly string[];
   onChange: (color: string) => void;
 }
 
@@ -136,11 +142,18 @@ function OwnColor({ value, set, logo, disabled, named, onChange }: OwnProps): JS
 export function ColorDots(props: ColorDotsProps): JSX.Element {
   const { labelledBy, value, logo, disabled = false, named = false, onChange } = props;
   const group = useId();
-  const isDot = DOTS.some((one) => one.value === value);
+  const dots = props.suggestions?.length
+    ? props.suggestions.map((color) => ({ name: color, value: color, shown: color }))
+    : DOTS;
+  const isDot = dots.some((one) => one.value === value);
   return (
     <Row data-named={named || undefined}>
-      <Radios role="radiogroup" aria-labelledby={labelledBy}>
-        {DOTS.map((one) => (
+      <Radios
+        data-inline={props.suggestions && true}
+        role="radiogroup"
+        aria-labelledby={labelledBy}
+      >
+        {dots.map((one) => (
           <Dot key={one.name} title={one.name}>
             <i aria-hidden="true" style={{ background: one.shown }} />
             <input

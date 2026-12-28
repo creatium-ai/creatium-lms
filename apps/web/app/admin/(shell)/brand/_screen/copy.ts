@@ -22,23 +22,17 @@ export const COPY = {
   },
   about: 'How your site looks to everyone.',
   state: 'What is live',
-  current: 'Everything here is live.',
   notLive: 'Not live yet',
   live: 'Live now',
   undo: 'Undo',
-  undone: 'Undone. Everything here is live.',
+  undone: 'Undone.',
   theme: 'Learner theme',
   themeHint: 'What learners see. Only this one opens.',
   logo: 'Logo',
-  logoAndColor: 'Logo and color',
-  logoAndColorHint: 'On every page.',
-  sample: 'A button and a link in this color',
-  sampleButton: 'Button',
-  sampleLink: 'Link',
+  website: 'Start from your website',
   yourLogo: 'Your logo',
   color: 'Color',
   pictures: 'Pictures',
-  picturesHint: 'One picture for each of these pages.',
   change: 'Change',
   reset: 'Reset',
   unreadable: 'This file could not be used. Choose an SVG, PNG, JPG or WebP picture.',
@@ -57,13 +51,6 @@ export const PICTURE_NAMES = {
   signIn: 'Sign-in page',
   background: 'Learner home',
   adminHome: 'Admin home',
-} as const;
-
-/** Where each picture is seen. */
-export const PICTURE_PLACES = {
-  signIn: 'Everyone sees it first',
-  background: 'Behind the learner’s Home',
-  adminHome: 'On your own Home',
 } as const;
 
 /** Said in full to a screen reader; the word on the button comes first, for voice control. */

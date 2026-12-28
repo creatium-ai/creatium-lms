@@ -1,59 +1,92 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { Dialog } from '@open-lms/maker-ui';
 
-export const Panel = styled('details')(({ theme }) => ({
+export const Form = styled('form')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr) auto',
+  gap: theme.maker.corner.controlMd,
+  '@media (max-width: 700px)': { gridTemplateColumns: 'minmax(0,1fr)' },
+}));
+export const Result = styled('div')(({ theme }) => ({
   ...theme.typography.body,
-  color: theme.maker.text.primary,
-  background: theme.palette.background.paper,
-  border: '1px solid ' + theme.maker.border.input,
-  borderRadius: theme.maker.corner.controlLg,
-  padding: '0 18px',
-  minWidth: 0,
-  '& summary': { cursor: 'pointer', padding: '15px 0', fontWeight: 600 },
-  '&[open]': { paddingBottom: 18 },
-  '& p': { margin: 0 },
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr) auto',
+  alignItems: 'center',
+  overflowWrap: 'anywhere',
+  gap: theme.maker.space.md,
+}));
+export const Detail = styled('div')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
 }));
 
-export const Row = styled('div')({
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: 10,
+export const Picker = styled(Dialog)(({ theme }) => {
+  const { space, controlHeight } = theme.maker;
+  return {
+    '&&': {
+      width: 'min(640px, 100%)',
+      paddingInline: space.xl,
+      paddingBlock: space.lg + space.xxs,
+      borderRadius: space.md + space.xxs,
+      overflowWrap: 'anywhere',
+      background: theme.maker.input.color.fillFocus,
+      boxShadow: 'none',
+      '& [data-overlay="title"]': { fontSize: space.md + space.xxs, color: theme.maker.rail.bg },
+      '& [data-overlay="about"]': { ...theme.typography.bodySm },
+      '& [data-overlay="foot"]': { justifyContent: 'space-between' },
+      '& [data-overlay="foot"] button': { minHeight: controlHeight.input },
+      [theme.breakpoints.down('sm')]: {
+        placeSelf: 'center',
+        width: `calc(100% - ${space.xl}px)`,
+        maxHeight: `calc(100dvh - ${space.xl}px)`,
+        paddingInline: space.md + space.xxs,
+        paddingBlock: space.lg - space.xxs / 2,
+        '& [data-overlay="foot"]': { flexDirection: 'row', flexWrap: 'wrap' },
+        '& [data-overlay="foot"] > button': {
+          width: 'auto',
+          flex: '1 1 auto',
+          paddingInline: space.xs,
+        },
+      },
+    },
+  };
 });
 
-export const Choices = styled('div')(({ theme }) => ({
+export const Gallery = styled('div')(({ theme }) => ({
   display: 'grid',
-  gap: 10,
-  gridTemplateColumns: 'repeat(auto-fit,minmax(min(115px, 100%),1fr))',
-  '& button': {
-    display: 'grid',
-    placeItems: 'center',
-    gap: 6,
+  gridTemplateColumns: 'repeat(3,minmax(0,1fr))',
+  gap: theme.maker.space.md - theme.maker.space.xxs / 2,
+  padding: theme.maker.space.xs,
+  [theme.breakpoints.down('sm')]: { gridTemplateColumns: 'repeat(2,minmax(0,1fr))' },
+  '& label': {
+    position: 'relative',
     cursor: 'pointer',
-    padding: 6,
-    background: 'transparent',
-    border: '1px solid ' + theme.maker.border.input,
     borderRadius: theme.maker.corner.controlLg,
-    color: 'inherit',
-    font: 'inherit',
   },
-  '& button[aria-pressed="true"], & button:focus-visible': {
-    outline: '2px solid ' + theme.maker.border.focused,
-    outlineOffset: 1,
+  '& input': {
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    margin: 0,
+    opacity: 0,
+    cursor: 'inherit',
   },
-  '& button:hover': { borderColor: theme.maker.border.focused },
-  '& button:disabled, & button[aria-disabled="true"]': { cursor: 'default', opacity: 0.65 },
-  '& img, & i': {
+  '& img': {
     display: 'block',
     width: '100%',
-    height: 84,
-    borderRadius: 6,
+    aspectRatio: '16 / 10',
     objectFit: 'cover',
+    borderRadius: 'inherit',
   },
-  '& img[data-logo]': { objectFit: 'contain', background: theme.maker.rail.bg },
+  '& img[data-logo]': {
+    objectFit: 'contain',
+    background: theme.maker.rail.bg,
+    padding: theme.maker.space.sm,
+  },
   '& img[data-on-light]': { background: theme.maker.additive.shell.onRail },
-  '& i': { height: 34, boxShadow: 'inset 0 0 0 1px ' + theme.maker.border.input },
+  '& :checked + img': { outline: `3px solid ${theme.maker.border.selected}`, outlineOffset: 2 },
+  '& :focus-visible + img': { boxShadow: `0 0 0 7px ${theme.maker.border.focused}` },
 }));
-
-export const Rows = styled('div')({ display: 'grid', gap: 18, minWidth: 0 });

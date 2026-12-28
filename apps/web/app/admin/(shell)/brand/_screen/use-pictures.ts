@@ -86,10 +86,16 @@ export function usePictures(say: Say) {
       put(kind, body);
     }
   };
-  const pick = (kind: PictureKind, file: File): Promise<void> => {
-    say(null);
+  const pick = (kind: PictureKind, file: File, current?: () => boolean): Promise<void> => {
+    if (!current) {
+      say(null);
+    }
     const isNewest = moveOn(kind);
-    return keep(kind, isNewest, read(kind, file, isNewest));
+    return keep(
+      kind,
+      isNewest,
+      read(kind, file, () => isNewest() && (!current || current())),
+    );
   };
   const remove = (kind: PictureKind) => {
     moveOn(kind);

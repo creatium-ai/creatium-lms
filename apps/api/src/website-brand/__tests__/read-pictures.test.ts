@@ -193,3 +193,10 @@ it('finds nothing where nothing answers', async () => {
   const { fetch } = websiteWith({});
   expect(await readPictures(fetch, new URL(HOME), here)).toEqual({ logos: [], photos: [] });
 });
+
+it.each(['shortcut icon', 'mask-icon', 'icon'])('accepts %s as a fallback logo', async (rel) => {
+  const { logos } = await pictures('<link rel="' + rel + '" href="/symbol.svg">', {
+    [HOME + 'symbol.svg']: file('<svg viewBox="0 0 10 10"><circle r="4"/></svg>', 'image/svg+xml'),
+  });
+  expect(logos).toHaveLength(1);
+});

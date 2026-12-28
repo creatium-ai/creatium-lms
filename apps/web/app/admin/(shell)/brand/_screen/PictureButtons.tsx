@@ -59,7 +59,6 @@ export function ChooseButton({ label, of, disabled, render, onFile }: ChooseProp
       ) : (
         <Button
           variant="secondary"
-          size="sm"
           loading={reading}
           disabled={disabled}
           aria-label={name}

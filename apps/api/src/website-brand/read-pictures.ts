@@ -15,7 +15,7 @@ const MOST_ASKED = 20;
 const AT_ONCE = 5;
 const ENOUGH_BYTES = 8 * 1024 * 1024;
 const PICTURE_BYTES = 1024 * 1024;
-const LOGO_BYTES = 300 * 1024;
+export const LOGO_BYTES = 300 * 1024;
 const PICTURES = ['image/png', 'image/jpeg', 'image/webp'];
 const NONE: WebsitePictures = { logos: [], photos: [] };
 

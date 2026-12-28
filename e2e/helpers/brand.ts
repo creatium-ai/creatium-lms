@@ -19,8 +19,7 @@ const drawn = ({ width, height, color, words = color }: LogoShape): Buffer =>
   );
 
 // A previous copy of the page can still be hidden during navigation.
-const logoSection = (page: Page) =>
-  page.getByRole('region', { name: 'Logo and color', exact: true });
+const logoSection = (page: Page) => page.getByRole('region', { name: 'Logo', exact: true });
 
 export const logoPreview = (page: Page) => logoSection(page).locator('[data-kind="logo"] img');
 

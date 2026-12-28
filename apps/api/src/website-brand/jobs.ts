@@ -1,4 +1,5 @@
 import { type WebsiteBrand } from '@open-lms/contracts';
+import { logoColor } from './logo-color.js';
 import { colorsOf } from './colors.js';
 import { cornersOf } from './corners.js';
 import { MOST_RULES, rulesOf, variablesOf } from './css.js';
@@ -47,6 +48,7 @@ function brandOf({ texts, themeColor }: Sheets): WebsiteBrand | null {
  */
 export const JOBS = {
   page: pageOf,
+  logoColor,
   brand: brandOf,
   places: picturePlacesOf,
   pictures: pickPictures,
@@ -55,6 +57,7 @@ export const JOBS = {
 /** The server takes no larger answer than this, in characters or bytes. */
 export const MOST_FOUND: Readonly<Record<keyof typeof JOBS, number>> = {
   page: 1_100_000,
+  logoColor: 16,
   brand: 10_000,
   places: 1_000_000,
   pictures: 6_000_000,
