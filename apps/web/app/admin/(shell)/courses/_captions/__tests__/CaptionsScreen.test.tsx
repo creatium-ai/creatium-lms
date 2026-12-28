@@ -81,6 +81,18 @@ describe('the captions of a video', () => {
     expect(screen.getByText('German')).toBeTruthy();
   });
 
+  it('say that a caption ends too early, when the API says so', async () => {
+    show(['de']);
+    const paths = ['body.line.7', 'body.line.7.end'];
+    refuses({ code: 'validation_failed', requestId: null, paths });
+    replace();
+    expect(
+      await screen.findByText(
+        'The caption on line 7 has to end after it starts. Correct its times, then choose the file again.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('are not sent when the file is far too large', async () => {
     show(['de']);
     const large = new File(['a'], 'a.vtt');

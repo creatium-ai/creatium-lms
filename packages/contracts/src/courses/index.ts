@@ -22,6 +22,7 @@ export * from './item-package.js';
 export * from './lesson-report.js';
 export * from './lesson-search.js';
 export * from './linked.js';
+export * from './made-picture.js';
 export * from './modules.js';
 export * from './my-outline.js';
 export * from './my-summary.js';

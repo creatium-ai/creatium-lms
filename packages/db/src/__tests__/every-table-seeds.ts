@@ -60,6 +60,8 @@ async function seedCoursePicture(db: TestDb, organisationId: string, courseId: s
     .update(schema.courses)
     .set({ coverVersion: version })
     .where(eq(schema.courses.id, courseId));
+  await db.insert(schema.coursePictureSettings).values({ organisationId });
+  await db.insert(schema.madePictures).values({ organisationId, courseId, endsAt: new Date() });
 }
 
 async function seedSurvey(db: TestDb, enrolment: typeof schema.enrolments.$inferSelect) {

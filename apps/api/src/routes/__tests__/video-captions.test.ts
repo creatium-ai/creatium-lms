@@ -96,9 +96,11 @@ describe('the captions an author adds', () => {
     const res = await put(Buffer.from(`1\n${times}\nHi`));
     const message = 'A caption has to end after it starts';
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({
-      error: { code: 'validation_failed', message, details: [{ path: 'body.line.2', message }] },
-    });
+    const details = [
+      { path: 'body.line.2', message },
+      { path: 'body.line.2.end', message },
+    ];
+    expect(res.body).toMatchObject({ error: { code: 'validation_failed', message, details } });
   });
 
   it('are refused for a file over the limit, and for one that grows past it', async () => {

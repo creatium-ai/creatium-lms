@@ -2,6 +2,7 @@ import { type AuditActor, type AuditEvent, recordAudit, type Transaction } from 
 import { type GroupField } from '../audit-groups.js';
 import { inSmallLetters, sameId } from '../courses/sample.js';
 import { groups } from '../schema.js';
+import { movedFields } from '../moved-since.js';
 import { type Database } from '../sign-in.js';
 import { createGroup, deleteGroup, updateGroup } from './change.js';
 import { retryOnDeadlock } from './failures.js';
@@ -10,8 +11,9 @@ import { lockMembers } from './people-seen.js';
 import { findGroup, inOrganisation } from './read.js';
 import {
   type AddedMembers,
-  type GroupChanges,
   type GroupDeletion,
+  type GroupEdit,
+  type GroupEditOutcome,
   type GroupOutcome,
   type NewGroupByHand,
   type RemovedMembers,
@@ -60,10 +62,14 @@ export const updateGroupByHand = (
   db: Database,
   actor: AuditActor,
   id: string,
-  changes: GroupChanges,
-): Promise<GroupOutcome> =>
+  { was, ...changes }: GroupEdit,
+): Promise<GroupEditOutcome> =>
   db.transaction(async (tx) => {
     const before = await locked(tx, actor.organisationId, id);
+    const fields = before?.source === MANUAL ? movedFields(before, changes, was) : [];
+    if (fields.length > 0) {
+      return { ok: false, refused: 'changed_meanwhile', fields };
+    }
     const outcome = await updateGroup(tx, actor.organisationId, id, changes);
     if (outcome.ok) {
       const changed = (['name', 'description'] satisfies GroupField[]).filter(

@@ -1,10 +1,11 @@
 'use client';
 
 import { AlertIcon } from '@open-lms/maker-ui';
+import type { PersonInvite } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { useIsClient } from '../../../../_ui/useIsClient';
 import { NO_INVITE } from '../_copy/invites';
-import { exactDate, isExpired, sinceInvited, type InviteLine } from './invited-when';
+import { exactDate, isExpired, mailNow, sinceInvited, type InviteLine } from './invited-when';
 import * as S from './styles';
 
 /** A moment in full, on the reader's own clock once the browser has drawn it. */
@@ -17,6 +18,16 @@ export function ExactWhen({ at }: { at: string }): JSX.Element {
 export function useExpired(expiresAt: string): boolean {
   const isClient = useIsClient();
   return isClient && isExpired(expiresAt, new Date());
+}
+
+/**
+ * How its mail went. Until the browser knows what now is, one without an answer is on its way.
+ * `unanswered`: sending it here just ended without one, so it is not on its way any more.
+ */
+export function useMailNow(invite: PersonInvite, unanswered: boolean): ReturnType<typeof mailNow> {
+  const isClient = useIsClient();
+  const mail = mailNow(invite, new Date(isClient ? Date.now() : invite.sentAt));
+  return mail === 'sending' && unanswered ? 'unsure' : mail;
 }
 
 /** "3 days ago", once the browser knows what now is. */
