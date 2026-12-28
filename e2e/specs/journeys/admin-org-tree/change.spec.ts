@@ -24,6 +24,13 @@ test('an admin adds a team, renames it past a taken name, then deletes it', asyn
 
   await test.step('add', async () => {
     await org.button('Add team').click();
+    await expect(org.nameField).toBeFocused();
+    await expect(org.dialogButton('Cancel')).toBeVisible();
+    await expect(org.dialogButton('Add')).toBeVisible();
+    await expect(org.dialogButton('Close')).toBeVisible();
+    await expect(org.dialog().getByRole('radio')).toHaveCount(0);
+    await expect(org.dialog().getByRole('button', { name: /^Kind/ })).toHaveCount(0);
+    await expect(org.dialog().getByLabel(/^Kind/)).toHaveCount(0);
     await expectNoA11yViolations(page);
     await org.dialogButton('Add').click();
     await expect(org.dialog().getByText('Give the team a name.')).toBeVisible();

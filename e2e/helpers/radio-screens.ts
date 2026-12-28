@@ -44,17 +44,6 @@ export const RADIO_SCREENS: readonly RadioScreen[] = [
     },
   },
   {
-    name: 'new team',
-    persona: 'it-admin',
-    open: async (page) => {
-      const org = new OrgTreePage(page);
-      await org.open();
-      await org.button('Add team').click();
-      await org.dialog().getByRole('button', { name: /^Kind/ }).click();
-      return org.dialog();
-    },
-  },
-  {
     name: 'move a team',
     persona: 'it-admin',
     open: async (page) => {

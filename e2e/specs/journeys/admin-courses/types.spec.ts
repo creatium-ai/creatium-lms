@@ -63,7 +63,7 @@ test('a course of a type the page does not know is listed, opened and renamed', 
   await test.step('its name can change, and what it opens is not asked for', async () => {
     await courses.openTab('Details');
     await expect(courses.details.getByText('Another type')).toBeVisible();
-    await courses.link('Edit details').click();
+    await courses.editCourseDetails();
     await expect(courses.field('Course name')).toBeVisible();
     await expect(courses.field('Address')).toHaveCount(0);
     await courses.field('Course name').fill('Podcasts at work');
