@@ -51,7 +51,8 @@ const show = (current: BrandView = NONE) =>
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
 const waits = () => screen.getByRole('status', { name: COPY.state }).textContent;
-const marks = () => screen.queryAllByText(COPY.notLive).length;
+const marks = () =>
+  screen.queryAllByText(COPY.notLive).filter((mark) => !mark.closest('[data-live-state]')).length;
 const canPublish = () =>
   !screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled;
 const logo = () =>

@@ -23,9 +23,9 @@ const OTHERS = new Set(['font', 'font-family', 'border-radius']);
 const isWanted = (name: string): boolean =>
   name.startsWith('--') || PAINTS.has(name) || OTHERS.has(name);
 
-/** A page without a color or a font of its own shows no brand, such as one that refuses us. */
-const isBrand = ({ colors, headingFont, bodyFont }: WebsiteBrand): boolean =>
-  colors.main !== null || headingFont !== null || bodyFont !== null;
+/** Keep colors offered as dots even when none is strong enough to apply. */
+const isBrand = ({ colors, strongest, headingFont, bodyFont }: WebsiteBrand): boolean =>
+  colors.main !== null || strongest.length > 0 || headingFont !== null || bodyFont !== null;
 
 function brandOf({ texts, themeColor }: Sheets): WebsiteBrand | null {
   let left = MOST_CSS;

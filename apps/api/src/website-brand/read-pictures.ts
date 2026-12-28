@@ -7,6 +7,8 @@ import { type PicturePlaces } from './picture-places.js';
 import { TookTooLong } from './turns.js';
 import { deadline, readText, websiteReader, type ReadFile } from './website-files.js';
 
+export class UnreadableWebsite extends Error {}
+
 /** Beside the home page. */
 const MORE_PAGES = 2;
 /** How many photos are asked for, to find the few that will do. */
@@ -81,7 +83,10 @@ export async function readPictures(
   };
   const home = await placesAt(website.href);
   if (!home) {
-    return orLate(NONE, signal.aborted);
+    if (signal.aborted) {
+      throw new TookTooLong();
+    }
+    throw new UnreadableWebsite();
   }
   const more = await Promise.allSettled(home.about.slice(0, MORE_PAGES).map(placesAt));
   const pages = [home, ...more.flatMap((page) => ('value' in page ? (page.value ?? []) : []))];

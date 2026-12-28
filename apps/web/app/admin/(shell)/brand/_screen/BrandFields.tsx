@@ -60,7 +60,7 @@ export function BrandFields(props: BrandFieldsProps): JSX.Element {
       <S.Columns>
         <S.Groups>
           <SectionCard title={COPY.logo}>
-            <PictureRow brand={brand} site={site} kind="logo" name={COPY.yourLogo} original={logo} />
+            <PictureRow {...{ brand, site }} kind="logo" name={COPY.yourLogo} original={logo} />
           </SectionCard>
           <Color brand={brand} site={site} />
           <CompanyFontCard preview={previewFonts} draft={brand.font} busy={brand.busy} />

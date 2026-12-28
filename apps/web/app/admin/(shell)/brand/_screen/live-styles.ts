@@ -2,6 +2,7 @@
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { SHORT_SCREEN } from '@open-lms/maker-ui';
+import { companyGround, companyPhoto, paperGround } from '../../../_look/ground';
 
 const ON_PHONE = '[data-layout="phone"] &';
 
@@ -37,10 +38,19 @@ export const Place = styled('header')(({ theme }) => ({
   top: topsOf(theme).wide,
   zIndex: theme.zIndex.appBar - 2,
   [ON_PHONE]: { top: topsOf(theme).phone, [SHORT_SCREEN]: { top: topsOf(theme).short } },
-  display: 'flex',
+  display: 'grid',
+  gridTemplateColumns: '1fr auto auto',
   alignItems: 'center',
-  justifyContent: 'space-between',
-  background: theme.maker.surface.page,
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    inset: 0,
+    zIndex: -1,
+    background: paperGround(theme.maker.surface.page, 'var(--maker-ground-image)'),
+    backgroundAttachment: 'fixed',
+    '[data-company-look] &': companyGround,
+    '[data-company-photo] &': companyPhoto,
+  },
   marginBottom: theme.maker.controlHeight.md,
   '& h1': {
     color: theme.maker.rail.bg,
@@ -51,14 +61,30 @@ export const Place = styled('header')(({ theme }) => ({
   },
   '& p': { marginTop: 0, lineHeight: 1.5, fontWeight: 400 },
   '@media (max-width: 700px)': {
+    gridTemplateColumns: '1fr auto',
+    gridTemplateRows: 'auto 18px',
     marginBottom: theme.maker.space.lg,
+    '& > :first-child': { gridArea: '1 / 1' },
     '& p': { display: 'none' },
+  },
+}));
+
+export const Waiting = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
+  whiteSpace: 'nowrap',
+  marginRight: theme.maker.space.sm,
+  '@media (max-width: 700px)': {
+    gridArea: '2 / 1',
+    marginRight: 0,
+    lineHeight: '18px',
   },
 }));
 
 export const Actions = styled('div')(({ theme }) => ({
   display: 'flex',
   gap: theme.maker.space.xs,
+  '@media (max-width: 700px)': { gridArea: '1 / 2 / 3' },
   '@media (max-width: 359.95px)': {
     gap: 0,
     '& > button': { paddingInline: theme.maker.space.xs },

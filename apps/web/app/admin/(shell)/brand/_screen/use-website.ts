@@ -1,8 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { WebsitePictures } from '@open-lms/contracts';
-import { websiteColors, websiteFile } from './site-choice';
+import { websiteChoice, websiteFile } from './site-choice';
 import type { BrandDraft } from './use-brand';
 import { suggestBrand, suggestPictures } from './website';
 import { failureOf } from './copy';
@@ -15,52 +15,57 @@ const problems = {
   busy: 'Please wait a moment before trying again.',
   refused: 'Ask an administrator for permission to read website suggestions.',
   signed_out: 'Sign in again to look up a website.',
-  failed: 'We couldn’t read this website. Try again or choose your own colors and pictures below.',
+  failed: 'We could not read this website. Check the address, or add your logo below.',
 };
 
 interface Found extends WebsitePictures {
   colors: string[];
   errors: string[];
   addedLogo: boolean;
-  addedColor: boolean;
+  previousLogo: BrandDraft['unsaved']['pictures']['logo'];
+  main: string | null;
 }
 
 const failed = () => ({ kind: 'failed' }) as const;
-async function search(address: string) {
+async function search(address: string, signal: AbortSignal) {
   const [look, pictures] = await Promise.all([
-    suggestBrand({ address }).catch(failed),
-    suggestPictures({ address }).catch(failed),
+    suggestBrand({ address }, signal).catch(failed),
+    suggestPictures({ address }, signal).catch(failed),
   ]);
   const errors = [look, pictures].flatMap((answer) =>
     answer.kind === 'ready' ? [] : [problems[answer.kind]],
   );
   return {
-    colors: look.kind === 'ready' ? websiteColors(look.value.brand) : [],
+    ...websiteChoice(look.kind === 'ready' ? look.value.brand : null),
     ...(pictures.kind === 'ready' ? pictures.value : { logos: [], photos: [] }),
     errors: [...new Set(errors)],
   };
 }
 
 function summary(found: Found, brand: BrandDraft): string {
-  const logo = found.addedLogo && !!brand.unsaved.pictures.logo;
-  const color = found.addedColor && found.colors.includes(brand.unsaved.look?.mainColor ?? '');
-  if (!logo && !color) {
-    return noDraft(found);
+  const { logo: picture } = brand.unsaved.pictures;
+  const logo = found.addedLogo && picture && picture !== found.previousLogo;
+  const color = found.main && found.main === brand.unsaved.look?.mainColor;
+  if (logo) {
+    return color ? 'Logo and color added' : 'Logo added';
   }
-  const single = logo ? 'Logo' : 'Colors';
-  const what = logo && color ? 'Logo and colors' : single;
-  return what + ' added. Not live until you publish.';
+  if (color) {
+    return 'Color added';
+  }
+  return choices(found);
 }
 
-function noDraft(found: Found) {
-  if (found.errors.length || found.colors.length || found.logos.length) {
-    return '';
+function choices(found: Found) {
+  if (found.colors.length) {
+    return 'Choose a color';
   }
-  return found.photos.length ? 'Choose your own below.' : 'Nothing found. Choose your own below.';
+  if (found.photos.length) {
+    return 'Photos found';
+  }
+  return found.errors.length || found.logos.length ? '' : 'Nothing found.';
 }
 
 interface Turns {
-  search: number;
   logo: number;
   color: number;
 }
@@ -69,18 +74,17 @@ async function lookup(
   address: string,
   draft: BrandDraft,
   edits: Turns,
+  signal: AbortSignal,
 ): Promise<Found | undefined> {
-  const turn = ++edits.search;
   const { logo, color } = edits;
-  const current = () => turn === edits.search;
-  const result = await search(address.trim());
+  const current = () => !signal.aborted;
+  const result = await search(address.trim(), signal);
   if (!current()) {
     return;
   }
   const first = result.logos[0];
-  const main = result.colors[0];
-  const addedColor = !!main && color === edits.color;
-  if (addedColor) {
+  const main = color === edits.color ? result.main : null;
+  if (main) {
     draft.suggestColor(main);
   }
   const addedLogo = !!first && logo === edits.logo;
@@ -90,7 +94,29 @@ async function lookup(
   if (!current()) {
     return;
   }
-  return { ...result, addedColor, addedLogo: addedLogo && logo === edits.logo };
+  return {
+    ...result,
+    main: color === edits.color ? main : null,
+    addedLogo: addedLogo && logo === edits.logo,
+    previousLogo: draft.unsaved.pictures.logo,
+  };
+}
+
+function useRunning(setLoading: (loading: boolean) => void) {
+  const running = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const stop = () => running.current?.abort();
+    const leave = () => {
+      stop();
+      setLoading(false);
+    };
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      stop();
+    };
+  }, []);
+  return running;
 }
 
 export type Website = ReturnType<typeof useWebsite>['site'];
@@ -101,22 +127,27 @@ export function useWebsite(draft: BrandDraft) {
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [found, setFound] = useState<Found>();
-  const turns = useRef({ search: 0, logo: 0, color: 0 });
+  const turns = useRef({ logo: 0, color: 0 });
+  const running = useRunning(setLoading);
   function edit(value: string) {
-    turns.current.search++;
+    running.current?.abort();
     setAddress(value);
     setLoading(false);
     setFound(undefined);
   }
   const find = async () => {
-    if (!address.trim() || loading) {
+    if (!address.trim()) {
       return;
     }
+    running.current?.abort();
+    const controller = new AbortController();
+    running.current = controller;
     setLoading(true);
-    const result = await lookup(address, draft, turns.current);
+    const result = await lookup(address, draft, turns.current, controller.signal);
     if (!result) {
       return;
     }
+    running.current = null;
     setFound(result);
     setLoading(false);
   };

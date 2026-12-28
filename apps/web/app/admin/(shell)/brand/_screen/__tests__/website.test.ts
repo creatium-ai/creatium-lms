@@ -43,7 +43,23 @@ describe('company website suggestions', () => {
       body: { address },
       shape: WebsiteBrandAnswer,
       timeoutMs: 25_000,
+      signal: expect.any(AbortSignal),
     });
+  });
+  it('passes a canceled search through both admin routes', async () => {
+    const caller = new AbortController();
+    vi.mocked(callApi).mockResolvedValue({ ok: true, data: { brand: null } });
+    await Promise.all([
+      suggestBrand({ address }, caller.signal),
+      suggestPictures({ address }, caller.signal),
+    ]);
+    const signals = vi.mocked(callApi).mock.calls.map(([call]) => call.signal?.aborted);
+    expect(signals).toEqual([false, false]);
+    caller.abort();
+    expect(vi.mocked(callApi).mock.calls.map(([call]) => call.signal?.aborted)).toEqual([
+      true,
+      true,
+    ]);
   });
   it('refuses cross-site searches before contacting the API', async () => {
     const request = new Request('https://lms.example/admin-api/website-pictures', {
@@ -75,6 +91,7 @@ describe('company website suggestions', () => {
       body: { address },
       shape: WebsitePictures,
       timeoutMs: 25_000,
+      signal: expect.any(AbortSignal),
     });
   });
   it.each([

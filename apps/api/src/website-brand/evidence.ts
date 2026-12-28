@@ -1,5 +1,5 @@
 import { colorOf } from './color.js';
-import { isFor, type Rule } from './css.js';
+import { isFor, selectorsOf, type Rule } from './css.js';
 import { type Variables } from './variables.js';
 
 /** Everything a website says about its looks, before anything is chosen. */
@@ -42,6 +42,7 @@ const ASIDE =
   /(success|error|danger|warning|invalid|alert|onetrust|cookie|consent|focus|disabled|recaptcha|swiper)/i;
 
 const STATE = /(?:^|[-_:])(hover|active|focus|pressed|visited)(?:[-_:]|\b)/i;
+const onlyStates = (rule: Rule) => selectorsOf(rule).every((part) => STATE.test(part));
 const BUTTON = /(^button\b|\bbtn|button|[._-]cta\b)/i;
 const BAR = /(^header\b|^nav\b|^footer\b|navbar|site-header|site-footer|masthead)/i;
 const LINK = /^a(:link)?$/i;
@@ -122,7 +123,7 @@ export function candidatesOf({ rules, variables, themeColor }: Styles): Candidat
     }
   }
   for (const rule of rules) {
-    if (ASIDE.test(rule.selector) || STATE.test(rule.selector)) {
+    if (selectorsOf(rule).every((part) => ASIDE.test(part)) || onlyStates(rule)) {
       continue;
     }
     for (const [property, value] of rule.sets) {
@@ -142,7 +143,7 @@ export function paintOf(
 ): string | undefined {
   let found: string | undefined;
   for (const rule of rules) {
-    if (!STATE.test(rule.selector) && isFor(rule, selector)) {
+    if (!onlyStates(rule) && isFor(rule, selector)) {
       for (const [property, value] of rule.sets) {
         found = (properties.includes(property) && colorOf(variables.filled(value))) || found;
       }

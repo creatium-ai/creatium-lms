@@ -1,4 +1,4 @@
-import { type WebsiteBrand } from '@open-lms/contracts';
+import { MOST_STRONGEST, type WebsiteBrand } from '@open-lms/contracts';
 import { type Fetch } from '../lti/tool-fetch.js';
 import { inChild } from './in-child.js';
 import { MOST_CSS, type RunJob } from './jobs.js';
@@ -58,18 +58,18 @@ async function brandAt(read: ReadFile, website: URL, run: RunJob): Promise<Websi
     page.sheets.map((sheet) => readText(read, new URL(sheet), 'text/css')),
   );
   const texts = firstOf([...sheets.map((sheet) => sheet?.text ?? ''), page.style], MOST_CSS);
-  const brand = await run('brand', { texts, themeColor: page.themeColor ?? page.maskColor });
+  const brand = await run('brand', { texts, themeColor: page.themeColor });
   if (brand === undefined || brand?.colors.main) {
     return brand ?? null;
   }
-  const main = await logoFallback(read, run, file, page.sheets.length);
+  const main = (await logoFallback(read, run, file, page.sheets.length)) ?? page.maskColor;
   if (!main) {
     return brand;
   }
-  return withLogo(brand, main);
+  return withFallback(brand, main);
 }
 
-function withLogo(brand: WebsiteBrand | null, main: string): WebsiteBrand {
+function withFallback(brand: WebsiteBrand | null, main: string): WebsiteBrand {
   const colors = brand?.colors ?? {
     second: null,
     accent: null,
@@ -83,7 +83,7 @@ function withLogo(brand: WebsiteBrand | null, main: string): WebsiteBrand {
     corners: null,
     ...brand,
     colors: { ...colors, main },
-    strongest: [main],
+    strongest: [...new Set([main, ...(brand?.strongest ?? [])])].slice(0, MOST_STRONGEST),
   };
 }
 

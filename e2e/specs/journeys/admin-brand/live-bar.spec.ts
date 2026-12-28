@@ -12,7 +12,6 @@ test.skip(noMockApi, 'signs in through the mock API');
 const ONE = '1 change is not live yet: Learner theme';
 /** A small phone, and a window of 1280 × 720 at 200% zoom. */
 const TIGHT: readonly Size[] = [
-  { name: 'narrow phone', width: 320, height: 640, shell: 'phone' },
   { name: 'small phone', width: 360, height: 640, shell: 'phone' },
   { name: '200% zoom', width: 640, height: 360, shell: 'phone' },
 ];
@@ -37,9 +36,12 @@ const isUnderBar = (page: Page) =>
 
 async function expectCalmBar(brand: BrandPage, page: Page): Promise<void> {
   await brand.scrollTo('top');
+  const waiting = brand.bar.getByText('Not live yet', { exact: true });
+  await expect(waiting).toHaveCount(0);
   const before = await brand.cardTops();
   await brand.look('Room').check({ force: true });
   await expect(brand.state).toHaveText(ONE);
+  await expect(waiting).toBeVisible();
   expect(await brand.cardTops(), 'nothing jumps as Undo appears').toEqual(before);
   await brand.scrollTo('top');
   const title = await boxOf(brand.title);
@@ -75,7 +77,7 @@ for (const size of [...EDGE_SIZES, ...SIZES, ...TIGHT]) {
   });
 }
 
-for (const size of [...TIGHT, { width: 1280, height: 720 }]) {
+for (const size of [EDGE_SIZES[0], ...TIGHT, { width: 1280, height: 720 }]) {
   test(`no control is under the bar when the keyboard gets to it, at ${size.width}`, async ({
     page,
     signInAs,
@@ -104,7 +106,7 @@ for (const size of [...TIGHT, { width: 1280, height: 720 }]) {
     // Each press lands on the window itself, not on the bar.
     await setColor(page, '#7A1F2B');
     await expect(brand.state).toHaveText('2 changes are not live yet: Learner theme, Color');
-    await expect(page.getByText('Not live yet', { exact: true })).toHaveCount(2);
+    await expect(brand.bar.getByText('Not live yet', { exact: true })).toBeVisible();
     await expectSound(page);
   });
 }

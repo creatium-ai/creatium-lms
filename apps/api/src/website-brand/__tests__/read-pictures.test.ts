@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type RunJob } from '../jobs.js';
 import { measured } from '../picture-size.js';
 import { readBrand } from '../read-brand.js';
-import { readPictures } from '../read-pictures.js';
+import { readPictures, UnreadableWebsite } from '../read-pictures.js';
 import { here } from './here.js';
 import { jpeg, png, webp } from './pictures.js';
 import { TookTooLong } from '../turns.js';
@@ -89,6 +89,28 @@ describe('the logo', () => {
     const texts = logos.map(({ data }) => Buffer.from(data, 'base64').toString());
     const starts = texts.map((text) => /d="(\w+)/.exec(text)?.[1]);
     expect(starts).toEqual(['M0', 'M2', 'M1']);
+  });
+
+  it('skips controls inside a brand header but keeps a home link and a named logo', async () => {
+    const icon = (id: string) =>
+      '<svg id="' + id + '" viewBox="0 0 16 16"><circle fill="#1234bb" r="4"/></svg>';
+    const { logos } = await pictures(
+      `<header class="brand-bar">
+        <button>${icon('arrow')}</button>
+        <form role="search">${icon('glass')}</form>
+        <form><label><input type="search"></label>${icon('lens')}</form>
+        <a href="#" aria-label="Menu">${icon('bars')}</a>
+        <a href="/login">${icon('person')}</a>
+        <a href="/bag">${icon('bag')}<span>Cart</span></a>
+        <a href="/" aria-label="Account">${icon('home')}</a>
+        <button>${icon('logo')}</button>
+      </header>`,
+    );
+    const drawings = logos.map(({ data }) => Buffer.from(data, 'base64').toString());
+    expect(drawings).toEqual([
+      expect.stringContaining('id="home"'),
+      expect.stringContaining('id="logo"'),
+    ]);
   });
 
   it('takes one place when the page shows it twice', async () => {
@@ -189,9 +211,9 @@ describe('the photos', () => {
   });
 });
 
-it('finds nothing where nothing answers', async () => {
+it('tells an unreadable site from a page without pictures', async () => {
   const { fetch } = websiteWith({});
-  expect(await readPictures(fetch, new URL(HOME), here)).toEqual({ logos: [], photos: [] });
+  await expect(readPictures(fetch, new URL(HOME), here)).rejects.toBeInstanceOf(UnreadableWebsite);
 });
 
 it.each(['shortcut icon', 'mask-icon', 'icon'])('accepts %s as a fallback logo', async (rel) => {
