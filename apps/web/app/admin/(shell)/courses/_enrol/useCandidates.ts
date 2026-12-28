@@ -58,7 +58,12 @@ export function useCandidates(): Candidates {
     if (result.kind !== 'people') {
       setFailure(result);
       // Keep earlier pages only for the same search and while access still holds.
-      if (after === null || result.kind === 'signed_out' || result.kind === 'forbidden') {
+      if (
+        after === null ||
+        result.restart ||
+        result.kind === 'signed_out' ||
+        result.kind === 'forbidden'
+      ) {
         setFound(NOBODY);
       }
       return;

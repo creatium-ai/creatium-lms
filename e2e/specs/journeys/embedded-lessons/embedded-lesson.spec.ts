@@ -33,7 +33,7 @@ test('an author adds an embed code, and the lesson is listed as a video', async 
   const { courses } = modules;
   await signInAs('author');
   await courses.startCourse('Selling with questions');
-  await courses.startItem('Untitled', 'Video');
+  await courses.startItem('Module 1', 'Video');
   await courses.dialogField('Link').fill(CODE);
   await expect(courses.dialogField('Embed code')).toHaveValue(VIDEO);
   await expect(courses.dialog.getByText('Embed code recognized.')).toBeVisible();

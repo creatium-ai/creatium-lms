@@ -1,7 +1,7 @@
 import type { LearnerThemeId } from '@open-lms/contracts';
 import type { PictureKind } from '../../../../_api/brand';
 import { CLOSED_MESSAGE, COMPANY_STATES, DEACTIVATED_MESSAGE } from '../../../_ui/state-copy';
-import type { ChangeFailure, PictureFailure } from './change';
+import type { BrandFailure, ChangeFailure } from './change';
 
 export const COPY = {
   title: 'Brand',
@@ -22,23 +22,18 @@ export const COPY = {
   },
   about: 'How your site looks to everyone.',
   state: 'What is live',
-  current: 'Everything here is live.',
   notLive: 'Not live yet',
   live: 'Live now',
   undo: 'Undo',
-  undone: 'Undone. Everything here is live.',
+  undone: 'Undone.',
   theme: 'Learner theme',
   themeHint: 'What learners see. Only this one opens.',
   logo: 'Logo',
-  logoAndColor: 'Logo and color',
-  logoAndColorHint: 'On every page.',
-  sample: 'A button and a link in this color',
-  sampleButton: 'Button',
-  sampleLink: 'Link',
+  website: 'Start from your website',
   yourLogo: 'Your logo',
+  icon: 'Tab icon',
   color: 'Color',
   pictures: 'Pictures',
-  picturesHint: 'One picture for each of these pages.',
   change: 'Change',
   reset: 'Reset',
   unreadable: 'This file could not be used. Choose an SVG, PNG, JPG or WebP picture.',
@@ -59,18 +54,15 @@ export const PICTURE_NAMES = {
   adminHome: 'Admin home',
 } as const;
 
-/** Where each picture is seen. */
-export const PICTURE_PLACES = {
-  signIn: 'Everyone sees it first',
-  background: 'Behind the learner’s Home',
-  adminHome: 'On your own Home',
-} as const;
-
 /** Said in full to a screen reader; the word on the button comes first, for voice control. */
-export const resetNameOf = (kind: PictureKind): string =>
-  kind === 'logo'
+export function resetNameOf(kind: PictureKind): string {
+  if (kind === 'icon') {
+    return 'Reset: use the default tab icon';
+  }
+  return kind === 'logo'
     ? 'Reset: use the original logo'
     : `Reset: use the original picture for ${PICTURE_NAMES[kind]}`;
+}
 
 const FAILURES: Readonly<Record<ChangeFailure, string>> = {
   invalid: 'Something here could not be saved. Check the colors and pictures.',
@@ -88,7 +80,11 @@ export const failureOf = (kind: ChangeFailure): string => FAILURES[kind];
 const PARTLY_SAVED = `${COMPANY_STATES.company_changed.title}. Only some of your changes were saved.`;
 
 /** Why it was not saved. A company's own limit comes with its own words. */
-export function wordsFor(failure: PictureFailure, someSaved = false): string {
+export function wordsFor(failure: BrandFailure, someSaved = false): string {
+  if (failure.kind === 'icon_changed') {
+    const changed = 'The tab icon changed. Reload the page to see the current icon.';
+    return someSaved ? `Some changes were saved. ${changed}` : changed;
+  }
   if (failure.kind === 'company_limit') {
     return failure.message;
   }

@@ -6,6 +6,7 @@ import { BookMark } from '../../_brand/BookMark';
 export interface EntryBrand {
   name: string;
   picture: string | null;
+  icon?: string | null;
   /** An organisation's own colors, once the address says whose sign-in this is. */
   look?: BrandLook | null;
   /** Its own picture for this page. */

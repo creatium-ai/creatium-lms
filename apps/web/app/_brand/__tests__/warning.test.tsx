@@ -1,12 +1,12 @@
 import { ThemeProvider } from '@mui/material/styles';
 import { contrastRatio, createMakerTheme, makerThemeOptions } from '@open-lms/maker-ui';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Track } from '../../admin/(shell)/analytics/_screen/styles';
-import { DeleteButton } from '../../admin/(shell)/courses/_course/panel-styles';
+import { CourseMenu } from '../../admin/(shell)/courses/_course/CourseMenu';
 import { Facts, RemoveButton } from '../../admin/(shell)/courses/_learners/dialog-styles';
 import { Word } from '../../admin/(shell)/courses/_learners/styles';
 import { Word as PersonWord } from '../../admin/(shell)/people/_list/row-styles';
@@ -56,11 +56,37 @@ const BAD: [string, ReactNode, 'color' | 'backgroundColor'][] = [
     'backgroundColor',
   ],
   ['removing a learner', <RemoveButton data-testid="x" key="4" />, 'color'],
-  ['deleting a course', <DeleteButton data-testid="x" key="5" />, 'color'],
   ['a change that is seldom made', <QuietButton data-testid="x" key="6" />, 'color'],
 ];
 
 describe('what asks for attention', () => {
+  it('keeps the danger color on Delete course in every company', () => {
+    const color = (look: typeof STANDARD_LOOK) => {
+      const { unmount } = render(
+        <ThemeProvider theme={themeOf(look)}>
+          <CourseMenu
+            title="Safety"
+            manage
+            busy={false}
+            onCopy={() => undefined}
+            onDelete={() => undefined}
+          />
+        </ThemeProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'More: Safety' }));
+      const item = screen.getByRole('menuitem', { name: 'Delete course' });
+      expect(item.getAttribute('data-danger')).toBe('true');
+      const found = getComputedStyle(item).color;
+      unmount();
+      return found;
+    };
+    const ours = color(STANDARD_LOOK);
+    expect(ours).toMatch(/^rgb/);
+    for (const look of COMPANIES) {
+      expect(color(look), look.mainColor).toBe(ours);
+    }
+  });
+
   it.each(BAD)('has the same color in every company: %s', (_name, what, name) => {
     const ours = drawn(STANDARD_LOOK, what, name);
     expect(ours).toMatch(/^rgb/);

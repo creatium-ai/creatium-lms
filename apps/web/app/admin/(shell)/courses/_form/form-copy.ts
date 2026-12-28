@@ -67,7 +67,13 @@ export const FORM_COPY = {
 /** Said when someone else saved a field first that was changed here too. */
 export const MEANWHILE_COPY = {
   isNow: (label: string, theirs: string): string => `${label} is now ${theirs}.`,
+  picture: 'Cover picture',
+  different: 'different',
+  keep: 'Keep their picture',
+  detailsSaved: 'Your other changes are saved, but not the picture.',
   decide: 'Yours is still in the form. Save again to replace theirs.',
+  changedSince: 'This course was changed after you opened it, so nothing was saved.',
+  decideSince: 'What you chose is still in the form. Save again to replace what is there now.',
   others: 'Their other changes are in the form too.',
   notRead: 'Save again in a moment. What you typed stays here.',
 } as const;

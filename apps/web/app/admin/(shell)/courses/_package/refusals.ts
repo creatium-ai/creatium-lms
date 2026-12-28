@@ -3,6 +3,7 @@ import {
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
+  type CompanyLimitKind,
 } from '@open-lms/contracts';
 import { CHANGED_MESSAGE, CLOSED_MESSAGE } from '../../../_ui/state-copy';
 import type { PackageProblem } from './look';
@@ -133,17 +134,25 @@ const IN_PLACE: Readonly<Record<Into, Readonly<Record<string, string>>>> = {
 const known = (texts: Readonly<Record<string, string>>, code: string): string | undefined =>
   Object.hasOwn(texts, code) ? texts[code] : undefined;
 
+const LIMIT_OF: Readonly<Partial<Record<string, CompanyLimitKind>>> = {
+  company_storage_limit: 'storage',
+  company_categories_limit: 'categories',
+};
+
+/** What an answer says that means the same for every file that is sent. */
+export function answerOf(code: string, limit?: number): string {
+  const kind = LIMIT_OF[code];
+  return kind && limit ? companyLimitMessage(kind, limit) : (known(ANSWERS, code) ?? UNKNOWN);
+}
+
 function answerText({ code, limit, changesType, allSent, into }: Refusal): string {
-  if (code === 'company_storage_limit' && limit) {
-    return companyLimitMessage('storage', limit);
-  }
   if (code === 'conflict') {
     return changesType ? CONFLICT[into] : BUSY;
   }
   if (allSent && (code === 'unreachable' || code === 'unexpected')) {
     return LOST_AFTER;
   }
-  return known(IN_PLACE[into], code) ?? known(ANSWERS, code) ?? UNKNOWN;
+  return known(IN_PLACE[into], code) ?? answerOf(code, limit);
 }
 
 /** Why a package was not added, each reason once, in words of our own. */
