@@ -1,15 +1,15 @@
 'use client';
 
+import { makerTokens } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
+import { NARROW } from '../write-styles';
 
 // Keep the editor surround separate from the warm paper used elsewhere.
-const GROUND = '#f6f8f9';
-const TOOLS = '#e8eef1';
-const EDGE = '#ccd7dc';
-const MARGIN = '#dbe3e5';
-const PAGE = '#fff';
+const GROUND = makerTokens.teal['50'];
+const EDGE = makerTokens.border.default;
+const MARGIN = makerTokens.teal['100'];
+const PAGE = makerTokens.paper.white;
 
-const NARROW = '@media (max-width: 799.95px)';
 export const WIDE = '@media (min-width: 1280px)';
 
 export const Frame = styled('div')(({ theme }) => ({
@@ -22,26 +22,10 @@ export const Header = styled('header')({
   position: 'sticky',
   top: 0,
   zIndex: 2,
-  padding: '6px 14px 0',
-  background: GROUND,
-  '& [role="toolbar"]': {
-    justifySelf: 'stretch',
-    background: TOOLS,
-    borderColor: 'transparent',
-    padding: '3px 8px',
-    gap: 6,
-    '& [data-palette]': { gap: 6 },
-    '@media (pointer: fine) and (min-width: 1280px)': {
-      '& button': { width: 32, height: 34 },
-      '& select': { height: 34 },
-      '& svg': { width: 18, height: 18 },
-    },
-  },
-  [NARROW]: {
-    paddingInline: 10,
-    '& [role="toolbar"]': { padding: '3px 4px', gap: 4 },
-    '& [role="toolbar"] > select': { width: 'min(84px, 23vw)' },
-  },
+  paddingBlockStart: makerTokens.space.xs,
+  paddingInline: makerTokens.space.md,
+  background: PAGE,
+  [NARROW]: { paddingInline: makerTokens.space.xs },
 });
 
 export const Top = styled('div')(({ theme }) => ({
@@ -60,14 +44,14 @@ export const Top = styled('div')(({ theme }) => ({
     margin: 0,
     fontSize: 18,
     lineHeight: 1.25,
-    padding: '3px 7px',
+    paddingBlock: makerTokens.space.xxs,
+    paddingInline: makerTokens.space.xs,
     letterSpacing: '-0.02em',
     maxHeight: 70,
     overflow: 'auto',
     borderRadius: 6,
     '&:focus': { outline: `2px solid ${theme.maker.border.focused}` },
   },
-  '& > div:has([role="status"])': { minHeight: 0 },
   '@supports (field-sizing: content)': {
     '@media (min-width: 800px)': {
       gridTemplateColumns: 'fit-content(45%) minmax(0, 1fr) auto',
@@ -86,17 +70,16 @@ export const Top = styled('div')(({ theme }) => ({
 export const Menus = styled('nav')(({ theme }) => ({
   gridArea: 'menus',
   display: 'flex',
-  gap: 1,
   '& > button': {
     ...theme.typography.bodySm,
     border: 0,
     color: 'inherit',
     background: 'transparent',
-    height: 27,
+    height: makerTokens.controlHeight.xs,
     padding: '0 8px',
     borderRadius: 6,
     cursor: 'pointer',
-    '&:hover,&[aria-expanded="true"]': { background: theme.maker.surface.overlay },
+    '&:hover,&[aria-expanded="true"]': { background: GROUND },
     '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}` },
   },
   '& > button[data-compact]': { display: 'none' },
@@ -146,16 +129,17 @@ export const Ruler = styled('div')(({ theme }) => ({
 export const Workspace = styled('div')({
   display: 'grid',
   gridTemplateColumns: 'minmax(0,1fr)',
-  padding: '6px 14px 0',
+  paddingBlockStart: makerTokens.space.xs,
+  paddingInline: makerTokens.space.md,
   [WIDE]: { gridTemplateColumns: 'minmax(0,1fr) 816px minmax(0,1fr)' },
-  [NARROW]: { paddingInline: 10 },
+  [NARROW]: { paddingInline: makerTokens.space.xs },
 });
 
 export const Heading = styled('h1')(({ theme }) => ({
   margin: '0 0 20px',
   fontSize: 34,
   lineHeight: 1.22,
-  fontWeight: 550,
+  fontWeight: makerTokens.fontWeight.semibold,
   letterSpacing: '-0.03em',
   color: theme.maker.scale.teal['700'],
   '& > button': {
@@ -180,14 +164,5 @@ export const Paper = styled('div')({
   maxWidth: 816,
   marginInline: 'auto',
   minWidth: 0,
-  '& > div': {
-    width: '100%',
-    background: PAGE,
-    borderColor: EDGE,
-    padding: '80px 96px',
-    borderRadius: 5,
-    minHeight: '100dvh',
-  },
   [WIDE]: { gridColumn: 2, gridRow: 1 },
-  [NARROW]: { '& > div': { padding: '28px 20px 60px' } },
 });

@@ -1,3 +1,4 @@
+import { png } from '../../website-brand/__tests__/pictures.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
 import { DELETION, REMOVAL, type Things } from './things.js';
@@ -203,6 +204,12 @@ const requests: Record<string, With | With[]> = {
     () => PICTURE,
   ),
   'DELETE /admin/brand/sign-in': at(() => '/admin/brand/sign-in'),
+  'GET /me/brand/icon': at(() => '/me/brand/icon'),
+  'PUT /admin/brand/icon': at(
+    () => '/admin/brand/icon',
+    () => ({ contentType: 'image/png', data: png(32, 32).toString('base64') }),
+  ),
+  'DELETE /admin/brand/icon': at(() => '/admin/brand/icon'),
   'GET /me/brand/admin-home': at(() => '/me/brand/admin-home'),
   'PUT /admin/brand/admin-home': at(
     () => '/admin/brand/admin-home',

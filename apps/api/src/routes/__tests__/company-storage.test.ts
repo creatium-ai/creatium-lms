@@ -1,3 +1,4 @@
+import { png } from '../../website-brand/__tests__/pictures.js';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LaunchResponse } from '@open-lms/contracts';
@@ -133,15 +134,16 @@ describe('one storage limit across upload routes', () => {
 
   it.each([
     '/admin/brand/logo',
+    '/admin/brand/icon',
     '/admin/brand/background',
     '/admin/brand/sign-in',
     '/admin/brand/admin-home',
     '/admin/ai-coach/picture',
   ])('refuses %s before parsing a body and checks the decoded bytes on save', async (path) => {
-    const picture = {
-      contentType: 'image/jpeg',
-      data: Buffer.from([255, 216, 255, 42]).toString('base64'),
-    };
+    const picture =
+      path === '/admin/brand/icon'
+        ? { contentType: 'image/png', data: png(32, 32).toString('base64') }
+        : { contentType: 'image/jpeg', data: Buffer.from([255, 216, 255, 42]).toString('base64') };
     const full = await fill(author);
     refused(await author.call('put', path, {}));
     expect((await other.call('put', path, picture)).status).toBe(200);
@@ -157,6 +159,18 @@ describe('one storage limit across upload routes', () => {
     expect((await author.call('delete', gone)).status).toBe(200);
     await fill(author, MiB - 3);
     refused(await author.call('put', path, picture));
+  });
+
+  it('counts an icon once, credits replacements and frees space on reset', async () => {
+    const path = '/admin/brand/icon';
+    const bytes = png(64, 64);
+    const picture = { contentType: 'image/png', data: bytes.toString('base64') };
+    await fill(author, MiB - bytes.length);
+    expect((await author.call('put', path, picture)).status).toBe(200);
+    refused(await begin(author, 1));
+    expect((await author.call('put', path, picture)).status).toBe(200);
+    expect((await author.call('delete', path)).status).toBe(200);
+    expect((await begin(author, bytes.length)).status).toBe(201);
   });
 
   it.each(['scorm', 'cmi5'])(

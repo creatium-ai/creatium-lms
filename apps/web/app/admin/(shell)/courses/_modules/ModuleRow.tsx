@@ -3,8 +3,9 @@
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { Button, Menu, PlusIcon, type MenuEntry } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { moduleName, ownName } from '../../../../_api/module-name';
 import { useTakesPackages } from '../_package/PackagesStatus';
-import { UNTITLED, type DraftModule } from './draft';
+import type { DraftModule } from './draft';
 import { EDITOR_COPY as C, LIMIT_COPY } from './editor-copy';
 import * as S from './editor-styles';
 import { Grip } from './Grip';
@@ -44,14 +45,14 @@ function NameField({ module, place, editor, busy }: ModuleRowProps): JSX.Element
     <S.NameField
       data-name={key}
       aria-label={C.moduleName(place)}
+      placeholder={C.noName}
       value={title}
       maxLength={MAX_TITLE_LENGTH}
       autoComplete="off"
       disabled={busy}
-      // Not a name someone gave, so what is typed takes its place.
-      onFocus={({ target }) => (title === UNTITLED ? target.select() : undefined)}
       onChange={(event) => editor.renameModule(key, event.target.value)}
-      onBlur={() => (title.trim() === '' ? editor.renameModule(key, UNTITLED) : undefined)}
+      // What counts as no name leaves the field empty, so that it says so.
+      onBlur={() => (title && !ownName(title) ? editor.renameModule(key, '') : undefined)}
     />
   );
 }
@@ -62,11 +63,11 @@ interface AddButtonProps {
 }
 
 function AddButton({ variant, row }: AddButtonProps): JSX.Element {
-  const { module, editor, busy, isCourseFull } = row;
+  const { module, place, editor, busy, isCourseFull } = row;
   return (
     <Button
       variant={variant}
-      aria-label={C.addItemTo(module.title.trim() || UNTITLED)}
+      aria-label={C.addItemTo(moduleName(module.title, place))}
       disabled={busy || isCourseFull || isModuleFull(module)}
       onClick={() => editor.ask({ kind: 'add', moduleKey: module.key })}
     >
@@ -111,7 +112,6 @@ function Items(row: ModuleRowProps): JSX.Element {
 export function ModuleRow(props: ModuleRowProps): JSX.Element {
   const { module, place, start, drag, mark, busy } = props;
   const { key, items } = module;
-  const title = module.title.trim() || UNTITLED;
   const isEmpty = items.length === 0;
   const isTarget = mark?.key === key && mark.side !== 'inside';
   return (
@@ -121,7 +121,11 @@ export function ModuleRow(props: ModuleRowProps): JSX.Element {
           <Grip of="module" onGrab={(event) => start(event, { of: 'module', key })} />
           <NameField {...props} />
           <span data-menu={key}>
-            <Menu label={C.moduleActions(place, title)} items={entriesOf(props)} disabled={busy} />
+            <Menu
+              label={C.moduleActions(place, module.title.trim())}
+              items={entriesOf(props)}
+              disabled={busy}
+            />
           </span>
         </S.Head>
         {isEmpty ? <Nothing {...props} /> : <Items {...props} />}

@@ -22,6 +22,7 @@ import {
   type AttemptResult,
   type Database,
 } from '@open-lms/db';
+import { z } from 'zod';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
@@ -54,14 +55,19 @@ function registerMyCourses(api: Api, db: () => Database): void {
     method: 'get',
     path: '/me/courses',
     access: ACCESS,
-    query: PageQuery,
+    query: PageQuery.extend({ pathDates: z.literal('true').optional() }),
     response: MyCourseList,
     mcp: listMyCoursesTool,
     handler: async ({ principal, query }) => {
       const learner = { organisationId: principal.organisationId, userId: principal.id };
       const after = decodeCursor(MyCoursesListKey, query.cursor);
       const [page, activeCourseId] = await Promise.all([
-        listMyCourses(db(), { ...learner, after, limit: query.limit }),
+        listMyCourses(db(), {
+          ...learner,
+          after,
+          limit: query.limit,
+          includePathDates: query.pathDates === 'true',
+        }),
         after ? undefined : findActiveCourse(db(), learner),
       ]);
       return {

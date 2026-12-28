@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedEnrolment, unnamed, type SeededEnrolment } from '../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
-import { whileChanging } from '../../__tests__/while-changing.js';
+import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { auditEvents, enrolments } from '../../schema.js';
 import { changeByHand, enrolByHand } from '../enrol-by-hand.js';
 
@@ -35,7 +35,8 @@ describe.runIf(url)('two admins who move one due date at the same moment', () =>
   });
 
   const asked = () => ({ courseId: who.courseId, userId: who.userId, dueWas: null });
-  const first = (other: TestDb) => changeByHand(other, unnamed(org), { ...asked(), dueAt: APRIL });
+  const first = (other: TestDb) =>
+    changeByHand(partOf(other), unnamed(org), { ...asked(), dueAt: APRIL });
   const dueNow = async () =>
     (await db.select().from(enrolments).where(eq(enrolments.id, who.id)))[0].dueAt;
   const records = async () =>

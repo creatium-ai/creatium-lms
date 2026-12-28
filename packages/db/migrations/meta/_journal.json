@@ -619,10 +619,24 @@
       "breakpoints": true
     },
     {
-      "idx": 89,
+      "idx": 90,
       "version": "7",
-      "when": 1798425786899,
-      "tag": "0089_removed_lessons",
+      "when": 1798425865674,
+      "tag": "0090_invite_mail_begun",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798457098925,
+      "tag": "0091_brand_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798465178562,
+      "tag": "0092_removed_lessons",
       "breakpoints": true
     }
   ]
