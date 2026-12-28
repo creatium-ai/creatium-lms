@@ -1,3 +1,8 @@
+import { setTimeout } from 'node:timers';
+
+// Quit asks every window at once. Their answers arrive within this time of the first one.
+const SAME_QUIT_MS = 500;
+
 function askToLeave(dialog, win) {
   const answer = dialog.showMessageBoxSync(win, {
     type: 'question',
@@ -10,43 +15,62 @@ function askToLeave(dialog, win) {
   return answer === 1;
 }
 
-// Electron asks about a blocked unload synchronously, including during app.quit().
-// Keep the page's veto unless the user explicitly overrides it.
-export function guardUnloads(app, dialog) {
-  let quitting = false;
-  let asking = false;
-
-  app.on('before-quit', (event) => {
-    if (asking) {
-      event.preventDefault();
-      return;
-    }
-    quitting = true;
-  });
-
-  function leave(win) {
-    if (asking) {
+/** One question at a time. A page asked about meanwhile, or without an answer, stays. */
+function oneQuestion(dialog) {
+  let open = false;
+  function ask(win) {
+    if (open) {
       return false;
     }
-    asking = true;
+    open = true;
     try {
       return askToLeave(dialog, win);
     } catch {
       return false;
     } finally {
-      asking = false;
+      open = false;
     }
+  }
+  return { ask, isOpen: () => open };
+}
+
+// Electron asks about a blocked unload synchronously, including during app.quit().
+// Keep the page's veto unless the user explicitly overrides it.
+export function guardUnloads(app, dialog) {
+  let quitting = false;
+  const question = oneQuestion(dialog);
+  let stayed = false;
+
+  app.on('before-quit', (event) => {
+    if (question.isOpen()) {
+      event.preventDefault();
+      return;
+    }
+    quitting = true;
+    stayed = false;
+  });
+
+  // One Stay answers for every window of that quit.
+  function cancelQuit() {
+    quitting = false;
+    stayed = true;
+    setTimeout(() => {
+      stayed = false;
+    }, SAME_QUIT_MS).unref();
   }
 
   function watch(win) {
     win.webContents.on('did-create-window', watch);
     win.webContents.on('will-prevent-unload', (event) => {
+      if (stayed) {
+        return;
+      }
       const duringQuit = quitting;
-      if (leave(win) && (!duringQuit || quitting)) {
+      if (question.ask(win) && (!duringQuit || quitting)) {
         // preventDefault overrides beforeunload. Without it Electron also cancels Quit.
         event.preventDefault();
-      } else {
-        quitting = false;
+      } else if (duringQuit) {
+        cancelQuit();
       }
     });
   }

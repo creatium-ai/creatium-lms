@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
+import { setTimeout as after } from 'node:timers/promises';
 import { guardUnloads } from '../unload.mjs';
+
+/** Longer than the answers to one quit take. */
+const QUIT_IS_OVER_MS = 600;
 
 function eventFor(target, name) {
   const event = {
@@ -69,17 +73,29 @@ for (const [choice, answer] of [
   }
 }
 
-test('a cancelled quit restores normal closing and a later quit can proceed', () => {
+test('a cancelled quit restores normal closing and a later quit can proceed', async () => {
   const answers = [0, 1, 1];
   const f = fixture(() => answers.shift());
   f.quit();
   assert.equal(f.unload(f.lesson), false);
   assert.equal(f.isQuitting(), false);
+  await after(QUIT_IS_OVER_MS);
   assert.equal(f.unload(f.site), true);
   assert.equal(f.isQuitting(), false);
   f.quit();
   assert.equal(f.unload(f.lesson), true);
   assert.equal(f.isQuitting(), true);
+});
+
+test('one Stay answers for every window of that quit, and not for the next quit', () => {
+  const f = fixture(() => 0);
+  f.quit();
+  assert.equal(f.unload(f.site), false);
+  assert.equal(f.unload(f.lesson), false);
+  assert.equal(f.prompts.length, 1);
+  f.quit();
+  assert.equal(f.unload(f.lesson), false);
+  assert.equal(f.prompts.length, 2);
 });
 
 test('another blocked window during the dialog stays put and cancels the quit', () => {
@@ -106,7 +122,7 @@ test('rejects a reentrant Quit while asking about a reload', () => {
   assert.equal(f.isQuitting(), false);
 });
 
-test('a failed prompt keeps changes and does not block the next question', () => {
+test('a failed prompt keeps changes and does not block the next question', async () => {
   const f = fixture(() => {
     if (f.prompts.length === 1) {
       throw new Error('no dialog available');
@@ -116,5 +132,6 @@ test('a failed prompt keeps changes and does not block the next question', () =>
   f.quit();
   assert.equal(f.unload(f.lesson), false);
   assert.equal(f.isQuitting(), false);
+  await after(QUIT_IS_OVER_MS);
   assert.equal(f.unload(f.lesson), true);
 });
