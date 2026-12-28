@@ -3,9 +3,12 @@ import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
 import { CATEGORY_DETAILS } from './category-details';
+import { coversText } from './covers';
+import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
+import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
@@ -29,6 +32,10 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   thumbnailUrl: 'picture',
   content: 'content',
   inOrder: 'lesson order',
+  catalog: 'catalog visibility',
+  enabled: 'whether it asks for feedback',
+  withNames: 'whether answers show names',
+  questions: 'feedback questions',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
@@ -46,16 +53,6 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   coachLink: 'link',
   coachPicture: 'picture',
 };
-const TOOL_FIELDS: Readonly<Record<string, string>> = {
-  name: 'name',
-  loginUrl: 'sign-in address',
-  redirectUris: 'return addresses',
-  jwksUrl: 'key address',
-  publicJwk: 'public key',
-  targetLinkUri: 'launch address',
-  custom: 'custom settings',
-  allowedFields: 'what it may know about learners',
-};
 const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   unit: UNIT_FIELDS,
   course: COURSE_FIELDS,
@@ -65,13 +62,6 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
   ai_provider: { endpoint: 'address' },
-};
-/** Who an enrolment rule or the assignment of a learning path is for. */
-const COVERS: Readonly<Record<string, string>> = {
-  person: 'a person',
-  group: 'a group',
-  unit: 'a team or division',
-  organisation: 'everyone',
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
   role: 'job role',
@@ -86,8 +76,10 @@ const learnerFields = (fields: string[]): string =>
     : fields.map((field) => LEARNER_FIELDS[field] ?? field).join(', ');
 // Only of use to a machine. A kept name is said already, as what the record is about.
 const UNSAID: readonly string[] = [
+  'fontVersion',
   'name',
   'ruleId',
+  'afterCourseId',
   'assignmentId',
   'videoId',
   'replacedVideoId',
@@ -149,13 +141,16 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   to: ([day = '']) => `Access ends: ${endDay(day)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
   version: ([version]) => `Package version ${version}`,
+  fontSlot: ([slot]) => `Font file ${slot}`,
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
-  courseEmails: ([stands]) => `Course emails: ${stands}`,
   itemId: () => 'For one item of the course',
   ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
   pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...CATEGORY_DETAILS,
+  ...EMAIL_DETAILS,
+  asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
+  pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
   ...MEMBERSHIP_DETAILS,
   ...TOOL_GROUP_DETAILS,
 };
@@ -171,11 +166,6 @@ function isUnchanged(details: AuditEvent['details'], key: string): boolean {
 function changedText(fields: string[], subject: AuditParty): string {
   const words = FIELDS_OF[subject.type] ?? FIELDS;
   return `Changed: ${fields.map((field) => words[field] ?? field).join(', ')}`;
-}
-
-function coversText([kind = '']: string[], subject: AuditParty): string {
-  const what = subject.type === 'learning_path' ? 'Assigned to' : 'Enrolls';
-  return `${what}: ${COVERS[kind] ?? kind}`;
 }
 
 const TAKEN_ALONG: readonly string[] = ['ruleIds', 'pathIds'];
@@ -208,6 +198,10 @@ export function detailLines(
     }
     if (key === 'groupId') {
       return `Group: ${placeName('group', within)}`;
+    }
+    // Somebody's own words, not one of the codes a video is refused with.
+    if (key === 'reason' && subject.type === 'person') {
+      return `Why: ${list(value).join(', ')}`;
     }
     const say = Object.hasOwn(DETAILS, key) ? DETAILS[key] : undefined;
     return say ? say(list(value), units) : `${key}: ${list(value).join(', ')}`;

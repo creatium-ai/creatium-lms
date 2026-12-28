@@ -71,7 +71,7 @@ export const REFUSED_FOR_LIMIT =
   'For people over the limit, try those lines again when there is room. Fix any other errors in the file first.';
 /** Only a file with such a cell needs this said. */
 export const MARKED =
-  "In the download, a cell that starts with =, +, - or @ has a ' before it, so that a spreadsheet does not run it as a formula. Take the ' out before you import that line again.";
+  "In the download, a ' stands before a =, +, - or @ that a spreadsheet could run as a formula. Take the ' out before you import that line again.";
 export const NEW_TITLE = 'People to add';
 export const EXISTING_TITLE = 'Already here';
 export const EXISTING_ABOUT = 'Nothing about them is changed.';

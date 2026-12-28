@@ -8,7 +8,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { info } from 'node:console';
 import { _electron as electron, expect } from '@playwright/test';
-import executablePath from 'electron';
+import { executablePath, port } from '../../__tests__/runtime.mjs';
 import { openTool, companyPage } from '../../__tests__/settings.mjs';
 
 const profile = await mkdtemp(path.join(tmpdir(), 'lms-calendar-'));
@@ -41,11 +41,7 @@ const server = createServer((request, response) => {
     writes++;
     since = new Date().toISOString();
     const url =
-      'http://127.0.0.1:' +
-      server.address().port +
-      '/learner-api/calendar/' +
-      'x'.repeat(43) +
-      '.ics';
+      'http://127.0.0.1:' + port(server) + '/learner-api/calendar/' + 'x'.repeat(43) + '.ics';
     response.end(JSON.stringify({ since, url }));
   });
 });
@@ -80,7 +76,7 @@ try {
   });
   const launcher = await app.firstWindow();
   const address = launcher.getByLabel('LMS address');
-  await address.fill('http://127.0.0.1:' + server.address().port);
+  await address.fill('http://127.0.0.1:' + port(server));
   const opened = app.waitForEvent('window');
   await address.press('Enter');
   const site = await opened;
@@ -91,7 +87,7 @@ try {
   await app.evaluate(({ dialog, shell, clipboard }, file) => {
     dialog.showSaveDialog = async () => ({ filePath: file, canceled: false });
     shell.openPath = async (value) => (value === file ? '' : 'unexpected');
-    clipboard.writeText = () => {};
+    clipboard.writeText = async () => {};
   }, file);
   const page = await openTool(app, site, 'calendar');
   await expect(page.getByText('Download calendar event')).toBeVisible();

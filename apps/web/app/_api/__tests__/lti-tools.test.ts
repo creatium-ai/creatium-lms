@@ -69,6 +69,8 @@ describe('the outside tools API', () => {
     const items = [{ id: TOOL_ID, name: 'Practice coach' }];
     expect(await fetchToolChoices(session(send))).toEqual({ ok: true, data: { items } });
     expect(request(send)).toEqual(['GET', 'http://api.test/lti-tools', undefined]);
+    const off = await fetchToolChoices(session(answering(200, { items, isOff: true })));
+    expect(off).toEqual({ ok: true, data: { items, isOff: true } });
   });
 
   it('has a tool tested, and says when that was asked too often', async () => {

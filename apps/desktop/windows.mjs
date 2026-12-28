@@ -102,7 +102,7 @@ function browserPrompt(win) {
       }
     } catch {
       if (!win.isDestroyed()) {
-        dialog.showErrorBox('Your LMS', 'Could not open your browser.');
+        dialog.showErrorBox(app.name, 'Could not open your browser.');
       }
     } finally {
       active = false;

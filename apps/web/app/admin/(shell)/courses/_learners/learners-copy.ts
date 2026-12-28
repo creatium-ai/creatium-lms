@@ -33,10 +33,10 @@ export const LEARNERS_COPY = {
   removed: 'Removed',
   alreadyRemoved: 'This person was no longer enrolled, or the course was deleted.',
   keptByRule:
-    'This course is assigned to a group or team they are in, or to everyone. To remove them, change who it is assigned to, or the group or team they are in. If it is assigned to nobody, a learning path from before gives it to them, and whoever runs your LMS can take that away.',
+    'This course is assigned to a group or team they are in, to everyone, or to people who finish a course that they finished. To remove them, change who it is assigned to, or the group or team they are in. If it is assigned to nobody, a learning path from before gives it to them, and whoever runs your LMS can take that away.',
   // The API gives one code for both.
   notRemoved:
-    'Either the course is assigned to a group or team they are in, or another change was being made at that moment. Try again, and if they stay, change who it is assigned to, or the group or team they are in.',
+    'Either the course is assigned to a group or team they are in, or comes after a course they finished, or another change was being made at that moment. Try again, and if they stay, change who it is assigned to, or the group or team they are in.',
   removeBody:
     'They can no longer open the course. What they did so far is kept, and comes back if you enroll them again.',
 } as const;
@@ -47,6 +47,7 @@ export const STATUS_WORDS: Readonly<Record<LearnerStatus, string>> = {
   finished: 'Done',
   late: 'Overdue',
   not_finished: 'Not done',
+  not_started: 'Not started',
 };
 
 const NOT_ONE: Readonly<Record<LearnerStatus, string>> = {
@@ -54,6 +55,7 @@ const NOT_ONE: Readonly<Record<LearnerStatus, string>> = {
   finished: 'is done yet',
   late: 'is overdue',
   not_finished: 'still has this to do',
+  not_started: 'still needs to start',
 };
 
 export const AMONG_COPY = {

@@ -13,6 +13,8 @@ export interface LearnerPerson {
   name: string;
   /** True when some part of the admin area is open to this person, or waits for a one-time code. */
   hasAdminAccess: boolean;
+  /** May open Courses and choose people to enroll. */
+  canAssignCourses?: true;
   /** Set when their account has, or may make, more than this one LMS. */
   manyLms?: true;
 }
@@ -87,8 +89,8 @@ export interface SettingsProps {
   google?: boolean;
   /** Their account's LMSs, once there are two or more. */
   lms?: readonly LmsRow[];
-  /** Left out with an API that has no calendar links yet. */
-  calendar?: CalendarLink;
+  /** Left out with an API that has no calendar links yet, and `failed` when it could not be read. */
+  calendar?: CalendarLink | 'failed';
 }
 
 /**

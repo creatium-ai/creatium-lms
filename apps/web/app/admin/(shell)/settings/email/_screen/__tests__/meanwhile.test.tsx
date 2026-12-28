@@ -31,7 +31,7 @@ const MICROSOFT = {
 };
 
 const show = (settings = saved({}, OPENED)) =>
-  renderInTheme(<EmailScreen settings={settings} courseEmails={null} />);
+  renderInTheme(<EmailScreen settings={settings} courseEmails={null} reminders={null} />);
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const type = (label: string, value: string) =>
   fireEvent.change(field(label), { target: { value } });
@@ -101,6 +101,24 @@ describe('settings that were changed since the page was opened', () => {
     await warning();
     expect(isChosen(/^Microsoft 365$/)).toBe('true');
     expect(field('Email address').value).toBe('theirs@example.org');
+  });
+
+  it.each<[string, MailSettings]>([
+    ['changed the rest', saved({ fromName: 'Theirs' })],
+    ['removed them', { source: 'none' }],
+  ])('keeps the provider chosen here for the account typed, when someone %s', async (_, now) => {
+    refusedOnce(now);
+    show();
+    await userEvent.click(screen.getByRole('radio', { name: /^Microsoft 365$/ }));
+    type('Email address', 'mine@example.org');
+    type('App password', 'for mine');
+    await press('Save');
+    await warning();
+    expect(isChosen(/^Microsoft 365$/)).toBe('true');
+    expect(field('Email address').value).toBe('mine@example.org');
+    await press('Save');
+    const { host, port, secure } = MICROSOFT;
+    expect(sent(1)).toMatchObject({ body: { host, port, secure, password: 'for mine' } });
   });
 
   it('never takes a password typed for one server to another', async () => {

@@ -8,4 +8,7 @@ export const PUT = adminRoute<unknown, Params>(
   { paths: true },
 );
 
-export const DELETE = adminRoute<unknown, Params>(({ params }) => deleteCaptions(params));
+export const DELETE = adminRoute<unknown, Params>(
+  ({ params }, request) => deleteCaptions(request, params),
+  { paths: true },
+);

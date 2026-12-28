@@ -1,7 +1,7 @@
 import { type Database } from '@open-lms/db';
 import { type SignUp } from '../company-sign-up/service.js';
 import { type Log } from '../http/request-context.js';
-import { attemptCap } from '../invites/attempts.js';
+import { attemptCap, MOST_STRANGERS } from '../invites/attempts.js';
 import { signInServerDown } from '../invites/refusals.js';
 import { type ProvenAccounts, type SignInAccounts } from '../invites/accounts.js';
 import { ApiError } from '../errors.js';
@@ -44,7 +44,7 @@ export interface GoogleSignIn {
 }
 
 function limiter(most: number): Limit {
-  const tries = attemptCap({ most, windowMs: WINDOW_MS });
+  const tries = attemptCap({ most, windowMs: WINDOW_MS, keys: MOST_STRANGERS });
   return (key) => {
     if (!tries.take(key)) {
       throw new ApiError(

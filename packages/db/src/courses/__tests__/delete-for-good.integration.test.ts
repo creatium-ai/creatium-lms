@@ -58,6 +58,19 @@ const ago = (id: string, days: number) =>
 const deleteNow = async (id: string, actor = author, seen?: string) =>
   deleteCourseForGood(t.db, actor, id, seen ?? (await stored.deletion(t.db, id)));
 const cleanUp = (limit?: number) => deleteOldCourses(t.db, (course) => failed.push(course), limit);
+/** Does this while no course named "Stuck" can be deleted. */
+async function whileStuck(run: () => Promise<void>): Promise<void> {
+  await t.db.execute(sql`create or replace function stuck() returns trigger language plpgsql as $$
+    begin if old.title = 'Stuck' then raise 'stuck'; end if; return old; end $$`);
+  await t.db.execute(
+    sql`create trigger stuck before delete on courses for each row execute function stuck()`,
+  );
+  try {
+    await run();
+  } finally {
+    await t.db.execute(sql`drop trigger stuck on courses`);
+  }
+}
 
 describe('deleting now', () => {
   it('takes a deleted course for good, and says who did', async () => {
@@ -97,6 +110,24 @@ describe('deleting now', () => {
     // Someone who gets no answer asks again.
     expect(await deleteNow(id, author, seen)).toBe('not_found');
     expect(await goneForGood(id)).toBe(1);
+  });
+
+  it('comes back only as the deletion that was seen, when that is said', async () => {
+    const id = await deletedCourse(0, 'Original');
+    const seen = await stored.deletion(t.db, id);
+    await restoreCourse(t.db, author, id, seen);
+    await updateCourse(t.db, author, id, { title: 'Edited' });
+    await deleteCourse(t.db, author, id);
+    const before = await stored.course(t.db, id);
+
+    expect(await restoreCourse(t.db, author, id, seen)).toEqual({ status: 'deleted_again' });
+    expect(await stored.course(t.db, id)).toEqual(before);
+
+    const now = await stored.deletion(t.db, id);
+    const back = await restoreCourse(t.db, author, id, now);
+    expect(back).toMatchObject({ status: 'restored', course: { title: 'Edited' } });
+    // Someone who gets no answer asks again.
+    expect(await restoreCourse(t.db, author, id, now)).toEqual({ status: 'not_found' });
   });
 
   it('knows two deletions apart that are a millionth of a second from each other', async () => {
@@ -156,19 +187,36 @@ describe('the clean-up', () => {
 
   it('goes on after a course that fails, and names that one', async () => {
     const [bad, good] = [await deletedCourse(32, 'Stuck'), await deletedCourse(31)];
-    await t.db.execute(sql`create function stuck() returns trigger language plpgsql as $$
-      begin if old.title = 'Stuck' then raise 'stuck'; end if; return old; end $$`);
-    await t.db.execute(
-      sql`create trigger stuck before delete on courses for each row execute function stuck()`,
-    );
-    try {
-      expect(await cleanUp()).toBe(1);
-    } finally {
-      await t.db.execute(sql`drop trigger stuck on courses`);
-    }
+    await whileStuck(async () => expect(await cleanUp()).toBe(1));
     expect(failed).toEqual([{ courseId: bad, organisationId: org }]);
     expect([await isThere(bad), await isThere(good)]).toEqual([true, false]);
     expect(await cleanUp()).toBe(1);
+  });
+
+  it.each([
+    ['on days of their own', [40, 39, 38]],
+    ['at the same moment', [40, 40, 40]],
+  ])('gets past more that fail than one run takes, deleted %s', async (_, days) => {
+    const bad: string[] = [];
+    for (const day of days) {
+      bad.push(await deletedCourse(day, 'Stuck'));
+    }
+    if (new Set(days).size === 1) {
+      const at = sql`now() - interval '40 days'`;
+      await t.db.update(courses).set({ deletedAt: at }).where(inArray(courses.id, bad));
+    }
+    const good = [await deletedCourse(33), await deletedCourse(32), await deletedCourse(31)];
+    const names = () => failed.map(({ courseId }) => courseId).sort();
+    await whileStuck(async () => {
+      expect(await cleanUp(2)).toBe(2);
+      expect(await Promise.all(good.map(isThere))).toEqual([false, false, true]);
+      expect(names()).toEqual([...bad].sort());
+      failed = [];
+      expect(await cleanUp(2)).toBe(1);
+      expect(names()).toEqual([...bad].sort());
+    });
+    expect(await Promise.all(good.map(isThere))).toEqual([false, false, false]);
+    expect(await cleanUp()).toBe(3);
   });
 });
 

@@ -6,7 +6,7 @@ import { theModules } from '../../../../../../test/modules';
 import type { Course } from '../../../../../_api/course-shape';
 import { saveModules } from '../../../../../_api/course-modules';
 import { fetchCourses } from '../../../../../_api/courses';
-import { notInLibrary, toolRefused } from '../../_copy/reasons';
+import { notInLibrary, toolRefused, toolsOff } from '../../_copy/reasons';
 import { findUnanswered, saveCourseModules } from '../modules';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -65,12 +65,28 @@ describe('saving the modules', () => {
     expect(toolRefused('First call')).toContain('“First call”');
   });
 
-  it('passes on that someone else was first, and drops nothing', async () => {
-    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'modules_changed' });
-    const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
-    expect(result).toEqual({ kind: 'modules_changed' });
-    expect(revalidatePath).not.toHaveBeenCalled();
+  it('names the lesson that opens a tool while tools are off', async () => {
+    const path = 'modules.0.items.0.content.toolId';
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'tools_off', path });
+    const items = [{ title: 'First call', content: { kind: 'lti', toolId: COURSE_ID } }];
+    const sent = { revision: 4, modules: [{ title: 'One', items }] };
+    expect(await saveCourseModules(COURSE_ID, sent)).toEqual({
+      kind: 'tools_off',
+      title: 'First call',
+    });
+    expect(toolsOff('First call')).toContain('“First call”');
   });
+
+  it.each(['modules_changed', 'published_meanwhile'] as const)(
+    'passes on %s, and drops nothing',
+    async (kind) => {
+      vi.mocked(saveModules).mockResolvedValue({ ok: false, kind });
+      const sent = { revision: 4, modules: [], wasPublished: false };
+      expect(await saveCourseModules(COURSE_ID, sent)).toEqual({ kind });
+      expect(saveModules).toHaveBeenCalledWith(COURSE_ID, sent);
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('the course a lost answer was about', () => {

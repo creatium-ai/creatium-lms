@@ -138,6 +138,36 @@ describe('changing the courses of a path people are on', () => {
     ]);
   });
 
+  it('refuses a list read before a change, and takes a retry of one that was saved', async () => {
+    const [kept, added] = [await to.course('Kept'), await to.course('Added')];
+    const id = await to.path([kept]);
+    const put = (courseIds: string[], was?: string[]) =>
+      admin.call('put', `/learning-paths/${id}/courses`, { courseIds, was });
+    expect((await put([kept, added], [kept])).status).toBe(200);
+
+    const late = await put([], [kept]);
+
+    expect([late.status, errorOf(late)]).toMatchObject([
+      409,
+      { code: 'conflict', details: [{ path: 'courseIds' }] },
+    ]);
+    expect((await put([kept, added], [kept])).status).toBe(200);
+    expect(titlesOf(await admin.call('get', `/learning-paths/${id}`))).toEqual(['Kept', 'Added']);
+  });
+
+  it('takes the list that was read in capitals too', async () => {
+    const [kept, added] = [await to.course('Kept'), await to.course('Added')];
+    const id = await to.path([kept]);
+
+    const put = await admin.call('put', `/learning-paths/${id}/courses`, {
+      courseIds: [kept, added],
+      was: [kept.toUpperCase()],
+    });
+
+    expect(put.status).toBe(200);
+    expect(titlesOf(put)).toEqual(['Kept', 'Added']);
+  });
+
   it('says a course came with a path when someone tries to take it by hand', async () => {
     const learner = await w.actor();
     const course = await to.course('Held');

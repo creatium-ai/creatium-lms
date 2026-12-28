@@ -20,9 +20,11 @@ const item = {
 };
 
 function setup(start = new Date(2026, 5, 1, 12).getTime()) {
+  /** @type {(Omit<typeof item, 'course'> & {course: {id: string, title?: string}, dueAt?: string, endsAt?: string, enrolledAt?: string})[]} */
+  const items = [{ ...item, dueAt: new Date(start + day).toISOString() }];
   const h = {
     now: start,
-    items: [{ ...item, dueAt: new Date(start + day).toISOString() }],
+    items,
     notices: [],
     pages: [],
     calls: 0,
@@ -427,7 +429,7 @@ test('a different or unknown learner at the same LMS starts with no reminders', 
 test('cookie expiry and a new sign-in both require a fresh learner check', async () => {
   for (const expired of [true, false]) {
     const h = setup();
-    const cookies = new EventEmitter();
+    const cookies = Object.assign(new EventEmitter(), { get: async () => [{ value: id }] });
     const webContents = new EventEmitter();
     const window = { webContents, isDestroyed: () => false };
     h.state.address = 'https://learn.example/learner';
@@ -448,7 +450,6 @@ test('cookie expiry and a new sign-in both require a fresh learner check', async
       h.items[0].enrolmentId = id;
     }
     assert.deepEqual(h.state.rows, []);
-    cookies.get = async () => [{ value: id }];
     cookies.emit('changed', {}, cookie, 'explicit', false);
     await setImmediate();
     stop();

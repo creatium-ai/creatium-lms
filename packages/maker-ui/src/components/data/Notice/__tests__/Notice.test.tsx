@@ -36,6 +36,12 @@ describe('Notice', () => {
     expect(getComputedStyle(screen.getByText('3 sessions need review.')).flexBasis).toBe('200px');
   });
 
+  it('breaks a word that is longer than the box, which would cut it off', () => {
+    renderMaker(<Notice>Book club now has this course.</Notice>);
+    const text = screen.getByText('Book club now has this course.');
+    expect(getComputedStyle(text).overflowWrap).toBe('anywhere');
+  });
+
   it('lets an action wider than the box wrap inside it, even one long word', () => {
     renderMaker(<Notice action={<Button size="sm">Show them</Button>}>Two need review.</Notice>);
     const slot = screen.getByRole('button', { name: 'Show them' }).parentElement!;

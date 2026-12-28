@@ -31,7 +31,7 @@ export async function backgroundCourses(request, address, id, withTitles = false
     if (!response.ok) {
       const error = new Error('Course list unavailable');
       if ([429, 503].includes(response.status)) {
-        error.retryAfter = response.retryAfter;
+        throw Object.assign(error, { retryAfter: response.retryAfter });
       }
       throw error;
     }
@@ -45,6 +45,16 @@ export async function backgroundCourses(request, address, id, withTitles = false
     }
     url.searchParams.set('cursor', batch.nextCursor);
   }
+}
+
+export function courseTitles(items) {
+  const titles = new Map();
+  for (const row of items) {
+    if (typeof row?.course?.title === 'string') {
+      titles.set(row.enrolmentId, row.course.title.slice(0, 160));
+    }
+  }
+  return titles;
 }
 
 export function read(site, automatic, request) {

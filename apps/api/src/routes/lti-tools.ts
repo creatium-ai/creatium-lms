@@ -4,7 +4,6 @@ import {
   LtiPlatformKeyList,
   LtiTool,
   LtiToolChange,
-  LtiToolChoices,
   LtiToolInput,
   LtiToolList,
   LtiToolParams,
@@ -26,6 +25,7 @@ import { type LtiContext } from '../lti/context.js';
 import { companiesSignUp } from '../my-lms/settings.js';
 import { actorOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
+import { registerLtiToolChoices } from './lti-tool-choices.js';
 import { registerLtiToolCheck } from './lti-tool-check.js';
 import { forbidden, noSuchTool, whyNotChanged } from './lti-tool-refusals.js';
 import { toLtiTool, toPlatformKey, toToolValues } from './lti-tool-shapes.js';
@@ -80,22 +80,6 @@ function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiConte
         sharesPersonData: installMode === 'connected',
       };
     },
-  });
-}
-
-/** For a course author choosing the tool a course launches. */
-function registerChoices(api: Api, db: () => Database): void {
-  api.route({
-    method: 'get',
-    path: '/lti-tools',
-    access: 'courses.manage',
-    response: LtiToolChoices,
-    handler: async ({ principal }) => ({
-      items: (await listLtiTools(db(), principal.organisationId)).map(({ id, name }) => ({
-        id,
-        name,
-      })),
-    }),
   });
 }
 
@@ -205,7 +189,7 @@ function registerKeys(api: Api, db: () => Database, lti: () => LtiContext): void
 
 export function registerLtiToolRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
   registerCreateAndList(api, db, lti);
-  registerChoices(api, db);
+  registerLtiToolChoices(api, db, lti);
   registerReadAndChange(api, db, lti);
   registerRemove(api, db, lti);
   registerLtiToolCheck(api, db, lti);

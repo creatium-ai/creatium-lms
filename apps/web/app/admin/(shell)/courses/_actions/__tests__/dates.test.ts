@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeEnrolment } from '../../../../../_api/courses';
-import { setDates } from '../dates';
+import { setBulkDue, setDates } from '../dates';
 
 vi.mock('server-only', () => ({}));
 vi.mock('../../../../../_api/courses', () => ({ changeEnrolment: vi.fn() }));
@@ -45,5 +45,39 @@ describe('saving the dates of one person', () => {
     vi.mocked(changeEnrolment).mockResolvedValue({ ok: false, kind: 'conflict' });
     expect(await ask(end(null))).toEqual({ kind: 'moved' });
     expect(await ask(due(AHEAD))).toEqual({ kind: 'conflict' });
+  });
+});
+
+describe('saving individual due dates together', () => {
+  const person = { userId: USER, dueWas: { kind: 'none' } };
+  const save = (people: unknown[]) => setBulkDue({ courseId: COURSE, ...due(AHEAD), people });
+
+  it('rejects a missing prior date, repeats and oversized lists before making any change', async () => {
+    vi.mocked(changeEnrolment).mockClear();
+    expect(await save([person, { userId: COURSE }])).toEqual([]);
+    expect(await save([person, person])).toEqual([]);
+    const many = Array.from({ length: 51 }, (_, i) => ({
+      ...person,
+      userId: USER.slice(0, -2) + String(i).padStart(2, '0'),
+    }));
+    expect(await save(many)).toEqual([]);
+    expect(changeEnrolment).not.toHaveBeenCalled();
+  });
+
+  it('keeps other answers when one request fails and another date is after access ends', async () => {
+    const second = { ...person, userId: COURSE };
+    const third = { ...person, userId: '33333333-3333-4333-8333-333333333303' };
+    vi.mocked(changeEnrolment)
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValueOnce({
+        ok: false,
+        kind: 'invalid',
+        paths: ['body.due.at'],
+      });
+    expect(await save([person, second, third])).toEqual([
+      { userId: USER, result: { kind: 'unreachable' } },
+      { userId: second.userId, result: { kind: 'after_end' } },
+      { userId: third.userId, result: { kind: 'done' } },
+    ]);
   });
 });

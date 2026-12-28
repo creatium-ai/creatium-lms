@@ -6,6 +6,7 @@ const origin = 'https://learn.example';
 const provider = 'https://accounts.example/login';
 const signIn = origin + '/auth/sign-in';
 
+/** @param {() => void} [expired] */
 function setup(t, expired = assert.fail) {
   const auth = new HostedAuth(origin, expired);
   t.after(() => auth.reset());
@@ -86,5 +87,7 @@ test('both LMS Google buttons and hosted Google sign-in offer another method', (
   assert.equal(auth.navigation(signIn + '?provider=google', false), 'google');
   auth.request({ url: signIn, method: 'GET' });
   assert.equal(auth.navigation('https://accounts.google.com/', true), 'google');
+  auth.request({ url: signIn, method: 'GET' });
+  assert.equal(auth.navigation('https://ACCOUNTS.GOOGLE.COM./', true), 'google');
   assert.equal(auth.navigation(provider, true), 'browser');
 });

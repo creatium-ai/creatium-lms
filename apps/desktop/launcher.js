@@ -1,10 +1,10 @@
 /* global document, window */
 const form = document.querySelector('form');
-const input = document.querySelector('#address');
-const button = document.querySelector('#open');
+const input = document.querySelector('input');
+const button = /** @type {HTMLButtonElement} */ (document.getElementById('open'));
 const problem = document.querySelector('#problem');
 const help = document.querySelector('.help');
-const details = document.querySelector('#help-text');
+const details = document.getElementById('help-text');
 const list = document.querySelector('ul');
 
 function clearError() {

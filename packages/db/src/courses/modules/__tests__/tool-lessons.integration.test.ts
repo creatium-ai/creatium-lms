@@ -174,6 +174,33 @@ describe('a course that was deleted while the tool of a lesson was removed', () 
   });
 });
 
+describe('what is said of a course that comes back without the tools of its lessons', () => {
+  /** A course with a lesson for each title and one to read, deleted before their tool is removed. */
+  async function backWithout(titles: string[]) {
+    const [kept, gone] = [toolId, await aTool()];
+    const courseId = await draft();
+    const lessons = titles.map((title) => ({ ...lesson(gone), title }));
+    await save(courseId, [page, { ...lesson(kept), title: 'Still there' }, ...lessons]);
+    await deleteCourse(t.db, unnamed(org), courseId);
+    await removeTool(gone);
+    return restoreCourse(t.db, unnamed(org), courseId);
+  }
+
+  it.each([
+    [['Practice'], { titles: ['Practice'], count: 1 }],
+    [['Practice', 'Quiz', 'Drill'], { titles: ['Practice', 'Quiz', 'Drill'], count: 3 }],
+    [['One', 'Two', 'Three', 'Four', 'Five'], { titles: ['One', 'Two', 'Three'], count: 5 }],
+  ])('names the first three, in their order, and how many there are: %j', async (titles, told) => {
+    const back = await backWithout(titles);
+    // It is not empty: that is said of a course that is a tool as a whole.
+    expect(back).toMatchObject({ toolRemoved: false, lessonsWithoutTool: told });
+  });
+
+  it('says nothing when every tool is there', async () => {
+    expect(await backWithout([])).not.toHaveProperty('lessonsWithoutTool');
+  });
+});
+
 describe('a course that is a tool as a whole', () => {
   it('is not divided into modules, also when nobody started it', async () => {
     const { courseId } = await seedLtiLearner(t.db, org);

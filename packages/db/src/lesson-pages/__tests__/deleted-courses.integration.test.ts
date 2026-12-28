@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { seedCourse, stored, unnamed } from '../../__tests__/course-seeds.js';
 import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage, seedPicture } from '../../__tests__/page-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { type Transaction } from '../../audit.js';
 import { deleteCourse } from '../../courses/delete.js';
+import { deleteCourseForGood } from '../../courses/delete-for-good.js';
 import { restoreCourse } from '../../courses/restore.js';
 import * as schema from '../../schema.js';
 import {
@@ -91,6 +94,31 @@ describe('the page of a deleted course', () => {
   });
 });
 
+describe('the page of a course that was deleted for good', () => {
+  async function ofGoneCourse() {
+    const page = await inDeletedCourse();
+    const deletion = await stored.deletion(t.db, page.courseId);
+    const actor = unnamed(org);
+    expect(await deleteCourseForGood(t.db, actor, page.courseId, deletion)).toBe('deleted');
+    return page;
+  }
+
+  it('stays out of reach, and so does its picture', async () => {
+    const page = await ofGoneCourse();
+    expect(await reached(page)).toEqual(every(false));
+    expect(await save(page.pageId)).toBe('not_found');
+  });
+
+  it('can be read for as long as the library has it', async () => {
+    const page = await ofGoneCourse();
+    const item = { ...PAGE_ITEM, organisationId: org, pageId: page.pageId };
+    await t.db.insert(schema.libraryItems).values(item);
+    expect(await reached(page)).toEqual(every(true));
+    await t.db.delete(schema.libraryItems).where(eq(schema.libraryItems.pageId, page.pageId));
+    expect(await findPage(t.db, org, page.pageId)).toBeUndefined();
+  });
+});
+
 describe('a page and a picture that no deleted course has', () => {
   it('are found before a lesson names them', async () => {
     expect(await reached(await seedPage(t.db, org))).toEqual(every(true));
@@ -103,6 +131,37 @@ describe('a page and a picture that no deleted course has', () => {
     const page = await seedPage(t.db, org);
     await courseWith(page.pageId);
     expect(await reached(page)).toEqual(every(true));
+  });
+});
+
+describe('the pictures of a page that is saved', () => {
+  it('are refused when one of them is out of reach', async () => {
+    const page = await seedPage(t.db, org);
+    const { pictureId } = await inDeletedCourse();
+    expect(await save(page.pageId, [page.pictureId, pictureId])).toBe('no_such_picture');
+    expect(await save(page.pageId, [page.pictureId, await seedPicture(t.db, org)])).toBe('saved');
+  });
+
+  // Every page of the company is looked through, so once for each picture takes long.
+  it('are looked for all at once, however many there are', async () => {
+    const looksSoFar = async (tx: Transaction) => {
+      const seen = await tx.execute<{ looks: number }>(
+        sql`select (coalesce(seq_scan, 0) + coalesce(idx_scan, 0))::int as looks
+          from pg_stat_xact_user_tables where relname = 'lesson_pages'`,
+      );
+      return seen.rows[0].looks;
+    };
+    const looks = async (count: number) => {
+      const { pageId } = await seedPage(t.db, org);
+      const ids = await Promise.all(Array.from({ length: count }, () => seedPicture(t.db, org)));
+      return t.db.transaction(async (tx) => {
+        const before = await looksSoFar(tx);
+        const page = { id: pageId, revision: 1 };
+        expect((await savePage(tx, org, page, written(ids))).status).toBe('saved');
+        return (await looksSoFar(tx)) - before;
+      });
+    };
+    expect(await looks(12)).toBe(await looks(2));
   });
 });
 

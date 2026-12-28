@@ -19,6 +19,10 @@ import {
 const focusField = (id: string): void => document.getElementById(id)?.focus();
 export const focusName = (): void => focusField(fieldId('title'));
 
+/** A new lesson has nothing to choose while tools are off. One that is there keeps its tool. */
+const forNew = (view: LessonTools | null): LessonTools | null =>
+  view?.kind === 'list' && view.isOff ? { kind: 'off' } : view;
+
 /** The tool that was chosen, or the only one there is. */
 function chosenOf(view: LessonTools | null, toolId: string | null): string | null {
   if (view?.kind !== 'list' || toolId !== null) {
@@ -37,7 +41,8 @@ export interface ToolLessonOptions {
 
 /** What is typed about a lesson that opens an outside tool, and what is wrong with it. */
 export function useToolLesson({ was, isWanted }: ToolLessonOptions) {
-  const { view, retry } = useLessonTools(isWanted);
+  const { view: loaded, retry } = useLessonTools(isWanted);
+  const view = was ? loaded : forNew(loaded);
   const [typed, setTyped] = useState<ToolValues>(() => (was ? toolValuesOf(was) : EMPTY_TOOL));
   const [errors, setErrors] = useState<ToolErrors>({});
   const values = { ...typed, toolId: chosenOf(view, typed.toolId) };

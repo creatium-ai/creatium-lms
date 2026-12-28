@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { URL } from 'node:url';
+import { URL, URLSearchParams } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { DEFAULT, Latest, Shortcut } from '../shortcut.mjs';
 import { lookup, search } from '../search.mjs';
 import { company, courseId, data, itemId, other } from './fixture.mjs';
@@ -64,15 +65,17 @@ test('an old answer loses to later input and dismissal', async () => {
 });
 const origin = 'https://example.org';
 function setup(status) {
-  globalThis.location = { origin };
-  globalThis.localStorage = { getItem: () => company };
-  globalThis.fetch = async (path, options) => {
-    assert.equal(options.redirect, 'error');
-    assert.equal(options.mode, 'same-origin');
-    const url = new URL(path, origin);
-    assert.equal(url.searchParams.get('lms'), company);
-    const body = data(url.pathname.slice('/learner-api/me/'.length));
-    return { ok: status === 200, status, json: async () => body };
+  return {
+    location: { origin },
+    localStorage: { getItem: () => company },
+    async fetch(path, options) {
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.mode, 'same-origin');
+      const url = new URL(path, origin);
+      assert.equal(url.searchParams.get('lms'), company);
+      const body = data(url.pathname.slice('/learner-api/me/'.length));
+      return { ok: status === 200, status, json: async () => body };
+    },
   };
 }
 const words = 'Safety';
@@ -85,42 +88,63 @@ test('Quick open offers the saved home only for a signed-in LMS without a window
   assert.equal(await search(undefined, words), null);
 });
 
+test('Quick open runs the bundled lookup in the learner frame without browser globals in Node', async () => {
+  const scope = {
+    ...setup(200),
+    URLSearchParams,
+    AbortController: globalThis.AbortController,
+    AbortSignal: globalThis.AbortSignal,
+  };
+  const webContents = {
+    getURL: () => origin + '/learner',
+    isDestroyed: () => false,
+    mainFrame: {},
+    executeJavaScriptInIsolatedWorld(world, [script]) {
+      assert.equal(world, 1002);
+      return runInNewContext(script.code, scope);
+    },
+  };
+  const win = { webContents, isDestroyed: () => false };
+  const result = await search({ origin, win }, words);
+  assert.equal(result.id, company);
+  assert.equal(result.rows[0].itemId, itemId);
+});
+
 test('Quick open stops before requesting a course cursor twice', async () => {
-  setup(200);
+  const scope = setup(200);
   const cursors = ['one', 'two', 'one'];
   let calls = 0;
-  globalThis.fetch = async () => ({
+  scope.fetch = async () => ({
     ok: true,
+    status: 200,
     json: async () => ({ items: [], nextCursor: cursors[calls++] }),
   });
-  assert.deepEqual(await lookup({ origin, words: '' }, {}), { offline: true });
+  assert.deepEqual(await lookup({ origin, words: '' }, scope), { offline: true });
   assert.equal(calls, 3);
 });
 
 test('only open lessons from this learner and no expired courses', async () => {
-  setup(200);
-  const result = await lookup({ origin, words }, {});
+  const scope = setup(200);
+  const result = await lookup({ origin, words }, scope);
   assert.deepEqual(
     result.rows.map((hit) => hit.itemId),
     [itemId, null, other],
   );
   assert.equal(result.rows[0].kind, 'Continue');
   const selection = { id: company, courseId, itemId };
-  assert.equal((await lookup({ origin, selection }, {})).rows, true);
+  assert.equal((await lookup({ origin, selection }, scope)).rows, true);
   assert.equal(
-    (await lookup({ origin, selection: { ...selection, itemId: other } }, {})).rows,
+    (await lookup({ origin, selection: { ...selection, itemId: other } }, scope)).rows,
     false,
   );
-  assert.equal(await lookup({ origin, selection: { ...selection, id: other } }, {}), null);
+  assert.equal(await lookup({ origin, selection: { ...selection, id: other } }, scope), null);
 });
 test('sign-out, server failure, and session change while loading', async () => {
-  setup(401);
-  assert.equal(await lookup({ origin, words }, {}), null);
-  setup(503);
-  assert.deepEqual(await lookup({ origin, words }, {}), { offline: true });
-  setup(200);
-  const answer = lookup({ origin, words }, {});
-  globalThis.localStorage.getItem = () => null;
+  assert.equal(await lookup({ origin, words }, setup(401)), null);
+  assert.deepEqual(await lookup({ origin, words }, setup(503)), { offline: true });
+  const scope = setup(200);
+  const answer = lookup({ origin, words }, scope);
+  scope.localStorage.getItem = () => null;
   assert.equal(await answer, null);
-  assert.equal(await lookup({ origin, words }, {}), null);
+  assert.equal(await lookup({ origin, words }, scope), null);
 });

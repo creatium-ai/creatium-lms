@@ -1,6 +1,7 @@
 'use client';
 
 import { styled, type CSSObject } from '@mui/material/styles';
+import { Button } from '@open-lms/maker-ui';
 import { INK, SOFT } from '../_look/words';
 import { ShellLink } from '../_ui/parts';
 
@@ -87,6 +88,8 @@ export const Card = styled('section')(({ theme }) => {
       },
     },
     '& p': { ...typography.bodySm, margin: 0, color: SOFT },
+    // What is wrong with a field, as on every other page.
+    '& p[id$="-error"]': { ...typography.caption, color: maker.input.color.messageError },
     '& button[data-variant="primary"]': { color: maker.scale.paper.white },
     // What is said under a field.
     '& p[id$="-hint"]': { marginTop: 2, fontSize: 14, lineHeight: 1.5, fontWeight: 450 },
@@ -154,6 +157,16 @@ export const Ways = styled('div')({
   // Two side by side, unless the phone is too narrow for "Company SSO" in half of it.
   '&[data-short]': { gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' },
 });
+
+export const NamedProvider = styled(Button)(({ theme: { maker, typography } }) => ({
+  height: 'auto',
+  minHeight: maker.controlHeight.lg,
+  paddingBlock: maker.space.xs,
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+  lineHeight: typography.bodySm.lineHeight,
+  '& > svg': { flex: 'none' },
+}));
 
 /** By Google's own rules for a button on a light page: its colors, its mark and its words. */
 export const GoogleButton = styled('button')(({ theme: { maker, typography } }) => ({

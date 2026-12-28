@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
 import { dueOfEnrolment, pathDayOfEnrolment, type DueJson } from '../courses/due.js';
 import { rowsOf } from '../courses/raw.js';
-import { putBackEmails, type TakenEmail } from '../mail-queue/index.js';
+import { readForEmail, type TakenEmail } from '../mail-queue/index.js';
 import { type Database } from '../sign-in.js';
 
 export interface LetterCourse {
@@ -66,23 +66,14 @@ const readRows = (db: Database, { claim, userId }: TakenEmail): Promise<Row[]> =
 /**
  * Who the email goes to and the courses in it, or nothing when there is nothing left to say. Asked
  * right before sending: they still have the course, their access has not ended, they did not
- * complete it and are not deactivated, and the company still has these emails on. A course that is not published any more goes back to the
- * queue first, and has an email of its own once it is.
- *
- * Both see the same moment, so each course is either told of as it was then, or waits. When the rows
- * of the queue are changed meanwhile this fails, and the email is tried again.
+ * complete it and are not deactivated, and the company still has these emails on. A course that is
+ * not published any more goes back to the queue first, and has an email of its own once it is.
  */
 export async function readCourseLetter(
   db: Database,
   taken: TakenEmail,
 ): Promise<CourseLetter | undefined> {
-  const rows = await db.transaction(
-    async (tx) => {
-      await putBackEmails(tx, taken);
-      return readRows(tx, taken);
-    },
-    { isolationLevel: 'repeatable read' },
-  );
+  const rows = await readForEmail(db, taken, (tx) => readRows(tx, taken));
   if (rows.length === 0) {
     return undefined;
   }

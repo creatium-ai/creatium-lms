@@ -3,7 +3,7 @@ import type { Course, DueDate, EnrolmentRule } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { type Enrolled } from './courses-data.ts';
 import { dueProblem, notValid, ownDueOf } from './due-body.ts';
-import { covered, isCovered, type RuleBook } from './enrolment-rules.ts';
+import { coveredBy, isCovered, type RuleBook } from './enrolment-rules.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -23,7 +23,7 @@ export function withDue(book: RuleBook, courses: readonly Course[], row: Enrolle
   const rules = book.rules.filter(
     (rule) =>
       rule.courseId === row.courseId &&
-      covered(book.token, rule.target).some(({ id }) => id === row.userId),
+      coveredBy(book, rule.target).some(({ id }) => id === row.userId),
   );
   const dates = [byHand ? row.ownDueAt : null, ...rules.map(dueByRule)]
     .filter((at) => at !== null)

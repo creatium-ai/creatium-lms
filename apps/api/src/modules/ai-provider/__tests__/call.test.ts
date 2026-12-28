@@ -154,3 +154,22 @@ describe('the answer of a provider', () => {
     expect(TEXT_PROVIDERS.openai.read(answer)).toBeUndefined();
   });
 });
+
+it('does not read a refusal to its end when it is far longer than any', async () => {
+  const MIB = 1024 * 1024;
+  let sent = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      sent += MIB;
+      // Ends at last, so that reading all of it fails here and does not hang.
+      return sent > 50 * MIB
+        ? controller.close()
+        : controller.enqueue(new Uint8Array(MIB).fill(32));
+    },
+  });
+
+  const made = call('google', async () => new Response(body, { status: 400 }));
+
+  expect((await failure(made)).reason).toBe('not_accepted');
+  expect(sent).toBeLessThan(10 * MIB);
+});

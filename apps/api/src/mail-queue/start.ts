@@ -26,6 +26,7 @@ export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal): 
     }
     await endOverdue(queue);
     if (configured) {
+      await queue.fill?.(queue, stopping);
       await sendWaiting(queue, stopping);
     }
   } catch (err) {

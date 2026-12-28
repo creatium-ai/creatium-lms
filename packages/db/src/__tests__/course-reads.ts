@@ -1,29 +1,29 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { heldIn, holds, NAMES, TABLES, visit } from './held-tables.js';
 
 // Finds every statement in the source that names the table of courses, or one that hangs from it,
 // and says which of them could still find a deleted course.
 
-const TABLES = {
-  courses: 'courses',
-  courseItems: 'course_items',
-  courseModules: 'course_modules',
-  coursePictures: 'course_pictures',
-  scormPackages: 'scorm_packages',
-  cmi5Packages: 'cmi5_packages',
-  lessonPages: 'lesson_pages',
-  lessonPictures: 'lesson_pictures',
-} as const;
-const NAMES = Object.keys(TABLES);
 const IN_SQL = new RegExp(String.raw`(?<![.\w])(${Object.values(TABLES).join('|')})\b(?!\.)`);
+/** `${of}_packages` names one of two of the tables. */
+const PUT_TOGETHER = /\$ _packages\b/;
 
 /** The calls that read or change rows. An insert makes new ones, so it cannot find an old one. */
-const FINDS = new Set(['from', 'innerJoin', 'leftJoin', 'update', 'delete', '$count']);
+const FINDS = new Set([
+  ...['from', 'update', 'delete', '$count'],
+  ...['innerJoin', 'leftJoin', 'rightJoin', 'fullJoin', 'crossJoin'],
+  ...['innerJoinLateral', 'leftJoinLateral', 'crossJoinLateral'],
+]);
 /** Nobody was ever enrolled in a deleted course, so an enrolment never leads to one. */
 const BY_ENROLMENT = [/\.(from|innerJoin)\(enrolments\b/, /(?<!left )\b(from|join) enrolments\b/];
 const BY_ENROLMENT_LISTED = /, enrolments\b/;
-const CONDITION = /\b(notDeleted(In)?|isDeleted|(page|picture)CanBeFound)\b/;
+/** These keep the courses that have no enrolment, so it guards nothing beside them. */
+const KEEPS_EVERY_COURSE =
+  /\.(rightJoin|fullJoin|crossJoin)\w*\(|\b(right|full|cross)( outer)? join\b/i;
+const RELATIONAL = new RegExp(String.raw`\.query\.(${NAMES})\.find(Many|First)$`);
+const CONDITION = /\b(notDeleted(In)?|isDeleted|(page|pictures?)CanBeFound)\b/;
 
 export interface Finding {
   /** `courses/delete.ts deleteCourse`: the file and what it is in, without a line that moves. */
@@ -44,7 +44,7 @@ const isSql = (node: ts.Node): node is ts.TaggedTemplateExpression =>
   isStatic(node.template);
 
 /** The SQL without what is filled in, which is looked at on its own. */
-function wordsOf({ template }: ts.TaggedTemplateExpression): string {
+function wordsOf(template: ts.TemplateLiteral): string {
   return ts.isTemplateExpression(template)
     ? [template.head, ...template.templateSpans.map(({ literal }) => literal)]
         .map(({ text }) => text)
@@ -52,26 +52,48 @@ function wordsOf({ template }: ts.TaggedTemplateExpression): string {
     : template.text;
 }
 
-const namesTable = (node: ts.Node | undefined): boolean =>
-  node !== undefined &&
-  NAMES.some((name) => new RegExp(String.raw`^(schema\.)?${name}$`).test(node.getText()));
-
-/** `tx.update(courses)`, or `from ${courses}` in SQL. */
-function finds(node: ts.Node): boolean {
-  if (isSql(node)) {
-    const { template } = node;
-    return (
-      IN_SQL.test(wordsOf(node)) ||
-      (ts.isTemplateExpression(template) &&
-        template.templateSpans.some(({ expression }) => namesTable(expression)))
-    );
+/** `sql.raw('…')` and `sql.identifier('…')`: SQL or a name that no template shows. */
+function spellsTable(node: ts.Node, held: ReadonlySet<string>): boolean {
+  if (!ts.isCallExpression(node) || !/^sql\.(raw|identifier)$/.test(node.expression.getText())) {
+    return false;
   }
+  const [given] = node.arguments;
+  if (!ts.isStringLiteral(given) && !ts.isTemplateLiteral(given)) {
+    return holds(given, held);
+  }
+  const words = ts.isStringLiteral(given) ? given.text : wordsOf(given);
+  return IN_SQL.test(words) || PUT_TOGETHER.test(words);
+}
+
+function templateFinds(template: ts.TemplateLiteral, held: ReadonlySet<string>): boolean {
   return (
-    ts.isCallExpression(node) &&
-    ts.isPropertyAccessExpression(node.expression) &&
-    FINDS.has(node.expression.name.text) &&
-    namesTable(node.arguments[0])
+    IN_SQL.test(wordsOf(template)) ||
+    (ts.isTemplateExpression(template) &&
+      template.templateSpans.some(
+        ({ expression }) => holds(expression, held) || spellsTable(expression, held),
+      ))
   );
+}
+
+const calledName = ({ expression }: ts.CallExpression): string =>
+  ts.isPropertyAccessExpression(expression) ? expression.name.text : '';
+
+/** `tx.update(courses)`, `db.query.courses.findMany()`, or `from ${courses}` in SQL. */
+function finds(node: ts.Node, held: ReadonlySet<string>): boolean {
+  if (isSql(node)) {
+    return templateFinds(node.template, held);
+  }
+  if (!ts.isCallExpression(node)) {
+    return false;
+  }
+  if (RELATIONAL.test(node.expression.getText())) {
+    return true;
+  }
+  if (FINDS.has(calledName(node))) {
+    return node.arguments.length > 0 && holds(node.arguments[0], held);
+  }
+  // Inside a template it is the template that is found, with what else it says.
+  return !ts.isTemplateSpan(node.parent) && spellsTable(node, held);
 }
 
 /** The whole of `db.select().from().where()`, seen from one of its calls. */
@@ -95,11 +117,6 @@ function ownerOf(node: ts.Node): string {
     return at.declarationList.declarations[0].name.getText();
   }
   return ts.isFunctionDeclaration(at) ? (at.name?.text ?? '') : '';
-}
-
-function visit(node: ts.Node, see: (node: ts.Node) => void): void {
-  see(node);
-  node.forEachChild((child) => visit(child, see));
 }
 
 /** Everything the file gives a name, wherever in it. */
@@ -134,14 +151,16 @@ function wholeTextOf(statement: ts.Node, declared: Declared): string {
 }
 
 const isByEnrolment = (text: string): boolean =>
-  BY_ENROLMENT.some((way) => way.test(text)) || BY_ENROLMENT_LISTED.test(text);
+  !KEEPS_EVERY_COURSE.test(text) &&
+  (BY_ENROLMENT.some((way) => way.test(text)) || BY_ENROLMENT_LISTED.test(text));
 
 export function findingsIn(name: string, source: string): Finding[] {
   const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true);
   const declared = declaredIn(file);
+  const held = heldIn(file);
   const statements = new Set<ts.Node>();
   visit(file, (node) => {
-    if (finds(node)) {
+    if (finds(node, held)) {
       statements.add(isSql(node) ? node : statementAt(node));
     }
   });

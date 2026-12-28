@@ -1,6 +1,8 @@
 /* global window, document */
 const node = (id) => document.getElementById(id);
 const aria = 'aria-label';
+const whenInput = /** @type {HTMLInputElement} */ (node('when'));
+const buttonById = (id) => /** @type {HTMLButtonElement} */ (node(id));
 const dialog = document.querySelector('dialog');
 const statusLine = node('status');
 const list = node('courses');
@@ -47,8 +49,8 @@ function edit(row) {
   selected = row;
   node('course').textContent = row.title;
   node('error').textContent = '';
-  node('when').min = localInput(Date.now() + 60000);
-  node('when').value = localInput(row.reminder || Date.now() + 3600000);
+  whenInput.min = localInput(Date.now() + 60000);
+  whenInput.value = localInput(row.reminder || Date.now() + 3600000);
   node('remove').hidden = !row.reminder;
   dialog.showModal();
 }
@@ -77,16 +79,17 @@ function showReminder(small, at) {
 }
 
 function entry(row, current, primary) {
-  const article = node('entry').content.firstElementChild.cloneNode(true);
+  const template = document.querySelector('template');
+  const article = /** @type {HTMLElement} */ (template.content.firstElementChild.cloneNode(true));
   article.classList.toggle('current', current);
-  const button = article.querySelector('.remind');
+  const button = /** @type {HTMLButtonElement} */ (article.querySelector('.remind'));
   button.querySelector('span').textContent = row.reminder ? 'Change' : 'Remind me';
   button.setAttribute(
     aria,
     (row.reminder ? 'Change reminder for ' : 'Remind me about ') + row.title,
   );
   button.addEventListener('click', () => edit(row));
-  const resume = article.querySelector('.continue');
+  const resume = /** @type {HTMLButtonElement} */ (article.querySelector('.continue'));
   if (primary && resume) {
     resume.hidden = false;
     resume.setAttribute(aria, 'Continue ' + row.title);
@@ -155,7 +158,10 @@ async function refresh() {
 
 async function update(remove, when) {
   const error = node('error');
-  node('remove').disabled = node('cancel').disabled = node('save').disabled = true;
+  buttonById('remove').disabled =
+    buttonById('cancel').disabled =
+    buttonById('save').disabled =
+      true;
   try {
     if (remove) {
       await window.today.remove(selected.key);
@@ -168,22 +174,27 @@ async function update(remove, when) {
   } catch {
     error.textContent = 'Could not change the reminder. Try again.';
   } finally {
-    node('remove').disabled = node('cancel').disabled = node('save').disabled = false;
+    buttonById('remove').disabled =
+      buttonById('cancel').disabled =
+      buttonById('save').disabled =
+        false;
   }
 }
 
 node('refresh').addEventListener('click', refresh);
 node('cancel').addEventListener('click', () => dialog.close());
 dialog.addEventListener('cancel', (event) => {
-  if (node('save').disabled) {
+  if (buttonById('save').disabled) {
     event.preventDefault();
   }
 });
 node('remove').addEventListener('click', () => update(true));
-dialog.addEventListener('preset', (event) => update(false, event.detail));
+dialog.addEventListener('preset', (event) =>
+  update(false, /** @type {CustomEvent<number>} */ (event).detail),
+);
 document.querySelector('form').addEventListener('submit', (event) => {
   event.preventDefault();
-  const value = node('when').value;
+  const value = whenInput.value;
   const when = new Date(value).getTime();
   if (!Number.isFinite(when) || localInput(when) !== value) {
     node('error').textContent = 'That time does not exist. Pick another time.';

@@ -8,6 +8,7 @@ import { auditEvents, courses } from '../../../schema.js';
 import { deleteCourse } from '../../delete.js';
 import { deleteCourseForGood } from '../../delete-for-good.js';
 import { restoreCourse } from '../../restore.js';
+import { sameId } from '../../sample.js';
 import { copyCourse } from '../index.js';
 import { copyIdOf, madeBefore } from '../once.js';
 import { pausedBeforeSecondRead } from './paused-read.js';
@@ -73,6 +74,23 @@ describe('a copy asked for with a key', () => {
     expect(await copiesIn(org)).toBe(before);
     expect(await recordsOf(first.id)).toBe(1);
     expect(await storedModules.modulesOf(t.db, first.id)).toHaveLength(1);
+  });
+
+  it('is the same copy when the retry writes the key, or the course, in capitals', async () => {
+    const id = await divided();
+    const first = await copied(person(org, ANN), id, KEY);
+    const before = await copiesIn(org);
+
+    expect((await copied(person(org, ANN), id, KEY.toUpperCase())).id).toBe(first.id);
+    expect((await copied(person(org, ANN), id.toUpperCase(), KEY)).id).toBe(first.id);
+    expect(await copiesIn(org)).toBe(before);
+  });
+
+  it('has the id that small letters always gave', async () => {
+    const id = await divided();
+    const made = await copied(person(org, ANN), id, KEY);
+
+    expect(made.id).toBe(sameId('course-copy', org, ANN, id, KEY));
   });
 
   it('is left as it is when it was changed before the retry', async () => {

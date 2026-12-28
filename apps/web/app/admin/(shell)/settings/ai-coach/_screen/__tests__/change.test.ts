@@ -33,7 +33,10 @@ afterEach(() => vi.unstubAllEnvs());
 describe('changing the coach', () => {
   it('saves it, and redraws every page', async () => {
     vi.mocked(saveAiCoach).mockResolvedValue({ ok: true, data: { ...COACH, picture: null } });
-    expect(await changeCoach(COACH)).toEqual({ kind: 'done', coach: { ...COACH, picture: null } });
+    expect(await changeCoach(COACH)).toEqual({
+      kind: 'done',
+      coach: { ...COACH, picture: null, version: null },
+    });
     expect(saveAiCoach).toHaveBeenCalledWith({ ...COACH, was: COACH });
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
   });
@@ -67,7 +70,7 @@ describe('changing the coach', () => {
     const picture = `/learner-api/me/coach-picture?v=${VERSION}`;
     expect(await changeCoachPicture(PICTURE)).toEqual({
       kind: 'done',
-      coach: { ...COACH, picture },
+      coach: { ...COACH, picture, version: VERSION },
     });
     vi.mocked(removeAiCoachPicture).mockResolvedValue({
       ok: true,
@@ -100,6 +103,43 @@ describe('changing the coach', () => {
     vi.mocked(saveAiCoach).mockResolvedValue({ ok: false, kind: 'forbidden' } as never);
     expect(await changeCoach(COACH)).toEqual({ kind: 'refused' });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe('the picture that the page showed', () => {
+  const saved = { ok: true, data: { ...COACH, picture: null } } as const;
+  const changed = { ok: false as const, kind: 'conflict' as const, paths: ['picture'] };
+
+  it.each([VERSION, null, undefined])('is told to the API: %s', async (seen) => {
+    vi.mocked(saveAiCoachPicture).mockResolvedValue(saved);
+    vi.mocked(removeAiCoachPicture).mockResolvedValue(saved);
+    await changeCoachPicture(PICTURE, seen);
+    await changeCoachPicture(null, seen);
+    expect(saveAiCoachPicture).toHaveBeenCalledWith(PICTURE, seen);
+    expect(removeAiCoachPicture).toHaveBeenCalledWith(seen);
+  });
+
+  it.each(['', 'first', 7, {}])('sends nothing for %j', async (seen) => {
+    expect(await changeCoachPicture(PICTURE, seen)).toEqual({ kind: 'invalid' });
+    expect(await changeCoachPicture(null, seen)).toEqual({ kind: 'invalid' });
+    expect(saveAiCoachPicture).not.toHaveBeenCalled();
+    expect(removeAiCoachPicture).not.toHaveBeenCalled();
+  });
+
+  it('comes back as it is now when somebody else changed it', async () => {
+    const data = { ...COACH, picture: { version: VERSION } };
+    vi.mocked(readAiCoachToEdit).mockResolvedValue({ ok: true, data });
+    vi.mocked(removeAiCoachPicture).mockResolvedValue(changed);
+    expect(await changeCoachPicture(null, null)).toMatchObject({
+      kind: 'picture_changed',
+      coach: { version: VERSION },
+    });
+  });
+
+  it('is not said to be changed when what is there cannot be read', async () => {
+    vi.mocked(removeAiCoachPicture).mockResolvedValue(changed);
+    vi.mocked(readAiCoachToEdit).mockResolvedValue({ ok: false, kind: 'signed_out' });
+    expect(await changeCoachPicture(null, null)).toEqual({ kind: 'signed_out' });
   });
 });
 

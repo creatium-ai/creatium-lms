@@ -20,7 +20,7 @@ function button(label, time) {
   clock.setAttribute('aria-label', label);
   line.append(choice, clock);
   choice.onclick = () => {
-    if (document.querySelector('#save').disabled) {
+    if (document.querySelector('#save:disabled')) {
       return;
     }
     const when = label === 'In 1 hour' ? Date.now() + 3600000 : time;

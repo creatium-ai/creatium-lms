@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect as check } from '@playwright/test';
-import executablePath from 'electron';
+import { executablePath, port } from './runtime.mjs';
 import { checkReminderSettings, companyCookie, companyPage, serveCourses } from './settings.mjs';
 import { checkToday } from './today.mjs';
 
@@ -52,7 +52,7 @@ const server = createServer((request, response) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const address = 'http://127.0.0.1:' + server.address().port;
+const address = 'http://127.0.0.1:' + port(server);
 
 async function screenshot(page, name) {
   if (!output) {

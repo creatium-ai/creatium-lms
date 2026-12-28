@@ -29,7 +29,10 @@ beforeEach(() => {
   vi.mocked(loadMe).mockReset().mockResolvedValue(signedInAs('admin'));
   vi.mocked(listCaptions)
     .mockReset()
-    .mockResolvedValue({ ok: true, data: { languages: ['de'] } });
+    .mockResolvedValue({
+      ok: true,
+      data: { languages: ['de'], savedAt: { de: '2026-05-01T08:00:00.000Z' } },
+    });
 });
 afterEach(cleanup);
 

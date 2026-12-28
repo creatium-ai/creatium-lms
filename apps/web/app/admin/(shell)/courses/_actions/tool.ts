@@ -3,7 +3,7 @@ import { CourseContentInput, CourseParams } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { ApiFailure } from '../../../../_api/admin-call';
-import { fetchCourse, updateCourse } from '../../../../_api/courses';
+import { changeCourseTool, fetchCourse } from '../../../../_api/courses';
 import { coursePath } from '../_course/model';
 import { isTooLongAddress } from '../_form/course-form';
 import { failureOf, type Failure } from './outcome';
@@ -59,7 +59,10 @@ export async function changeTool(id: unknown, input: unknown): Promise<ChangeToo
   if (refused) {
     return refused;
   }
-  const answer = await updateCourse(courseId, { content: content.data });
+  const answer = await changeCourseTool(courseId, content.data);
+  if (!answer.ok && answer.kind === 'tools_off') {
+    return { kind: answer.kind, title: null };
+  }
   if (!answer.ok) {
     return refusedBy(answer);
   }

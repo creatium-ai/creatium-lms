@@ -6,6 +6,10 @@ export const minute = 60000;
 const day = 1440 * minute;
 const reminderTitle = 'Course reminder';
 
+/**
+ * @param {number} now
+ * @param {{ battery?: boolean, offline?: boolean, failures?: number }} power
+ */
 export function nextCheck(now, { battery, offline, failures = 0 }, random = Math.random) {
   const interval = Math.max(battery ? 30 : 15, offline ? 60 : 0, 15 * 2 ** Math.min(failures, 3));
   return now + interval * minute + Math.floor(random() * 2 * minute);

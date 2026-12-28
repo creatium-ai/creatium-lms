@@ -12,12 +12,14 @@ const STATUS: Record<ErrorCode, number> = {
   invite_not_accepted: 409,
   company_people_limit: 409,
   company_storage_limit: 409,
+  company_categories_limit: 409,
   not_found: 404,
   validation_failed: 400,
   bad_json: 400,
   payload_too_large: 413,
   query_too_broad: 400,
   conflict: 409,
+  course_circle: 409,
   modules_changed: 409,
   page_changed: 409,
   module_full: 409,
@@ -113,6 +115,18 @@ export function reasonOf(err: unknown): string {
     current = current instanceof Error ? current.cause : undefined;
   }
   return reasons.join(' <- ');
+}
+
+/** Why something failed, as a code or the name of the error: its message can hold an address. */
+export function codeOf(err: unknown): string {
+  if (!(err instanceof Error)) {
+    return typeof err;
+  }
+  const { code } = err as Described;
+  if (typeof code === 'string') {
+    return code;
+  }
+  return err.cause instanceof Error ? codeOf(err.cause) : err.name;
 }
 
 /** Where it failed, without the message line (which can hold values that must not be logged). */

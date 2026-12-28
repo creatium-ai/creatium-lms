@@ -10,11 +10,14 @@ export function cleanName(value) {
   }
 }
 
-// The learner web app sets "<page> · <company>" in tabTitle(). Read only the suffix.
+// Learner tabTitle() chooses the company or LMS_NAME. Account pages can show a different name.
 export function siteName(title, url, address) {
   try {
     const page = new URL(url);
-    if (page.origin !== new URL(address).origin || /^\/admin(?:\/|$)/.test(page.pathname)) {
+    if (
+      page.origin !== new URL(address).origin ||
+      /^\/(?:admin|account|auth|sign-in|sign-up)(?:\/|$)/.test(page.pathname)
+    ) {
       return;
     }
   } catch {
@@ -26,6 +29,7 @@ export function siteName(title, url, address) {
   return cleanName(title.split(' · ').at(-1));
 }
 
+/** @param {{address: string, name?: string}} site */
 export function siteDetails({ address, name }) {
   const { host } = new URL(address);
   return { address, name: name || host, host };

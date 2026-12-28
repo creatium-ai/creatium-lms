@@ -7,6 +7,7 @@ import { type PeopleActor } from '../../people/types.js';
 import * as schema from '../../schema.js';
 import { deleteCourse } from '../delete.js';
 import { titlesHere, importDrafts } from '../import-drafts.js';
+import { sameId } from '../sample.js';
 import { draft, importOf } from './drafts-to-make.js';
 
 const { auditEvents, courseItems, courseModules, courses, enrolments, libraryItems } = schema;
@@ -219,6 +220,19 @@ describe('the same import, sent again', () => {
     expect(await run(twice)).toEqual({ status: 'already_made', courses: 2 });
     expect(await coursesOf()).toEqual(before);
     expect(await mine(auditEvents)).toHaveLength(3);
+  });
+
+  it('is the same one when its key comes in capitals, with the ids small letters gave', async () => {
+    const key = crypto.randomUUID();
+    const asked = importOf([draft('Fire')], { key });
+    const ids = [sameId('course-import', actor.organisationId, key, 'Fire')];
+    expect(await run(asked)).toEqual({ status: 'made', ids });
+
+    expect(await run({ ...asked, key: key.toUpperCase() })).toEqual({
+      status: 'already_made',
+      courses: 1,
+    });
+    expect(await coursesOf()).toHaveLength(1);
   });
 
   it('makes them again once all of them are gone', async () => {

@@ -191,6 +191,12 @@ describe('loading', () => {
       admin_home_pictures: 0,
       brand_logos: 0,
       course_pictures: 0,
+      // None yet: a course asks for feedback once its author says so.
+      course_surveys: 0,
+      survey_asked: 0,
+      survey_answers: 0,
+      course_picture_settings: 0,
+      made_pictures: 0,
       ai_coaches: 0,
       brand_looks: 0,
       learning_paths: 0,
@@ -211,6 +217,7 @@ describe('loading', () => {
       lti_subjects: 0,
       // None: the sample sends nobody an email.
       course_email_settings: 0,
+      due_reminder_settings: 0,
       mail_queue: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,

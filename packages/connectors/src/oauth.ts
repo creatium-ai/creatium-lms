@@ -58,10 +58,10 @@ interface Reply {
   status: number;
   json: unknown;
 }
-const wholeReply = async (res: Response): Promise<Reply> => ({
+const wholeReply = async (res: Response, signal: AbortSignal): Promise<Reply> => ({
   ok: res.ok,
   status: res.status,
-  json: await bodyOf(res),
+  json: await bodyOf(res, signal),
 });
 
 /** One POST of a form. What the answer holds is never put in an error. */
@@ -77,9 +77,10 @@ async function post<T>(
   url: string,
   form: Record<string, string>,
   signal: AbortSignal,
-  read: (res: Response) => Promise<T>,
+  read: (res: Response, signal: AbortSignal) => Promise<T>,
   { json, app }: { json?: boolean; app?: ProviderApp } = {},
 ): Promise<T> {
+  const limit = AbortSignal.any([signal, AbortSignal.timeout(REQUEST_MS)]);
   const basic = app && btoa(`${app.clientId}:${app.clientSecret}`);
   try {
     const res = await fetch(url, {
@@ -91,9 +92,9 @@ async function post<T>(
         ...(basic && { authorization: `Basic ${basic}` }),
       },
       redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_MS)]),
+      signal: limit,
     });
-    return await read(res);
+    return await read(res, limit);
   } catch {
     throw new ConnectorError('unavailable');
   }

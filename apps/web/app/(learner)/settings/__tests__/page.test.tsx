@@ -105,11 +105,15 @@ it('offers nothing for a calendar that the API does not know yet', async () => {
   expect(screen.queryByText(/calendar/)).toBeNull();
 });
 
-it('says why when the calendar link cannot be read', async () => {
-  answer([]);
+it('keeps the page when only the calendar link cannot be read, and its card says so', async () => {
+  answer([connection()]);
   vi.mocked(readCalendarLink).mockResolvedValue(BROKEN);
   await open();
-  expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Connect Google Drive' })).toBeTruthy();
+  const card = within(screen.getByRole('region', { name: 'Due dates in your calendar' }));
+  expect(card.getByRole('alert').textContent).toBe('Your calendar link could not be loaded.');
+  expect(card.getByRole('button', { name: 'Try again' })).toBeTruthy();
 });
 
 const MINE = { password: { set: true, canChange: true }, fresh: false };

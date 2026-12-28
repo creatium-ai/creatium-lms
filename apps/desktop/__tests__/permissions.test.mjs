@@ -19,13 +19,18 @@ const audio = {
 const video = { ...audio, mediaTypes: ['video'] };
 
 function setup(site = newSite(lesson), options = {}) {
-  const page = new EventEmitter();
-  page.mainFrame = { origin, url: lesson, framesInSubtree: [] };
-  page.isDestroyed = () => false;
-  page.session = {
-    setPermissionCheckHandler: (handler) => (page.check = handler),
-    setPermissionRequestHandler: (handler) => (page.request = handler),
-  };
+  const page = Object.assign(new EventEmitter(), {
+    mainFrame: { origin, url: lesson, framesInSubtree: [] },
+    isDestroyed: () => false,
+    focusedFrame: undefined,
+    executeJavaScriptInIsolatedWorld: undefined,
+    request: undefined,
+    check: undefined,
+    session: {
+      setPermissionCheckHandler: (handler) => (page.check = handler),
+      setPermissionRequestHandler: (handler) => (page.request = handler),
+    },
+  });
   const questions = [];
   lessonPermissions(page, site, {
     ask: async (question) => {
@@ -37,6 +42,7 @@ function setup(site = newSite(lesson), options = {}) {
     commit: () => {},
     ...options,
   });
+  /** @param {object} [sender] */
   const request = (details = audio, permission = 'media', sender = page) =>
     new Promise((resolve) => page.request(sender, permission, resolve, details));
   const check = (mediaType, details = audio) =>
@@ -191,14 +197,15 @@ test('one click allows one full screen request in that window and Escape exits',
 
 test('Escape in the focused lesson frame exits full screen and stops listening', () => {
   const { page } = setup();
-  const document = new EventEmitter();
-  document.addEventListener = document.on;
-  document.removeEventListener = document.off;
-  document.fullscreenElement = {};
   let exits = 0;
-  document.exitFullscreen = async () => {
-    exits++;
-  };
+  const document = Object.assign(new EventEmitter(), {
+    addEventListener: EventEmitter.prototype.on,
+    removeEventListener: EventEmitter.prototype.off,
+    fullscreenElement: {},
+    exitFullscreen: async () => {
+      exits++;
+    },
+  });
   page.focusedFrame = { executeJavaScript: async (code) => runInNewContext(code, { document }) };
   page.emit('enter-html-full-screen');
   document.emit('fullscreenchange');
@@ -241,8 +248,10 @@ const tool = 'https://tool.example';
 const otherTool = 'https://other.example';
 
 function openTool({ page, request }, host = tool, redirect) {
-  const child = new EventEmitter();
-  child.isDestroyed = () => false;
+  const child = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false,
+    mainFrame: undefined,
+  });
   page.emit('did-create-window', { webContents: child });
   function visit(address) {
     child.mainFrame = { origin: address, url: address + '/play' };

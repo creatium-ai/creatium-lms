@@ -1,6 +1,6 @@
 import { launchCourse, type Database, type LaunchRefusal } from '@open-lms/db';
 import { type Log } from '../../http/request-context.js';
-import { logLearned } from '../../learning/log-events.js';
+import { afterLearning, giveNextIn } from '../../next-courses/give.js';
 import { assembleContextPacket } from './assemble-context-packet.js';
 import { installModeOf } from './install-mode.js';
 import { type LaunchKey } from './launch-keys.js';
@@ -124,7 +124,7 @@ export async function issueContextLaunch(
   if (launched.status !== 'launched') {
     return refuse(launched.status);
   }
-  logLearned(log, launched.attempt.events);
+  await afterLearning(log, launched.attempt.events, giveNextIn(db));
   const target = launchTargetOf(launched.course);
   if (!target) {
     throw new Error('a launched coach or roleplay course has no launch target');

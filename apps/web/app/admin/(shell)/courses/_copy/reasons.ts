@@ -1,3 +1,4 @@
+import { OFF } from '../../settings/outside-tools/_copy/screen';
 import type { Failure } from '../_actions/outcome';
 
 /** One item is in the way of the whole save, so its name is what helps. */
@@ -7,6 +8,10 @@ export const notInLibrary = (title: string | null): string =>
 /** The same for a lesson in an outside tool. */
 export const toolRefused = (title: string | null): string =>
   `The outside tool of ${title ? `“${title}”` : 'a lesson'} cannot be opened. It may have been removed, or its link does not start with https://.`;
+
+/** The same while this server opens no tools at all. */
+export const toolsOff = (title: string | null): string =>
+  `${title ? `“${title}”` : 'A lesson you added'} opens an outside tool, and those are switched off on this server.`;
 
 const onOurSide = (requestId: string | null): string =>
   requestId
@@ -22,6 +27,15 @@ const categoryMoved = (category: string): string =>
 export const CHANGED_MEANWHILE =
   'Someone else changed this course meanwhile, so nothing was saved.';
 
+export const LOOK_AGAIN = 'Someone changed the lessons. Look again, then publish.';
+
+/** Nobody publishes what they could not look at. */
+export const UNREAD =
+  'What is in this course could not be loaded, so it cannot be published right now. Nothing is lost.';
+
+export const PUBLISHED_MEANWHILE =
+  'Someone else published this course in the meantime, so nothing is saved yet. What you changed is still here.';
+
 /** The reasons that need nothing more to be told. */
 const ALWAYS = {
   signed_out: 'Your session has ended. Reload the page to sign in again.',
@@ -29,6 +43,7 @@ const ALWAYS = {
     'You can no longer do this. Your roles may have changed. Reload to see what you can do.',
   gone: 'This course no longer exists. It may have been deleted.',
   changed_meanwhile: CHANGED_MEANWHILE,
+  published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:
     'The LMS could not be reached, so this may not have been saved. Check, then try again.',
 } as const;
@@ -42,6 +57,8 @@ export function failureText(failure: Failure, conflict: string): string {
       return `${notInLibrary(failure.title)} Take it out of the course, then try again.`;
     case 'tool_refused':
       return `${toolRefused(failure.title)} Change the lesson, then try again.`;
+    case 'tools_off':
+      return `${OFF.title}. ${OFF.body}`;
     case 'no_picture':
       return noPicture(failure.why);
     case 'category_moved':

@@ -10,16 +10,22 @@ const tool = 'https://tool.example';
 const form = { referrer: { url: origin + '/' }, postBody: { data: [] } };
 
 function windowStub() {
-  const win = new EventEmitter();
-  win.webContents = Object.assign(new EventEmitter(), {
-    session: {},
-    getURL: () => origin + '/lesson',
-    setWindowOpenHandler: (handler) => (win.open = handler),
-    loadURL: async (url) => (win.loaded = url),
+  const win = Object.assign(new EventEmitter(), {
+    open: undefined,
+    loaded: undefined,
+    title: undefined,
+    focused: false,
+    prompted: undefined,
+    webContents: Object.assign(new EventEmitter(), {
+      session: {},
+      getURL: () => origin + '/lesson',
+      setWindowOpenHandler: (handler) => (win.open = handler),
+      loadURL: async (url) => (win.loaded = url),
+    }),
+    setTitle: (title) => (win.title = title),
+    focus: () => (win.focused = true),
+    isDestroyed: () => false,
   });
-  win.setTitle = (title) => (win.title = title);
-  win.focus = () => (win.focused = true);
-  win.isDestroyed = () => false;
   handleNewWindows(win, origin, (url) => (win.prompted = url));
   return win;
 }

@@ -1,8 +1,8 @@
 /* global document,window,Option */
 const node = (id) => document.getElementById(id);
-const enabled = node('enabled');
-const mode = node('mode');
-const key = node('key');
+const enabled = /** @type {HTMLInputElement} */ (node('enabled'));
+const mode = /** @type {HTMLSelectElement} */ (node('mode'));
+const key = /** @type {HTMLSelectElement} */ (node('key'));
 function sync() {
   mode.disabled = key.disabled = !enabled.checked;
 }

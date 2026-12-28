@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
   type Cmi5Changes,
+  findCmi5CourseToJudge,
   findXapiStatements,
   hasRoomForXapiStatements,
   type NewXapiStatement,
@@ -116,6 +117,19 @@ async function checkRoom(
   }
 }
 
+/** The course, when these can complete a part of it. Others are taken without a look at it. */
+async function courseFor(
+  tx: Transaction,
+  { session, registration }: Caller,
+  given: readonly xapi.Statement[],
+): Promise<cmi5.Cmi5CourseOutline | undefined> {
+  const isDefined = (one: xapi.Statement) =>
+    cmi5.classifyCmi5Statement(one, registration) === 'defined';
+  return given.some(isDefined)
+    ? ((await findCmi5CourseToJudge(tx, session.packageId)) as cmi5.Cmi5CourseOutline)
+    : undefined;
+}
+
 /** Runs new statements through the cmi5 rules. Gives what to store, or nothing when none is new. */
 export async function changesOf(
   tx: Transaction,
@@ -127,8 +141,9 @@ export async function changesOf(
   if (fresh.length === 0) {
     return {};
   }
-  const { registration, course, now } = caller;
+  const { registration, now } = caller;
   const given = fresh.map(({ statement }) => statement);
+  const course = await courseFor(tx, caller, given);
   const checked = cmi5.checkCmi5Statements(registration, course, given, {
     now,
     graceSeconds: GRACE_SECONDS,

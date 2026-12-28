@@ -18,6 +18,10 @@ function google(url) {
   );
 }
 
+function googleHost(url) {
+  return url.hostname.replace(/\.$/, '') === 'accounts.google.com';
+}
+
 // One attempt belongs to one window. Only a main-frame request can start it.
 export class HostedAuth {
   #timer;
@@ -38,13 +42,14 @@ export class HostedAuth {
     this.#away = false;
   }
 
+  /** @param {{ url: string, method?: string, initiatorOrigin?: string }} request */
   request({ url, method, initiatorOrigin }) {
     const target = webUrl(url);
     if (!target) {
       return false;
     }
     if (target.origin !== this.origin) {
-      return this.#away && target.hostname !== 'accounts.google.com';
+      return this.#away && !googleHost(target);
     }
     const returning = this.#away;
     this.reset();
@@ -84,7 +89,7 @@ export class HostedAuth {
     if (!this.#away && !this.#form && !(redirect && this.#timer)) {
       return 'browser';
     }
-    if (target.hostname === 'accounts.google.com') {
+    if (googleHost(target)) {
       this.reset();
       return 'google';
     }

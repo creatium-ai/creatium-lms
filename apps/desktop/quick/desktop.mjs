@@ -110,7 +110,7 @@ function prepare() {
 }
 
 function reset() {
-  panel.webContents.send('reset', selected.saved?.label() || 'Your LMS');
+  panel.webContents.send('reset', selected.saved?.label() || app.name);
 }
 
 function show() {

@@ -1,8 +1,15 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { seedCourse } from '../../__tests__/course-seeds.js';
-import { joinGroup, joinUnit, leaveGroup, setStatus } from '../../__tests__/enrolment-rules.js';
+import {
+  finishCourse,
+  joinGroup,
+  joinUnit,
+  leaveGroup,
+  setStatus,
+} from '../../__tests__/enrolment-rules.js';
 import { seedAssignment, seedPath } from '../../__tests__/learning-paths.js';
 import { seedPerson, seedUnit, type TestDb } from '../../__tests__/test-db.js';
+import { giveCoursesAfter } from '../../enrolment-rules/index.js';
 import * as schema from '../../schema.js';
 
 const { enrolmentRuleCoverage, enrolmentRules, enrolments, groups, learningPathCoverage } = schema;
@@ -12,7 +19,7 @@ const LONG_AGO = sql`now() - interval '100 days'`;
 /**
  * Adds every way the database enrolls people by itself, as it looks after 100 days: rules and
  * paths for a group, for a unit with the ones inside it, for one person and for everyone, with due
- * dates that began long ago. Someone was enrolled by hand, someone left, someone lost the course,
+ * dates that began long ago, and for whoever finishes a course. Someone was enrolled by hand, someone left, someone lost the course,
  * and someone's account is closed.
  */
 export async function addRules(db: TestDb, organisationId: string) {
@@ -29,6 +36,7 @@ export async function addRules(db: TestDb, organisationId: string) {
   const forGroup = await seedCourse(db, organisationId);
   const forUnit = await seedCourse(db, organisationId);
   const inPath = await seedCourse(db, organisationId);
+  const afterAll = await seedCourse(db, organisationId);
   await db
     .insert(enrolments)
     .values({ ...place(byHand), courseId: forGroup, dueAt: new Date('2027-03-01') });
@@ -43,7 +51,10 @@ export async function addRules(db: TestDb, organisationId: string) {
       includeDescendants: true,
       dueAt: new Date('2027-06-01'),
     },
+    { organisationId, courseId: afterAll, kind: 'course', afterCourseId: forAll, dueDays: 7 },
   ]);
+  await finishCourse(db, { ...place(inGroup), courseId: forAll });
+  await giveCoursesAfter(db, { ...place(inGroup), courseId: forAll });
   const path = await seedPath(db, organisationId, [inPath, forGroup]);
   await seedAssignment(
     db,

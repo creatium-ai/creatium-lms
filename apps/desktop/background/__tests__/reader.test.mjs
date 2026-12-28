@@ -57,7 +57,11 @@ test('only a busy or unavailable LMS sets a retry delay', async () => {
   for (const status of [429, 503, 500]) {
     const request = async () => ({ status, ok: false, retryAfter: '7200' });
     await assert.rejects(backgroundCourses(request, address, id), (error) => {
-      assert.equal(error.retryAfter, status === 500 ? undefined : '7200');
+      assert.ok(error instanceof Error);
+      assert.equal(
+        'retryAfter' in error ? error.retryAfter : undefined,
+        status === 500 ? undefined : '7200',
+      );
       return true;
     });
   }

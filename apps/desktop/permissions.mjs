@@ -4,6 +4,7 @@ import { delegated, fullscreen, requester, requestFullscreen } from './permissio
 
 const devices = { audio: 'microphone', video: 'camera' };
 
+/** @returns {import('electron').MessageBoxOptions} */
 export function deviceQuestion(address, device, editing = false) {
   if (!Object.values(devices).includes(device)) {
     throw new Error('Unknown device');

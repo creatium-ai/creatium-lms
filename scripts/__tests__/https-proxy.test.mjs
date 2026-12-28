@@ -101,8 +101,19 @@ test('addresses that are keys stay out of the error log', () => {
   const logged = (uri) =>
     uri.replaceAll(new RegExp(pattern, 'g'), replacement.replace('${1}', '$1'));
   const key = 'a-b_'.repeat(10) + 'xyz';
+  const encoded = key.replaceAll('-', '%2D').replaceAll('_', '%5f');
+  const cutOff = key.slice(0, 24);
   for (const [address, said] of [
     [`/learner-api/calendar/${key}.ics`, '/learner-api/calendar/REDACTED'],
+    [`/learner-api/calendar//${key}.ics`, '/learner-api/calendar//REDACTED'],
+    [`/learner-api/calendar/%0a${key}`, '/learner-api/calendar/%0aREDACTED'],
+    [`/learner-api/calendar/%0a/${cutOff}`, '/learner-api/calendar/%0a/REDACTED'],
+    [`/learner-api/calendar/${encoded}`, '/learner-api/calendar/REDACTED'],
+    [`/learner-api/calendar/%${key}`, '/learner-api/calendar/%REDACTED'],
+    [`/learner-api/calendar%2f${key}`, '/learner-api/calendar%2fREDACTED'],
+    [`/learner-api/calendar/?x=${key}`, '/learner-api/calendar/?x=REDACTED'],
+    [`/learner-api/calendar?x=${key}&y=1`, '/learner-api/calendar?x=REDACTED&y=1'],
+    [`/Calendar/x/${encoded}`, '/Calendar/x/REDACTED'],
     [`/invite/${key}`, '/invite/REDACTED'],
     [`/north-school/invite/${key}?from=mail`, '/north-school/invite/REDACTED?from=mail'],
     [`/learner-api/media/videos/${key}`, '/learner-api/media/videos/REDACTED'],
@@ -113,9 +124,13 @@ test('addresses that are keys stay out of the error log', () => {
     ],
     ['/courses/1/items/2', '/courses/1/items/2'],
     ['/learner-api/me/calendar-link', '/learner-api/me/calendar-link'],
+    [
+      '/admin/people/0b0e7a52-6f1c-4d0e-9d57-2f5f0c9a1e11',
+      '/admin/people/0b0e7a52-6f1c-4d0e-9d57-2f5f0c9a1e11',
+    ],
   ]) {
     assert.equal(logged(address), said);
-    assert.ok(!logged(address).includes(key));
+    for (const secret of [key, encoded, cutOff]) assert.ok(!logged(address).includes(secret));
   }
 });
 

@@ -3,6 +3,7 @@ import {
   companyLimitMessage,
   MOVE_FINISHING_MESSAGE,
   MOVE_WAITING_MESSAGE,
+  type CompanyLimitKind,
   type ErrorCode,
 } from '@open-lms/contracts';
 import { callApi, type ApiCall, type ApiCallContext, type ApiFailure as Failure } from './call';
@@ -10,6 +11,8 @@ import { callApi, type ApiCall, type ApiCallContext, type ApiFailure as Failure 
 export interface CompanyLimit {
   kind: 'company_limit';
   message: string;
+  /** Set where a form says it at a field of its own. */
+  of?: 'categories';
 }
 
 /** Why a call to the API gave no data, as the reasons the admin screens have words for. */
@@ -18,8 +21,11 @@ export type ApiFailure =
   | { kind: 'account'; state: AccountState }
   | { kind: 'forbidden' }
   | { kind: 'not_found' }
-  /** Refused as things stand; `paths` names what, as `body.name` or `children`, when the API says. */
-  | { kind: 'conflict'; paths?: string[]; companyLimit?: CompanyLimit }
+  /**
+   * Refused as things stand; `paths` names what, as `body.name` or `children`, when the API says.
+   * `circle`: the titles of courses that would give each other.
+   */
+  | { kind: 'conflict'; paths?: string[]; companyLimit?: CompanyLimit; circle?: string[] }
   /** The API refused the input; `paths` names what, as `body.email` or `query.cursor`. */
   | { kind: 'invalid'; paths: string[] }
   /** The API stopped a search that took too long. */
@@ -51,7 +57,7 @@ const account = (state: AccountState, status = FORBIDDEN): Refusal => ({
   failure: () => ({ kind: 'account', state }),
 });
 
-const companyLimit = (kind: 'people' | 'storage'): Refusal => ({
+const companyLimit = (kind: CompanyLimitKind): Refusal => ({
   status: 409,
   failure: ({ limit, refused, requestId }) =>
     limit
@@ -60,6 +66,7 @@ const companyLimit = (kind: 'people' | 'storage'): Refusal => ({
           companyLimit: {
             kind: 'company_limit',
             message: companyLimitMessage(kind, limit, refused),
+            ...(kind === 'categories' && { of: kind }),
           },
         }
       : { kind: 'error', requestId },
@@ -88,12 +95,17 @@ const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   company_changed: account('company_changed', 409),
   company_people_limit: companyLimit('people'),
   company_storage_limit: companyLimit('storage'),
+  company_categories_limit: companyLimit('categories'),
   move_finishing: duringMove(MOVE_FINISHING_MESSAGE),
   move_waiting: duringMove(MOVE_WAITING_MESSAGE),
   not_found: { status: 404, failure: () => ({ kind: 'not_found' }) },
   conflict,
   // `paths` names the lesson.
   item_not_openable: conflict,
+  course_circle: {
+    status: 409,
+    failure: ({ circle = [] }) => ({ kind: 'conflict', circle }),
+  },
   validation_failed: {
     status: 400,
     failure: ({ paths = [] }) => ({ kind: 'invalid', paths }),
@@ -129,4 +141,22 @@ export async function callAdminApi<T>(
   const method = request.method ?? 'GET';
   const answer = await callApi({ ...request, method }, session);
   return answer.ok ? answer : { ok: false, ...reasonOf(answer.failure, method) };
+}
+
+export type Told<T, Kind extends string> = ApiResult<T> | { ok: false; kind: Kind };
+
+/** One call whose answer has a code of its own to tell apart. */
+export async function telling<T, Kind extends string>(
+  call: ApiCall<T>,
+  code: string,
+  kind: Kind,
+  session?: ApiSession,
+): Promise<Told<T, Kind>> {
+  const answer = await callApi(call, session);
+  if (answer.ok) {
+    return answer;
+  }
+  return answer.failure.code === code
+    ? { ok: false, kind }
+    : { ok: false, ...reasonOf(answer.failure, call.method) };
 }

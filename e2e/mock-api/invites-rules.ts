@@ -27,6 +27,7 @@ export const INVITE_LIMITS = {
   entry: 1000,
   expiryDays: 7,
   resendSeconds: 60,
+  answerSeconds: 45,
   token: 200,
   passwordMin: 8,
   passwordMax: 128,
@@ -37,6 +38,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const after = (iso: string, ms: number): string => new Date(Date.parse(iso) + ms).toISOString();
 const roleNames = (person: Person): string[] => person.roles.map((held) => held.role);
 
+/** `unsure`: the mail server had the mail and never answered. */
+export type MockMail = MailOutcome | 'unsure';
+const mailOf = (mail: MockMail): Pick<InviteResendResponse, 'mail' | 'unsure'> =>
+  mail === 'unsure' ? { mail: 'failed', unsure: true } : { mail };
+
 /** Who a link was made for. The person is looked up again each time it is opened. */
 export interface MockLink {
   people: Person[];
@@ -45,7 +51,7 @@ export interface MockLink {
 
 export interface InviteScene extends Scene {
   /** How every mail goes for this token: a test sets it (see helpers/people-api.ts). */
-  mail: MailOutcome;
+  mail: MockMail;
   webUrl: string;
   links: Map<string, MockLink>;
   hasUnit: (id: string) => boolean;
@@ -81,7 +87,7 @@ function linkFor(scene: InviteScene, person: Person): string {
   return `${scene.webUrl}/invite/${token}`;
 }
 
-const linkShown = (mail: MailOutcome, link: string): { link?: string } =>
+const linkShown = (mail: MockMail, link: string): { link?: string } =>
   mail === 'sent' ? {} : { link };
 
 // Asked before the first write, so a refused role or unit leaves nobody added.
@@ -102,11 +108,11 @@ function refusalFirst(scene: InviteScene, given: NewInvites): InviteRefusal | un
 const nextResendOf = (sentAt: string): string => after(sentAt, INVITE_LIMITS.resendSeconds * 1000);
 
 /** Nothing was mailed: the mail did not go out, or mail is off and the link was only shown. */
-const wasNotMailed = (mail: MailOutcome): boolean => mail !== 'sent';
+const wasNotMailed = (mail: MockMail): boolean => mail === 'failed' || mail === 'not_configured';
 
 // A link that no longer opens holds nobody back, and neither does one that was never mailed.
 function waitOf(scene: InviteScene, { invite }: Person): string | undefined {
-  if (!invite || wasNotMailed(invite.mail) || scene.now >= invite.expiresAt) {
+  if (!invite || (wasNotMailed(invite.mail) && !invite.unsure) || scene.now >= invite.expiresAt) {
     return undefined;
   }
   const next = nextResendOf(invite.sentAt);
@@ -119,7 +125,7 @@ function issue(scene: InviteScene, person: Person): string {
     sentAt: scene.now,
     expiresAt: after(scene.now, INVITE_LIMITS.expiryDays * DAY_MS),
     sendCount: (person.invite?.sendCount ?? 0) + 1,
-    mail: scene.mail,
+    ...mailOf(scene.mail),
   };
   return linkFor(scene, person);
 }
@@ -128,9 +134,8 @@ function issue(scene: InviteScene, person: Person): string {
 const withinReach = (scene: InviteScene, known: Person): boolean =>
   change(scene, known.id, () => undefined).ok;
 
-function mayInvite(scene: InviteScene, known: Person): boolean {
-  return isWaiting(known) && withinReach(scene, known) && waitOf(scene, known) === undefined;
-}
+const mayInvite = (scene: InviteScene, known: Person): boolean =>
+  isWaiting(known) && withinReach(scene, known);
 
 // Left as they are. A deactivated person is told apart, with what decides their way back.
 function knownAs(scene: InviteScene, email: string, known: Person): InviteResult {
@@ -147,6 +152,9 @@ function inviteOne(scene: InviteScene, email: string, role: Role | undefined): I
   if (known && !mayInvite(scene, known)) {
     return knownAs(scene, email, known);
   }
+  if (known && waitOf(scene, known) !== undefined) {
+    return { email, outcome: 'just_invited', personId: known.id };
+  }
   const made = known ?? createPerson(scene, { email, displayName: null });
   const madeId = 'id' in made ? made.id : made.ok && made.person.id;
   const person = scene.people.find((candidate) => candidate.id === madeId);
@@ -161,7 +169,7 @@ function inviteOne(scene: InviteScene, email: string, role: Role | undefined): I
     email,
     outcome: 'invited',
     personId: person.id,
-    mail: scene.mail,
+    ...mailOf(scene.mail),
     ...linkShown(scene.mail, link),
   };
 }
@@ -203,7 +211,7 @@ export function resendInvite(scene: InviteScene, id: string): ResendOutcome {
       return undefined;
     }
     const answer = {
-      mail: scene.mail,
+      ...mailOf(scene.mail),
       ...linkShown(scene.mail, issue(scene, target)),
       sentAt: scene.now,
       nextResendAt: wasNotMailed(scene.mail) ? scene.now : nextResendOf(scene.now),

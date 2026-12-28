@@ -230,8 +230,11 @@ it('drops the row once an authenticator is off where the install asks nobody for
   await click('Turn off');
   const asked = within(screen.getByRole('alertdialog'));
   await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));
-  await waitFor(() => expect(screen.getByText('Two-step sign-in is off.')).toBeTruthy());
+  const said = await screen.findByText('Two-step sign-in is off.');
   expect(screen.queryByRole('button', { name: /Turn o/ })).toBeNull();
+  // Its button went with the row, so the focus is on what was said.
+  expect(document.activeElement?.contains(said)).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
   cleanup();
   await open(none);
   expect(screen.getByRole('button', { name: 'Change password' })).toBeTruthy();

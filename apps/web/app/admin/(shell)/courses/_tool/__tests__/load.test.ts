@@ -15,6 +15,13 @@ it('gives the tools to choose from', async () => {
   expect(await loadToolChoices()).toEqual({ kind: 'list', tools: [COACH] });
 });
 
+it('says that tools are off, and still names those a course has', async () => {
+  api.fetchToolChoices.mockResolvedValue({ ok: true, data: { items: [COACH], isOff: true } });
+  expect(await loadToolChoices()).toEqual({ kind: 'list', tools: [COACH], isOff: true });
+  api.fetchToolChoices.mockResolvedValue({ ok: true, data: { items: [], isOff: true } });
+  expect(await loadLessonTools()).toEqual({ kind: 'list', tools: [], isOff: true });
+});
+
 it('says why there is no list', async () => {
   api.fetchToolChoices.mockResolvedValue({ ok: false, kind: 'error', requestId: 'req-7' });
   expect(await loadToolChoices()).toEqual({

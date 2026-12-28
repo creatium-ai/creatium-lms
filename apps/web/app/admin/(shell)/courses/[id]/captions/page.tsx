@@ -32,7 +32,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       key={file.videoId}
       course={{ id, title }}
       videoId={file.videoId}
-      languages={captions.ok ? captions.data.languages : null}
+      captions={captions.ok ? captions.data : null}
     />
   );
 });

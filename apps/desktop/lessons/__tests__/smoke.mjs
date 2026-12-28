@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect } from '@playwright/test';
-import executablePath from 'electron';
+import { executablePath, port } from '../../__tests__/runtime.mjs';
 import { closeApp, within } from '../../permissions/__tests__/wait.mjs';
 
 const course = '/learner-api/me/courses/one';
@@ -105,8 +105,7 @@ try {
   }
   const origin = 'https://learn.test';
   const rules = ['learn.test', 'link.test', 'tool.test'].map(
-    (host) =>
-      'MAP ' + host + ' 127.0.0.1:' + (host === 'learn.test' ? server : tool).address().port,
+    (host) => 'MAP ' + host + ' 127.0.0.1:' + port(host === 'learn.test' ? server : tool),
   );
   app = await electron.launch({
     executablePath,
@@ -130,12 +129,15 @@ try {
           verify(known && certificate.data.replace(/\s/g, '') === cert ? 0 : -2);
         });
       });
-      dialog.questions = [];
-      dialog.showMessageBox = async (win, question) => {
-        dialog.questions.push([win.getTitle(), question.detail]);
-        return { response: question.message.includes('microphone') ? 1 : 0 };
-      };
-      dialog.showSaveDialogSync = (_win, options) => folder + '/' + options.defaultPath;
+      const questions = [];
+      Object.assign(dialog, {
+        questions,
+        async showMessageBox(win, question) {
+          questions.push([win.getTitle(), question.detail]);
+          return { response: question.message.includes('microphone') ? 1 : 0 };
+        },
+        showSaveDialogSync: (_win, options) => folder + '/' + options.defaultPath,
+      });
       if (systemPreferences.askForMediaAccess) {
         systemPreferences.askForMediaAccess = async () => true;
         systemPreferences.getMediaAccessStatus = () => 'granted';

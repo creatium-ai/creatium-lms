@@ -69,8 +69,9 @@ test('disabled is inert; check at startup and every day, never on ordinary quit'
   assert.equal(await startUpdates(null), false);
   let checks = 0,
     installs = 0,
-    interval,
-    callback;
+    interval;
+  /** @type {() => Promise<void>} */
+  let callback;
   const service = {
     every: (ms, fn) => {
       interval = ms;
@@ -164,8 +165,9 @@ test('bad sizes, hashes, replaced files and untrusted publishers never install',
 });
 
 test('a failed check stays quiet and a pending handoff does not block the next retry', async () => {
-  let tick,
-    attempts = 0;
+  /** @type {() => Promise<void>} */
+  let tick;
+  let attempts = 0;
   const service = {
     every: (_, fn) => {
       tick = fn;

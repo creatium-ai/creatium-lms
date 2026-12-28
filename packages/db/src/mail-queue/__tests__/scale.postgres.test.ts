@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
-import { countNotEmailed } from '../../course-emails/index.js';
 import * as schema from '../../schema.js';
 import {
+  countNotEmailed,
   emailFailed,
   emailSent,
   endOverdueEmails,
@@ -43,7 +43,7 @@ describe.skipIf(!url)('a long queue that Postgres knows nothing of', { timeout: 
           from generate_series(1, $2::int) returning id),
         invited as (insert into person_invites
           (organisation_id, user_id, token_hash, expires_at, last_mail_outcome)
-          select $1::uuid, id, encode(sha256(id::text::bytea), 'hex'), now(), 'sent' from added)
+          select $1::uuid, id, encode(sha256(id::text::bytea), 'hex'), now() + interval '7 days', 'sent' from added)
       insert into mail_queue
         (organisation_id, user_id, kind, course_id, key, state, ended_at, claim, send_at)
       select $1::uuid, added.id, 'course_assigned', $4::uuid, gen_random_uuid(),
@@ -107,7 +107,7 @@ describe.skipIf(!url)('a long queue that Postgres knows nothing of', { timeout: 
   it('ends what is over, counts for the admin, and notices a backup', async () => {
     await db.execute(sql`update mail_queue_turn set paused_since = now()`);
     await longest('looked for what is over', () => endOverdueEmails(db, KINDS));
-    await longest('counted', () => countNotEmailed(db, org));
+    await longest('counted', () => countNotEmailed(db, org, KINDS[0]));
     await longest('looked for a backup', () => endRestoredEmails(db));
   });
 });

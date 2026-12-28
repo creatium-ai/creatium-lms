@@ -11,7 +11,7 @@ import {
   updateGroupRoleMapping,
 } from '../group-role-mappings.js';
 import { type PeopleActor } from '../people/types.js';
-import { auditEvents, roleAssignments } from '../schema.js';
+import { auditEvents, orgUnits, roleAssignments } from '../schema.js';
 
 const access = { ...policy('roles'), mayScope: (role: string) => role === 'manager' };
 const managers = { groupPath: '/Operations', role: 'manager' };
@@ -56,7 +56,7 @@ describe('sign-in group mappings', () => {
   it('orders grants by path, role and scope, visible only in their organisation', async () => {
     const actor = await admin();
     const other = await admin();
-    const orgUnitId = await seedUnit(t.db, actor.organisationId);
+    const orgUnitId = await seedUnit(t.db, actor.organisationId, { name: 'North' });
     const wide = await create(actor);
     const scoped = await create(actor, { ...managers, orgUnitId });
     const author = await create(actor, { ...managers, role: 'author' });
@@ -64,10 +64,10 @@ describe('sign-in group mappings', () => {
     await create(other);
 
     expect(await listGroupRoleMappings(t.db, actor.organisationId)).toEqual([
-      first,
-      author,
-      scoped,
-      wide,
+      { ...first, orgUnitName: null },
+      { ...author, orgUnitName: null },
+      { ...scoped, orgUnitName: 'North' },
+      { ...wide, orgUnitName: null },
     ]);
     expect(await findGroupRoleMapping(t.db, other.organisationId, wide.id)).toBeUndefined();
     expect(await updateGroupRoleMapping(t.db, other, access, wide.id, { role: 'author' })).toEqual({
@@ -77,6 +77,21 @@ describe('sign-in group mappings', () => {
       refused: 'not_found',
     });
     expect(await findGroupRoleMapping(t.db, actor.organisationId, wide.id)).toEqual(wide);
+  });
+
+  it('lists the name a unit has now, and no mapping of a unit that is gone', async () => {
+    const actor = await admin();
+    const [kept, gone] = [
+      await seedUnit(t.db, actor.organisationId, { name: 'Before' }),
+      await seedUnit(t.db, actor.organisationId, { name: 'Gone' }),
+    ];
+    await create(actor, { ...managers, orgUnitId: kept });
+    await create(actor, { ...managers, orgUnitId: gone });
+    await t.db.update(orgUnits).set({ name: 'After' }).where(eq(orgUnits.id, kept));
+    await t.db.delete(orgUnits).where(eq(orgUnits.id, gone));
+
+    const listed = await listGroupRoleMappings(t.db, actor.organisationId);
+    expect(listed.map(({ orgUnitName }) => orgUnitName)).toEqual(['After']);
   });
 
   it('rechecks the actor after their authority was withdrawn', async () => {

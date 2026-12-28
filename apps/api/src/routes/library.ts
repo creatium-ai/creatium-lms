@@ -24,7 +24,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
-import { noSuchTool, requireHttps } from './course-content.js';
+import { noSuchTool, requireOpenTool } from './course-content.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
 import { found, toLibraryItem, toUploadedItem } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
@@ -34,7 +34,7 @@ const ACCESS = 'courses.manage';
 const LIBRARY = '/library-items';
 const ONE = `${LIBRARY}/:libraryItemId`;
 
-function toValues(content: LibraryContentInput): LibraryContentValues {
+export function toValues(content: LibraryContentInput): LibraryContentValues {
   if (content.kind === 'page') {
     return toPageValues(content);
   }
@@ -51,6 +51,8 @@ function toValues(content: LibraryContentInput): LibraryContentValues {
   };
 }
 
+const noSuchPage = (): ApiError => new ApiError('not_found', 'There is no such page');
+
 /** A page of another organisation is answered like one that is not there. */
 async function requirePage(
   db: Database,
@@ -58,13 +60,21 @@ async function requirePage(
   content: LibraryContentInput | undefined,
 ): Promise<void> {
   if (content?.kind === 'page' && !(await haveAllPages(db, organisationId, [content.pageId]))) {
-    throw new ApiError('not_found', 'There is no such page');
+    throw noSuchPage();
   }
 }
 
 function withItsTool<Item>(item: Item | 'no_such_tool'): Item {
   if (item === 'no_such_tool') {
     throw noSuchTool();
+  }
+  return item;
+}
+
+/** The page can go after `requirePage` found it: the sweep takes old ones that nothing names. */
+function withItsPage<Item>(item: Item | 'no_such_page'): Item {
+  if (item === 'no_such_page') {
+    throw noSuchPage();
   }
   return item;
 }
@@ -122,17 +132,17 @@ function registerAdd(api: Api, db: () => Database, lti: () => LtiContext): void 
     body: AddLibraryItemBody,
     response: LibraryItem,
     status: 201,
-    errors: ['not_found'],
+    errors: ['not_found', 'lti_unavailable'],
     handler: async ({ principal, body, requestId }) => {
       const { content, description, ...rest } = body;
       await requirePage(db(), principal.organisationId, content);
-      await requireHttps(db, principal, content, lti);
+      await requireOpenTool(db, principal, content, lti);
       const item = await addLibraryItem(db(), actorOf(principal, requestId), {
         ...rest,
         description: description || null,
         content: toValues(content),
       });
-      return toLibraryItem(withItsTool(item));
+      return toLibraryItem(withItsTool(withItsPage(item)));
     },
   });
 }
@@ -162,16 +172,16 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
     params: LibraryItemParams,
     body: UpdateLibraryItemBody,
     response: LibraryItem,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'lti_unavailable'],
     handler: async ({ principal, params, body, requestId }) => {
       await requirePage(db(), principal.organisationId, body.content);
-      await requireHttps(db, principal, body.content, lti);
+      await requireOpenTool(db, principal, body.content, lti);
       const actor = actorOf(principal, requestId);
       const item = await change(db(), actor, params.libraryItemId, body);
       if (item === 'changed_elsewhere') {
         throw new ApiError('conflict', 'This item was changed since it was read');
       }
-      return found(withItsTool(item));
+      return found(withItsTool(withItsPage(item)));
     },
   });
 }

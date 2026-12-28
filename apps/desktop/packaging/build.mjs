@@ -13,6 +13,7 @@ const source = join(output, 'source');
 const id = 'org.openlms.yourlms.test';
 const name = 'Your LMS Test';
 
+/** @type {import('electron-builder').Configuration} */
 const config = {
   appId: id,
   protocols: [{ name: 'Open in ' + name, schemes: ['yourlms'] }],

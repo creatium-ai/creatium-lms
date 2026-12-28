@@ -1,17 +1,17 @@
-/* global localStorage, fetch, AbortSignal, AbortController, URLSearchParams, location */
+/* global AbortSignal, AbortController, URLSearchParams */
 import { destination } from '../address.mjs';
 import { courseCursor } from '../reminders/learner.mjs';
 
 // This function runs only in the LMS main frame's isolated world. Keep credentials there.
 function request(origin, scope) {
-  if (location.origin !== origin) {
+  if (scope.location.origin !== origin) {
     return null;
   }
   scope.search?.abort();
   const controller = new AbortController();
   scope.search = controller;
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
-  const id = localStorage.getItem('lms_open');
+  const id = scope.localStorage.getItem('lms_open');
   const guid = (value) =>
     typeof value === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
   if (!guid(id)) {
@@ -19,7 +19,7 @@ function request(origin, scope) {
   }
   async function read(path, params = {}) {
     const query = new URLSearchParams({ lms: id, ...params });
-    const response = await fetch('/learner-api/me/' + path + '?' + query, {
+    const response = await scope.fetch('/learner-api/me/' + path + '?' + query, {
       cache: 'no-store',
       mode: 'same-origin',
       credentials: 'same-origin',
@@ -147,6 +147,7 @@ async function verify({ courseId, itemId }, { openItems, guid }) {
   const unlocked = await openItems(courseId);
   return itemId === null ? unlocked.length > 0 : unlocked.some((i) => i.id === itemId);
 }
+/** @param {{ origin: string, words?: string, selection?: { id: string, courseId: string, itemId: string | null } }} query */
 export async function lookup({ origin, words, selection }, scope) {
   const client = request(origin, scope);
   if (!client || (selection && selection.id !== client.id)) {
@@ -158,7 +159,7 @@ export async function lookup({ origin, words, selection }, scope) {
     const rows = selection
       ? await verify(selection, { ...client, ...lib })
       : await results({ ...client, ...lib, words }, entries(lib));
-    return localStorage.getItem('lms_open') === id && !signal.aborted ? { id, rows } : null;
+    return scope.localStorage.getItem('lms_open') === id && !signal.aborted ? { id, rows } : null;
   } catch (error) {
     return error.message === 'signed out' ? null : { offline: true };
   }

@@ -1,7 +1,7 @@
 import { LaunchParams, LaunchResultBody, LaunchResultResponse } from '@open-lms/contracts';
 import { recordLaunchResult, type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
-import { logLearned } from '../learning/log-events.js';
+import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { toAttemptProgress } from './course-shapes.js';
 import { REFUSED } from './learning-refusals.js';
 
@@ -38,7 +38,7 @@ export function registerLaunchResultRoute(api: Api, db: () => Database): void {
         organisationId: principal.organisationId,
         scored: score !== null,
       });
-      logLearned(log, attempt.events);
+      await afterLearning(log, attempt.events, giveNextIn(db()));
       return {
         attempt: toAttemptProgress(attempt),
         score,

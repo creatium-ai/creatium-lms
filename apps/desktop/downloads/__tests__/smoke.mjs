@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect } from '@playwright/test';
-import executablePath from 'electron';
+import { executablePath, port } from '../../__tests__/runtime.mjs';
 
 const zip = Buffer.concat([Buffer.from([80, 75, 5, 6]), Buffer.alloc(18)]);
 const calendar = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n';
@@ -47,7 +47,7 @@ const lms = createServer((request, response) => {
     <button onclick="save('example.csv')">Export</button>
     <button onclick="save('data.zip')">Data</button>
     <script>${save}</script>
-    <iframe src="http://127.0.0.1:${other.address().port}/"></iframe>`);
+    <iframe src="http://127.0.0.1:${port(other)}/"></iframe>`);
 });
 
 const profile = await mkdtemp(path.join(tmpdir(), 'lms-downloads-'));
@@ -64,20 +64,31 @@ try {
   });
   const launcher = await app.firstWindow();
   await app.evaluate(({ dialog, shell }, folder) => {
-    dialog.names = [];
-    dialog.messages = [];
-    dialog.showSaveDialogSync = (_win, options) => {
-      dialog.names.push(options.defaultPath);
-      if (dialog.cancel) {
-        return undefined;
-      }
-      return folder + '/file' + dialog.names.length;
+    const state = Object.assign(dialog, {
+      names: [],
+      messages: [],
+      cancel: false,
+      opened: undefined,
+    });
+    Object.assign(dialog, {
+      showSaveDialogSync(_win, options) {
+        state.names.push(options.defaultPath);
+        if (state.cancel) {
+          return undefined;
+        }
+        return folder + '/file' + state.names.length;
+      },
+      async showMessageBox(_win, options) {
+        state.messages.push(options.message);
+      },
+    });
+    const opened = async () => {
+      state.opened = true;
     };
-    dialog.showMessageBox = async (_win, options) => dialog.messages.push(options.message);
-    shell.openPath = shell.openExternal = () => (dialog.opened = true);
+    Object.assign(shell, { openPath: opened, openExternal: opened });
   }, profile);
   const opened = app.waitForEvent('window', { timeout: 20000 });
-  const origin = 'http://127.0.0.1:' + lms.address().port;
+  const origin = 'http://127.0.0.1:' + port(lms);
   assert.equal(await launcher.evaluate((url) => window.desktop.connect(url), origin), null);
   const page = await opened;
   const win = await app.browserWindow(page);
@@ -96,6 +107,7 @@ try {
   await expect.poll(results).toEqual(['stopped']);
   const messages = () => app.evaluate(({ dialog }) => dialog.messages);
   await expect.poll(messages).toEqual(['Start the download from the page.']);
+  /** @type {[string, string, string | import('node:buffer').Buffer][]} */
   const files = [
     ['Lesson', 'lesson.txt', 'Lesson'],
     ['Export', 'example.csv', 'one,two'],

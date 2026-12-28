@@ -1,6 +1,6 @@
 /* global window,document */
 const node = (id) => document.getElementById(id);
-const input = node('query');
+const input = document.querySelector('input');
 const choices = node('choices');
 const statusLine = node('status');
 const api = window.quick;
@@ -34,7 +34,8 @@ function highlight(index) {
 }
 
 function option({ title, course, cover, kind }, index) {
-  const row = node('choice').content.firstElementChild.cloneNode(true);
+  const template = document.querySelector('template');
+  const row = /** @type {HTMLDivElement} */ (template.content.firstElementChild.cloneNode(true));
   row.id = 'choice-' + index;
   row.querySelector('strong').textContent = kind === 'Continue' ? 'Continue · ' + title : title;
   const detail = row.querySelector('small');

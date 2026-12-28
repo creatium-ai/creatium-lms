@@ -49,9 +49,9 @@ function startOf(req: Request): { launch: string; key: string } | undefined {
     : undefined;
 }
 
-/** Of a lesson, looked at again as it opens. A course that is a tool as a whole keeps its address. */
-const isOverHttp = (ctx: LtiContext, { itemId, targetLinkUri }: StartedLaunch): boolean =>
-  itemId !== null && targetLinkUri !== null && !mayOpenAt(() => ctx)(targetLinkUri);
+/** Looked at again as it opens: it can be from when this install allowed http. */
+const isOverHttp = (ctx: LtiContext, { targetLinkUri }: StartedLaunch): boolean =>
+  targetLinkUri !== null && !mayOpenAt(() => ctx)(targetLinkUri);
 
 type Tool = NonNullable<Awaited<ReturnType<typeof findLtiTool>>>;
 

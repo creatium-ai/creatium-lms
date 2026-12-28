@@ -1,4 +1,4 @@
-import { notInLibrary, toolRefused } from '../_copy/reasons';
+import { notInLibrary, toolRefused, toolsOff } from '../_copy/reasons';
 import type { Step } from './steps';
 import type { SaveProblem } from './useSaveCourse';
 
@@ -76,6 +76,10 @@ function contentFailed(failed: NotSaved): string {
       return `The course is saved as a draft, but not what is in it. ${notInLibrary(failed.problem.title)} Go back, take it out, then try again.`;
     case 'tool_refused':
       return `The course is saved as a draft, but not what is in it. ${toolRefused(failed.problem.title)} Go back, change the lesson, then try again.`;
+    case 'tools_off':
+      return `The course is saved as a draft, but not what is in it. ${toolsOff(failed.problem.title)} Go back, take it out, then try again.`;
+    case 'published_meanwhile':
+      return 'Someone else published this course in the meantime, so what is in it is not saved yet. What you changed is still here. Save again, and learners get it at once.';
     case 'no_picture':
       return `The course is saved as a draft, but not its picture. ${failed.problem.why ?? 'Try again, or choose another picture under Details.'}`;
     default:

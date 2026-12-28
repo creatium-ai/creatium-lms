@@ -20,11 +20,20 @@ test('uses only the same-origin learner tab title suffix', () => {
   assert.equal(siteName('Home · Different', 'https://example.com/', address), undefined);
 });
 
-test('admin pages leave the saved learner name alone', () => {
+test('admin and sign-in pages leave the saved learner name alone', () => {
   const address = 'https://learn.example/';
-  for (const path of ['admin', 'admin/', 'admin/people?tab=all']) {
+  for (const path of [
+    'admin',
+    'admin/',
+    'admin/people?tab=all',
+    'sign-in',
+    'sign-up',
+    'auth/callback',
+    'account/lms',
+  ]) {
     assert.equal(siteName('People · School admin', address + path, address), undefined);
   }
+  assert.equal(siteName('Home · Your LMS', address + 'learner', address), 'Your LMS');
   assert.equal(siteName('Home · School admin', address + 'learner', address), 'School admin');
 });
 
@@ -53,9 +62,11 @@ test('shared names include the host and unnamed sites use just the host', () => 
 
 test('keeps the last learner name and leaves hosted sign-in titles alone', () => {
   const data = { address: 'https://one.example/home' };
-  const page = new EventEmitter();
-  page.getURL = () => data.address;
-  page.getTitle = () => 'Home';
+  const page = Object.assign(new EventEmitter(), {
+    getURL: () => data.address,
+    /** @returns {string} */
+    getTitle: () => 'Home',
+  });
   const win = { webContents: page, setTitle: (title) => (win.title = title) };
   const saved = [];
   watchName(win, data, () => saved.push(data.name));

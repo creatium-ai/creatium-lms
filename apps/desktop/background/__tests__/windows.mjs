@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { _electron as electron, expect as check } from '@playwright/test';
-import executablePath from 'electron';
+import { executablePath, port } from '../../__tests__/runtime.mjs';
 import { companyCookie, companyPage, openTool } from '../../__tests__/settings.mjs';
 
 const expect = check.configure({ timeout: 30000 });
@@ -54,8 +54,9 @@ const server = createServer((request, response) => {
 
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const address = 'http://127.0.0.1:' + server.address().port;
+const address = 'http://127.0.0.1:' + port(server);
 const course = address + '/courses/' + courses[0].course.id;
+/** @type {import('@playwright/test').ElectronApplication} */
 let app;
 
 async function start(background = false) {

@@ -3,6 +3,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anAuditEvent } from '../../../../../../../test/audit';
+import { COURSE_ID } from '../../../../../../../test/courses';
 import { aPerson, PERSON_ID } from '../../../../../../../test/people';
 import { renderInTheme } from '../../../../../../../test/render';
 import { findPeopleAction } from '../../../../people/_pick/actions';
@@ -15,7 +16,7 @@ const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../../../people/_pick/actions', () => ({ findPeopleAction: vi.fn() }));
 
-const NO_NAMES = { who: null, about: null };
+const NO_NAMES = { who: null, about: null, course: null };
 const KNOWN = {
   units: { u1: 'Sales' },
   connections: { t1: '2026-10-14T14:20:00.000Z', t2: '2026-11-03T08:05:00.000Z' },
@@ -202,6 +203,16 @@ describe('the pages', () => {
 });
 
 describe('the filters', () => {
+  it('lets the keyboard clear just the course and keeps the other filters', async () => {
+    const view = recordsView([], { course: COURSE_ID, who: PERSON_ID, after: 'c2', page: 2 });
+    show({ ...view, names: { ...NO_NAMES, course: 'First aid' } });
+    expect(screen.queryByRole('button', { name: /^Changes made to/ })).toBeNull();
+    const course = screen.getByRole('button', { name: 'Remove course filter for First aid' });
+    course.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(lastPush().search).toBe(`?who=${PERSON_ID}`);
+  });
+
   it('starts again at the first page when a filter changes', async () => {
     show(recordsView([anAuditEvent()], { after: 'c1' }));
     await click(screen.getByRole('combobox', { name: /^Actions/ }));

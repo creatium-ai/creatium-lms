@@ -6,6 +6,7 @@ import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import { ActionLink, Fact, ShellLink } from '../../../_ui/parts';
 import { CONFLICTS, failureText } from '../_copy/reasons';
 import type { SaveResult } from '../_actions/change';
+import { StorageText } from '../_deleted/StorageText';
 import { coursePath } from '../_course/model';
 import { CoverPicker } from '../_cover/CoverPicker';
 import { useReading, type Reading } from '../_cover/useReading';
@@ -23,6 +24,8 @@ import { useSeenForm } from './useSeenForm';
 
 export interface CourseFormProps extends SeenForm {
   categories?: readonly string[];
+  /** Tools in its lessons that never sent a result, by name. */
+  silentTools?: readonly string[];
 }
 
 type CourseFormState = ReturnType<typeof useCourseForm>;
@@ -52,7 +55,8 @@ interface ProblemProps {
 
 // Always in the page, so a screen reader hears the text when it arrives.
 export function Problem({ text, answer }: ProblemProps): JSX.Element {
-  const notice = text ? <Notice tone="warning">{text}</Notice> : null;
+  const words = typeof text === 'string' && text ? <StorageText>{text}</StorageText> : text;
+  const notice = words ? <Notice tone="warning">{words}</Notice> : null;
   return (
     <div role="alert">
       {answer ? <BroughtIntoView message={answer}>{notice}</BroughtIntoView> : notice}
@@ -91,7 +95,7 @@ const WhyNot = ({ problem, theirs }: WhyNotProps): JSX.Element =>
   problem.kind === 'changed_meanwhile' ? (
     <ChangedMeanwhile theirs={theirs} />
   ) : (
-    <>{failureText(problem, CONFLICTS.change)}</>
+    <StorageText>{failureText(problem, CONFLICTS.change)}</StorageText>
   );
 
 /** The form, its picture, and a file on its way to being that picture. */
@@ -126,7 +130,7 @@ function useFormWithCover(opened: SeenForm) {
 
 /** The form that changes a course. */
 export function CourseForm(props: CourseFormProps): JSX.Element {
-  const { categories } = props;
+  const { categories, silentTools } = props;
   const { course, rules, theirs, cover, form, reading, submit } = useFormWithCover(props);
   const { isReading } = reading;
   return (
@@ -140,6 +144,7 @@ export function CourseForm(props: CourseFormProps): JSX.Element {
             set={form.set}
             disabled={form.busy}
             categories={categories}
+            silentTools={silentTools}
             rules={rules}
           />
           <SavedCover title={course.title} {...{ cover, reading, form }} />

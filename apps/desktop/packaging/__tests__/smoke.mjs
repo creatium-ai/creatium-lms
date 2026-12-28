@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import executablePath from 'electron';
+import { executablePath } from '../../__tests__/runtime.mjs';
 
 const profile = await mkdtemp(join(tmpdir(), 'lms-sample-test-'));
 const saved = join(profile, 'background.json');

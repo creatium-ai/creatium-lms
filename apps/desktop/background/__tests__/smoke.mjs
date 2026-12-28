@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { URL } from 'node:url';
 import { _electron as electron, expect } from '@playwright/test';
-import executablePath from 'electron';
+import { executablePath, port } from '../../__tests__/runtime.mjs';
 import { openTool } from '../../__tests__/settings.mjs';
 import { newSite } from '../store.mjs';
 
@@ -84,7 +84,7 @@ async function checkNames(origin) {
     other.listen(0, '127.0.0.1');
     await once(other, 'listening');
     const first = new URL(origin + '/one');
-    const second = new URL('http://127.0.0.1:' + other.address().port + '/two');
+    const second = new URL('http://127.0.0.1:' + port(other) + '/two');
     let saved;
     await launch('{"sites":[]}', async (app, launcher) => {
       const page = await open(app, launcher, first.href);
@@ -129,6 +129,7 @@ async function checkCourseLists(app, launcher, origin) {
   const now = Date.now();
   const rows = Array.from({ length: 1251 }, () => ({
     enrolmentId: randomUUID(),
+    dueAt: null,
     course: { id: randomUUID() },
     state: 'not_started',
     available: true,
@@ -395,7 +396,7 @@ async function checkLinks(app, page, address, origin) {
 try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const origin = 'http://127.0.0.1:' + server.address().port;
+  const origin = 'http://127.0.0.1:' + port(server);
   await checkNames(origin);
   const file = join(profile, 'background.json');
   await rm(file, { force: true });

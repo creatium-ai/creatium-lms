@@ -36,6 +36,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.two_step_off': ['person', {}],
   'person.google_linked': ['person', {}],
   'person.google_unlinked': ['person', {}],
+  'person.account_disconnected': ['person', { provider: 'google_drive' }],
   'person.calendar_link_made': ['person', {}],
   'person.calendar_link_renewed': ['person', {}],
   'person.calendar_link_ended': ['person', {}],
@@ -50,6 +51,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.deactivated': ['person', {}],
   'person.data_exported': ['person', {}],
   'person.reactivated': ['person', { status: 'invited' }],
+  'role.exported': ['organisation', { lines: '4' }],
   'role.given': ['person', ROLE],
   'role.removed': ['person', ROLE],
   'lti_tool.registered': ['lti_tool', {}],
@@ -84,11 +86,14 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.role_given': ['person', { ...ROLE, unitId: ID }],
   'unit.role_removed': ['person', { ...ROLE, unitId: ID }],
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
+  'reminders.changed': ['organisation', { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [] }],
   'ai_coach.changed': [
     'organisation',
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
   ],
   'brand.look_changed': ['organisation', {}],
+  'brand.font_licensed': ['organisation', { fontSlot: '1', fontVersion: ID }],
+  'brand.font_removed': ['organisation', { fontSlot: '1', fontVersion: ID }],
   'brand.logo_changed': ['organisation', {}],
   'brand.logo_removed': ['organisation', {}],
   'brand.background_changed': ['organisation', {}],
@@ -110,6 +115,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
+  'course.survey_changed': ['course', { changed: ['enabled', 'withNames', 'questions'] }],
   'course.modules_changed': [
     'course',
     {
@@ -121,14 +127,18 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
   'course.category_renamed': [
     'organisation',
     { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
   ],
+  'course.picture_ordered': ['course', { asked: 'new_course' }],
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
+  'enrolment.marked_complete': ['person', { courseId: ID, day: '2026-12-01', reason: 'On site' }],
+  'enrolment.mark_removed': ['person', { courseId: ID }],
   'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
@@ -148,7 +158,11 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'library_item.archived': ['library_item', {}],
   'library_item.restored': ['library_item', {}],
+  'skill.created': ['skill', {}],
+  'skill.renamed': ['skill', {}],
   'unit.created': ['unit', {}],
+  'job_role.created': ['job_role', {}],
+  'job_role.renamed': ['job_role', {}],
   'unit.updated': ['unit', { changed: ['name', 'kind', 'parentId'] }],
   'unit.deleted': ['unit', { name: 'Field sales' }],
   'unit.member_added': ['person', { unitId: ID }],
@@ -158,13 +172,14 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'connector.own_connected': ['connector', { provider: 'google_drive' }],
   'connector.own_disconnected': ['connector', { provider: 'google_drive' }],
   'connector_app.saved': ['connector_app', { provider: 'google_drive' }],
-  'connector_app.removed': ['connector_app', { provider: 'google_drive' }],
+  'connector_app.removed': ['connector_app', { provider: 'google_drive', disconnected: '3' }],
   'ai_provider.saved': [
     'ai_provider',
     { provider: 'azure_openai', changed: ['key', 'model', 'endpoint'] },
   ],
   'ai_provider.removed': ['ai_provider', { provider: 'openai' }],
   'ai_provider.chosen': ['ai_provider', { provider: 'openai' }],
+  'ai_provider.new_course_pictures_set': ['organisation', { pictures: 'on' }],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
     'organisation',
@@ -185,6 +200,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       previousAllowedFields: [],
     },
   ],
+  'organisation.created': ['organisation', {}],
   'organisation.closed': ['organisation', {}],
   'organisation.reopened': ['organisation', {}],
   'organisation.renamed': ['organisation', {}],
@@ -194,6 +210,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.move_finished': ['organisation', {}],
   'organisation.move_canceled': ['organisation', {}],
   'organisation.moved_here': ['organisation', {}],
+  'organisation.sign_in_service_set': ['organisation', {}],
+  'organisation.sign_in_service_removed': ['organisation', {}],
   'organisation.account_released': ['organisation', { account: ID }],
   'organisation.setup_completed': [
     'organisation',
@@ -234,8 +252,9 @@ describe('the details of a record', () => {
   });
 
   it('says why a video was refused, and keeps the ids of videos to itself', () => {
-    expect(linesOf({ reason: 'codec' })).toEqual(['Why: browsers cannot play it']);
-    expect(linesOf({ reason: 'something_new' })).toEqual(['Why: something_new']);
+    const refused = (reason: string) => linesOf({ reason }, {}, 'video');
+    expect(refused('codec')).toEqual(['Why: browsers cannot play it']);
+    expect(refused('something_new')).toEqual(['Why: something_new']);
     const attached = { videoId: 'v2', replacedVideoId: 'v1', contentType: 'video/mp4' };
     expect(linesOf(attached)).toEqual([]);
   });
@@ -247,6 +266,13 @@ describe('the details of a record', () => {
   ])('says who an enrolment rule for a %s covers, without its id', (kind, words) => {
     const ruleId = '11111111-1111-4111-8111-111111111109';
     expect(linesOf({ ruleId, kind })).toEqual([words]);
+  });
+
+  it('says that a rule is for whoever finishes another course, without the ids', () => {
+    const afterCourseId = '11111111-1111-4111-8111-111111111107';
+    expect(linesOf({ ...RULE, kind: 'course', afterCourseId })).toEqual([
+      'Enrolls: whoever finishes another course',
+    ]);
   });
 
   it.each([
@@ -294,6 +320,16 @@ describe('the details of a record', () => {
     ]);
   });
 
+  it('says the day and the reason of a course marked as completed, word for word', () => {
+    // The last is also the code of a video that was refused.
+    for (const reason of ['Attended the class on site', 'codec']) {
+      expect(linesOf({ day: '2026-12-01', reason })).toEqual([
+        'Completed on 1 December 2026',
+        `Why: ${reason}`,
+      ]);
+    }
+  });
+
   it('says both names of a category and how many courses it is on, also when only a capital changed', () => {
     const details = { category: 'Sales', previousCategory: 'sales', courses: '1' };
     expect(linesOf(details, {}, 'organisation')).toEqual([
@@ -315,6 +351,13 @@ describe('the details of a record', () => {
     expect(detailLines({ details: { copiedFrom: ID }, subject, within })).toEqual([
       'Copied from: Fire safety',
     ]);
+  });
+
+  it('says how much was in the file of a course, taken along or brought in', () => {
+    expect(linesOf({ modules: '2', lessons: '12' }, {}, 'course')).toEqual([
+      '2 modules and 12 items in the file',
+    ]);
+    expect(linesOf({ modules: '0', lessons: '1' }, {}, 'course')).toEqual(['1 item in the file']);
   });
 
   it('says how many people a group change was about, and which group for one person', () => {
@@ -344,6 +387,7 @@ describe('the details of a record', () => {
     ['finished', '12', ['Only people who are done', '12 people in the file']],
     ['late', '0', ['Only people who are overdue', '0 people in the file']],
     ['not_finished', '2', ['Only people who are not done', '2 people in the file']],
+    ['not_started', '1', ['Only people who have not started', '1 person in the file']],
     ['newer', '2', ['Only: newer', '2 people in the file']],
   ])('says which learners were saved as a file (%s)', (filter, rows, lines) => {
     expect(linesOf({ filter, rows }, {}, 'course')).toEqual(lines);

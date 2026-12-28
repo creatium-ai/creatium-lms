@@ -1,5 +1,6 @@
 import { beginPoll, defer, firstCheck, readForMonitor } from './poll.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
+import { courseTitles } from './reader.mjs';
 import { wantsReminders } from './account.mjs';
 import {
   activeRows,
@@ -61,8 +62,11 @@ export class Monitor {
     const { pause, sites } = this.actions;
     const event = collect(this.site, this.clock(), pause(), verified, sites);
     this.actions.commit();
-    if (!event || event.needsCheck) {
-      return event?.needsCheck;
+    if (!event) {
+      return;
+    }
+    if ('needsCheck' in event) {
+      return event.needsCheck;
     }
     const generation = this.#generation;
     const notice = this.actions.show(event.title, () => {
@@ -170,12 +174,7 @@ export class Monitor {
     if (!batch) {
       return null;
     }
-    const titles = new Map();
-    for (const row of batch.items) {
-      if (typeof row?.course?.title === 'string') {
-        titles.set(row.enrolmentId, row.course.title.slice(0, 160));
-      }
-    }
+    const titles = courseTitles(batch.items);
     const reminders = new Map(this.site.alarms.map(({ key, at }) => [key, at]));
     const rows = activeRows(this.site, this.clock()).filter((item) => item.dueAt);
     const dated = new Map(rows.map((row) => [row.enrolmentId, row]));

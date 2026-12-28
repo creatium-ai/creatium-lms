@@ -88,7 +88,7 @@ function fromLauncher(channel, handler) {
 function makeMenu() {
   const mac = process.platform === 'darwin';
   return Menu.buildFromTemplate([
-    ...(mac ? [{ role: 'appMenu' }] : []),
+    ...(mac ? [{ role: /** @type {const} */ ('appMenu') }] : []),
     {
       label: 'File',
       submenu: [
@@ -100,7 +100,7 @@ function makeMenu() {
         { label: 'Settings…', click: () => background.settings() },
         { type: 'separator' },
         { role: 'close' },
-        ...(!mac ? [{ role: 'quit' }] : []),
+        ...(!mac ? [{ role: /** @type {const} */ ('quit') }] : []),
       ],
     },
     { role: 'editMenu' },

@@ -67,6 +67,8 @@ export interface Session {
   failSaves: number;
   /** How many of the next saves of the person's own name fail with a server error. */
   failNames: number;
+  /** How many of the next reads of the person's calendar link fail with a server error. */
+  failCalendar: number;
   /** How long a launched package can save. */
   launchLastsSeconds: number;
   /** True for a server that is not set up to play packages. */
@@ -90,7 +92,14 @@ export const tokenOf = (authorization: string | undefined): string =>
 function newSession(person: PersonKey): Session {
   return {
     enrolments: enrolmentsOf(person),
-    connection: { offered: true, connected: false, coachesMayUse: false, state: null },
+    connection: {
+      offered: true,
+      connected: false,
+      coachesMayUse: false,
+      state: null,
+      reading: false,
+      failReads: 0,
+    },
     choice: newChoice(),
     paths: pathsOf(person),
     pathsDown: false,
@@ -111,6 +120,7 @@ function newSession(person: PersonKey): Session {
     playbackSeconds: PLAYBACK_SECONDS,
     failSaves: 0,
     failNames: 0,
+    failCalendar: 0,
     launchLastsSeconds: TWELVE_HOURS,
     packagesOff: false,
     calls: {

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { _electron as electron, expect } from '@playwright/test';
-import executablePath from 'electron';
+import { executablePath, port } from '../../__tests__/runtime.mjs';
 import { closeApp, within } from './wait.mjs';
 
 const player = '<button onclick="document.body.requestFullscreen()">Full screen</button>';
@@ -20,7 +20,7 @@ const coach = createServer((request, response) => {
   response.writeHead(200, { 'Content-Type': 'text/html' }).end(player);
 });
 const lms = createServer((_request, response) => {
-  const source = 'http://127.0.0.1:' + coach.address().port;
+  const source = 'http://127.0.0.1:' + port(coach);
   response.writeHead(200, { 'Content-Type': 'text/html' }).end(`
     ${player}
     <script>
@@ -64,7 +64,7 @@ try {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening', { signal: AbortSignal.timeout(5000) });
   }
-  const origin = 'http://127.0.0.1:' + lms.address().port;
+  const origin = 'http://127.0.0.1:' + port(lms);
   app = await electron.launch({
     executablePath,
     env: { ...process.env, PORTABLE_EXECUTABLE_FILE: 'portable.exe' },
@@ -83,13 +83,17 @@ try {
   await within(
     'dialog setup',
     app.evaluate(({ dialog, systemPreferences }) => {
-      dialog.questions = [];
-      dialog.showMessageBox = async (_win, question) => {
-        dialog.questions.push(question);
-        return {
-          response: question.message.includes('microphone') || question.buttons.length > 2 ? 1 : 0,
-        };
-      };
+      const questions = [];
+      Object.assign(dialog, {
+        questions,
+        async showMessageBox(_win, question) {
+          questions.push(question);
+          return {
+            response:
+              question.message.includes('microphone') || question.buttons.length > 2 ? 1 : 0,
+          };
+        },
+      });
       if (systemPreferences.askForMediaAccess) {
         systemPreferences.askForMediaAccess = async () => true;
         systemPreferences.getMediaAccessStatus = () => 'granted';

@@ -154,8 +154,12 @@ describe('a registered tool', () => {
     const res = await author.call('get', '/lti-tools');
     expect(res.status).toBe(200);
     const items = (res.body as { items: object[] }).items;
-    expect(items).toContainEqual({ id: expect.any(String), name: 'Roleplay studio' });
-    expect(Object.keys(items[0])).toEqual(['id', 'name']);
+    expect(items).toContainEqual({
+      id: expect.any(String),
+      name: 'Roleplay studio',
+      hasResults: false,
+    });
+    expect(Object.keys(items[0])).toEqual(['id', 'name', 'hasResults']);
   });
 
   it('cannot be removed while a course launches it, and can after', async () => {

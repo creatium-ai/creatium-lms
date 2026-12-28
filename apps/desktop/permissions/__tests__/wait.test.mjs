@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { closeApp, within } from './wait.mjs';
 
 test('a pending device request fails with the name of the wait', async (t) => {
@@ -15,7 +16,10 @@ test('a stalled shutdown stops the Electron process started by the test', async 
   const app = { process: () => child, close: () => new Promise(() => {}) };
   const stopped = [];
   const closing = closeApp(app, (process) => stopped.push(process));
-  t.mock.timers.tick(5000);
+  t.mock.timers.tick(14999);
+  await setImmediate();
+  assert.deepEqual(stopped, []);
+  t.mock.timers.tick(1);
   await assert.rejects(closing, /Electron to close/);
   assert.deepEqual(stopped, [child]);
 });

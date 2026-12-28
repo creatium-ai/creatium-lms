@@ -19,6 +19,7 @@ import {
   type ContentCourse,
   type HeaderProps,
 } from './ContentSteps';
+import { LessonsInOrder } from './lessons-in-order';
 import { ModulesEditor } from './ModulesEditor';
 import { useAlertFocus } from './useAlertFocus';
 import { useContent, type ContentState } from './useContent';
@@ -91,14 +92,11 @@ function Notices({ isLive, problem, undo, ...kept }: NoticesProps): JSX.Element 
 
 type EditingProps = Omit<ContentScreenProps, 'view'> & { modules: CourseModules };
 
-function Editing({ course, owner, modules }: EditingProps): JSX.Element {
-  const content = useContent({
-    courseId: course.id,
-    owner,
-    modules,
-    isLive: course.published,
-  });
-  const { edit, isDirty, isSaving } = content;
+function Editing({ course: drawn, owner, modules }: EditingProps): JSX.Element {
+  const content = useContent({ courseId: drawn.id, owner, modules, isLive: drawn.published });
+  const { edit, isDirty, isSaving, isLive } = content;
+  // Someone else can publish it while it is being changed here.
+  const course = { ...drawn, published: isLive };
   const title = useRef<HTMLHeadingElement>(null);
   // Focus was on the button, which goes with its notice.
   const undo = () => {
@@ -114,13 +112,15 @@ function Editing({ course, owner, modules }: EditingProps): JSX.Element {
         <DraftSteps course={course} at={title} go={content.go} />
       )}
       <S.Body>
-        <Notices {...content} undo={undo} isLive={course.published} />
-        <ModulesEditor
-          draft={edit.draft}
-          apply={content.apply}
-          packages={content.packages}
-          busy={isSaving}
-        />
+        <Notices {...content} undo={undo} />
+        <LessonsInOrder.Provider value={course.inOrder}>
+          <ModulesEditor
+            draft={edit.draft}
+            apply={content.apply}
+            packages={content.packages}
+            busy={isSaving}
+          />
+        </LessonsInOrder.Provider>
       </S.Body>
       <S.Bar>
         <Leave course={course} isDirty={isDirty} />

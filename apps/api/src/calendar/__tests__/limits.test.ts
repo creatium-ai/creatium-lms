@@ -40,4 +40,22 @@ describe('how often a calendar may be read', () => {
     pass(10 * MINUTE_MS);
     expect(refusalOf(() => limits.missed(HOME))).toBeUndefined();
   });
+
+  it('counts the addresses of one IPv6 network together, as one device has them all', () => {
+    const { limits } = withClock();
+    Array.from({ length: 300 }).forEach((_, n) =>
+      limits.missed(`2001:db8:1:2:${n.toString(16)}::${n.toString(16)}`),
+    );
+    expect(refusalOf(() => limits.missed('2001:db8:1:2:ffff::1'))?.code).toBe('too_many_requests');
+    expect(refusalOf(() => limits.missed('2001:db8:1:3::1'))).toBeUndefined();
+  });
+
+  it('keeps a list of addresses that does not grow without end', () => {
+    const { limits } = withClock();
+    times(300, () => limits.missed(HOME));
+    Array.from({ length: 9_999 }).forEach((_, n) => limits.missed(`10.0.${n >> 8}.${n & 255}`));
+    expect(refusalOf(() => limits.missed(HOME))).toBeDefined();
+    limits.missed('10.1.0.0');
+    expect(refusalOf(() => limits.missed(HOME))).toBeUndefined();
+  });
 });

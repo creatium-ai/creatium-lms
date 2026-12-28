@@ -4,7 +4,7 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import { RememberEmpty } from '../known-empty';
 import type { SettingsProps } from '../types';
-import { CalendarLink, Connectors, GoogleSignIn, MyLms } from './parts';
+import { CalendarCard, Connectors, GoogleSignIn, MyLms } from './parts';
 import { Profile } from './Profile';
 import styles from './settings.module.css';
 import ui from './ui.module.css';
@@ -33,7 +33,7 @@ export function Settings({ lms, google, calendar, ...own }: SettingsProps): JSX.
           <Profile />
           <GoogleSignIn linked={Boolean(google)} />
           {lms ? <MyLms items={lms} /> : null}
-          {calendar ? <CalendarLink {...calendar} /> : null}
+          <CalendarCard calendar={calendar} />
         </div>
         {showsApps ? <Apps {...own} /> : null}
       </div>

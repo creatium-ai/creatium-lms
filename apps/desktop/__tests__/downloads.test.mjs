@@ -20,6 +20,7 @@ function windowStub(address = origin, session = new EventEmitter()) {
     },
   };
   handleDownloads(win, address, dialog);
+  /** @param {{mainFrame: {origin: string}}} [sender] */
   function start(overrides, sender = page) {
     const item = Object.assign(new EventEmitter(), {
       getFilename: () => 'export.csv',

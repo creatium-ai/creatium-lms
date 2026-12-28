@@ -14,6 +14,24 @@ import type { PartOf } from './unpublished';
 /** A picture chosen here and not published. Null: go back to having none. */
 export type Picked = Partial<Record<PictureKind, PictureBody | null>>;
 
+const addressOf = (picked: PictureBody | null): string | null =>
+  picked && `data:${picked.contentType};base64,${picked.data}`;
+
+function shown(kind: PictureKind, picked: Picked, saved: BrandView): string | null {
+  const own = picked[kind];
+  return own === undefined ? saved[kind] : addressOf(own);
+}
+
+export const picturesOf = (
+  picked: Picked,
+  saved: BrandView,
+): Record<PictureKind, string | null> => ({
+  logo: shown('logo', picked, saved),
+  background: shown('background', picked, saved),
+  signIn: shown('signIn', picked, saved),
+  adminHome: shown('adminHome', picked, saved),
+});
+
 export interface Part {
   of: PartOf;
   /** What is sent, for a part that is a picture. */

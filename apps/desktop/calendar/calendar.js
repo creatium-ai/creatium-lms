@@ -3,7 +3,8 @@ const node = (id) => document.getElementById(id);
 const dialog = document.querySelector('dialog');
 const action = node('action');
 const renew = node('renew');
-const cancel = node('cancel');
+const cancel = /** @type {HTMLButtonElement} */ (node('cancel'));
+const input = (id) => /** @type {HTMLInputElement} */ (node(id));
 const copy = 'Copy private link';
 const make = 'Make a new link';
 const replace = 'Replace link';
@@ -65,7 +66,10 @@ async function run(next) {
   running = cancel.disabled = false;
   display(answer);
 }
-for (const button of document.querySelectorAll('[data-provider]')) {
+for (const button of document.querySelectorAll('button')) {
+  if (!button.hasAttribute('data-provider')) {
+    continue;
+  }
   button.onclick = () => {
     provider = button.dataset.provider;
     node('provider').textContent = button.firstElementChild.textContent;
@@ -90,21 +94,27 @@ document.onkeydown = (event) => {
 
 const now = new Date();
 node('zone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_', ' ');
-node('day').value = new Date(now.getTime() - now.getTimezoneOffset() * 60000 + 86400000)
+input('day').value = new Date(now.getTime() - now.getTimezoneOffset() * 60000 + 86400000)
   .toISOString()
   .slice(0, 10);
-document.querySelector('form').onsubmit = async (event) => {
+const form = document.querySelector('form');
+form.onsubmit = async (event) => {
   event.preventDefault();
-  const start = node('start').value;
-  const end = node('end').value;
+  const start = input('start').value;
+  const end = input('end').value;
   const status = node('saved');
   if (start >= end) {
     status.textContent = 'Choose an end time after the start.';
     node('end').focus();
     return;
   }
-  const fields = { start, end, day: node('day').value, weeks: Number(node('weeks').value) };
-  const button = event.currentTarget.querySelector('button');
+  const fields = {
+    start,
+    end,
+    day: input('day').value,
+    weeks: Number(document.querySelector('select').value),
+  };
+  const button = form.querySelector('button');
   button.disabled = true;
   status.textContent = await window.calendar.event(fields).catch(() => 'Could not save the event.');
   button.disabled = false;

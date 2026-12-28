@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { URL, URLSearchParams } from 'node:url';
 import { _electron as electron, expect } from '@playwright/test';
-import executablePath from 'electron';
+import { executablePath, port } from '../../__tests__/runtime.mjs';
 
 const home = `
   <h1>Sign in</h1>
@@ -114,7 +114,7 @@ async function authorize(request, response) {
 async function listen(server) {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  return 'http://127.0.0.1:' + server.address().port;
+  return 'http://127.0.0.1:' + port(server);
 }
 
 async function checkFlows(app, page) {

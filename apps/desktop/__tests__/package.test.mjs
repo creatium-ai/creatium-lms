@@ -38,11 +38,12 @@ test('the sample keeps app and session data in a fresh temporary profile until q
   const saved = join(folder, 'background.json');
   await writeFile(saved, 'original');
   const paths = { temp: folder, userData: folder, sessionData: folder };
-  const app = new EventEmitter();
-  app.getPath = (name) => paths[name];
-  app.setPath = (name, value) => {
-    paths[name] = value;
-  };
+  const app = Object.assign(new EventEmitter(), {
+    getPath: (name) => paths[name],
+    setPath: (name, value) => {
+      paths[name] = value;
+    },
+  });
   sampleProfile(app);
   assert.notEqual(paths.userData, folder);
   assert.equal(paths.sessionData, paths.userData);

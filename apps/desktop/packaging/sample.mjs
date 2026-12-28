@@ -37,7 +37,9 @@ async function verify() {
   const [, launcher] = await once(app, 'browser-window-created');
   const page = launcher.webContents;
   await once(page, 'did-finish-load');
-  const address = 'http://127.0.0.1:' + server.address().port + '/';
+  const listener = server.address();
+  assert.ok(listener && typeof listener !== 'string');
+  const address = 'http://127.0.0.1:' + listener.port + '/';
   // An error document can still have a preload. Check the actual launcher.
   step = 17;
   const ready = await page.executeJavaScript(`

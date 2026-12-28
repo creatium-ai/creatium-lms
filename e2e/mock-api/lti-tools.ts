@@ -66,6 +66,9 @@ function toolsOf(token: string): LtiTool[] {
   return tools;
 }
 
+/** Whether this token's install opens no tools now. */
+export const toolsAreOff = (token: string): boolean => installs.get(token) === 'off';
+
 export const hasTool = (token: string, toolId: string): boolean =>
   toolsOf(token).some(({ id }) => id === toolId);
 
@@ -126,8 +129,13 @@ function choices(token: string): Answer {
   if (!permissionsNow(token).includes('courses.manage')) {
     return failure('forbidden');
   }
-  const items = toolsOf(token).map(({ id, name }) => ({ id, name }));
-  return { status: 200, body: { items } };
+  // Only the tool that is there from the start has sent results.
+  const items = toolsOf(token).map(({ id, name }) => ({
+    id,
+    name,
+    hasResults: id === USED_TOOL_ID,
+  }));
+  return { status: 200, body: { items, isOff: toolsAreOff(token) } };
 }
 
 async function answerAdmin(

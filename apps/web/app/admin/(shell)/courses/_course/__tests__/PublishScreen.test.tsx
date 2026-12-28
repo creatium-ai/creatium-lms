@@ -5,6 +5,7 @@ import { isMainButton, stepsShown } from '../../../../../../test/last-step';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
 import { publishCourseAction } from '../../_actions/actions';
+import { LOOK_AGAIN } from '../../_copy/reasons';
 import { PublishScreen, type PublishScreenProps } from '../PublishScreen';
 
 const router = { push: vi.fn(), refresh: vi.fn() };
@@ -39,6 +40,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   vi.mocked(publishCourseAction).mockReset();
   router.push.mockReset();
+  router.refresh.mockReset();
   wait.ms = 0;
 });
 afterEach(cleanup);
@@ -51,7 +53,7 @@ describe('the last step of a saved draft', () => {
     expect(screen.getByRole('region', { name: 'Curriculum' })).toBeTruthy();
     press(/^Publish/);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`${PATH}/published`));
-    expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, true);
+    expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, true, 4);
   });
 
   it('does not let the second half of a double tap publish it', async () => {
@@ -64,7 +66,7 @@ describe('the last step of a saved draft', () => {
     expect(router.push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('region', { name: 'Curriculum' }));
     press(/^Publish/);
-    await waitFor(() => expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, true));
+    await waitFor(() => expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, true, 4));
   });
 
   it('can be left as a draft', () => {
@@ -86,6 +88,36 @@ describe('the last step of a saved draft', () => {
     press(/^Publish/);
     await waitFor(() => expect(screen.getAllByRole('alert')[0]?.textContent).not.toBe(''));
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('says when someone changed the lessons, shows them, and publishes those with the next press', async () => {
+    vi.mocked(publishCourseAction)
+      .mockResolvedValueOnce({ kind: 'modules_changed' })
+      .mockResolvedValue({ kind: 'done', state: 'published' });
+    const { rerender } = show();
+    press(/^Publish/);
+    await waitFor(() => expect(screen.getAllByRole('alert')[0]?.textContent).toBe(LOOK_AGAIN));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+
+    const modules = theModules({
+      revision: 5,
+      modules: [{ id: moduleId(1), title: 'One', items: [anItem(1, 'Added meanwhile')] }],
+    });
+    rerender(
+      <PublishScreen course={divided} content={{ kind: 'modules', modules }} failed={false} />,
+    );
+    expect(screen.getByText('Added meanwhile')).toBeTruthy();
+    expect(screen.getAllByRole('alert')[0]?.textContent).toBe(LOOK_AGAIN);
+    press(/^Publish/);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`${PATH}/published`));
+    expect(publishCourseAction).toHaveBeenLastCalledWith(COURSE_ID, true, 5);
+  });
+
+  it('says the same after a new course was saved and somebody changed it', () => {
+    show({ failed: true, isChanged: true });
+    expect(screen.getByText(LOOK_AGAIN)).toBeTruthy();
+    expect(screen.queryByText(/could not be published/)).toBeNull();
   });
 
   it('says that a new course was saved when publishing it failed', () => {

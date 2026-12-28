@@ -6,11 +6,14 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 ## What is recorded
 
 - People: added, added or changed by a file, changed, deactivated and reactivated, by hand or by the directory sync
-- People who created or changed their own password, or turned two-step sign-in on or off. Never the
-  password. An authenticator set up in Keycloak itself is recorded when the person next opens **Your account**
+- People who created or changed their own password, also the first one from an invite, or turned two-step
+  sign-in on or off. Never the password. An authenticator set up in Keycloak itself is recorded when the
+  person next opens **Your account**
+- People who connected or disconnected a Google account to sign in with, or their own account at a connector
 - People who made, renewed or turned off the link that shows their due dates in a calendar. Never the link
 - Every file made of [a person's data](#the-file-of-a-persons-data), by an admin or by the person
-- Roles: given and removed, for the whole organization or for one unit
+- Roles: given and removed, for the whole organization or for one unit. That includes the
+  [first admin](deploy.md#create-the-first-admin) of an install, and a role taken back with that setting
 - Sign-in groups that give a role
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
   or removed. Each person added or removed by hand has a record too, so you can find it by person
@@ -18,26 +21,52 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Courses: created or copied, changed, published, unpublished, deleted, restored, and deleted for good.
   A deleted course is deleted for good after 30 days, and then no one is named. The record of a deletion
   lists the ids of the enrollment rules and learning paths the course was in
+- What a course asks for as feedback after it. The answers are not in the audit log
 - People enrolled in a course by hand, and enrollments taken back by hand
+- A course marked as completed for somebody by hand, and that completion undone
+- Pictures made for a course by AI: who asked for one, or that it was made for a new course
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
 - Video uploads, and the course a video is put in or taken out of
 - Captions of a video: added, replaced and removed
 - Learning paths: their courses, and who they are assigned to
 - Items in the content library
+- Someone's own account at a connector, when it ends because they left or because the server has had no app for it for a week
 - What a coach or roleplay may read about a learner
 - LTI tools and keys, directory sync tokens, Claude and ChatGPT settings, and the first setup
+- The brand: its look, logo, pictures and learner theme
+- The AI coach, and the AI provider and model. Never the key
+- Connectors, and the apps people connect through. Never a key or a secret
+- The mail server, course emails, and due date reminders
+- The organization itself: created, renamed, closed, reopened, and moved to or from another server
+- The sign-in service that opens the organization, set or removed by whoever runs the server. The record
+  does not name the service
+
+A change that nobody in the organization made, such as one by whoever runs the server, stands under
+"The system".
 
 A record names the fields that changed, never what was in them. "Changed: name" does not say the
 old or the new name.
 
-There is one exception. When a course, a learning path, a team or division, or a group is deleted,
-the record keeps the name it had, so you can still see what it was. A person's name is never kept.
-What was deleted before this was added stays without a name.
+There are four exceptions:
+
+- When a course, a learning path, a team or division, or a group is deleted, the record keeps the
+  name it had, so you can still see what it was. A person's name is never kept. What was deleted
+  before this was added stays without a name.
+- When somebody marks a course as completed by hand, the record keeps the day and the reason they
+  wrote. Both stay in the log for good, also after the completion is undone.
+- A renamed course category keeps the old and the new name.
+- A change to the mail server keeps the server's name and the address mail is sent from.
 
 ## What is not recorded
 
+- Saving something that is as it was. Saving a due date again is recorded only if it reached someone who
+  was missed before
 - Which people the directory sync puts in a group or takes out: only how many
 - Who an enrollment rule or a learning path enrolls. The rule or the path itself is recorded
+- The text of a lesson page. Which lessons a course has, and changes to a published course, are recorded
+- That someone signed in, also for the first time
+- Whether a learner lets coaches use their data. Each answer is kept in a history of its own, which is part
+  of [the file of a person's data](#the-file-of-a-persons-data)
 - Reading: opening a page, or a coach reading a learner's data, leaves no record. Only the file of a
   person's data does
 

@@ -12,7 +12,8 @@
     "test:background": "node background/__tests__/windows.mjs",
     "test": "node --test \"**/__tests__/*.test.mjs\"",
     "test:desktop": "node --test --test-concurrency=1 \"**/__tests__/smoke.mjs\"",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

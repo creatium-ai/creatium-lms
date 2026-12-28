@@ -3,7 +3,8 @@ import { companyLookOf } from '../invites/company-look.js';
 import { newCoursesMessage, type CourseMailLinks } from '../mail/course-message.js';
 import { type WriteEmail } from '../mail-queue/send.js';
 
-async function linksFor(
+/** Where the links of an email to a learner lead, and how the company looks. */
+export async function linksFor(
   db: Database,
   webOrigin: string,
   slug: string | null,

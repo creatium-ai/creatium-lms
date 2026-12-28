@@ -46,7 +46,11 @@ export const NoticeIcon = styled('span', {
 }));
 
 // With less than this beside it, the action goes under the text instead of squeezing it.
-export const NoticeText = styled('span')({ flex: '1 1 200px', minWidth: 0 });
+export const NoticeText = styled('span')({
+  flex: '1 1 200px',
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+});
 
 // Its own width while that fits. On a line of its own it gets no wider than the box: the words wrap.
 export const NoticeAction = styled('span')({

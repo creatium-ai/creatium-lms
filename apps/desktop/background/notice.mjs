@@ -16,7 +16,6 @@ localAction('notice-open', file + '.html', (host) => {
 // Uninstalled Windows builds have no Start menu shortcut for native toast activation.
 function fallback(title, body, click) {
   const host = { title, body, click };
-  const events = new EventEmitter();
   const win = panel(host, 'toast', app.name, file, {
     width: 364,
     height: 126,
@@ -28,7 +27,7 @@ function fallback(title, body, click) {
     inactive: true,
   });
   place(win);
-  events.close = () => win.destroy();
+  const events = Object.assign(new EventEmitter(), { close: () => win.destroy() });
   win.once('closed', () => events.emit('close'));
   return events;
 }

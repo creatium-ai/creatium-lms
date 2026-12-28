@@ -23,7 +23,7 @@ import {
   type SeededLearner,
 } from '../../modules/profile/__tests__/seed-learner.js';
 import { testAccess } from './access-fixture.js';
-import { connect, post, rpc } from './mcp-client.js';
+import { connect, post, rpc, statusBeforeBody } from './mcp-client.js';
 
 let idp: FakeIdentityProvider;
 let t: OpenTestDb;
@@ -224,8 +224,7 @@ describe('the /mcp body', () => {
   });
 
   it('is not read before sign-in', async () => {
-    const res = await post(appWithLogs().app, undefined, overLimit());
-    expect(res.status).toBe(401);
+    expect(await statusBeforeBody(appWithLogs().app, 2 * 1024 * 1024)).toBe(401);
   });
 });
 
