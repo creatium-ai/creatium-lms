@@ -12,6 +12,7 @@ import { createGroup, deleteGroup, fetchGroup, updateGroup } from '../../../../.
 import {
   FAILED,
   forgetShownGroups,
+  GROUP_FIELDS,
   invalidOf,
   reasonOf,
   refused,
@@ -21,7 +22,12 @@ import {
 } from './outcome';
 
 export type CreateResult = { kind: 'created'; id: string } | Invalid | Refused;
-export type EditResult = { kind: 'saved'; group: Group } | Invalid | Refused;
+export type EditResult =
+  | { kind: 'saved'; group: Group }
+  /** Someone else changed the same first. `group` is how it is now, or null when it can't be read. */
+  | { kind: 'moved'; group: Group | null }
+  | Invalid
+  | Refused;
 /** `moved`: other people are in it than were seen, so it was kept. `group` is how it is now. */
 export type DeleteResult = { kind: 'deleted' } | { kind: 'moved'; group: Group } | Refused;
 
@@ -57,6 +63,19 @@ export async function makeGroup(input: unknown): Promise<CreateResult> {
   return { kind: 'created', id: answer.data.id };
 }
 
+const isMoved = (failure: ApiFailure): boolean =>
+  failure.kind === 'conflict' &&
+  GROUP_FIELDS.some((field) => failure.paths?.includes(field) === true);
+
+async function movedGroup(id: string): Promise<EditResult> {
+  forgetShownGroups();
+  const now = await fetchGroup(id);
+  if (!now.ok && now.kind === 'not_found') {
+    return refused('gone');
+  }
+  return { kind: 'moved', group: now.ok ? now.data : null };
+}
+
 /** Renames a group made by hand, or changes its description; `''` clears the description. */
 export async function changeGroup(id: unknown, changes: unknown): Promise<EditResult> {
   const params = GroupParams.safeParse({ id });
@@ -69,7 +88,7 @@ export async function changeGroup(id: unknown, changes: unknown): Promise<EditRe
   }
   const answer = await updateGroup(params.data.id, body.data);
   if (!answer.ok) {
-    return refusal(answer, 'synced');
+    return isMoved(answer) ? movedGroup(params.data.id) : refusal(answer, 'synced');
   }
   forgetShownGroups();
   return { kind: 'saved', group: answer.data };

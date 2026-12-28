@@ -79,6 +79,18 @@ describe('attemptCap', () => {
     expect(cap.take('a')).toBe(true);
   });
 
+  it('makes no room for a key that is counted already', () => {
+    const cap = attemptCap({ most: 2, windowMs: 15 * MINUTE_MS, keys: 3 }, clock().now);
+    for (const key of ['a', 'b', 'c']) {
+      cap.take(key);
+    }
+
+    cap.take('c');
+
+    expect(cap.size()).toBe(3);
+    expect(takeMany(cap, 'a', 2)).toEqual([true, false]);
+  });
+
   it('forgets a key whose time is over, so it holds no more than is waiting', () => {
     const { cap, time } = capOf(1);
     for (let n = 0; n < 50; n += 1) {

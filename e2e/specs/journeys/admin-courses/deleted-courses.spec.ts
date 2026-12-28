@@ -45,7 +45,9 @@ test('a deleted course is found under Status and comes back as a draft', async (
     .poll(() => page.evaluate(() => document.activeElement?.textContent))
     .toContain('is back as a draft');
   await expectSound(page);
-  expect(await courseRequests(request, token)).toContain(`POST /deleted-courses/${id}/restore`);
+  expect((await courseRequests(request, token)).join()).toContain(
+    `POST /deleted-courses/${id}/restore?deletion=`,
+  );
 
   await deleted.courses.link('Open the course').click();
   await expect(deleted.courses.heading(FORKLIFT)).toBeVisible();
@@ -114,6 +116,29 @@ test('one that was deleted again since is not deleted for good before someone lo
   await expect(deleted.row(FIRE)).toBeVisible();
 });
 
+test('one that was deleted again since comes back only as it is now', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const deleted = new DeletedCoursesPage(page);
+  const token = await signInAs('admin');
+  const id = await deletedCourse(request, token, FORKLIFT);
+  await deleted.open();
+  const edited = `${FORKLIFT}, edited`;
+  await controlCourses(request, token, { op: 'deleted', id, daysAgo: 0, title: edited });
+  await deleted.restore(FORKLIFT).click();
+  const said = deleted.courses.main.getByRole('alert');
+  await expect(said).toContainText(`“${FORKLIFT}” was not restored.`);
+  await expect(deleted.row(edited)).toBeVisible();
+  await expect(deleted.restore(edited)).toBeFocused();
+  await expectSound(page);
+
+  await deleted.restore(edited).click();
+  await expect(deleted.said(`“${edited}” is back as a draft`)).toBeVisible();
+  await expect(deleted.row(edited)).toHaveCount(0);
+});
+
 test('one that went for good meanwhile is not restored, and the page says so', async ({
   page,
   signInAs,
@@ -159,4 +184,34 @@ test('the deleted courses fit every size', async ({ page, signInAs, request, isM
     await expect(deleted.restore(long)).toBeVisible();
     await expect(deleted.deleteNow(long)).toBeVisible();
   });
+});
+
+test('one whose lessons lost their tool names them, at every size, and leads to it', async ({
+  page,
+  signInAs,
+  request,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'sets its own sizes');
+  test.setTimeout(240_000);
+  const deleted = new DeletedCoursesPage(page);
+  const token = await signInAs('admin');
+  const long = 'Practicecallwithacustomer'.repeat(8);
+  await deletedCourse(request, token, FORKLIFT, {
+    daysAgo: 1,
+    lessonsWithoutTool: { titles: ['First call', long, 'Quiz'], count: 5 },
+  });
+  await deleted.open();
+  await deleted.restore(FORKLIFT).click();
+  const said = deleted.said(`“${FORKLIFT}” is back as a draft.`);
+  await expect(said).toContainText(
+    `The outside tool of “First call”, “${long}”, “Quiz” and 2 more lessons was removed. Choose another one for each before you publish the course.`,
+  );
+  const link = deleted.courses.link('Open the course');
+  await atEverySize(page, async () => {
+    await expect(said).toBeVisible();
+    await expect(link).toBeVisible();
+  });
+  await link.click();
+  await expect(deleted.courses.heading(FORKLIFT)).toBeVisible();
 });

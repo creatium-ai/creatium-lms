@@ -47,8 +47,13 @@ export function creatiumAddress(env: Env): string | undefined {
   return url && isCreatium(url) ? `${url.origin}${url.pathname.replace(/\/+$/, '')}` : undefined;
 }
 
-/** The same install key and the same permission to call out as the AI providers have. */
-export function creatiumOf(env: Env, { status, box }: AiProviders, log: Log): Creatium {
+/**
+ * The same install key as the AI providers have. `AI_ENABLED` lets only those be called, so Creatium
+ * needs an install that is connected.
+ */
+export function creatiumOf(env: Env, ai: AiProviders, log: Log): Creatium {
+  const { box } = ai;
+  const status = ai.noLearnerData ? 'internal_only' : ai.status;
   const address = creatiumAddress(env);
   if (!address) {
     const msg = `${ADDRESS_VAR} is not an https address at creatium.com. Creatium is off until then.`;

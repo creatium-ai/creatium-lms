@@ -4,12 +4,16 @@ import { toCsv } from '../csv';
 const line = (...cells: (string | number | null)[]) => toCsv([cells]).slice(1).trimEnd();
 
 describe('a CSV file', () => {
-  it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\t=1', '\r=1', '\n=1', '  =1', '\uFF1D1', '\uFF0B1'])(
+  it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\uFF1D1', '\uFF0B1'])(
     'keeps %j as text, never a formula',
     (name) => {
       expect(line(name)).toBe(`"'${name}"`);
     },
   );
+
+  it.each(['\t', '\r', '\n', '  '])('puts the mark next to the sign after %j', (blank) => {
+    expect(line(`${blank}=1`)).toBe(`"${blank}'=1"`);
+  });
 
   it('leaves ordinary names as they are', () => {
     expect(line('Sales & support - EMEA', 'a=b')).toBe('"Sales & support - EMEA","a=b"');

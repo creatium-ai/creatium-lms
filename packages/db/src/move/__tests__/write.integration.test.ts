@@ -14,7 +14,7 @@ import {
   type TestDb,
 } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
-import { cancelMoveIn, finishMoveIn, startMoveIn } from '../arrive.js';
+import { cancelMoveIn, finishMoveIn, onlyAnEmptyCompanyGoes, startMoveIn } from '../arrive.js';
 import { countMovedRows, type MovedCounts } from '../count.js';
 import { readMovedPage } from '../read.js';
 import { writeMovedPage } from '../write.js';
@@ -294,6 +294,49 @@ describe('finishing a move', () => {
     const [admin] = await t.db.select().from(users).where(eq(users.id, adminId));
     await t.db.insert(courses).values({ organisationId: admin.organisationId, title: 'Mine' });
     expect(await finish()).toEqual({ status: 'not_empty' });
+  });
+});
+
+describe('whether the files of the empty company may go before the other one opens', () => {
+  const end = (changes = {}) => ({
+    ...{ adminId, organisationId: oak, role: ROLE, counts, personId: mover },
+    ...changes,
+  });
+  const mayGo = (changes?: object) => onlyAnEmptyCompanyGoes(t.db, end(changes));
+  const ownCompany = async () => {
+    const [admin] = await t.db.select().from(users).where(eq(users.id, adminId));
+    return admin.organisationId;
+  };
+
+  it('is so when the company is about to open and nothing was added, and changes nothing', async () => {
+    await arrive(t.db, adminId, copy);
+    expect(await mayGo()).toBe(true);
+    expect(await companies()).toHaveLength(2);
+  });
+
+  it('is not so once a person or a course is in the empty one', async () => {
+    await arrive(t.db, adminId, copy);
+    const organisationId = await ownCompany();
+    const late = await seedPerson(t.db, organisationId);
+    expect(await mayGo()).toBe(false);
+    await t.db.delete(users).where(eq(users.id, late));
+    expect(await mayGo()).toBe(true);
+    await t.db.insert(courses).values({ organisationId, title: 'Mine' });
+    expect(await mayGo()).toBe(false);
+  });
+
+  it('is not so when the company would not open', async () => {
+    await arrive(t.db, adminId, copy);
+    expect(await mayGo({ personId: undefined })).toBe(false);
+    expect(await mayGo({ organisationId: await ownCompany() })).toBe(false);
+    await t.db.update(organisations).set({ closedAt: null }).where(eq(organisations.id, oak));
+    expect(await mayGo()).toBe(false);
+  });
+
+  it('is not so once the empty one is gone', async () => {
+    await arrive(t.db, adminId, copy);
+    expect(await finish({ personId: mover })).toEqual({ status: 'finished' });
+    expect(await mayGo()).toBe(false);
   });
 });
 

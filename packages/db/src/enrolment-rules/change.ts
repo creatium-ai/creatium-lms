@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
-import { createOnce, same } from '../create-once.js';
+import { createOnce } from '../create-once.js';
 import { dueColumns } from '../learning-paths/assignment-read.js';
 import { duePassed } from '../learning-paths/assignments.js';
 import { type DueValues } from '../learning-paths/types.js';
@@ -8,9 +8,10 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { circleOf, type Circle } from './circle.js';
 import { lockRules } from './due.js';
+import { columnsOf, existingRule } from './existing.js';
 import { findEnrolmentRule } from './read.js';
 import { missingOf, type Missing } from './target.js';
-import { type RuleOfCourse, type RuleRecord, type RuleTarget } from './types.js';
+import { type RuleOfCourse, type RuleRecord } from './types.js';
 
 const { enrolmentRules } = schema;
 
@@ -22,35 +23,6 @@ export type RuleCreateResult =
   | { status: 'created' | 'exists'; rule: RuleRecord }
   | { status: Missing | 'differs' | 'due_passed' }
   | Circle;
-
-const columnsOf = (target: RuleTarget) => ({
-  kind: target.kind,
-  groupId: target.kind === 'group' ? target.groupId : null,
-  orgUnitId: target.kind === 'unit' ? target.orgUnitId : null,
-  afterCourseId: target.kind === 'course' ? target.afterCourseId : null,
-  includeDescendants: target.kind === 'unit' && target.includeDescendants,
-});
-
-async function existingId(
-  { courseId, target }: RuleOfCourse,
-  db: Database,
-): Promise<string | undefined> {
-  const columns = columnsOf(target);
-  const [found] = await db
-    .select({ id: enrolmentRules.id })
-    .from(enrolmentRules)
-    .where(
-      and(
-        eq(enrolmentRules.courseId, courseId),
-        eq(enrolmentRules.kind, columns.kind),
-        same(enrolmentRules.groupId, columns.groupId),
-        same(enrolmentRules.orgUnitId, columns.orgUnitId),
-        same(enrolmentRules.afterCourseId, columns.afterCourseId),
-        eq(enrolmentRules.includeDescendants, columns.includeDescendants),
-      ),
-    );
-  return found?.id;
-}
 
 const GONE: Record<string, Missing> = {
   enrolment_rules_course_organisation_fk: 'course_not_found',
@@ -68,8 +40,7 @@ async function answerExisting(
   tx: Transaction,
   { due, ...rule }: NewRule,
 ): Promise<RuleCreateResult | undefined> {
-  const id = await existingId(rule, tx);
-  const found = id === undefined ? undefined : await findEnrolmentRule(tx, id);
+  const found = await existingRule(tx, rule);
   if (!found) {
     return undefined;
   }

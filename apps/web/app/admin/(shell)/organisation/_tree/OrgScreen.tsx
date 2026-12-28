@@ -6,6 +6,8 @@ import { PageStack } from '../../../_ui/parts';
 import { INTRO } from '../_copy/org-tree';
 import type { Answer } from '../_data/answer';
 import type { UnitPage } from '../_data/unit-page';
+import { JobRoles } from '../_parts/JobRoles';
+import { Skills } from '../_parts/Skills';
 import { AddUnit } from '../_unit/AddUnit';
 import { UnitLoading } from '../_unit/UnitLoading';
 import { Page, Panes } from './styles';
@@ -19,13 +21,15 @@ interface PanelsProps {
 }
 
 function Panels({ header, children }: PanelsProps): JSX.Element {
-  const { selected, opening } = useOrgTree();
+  const { selected, opening, canManage } = useOrgTree();
   return (
     <Panes data-showing={selected === null ? 'tree' : 'unit'}>
       <div data-part="tree">
         <PageStack>
           {header}
           <TreePanel />
+          {canManage && <JobRoles />}
+          {canManage && <Skills />}
         </PageStack>
       </div>
       <div data-part="unit">{opening ? <UnitLoading /> : children}</div>

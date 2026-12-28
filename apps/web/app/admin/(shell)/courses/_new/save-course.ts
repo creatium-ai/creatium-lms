@@ -21,6 +21,8 @@ import type { KeptCourseState } from './useKeptCourse';
 export interface CourseToSave extends Omit<KeptCourseState, 'restored' | 'startAgain' | 'forget'> {
   values: FormValues;
   edit: Edit;
+  /** Learners see what is saved right away, as someone else published the course. */
+  isLive: boolean;
   /** The person's own picture. Null: a photo of ours, which goes with the details. */
   picture: PictureBody | null;
 }
@@ -96,6 +98,7 @@ async function saveContent(id: string, course: CourseToSave): Promise<CourseEnd>
   const end = await saveEdit({
     courseId: id,
     edit: course.edit,
+    isLive: course.isLive,
     onSend: course.markEdit,
     read: readModulesAction,
     save: saveModulesAction,

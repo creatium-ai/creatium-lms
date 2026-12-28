@@ -311,6 +311,11 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'no-skills': (session) =>
     void (session.profile = { ...session.profile, skills: [], weaknesses: [] }),
   'no-connectors': (session) => void (session.connection.offered = false),
+  // Their own account is connected, and its first read runs, or is over.
+  'reading-connector': (session) =>
+    void Object.assign(session.connection, { connected: true, coachesMayUse: true, reading: true }),
+  'connector-read': (session) => void (session.connection.reading = false),
+  'fail-connectors': (session, { count }) => void (session.connection.failReads = count ?? 1),
   'fail-profiles': (session, { count }) => void (session.failProfiles = count ?? 1),
   'fail-reports': (session, { count }) => void (session.failReports = count ?? 1),
   'fail-lists': (session, { count }) => void (session.failLists = count ?? 1),

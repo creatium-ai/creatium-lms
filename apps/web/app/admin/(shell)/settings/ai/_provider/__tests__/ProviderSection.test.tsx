@@ -188,6 +188,17 @@ describe('when it cannot be set up', () => {
     expect(within(await screen.findByRole('alert')).getByText(/did not work/)).toBeTruthy();
   });
 
+  it('asks to wait after too many checks, and keeps the key that was typed', async () => {
+    action.mockResolvedValue({ kind: 'too_many' });
+    show(settings());
+    await userEvent.type(screen.getByLabelText('API key'), KEY);
+    await press('Check key');
+    const { textContent } = await screen.findByRole('alert');
+    expect(textContent).toMatch(/Wait a minute, then try again/);
+    expect(textContent).not.toMatch(/Reload|saved/);
+    expect(screen.getByLabelText<HTMLInputElement>('API key').value).toBe(KEY);
+  });
+
   it('says that a save may have worked when no answer came, and keeps the key to try again', async () => {
     action.mockRejectedValue(new Error('gone'));
     show(settings());

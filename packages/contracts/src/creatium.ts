@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AI_PROVIDER_STATUSES, SavedAiKey } from './ai-provider.js';
+import { AI_PROVIDER_STATUSES, AiKeySeen, SavedAiKey } from './ai-provider.js';
 
 /**
  * A Creatium API key as an admin pastes it. Only the start Creatium gives its keys is taken, so a
@@ -13,7 +13,7 @@ export const CreatiumKey = z
     message: 'Paste the whole Creatium key. It starts with sk_live_',
   });
 
-export const CreatiumKeyBody = z.strictObject({ key: CreatiumKey });
+export const CreatiumKeyBody = z.strictObject({ ...AiKeySeen.shape, key: CreatiumKey });
 export type CreatiumKeyBody = z.infer<typeof CreatiumKeyBody>;
 
 /** What to check. Without `key`, the saved one is checked. */

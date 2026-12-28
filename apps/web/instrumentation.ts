@@ -3,5 +3,7 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const { allowLongUploads } = await import('./app/_server/long-uploads');
     allowLongUploads();
+    const { checkFrontPageSwitch } = await import('./app/_server/front-page-switch');
+    checkFrontPageSwitch();
   }
 }

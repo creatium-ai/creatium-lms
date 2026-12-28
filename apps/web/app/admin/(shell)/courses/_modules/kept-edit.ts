@@ -1,3 +1,4 @@
+import { ItemPackage } from '@open-lms/contracts';
 import { z } from 'zod';
 import { Content } from '../../../../_api/course-shape';
 import type { Edit } from './edit';
@@ -14,6 +15,7 @@ const Item = z.object({
   content: Content,
   started: z.boolean(),
   libraryItemId: Text.optional(),
+  package: ItemPackage.nullable().optional(),
 });
 const Module = z.object({ key: Text, id: Id, title: Text, items: z.array(Item) });
 const Home = z.object({ key: Text, title: Text });

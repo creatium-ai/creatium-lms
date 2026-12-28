@@ -3,9 +3,12 @@ import {
   CourseModules,
   ErrorBody,
   MAX_MODULE_ITEMS,
+  MyOutline,
+  SavedPage,
   UploadedCmi5Item,
   UploadedScormItem,
 } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
 import { cmi5Zip } from '../../cmi5/__tests__/cmi5-world.js';
 import {
   openPlayerWorld,
@@ -69,6 +72,54 @@ describe('a package sent to a module', () => {
     const res = await add(courseId, courseId);
     expect([res.status, codeOf(res)]).toEqual([409, 'conflict']);
     expect(keysOf(courseId)).toEqual([]);
+  });
+});
+
+describe('a package in a page', () => {
+  const doc = {
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Read this first' }] },
+      { type: 'package' },
+    ],
+  };
+
+  it('has its words before it is started, and is done when the package is', async () => {
+    const { courseId, moduleId, itemId } = await divided();
+    const page = await w.author.call('post', '/lesson-pages', { doc });
+    const { id: pageId } = SavedPage.parse(page.body);
+    const save = (revision: number, content: object) =>
+      w.author.call('put', `/courses/${courseId}/modules`, {
+        revision,
+        modules: [
+          { id: moduleId, title: 'Practice', items: [{ id: itemId, title: 'Page', content }] },
+        ],
+      });
+    const early = await save(1, { kind: 'scorm', pageId });
+    expect([early.status, codeOf(early)]).toEqual([409, 'conflict']);
+    expect((await save(1, { kind: 'page', pageId })).status).toBe(200);
+    const uploaded = UploadedScormItem.parse((await replace(courseId, itemId)).body);
+    const [item] = uploaded.course.modules[0].items;
+    expect(item.content).toEqual({ kind: 'scorm', pageId });
+    expect((await save(uploaded.course.revision, { kind: 'scorm', pageId })).status).toBe(200);
+
+    expect((await w.author.call('post', `/courses/${courseId}/publish`)).status).toBeLessThan(300);
+    const learner = await w.actor();
+    const enrolment = { organisationId: w.org, userId: learner.id, courseId };
+    await w.db.insert(schema.enrolments).values(enrolment);
+    const at = `/me/courses/${courseId}`;
+    expect((await learner.call('get', `${at}/items/${itemId}/page`)).body).toEqual({ page: doc });
+    const outline = MyOutline.parse((await learner.call('get', `${at}/outline`)).body);
+    expect(outline.modules[0].items).toMatchObject([
+      {
+        kind: 'scorm',
+        hasPage: true,
+        completion: { rule: 'content_reports' },
+        state: 'not_started',
+      },
+    ]);
+    const stranger = await w.actor();
+    expect((await stranger.call('get', `${at}/items/${itemId}/page`)).status).toBe(404);
   });
 });
 

@@ -63,6 +63,9 @@ function resultOf({ typed, email }: Address, row?: InvitedRow, sent?: Sent): Inv
   if (email === undefined || row === undefined) {
     return { email: typed, outcome: 'invalid' };
   }
+  if (row.outcome === 'just_invited') {
+    return row;
+  }
   if (row.outcome === 'already_member') {
     const { personId, deactivated: gone } = row;
     const marks = gone
@@ -80,6 +83,7 @@ function logCreated({ log }: InviteDeps, body: InvitesBody, results: readonly In
     level: 'info',
     msg: 'invite created',
     invited: count(results, (result) => result.outcome === 'invited'),
+    justInvited: count(results, (result) => result.outcome === 'just_invited'),
     alreadyMember: count(results, (result) => result.outcome === 'already_member'),
     deactivated: count(results, (result) => result.deactivated === true),
     invalid: count(results, (result) => result.outcome === 'invalid'),
@@ -138,7 +142,7 @@ export async function resendInvite(
   const sent = await sendInvite(deps, from, { inviteId, personId, email, secret, ...standing });
   deps.log({ level: 'info', msg: 'invite resent', personId, inviteId, sendCount, mail: sent.mail });
   // Nobody waits when nothing was mailed: the next link may be made at once.
-  const wait = wasNotMailed(sent.mail) ? 0 : GAP_MS;
+  const wait = wasNotMailed(sent.mail) && !sent.unsure ? 0 : GAP_MS;
   return {
     ...sent,
     sentAt: terms.now.toISOString(),

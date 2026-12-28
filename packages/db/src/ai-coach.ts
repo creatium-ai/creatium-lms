@@ -137,25 +137,50 @@ export function saveAiCoach(
   });
 }
 
-/** Sets or replaces the picture, under a new version; null goes back to the install's. */
+export type AiCoachPictureSaved = {
+  /** `changed_meanwhile`: someone else changed it since the admin saw it, so nothing was saved. */
+  status: 'saved' | 'changed_meanwhile';
+};
+
+/** Whether that very picture is there already: the same save may have been made before. */
+async function isInUse(
+  tx: Transaction,
+  organisationId: string,
+  { contentType, bytes }: NewBrandPicture,
+): Promise<boolean> {
+  const now = await findAiCoachPicture(tx, organisationId);
+  return now?.contentType === contentType && now.bytes.equals(bytes);
+}
+
+const pictureColumns = (picture: NewBrandPicture | null): Change => ({
+  pictureVersion: picture && randomUUID(),
+  pictureType: picture && picture.contentType,
+  pictureBytes: picture && picture.bytes,
+});
+
+/**
+ * Sets or replaces the picture, under a new version; null goes back to the install's. `seen` is the
+ * version that the admin saw, null for none: left out, it is saved over anything.
+ */
 export async function saveAiCoachPicture(
   db: Database,
   actor: AuditActor,
   picture: NewBrandPicture | null,
-): Promise<void> {
-  await db.transaction(async (tx) => {
+  seen?: string | null,
+): Promise<AiCoachPictureSaved> {
+  return db.transaction(async (tx) => {
     if (picture) {
       await holdCompanyStorage(tx, actor.organisationId, picture.bytes.length, 'coach');
     }
     const now = await holdCoach(tx, actor.organisationId);
     if (picture === null && now.pictureVersion === null) {
-      return;
+      return { status: 'saved' };
     }
-    const change: Change = {
-      pictureVersion: picture && randomUUID(),
-      pictureType: picture && picture.contentType,
-      pictureBytes: picture && picture.bytes,
-    };
-    await write(tx, actor, change, ['coachPicture']);
+    if (seen !== undefined && now.pictureVersion !== seen) {
+      const isDone = picture !== null && (await isInUse(tx, actor.organisationId, picture));
+      return { status: isDone ? 'saved' : 'changed_meanwhile' };
+    }
+    await write(tx, actor, pictureColumns(picture), ['coachPicture']);
+    return { status: 'saved' };
   });
 }

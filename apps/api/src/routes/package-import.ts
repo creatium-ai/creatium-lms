@@ -106,7 +106,7 @@ export const listedFiles = (files: readonly StoredFile[]): StoredPackage['files'
   }));
 
 const storedAs = (
-  ids: Pick<StoredPackage, 'id' | 'courseId' | 'deletionSeen' | 'target' | 'storagePrefix'>,
+  ids: Omit<StoredPackage, 'totalBytes' | 'files'>,
   { files, totalBytes }: ImportedPackage<Launchable>,
 ): StoredPackage => ({
   ...ids,
@@ -128,7 +128,7 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   into: Target,
   body: RawBody,
 ): Promise<Taken<R>> {
-  const { actor, courseId, deletionSeen, store, target } = into;
+  const { actor, courseId, deletionSeen, packageSeen, store, target } = into;
   const id = randomUUID();
   const prefix = packagePrefix(upload.kind, actor.organisationId, courseId, id);
   const onLeftover = leftover(upload.kind, into, id);
@@ -148,7 +148,7 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   }).finally(() => received.discard());
   let kept = false;
   try {
-    const ids = { id, courseId, deletionSeen, target, storagePrefix: prefix };
+    const ids = { id, courseId, deletionSeen, packageSeen, target, storagePrefix: prefix };
     const stored = storedAs(ids, imported);
     const result = await upload.add(db, actor, stored, imported.launch);
     if (result.status !== 'added') {

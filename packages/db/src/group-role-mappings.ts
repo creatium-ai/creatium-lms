@@ -1,10 +1,10 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, getTableColumns } from 'drizzle-orm';
 import { faultOf, FOREIGN_KEY_VIOLATION } from './db-fault.js';
 import { openScene, roleNames, type Scene } from './people/change.js';
 import { readRolesAlone } from './people/holders.js';
 import { roleLossRefusal } from './people/roles.js';
 import { type PeopleActor, type PeoplePolicy } from './people/types.js';
-import { groupRoleMappings as mappings } from './schema.js';
+import { groupRoleMappings as mappings, orgUnits } from './schema.js';
 import { finishMappingChange, mappingSource } from './sign-in-groups.js';
 import { type Database } from './sign-in.js';
 
@@ -51,13 +51,17 @@ function refusalFor(
 const target = (organisationId: string, id: string) =>
   and(eq(mappings.organisationId, organisationId), eq(mappings.id, id));
 
+/** With the name of its unit; null for a role across the organisation. */
+export type ListedGroupRoleMappingRow = GroupRoleMappingRow & { orgUnitName: string | null };
+
 export async function listGroupRoleMappings(
   db: Database,
   organisationId: string,
-): Promise<GroupRoleMappingRow[]> {
+): Promise<ListedGroupRoleMappingRow[]> {
   return db
-    .select()
+    .select({ ...getTableColumns(mappings), orgUnitName: orgUnits.name })
     .from(mappings)
+    .leftJoin(orgUnits, eq(orgUnits.id, mappings.orgUnitId))
     .where(eq(mappings.organisationId, organisationId))
     .orderBy(mappings.groupPath, mappings.role, mappings.orgUnitId);
 }

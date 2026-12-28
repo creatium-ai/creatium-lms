@@ -16,6 +16,7 @@ export const ERROR_CODES = [
   'invite_not_accepted',
   'company_people_limit',
   'company_storage_limit',
+  'company_categories_limit',
   'not_found',
   'validation_failed',
   'bad_json',
@@ -68,19 +69,29 @@ export const MOVE_WAITING_MESSAGE =
 /** In the message about a full storage. The admin pages have the way to those courses after it. */
 export const DELETED_COURSES_COUNT = 'Deleted courses count until they are gone for good.';
 
+const people = (count: number): string => `${count} ${count === 1 ? 'person' : 'people'}`;
+const LIMITS = {
+  people: { size: people, next: 'Ask the person who runs this LMS.' },
+  storage: {
+    size: (limit: number) => `${limit} MB of storage`,
+    next: `${DELETED_COURSES_COUNT} For more space, ask the person who runs this LMS.`,
+  },
+  categories: {
+    size: (limit: number) => `${limit} course categories`,
+    // In its own words: what counts for storage is not only courses.
+    next: 'Deleted courses count until they are gone for good. Choose a category that is there.',
+  },
+} as const;
+export type CompanyLimitKind = keyof typeof LIMITS;
+
 export function companyLimitMessage(
-  kind: 'people' | 'storage',
+  kind: CompanyLimitKind,
   limit: number,
   refused?: number,
 ): string {
-  const size =
-    kind === 'people' ? `${limit} ${limit === 1 ? 'person' : 'people'}` : `${limit} MB of storage`;
-  const count = refused ? ` ${refused} ${refused === 1 ? 'person' : 'people'} did not fit.` : '';
-  const next =
-    kind === 'people'
-      ? 'Ask the person who runs this LMS.'
-      : `${DELETED_COURSES_COUNT} For more space, ask the person who runs this LMS.`;
-  return `This LMS has a limit of ${size}.${count} ${next}`;
+  const { size, next } = LIMITS[kind];
+  const count = refused ? ` ${people(refused)} did not fit.` : '';
+  return `This LMS has a limit of ${size(limit)}.${count} ${next}`;
 }
 
 export const ErrorDetail = z.object({ path: z.string(), message: z.string() });

@@ -39,7 +39,8 @@ test('a course nobody was enrolled in is deleted after a question', async ({
   await expect(page).toHaveURL(new RegExp(`${OWN_PATH}$`));
   await expect(courses.course('Renewal call practice')).toHaveCount(0);
   await expectSound(page);
-  expect(await courseRequests(request, token)).toContain(`DELETE /courses/${COURSES.draft}`);
+  const sent = `DELETE /courses/${COURSES.draft}?wasPublished=false`;
+  expect(await courseRequests(request, token)).toContain(sent);
 
   await page.reload();
   await expect(courses.button('On their own')).toHaveAttribute('aria-pressed', 'true');

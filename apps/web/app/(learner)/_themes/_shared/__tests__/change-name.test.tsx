@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import { saveMyName } from '../../../_client/learner-api';
+import { readMyName } from '../../../_client/my-settings';
 import type { LearnerAccount } from '../../types';
 import { THEMES } from '../../index';
 
@@ -15,6 +16,7 @@ vi.mock('../../../_client/learner-api', async (original) => ({
   ...(await original<object>()),
   saveMyName: vi.fn(),
 }));
+vi.mock('../../../_client/my-settings', () => ({ readMyName: vi.fn() }));
 
 describe.each(THEMES)('$name', ({ id, Shell }) => {
   const link = id === 'studio' ? 'Analytics' : 'Settings';
@@ -61,9 +63,14 @@ describe.each(THEMES)('$name', ({ id, Shell }) => {
       .mocked(saveMyName)
       .mockResolvedValue({ ok: false, failure: { code, status, requestId: null } });
 
+  const LOST = { ok: false as const, failure: { code: 'offline', status: 0, requestId: null } };
+  const stored = (displayName: string) =>
+    vi.mocked(readMyName).mockResolvedValue({ ok: true, data: { displayName, canChange: true } });
+
   beforeEach(() => {
     resetNavigation('/learner');
     vi.mocked(saveMyName).mockReset();
+    vi.mocked(readMyName).mockReset().mockResolvedValue(LOST);
   });
   afterEach(cleanup);
 
@@ -257,7 +264,8 @@ describe.each(THEMES)('$name', ({ id, Shell }) => {
     });
 
     it.each([
-      ['offline', 0, /Check your connection/],
+      ['offline', 0, /may or may not be saved/],
+      ['unreachable', 500, /may or may not be saved/],
       ['internal', 500, /Check your connection/],
       ['unauthenticated', 401, /signed out/],
       ['conflict', 409, /directory/],
@@ -336,6 +344,140 @@ describe.each(THEMES)('$name', ({ id, Shell }) => {
       await user.type(field(), 'g');
       expect(screen.queryByRole('alert')).toBeNull();
       expect(field().getAttribute('aria-invalid')).toBeNull();
+    });
+  });
+  describe('a name whose answer is lost', () => {
+    const sendLost = async () => {
+      fails('offline', 0);
+      openMenu();
+      await typeName('Mei Lin');
+      await press('Save');
+    };
+    const again = () => screen.queryByRole('button', { name: 'Look again' });
+
+    it('is shown as saved when it is stored', async () => {
+      stored('Mei Lin');
+      await sendLost();
+      expect(await screen.findByText('Your name is now Mei Lin.')).toBeTruthy();
+      expect(nameButton().textContent).toBe('Mei Lin');
+      expect(navigation.refresh).toHaveBeenCalledOnce();
+    });
+
+    it('is said to be not saved when it is not', async () => {
+      stored('Li Wei');
+      await sendLost();
+      expect((await screen.findByRole('alert')).textContent).toMatch(/was not saved/);
+      expect(field().value).toBe('Mei Lin');
+      expect(again()).toBeNull();
+    });
+
+    describe('and is stored only after the first look', () => {
+      const later = () => act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+      beforeEach(async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        stored('Li Wei');
+        await sendLost();
+        expect((await screen.findByRole('alert')).textContent).toMatch(/was not saved/);
+        stored('Mei Lin');
+      });
+      afterEach(() => void vi.useRealTimers());
+
+      it('is shown and said once it is', async () => {
+        await later();
+        expect(nameButton().textContent).toBe('Mei Lin');
+        expect(screen.getByText('Your name is now Mei Lin.')).toBeTruthy();
+        expect(screen.queryByRole('textbox')).toBeNull();
+      });
+
+      it('is shown beside the field that is left', async () => {
+        await press('Cancel');
+        await later();
+        expect(nameButton().textContent).toBe('Mei Lin');
+      });
+
+      it('takes nothing away that is typed since', async () => {
+        await user.clear(field());
+        await user.type(field(), 'Mei Wei');
+        await later();
+        expect(field().value).toBe('Mei Wei');
+      });
+
+      it('is not looked for any more once a newer name is sent', async () => {
+        await user.clear(field());
+        await user.type(field(), 'Mei Wei');
+        vi.mocked(saveMyName).mockReturnValue(new Promise(() => undefined));
+        await press('Save');
+        const looks = vi.mocked(readMyName).mock.calls.length;
+        await later();
+        expect(readMyName).toHaveBeenCalledTimes(looks);
+      });
+    });
+
+    it('can be looked for again when nobody knows', async () => {
+      await sendLost();
+      expect((await screen.findByRole('alert')).textContent).toMatch(/may or may not be saved/);
+      stored('Mei Lin');
+      await user.click(again()!);
+      await waitFor(() => expect(nameButton().textContent).toBe('Mei Lin'));
+      expect(document.activeElement).toBe(nameButton());
+      expect(saveMyName).toHaveBeenCalledOnce();
+    });
+
+    it('is looked for when the person gives up, so no old name stays', async () => {
+      await sendLost();
+      await screen.findByRole('alert');
+      stored('Mei Lin');
+      await press('Cancel');
+      await waitFor(() => expect(nameButton().textContent).toBe('Mei Lin'));
+      expect(again()).toBeNull();
+    });
+
+    it('leaves no old name there as certain when that look fails too', async () => {
+      await sendLost();
+      await screen.findByRole('alert');
+      await press('Cancel');
+      await waitFor(() =>
+        expect(screen.getByRole('alert').textContent).toBe(
+          'No answer came, so your name may be Mei Lin by now.',
+        ),
+      );
+      expect(screen.queryByRole('textbox')).toBeNull();
+      stored('Li Wei');
+      await user.click(again()!);
+      await waitFor(() => expect(again()).toBeNull());
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(nameButton().textContent).toBe('Li Wei');
+      expect(document.activeElement).not.toBe(document.body);
+    });
+
+    it('takes nothing away that was typed or saved since', async () => {
+      await sendLost();
+      await screen.findByRole('alert');
+      let answer = (): void => undefined;
+      vi.mocked(readMyName).mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = () => resolve({ ok: true, data: { displayName: 'Mei Lin', canChange: true } });
+        }),
+      );
+      await press('Cancel');
+      await typeName('Third');
+      answers('Third Name');
+      await user.type(field(), ' Name');
+      expect(field().value).toBe('Third Name');
+      await press('Save');
+      await waitFor(() => expect(nameButton().textContent).toBe('Third Name'));
+      await act(async () => answer());
+      expect(nameButton().textContent).toBe('Third Name');
+    });
+
+    it('takes no look for a name that was saved, or refused with a reason', async () => {
+      fails('conflict', 409);
+      openMenu();
+      await typeName('Mei Lin');
+      await press('Save');
+      await screen.findByRole('alert');
+      await press('Cancel');
+      expect(readMyName).not.toHaveBeenCalled();
     });
   });
 });

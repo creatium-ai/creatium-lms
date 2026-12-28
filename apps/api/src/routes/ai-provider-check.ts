@@ -5,9 +5,11 @@ import {
   type AiProviderId,
 } from '@open-lms/contracts';
 import { aiKeyMoved, findAiKey, type Database } from '@open-lms/db';
+import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
 import { seenOf } from '../http/seen.js';
+import { attemptCap } from '../invites/attempts.js';
 import { AiProviderError, callProvider } from '../modules/ai-provider/call.js';
 import { boxOf, endpointFor, keyMoved, keyNeeded } from '../modules/ai-provider/input.js';
 import { ownerOf, type AiProviders } from '../modules/ai-provider/settings.js';
@@ -17,6 +19,8 @@ import { type SecretBox } from '../modules/secrets/secret-box.js';
 const CHECK_MS = 6000;
 // The least OpenAI takes. A check needs the provider to say yes, not a full answer.
 const CHECK_TOKENS = 16;
+// For one company, as with the tests of its LTI tools.
+const CHECKS = { most: 10, windowMs: 60_000 };
 
 /**
  * The key to check: the one given, or the saved one, which only goes to its saved address. Neither
@@ -43,6 +47,11 @@ async function keyToCheck(
   return opened;
 }
 
+const tooManyChecks = (retryAfterMs: number) =>
+  new ApiError('too_many_requests', 'Too many checks. Try again in a minute.', undefined, {
+    retryAfterMs,
+  });
+
 async function resultOf(provider: AiProviderId, call: Promise<unknown>, log: Log) {
   try {
     await call;
@@ -59,6 +68,7 @@ async function resultOf(provider: AiProviderId, call: Promise<unknown>, log: Log
 
 /** Asks the provider for a word or two, so a wrong key or model is found while the admin is here. */
 export function registerAiProviderCheck(api: Api, db: () => Database, ai: AiProviders): void {
+  const checks = attemptCap(CHECKS);
   api.route({
     method: 'post',
     path: '/admin/ai-provider/:provider/check',
@@ -66,13 +76,16 @@ export function registerAiProviderCheck(api: Api, db: () => Database, ai: AiProv
     params: AiProviderParams,
     body: AiProviderBody,
     response: AiCheckResult,
-    errors: ['conflict'],
+    errors: ['conflict', 'too_many_requests'],
     handler: async ({ principal, params: { provider }, body, log }) => {
       const box = boxOf(ai);
       const endpoint = endpointFor(provider, body);
       const seen = seenOf({ savedAt: body.seenChangedAt });
       const asked = { provider, endpoint, key: body.key, seen };
       const key = await keyToCheck(db(), box, principal.organisationId, asked);
+      if (!checks.take(principal.organisationId)) {
+        throw tooManyChecks(checks.waitMs(principal.organisationId));
+      }
       const request = { model: body.model, key, endpoint, prompt: 'Say yes.' };
       const call = callProvider(
         provider,
