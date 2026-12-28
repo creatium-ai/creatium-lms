@@ -1,3 +1,4 @@
+import { jsonWithin } from '@open-lms/connectors/read-answer';
 import { type CreatiumCheckResult } from '@open-lms/contracts';
 import { PassThrough, pipeline, Readable } from 'node:stream';
 import { type ReadableStream as WebStream } from 'node:stream/web';
@@ -30,13 +31,29 @@ const NotFound = z.object({
   error: z.object({ code: z.literal('not_found') }),
 });
 
+/** Far more than the longest list of themes or presenters. */
+const MOST_BYTES = 4 * 1024 * 1024;
+
+interface Answered {
+  response: Response;
+  /** Ends the wait, also while the body is still coming. */
+  signal: AbortSignal;
+}
+
+/** Undefined for whatever is not JSON, is too long or does not end. */
+const jsonOf = ({ response, signal }: Answered): Promise<unknown> =>
+  jsonWithin(response, { most: MOST_BYTES, signal }).catch(() => undefined);
+
 /**
  * Creatium's own no. Its gateway also answers 404 while Creatium is being deployed, and that says
  * nothing about a course that may be paid for: it counts as no answer, so it is asked again.
  */
-async function refusal(response: Response): Promise<CreatiumError> {
-  const { status } = response;
-  if (status === 404 && !NotFound.safeParse(await response.json().catch(() => undefined)).success) {
+async function refusal(answered: Answered): Promise<CreatiumError> {
+  const { status, body } = answered.response;
+  if (status !== 404) {
+    // Nobody reads it, and an unread body keeps its connection.
+    await body?.cancel();
+  } else if (!NotFound.safeParse(await jsonOf(answered)).success) {
     return new CreatiumError('unreachable');
   }
   return new CreatiumError(REASONS[status] ?? 'unreachable', status);
@@ -61,7 +78,8 @@ async function request(
   { address, key, timeoutMs, fetch: send = fetch }: CreatiumCall,
   headers: Record<string, string>,
   body?: object,
-): Promise<Response> {
+): Promise<Answered> {
+  const signal = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await send(`${address}${path}`, {
@@ -69,22 +87,22 @@ async function request(
       headers: { 'x-api-key': key, ...headers },
       // A redirect would carry the key to an address nobody chose.
       redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     });
   } catch {
     throw new CreatiumError('unreachable');
   }
   if (!response.ok) {
-    throw await refusal(response);
+    throw await refusal({ response, signal });
   }
-  return response;
+  return { response, signal };
 }
 
-async function dataOf(response: Response): Promise<unknown> {
+async function dataOf(answered: Answered): Promise<unknown> {
   // Something between here and Creatium, such as a proxy's sign-in page, can also answer 200.
-  const answer = Answer.safeParse(await response.json().catch(() => undefined));
+  const answer = Answer.safeParse(await jsonOf(answered));
   if (!answer.success) {
-    throw new CreatiumError('unreachable', response.status);
+    throw new CreatiumError('unreachable', answered.response.status);
   }
   return answer.data.data;
 }
@@ -110,7 +128,8 @@ export async function sendToCreatium(
 
 /** A file from Creatium, read as an upload is: never held in memory as a whole. */
 export async function fetchFromCreatium(path: string, call: CreatiumCall): Promise<RawBody> {
-  const { body, headers } = await request(path, call, { accept: 'application/zip' });
+  const { response } = await request(path, call, { accept: 'application/zip' });
+  const { body, headers } = response;
   if (!body) {
     throw new CreatiumError('unreachable');
   }
