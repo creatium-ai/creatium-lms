@@ -22,8 +22,6 @@ export interface CourseNoticesProps {
   state: CourseState;
   /** How many learners it has. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
-  /** The link for learners, where the browser would not copy it. */
-  refused: string | null;
   /** What was just done. */
   children?: ReactNode;
 }
@@ -48,16 +46,10 @@ function Standing({ course, state, counts }: CourseNoticesProps): JSX.Element | 
 
 /** What is in the way, and what was just done. */
 export function CourseNotices(props: CourseNoticesProps): JSX.Element {
-  const { state, refused, children } = props;
   return (
     <S.TopMessages>
       <Standing {...props} />
-      {state === 'published' && refused ? (
-        <div role="alert">
-          <Notice tone="warning">{refused}</Notice>
-        </div>
-      ) : null}
-      {children}
+      {props.children}
     </S.TopMessages>
   );
 }

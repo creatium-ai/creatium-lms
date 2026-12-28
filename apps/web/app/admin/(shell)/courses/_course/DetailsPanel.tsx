@@ -4,38 +4,26 @@ import type { JSX, ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { STATE_COPY } from '../_copy/courses';
 import type { ModulesView } from '../_modules/load';
-import { ChangeTool, ToolChanged } from '../_tool/ChangeTool';
 import type { ToolChoicesView } from '../_tool/load';
 import { TOOL_COPY } from '../_tool/tool-copy';
 import { toolNameOf } from '../_tool/tool-name';
-import { useChangeTool, type Learners } from '../_tool/useChangeTool';
 import { DETAILS_COPY, factsOf } from '../_outline/DetailsCard';
-import { EditLink, Rows } from '../_outline/details-styles';
-import { CopyCourse, CopyMessage } from './CopyCourse';
-import { DeleteCourse, DeleteMessage } from './DeleteCourse';
+import { Rows } from '../_outline/details-styles';
 import { editPath, type CourseState } from './model';
 import * as S from './panel-styles';
-import { PublishControl, PublishMessage } from './PublishControl';
 import { partsOf } from './SavedOutline';
-import { Messages } from './styles';
-import { useCopyCourse } from './useCopyCourse';
-import { useDeleteCourse } from './useDeleteCourse';
-import type { Publishing } from './usePublish';
 
 export interface DetailsPanelProps {
   course: Course;
   state: CourseState;
   content: ModulesView;
-  publishing: Publishing;
-  /** Told that the course is being deleted, and when it was not. */
-  onLeaving: (leaving: boolean) => void;
+  canEdit: boolean;
   /** What the course may read about a learner. */
   mayRead?: ReactNode;
   /** Only present for authors with catalog settings access. */
   catalog?: ReactNode;
   /** What a course that opens an outside tool can open instead. */
   tools?: ToolChoicesView;
-  learners?: Learners;
   /** Which groups and teams get it. Left out for someone who may not change that. */
   assigned?: ReactNode;
 }
@@ -65,11 +53,7 @@ function Facts({
 
 /** The facts about a course with the ways to change them, and who gets it. */
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
-  const { course, state, content, publishing, mayRead, assigned } = props;
-  const deleting = useDeleteCourse(course, props.onLeaving);
-  const copying = useCopyCourse(course);
-  // Not for publishing: a copy is a draft either way.
-  const changing = useChangeTool(course, props.learners, copying.startAnew);
+  const { course, state, content, mayRead, assigned } = props;
   const tool = toolNameOf(course, props.tools);
   return (
     <S.Columns data-both={Boolean(assigned) || undefined}>
@@ -77,25 +61,14 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
         <S.PanelCard role="group" aria-label={DETAILS_COPY.label}>
           <S.Head>
             <S.CardTitle>{DETAILS_COPY.label}</S.CardTitle>
+            {props.canEdit ? (
+              <S.EditDetails href={editPath(course.id)} aria-label="Edit details">
+                Edit
+              </S.EditDetails>
+            ) : null}
           </S.Head>
           <S.About>{course.description?.trim() || DETAILS_COPY.none}</S.About>
           <Facts {...{ course, state, content, tool }} />
-          <S.Changes>
-            <EditLink href={editPath(course.id)}>Edit details</EditLink>
-            <CopyCourse copying={copying} />
-            {props.tools ? <ChangeTool view={props.tools} changing={changing} /> : null}
-            {state === 'published' ? (
-              <PublishControl id={course.id} state={state} publishing={publishing} />
-            ) : null}
-            <DeleteCourse title={course.title} deleting={deleting} />
-          </S.Changes>
-          {/* Beside the button that was pressed: the top of the page can be out of sight. */}
-          <Messages>
-            <PublishMessage outcome={publishing.outcome} state={state} />
-            {props.tools ? <ToolChanged isDone={changing.isDone} tool={tool} /> : null}
-            <CopyMessage refused={copying.refused} />
-            <DeleteMessage refused={deleting.refused} state={state} />
-          </Messages>
         </S.PanelCard>
         {mayRead}
         {props.catalog}

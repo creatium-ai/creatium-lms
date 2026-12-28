@@ -276,6 +276,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db.insert(schema.signInPictures).values(picture);
   await db.insert(schema.adminHomePictures).values(picture);
   await db.insert(schema.brandLogos).values(picture);
+  await db.insert(schema.brandIcons).values(picture);
   await db.insert(schema.aiCoaches).values({
     organisationId: org,
     name: 'Ada',

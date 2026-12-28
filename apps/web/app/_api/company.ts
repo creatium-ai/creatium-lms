@@ -15,7 +15,7 @@ export const companySignUp = (): boolean =>
   companyAddresses() && process.env.COMPANY_SIGN_UP === 'true';
 
 /** The pictures of a company's sign-in page. */
-export type CompanyPicture = 'logo' | 'signIn';
+export type CompanyPicture = 'logo' | 'icon' | 'signIn';
 
 /** The sign-in page and its pictures are public. Neither call carries the visitor's session. */
 async function read<T>(company: string, suffix: string, shape: ZodType<T>): Promise<ApiResult<T>> {

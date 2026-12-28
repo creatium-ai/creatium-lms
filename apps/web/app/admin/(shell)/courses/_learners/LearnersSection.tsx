@@ -36,10 +36,11 @@ function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element
   const { pending, list: rows, go } = list.pages;
   const none = view.rows.length === 0;
   const [seen, setSeen] = useState<string | null>(null);
+  const onClose = () => setSeen(null);
   // By its key, so the dialog shows what a change made of it.
   const open = view.rows.find(({ key }) => key === seen);
   return (
-    <S.Stack ref={rows} tabIndex={-1}>
+    <S.Stack ref={rows} tabIndex={-1} role="group" aria-label={C.table}>
       {none ? (
         <Card>
           <NoLearners {...{ view, list }} canEnrol={actions !== undefined} />
@@ -54,7 +55,7 @@ function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element
           listRef={rows}
         />
       )}
-      {open ? <LearnerDialog row={open} actions={actions} onClose={() => setSeen(null)} /> : null}
+      {open ? <LearnerDialog {...{ courseId, actions, onClose }} row={open} /> : null}
       {view.after === null && view.next === null ? null : (
         <Pager
           label={C.pages}
@@ -91,7 +92,7 @@ function PersonDates({ courseId, view, actions }: PersonDatesProps): JSX.Element
   const { own, end } = freshOf(view, row);
   const saved = (words: string) => () => {
     say(words);
-    close();
+    actions.datesSaved();
   };
   if (end) {
     return (
@@ -157,9 +158,9 @@ function Top({ list, view, abilities, everyone, children }: TopProps): JSX.Eleme
 /** Who is enrolled and how far they are, with enrolling and removing for those who may. */
 export function LearnersSection(props: LearnersSectionProps): JSX.Element {
   const { course, view, base, abilities, enrolNow = false, everyone } = props;
-  const actions = useLearnerActions(course.id);
-  const name = useLast(actions.asking?.name);
   const list = useLearnerList(course, view, base);
+  const actions = useLearnerActions(course.id, { view, list: list.pages.list });
+  const name = useLast(actions.asking?.name);
   return (
     <S.Section aria-label={C.title}>
       <Top {...{ list, view, abilities, everyone }}>

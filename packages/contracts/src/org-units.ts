@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { Role, UnitRole } from './access.js';
+import { oneSpelling } from './one-spelling.js';
 import { PersonLearning } from './people.js';
+import { hasVisibleName, VISIBLE_NAME_REQUIRED } from './visible-name.js';
 
 export const ORG_UNIT_KINDS = ['division', 'team'] as const;
 export const OrgUnitKind = z.enum(ORG_UNIT_KINDS);
@@ -19,9 +21,10 @@ const CONTROL_CHARACTER = /[\p{Cc}\u2028\u2029]/u;
 export const OrgUnitName = z
   .string()
   .trim()
+  .refine((name) => !CONTROL_CHARACTER.test(name), 'A name cannot hold line breaks or tabs')
+  .overwrite(oneSpelling)
   .min(1, 'Give the unit a name')
-  .max(ORG_UNIT_NAME_MAX, `A name can be at most ${ORG_UNIT_NAME_MAX} characters`)
-  .refine((name) => !CONTROL_CHARACTER.test(name), 'A name cannot hold line breaks or tabs');
+  .max(ORG_UNIT_NAME_MAX, `A name can be at most ${ORG_UNIT_NAME_MAX} characters`);
 
 const Id = z.guid();
 const Limit = z.coerce.number().int().min(1).max(ORG_UNIT_PAGE_MAX).default(ORG_UNIT_PAGE_DEFAULT);
@@ -35,6 +38,23 @@ const Search = z
   .refine((text) => !CONTROL_CHARACTER.test(text), 'Search text cannot hold control characters');
 
 export const OrgUnitParams = z.object({ id: Id });
+
+export const JobRole = z.object({ id: Id, name: z.string(), manual: z.boolean() });
+export type JobRole = z.infer<typeof JobRole>;
+export const JobRoleBody = z.strictObject({
+  name: OrgUnitName.refine(hasVisibleName, VISIBLE_NAME_REQUIRED),
+});
+// Compare exactly what was read, even for titles saved before name normalization.
+export const RenameJobRoleBody = JobRoleBody.extend({
+  expectedName: z
+    .string()
+    .max(ORG_UNIT_NAME_MAX)
+    .refine((name) => OrgUnitName.safeParse(name).success),
+});
+export const ListJobRolesQuery = z.strictObject({ cursor: Cursor.optional(), limit: Limit });
+export const JobRoleList = z.object({ items: z.array(JobRole), nextCursor: z.string().nullable() });
+export type JobRoleList = z.infer<typeof JobRoleList>;
+
 export const OrgUnitMemberParams = z.object({ id: Id, userId: Id });
 /** Giving takes only a role that can be held over a unit. */
 export const GiveUnitRoleParams = z.object({ id: Id, role: UnitRole, userId: Id });

@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Course } from '../../../../_api/course-shape';
 import { fetchCourse } from '../../../../_api/courses';
+import { looksTheSame, sameCategory } from '../_category/same-category';
 import { hasLostPicture, type MaybePictured } from './lost-picture';
 import { failureOf, type Failure } from './outcome';
 
@@ -30,14 +31,21 @@ const isUntouched = (now: Course, { unansweredSince, shownCategory, opened }: As
   (opened !== undefined && hasLostPicture(now, opened) && (now.category ?? '') === shownCategory);
 
 /**
+ * The API files a course under the category in use that looks the same, in its spelling. Two of
+ * them can look the same: one that the form had shown says nothing about the other that was sent.
+ */
+const hasArrived = (stored: string, wanted: string, { shownCategory }: AskedCategory): boolean =>
+  sameCategory(stored, wanted) || (looksTheSame(stored, wanted) && stored !== shownCategory);
+
+/**
  * The category, only when it is not the one the form opened with: somebody may have renamed that
  * since, and sending it would bring the old name back. A save that got no answer may have been
  * stored, and its category renamed since. So the course is read first, and it is sent again only
  * when nothing but its own picture was changed in between. Otherwise the author decides.
  */
 export async function categoryToSave(id: string, asked: AskedCategory): Promise<CategoryToSave> {
-  const wanted = asked.values.category.trim() || null;
-  const chosen = asked.values.category === asked.shownCategory ? undefined : wanted;
+  const wanted = asked.values.category.trim();
+  const chosen = asked.values.category === asked.shownCategory ? undefined : wanted || null;
   if (asked.unansweredSince === undefined) {
     return { ok: true, category: chosen };
   }
@@ -45,11 +53,15 @@ export async function categoryToSave(id: string, asked: AskedCategory): Promise<
   if (!now.ok) {
     return { ok: false, failure: failureOf(now) };
   }
-  const stored = now.data.category;
+  const stored = now.data.category ?? '';
+  const saved = { ok: true, category: undefined, readAt: now.data.updatedAt } as const;
   if (stored === wanted) {
-    return { ok: true, category: undefined, readAt: now.data.updatedAt };
+    return saved;
   }
-  return isUntouched(now.data, asked)
-    ? { ok: true, category: chosen }
-    : { ok: false, failure: { kind: 'category_moved', category: stored ?? '' } };
+  if (isUntouched(now.data, asked)) {
+    return { ok: true, category: chosen };
+  }
+  return hasArrived(stored, wanted, asked)
+    ? saved
+    : { ok: false, failure: { kind: 'category_moved', category: stored } };
 }

@@ -45,6 +45,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => userEvent.click(button(name));
 const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
 const type = (name: string, value: string) => fireEvent.change(box(name), { target: { value } });
+const TOOL_CARD = `${ROW.tool} Connected service`;
 const chosen = () => screen.findByRole('combobox', { name: T.tool });
 const choose = async (name: string) => {
   await userEvent.click(await chosen());
@@ -58,8 +59,8 @@ const answers = (view: LessonTools) => api.lessonToolsAction.mockResolvedValue(v
 
 async function openTool(inOrder?: boolean): Promise<void> {
   renderInTheme(<Held start={FIRST_DRAFT} inOrder={inOrder} />);
-  await press(EDITOR_COPY.addItemTo('Untitled'));
-  await press(ROW.tool);
+  await press(EDITOR_COPY.addItemTo('Module 1'));
+  await press(TOOL_CARD);
 }
 
 beforeEach(() => {
@@ -71,22 +72,22 @@ afterEach(cleanup);
 describe('adding a lesson in an outside tool', () => {
   it('asks for the tools only once its step is open', async () => {
     renderInTheme(<Held start={FIRST_DRAFT} />);
-    await press(EDITOR_COPY.addItemTo('Untitled'));
+    await press(EDITOR_COPY.addItemTo('Module 1'));
     expect(api.lessonToolsAction).not.toHaveBeenCalled();
-    await press(ROW.tool);
+    await press(TOOL_CARD);
     expect(screen.getByRole('dialog', { name: TITLE.tool })).toBeTruthy();
     expect(await chosen()).toBeTruthy();
     await press(C.back);
-    expect(document.activeElement).toBe(button(ROW.tool));
+    expect(document.activeElement).toBe(button(TOOL_CARD));
   });
 
   it('takes the tool, a name and a link, and says what goes in where', async () => {
     await openTool();
     await choose(QUIZ.name);
-    expect(told()).toContain(`${QUIZ.name}, in Untitled`);
+    expect(told()).toContain(`${QUIZ.name}, in Module 1`);
     type(C.name, 'Price quiz');
     type(T.link, LINK);
-    expect(told()).toContain('Price quiz, in Untitled');
+    expect(told()).toContain('Price quiz, in Module 1');
     await press(ADD_TOOL);
     expect(lessons()).toMatchObject([
       { title: 'Price quiz', content: { kind: 'lti', toolId: QUIZ.id, url: LINK } },
@@ -97,7 +98,7 @@ describe('adding a lesson in an outside tool', () => {
     await openTool();
     await choose(QUIZ.name);
     await press(ADD_TOOL);
-    expect(told()).toContain(`${QUIZ.name} added to Untitled.`);
+    expect(told()).toContain(`${QUIZ.name} added to Module 1.`);
     await press(EDITOR_COPY.added);
     expect(lessons()).toHaveLength(1);
     type(C.name, 'Second quiz');

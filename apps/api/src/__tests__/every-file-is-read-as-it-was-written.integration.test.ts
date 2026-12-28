@@ -15,7 +15,7 @@ import {
   openCourseWorld,
 } from '../course-file/__tests__/course-world.js';
 import { sure } from './every-file/company.js';
-import { kept, NAMES } from './every-file/names.js';
+import { kept, keptInOneForm, NAMES } from './every-file/names.js';
 import { PROGRAMS } from './every-file/programs.js';
 import { type Actor } from './world.js';
 
@@ -83,7 +83,7 @@ describe.each(Object.entries(PROGRAMS))('people in a file of %s', (_, save) => {
     const written = NAMES.map(([, name], at) => ({
       email: emailOf(at),
       name: kept(name),
-      team: kept(name),
+      team: keptInOneForm(name),
     }));
     expect(await peopleIn(admin)).toEqual(written);
 
@@ -132,7 +132,7 @@ describe.each(Object.entries(PROGRAMS))('courses in a file of %s', (_, save) => 
       NAMES.map(([, name]) => ({
         title: kept(name),
         description: about(name),
-        category: categoryOf(name),
+        category: keptInOneForm(categoryOf(name)),
         module: kept(name),
         lesson: kept(name),
       })),
@@ -153,7 +153,7 @@ describe('a course as a file', () => {
     expect(jsonIn(await filesIn(zip))).toMatchObject({
       title: kept(name),
       description: about(name),
-      category: categoryOf(name),
+      category: keptInOneForm(categoryOf(name)),
     });
     const { course } = await w.bringIn(admin, zip);
     expect(course).toMatchObject({ title: kept(name), published: false });

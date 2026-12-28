@@ -27,6 +27,7 @@ it('gives the name, line, pictures and colors of the sign-in page of a company',
       ...COMPANY,
       look: { mainColor: '#C8102E', accentColor: '#C8102E' },
       logo: { version: VERSION },
+      icon: { version: VERSION },
       signIn: { version: VERSION },
     }),
   );
@@ -38,6 +39,7 @@ it('gives the name, line, pictures and colors of the sign-in page of a company',
     name: 'North School',
     line: 'Your courses and practice in one place',
     logo: `/learner-api/companies/north-1/logo?v=${VERSION}`,
+    icon: `/learner-api/companies/north-1/icon?v=${VERSION}`,
     photo: `/learner-api/companies/north-1/sign-in?v=${VERSION}`,
   });
   expect(colors.main).toMatch(/^#C[0-9A-F]{5}$/);
@@ -49,7 +51,12 @@ it('gives the name, line, pictures and colors of the sign-in page of a company',
 
 it('keeps the usual colors and photo of a company that chose none', async () => {
   send.mockResolvedValue(Response.json(COMPANY));
-  expect(await (await look()).json()).toMatchObject({ colors: null, logo: null, photo: null });
+  expect(await (await look()).json()).toMatchObject({
+    colors: null,
+    logo: null,
+    icon: null,
+    photo: null,
+  });
 });
 
 it('darkens a pale color until words read on it, as the sign-in page does', async () => {

@@ -29,7 +29,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
     'lesson-pages/change.ts savePage',
-    'lesson-pages/copy.ts copyPage',
+    'lesson-pages/copy.ts copyHeld',
   ],
   'it reads nothing, and its callers looked for the pages before': [
     'lesson-pages/hold.ts holdPages',
@@ -57,7 +57,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-search/search.ts found',
   ],
   'only published courses, and the database lets no deleted one be published': [
-    'due-reminders/letter.ts readRows',
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
@@ -75,12 +74,16 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'company-storage.ts replacedBytes',
     'company-storage.ts videoBytes',
     'lesson-pages/copy.ts isPageTaken',
-    'lesson-pages/sweep.ts sweepPages',
+    'lesson-pages/sweep.ts isOnNoPage',
+    'lesson-pages/sweep.ts isUnnamed',
+    'lesson-pages/sweep.ts unusedPages',
+    'lesson-pages/sweep.ts unusedPictures',
     'videos/sweep.ts claimVideoGarbage',
   ],
   'a category is counted for as long as a course of it can come back': [
     'courses/category-limit.ts countNew',
     'courses/category-limit.ts requireRoom',
+    'courses/category-spelling.ts categoriesInUse',
   ],
   'it is the condition for pages and pictures itself': [
     'lesson-pages/findable.ts isInCourse',
