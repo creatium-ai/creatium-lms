@@ -56,7 +56,7 @@ export function Sheet({ editor, writing, menu, heading }: SheetProps): JSX.Eleme
       {heading ?? <WriterTitle editor={editor} writing={writing} />}
       <Words onKeyDownCapture={menu.onTyping}>
         <EditorContent editor={editor} />
-        {menu.way === null ? <StartFrom editor={editor} /> : null}
+        {menu.way === null ? <StartFrom editor={editor} writing={writing} /> : null}
         <AddMenu editor={editor} menu={menu} />
       </Words>
     </S.Sheet>

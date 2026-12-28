@@ -8,6 +8,7 @@ import { namesHere, type AddName } from './add-choices';
 import { cleanDoc } from './clean-doc';
 import { ColorPanel } from './ColorPanel';
 import { AddressPanel } from './AddressPanel';
+import { AccessibilityCheck } from './AccessibilityCheck';
 import { FindPanel } from './FindPanel';
 import { putFold, putNote, putPart, putQuote, putTable } from './put';
 import { chosenPart } from './inline-parts';
@@ -47,16 +48,24 @@ function usePicturePicker({ editor, pictures }: Omit<DeskOptions, 'onPackage'>) 
 const readPacked = ({ editor }: { editor: Editor }): boolean =>
   hasPackage(cleanDoc(editor.getJSON()));
 
-// Add beside a selected equation or footnote instead of reopening its edit panel.
-function leaveSelectedPart(editor: Editor, name: AddName): void {
-  if ((name === 'math' || name === 'footnote') && chosenPart(editor)) {
-    editor.commands.setTextSelection(editor.state.selection.to);
-  }
+/** Leave a selected equation or footnote so its edit panel does not hide the requested tool. */
+function usePanel(editor: Editor) {
+  const [panel, showPanel] = useState<Panel | null>(null);
+  const setPanel = (next: Panel | null) => {
+    if (
+      (next === 'math' || next === 'footnote' || next === 'accessibility') &&
+      chosenPart(editor)
+    ) {
+      editor.commands.setTextSelection(editor.state.selection.to);
+    }
+    showPanel(next);
+  };
+  return { panel, setPanel };
 }
 
 /** What the toolbar and the menu over the page can both ask for. */
 export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const { panel, setPanel } = usePanel(editor);
   const { picker, pick } = usePicturePicker({ editor, pictures });
   useFindKey(editor, () => setPanel('find'));
   const put = (name: AddName): void => {
@@ -86,7 +95,6 @@ export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
         putPart(editor, { type: 'horizontalRule' });
         break;
       default:
-        leaveSelectedPart(editor, name);
         setPanel(name);
     }
   };
@@ -110,6 +118,8 @@ function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
     case 'color':
     case 'highlight':
       return <ColorPanel kind={panel} {...rest} />;
+    case 'accessibility':
+      return <AccessibilityCheck {...rest} />;
     case 'find':
       return <FindPanel {...rest} />;
     case 'symbol':

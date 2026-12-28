@@ -1,10 +1,12 @@
 import { AuditEventsQuery } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
+import { COURSE_ID } from '../../../../../../../test/courses';
 import { ACTION_GROUPS } from '../../_copy/actions';
 import {
   AUDIT_PATH,
   auditHref,
   clearHref,
+  exportHref,
   hasFilters,
   NO_FILTERS,
   parseAuditState,
@@ -46,6 +48,7 @@ describe('the address of the log', () => {
   it.each([
     { group: 'nothing' },
     { who: 'maria' },
+    { course: 'invalid' },
     { about: 'directory' },
     { from: 'yesterday' },
     { after: '' },
@@ -76,6 +79,26 @@ describe('the way out of the filters', () => {
 });
 
 describe('what the API is asked', () => {
+  it('keeps one course as the subject across pages, filters and export', () => {
+    const first = parseAuditState({ course: COURSE_ID, about: ID, who: ID });
+    expect(first.about).toBeNull();
+    const next = { ...first, after: 'c2', page: 2 };
+    expect(asked(next)).toMatchObject({
+      subjectType: ['course'],
+      subjectId: [COURSE_ID],
+      actorId: [ID],
+      cursor: ['c2'],
+    });
+    const query = `who=${ID}&course=${COURSE_ID}`;
+    expect(auditHref(next)).toBe(`${AUDIT_PATH}?${query}&after=c2&page=2`);
+    expect(exportHref(next)).toBe(`${AUDIT_PATH}/export?${query}`);
+    expect(withFilters(next, { group: 'courses' })).toMatchObject({
+      course: COURSE_ID,
+      after: null,
+    });
+    expect(clearHref(next)).toBe(AUDIT_PATH);
+  });
+
   it('sends every filter in the shape the contract takes', () => {
     const query = asked(FULL);
     expect(query).toEqual({

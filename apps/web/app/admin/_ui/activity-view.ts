@@ -24,6 +24,7 @@ const ICONS: readonly (readonly [start: string, icon: AdminIconName])[] = [
   ['person.', 'person'],
   ['group.', 'users'],
   ['unit.', 'orgTree'],
+  ['job_role.', 'orgTree'],
   ['enrolment', 'bookOpen'],
   ['course.', 'bookOpen'],
   ['library_item.', 'books'],

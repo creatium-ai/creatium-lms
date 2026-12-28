@@ -9,6 +9,7 @@ import * as schema from '../../schema.js';
 import { policy, seedActor } from '../../__tests__/people.js';
 import { type Database } from '../../sign-in.js';
 import { createCourse, updateCourse } from '../authoring.js';
+import { listCourseCategories } from '../categories.js';
 import { holdCategories, MAX_COURSE_CATEGORIES } from '../category-limit.js';
 import { bareCourse } from '../file/__tests__/new-course.js';
 import { addCourseFromFile } from '../file/write.js';
@@ -110,6 +111,18 @@ describe.skipIf(!url)('the last free category, on real Postgres', { timeout: 60_
     );
     expect(second).toMatchObject({ kind: 'categories', limit: MAX_COURSE_CATEGORIES });
     expect(await names()).toBe(MAX_COURSE_CATEGORIES);
+  });
+
+  it('is one for two who type names that look the same at the same moment', async () => {
+    await fill(MAX_COURSE_CATEGORIES - 1);
+    const saved = await inOrder(
+      (tx) => add('Sales  EU', tx),
+      () => add('sales\u00a0eu'),
+    );
+    expect(saved.map((course) => course?.category)).toEqual(['Sales EU', 'sales eu']);
+    const listed = await listCourseCategories(db, org, 1);
+    expect(listed.filter(({ count }) => count === 2)).toHaveLength(1);
+    expect(listed).toHaveLength(MAX_COURSE_CATEGORIES);
   });
 
   it('is not free while a course is being filed in the category that another one leaves', async () => {
