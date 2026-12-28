@@ -54,6 +54,14 @@ const addTimed = (table: string, column = 'created_at', more: () => object = () 
 });
 const person = () => ({ email: `new-${crypto.randomUUID()}@example.test`, external_id: null });
 
+/** A text gets its place from its id, so some of these many come before, between and after. */
+const addTexts = ({ organisationId, course, question }: ListedCompany) => [
+  sql`insert into survey_answers (organisation_id, course_id, shown, answers)
+    select ${organisationId}, ${course}, true,
+      jsonb_build_object(${question}::text, jsonb_build_object('text', 'New ' || number))
+    from generate_series(1, ${ROWS}::int) number`,
+];
+
 const PEOPLE = { move: rename('users', 'display_name') };
 const COURSES = { move: rename('courses', 'title'), ...addNamed('courses', 'title') };
 const UNITS = {
@@ -80,6 +88,12 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (id) => sql`update courses set deleted_at = now(), published = false where id = ${id}`,
   },
   '/courses/:courseId/enrolment-rules': { remove: removeFrom('enrolment_rules') },
+  // Nobody can change what they wrote. It goes with its author, or when its course does.
+  '/courses/:courseId/survey/questions/:questionId/texts': {
+    remove: (text, { question }) =>
+      sql`delete from survey_answers where answers -> ${question}::text ->> 'text' = ${text}`,
+    add: addTexts,
+  },
   '/deleted-courses': {
     remove: (id) => sql`update courses set deleted_at = null where id = ${id}`,
     add: (company) => [

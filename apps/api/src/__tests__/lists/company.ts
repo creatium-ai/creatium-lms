@@ -24,6 +24,8 @@ export interface ListedCompany {
   learner: Actor;
   /** Has everybody in it, and is given to every group. */
   course: string;
+  /** Asked after that course. Everybody wrote something. */
+  question: string;
   path: string;
   group: string;
   unit: string;
@@ -137,6 +139,21 @@ async function giveCourse(db: Db, { organisationId, course }: ListedCompany, gro
   await db.insert(s.enrolmentRules).values(rows);
 }
 
+/** Every second one is answered with a name. The others say neither who wrote nor when. */
+async function seedSurvey(db: Db, company: ListedCompany, people: string[]) {
+  const { organisationId, course: courseId, question: id } = company;
+  const place = { organisationId, courseId };
+  const questions = [{ id, kind: 'text' as const, text: 'What was missing?', options: [] }];
+  await db.insert(s.courseSurveys).values({ ...place, enabled: true, withNames: true, questions });
+  const rows = people.map((userId, i) => ({
+    ...place,
+    ...(i % 2 === 0 ? { userId, answeredAt: at(i) } : {}),
+    shown: true,
+    answers: { [id]: { text: uniqueNameOf(i) } },
+  }));
+  await db.insert(s.surveyAnswers).values(rows);
+}
+
 async function seedUnitPeople(db: Db, { organisationId, unit }: ListedCompany, people: string[]) {
   const places = people.map((userId) => ({ organisationId, orgUnitId: unit, userId }));
   await db.insert(s.orgUnitMembers).values(places);
@@ -179,8 +196,10 @@ export async function openListedCompany(): Promise<ListedCompany> {
   await enrol(db, organisationId, courses, [learner.id, ...people]);
   const paths = await seedPaths(db, organisationId, courses[KEPT]);
   const unit = await seedUnits(db, organisationId);
-  const about = { course: courses[KEPT], path: paths[KEPT], group: groups[KEPT], unit };
+  const question = crypto.randomUUID();
+  const about = { course: courses[KEPT], path: paths[KEPT], group: groups[KEPT], unit, question };
   const company = { world, organisationId, admin, learner, ...about };
+  await seedSurvey(db, company, people);
   await seedUnitPeople(db, company, people);
   await givePaths(db, company, paths, groups);
   await giveCourse(db, company, groups);
