@@ -31,6 +31,7 @@ export const COPY = {
   logo: 'Logo',
   website: 'Start from your website',
   yourLogo: 'Your logo',
+  icon: 'Tab icon',
   color: 'Color',
   pictures: 'Pictures',
   change: 'Change',
@@ -54,10 +55,14 @@ export const PICTURE_NAMES = {
 } as const;
 
 /** Said in full to a screen reader; the word on the button comes first, for voice control. */
-export const resetNameOf = (kind: PictureKind): string =>
-  kind === 'logo'
+export function resetNameOf(kind: PictureKind): string {
+  if (kind === 'icon') {
+    return 'Reset: use the default tab icon';
+  }
+  return kind === 'logo'
     ? 'Reset: use the original logo'
     : `Reset: use the original picture for ${PICTURE_NAMES[kind]}`;
+}
 
 const FAILURES: Readonly<Record<ChangeFailure, string>> = {
   invalid: 'Something here could not be saved. Check the colors and pictures.',

@@ -120,6 +120,7 @@ export const Thumb = styled('i')(({ theme }) => ({
     border: `1px solid ${theme.maker.border.default}`,
   },
   '&[data-kind="logo"] > img': { width: '76%', height: '70%', objectFit: 'contain' },
+  '&[data-kind="icon"] > img': { width: 32, height: 32, objectFit: 'contain' },
   '&[data-original] > img': {
     width: theme.maker.controlHeight.lg,
     height: theme.maker.controlHeight.lg,
