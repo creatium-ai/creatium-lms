@@ -15,10 +15,23 @@ import { chosenPart } from './inline-parts';
 import { FootnotePanel } from './FootnotePanel';
 import { MathPanel } from './MathPanel';
 import { SymbolPanel } from './SymbolPanel';
-import { Toolbar, type Panel } from './Toolbar';
 import { useAddMenu } from './useAddMenu';
 import type { Pictures } from './usePageEditor';
 import * as S from './write-styles';
+
+/** What a tool asks for under the toolbar. */
+export type Panel =
+  | 'link'
+  | 'video'
+  | 'embed'
+  | 'button'
+  | 'color'
+  | 'highlight'
+  | 'accessibility'
+  | 'find'
+  | 'symbol'
+  | 'math'
+  | 'footnote';
 
 interface DeskOptions {
   editor: Editor;
@@ -166,22 +179,12 @@ export function Desk({
   panel,
   setPanel,
   picker,
-  menu,
-  isAdding,
   children,
-}: DeskState & { children?: ReactNode }): JSX.Element {
+}: DeskState & { children: ReactNode }): JSX.Element {
   const chosen = useEditorState({ editor, selector: () => chosenPart(editor) });
   return (
     <S.Desk>
-      {children ?? (
-        <Toolbar
-          editor={editor}
-          panel={panel}
-          onPanel={(next) => setPanel(panel === next ? null : next)}
-          menu={menu}
-          isAdding={isAdding}
-        />
-      )}
+      {children}
       <Asked
         // Another one that is chosen is asked about anew.
         key={chosen?.at}

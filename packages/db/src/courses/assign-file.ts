@@ -2,8 +2,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { dueAtOfEnrolment } from './due.js';
 import { notDeleted } from './not-deleted.js';
-import { BY_RULES } from './due.js';
 import { rowsOf, timeText } from './raw.js';
 
 export interface CourseName {
@@ -56,7 +56,7 @@ export async function heldAmong(
           enrolments.removed_at is not null as "removed", enrolments.by_hand as "byHand",
           enrolments.completed_at is not null as "completed",
           ${timeText(sql`enrolments.due_at`)} as "dueAt",
-          case when not enrolments.by_hand then ${timeText(BY_RULES)} end as "ruleDueAt",
+          case when not enrolments.by_hand then ${timeText(dueAtOfEnrolment)} end as "ruleDueAt",
           ${timeText(sql`enrolments.ends_at`)} as "endsAt"
         from unnest(${people}::uuid[], ${theirs}::uuid[]) as asked (user_id, course_id)
         join enrolments on enrolments.user_id = asked.user_id

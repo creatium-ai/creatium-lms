@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedEnrolment, stored, type SeededEnrolment } from '../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
-import { whileChanging } from '../../__tests__/while-changing.js';
+import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { type AuditActor } from '../../audit.js';
 import { auditEvents } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
@@ -40,19 +40,21 @@ describe.skipIf(!url)('changes of one mark at the same moment', { timeout: 60_00
   const mark = (given: Mark, was: Mark | null) => (on: Database) =>
     markComplete(on, actor, { ...who, ...given, was });
   const undo = (was: Mark) => (on: Database) => takeBackMark(on, actor, { ...who, was });
+  const held = (change: (on: Database) => Promise<unknown>) => (other: TestDb) =>
+    change(partOf(other));
   const records = async () =>
     (await db.select().from(auditEvents).where(eq(auditEvents.targetId, who.userId))).length;
   const reasonNow = async () => (await stored.enrolment(db, who.id)).completedReason;
 
   it('the second of two marks is told of the first', async () => {
-    const second = await whileChanging(real, mark(FIRST, null), () => mark(SECOND, null)(db));
+    const second = await whileChanging(real, held(mark(FIRST, null)), () => mark(SECOND, null)(db));
     expect(second).toEqual(REFUSED);
     expect(await reasonNow()).toBe(FIRST.reason);
     expect(await records()).toBe(1);
   });
 
   it('the same mark twice is one', async () => {
-    const second = await whileChanging(real, mark(FIRST, null), () => mark(FIRST, null)(db));
+    const second = await whileChanging(real, held(mark(FIRST, null)), () => mark(FIRST, null)(db));
     expect(second).toMatchObject({ status: 'marked', changed: false });
     expect(await records()).toBe(1);
   });
@@ -63,21 +65,21 @@ describe.skipIf(!url)('changes of one mark at the same moment', { timeout: 60_00
       await undo(FIRST)(on);
       await mark(SECOND, null)(on);
     };
-    expect(await whileChanging(real, anew, () => undo(FIRST)(db))).toEqual(REFUSED);
+    expect(await whileChanging(real, held(anew), () => undo(FIRST)(db))).toEqual(REFUSED);
     expect(await reasonNow()).toBe(SECOND.reason);
     expect(await records()).toBe(3);
   });
 
   it('a mark is not put over an undo that was not seen', async () => {
     await mark(FIRST, null)(db);
-    const put = await whileChanging(real, undo(FIRST), () => mark(SECOND, FIRST)(db));
+    const put = await whileChanging(real, held(undo(FIRST)), () => mark(SECOND, FIRST)(db));
     expect(put).toEqual(REFUSED);
     expect(await reasonNow()).toBeNull();
   });
 
   it('two undos are one', async () => {
     await mark(FIRST, null)(db);
-    const second = await whileChanging(real, undo(FIRST), () => undo(FIRST)(db));
+    const second = await whileChanging(real, held(undo(FIRST)), () => undo(FIRST)(db));
     expect(second).toMatchObject({ status: 'taken_back', changed: false });
     expect(await records()).toBe(2);
   });

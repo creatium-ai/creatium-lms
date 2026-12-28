@@ -1,12 +1,12 @@
 'use client';
 
-import { Button } from '@open-lms/maker-ui';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import type { JSX } from 'react';
+import { Quiet } from './write-styles';
 import { WordCount } from './find-styles';
 import { Tool } from './Tool';
-import type { Panel } from './Toolbar';
+import type { Panel } from './Desk';
 import { wordsBetween } from './word-count';
 import { countText, WRITE_COPY as C } from './write-copy';
 
@@ -31,14 +31,13 @@ export function EditTools({ editor, panel, onPanel }: EditToolsProps): JSX.Eleme
     <>
       <Tool name="find" isOn={panel === 'find'} onClick={() => onPanel('find')} />
       <Tool name="symbol" isOn={panel === 'symbol'} onClick={() => onPanel('symbol')} />
-      <Button
-        size="sm"
-        variant="tertiary"
+      <Quiet
+        type="button"
         aria-pressed={panel === 'accessibility'}
         onClick={() => onPanel('accessibility')}
       >
         {C.accessibility}
-      </Button>
+      </Quiet>
       <WordCount>{said}</WordCount>
     </>
   );
