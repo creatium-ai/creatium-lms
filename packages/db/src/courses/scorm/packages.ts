@@ -3,6 +3,7 @@ import { type AuditActor } from '../../audit.js';
 import type * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
+import { type PackageSeen } from '../modules/package-seen.js';
 import { type PackageTarget, placePackage, type PlaceRefusal } from '../modules/packages.js';
 import { insertPackage } from './insert.js';
 
@@ -21,6 +22,7 @@ export interface NewScormPackage {
   courseId: string;
   /** What `lastDeletionOf` gave before the upload was read. */
   deletionSeen?: string | null;
+  packageSeen?: PackageSeen['packageSeen'];
   /** Its place in a course made of modules. */
   target?: PackageTarget;
   scormVersion: ScormVersionName;

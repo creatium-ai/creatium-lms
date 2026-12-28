@@ -1,5 +1,5 @@
 import 'server-only';
-import { CourseParams } from '@open-lms/contracts';
+import { CourseParams, LearnersFileQuery } from '@open-lms/contracts';
 import { fetchLearnersCsv } from '../../../../../_api/courses';
 import type { Me } from '../../../../../_api/me';
 import type { RouteParams } from '../../../../_guard/admin-data';
@@ -7,6 +7,7 @@ import { csvAnswer, noFile } from '../../../../_guard/csv-answer';
 import { paramsOf } from '../../../../_list/search-state';
 import { amongOf, amongQuery, statusOf } from '../../../courses/_learners/learner-filter';
 
+const BAD_REQUEST = 400;
 const FORBIDDEN = 403;
 const NOT_FOUND = 404;
 
@@ -23,7 +24,14 @@ export async function exportLearners(
     return noFile(NOT_FOUND);
   }
   const address = paramsOf(query);
-  const asked = { status: statusOf(address.status), ...amongQuery(amongOf(address)) };
-  const answer = await fetchLearnersCsv(course.data.courseId, asked);
+  const asked = LearnersFileQuery.safeParse({
+    status: statusOf(address.status),
+    ...amongQuery(amongOf(address)),
+    fields: address.fields,
+  });
+  if (!asked.success) {
+    return noFile(BAD_REQUEST);
+  }
+  const answer = await fetchLearnersCsv(course.data.courseId, asked.data);
   return csvAnswer(answer, 'learners.csv');
 }

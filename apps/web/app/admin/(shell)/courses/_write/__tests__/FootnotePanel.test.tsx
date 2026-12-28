@@ -84,7 +84,9 @@ it.each([
 ] as const)('opens Add next to the selected %s', (before, next, inline) => {
   editor = new Editor({ extensions: EXTENSIONS, content: '<p>a' + inline + 'b</p>' });
   editor.commands.setNodeSelection(2);
-  const { result } = renderHook(() => useDesk({ editor, pictures: usePictures() }));
+  const { result } = renderHook(() =>
+    useDesk({ editor, pictures: usePictures(), onPackage: null }),
+  );
   act(() => result.current.menu.choose(next));
   expect(result.current.panel).toBe(next);
   expect(editor.state.selection.empty).toBe(true);

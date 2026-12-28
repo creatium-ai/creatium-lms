@@ -8,12 +8,14 @@ import type { CreatiumAction, CreatiumAnswer } from './change';
 export type Doing = CreatiumAction['do'];
 
 /** What an action sends. A check without a typed key is of the saved one. */
-function actionOf(what: Doing, key: string): CreatiumAction {
+function actionOf(what: Doing, key: string, saved: CreatiumSettings['key']): CreatiumAction {
+  // A key that somebody else saved since is not replaced or removed.
+  const seenChangedAt = saved?.changedAt ?? 'none';
   switch (what) {
     case 'remove':
-      return { do: what };
+      return { do: what, seenChangedAt };
     case 'save':
-      return { do: what, body: { key } };
+      return { do: what, body: { key, seenChangedAt } };
     case 'check':
       return { do: what, body: key ? { key } : {} };
   }
@@ -35,7 +37,7 @@ export function useCreatiumForm(initial: CreatiumSettings) {
     busy.current = true;
     setDoing(what);
     setAnswer(null);
-    const said = await creatiumAction(actionOf(what, typed)).catch(
+    const said = await creatiumAction(actionOf(what, typed, settings.key)).catch(
       () => ({ kind: 'failed' }) as const,
     );
     busy.current = false;

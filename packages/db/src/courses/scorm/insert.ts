@@ -21,9 +21,10 @@ async function nextVersion(tx: Transaction, courseId: string, itemId: string | n
 export async function insertPackage(
   tx: Transaction,
   actor: AuditActor,
-  { files, target: _target, deletionSeen: _seen, ...values }: NewScormPackage,
+  added: NewScormPackage,
   itemId: string | null,
 ): Promise<ScormPackageRow> {
+  const { files, target: _target, deletionSeen: _deletion, packageSeen: _seen, ...values } = added;
   const version = await nextVersion(tx, values.courseId, itemId);
   const [row] = await tx
     .insert(scormPackages)

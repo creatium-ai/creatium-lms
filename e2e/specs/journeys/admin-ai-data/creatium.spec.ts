@@ -58,6 +58,27 @@ test('an IT admin connects Creatium, checks the key and removes it', async ({ pa
   });
 });
 
+test('a page opened earlier does not remove a newer key', async ({ page, context, signInAs }) => {
+  await signInAs('it-admin');
+  await open(page);
+  await keyField(page).fill(KEY);
+  await button(page, 'Save').click();
+  await expect(main(page).getByText(SAVED, { exact: true })).toBeVisible();
+
+  const other = await context.newPage();
+  await open(other);
+  await button(other, 'Replace').click();
+  await main(other).getByLabel('New API key', { exact: true }).fill('sk_live_made-up-0002');
+  await button(other, 'Save').click();
+  await expect(main(other).getByText('Saved, ends in 0002', { exact: true })).toBeVisible();
+
+  await button(page, 'Remove key').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove key' }).click();
+  await expect(main(page).getByRole('alert')).toContainText('Something changed');
+  await page.reload();
+  await expect(main(page).getByText('Saved, ends in 0002', { exact: true })).toBeVisible();
+});
+
 test('an author cannot open the Creatium settings', async ({ page, signInAs }) => {
   await signInAs('author');
   await page.goto(PATH);

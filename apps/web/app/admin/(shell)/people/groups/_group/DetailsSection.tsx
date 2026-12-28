@@ -3,15 +3,19 @@
 import type { Group, NewGroupBody } from '@open-lms/contracts';
 import { SectionCard } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
-import { fieldsToSend } from '../../../../_form/fields-to-send';
-import { useLostSaves } from '../../../../_form/useLostSaves';
+import type { Heard } from '../../../../_form/save-seen';
+import { SavedByOthers } from '../../../../_form/SavedByOthers';
+import { useSeen } from '../../../../_form/useSeen';
 import { TouchButton } from '../../../../_ui/TouchButton';
+import type { Part } from '../../../courses/_form/keep-parts';
+import { quoted } from '../../../courses/_form/their-changes';
 import * as S from '../../_person/styles';
 import { useFocusBack } from '../../_person/useFocusBack';
+import { FIELD_COPY } from '../_copy/groups';
 import { changeGroupAction } from '../_actions/actions';
 import type { EditResult } from '../_actions/change';
 import { GroupFields } from '../_form/GroupFields';
-import { useGroupForm, type GroupForm } from '../_form/useGroupForm';
+import { useGroupForm, type GroupValues } from '../_form/useGroupForm';
 import { ChangeMessage, problemMessage } from './ChangeMessage';
 import { busyElsewhere, type GroupChanges } from './useGroupChanges';
 
@@ -23,54 +27,72 @@ interface EditFormProps {
 
 type Details = Pick<Group, 'name' | 'description'>;
 
-const detailsOf = ({ name, description }: NewGroupBody): Details => ({
+const detailsOf = ({ name, description }: NewGroupBody | Group): Details => ({
   name,
   description: description ?? null,
 });
 
-/** Only what this form changed, so nobody else's change is undone. */
-const editOf = (mine: Details, opened: Details, lost: readonly Details[]): Partial<Details> =>
-  Object.fromEntries(fieldsToSend(mine, opened, lost).map((field) => [field, mine[field]]));
+const PARTS: readonly Part<Details>[] = [
+  { label: FIELD_COPY.name.label, fields: ['name'], say: ({ name }) => quoted(name) },
+  {
+    label: FIELD_COPY.description.label,
+    fields: ['description'],
+    say: ({ description }) => quoted(description ?? ''),
+  },
+];
 
-const isUnanswered = (result: EditResult | null): boolean =>
-  result?.kind === 'refused' && result.reason === 'unreachable';
+function heard(result: EditResult | null): Heard<Details> {
+  if (result?.kind === 'moved') {
+    return { kind: 'moved', now: result.group && detailsOf(result.group) };
+  }
+  const isUnanswered = result?.kind === 'refused' && result.reason === 'unreachable';
+  return { kind: isUnanswered ? 'lost' : 'other' };
+}
 
-function useEditForm({ group, changes, onClose }: EditFormProps): GroupForm {
+const formOf = ({ name, description }: Details): GroupValues => ({
+  name,
+  description: description ?? '',
+});
+
+function useEditForm({ group, changes, onClose }: EditFormProps) {
   // The page can be drawn again with someone else's change while this is open.
-  const [opened] = useState(() => detailsOf(group));
-  const { lost, lose } = useLostSaves<Details>();
-  const initial = { name: group.name, description: group.description ?? '' };
-  return useGroupForm(initial, async (body) => {
-    const edit = editOf(detailsOf(body), opened, lost);
-    if (Object.keys(edit).length === 0) {
+  const { save, theirs } = useSeen(detailsOf(group));
+  const form = useGroupForm(formOf(group), async (body) => {
+    const { answer, values } = await save(detailsOf(body), {
+      parts: PARTS,
+      send: (edit) => changes.run('details', () => changeGroupAction(group.id, edit)),
+      hear: heard,
+    });
+    if (answer === undefined) {
       onClose();
       return null;
     }
-    const result = await changes.run('details', () => changeGroupAction(group.id, edit));
-    if (result?.kind === 'saved') {
+    if (answer?.kind === 'saved') {
       changes.say({ place: 'details', tone: 'done', text: 'Saved.' });
       onClose();
       return null;
     }
-    if (isUnanswered(result)) {
-      lose(detailsOf(body));
+    if (answer?.kind === 'moved') {
+      return { kind: 'go_on', values: formOf(values) };
     }
-    const problem = result?.kind === 'refused' ? problemMessage('details', result) : null;
+    const problem = answer && answer.kind !== 'invalid' ? problemMessage('details', answer) : null;
     if (problem?.place === 'page') {
       changes.say(problem);
       return null;
     }
-    return result;
+    return answer;
   });
+  return { form, theirs };
 }
 
 function EditForm(props: EditFormProps): JSX.Element {
   const { changes, onClose } = props;
-  const form = useEditForm(props);
+  const { form, theirs } = useEditForm(props);
   const saving = changes.pending === 'details';
   return (
     <S.Form onSubmit={form.submit} noValidate aria-label="Edit details">
       <GroupFields form={form} />
+      <SavedByOthers what="group" theirs={theirs} />
       <S.Buttons>
         <TouchButton
           type="submit"

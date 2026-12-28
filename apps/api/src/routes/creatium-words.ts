@@ -21,6 +21,8 @@ export const LIST = words(`
   ready as a draft in the LMS, or failed and why.`);
 
 export const FAILED: Record<CreatiumCourseProblem, string> = {
+  not_allowed:
+    'This was stopped, because you or your assistant could no longer make courses at the time. Look for the lesson in Creatium before asking again.',
   key_missing: 'Creatium is not connected. An admin can connect it in Settings, Creatium.',
   key_refused: 'Creatium refused the saved key. An admin can replace it in Settings, Creatium.',
   no_access: 'The Creatium key may not make lessons. An admin can check it at Creatium.',

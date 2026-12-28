@@ -64,6 +64,8 @@ export type CreatiumCost = z.infer<typeof CreatiumCost>;
 export const CREATIUM_COURSE_STATUSES = ['making', 'ready', 'failed'] as const;
 
 export const CREATIUM_COURSE_PROBLEMS = [
+  /** Whoever asked, or their assistant, may no longer do so. */
+  'not_allowed',
   'key_missing',
   'key_refused',
   'no_access',

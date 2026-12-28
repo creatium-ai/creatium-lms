@@ -76,6 +76,12 @@ test('a name is taken only in the same place, whatever its case', () => {
     'name_taken',
   );
   assert.equal(refusal(updateUnit(tree, UNITS.web, { name: 'Enterprise' }, NOW)), null);
+  const added = createUnit(tree, { name: 'Legal  and\u00a0risk', kind: 'team' }, NOW);
+  assert.equal(added.value.name, 'Legal and risk');
+  assert.equal(
+    refusal(createUnit(tree, { name: 'legal and  risk', kind: 'team' }, NOW)),
+    'name_taken',
+  );
   assert.equal(refusal(createUnit(tree, { name: 'sales', kind: 'team' }, NOW)), 'name_taken');
   assert.equal(refusal(createUnit(tree, { name: 'Legal', kind: 'team' }, NOW)), null);
 });

@@ -3,7 +3,6 @@ import type { GroupRoleMapping, Permission, Role, ScimToken } from '@open-lms/co
 import type { ApiResult } from '../../../../../_api/admin-call';
 import { fetchGroupRoleMappings } from '../../../../../_api/group-role-mappings';
 import { asShown } from '../../../../../_api/one-admin';
-import { fetchUnit } from '../../../../../_api/org-units';
 import { fetchScimTokens } from '../../../../../_api/scim-tokens';
 import { fetchSignInWays, type SignInWays } from '../../../../../_auth/sign-in-ways';
 import { problemOf, type ListProblem } from '../../../../_list/problem';
@@ -14,7 +13,7 @@ import { scimAddress } from './scim-address';
 export interface MappingRow extends GroupRoleMapping {
   /** The role as the API has it. `role` is the one shown: there are two admin roles behind Admin. */
   savedRole: Role;
-  /** Null across the organisation, and for a team that could not be read. */
+  /** Null across the organisation, and when an older API does not say it. */
   unitName: string | null;
 }
 
@@ -51,27 +50,14 @@ function loaded<T, Row>(
     : { kind: 'problem', problem: problemOf(answer) };
 }
 
-/** What each team is called today: a mapping keeps only its id. */
-async function unitNames(mappings: readonly GroupRoleMapping[]): Promise<Map<string, string>> {
-  const ids = new Set(mappings.flatMap(({ orgUnitId }) => (orgUnitId ? [orgUnitId] : [])));
-  const names = await Promise.all(
-    [...ids].map(async (id): Promise<[string, string][]> => {
-      const unit = await fetchUnit(id);
-      return unit.ok ? [[id, unit.data.name]] : [];
-    }),
-  );
-  return new Map(names.flat());
-}
-
 async function loadMappings(permissions: readonly Permission[]): Promise<MappingsView> {
   const answer = await fetchGroupRoleMappings();
-  const names = await unitNames(answer.ok ? answer.data.items : []);
   const rows = loaded(answer, (items) =>
-    items.map((mapping) => ({
+    items.map(({ orgUnitName, ...mapping }) => ({
       ...mapping,
       role: asShown(mapping.role),
       savedRole: mapping.role,
-      unitName: names.get(mapping.orgUnitId ?? '') ?? null,
+      unitName: orgUnitName ?? null,
     })),
   );
   return { roles: rolesToGive(permissions), rows };

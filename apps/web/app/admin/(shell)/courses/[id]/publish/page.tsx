@@ -28,5 +28,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     redirect(publishedPath(view.course.id));
   }
   const content = await loadModules(view.course);
-  return <PublishScreen course={view.course} content={content} failed={query?.kept === '1'} />;
+  const { kept } = query ?? {};
+  const before = { failed: kept === '1', isChanged: kept === 'changed' };
+  return <PublishScreen course={view.course} content={content} {...before} />;
 });

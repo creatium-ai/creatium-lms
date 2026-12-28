@@ -130,7 +130,7 @@ describe('the file of a course is refused, and nothing of it stays', () => {
     ['has no course in it', without(COURSE), 'file'],
     ['has a course that is not JSON', put(COURSE, '{'), COURSE],
     ['is something else', said((c) => (c.format = 'other')), COURSE],
-    ['is from a newer LMS', said((c) => (c.version = 2)), `${COURSE}.version`],
+    ['is from a newer LMS', said((c) => (c.version = 3)), `${COURSE}.version`],
     ['says something unknown', said((c) => (c.price = 1)), COURSE],
     ['has no name', said((c) => (c.title = '')), `${COURSE}.title`],
     [

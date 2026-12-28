@@ -194,3 +194,24 @@ describe('adding and removing people', () => {
     expect(await removeMembers(GROUP_ID, [MEMBER_ID])).toEqual(refused('gone'));
   });
 });
+
+describe('a group that someone else changed first', () => {
+  const change = { name: 'Mine', was: { name: 'Field sales' } };
+
+  it('is sent with what was seen, and comes back as it is now', async () => {
+    const theirs = aGroup({ name: 'Theirs' });
+    api.updateGroup.mockResolvedValue(no('conflict', { paths: ['name'] }));
+    api.fetchGroup.mockResolvedValue(ok(theirs));
+    expect(await changeGroup(GROUP_ID, change)).toEqual({ kind: 'moved', group: theirs });
+    expect(api.updateGroup).toHaveBeenCalledWith(GROUP_ID, change);
+    expect(api.revalidatePath).toHaveBeenCalledWith('/admin/people', 'layout');
+  });
+
+  it('can be gone by then, or not to be read', async () => {
+    api.updateGroup.mockResolvedValue(no('conflict', { paths: ['description'] }));
+    api.fetchGroup.mockResolvedValueOnce(no('not_found'));
+    expect(await changeGroup(GROUP_ID, change)).toEqual(refused('gone'));
+    api.fetchGroup.mockResolvedValueOnce(no('unavailable', { reason: 'network' }));
+    expect(await changeGroup(GROUP_ID, change)).toEqual({ kind: 'moved', group: null });
+  });
+});

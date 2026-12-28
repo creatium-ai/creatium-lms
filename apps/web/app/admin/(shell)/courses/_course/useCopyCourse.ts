@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { newId } from '../../../../_ui/new-id';
 import { copyCourseAction } from '../_actions/actions';
@@ -16,6 +16,8 @@ export interface Copying {
   /** Why there is no copy. */
   refused: string | null;
   start: () => Promise<void>;
+  /** The course may be another from now on, so the next press asks for a new copy. */
+  startAnew: () => void;
 }
 
 function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
@@ -25,14 +27,28 @@ function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
   return result.kind === 'no_room' ? result.why : failureText(result, C.refused);
 }
 
+type Copied = Pick<Course, 'id' | 'title' | 'updatedAt'>;
+
+/**
+ * Kept until a copy answers: a press after a lost answer then makes no second one. Not once the
+ * course is another: the API would answer with the copy made before that change.
+ */
+function useKey({ updatedAt }: Copied) {
+  const key = useRef<string | null>(null);
+  useEffect(() => {
+    key.current = null;
+  }, [updatedAt]);
+  return key;
+}
+
 /** Copies one course, then opens the copy, which is a draft. */
-export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copying {
+export function useCopyCourse(course: Copied): Copying {
+  const { id, title } = course;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const sending = useRef(false);
-  // Kept until a copy answers: a press after a lost answer then makes no second one.
-  const key = useRef<string | null>(null);
+  const key = useKey(course);
   // Whatever fails here ends as no answer: the button must not stay busy.
   const askForCopy = async (): Promise<CopyResult> => {
     try {
@@ -62,5 +78,8 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
     setBusy(false);
     setRefused(whyNot(result));
   };
-  return { busy, refused, start };
+  const startAnew = () => {
+    key.current = null;
+  };
+  return { busy, refused, start, startAnew };
 }

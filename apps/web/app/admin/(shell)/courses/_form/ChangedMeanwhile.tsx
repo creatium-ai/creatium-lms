@@ -4,11 +4,21 @@ import { MEANWHILE_COPY as C } from './form-copy';
 import * as S from './styles';
 import type { TheirChanges } from './their-changes';
 
-/** Someone else saved the same field first. Null: what they saved could not be read. */
-export function ChangedMeanwhile({ theirs }: { theirs: TheirChanges | null }): JSX.Element {
+interface ChangedMeanwhileProps {
+  /** Null: what they saved could not be read. */
+  theirs: Pick<TheirChanges, 'clashes' | 'hasOthers'> | null;
+  /** What was changed, when it is not a course. */
+  lead?: string;
+}
+
+/** Someone else saved the same field first. */
+export function ChangedMeanwhile({
+  theirs,
+  lead = CHANGED_MEANWHILE,
+}: ChangedMeanwhileProps): JSX.Element {
   return (
     <>
-      {CHANGED_MEANWHILE}
+      {lead}
       {theirs?.clashes.map((clash) => (
         <S.Theirs key={clash.label}>{C.isNow(clash.label, clash.theirs)}</S.Theirs>
       ))}

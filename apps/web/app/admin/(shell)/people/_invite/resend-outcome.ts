@@ -1,17 +1,17 @@
 import { resendInviteAction } from '../_actions/invite-actions';
 import type { ResendResult } from '../_actions/invites';
 import * as C from '../_copy/invites';
-import { clockTime } from './invited-when';
+import { clockTime, type NotMailed } from './invited-when';
 
 /** How a resend ended, as the screen shows it. */
 export type Resent =
   | { kind: 'sent' }
-  /** No mail went out: the new link is passed on by hand. */
-  | { kind: 'link'; link: string; because: 'not_configured' | 'failed' }
+  /** No mail is known to have gone out: the new link is passed on by hand. */
+  | { kind: 'link'; link: string; because: NotMailed }
   /** Nothing new to show but a sentence. `reload`: the sign-in changed, so the page is read again. */
-  | { kind: 'said'; text: string; reload: boolean };
+  | { kind: 'said'; text: string; reload: boolean; because?: NotMailed };
 
-const said = (text: string, reload = false): Resent => ({ kind: 'said', text, reload });
+const said = (text: string, reload = false) => ({ kind: 'said', text, reload }) as const;
 
 export function resentOf(result: ResendResult): Resent {
   switch (result.kind) {
@@ -28,9 +28,10 @@ export function resentOf(result: ResendResult): Resent {
   if (result.mail === 'sent') {
     return { kind: 'sent' };
   }
+  const because = result.unsure ? 'unsure' : result.mail;
   return result.link === null
-    ? said(C.LINK_BECAUSE[result.mail])
-    : { kind: 'link', link: result.link, because: result.mail };
+    ? { ...said(C.LINK_BECAUSE[because]), because }
+    : { kind: 'link', link: result.link, because };
 }
 
 /** Asks for a new invite for one person. No answer at all is an answer too. */
