@@ -29,7 +29,6 @@ const FORMAT = 'creatium-lms-course';
 export const ORDER_VERSION = 3;
 export const WRAPPED_SCORM_VERSION = 2;
 
-const MAX_LAUNCH = 4096;
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
 const PageFile = inFolder(/^pages\/[1-9]\d{0,3}\.json$/);
@@ -45,9 +44,12 @@ const Scorm = z.strictObject({
   kind: z.literal('scorm'),
   package: PackageFolder,
   /** Which lesson of the package it is, as its manifest has it: a package can have several. */
-  launch: z.string().min(1).max(MAX_LAUNCH),
+  launch: z.string().min(1),
   prerequisites: z.literal(true).optional(),
-  /** Rules need the exact identifier, even when it exceeds the old export limit. */
+  /**
+   * Its item in the manifest: two lessons can have one address. Without it, their order says it.
+   * Rules need it whole, however long. `check-course.ts` holds the others to `MAX_IDENTIFIER`.
+   */
   identifier: z.string().min(1).max(MAX_COURSE_JSON).optional(),
 });
 const ItemScorm = Scorm.extend({ page: PageFile.optional() });

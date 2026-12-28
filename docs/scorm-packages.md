@@ -25,6 +25,10 @@ Once a learner starts a lesson, it stays available even if a status changes. Dur
 | An oversized or overly complex rule                                                                                                 | Unsupported. Limits include 2,048 characters, 24 nesting levels, 512 expanded references per rule, and a bounded search for a possible combination of statuses. A package has a total budget of 65,536 rule characters and 16,384 expanded references. |
 | SCORM 2004 sequencing                                                                                                               | Unchanged. The SCORM 1.2 rules do not apply.                                                                                                                                                                                                           |
 
+A lesson that has closed for good still counts toward the course. A learner who cannot open it, such
+as an extra lesson only for those who failed a test, does not complete the course by finishing the
+others. Someone who manages the course can mark it complete for them.
+
 Names in a rule are manifest item identifiers. They refer only to lessons from that upload in
 that course. Moving or renaming a lesson keeps its identity. Removing it or replacing its
 package waives its contribution to the old rules. A replacement follows its own manifest.

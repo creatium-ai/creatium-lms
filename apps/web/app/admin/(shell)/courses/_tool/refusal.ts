@@ -1,5 +1,5 @@
 import type { ChangeToolResult } from '../_actions/tool';
-import { failureText } from '../_copy/reasons';
+import { failureText, withReference } from '../_copy/reasons';
 import { FIELD_ERRORS } from '../_form/form-copy';
 import { CHANGE_COPY as C } from './change-copy';
 import { TOOL_COPY } from './tool-copy';
@@ -12,6 +12,8 @@ export interface Refusal {
 
 export function refusalOf(result: Exclude<ChangeToolResult, { kind: 'saved' }>): Refusal {
   switch (result.kind) {
+    case 'not_checked':
+      return { form: withReference(C.notChecked, result.requestId) };
     case 'wrong_link':
       return { link: C.urlWrong };
     case 'long_link':

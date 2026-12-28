@@ -19,7 +19,7 @@ import { stateOf, waitingIn } from '../courses/items/in-order.js';
 import { stillOpen } from '../courses/access.js';
 import { type Learner, visibleTo } from '../courses/my-course.js';
 
-const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and courses.published
+export const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and courses.published
   and ${stillOpen(sql`enrolments`)}`;
 
 /**
@@ -35,8 +35,10 @@ const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and courses.
  */
 export const lessonsSearched = (learner: Learner, blocked: string[] = []): SQL => sql`
   select courses.id as course_id, courses.title as course_title, i.id as item_id, i.kind,
-    i.title, i.description, case when i.id = any(${sql.param(blocked)}::uuid[]) then null else i.page_id end as page_id,
-    enrolments.created_at as enrolled_at, m.position as module_position, i.position as item_position
+    i.title, i.description,
+    case when i.id = any(${sql.param(blocked)}::uuid[]) then null else i.page_id end as page_id,
+    enrolments.created_at as enrolled_at, courses.modules_revision,
+    m.position as module_position, i.position as item_position
   from enrolments
   join courses on courses.id = enrolments.course_id
   join course_items i on i.course_id = courses.id and i.removed_at is null
@@ -44,7 +46,7 @@ export const lessonsSearched = (learner: Learner, blocked: string[] = []): SQL =
   where ${openTo(learner)} and courses.has_modules
   union all
   select courses.id, courses.title, null, courses.kind, null, courses.description, null,
-    enrolments.created_at, 0, 0
+    enrolments.created_at, courses.modules_revision, 0, 0
   from enrolments
   join courses on courses.id = enrolments.course_id
   where ${openTo(learner)} and not courses.has_modules
