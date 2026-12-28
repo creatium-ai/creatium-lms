@@ -57,8 +57,13 @@ const titlesOf = async (courseId: string) =>
 const list = (courseId: string, more: object = {}) =>
   listRemovedItems(t.db, { organisationId: org, courseId, limit: 10, ...more });
 /** Brings one back, as someone who sees the removal there is. */
-const restore = async (courseId: string, itemId: string) =>
-  restoreItem(t.db, author, { courseId, itemId, removal: await removalOf(t.db, itemId) });
+const restore = async (courseId: string, itemId: string, wasPublished = false) =>
+  restoreItem(t.db, author, {
+    courseId,
+    itemId,
+    removal: await removalOf(t.db, itemId),
+    wasPublished,
+  });
 
 /** Two modules: "Basics" with A and B, and "Practice" with C. */
 async function seeded() {
@@ -214,7 +219,7 @@ describe('a lesson brought back', () => {
     expect(await some.course()).toMatchObject({ progress: 0, completedAt: null });
     expect((await all.course()).completedAt).toBeInstanceOf(Date);
 
-    await restore(courseId, a);
+    await restore(courseId, a, true);
     expect((await some.course()).progress).toBeCloseTo(1 / 3);
     expect((await all.course()).completedAt).toBeInstanceOf(Date);
     const scores = await t.db.select().from(attempts).where(eq(attempts.itemId, a));
@@ -233,7 +238,7 @@ describe('a lesson brought back', () => {
     const marked = await enrolment();
     await takeOut(courseId, a);
     expect(await course()).toMatchObject({ progress: 0, completedAt: null });
-    await restore(courseId, a);
+    await restore(courseId, a, true);
 
     expect(await enrolment()).toEqual(marked);
     expect(marked.completedReason).toBe(reason);
@@ -260,18 +265,23 @@ describe('a lesson brought back', () => {
       await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
       await takeOut(courseId, a);
       const seen = await seenOf(courseId);
-      await restore(courseId, a);
+      expect((await restore(courseId, a, true)).status).toBe('restored');
       await rename(courseId, a, 'Not for learners yet');
       await takeOut(courseId, a);
       const before = [await read(courseId), await auditAbout(t.db, courseId)];
 
-      const answer = await restoreItem(t.db, author, { courseId, itemId: a, removal: seen });
+      const answer = await restoreItem(t.db, author, {
+        courseId,
+        itemId: a,
+        removal: seen,
+        wasPublished: true,
+      });
 
       expect(answer).toEqual({ status: 'removed_again' });
       expect([await read(courseId), await auditAbout(t.db, courseId)]).toEqual(before);
       expect((await list(courseId))!.items).toMatchObject([{ title: 'Not for learners yet' }]);
 
-      const place = { courseId, itemId: a, removal: await seenOf(courseId) };
+      const place = { courseId, itemId: a, removal: await seenOf(courseId), wasPublished: true };
       expect((await restoreItem(t.db, author, place)).status).toBe('restored');
       expect((await titlesOf(courseId)).flat(2)).toContain('Not for learners yet');
       // Someone who gets no answer asks again.
@@ -355,7 +365,7 @@ describe('a lesson brought back', () => {
     await takeOut(courseId, coach);
     await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
     const item = { id: coach, title: 'Coach' };
-    expect(await restore(courseId, coach)).toEqual({ status: 'not_openable', item });
+    expect(await restore(courseId, coach, true)).toEqual({ status: 'not_openable', item });
     await t.db.update(courses).set({ published: false }).where(eq(courses.id, courseId));
     expect(await restore(courseId, coach)).toMatchObject({ status: 'restored' });
   });
@@ -372,7 +382,7 @@ describe('a lesson brought back', () => {
 
     await takeOut(courseId, id);
     const whileOut = await save();
-    expect((await restore(courseId, id)).status).toBe('restored');
+    expect((await restore(courseId, id, true)).status).toBe('restored');
     const { doc } = (await findPage(t.db, org, pageId))!;
     expect(JSON.stringify(doc)).toContain('Approved copy');
     expect(JSON.stringify(doc)).not.toContain('Stale draft');
@@ -408,12 +418,33 @@ describe('a lesson brought back', () => {
     const { ltiTools } = schema;
     await t.db.update(ltiTools).set({ removedAt: new Date() }).where(eq(ltiTools.id, gone.id));
     await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
-    expect(await restore(courseId, first)).toMatchObject({ status: 'restored' });
+    expect(await restore(courseId, first, true)).toMatchObject({ status: 'restored' });
     const item = { id: second, title };
-    expect(await restore(courseId, second)).toEqual({ status: 'tool_removed', item });
+    expect(await restore(courseId, second, true)).toEqual({ status: 'tool_removed', item });
     // In a draft its author can give it another one.
     await t.db.update(courses).set({ published: false }).where(eq(courses.id, courseId));
     expect(await restore(courseId, second)).toMatchObject({ status: 'restored' });
+  });
+
+  it('checks the saved launch address against current policy before restoring a live lesson', async () => {
+    const { courseId, basics } = await seeded();
+    const tool = await seedLtiTool(t.db, org);
+    const title = 'Outside practice';
+    const contentUrl = 'http://tool.example.test/activity';
+    const itemId = await seedItem(t.db, basics, 2, { ...toolItem(tool.id), title, contentUrl });
+    await takeOut(courseId, itemId);
+    await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
+    const place = { courseId, itemId, removal: await removalOf(t.db, itemId), wasPublished: true };
+    const allows = (url: string) => {
+      expect(url).toBe(contentUrl);
+      return false;
+    };
+    expect(await restoreItem(t.db, author, place, allows)).toEqual({
+      status: 'not_openable',
+      item: { id: itemId, title },
+    });
+    expect((await list(courseId))?.items).toHaveLength(1);
+    expect((await restoreItem(t.db, author, place, () => true)).status).toBe('restored');
   });
 
   it('needs the length of its video, when the course is published', async () => {
@@ -426,7 +457,7 @@ describe('a lesson brought back', () => {
     const id = await seedItem(t.db, basics, 2, { ...video, title: 'Talk' });
     await takeOut(courseId, id);
     await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
-    expect(await restore(courseId, id)).toEqual({ status: 'not_launchable' });
+    expect(await restore(courseId, id, true)).toEqual({ status: 'not_launchable' });
   });
 
   it('makes a save from before it fail', async () => {

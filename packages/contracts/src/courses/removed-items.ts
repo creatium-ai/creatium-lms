@@ -32,5 +32,12 @@ export type RemovedItemList = z.infer<typeof RemovedItemList>;
  * The one the caller saw. One that was restored and removed again since has another. Without it the
  * answer is the same as for an old one, and not that of a bad request.
  */
-export const RestoreItemQuery = z.strictObject({ removal: Removal.optional() });
+export const RestoreItemQuery = z.strictObject({
+  removal: Removal.optional(),
+  /** A restore in a published course goes live immediately and requires acknowledgement. */
+  wasPublished: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+});
 export type RestoreItemQuery = z.infer<typeof RestoreItemQuery>;

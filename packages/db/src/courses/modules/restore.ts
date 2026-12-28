@@ -10,7 +10,7 @@ import { holdForItems } from './publish.js';
 import { readModules, type ReadModules } from './read.js';
 import { canComeBack } from './removed.js';
 import { nextRevision } from './revision.js';
-import { lessonsWithoutTool } from './tools.js';
+import { lessonsWithoutTool, overHttps, type MayOpenAt } from './tools.js';
 import { canBePublished, closedItem, type CourseItemRow, type NamedItem } from './values.js';
 
 const { courseItems, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
@@ -20,6 +20,8 @@ export interface RemovedItemPlace {
   itemId: string;
   /** The one the caller saw in the list. Without it, nobody knows what they mean to bring back. */
   removal: string | undefined;
+  /** True only when the caller saw that the course was published. */
+  wasPublished?: boolean;
 }
 
 /**
@@ -29,6 +31,7 @@ export interface RemovedItemPlace {
  */
 export type RestoreItemRefusal =
   | 'not_found'
+  | 'published_meanwhile'
   | 'item_not_found'
   | 'removed_again'
   | 'module_full'
@@ -78,6 +81,7 @@ async function lastModule(
 async function notForLearners(
   tx: Transaction,
   item: CourseItemRow,
+  mayOpenAt: MayOpenAt,
 ): Promise<Exclude<RestoreItemResult, { status: 'restored' }> | undefined> {
   const modules = [{ items: [item] }];
   const closed = closedItem(modules);
@@ -88,7 +92,13 @@ async function notForLearners(
     return { status: 'not_launchable' };
   }
   const withoutTool = (await lessonsWithoutTool(tx, item.organisationId, modules)).at(0);
-  return withoutTool && { status: 'tool_removed', item: withoutTool };
+  if (withoutTool) {
+    return { status: 'tool_removed', item: withoutTool };
+  }
+  if (item.kind === 'lti' && (!item.contentUrl || !mayOpenAt(item.contentUrl))) {
+    return { status: 'not_openable', item: { id: item.id, title: item.title } };
+  }
+  return undefined;
 }
 
 async function putBack(
@@ -126,6 +136,7 @@ export const restoreItem = (
   db: Database,
   actor: AuditActor,
   place: RemovedItemPlace,
+  mayOpenAt: MayOpenAt = overHttps,
 ): Promise<RestoreItemResult> =>
   db.transaction(async (tx) => {
     const course = await holdForItems(tx, actor.organisationId, place.courseId);
@@ -139,6 +150,9 @@ export const restoreItem = (
     if (item.removal !== place.removal) {
       return { status: 'removed_again' };
     }
-    const refused = course.published ? await notForLearners(tx, item) : undefined;
+    if (course.published && place.wasPublished !== true) {
+      return { status: 'published_meanwhile' };
+    }
+    const refused = course.published ? await notForLearners(tx, item, mayOpenAt) : undefined;
     return refused ?? putBack(tx, actor, course, item);
   });

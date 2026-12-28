@@ -37,12 +37,13 @@ describe('beginInviteMail', () => {
   it('is known of the link from then on, and changes nothing else that is read', async () => {
     const invited = await inviteOne(w.db, s.admin);
     const before = await summaryOf(invited.personId);
-    expect(before).toMatchObject({ mailBegunAt: null, mail: null, sentAt: NOW });
+    expect(before).toMatchObject({ mailBegunAt: null, mail: null, sentAt: NOW, queued: true });
 
     expect(await beginInviteMail(w.db, invited)).toBe(true);
 
     expect(await summaryOf(invited.personId)).toEqual({
       ...before,
+      queued: false,
       mailBegunAt: expect.any(Date) as Date,
     });
   });
@@ -54,7 +55,7 @@ describe('beginInviteMail', () => {
     const next = linkAt(later(2 * MINUTE_MS));
     await replaceInviteLink(w.db, s.admin, RULES.people, invited.personId, next);
 
-    expect(await summaryOf(invited.personId)).toMatchObject({ mailBegunAt: null });
+    expect(await summaryOf(invited.personId)).toMatchObject({ mailBegunAt: null, queued: true });
     expect(await beginInviteMail(w.db, invited)).toBe(false);
     expect(await summaryOf(invited.personId)).toMatchObject({ mailBegunAt: null });
   });
@@ -64,6 +65,6 @@ describe('beginInviteMail', () => {
     await cancelInvite(w.db, s.admin, RULES.people, invited.personId);
 
     expect(await beginInviteMail(w.db, invited)).toBe(false);
-    expect(await inviteRows(w.db, invited.personId)).toMatchObject([{ mailBegunAt: null }]);
+    expect(await inviteRows(w.db, invited.personId)).toMatchObject([{ mailBegunAt: new Date(0) }]);
   });
 });

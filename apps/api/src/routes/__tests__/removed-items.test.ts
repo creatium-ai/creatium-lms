@@ -38,8 +38,13 @@ beforeEach(async () => {
 const at = (itemId?: string) =>
   `/courses/${courseId}/removed-items${itemId ? `/${itemId}/restore` : ''}`;
 /** Restores one, as someone who sees the removal there is. */
-const restore = async (itemId: string, removal?: string) =>
-  author.call('post', `${at(itemId)}?removal=${removal ?? (await removalOf(w.db, itemId))}`);
+const restore = async (itemId: string, removal?: string, wasPublished?: boolean) => {
+  const query = new URLSearchParams({ removal: removal ?? (await removalOf(w.db, itemId)) });
+  if (wasPublished !== undefined) {
+    query.set('wasPublished', String(wasPublished));
+  }
+  return author.call('post', `${at(itemId)}?${query}`);
+};
 const list = async (query = '') =>
   RemovedItemList.parse((await author.call('get', `${at()}${query}`)).body);
 
@@ -99,7 +104,7 @@ it('answers a restore that is sent again as one of a lesson that is not removed'
 it('refuses one that learners cannot open, while the course is published', async () => {
   await keepOnly(lessons.guide);
   expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
-  const answer = await restore(lessons.coach);
+  const answer = await restore(lessons.coach, undefined, true);
   expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
 });
 
@@ -121,10 +126,35 @@ it('refuses one whose tool was removed, while the course is published, and says 
   await keepOnly(lessons.guide);
   await w.db.update(schema.ltiTools).set({ removedAt: new Date() });
   expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
-  const answer = await restore(lab);
+  const answer = await restore(lab, undefined, true);
   expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
   expect(answer.body.error.message).toContain('Lab');
   expect((await list()).items.map(({ id }) => id)).toContain(lab);
+});
+
+it('keeps a removed lesson out if the course was published before a draft restore arrived', async () => {
+  await keepOnly(lessons.guide);
+  expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  const before = await list();
+  const refused = await restore(lessons.talk);
+  expect(refused.status).toBe(409);
+  expect(refused.body.error.code).toBe('conflict');
+  expect(refused.body.error.details).toMatchObject([{ path: 'query.wasPublished' }]);
+  expect(await list()).toEqual(before);
+  expect((await restore(lessons.talk, undefined, false)).status).toBe(409);
+  expect((await restore(lessons.talk, undefined, true)).status).toBe(200);
+});
+
+it('keeps a tool lesson out of a published course when the install has LTI off', async () => {
+  const tool = await seedLtiTool(w.db, w.org);
+  const module = await seedModule(w.db, { organisationId: w.org, courseId }, 1, 'Outside');
+  const lab = await seedItem(w.db, module, 0, { ...toolItem(tool.id), title: 'Lab' });
+  await keepOnly(lessons.guide);
+  expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  const before = await list();
+  const answer = await restore(lab, undefined, true);
+  expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
+  expect(await list()).toEqual(before);
 });
 
 it('knows only what was taken out of this course', async () => {
