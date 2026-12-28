@@ -19,7 +19,7 @@ export function accessibilityIssues(doc: Node): Issue[] {
     switch (node.type.name) {
       case 'image':
         pictures++;
-        if (!String(node.attrs.alt ?? '').trim()) {
+        if (node.attrs.decorative !== true && !String(node.attrs.alt ?? '').trim()) {
           issues.push({ at, kind: 'image', label: `Picture ${pictures} needs a description` });
         }
         break;

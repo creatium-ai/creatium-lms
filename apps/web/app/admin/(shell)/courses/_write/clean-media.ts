@@ -29,6 +29,7 @@ function pictureOf(attrs: Record<string, unknown>): PagePicture[] {
           attrs: {
             pictureId,
             alt: textOf(attrs.alt, MAX_PICTURE_TEXT_LENGTH),
+            ...(attrs.decorative === true && { decorative: true }),
             ...(isSized && { size }),
             ...(side && { side }),
             ...(caption.trim() ? { caption } : {}),

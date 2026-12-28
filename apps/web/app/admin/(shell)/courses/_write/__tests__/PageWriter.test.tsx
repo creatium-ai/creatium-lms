@@ -42,6 +42,35 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the writing screen', () => {
+  it('only skips pictures the author marked as decorative and saves that choice', async () => {
+    const plain = { type: 'image', attrs: { pictureId: ONE, alt: '' } };
+    const decoration = { ...plain, attrs: { ...plain.attrs, decorative: true } };
+    const content = [...doc.content, decoration, plain];
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: ONE, revision: 3, doc: { ...doc, content } },
+    });
+    show({ title: 'Hiking', pageId: ONE });
+    await body();
+    await press(C.more);
+    await press('Check accessibility');
+    const issue = 'Picture 2 needs a description';
+    await press(issue);
+    const box = await screen.findByRole('checkbox', { name: C.decorative });
+    await userEvent.click(box);
+    expect(await screen.findByText('No issues found.')).toBeTruthy();
+    await userEvent.click(box);
+    expect(await screen.findByText(issue)).toBeTruthy();
+    await userEvent.click(box);
+    await press(C.done);
+    await waitFor(() =>
+      expect(calls.save).toHaveBeenCalledWith(expect.objectContaining({ id: ONE }), {
+        ...doc,
+        content: [...doc.content, decoration, decoration],
+      }),
+    );
+  });
+
   it('takes the author to each accessibility issue and clears it as they edit', async () => {
     const text = (value: string) => [{ type: 'text', text: value }];
     const picture = (alt: string) => ({

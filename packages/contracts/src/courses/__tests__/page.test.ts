@@ -198,6 +198,7 @@ describe('a page as its author sends it', () => {
       { type: 'horizontalRule' },
       nested(MAX_LIST_DEPTH),
       picture({ alt: 'A desk' }),
+      picture({ decorative: true }),
       { type: 'video', attrs: { url: 'https://example.org/talk.mp4' } },
       picture({ size: 'small', caption: 'By hand' }),
       button(),
@@ -223,6 +224,7 @@ describe('a page as its author sends it', () => {
     ],
     ['an attribute on a video', doc({ type: 'video', attrs: { url: HTTPS, srcdoc: '<b>' } })],
     ['an attribute on a picture', doc(picture({ onerror: 'alert(1)' }))],
+    ['a decorative flag made of text', doc(picture({ decorative: 'false' }))],
     ['a picture whose id is not one', doc(picture({ pictureId: '../../me' }))],
     ['a heading of the level of the title', doc({ type: 'heading', attrs: { level: 1 } })],
     [
