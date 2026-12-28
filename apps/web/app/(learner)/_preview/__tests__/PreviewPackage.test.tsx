@@ -1,11 +1,18 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ItemLaunchResponse, ScormPlayerMessage } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { attemptProgress, CONTENT_ORIGIN, COURSE_ID, scormAnswer } from '../../../../test/learning';
+import {
+  attemptProgress,
+  cmi5Answer,
+  CONTENT_ORIGIN,
+  COURSE_ID,
+  scormAnswer,
+} from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
+import { ItemView } from '../../_course/ItemView';
 import { PreviewLesson } from '../PreviewLesson';
 import { PreviewRoom } from '../room';
 
@@ -210,4 +217,62 @@ describe('a SCORM package in the preview', () => {
     expect(screen.getByRole('button', { name: START })).toBeTruthy();
     expect(asked()).toEqual([`GET ${ASKED}/items/${ITEMS.pricing}/page`]);
   });
+});
+
+describe('a cmi5 package in the preview', () => {
+  const answersWith = (launch: ReturnType<typeof cmi5Answer>) =>
+    answers({
+      item: { kind: 'cmi5' },
+      open: () =>
+        Response.json({ ...opened(), content: launch.content, scorm: null, cmi5: launch.cmi5 }),
+    });
+
+  it('plays in its frame, and is done once it is closed', async () => {
+    const launch = cmi5Answer();
+    await show(answersWith(launch));
+    await press(START);
+    expect(frame()?.getAttribute('src')).toBe(launch.cmi5?.launchUrl);
+    await press('Close the lesson');
+    await pass(CLOSING);
+    expect(screen.getByText(CLOSED)).toBeTruthy();
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
+  });
+
+  it('is done once it is opened, where it needs a tab of its own', async () => {
+    await show(answersWith(cmi5Answer('OwnWindow')));
+    await press(START);
+    expect(screen.getByText('This is a preview, so nothing is saved.')).toBeTruthy();
+    expect(screen.queryByText('Lesson completed')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: /^Open the lesson/ }));
+    await pass(CLOSING);
+    expect(screen.getByText(/In this preview it is done once you opened it\.$/)).toBeTruthy();
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Your progress here/);
+  });
+});
+
+/** The author is signed in, and may do much more than a learner. */
+it('holds a package to the same rules as for a learner', async () => {
+  const rules = () =>
+    Object.fromEntries(
+      ['sandbox', 'allow', 'referrerpolicy'].map((name) => [name, frame()?.getAttribute(name)]),
+    );
+  await show();
+  await press(START);
+  const inPreview = rules();
+  cleanup();
+
+  const learners = source();
+  fetched.mockImplementation(async (to) =>
+    Response.json(String(to).endsWith('/launch') ? opened() : learners),
+  );
+  renderInTheme(<ItemView outline={learners} itemId={ITEMS.pricing} paths={PATHS} />);
+  await press(START);
+  expect(asked().at(-1)).toContain('/me/courses/');
+  // The check after each test is about previews.
+  fetched.mockClear();
+
+  expect(inPreview).toEqual(rules());
+  expect(inPreview.sandbox).toContain('allow-scripts');
+  expect(inPreview.sandbox).not.toContain('top-navigation');
 });

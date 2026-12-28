@@ -76,7 +76,10 @@ export interface Opened extends Cmi5Launch {
 
 export async function openCourse({ courseId, learner }: Seat): Promise<Opened> {
   const res = await learner.call('post', `/me/courses/${courseId}/launch`);
-  const { cmi5: launch, attempt, launchId } = LaunchResponse.parse(res.body);
+  return openedOf(LaunchResponse.parse(res.body));
+}
+
+export function openedOf({ cmi5: launch, attempt, launchId }: LaunchResponse): Opened {
   if (!launch) {
     throw new Error('the course has nothing to open');
   }
@@ -134,8 +137,11 @@ function statementOf(
 }
 
 /** Opens the course, takes the token and reads the launch data, as every AU starts. */
-export async function start(w: PlayerWorld, at: Seat): Promise<Au> {
-  const opened = await openCourse(at);
+export const start = async (w: PlayerWorld, at: Seat): Promise<Au> =>
+  startOn(w, await openCourse(at));
+
+/** The same for what was opened already. */
+export async function startOn(w: PlayerWorld, opened: Opened): Promise<Au> {
   const fetched = await askToken(w, opened);
   const token = (fetched.body as Record<string, string>)['auth-token'];
   const base = new URL(opened.named('endpoint')).pathname;

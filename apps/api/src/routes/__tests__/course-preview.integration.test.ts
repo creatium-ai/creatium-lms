@@ -82,7 +82,7 @@ const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }
   page: { answer: 200, item: pageItem },
   video: { answer: 200, item: async () => VIDEO_ITEM },
   scorm: { answer: 503, item: async () => ({ ...PACKAGE, kind: 'scorm', title: 'Play' }) },
-  cmi5: { answer: 409, item: async () => ({ ...PACKAGE, kind: 'cmi5', title: 'Play' }) },
+  cmi5: { answer: 503, item: async () => ({ ...PACKAGE, kind: 'cmi5', title: 'Play' }) },
   lti: { answer: 409, item: async () => toolItem((await seedLtiTool(w.db, w.org)).id) },
   coach: { answer: 409, item: async () => COACH_ITEM },
   roleplay: { answer: 409, item: async () => ROLEPLAY_ITEM },

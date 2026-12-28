@@ -48,6 +48,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lti/launches.ts spendLtiStart',
   ],
   'the preview, once it found the lesson in a course with the condition': [
+    'courses/preview/packages.ts previewCmi5File',
+    'courses/preview/packages.ts previewCmi5Package',
     'courses/preview/packages.ts previewScormFile',
     'courses/preview/packages.ts previewScormPackage',
   ],

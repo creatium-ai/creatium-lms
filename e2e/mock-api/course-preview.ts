@@ -15,6 +15,7 @@ import { courseNow } from './admin-courses.ts';
 import { readModules } from './admin-modules.ts';
 import { failure, type Answer } from './answers.ts';
 import { completionOf, REPORT_EVERY_SECONDS } from './learning.ts';
+import { previewAddress } from './package-content.ts';
 import { permissionsNow, personaFailure, send, whoCalls } from './people.ts';
 import { MOCK_API_PORT } from './personas.ts';
 
@@ -72,17 +73,39 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
   };
 }
 
+const PREVIEW_MS = 2 * 60 * 60 * 1000;
+
+/** The package of a lesson, as a launch says where it plays. */
+function packageOf({ title, content }: CourseItem): Pick<ItemLaunchResponse, 'scorm' | 'cmi5'> {
+  const expiresAt = new Date(Date.now() + PREVIEW_MS).toISOString();
+  const playerUrl = () => previewAddress(title, 'scorm');
+  const launchUrl = () =>
+    `${previewAddress(title, 'cmi5')}?endpoint=${encodeURIComponent(`${MOCK}/xapi/`)}`;
+  return {
+    scorm:
+      content.kind === 'scorm' ? { scormVersion: '1.2', playerUrl: playerUrl(), expiresAt } : null,
+    cmi5:
+      content.kind === 'cmi5'
+        ? { launchUrl: launchUrl(), launchMethod: 'AnyWindow', expiresAt }
+        : null,
+  };
+}
+
 /** The same lesson at an address of the mock. Null for a kind that the preview does not open. */
 function served(content: CourseContent, id: string): CourseContent | null {
   if (content.kind === 'link') {
     return { ...content, url: `${MOCK}/__pages/${id}` };
+  }
+  if (content.kind === 'scorm' || content.kind === 'cmi5') {
+    return content;
   }
   return content.kind === 'video' && content.file === null
     ? { ...content, url: `${MOCK}/__media/clip.wav?seconds=${content.durationSeconds ?? 1}` }
     : null;
 }
 
-function open(course: Course, { id, title, content }: CourseItem): Answer {
+function open(course: Course, item: CourseItem): Answer {
+  const { id, title, content } = item;
   const opened = served(content, id);
   if (opened === null) {
     return failure('conflict');
@@ -105,8 +128,7 @@ function open(course: Course, { id, title, content }: CourseItem): Answer {
     reportEverySeconds: REPORT_EVERY_SECONDS,
     launchId: randomUUID(),
     playback: null,
-    scorm: null,
-    cmi5: null,
+    ...packageOf(item),
   };
   return { status: 200, body };
 }
