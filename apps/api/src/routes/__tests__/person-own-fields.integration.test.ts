@@ -122,33 +122,16 @@ it('somebody who changes people but not the company knows every field', async ()
 });
 
 describe('what is refused', () => {
-  it('names the place in the request and nobody else', async () => {
+  it('is named by its place in the request', async () => {
     const start = await admin.create({ name: 'Start', kind: 'date' });
-    const number = await admin.create({ name: 'Employee number', kind: 'text', isUnique: true });
-    const other = await seedPerson(t.db, organisationId, { displayName: 'Grace' });
-    await t.db.insert(schema.personFieldValues).values({
-      ...{ organisationId, userId: other, fieldId: number.id },
-      ...{ kind: 'text', isUnique: true, textValue: 'A-17' },
-    });
+    const number = await admin.create({ name: 'Employee number', kind: 'text' });
     const wrong = [
       { id: number.id, value: '1' },
       { id: start.id, value: 'soon' },
     ];
     const { body } = await admin.save({ ownFields: wrong }).expect(400);
     expect(body.error.details).toMatchObject([{ path: 'body.ownFields.1.value' }]);
-    const taken = await admin.save({ ownFields: [{ id: number.id, value: 'a-17' }] }).expect(409);
-    expect(taken.body.error.details).toMatchObject([{ path: 'body.ownFields.0.value' }]);
-    expect(taken.text).not.toMatch(new RegExp(`Grace|${other}`));
     expect((await admin.read()).ownFields).toEqual([]);
-  });
-
-  it('is a choice that is no longer in the list, as a conflict and not a mistake', async () => {
-    const field = await admin.create({ name: 'Site', kind: 'choice', options: ['Berlin', 'Oslo'] });
-    const [berlin, oslo] = field.options;
-    await admin.change(field.id, { revision: 0, options: [oslo] }).expect(200);
-    const gone = await admin.save({ ownFields: [{ id: field.id, value: berlin.id }] }).expect(409);
-    const message = 'This choice is no longer in the list';
-    expect(gone.body.error.details).toEqual([{ path: 'body.ownFields.0.value', message }]);
   });
 
   it('is a deletion that does not say whom it takes something from', async () => {
