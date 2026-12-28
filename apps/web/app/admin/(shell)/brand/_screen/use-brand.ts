@@ -5,6 +5,7 @@ import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook } from '../../../../_brand/palette';
 import { useFontDraft, type FontDraft } from '../_font/use-font-draft';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import {
   changedPictures,
   choiceAfter,
@@ -88,6 +89,7 @@ function useChoice(first: Choice, say: Say) {
   return { choice, now, change, edit };
 }
 
+type SetMessage = Dispatch<SetStateAction<Message>>;
 type PartsNow = () => readonly Part[];
 
 const messageOf = (failure: PictureFailure, someSaved: boolean): NonNullable<Message> => ({
@@ -98,11 +100,8 @@ const messageOf = (failure: PictureFailure, someSaved: boolean): NonNullable<Mes
 });
 
 /** Sends the changes and tells what came of it. */
-function usePublish(
-  setMessage: Dispatch<SetStateAction<Message>>,
-  partsNow: PartsNow,
-  onSaved: OnSaved,
-) {
+function usePublish(setMessage: SetMessage, partsNow: PartsNow, onSaved: OnSaved) {
+  const leaveStale = useFreshAfterLeaving();
   const [busy, setBusy] = useState(false);
   /** Sent, and the answer is not here: not live yet, whatever was chosen since. */
   const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
@@ -130,7 +129,10 @@ function usePublish(
     if (result) {
       const failed = messageOf(result, someSaved);
       setMessage(failed);
-      setUnsure((before) => (failed.unsure ? failed : before));
+      if (failed.unsure) {
+        setUnsure(failed);
+        leaveStale();
+      }
     }
     return result === null;
   };

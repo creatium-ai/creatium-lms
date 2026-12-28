@@ -6,6 +6,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { recordChange } from './change-records.js';
+import { type ChangedMeanwhile } from './changed-meanwhile.js';
 import { type CourseRow } from './content-values.js';
 import { courseInScope } from './course-scope.js';
 import { notDeleted } from './not-deleted.js';
@@ -117,14 +118,24 @@ export async function putPicture(
   return { coverVersion: row.version, coverPhoto: null, thumbnailUrl: null };
 }
 
-/** Sets or replaces it. */
-export const saveCoursePicture = (
+/** Check the version under the same course lock as the file and storage writes. */
+export async function saveCoursePicture(
   db: Database,
   actor: AuditActor,
   courseId: string,
   picture: NewCoursePicture,
-): Promise<CourseRow | undefined> =>
-  changeCover(db, actor, courseId, (tx) => putPicture(tx, actor.organisationId, courseId, picture));
+  coverVersion?: string | null,
+): Promise<CourseRow | ChangedMeanwhile | undefined> {
+  let changed = false;
+  const saved = await changeCover(db, actor, courseId, async (tx, course) => {
+    if (coverVersion !== undefined && course.coverVersion !== coverVersion) {
+      changed = true;
+      return {};
+    }
+    return putPicture(tx, actor.organisationId, courseId, picture);
+  });
+  return changed ? { status: 'changed_meanwhile', fields: ['coverVersion'] } : saved;
+}
 
 /** Goes back to the default picture. Nothing changes when none was uploaded. */
 export const removeCoursePicture = (
