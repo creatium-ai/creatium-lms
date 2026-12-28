@@ -61,6 +61,7 @@ const GONE = new Set([
   ACCESS_ENDED.code,
   'not_enrolled',
   'not_found',
+  'course_not_found',
   'deactivated',
   'company_closed',
   'company_changed',

@@ -133,7 +133,7 @@ test('a course that was deleted meanwhile says so', async ({
   signInAs,
 }) => {
   const page = await pageExpecting([
-    /^HTTP 404: \S+\/preview\/items\/[^/]+\/open$/,
+    /^HTTP 404: \S+\/preview\/(?:items\/[^/]+\/open|outline)$/,
     /^console error: Failed to load resource: .*404/,
   ]);
   const learner = new LearnerModulesPage(page);
@@ -144,7 +144,8 @@ test('a course that was deleted meanwhile says so', async ({
 
   await learner.button('Play video').click();
   await expect(learner.message('This course does not exist')).toBeVisible();
+  await expect(learner.link('Back to Courses')).toHaveAttribute('href', '/admin/courses');
   await page.reload();
   await expect(learner.message('This course does not exist')).toBeVisible();
-  await expect(learner.link(/Courses$/)).toHaveAttribute('href', '/admin/courses');
+  await expect(learner.link('Back to Courses')).toHaveAttribute('href', '/admin/courses');
 });

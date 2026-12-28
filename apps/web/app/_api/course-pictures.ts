@@ -1,5 +1,5 @@
 import 'server-only';
-import { BrandPicture, type PictureBody } from '@open-lms/contracts';
+import { BrandPicture, type CoursePictureBody } from '@open-lms/contracts';
 import { callAdminApi, type ApiResult as AdminResult, type ApiSession } from './admin-call';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
 import { Course } from './course-shape';
@@ -22,7 +22,7 @@ export const readMyCoursePicture = (
 
 export const saveCoursePicture = (
   courseId: string,
-  body: PictureBody,
+  body: CoursePictureBody,
   session?: ApiSession,
 ): Promise<AdminResult<Course>> =>
   callAdminApi({ method: 'PUT', path: pathOf(courseId), body, shape: Course }, session);
