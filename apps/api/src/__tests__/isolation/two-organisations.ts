@@ -81,7 +81,7 @@ const callerOf = (organisationId: string, { lead }: Things): Principal => ({
 });
 
 /** The app keeps one database for its life. This one is whichever `now` says. */
-const whichever = (now: () => Db): Db =>
+export const whichever = (now: () => Db): Db =>
   new Proxy({} as Db, {
     get: (_none, name) => {
       const db = now();
@@ -161,7 +161,7 @@ async function rowsOf(db: Db, tables: string[], org: string): Promise<string[]> 
 }
 
 /** An answer without a text of its own: what is in the files of a ZIP, or a picture. */
-const textOf = async (file: unknown): Promise<string> =>
+export const textOf = async (file: unknown): Promise<string> =>
   Buffer.isBuffer(file) && file.toString('latin1', 0, 2) === 'PK'
     ? JSON.stringify(await readZip(file))
     : String(file);

@@ -177,6 +177,13 @@ describe('sending an invite again', () => {
     expect(logged()).not.toContain(LINK);
   });
 
+  it('passes on that the mail may have arrived, and only then', async () => {
+    api.resendInvite.mockResolvedValue(ok({ ...answer, mail: 'failed', unsure: true }));
+    expect(await resendInvite(PERSON_ID)).toMatchObject({ mail: 'failed', unsure: true });
+    api.resendInvite.mockResolvedValue(ok({ ...answer, mail: 'failed' }));
+    expect(await resendInvite(PERSON_ID)).not.toHaveProperty('unsure');
+  });
+
   it('says until when to wait, worked out from the invite as it is now', async () => {
     api.resendInvite.mockResolvedValue(no('too_soon'));
     api.fetchPerson.mockResolvedValue(

@@ -44,7 +44,7 @@ export type GroupOutcome = { ok: true; group: Group } | { ok: false; refused: Gr
 const refused = (reason: GroupRefusal): GroupOutcome => ({ ok: false, refused: reason });
 const groupPosition = ({ id, name }: MockGroup): Position => ({ sortName: name.toLowerCase(), id });
 
-export const toGroup = ({ members, inUse: _inUse, ...group }: MockGroup): Group => ({
+export const toGroup = ({ members, inUse: _inUse, key: _key, ...group }: MockGroup): Group => ({
   ...group,
   memberCount: members.length,
 });
@@ -116,9 +116,13 @@ const nameTaken = (groups: readonly MockGroup[], name: string, except?: string):
 
 export function createGroup(
   groups: MockGroup[],
-  given: GroupFields & { name: string },
+  { key, ...given }: GroupFields & { name: string; key?: string },
   now: string,
 ): GroupOutcome {
+  const made = groups.find((group) => key !== undefined && group.key === key);
+  if (made) {
+    return { ok: true, group: toGroup(made) };
+  }
   if (nameTaken(groups, given.name)) {
     return refused('name_taken');
   }
@@ -128,6 +132,7 @@ export function createGroup(
     description: given.description ?? null,
     source: BY_HAND,
     members: [],
+    key,
     createdAt: now,
     updatedAt: now,
   };

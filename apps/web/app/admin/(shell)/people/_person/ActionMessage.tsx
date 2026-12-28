@@ -21,8 +21,8 @@ export function placeOf(action: PersonAction): Place {
     : `role:${action.role}`;
 }
 
-// These two are shown on the email field itself.
-const ON_THE_FIELD: readonly Reason[] = ['email_taken', 'email_fixed'];
+// These are shown in the form itself.
+const ON_THE_FIELD: readonly Reason[] = ['email_taken', 'email_fixed', 'email_moved'];
 
 const alert = (text: ReactNode, action?: ReactNode): JSX.Element => (
   <Notice tone="warning" role="alert" action={action}>
