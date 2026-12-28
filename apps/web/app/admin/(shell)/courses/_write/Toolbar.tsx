@@ -19,6 +19,7 @@ export type Panel =
   | 'button'
   | 'color'
   | 'highlight'
+  | 'accessibility'
   | 'find'
   | 'symbol'
   | 'math'
@@ -171,7 +172,7 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
             editor={editor}
             panel={panel}
             onPanel={(next) => {
-              if (next === 'find') {
+              if (next === 'find' || next === 'accessibility') {
                 setOpen(false);
               }
               onPanel(next);
