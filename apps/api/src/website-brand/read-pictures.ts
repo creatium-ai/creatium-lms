@@ -27,7 +27,7 @@ async function logoAt(
     return place;
   }
   const file = await read(new URL(place.url), [SVG, ...PICTURES], LOGO_BYTES);
-  return file?.isWhole ? { type: file.type, bytes: file.bytes } : undefined;
+  return file?.isWhole ? { type: file.type, bytes: file.bytes, icon: place.icon } : undefined;
 }
 
 async function photosAt(read: ReadFile, places: readonly string[]): Promise<Uint8Array[]> {
@@ -57,7 +57,7 @@ function inTurn(pages: readonly PicturePlaces[]): string[] {
 
 /** With nothing found though not everything was read, there may be more another time. */
 function orLate(found: WebsitePictures, isPart: boolean): WebsitePictures {
-  if (isPart && found.logos.length + found.photos.length === 0) {
+  if (isPart && !found.icon && found.logos.length + found.photos.length === 0) {
     throw new TookTooLong();
   }
   return found;

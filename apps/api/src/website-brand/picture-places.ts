@@ -4,7 +4,7 @@ import { attributeOf, elementsOf, isWithin, treeOf, wordsOf, type Element } from
 
 export interface PicturePlaces {
   /** The likeliest logo first: an address, or a clean drawing that is in the page itself. */
-  logos: ({ url: string } | { svg: string })[];
+  logos: ({ url: string; icon?: boolean } | { svg: string })[];
   /** Addresses in the order of the page; the photo the page is shared with comes last. */
   photos: string[];
   /** Pages of the same website that say who the company is. */
@@ -213,8 +213,14 @@ export function picturePlacesOf({ url, text }: { url: string; text: string }): P
   for (const logo of [...logos, ...[...said, ...icons].map((url) => ({ url }))]) {
     keepLogo(best, logo);
   }
+  // Reserve one of the existing reads for a declared icon even with many header logos.
+  if (icons.length && !best.some((one) => 'url' in one && icons.includes(one.url))) {
+    best[MOST_LOGOS - 1] = { url: icons[0] };
+  }
   return {
-    logos: best,
+    logos: best.map((one) =>
+      'url' in one && icons.includes(one.url) ? { ...one, icon: true } : one,
+    ),
     photos: [...photos, ...shared].slice(0, MOST_PHOTOS),
     about,
   };

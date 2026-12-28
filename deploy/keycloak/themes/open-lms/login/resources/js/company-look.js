@@ -66,6 +66,38 @@ function nameIt({ name, line, logo }, web, installName) {
   }
 }
 
+// A late installation image must never replace a company's icon.
+let companyIcon = false;
+function setIcon(address, web, own, logo = false) {
+  if (!address || address.includes('\\') || !/^(\/(?!\/)|https:\/\/)\S+$/.test(address)) {
+    return;
+  }
+  const url = URL.parse(address, web || undefined);
+  if (!url) {
+    return;
+  }
+  const image = new Image();
+  image.onload = () => {
+    if (companyIcon && !own) {
+      return;
+    }
+    const ratio = image.naturalWidth / image.naturalHeight;
+    if (logo && !(ratio >= 0.8 && ratio <= 1.25)) {
+      return;
+    }
+    companyIcon = own;
+    const link = document.querySelector('link[rel~="icon"]') ?? document.createElement('link');
+    link.rel = 'icon';
+    link.removeAttribute('type');
+    link.removeAttribute('sizes');
+    link.href = url.href;
+    if (!link.isConnected) {
+      document.head.append(link);
+    }
+  };
+  image.src = url.href;
+}
+
 async function showCompany(company) {
   const { url, name } = document.getElementById('lms-web')?.dataset ?? {};
   try {
@@ -73,6 +105,7 @@ async function showCompany(company) {
     if (look) {
       paint(look, url);
       nameIt(look, url, name);
+      setIcon(look.icon || look.logo, url, true, !look.icon);
     }
   } catch {
     // Too slow, or not reachable: the install's own look stays.
@@ -84,5 +117,10 @@ const company = companyHere();
 if (company) {
   // So the install's own logo is not seen first.
   document.documentElement.classList.add(WAITING);
-  document.addEventListener('DOMContentLoaded', () => showCompany(company));
 }
+document.addEventListener('DOMContentLoaded', () => {
+  const install = document.getElementById('lms-icon')?.dataset;
+  const web = document.getElementById('lms-web')?.dataset.url ?? install?.url;
+  setIcon(install?.icon?.trim(), web, false);
+  return company ? showCompany(company) : undefined;
+});

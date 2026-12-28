@@ -126,6 +126,51 @@ describe('the logo', () => {
   });
 });
 
+describe('the website tab icon', () => {
+  it('requires a declared square of at least 32px and reads each address once', async () => {
+    const { icon, asked } = await pictures(
+      '<header><img class="logo" src="/logo"></header><link rel="icon" href="tiny"><link rel="icon" href="wide"><link rel="apple-touch-icon" href="right">',
+      {
+        [HOME + 'logo']: file(png(128, 128), 'image/png'),
+        [HOME + 'tiny']: file(png(31, 31), 'image/png'),
+        [HOME + 'wide']: file(webp(48, 45), 'image/webp'),
+        [HOME + 'right']: file(png(32, 32), 'image/png'),
+      },
+    );
+    expect(icon).toEqual({ contentType: 'image/png', data: png(32, 32).toString('base64') });
+    expect(asked).toHaveLength(5);
+  });
+  it('reserves a read for a clean drawing within the four-logo budget', async () => {
+    const { icon, asked } = await pictures(
+      '<header>' +
+        [1, 2, 3, 4].map((i) => '<img class="logo" src="/' + i + '">').join('') +
+        '</header><link rel="shortcut icon" href="/mark.svg">',
+      {
+        [HOME + 'mark.svg']: file(
+          '<svg viewBox="0 0 64 64" onload="alert(1)"><circle r="20"/></svg>',
+          'image/svg+xml',
+        ),
+      },
+    );
+    expect(asked).toHaveLength(5);
+    expect(icon?.contentType).toBe('image/svg+xml');
+    expect(Buffer.from(icon?.data ?? '', 'base64').toString()).not.toContain('alert');
+  });
+  it('does not use an ordinary square logo or a non-square drawing', async () => {
+    const { icon } = await pictures(
+      '<header><img class="logo" src="/logo"></header><link rel="icon" href="/wide.svg">',
+      {
+        [HOME + 'logo']: file(png(64, 64), 'image/png'),
+        [HOME + 'wide.svg']: file(
+          '<svg viewBox="0 0 90 60"><path d="M0 0"/></svg>',
+          'image/svg+xml',
+        ),
+      },
+    );
+    expect(icon).toBeUndefined();
+  });
+});
+
 describe('the photos', () => {
   it('are the large wide ones, at a size that fits a screen', async () => {
     const { photos, asked } = await pictures(

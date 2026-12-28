@@ -21,6 +21,7 @@ function SharedBrand() {
       logo: null,
       background: null,
       signIn: null,
+      icon: null,
       adminHome: null,
     },
     'paper',

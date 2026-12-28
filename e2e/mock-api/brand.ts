@@ -17,13 +17,14 @@ type Kept = { look: object | null; theme: string | null } & Record<
 type Part = keyof Kept;
 
 const kept = new Map<string, Kept>();
-const PATH = /^\/(me|admin)\/brand(?:\/(look|logo|background|sign-in|admin-home|theme))?$/;
+const PATH = /^\/(me|admin)\/brand(?:\/(look|logo|icon|background|sign-in|admin-home|theme))?$/;
 const PLAIN: Kept = {
   look: null,
   theme: null,
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 

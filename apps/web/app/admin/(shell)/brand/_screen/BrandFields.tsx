@@ -7,6 +7,7 @@ import adminHome from '../../../_ui/photos/home.webp';
 import { SIGN_IN_PHOTO } from '../../../_entry/photo';
 import { ColorDots } from '../../../_brand/ColorDots';
 import { CompanyFontCard } from '../_font/CompanyFontCard';
+import { useInstallIcon } from '../../../../_brand/TabIcon';
 import { COPY, PICTURE_NAMES } from './copy';
 import { NotLiveYet } from './LiveState';
 import { PictureRow } from './PictureRow';
@@ -49,6 +50,23 @@ function Color({ brand, site }: Pick<BrandFieldsProps, 'brand' | 'site'>) {
     </SectionCard>
   );
 }
+
+function Logo({ brand, site, logo }: Pick<BrandFieldsProps, 'brand' | 'site' | 'logo'>) {
+  const installIcon = useInstallIcon();
+  return (
+    <SectionCard title={COPY.logo}>
+      <PictureRow brand={brand} site={site} kind="logo" name={COPY.yourLogo} original={logo} />
+      <PictureRow
+        brand={brand}
+        site={site}
+        kind="icon"
+        name={COPY.icon}
+        original={brand.pictures.logo ?? installIcon}
+      />
+    </SectionCard>
+  );
+}
+
 export function BrandFields(props: BrandFieldsProps): JSX.Element {
   const { brand, site, themes, logo, ownAddress, previewFonts } = props;
   const standard = themes.find(({ id }) => id === brand.theme)?.picture ?? null;
@@ -59,9 +77,7 @@ export function BrandFields(props: BrandFieldsProps): JSX.Element {
       <WebsitePreview site={site} />
       <S.Columns>
         <S.Groups>
-          <SectionCard title={COPY.logo}>
-            <PictureRow brand={brand} site={site} kind="logo" name={COPY.yourLogo} original={logo} />
-          </SectionCard>
+          <Logo brand={brand} site={site} logo={logo} />
           <Color brand={brand} site={site} />
           <CompanyFontCard preview={previewFonts} draft={brand.font} busy={brand.busy} />
         </S.Groups>
