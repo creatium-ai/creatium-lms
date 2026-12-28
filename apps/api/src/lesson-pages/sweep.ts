@@ -2,6 +2,7 @@ import { type Database, sweepPages } from '@open-lms/db';
 import { sweepDeletedCourses } from '../deleted-courses.js';
 import { reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
+import { sweepWaitingChanges } from '../waiting-changes/sweep.js';
 
 const EVERY_MS = 24 * 60 * 60 * 1000;
 
@@ -24,6 +25,7 @@ export function startPageSweep(db: Database, log: Log): () => void {
   const sweep = async () => {
     await sweepDeletedCourses(db, log);
     await sweepLessonPages(db, log);
+    await sweepWaitingChanges(db, log);
   };
   void sweep();
   const timer = setInterval(() => void sweep(), EVERY_MS);

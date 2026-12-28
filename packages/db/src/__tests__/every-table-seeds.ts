@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { recordAudit } from '../audit.js';
 import { recordConsent } from '../consents.js';
 import { type PeoplePolicy } from '../people/index.js';
+import { detailsRevision } from '../courses/details-revision.js';
 import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
@@ -128,7 +129,11 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     organisationId: org,
     courseId: course.id,
     about: 'details',
-    change: { kind: 'details' },
+    change: {
+      kind: 'details',
+      params: { courseId: course.id },
+      body: { detailsRevision: detailsRevision(course), title: 'Real new name' },
+    },
     askedBy: lead,
     via: 'claude',
   });

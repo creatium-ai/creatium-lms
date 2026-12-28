@@ -57,7 +57,8 @@ export function refusedChange(status: Exclude<CourseChangeResult['status'], 'upd
   return status === 'not_found' ? noSuchCourse() : new ApiError('conflict', REFUSED[status]);
 }
 
-function changed(result: PublishResult | CourseUpdateResult): CourseRow {
+/** The course after a change. A refusal is thrown. */
+export function changed(result: PublishResult | CourseUpdateResult): CourseRow {
   if (result.status === 'updated') {
     return result.course;
   }

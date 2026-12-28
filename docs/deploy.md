@@ -1602,7 +1602,7 @@ If the settings don't fit, the API still starts with `/mcp` off and logs which o
 
 People who manage courses can then ask Claude or ChatGPT to start a course, or to change one that is
 not published. That goes for every draft of the company, not only their own. A person checks and
-publishes it. A published course is never changed.
+publishes it. In a published course the change waits, and learners get it once a person applies it.
 
 1. Run the registration command in step 3 above again for each assistant. It adds the permission to
    work on drafts. **Do this first:** without it nobody can connect.

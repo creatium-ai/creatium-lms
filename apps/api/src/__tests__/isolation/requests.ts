@@ -265,6 +265,13 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.draftCourse}/draft/pages/${a.draftPage}`,
     () => ({ pageRevision: 1, nextBlock: null, markdown: 'New' }),
   ),
+  'GET /courses/:courseId/waiting-changes': at((a) => `/courses/${a.course}/waiting-changes`),
+  'POST /courses/:courseId/waiting-changes/:changeId/apply': at(
+    (a) => `/courses/${a.course}/waiting-changes/${a.waitingChange}/apply`,
+  ),
+  'POST /courses/:courseId/waiting-changes/:changeId/discard': at(
+    (a) => `/courses/${a.course}/waiting-changes/${a.waitingChange}/discard`,
+  ),
   'POST /courses': [
     at(
       () => '/courses',

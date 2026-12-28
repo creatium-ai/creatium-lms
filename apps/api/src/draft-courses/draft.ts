@@ -5,20 +5,14 @@ import {
   type SavedModule,
   SaveModulesBody,
 } from '@open-lms/contracts';
-import {
-  findCourse,
-  findCourseModules,
-  type ReadModule,
-  type ReadModules,
-  saveDraftModules,
-} from '@open-lms/db';
+import { type ReadModules, saveCourseModules, saveDraftModules } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { mayOpenAt } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { savedModules, toSentModule } from '../routes/course-modules-save.js';
-import { noSuchCourse } from '../routes/course-shapes.js';
 import { refusedPlace } from '../routes/package-place.js';
 import { type By } from './by.js';
+import { modulesOf, readCourseNow } from './course-now.js';
 import { REFUSALS } from './refusals.js';
 
 /** The course a change is for, and the revision it was made from. */
@@ -27,35 +21,19 @@ export interface Draft {
   revision: number;
 }
 
-/** Only what stays is named: a lesson without `content` keeps all it has. */
-const kept =
-  (courseTitle: string) =>
-  ({ id, title, items }: ReadModule): SavedModule => ({
-    id,
-    title: title ?? courseTitle,
-    items: items.map((item) => ({ id: item.id, title: item.title, description: item.description })),
-  });
-
 /** The modules as a save would send them, for a course that is still as it was read. */
-export async function readDraft(
-  { db, principal: { organisationId } }: By,
-  { courseId, revision }: Draft,
-): Promise<SavedModule[]> {
-  const course = await findCourse(db, organisationId, courseId);
-  const found = course && (await findCourseModules(db, organisationId, courseId));
-  if (!found) {
-    throw noSuchCourse();
-  }
-  if (course.published) {
+export async function readDraft(by: By, { courseId, revision }: Draft): Promise<SavedModule[]> {
+  const now = await readCourseNow(by, courseId);
+  if (now.course.published && !by.mayChangePublished) {
     throw REFUSALS.published();
   }
-  if (found.revision !== revision) {
+  if (now.outline.revision !== revision) {
     throw REFUSALS.modulesChanged();
   }
-  return found.modules.map(kept(course.title));
+  return modulesOf(now);
 }
 
-function checkLimits(modules: readonly SavedModule[]): void {
+export function checkLimits(modules: readonly SavedModule[]): void {
   if (modules.length > MAX_COURSE_MODULES) {
     throw new ApiError('conflict', `A course holds at most ${MAX_COURSE_MODULES} modules`);
   }
@@ -81,7 +59,8 @@ export async function saveDraft(
   if (!body.success) {
     throw REFUSALS.onlyThere();
   }
-  const result = await saveDraftModules(by.db, actorOf(by.principal, by.requestId), {
+  const save = by.mayChangePublished ? saveCourseModules : saveDraftModules;
+  const result = await save(by.db, actorOf(by.principal, by.requestId), {
     courseId,
     revision,
     modules: body.data.modules.map(toSentModule),

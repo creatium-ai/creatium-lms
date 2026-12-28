@@ -58,6 +58,8 @@ export interface Things extends DraftThings {
   ltiTool: string;
   lineItem: string;
   scimToken: string;
+  /** What an assistant asked for in `course`. */
+  waitingChange: string;
 }
 
 /** What `seedEveryTable` leaves to be found. */
@@ -118,6 +120,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
     scimToken: (await first(schema.scimTokens)).id,
+    waitingChange: (await first(schema.waitingCourseChanges)).id,
   };
 }
 

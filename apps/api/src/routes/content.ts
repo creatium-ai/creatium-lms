@@ -27,6 +27,7 @@ import { registerProgressReportRoutes } from './progress-report.js';
 import { registerProgressSummaryRoutes } from './progress-summary.js';
 import { registerSampleCourseRoute, type SampleOptions } from './sample-course.js';
 import { registerScormPackageRoutes } from './scorm-packages.js';
+import { registerWaitingChanges } from './waiting-changes.js';
 
 /** Where uploads are kept, and played from. */
 interface Uploads {
@@ -47,6 +48,7 @@ export function registerContentRoutes(
   registerCourseRoutes(api, db, lti, sample.webOrigin);
   registerDraftCourses(api, db);
   registerDraftChanges(api, { db, lti, webOrigin: sample.webOrigin });
+  registerWaitingChanges(api, { db, lti, webOrigin: sample.webOrigin });
   registerCoursePictureRoutes(api, db);
   const { maxBytes: maxVideoBytes } = videoLimits;
   registerCourseFileRoutes(api, db, { packages: scorm?.store, videos: media, maxVideoBytes });

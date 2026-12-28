@@ -54,7 +54,9 @@ A manager of a team gets this for their own team only. Each group of tools has a
 
 People who manage courses can ask for a new course, or have a draft changed: its details, its modules, its links and the pages written here. Someone still checks and publishes it.
 
-It can change every draft of your company, not only the ones that person made. It never changes a published course, and it never publishes, assigns or deletes. The audit log says which assistant was used.
+It can change every draft of your company, not only the ones that person made. It never publishes, assigns or deletes. The audit log says which assistant was used.
+
+In a published course, a change waits. The course page shows old and new, and learners get it only after someone presses **Apply**.
 
 1. Run the registration command above again for each assistant. Without this, nobody can connect.
 2. Set `MCP_WRITE_ENABLED=true` and restart the API.
