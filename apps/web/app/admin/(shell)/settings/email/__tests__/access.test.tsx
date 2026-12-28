@@ -38,6 +38,10 @@ function answer(me = personWith('admin'), status = 200) {
     if (url.endsWith('/admin/course-emails')) {
       return Response.json({ enabled: false, problem: null, notSent: 0, unsure: 0 });
     }
+    if (url.endsWith('/admin/reminders')) {
+      const days = { daysBefore: [7, 1], daysAfter: [1, 7] };
+      return Response.json({ enabled: false, ...days, problem: null, notSent: 0, unsure: 0 });
+    }
     return Response.json({ error: { code: 'not_found' } }, { status: 404 });
   });
   vi.stubGlobal('fetch', send);
@@ -112,11 +116,12 @@ it('leaves the invite form alone once mail works', async () => {
   expect(link()).toBeNull();
 });
 
-it('has only the course emails where companies share a mail server', async () => {
+it('has only the emails to learners where companies share a mail server', async () => {
   answer(personWith('admin'), 403);
   const page = await import('../page');
   renderInTheme(await page.default());
   expect(screen.getByRole('switch', { name: 'Course emails' })).toBeTruthy();
+  expect(screen.getByRole('switch', { name: 'Due date reminders' })).toBeTruthy();
   expect(screen.queryByRole('radio')).toBeNull();
   expect((await page.generateMetadata()).title).toMatch(/^Email/);
 });

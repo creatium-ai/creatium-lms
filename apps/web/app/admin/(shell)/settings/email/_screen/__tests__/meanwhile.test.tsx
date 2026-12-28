@@ -32,7 +32,7 @@ const MICROSOFT = {
 };
 
 const show = (settings = saved({}, OPENED)) =>
-  renderInTheme(<EmailScreen settings={settings} courseEmails={null} />);
+  renderInTheme(<EmailScreen settings={settings} courseEmails={null} reminders={null} />);
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const type = (label: string, value: string) =>
   fireEvent.change(field(label), { target: { value } });

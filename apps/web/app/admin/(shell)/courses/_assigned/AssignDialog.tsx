@@ -3,17 +3,16 @@
 import { Button, Checkbox, Dialog, Notice } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
 import type { CountResult } from '../_actions/assign';
-import { alsoDueText } from '../_due/due-copy';
-import { DueField } from '../_due/DueField';
 import { dueOf } from '../_due/model';
+import { isRefused, type GivenFrom } from './already-copy';
 import {
   ASSIGN_COPY as C,
   assignFailed,
   countFailed,
   countTextFor,
   giveHeading,
-  type GivenFrom,
 } from './assign-copy';
+import { AssignDue } from './AssignDue';
 import { Subject, type AssignSubject } from './AssignSubject';
 import * as S from './styles';
 import { useAssign, type Assign, type Choice, type OnAssigned } from './useAssign';
@@ -44,7 +43,7 @@ function Count({ count, who, from, onRetry }: CountProps): JSX.Element {
     <>
       <div role="status">
         {count === null ? <S.Text>{C.counting}</S.Text> : null}
-        {count?.kind === 'counted' ? <S.Count>{countTextFor(count, who)}</S.Count> : null}
+        {count?.kind === 'counted' ? <S.Count>{countTextFor(count, who, from)}</S.Count> : null}
       </div>
       <div role="alert">
         {failure === null ? null : (
@@ -54,18 +53,6 @@ function Count({ count, who, from, onRetry }: CountProps): JSX.Element {
         )}
       </div>
     </>
-  );
-}
-
-/** The due date, and what it does to people who have the course already. The region stays. */
-function Due({ assign: { count, due, saving } }: { assign: Assign }): JSX.Element {
-  const some = count?.kind === 'counted' && count.alreadyEnrolled > 0;
-  const also = some ? alsoDueText(dueOf(due.draft)) : null;
-  return (
-    <div>
-      <DueField withDays due={due} disabled={saving} />
-      <div role="status">{also === null ? null : <S.DueNote>{also}</S.DueNote>}</div>
-    </div>
   );
 }
 
@@ -95,7 +82,7 @@ function Body({ assign, subject }: { assign: Assign; subject: AssignSubject }): 
           <Count count={count} who={choice.audience} from={from} onRetry={() => choose(choice)} />
         </div>
       )}
-      <Due assign={assign} />
+      <AssignDue assign={assign} from={from} />
       {failure === null ? null : (
         <Notice tone="warning" role="alert">
           {assignFailed(failure, from)}
@@ -103,6 +90,14 @@ function Body({ assign, subject }: { assign: Assign; subject: AssignSubject }): 
       )}
     </S.Stack>
   );
+}
+
+/** Not while counting, and not what the API would refuse. Whether it really saves, the API says. */
+function canSave({ count, due }: Assign): boolean {
+  if (count?.kind !== 'counted') {
+    return false;
+  }
+  return count.assigned === undefined || !isRefused(count.assigned.due, dueOf(due.draft));
 }
 
 export type AssignDialogProps = AssignSubject & {
@@ -119,12 +114,11 @@ export type AssignDialogProps = AssignSubject & {
 export function AssignDialog(props: AssignDialogProps): JSX.Element {
   const { group, onAssigned, onClose, returnFocus } = props;
   const assign = useAssign(onAssigned);
-  const { count, choice, saving, save, leave } = assign;
+  const { choice, saving, save, leave } = assign;
   const close = (): void => {
     leave();
     onClose();
   };
-  const ready = choice !== null && count?.kind === 'counted';
   return (
     <Dialog
       open
@@ -140,7 +134,7 @@ export function AssignDialog(props: AssignDialogProps): JSX.Element {
           <Button
             loading={saving}
             busyLabel={C.saving}
-            disabled={!ready}
+            disabled={choice === null || !canSave(assign)}
             onClick={() => void save()}
           >
             {C.save}

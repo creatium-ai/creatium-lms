@@ -124,6 +124,34 @@ describe('taking an email', () => {
     expect(await Promise.all(ids.map(rowOf))).toMatchObject([{ claim }, { claim }]);
   });
 
+  it.each(['sent', 'failed', 'given up on'])(
+    'leaves a next try while another one goes to that person, until it is %s',
+    async (how) => {
+      const retry = await queue({ tries: 1, sendAt: inMinutes(1) });
+      const fresh = await queue();
+      const first = await taken();
+      await set(retry, { sendAt: inMinutes(-1) });
+      const newer = await queue();
+      expect(await take(true)).toBeUndefined();
+      // Other people and other kinds do not wait for it.
+      await queue({ userId: await seedPerson(t.db, org, { status: 'active' }) });
+      await queue({ kind: 'other' });
+      expect(await take()).toBeDefined();
+      expect(await takeEmail(t.db, { kinds: ['other'] })).toBeDefined();
+      if (how === 'sent') {
+        await emailSent(t.db, first);
+      } else if (how === 'failed') {
+        await emailFailed(t.db, first, later('ETIMEDOUT'));
+      } else {
+        await set(fresh, { sendAt: inMinutes(-1) });
+        await endOverdueEmails(t.db, KINDS);
+      }
+      const { claim } = await taken();
+      expect(await Promise.all([retry, newer].map(rowOf))).toMatchObject([{ claim }, { claim }]);
+      expect((await rowOf(fresh)).claim).not.toBe(claim);
+    },
+  );
+
   it('leaves one for somebody who is deactivated, until they are activated again', async () => {
     await queue();
     await deactivate(new Date());

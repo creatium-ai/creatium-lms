@@ -24,7 +24,7 @@ import { isLinked, type Choice, type LinkedKind } from './choices';
 /** How long the button says "Added". */
 const ADDED_MS = 2000;
 
-/** What was said of each lesson that went in while the dialog was open, and that the last just did. */
+/** What was said each time lessons went in while the dialog was open, and that the last just did. */
 function useAdded(into: string) {
   const [added, setAdded] = useState<readonly string[]>([]);
   const [isFresh, setFresh] = useState(false);
@@ -35,9 +35,11 @@ function useAdded(into: string) {
     const timer = window.setTimeout(() => setFresh(false), ADDED_MS);
     return () => window.clearTimeout(timer);
   }, [isFresh, added]);
-  const wentIn = (title: string) => {
+  const wentIn = (titles: readonly string[]) => {
+    const [title = ''] = titles;
+    const said = titles.length > 1 ? SAID.addedAll(titles.length) : SAID.added(title, into);
     // Another module can be chosen afterwards, and that is not where this one went.
-    setAdded((before) => [...before, SAID.added(title, into)]);
+    setAdded((before) => [...before, said]);
     setFresh(true);
   };
   return { added, isFresh, wentIn, settle: () => setFresh(false) };
@@ -102,7 +104,7 @@ export function useAddForm({ draft, start, into, onSave }: AddFormOptions) {
       onSave(checked.item);
       // Ready for the next one, as several usually go in at once.
       startNext();
-      added.wentIn(checked.item.title);
+      added.wentIn([checked.item.title]);
     }
   };
   const afresh =

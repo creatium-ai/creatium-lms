@@ -12,7 +12,7 @@ function brief(text: string): string {
   return letters.length > SHOWN ? `${letters.slice(0, SHOWN).join('').trimEnd()}…` : line;
 }
 
-const quoted = (text: string): string => (text.trim() === '' ? 'empty' : `“${brief(text)}”`);
+export const quoted = (text: string): string => (text.trim() === '' ? 'empty' : `“${brief(text)}”`);
 
 /** The values with the file they stand for, so that another file is a difference too. */
 type WithFile = FormValues & SeenFile;
@@ -72,6 +72,8 @@ const SWITCHES = { fields: ['inOrder'] } as const;
 export interface TheirChanges extends Kept<FormValues> {
   /** They changed something nobody typed over, and the form shows it now. */
   hasOthers: boolean;
+  /** The picture that is there now may be one sent from this form. */
+  mayBeMine?: boolean;
 }
 
 /** The switch as I left it, else theirs. A course without lessons any more has none. */

@@ -13,6 +13,7 @@ function SelectedPicture() {
   const [attrs, setAttrs] = useState({
     pictureId: '12345678-1234-1234-1234-123456789abc',
     alt: 'Desk',
+    decorative: false,
     caption: '',
     size: 'full',
     side: null as string | null,
@@ -24,6 +25,19 @@ function SelectedPicture() {
   } as unknown as ReactNodeViewProps;
   return <PictureView {...view} />;
 }
+
+it('restores the description if the author unchecks decorative', async () => {
+  const user = userEvent.setup();
+  renderInTheme(<SelectedPicture />);
+  const checkbox = screen.getByRole('checkbox', { name: C.decorative });
+  const image = screen.getByRole('img', { name: 'Desk' });
+  await user.click(checkbox);
+  expect(image.getAttribute('alt')).toBe('');
+  expect(screen.queryByRole('textbox', { name: C.describe })).toBeNull();
+  await user.keyboard(' ');
+  expect(image.getAttribute('alt')).toBe('Desk');
+  expect(screen.getByRole('textbox', { name: C.describe })).toHaveProperty('value', 'Desk');
+});
 
 it('makes room beside a full picture and centres it again at full width', async () => {
   const user = userEvent.setup();

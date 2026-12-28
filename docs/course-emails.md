@@ -14,8 +14,9 @@ learning path, for a group, a team or everyone. Courses they get in those minute
 email, with their names and due days. Somebody who loses a course and gets it back gets an email
 again.
 
-- People added by hand or from a file get it after their invite was emailed. When no invite could be
-  emailed, they get it once they sign in.
+- People added by hand or from a file get it after their invite was emailed, and while that invite
+  still works. After it ran out or their address was changed, the email waits for a new invite and goes
+  out once, with what is still true then. Without one, they get it once they sign in.
 - People from a directory (SCIM) do not wait for an invite.
 - An email about a course that is not published waits until it is, also when that changes right before
   sending. It goes out about a minute later, and the other courses do not wait for it.

@@ -93,7 +93,10 @@ describe('a group made by hand', () => {
     await click('Edit group');
     await userEvent.clear(screen.getByRole('textbox', { name: 'Description' }));
     await click('Save');
-    expect(actions.changeGroupAction).toHaveBeenCalledWith(GROUP_ID, { description: null });
+    expect(actions.changeGroupAction).toHaveBeenCalledWith(GROUP_ID, {
+      description: null,
+      was: { description: aGroup().description },
+    });
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(document.activeElement).toBe(button('Edit group'));
   });
@@ -152,7 +155,10 @@ describe('a group made by hand', () => {
     await userEvent.clear(name);
     await userEvent.type(name, 'Field sales');
     await click('Save');
-    expect(actions.changeGroupAction).toHaveBeenLastCalledWith(GROUP_ID, { name: 'Field sales' });
+    expect(actions.changeGroupAction).toHaveBeenLastCalledWith(GROUP_ID, {
+      name: 'Field sales',
+      was: { name: 'Field sales' },
+    });
     expect(await screen.findByText('Saved.')).toBeTruthy();
   });
 });
@@ -319,7 +325,10 @@ describe('a change overtaken by someone else', () => {
     await userEvent.clear(description);
     await userEvent.type(description, 'New words');
     await click('Save');
-    expect(actions.changeGroupAction).toHaveBeenCalledWith(GROUP_ID, { description: 'New words' });
+    expect(actions.changeGroupAction).toHaveBeenCalledWith(GROUP_ID, {
+      description: 'New words',
+      was: { description: aGroup().description },
+    });
   });
 
   it('keeps the reason and focus when a sync takes the group and the form goes', async () => {

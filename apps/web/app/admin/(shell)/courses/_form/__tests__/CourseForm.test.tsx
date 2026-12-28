@@ -1,3 +1,4 @@
+import { DELETED_COURSES_COUNT } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -179,6 +180,16 @@ describe('changing a course', () => {
       shownCategory: '',
       opened: expect.any(Object) as unknown,
     });
+  });
+
+  it('has the way to the deleted courses when the storage is full', async () => {
+    const why = `Your storage is full. ${DELETED_COURSES_COUNT}`;
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'no_picture', why });
+    change(false);
+    fill(field('Course name'), 'Price talks');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const link = await screen.findByRole('link', { name: 'See deleted courses' });
+    expect(link.closest('[role="alert"]')?.textContent).toContain(why);
   });
 
   it('says why a change of type was refused', async () => {

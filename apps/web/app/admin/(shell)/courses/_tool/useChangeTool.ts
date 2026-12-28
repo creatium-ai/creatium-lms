@@ -41,7 +41,7 @@ function useKnown(course: Course) {
 }
 
 /** Sends the chosen tool, and holds what came of it. */
-function useSend(course: Course) {
+function useSend(course: Course, onSend: () => void) {
   const router = useRouter();
   const { doubt, ...known } = useKnown(course);
   const leaveStale = useFreshAfterLeaving();
@@ -50,6 +50,7 @@ function useSend(course: Course) {
   const [isDone, setIsDone] = useState(false);
   const send = async (chosen: Opened): Promise<boolean> => {
     setBusy(true);
+    onSend();
     const result = await changeToolAction(course.id, chosen).catch((): ChangeToolResult => ({
       kind: 'unreachable',
     }));
@@ -78,12 +79,15 @@ function useSend(course: Course) {
 const anyoneIn = async (learners: Learners): Promise<boolean> =>
   (await Promise.resolve(learners).catch(() => undefined)) !== 0;
 
-/** Another tool for a course, or another link in the same one, with a question where scores go. */
-export function useChangeTool(course: Course, learners: Learners) {
+/**
+ * Another tool for a course, or another link in the same one, with a question where scores go.
+ * `onSend` hears of each change as it is sent: it can be saved without an answer.
+ */
+export function useChangeTool(course: Course, learners: Learners, onSend: () => void) {
   const now = openedBy(course);
   const [step, setStep] = useState<Step>(null);
   const [chosen, setChosen] = useState(now);
-  const { isKnown, readAgain, setBusy, send, forget, ...sent } = useSend(course);
+  const { isKnown, readAgain, setBusy, send, forget, ...sent } = useSend(course, onSend);
 
   const open = () => {
     forget();

@@ -6,13 +6,16 @@ interface PackageList {
   lessons: number;
 }
 
-/** Whether all lists of files together have more files, or longer names, than one course may have. */
-export function isListedTooOften(lists: readonly PackageList[]): boolean {
+/** Which limit all lists of files together are over: how many files they have, or their names. */
+export function listedOver(lists: readonly PackageList[]): 'files' | 'names' | undefined {
   let files = 0;
   let bytes = 0;
   for (const { paths, lessons } of lists) {
     files += paths.length * lessons;
     bytes += paths.reduce((sum, path) => sum + Buffer.byteLength(path), 0) * lessons;
   }
-  return files > MAX_LISTED_FILES || bytes > MAX_LISTED_BYTES;
+  if (files > MAX_LISTED_FILES) {
+    return 'files';
+  }
+  return bytes > MAX_LISTED_BYTES ? 'names' : undefined;
 }

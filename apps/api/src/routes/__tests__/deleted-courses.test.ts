@@ -6,7 +6,7 @@ import {
   RestoredCourse,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { seedCourse, seedEnrolment, seedUnit } from '@open-lms/db/testing';
+import { seedCourse, seedEnrolment, seedLtiTool, seedUnit } from '@open-lms/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
@@ -113,10 +113,24 @@ it('brings one back as a draft, which is a course like any other again', async (
   expect(RestoredCourse.parse(answer.body)).toMatchObject({
     course: { id, title: 'Ladders', published: false },
     lost: { enrolmentRules: 0, learningPaths: 0 },
+    toolRemoved: false,
   });
   expect((await author.call('get', `/courses/${id}`)).body).toMatchObject({ id });
   expect((await list('?search=ladders')).items).toEqual([]);
   expect(linesOf(id)).toContain('deleted course restored');
+});
+
+it('says that a course is empty because its tool was removed meanwhile', async () => {
+  const { id: ltiToolId } = await seedLtiTool(w.db, w.org);
+  const tool = { kind: 'lti', completionRule: 'tool_reports', ltiToolId } as const;
+  const id = await seedCourse(w.db, w.org, { title: 'Outside', ...tool });
+  await author.call('delete', `/courses/${id}`);
+  await w.db.update(schema.ltiTools).set({ removedAt: new Date() });
+  const answer = await author.call('post', `/deleted-courses/${id}/restore`);
+  expect(RestoredCourse.parse(answer.body)).toMatchObject({
+    course: { id, content: null },
+    toolRemoved: true,
+  });
 });
 
 it('deletes one now, and records that apart', async () => {
@@ -169,7 +183,29 @@ it('deletes for good only with the deletion that was seen', async () => {
   expect((await list('?search=hoists')).items).toHaveLength(1);
 });
 
-it('brings back a course as it was deleted last, also for someone with an older list', async () => {
+it('does not bring back a course that was deleted again since the list was read', async () => {
+  const id = await deletedCourse('Pulleys');
+  const way = ({ items: [{ deletion }] }: RestorableCourseList) =>
+    `/deleted-courses/${id}/restore?deletion=${deletion}`;
+  const old = way(await list('?search=pulleys'));
+  expect((await author.call('post', old)).status).toBe(200);
+  await author.call('patch', `/courses/${id}`, { title: 'Pulleys, edited' });
+  await author.call('delete', `/courses/${id}`);
+
+  const refused = await author.call('post', old);
+  expect(refused.status).toBe(409);
+  expect(ErrorBody.parse(refused.body).error).toMatchObject({
+    code: 'conflict',
+    message: expect.stringContaining('deleted again') as string,
+    details: [{ path: 'query.deletion' }],
+  });
+  const now = await list('?search=pulleys');
+  expect(now.items).toMatchObject([{ id, title: 'Pulleys, edited' }]);
+  expect((await author.call('post', way(now))).status).toBe(200);
+  expect((await author.call('post', way(now))).status).toBe(404);
+});
+
+it('brings back a course as it was deleted last for a request that does not say which', async () => {
   const id = await deletedCourse('Winches');
   await author.call('post', `/deleted-courses/${id}/restore`);
   await author.call('patch', `/courses/${id}`, { title: 'Winches, edited' });

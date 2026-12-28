@@ -6,20 +6,38 @@ import { type CourseChangeResult, type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
 import { notDeleted } from '../not-deleted.js';
 import { readModules } from './read.js';
-import { lessonWithoutTool } from './tools.js';
+import { lessonsWithoutTool } from './tools.js';
 import { canBePublished, closedItem, type NamedItem } from './values.js';
 
 const { courses } = schema;
 
 /**
- * `not_openable`: learners could not open this item, so nobody could finish the course.
+ * `modules_changed`: they are not the ones that were seen. `not_openable`: learners could not open
+ * this item, so nobody could finish the course.
  * `tool_removed`: the same, as the tool of this item is gone. `finished` is how many people
  * publishing finished, left out when nobody.
  */
 export type PublishResult =
   | { status: 'updated'; course: CourseRow; finished?: number }
   | Exclude<CourseChangeResult, { status: 'updated' }>
+  | { status: 'modules_changed' }
   | { status: 'not_openable' | 'tool_removed'; item: NamedItem };
+
+/** Whether the course is made of something else than what was seen. Not known: no. */
+const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefined): boolean =>
+  seen !== undefined && seen !== modulesRevision;
+
+/** What a course of one part answers without a change: it is another than was seen, or so already. */
+export function asItIs(
+  found: CourseRow,
+  published: boolean,
+  seen?: number,
+): PublishResult | undefined {
+  if (published && isUnseen(found, seen)) {
+    return { status: 'modules_changed' };
+  }
+  return found.published === published ? { status: 'updated', course: found } : undefined;
+}
 
 /**
  * Holds a course whose items may change, to the end. The enrolment rules lock comes first, as
@@ -39,7 +57,14 @@ export async function holdForItems(
   return course;
 }
 
-async function refusalOf(tx: Transaction, course: CourseRow): Promise<PublishResult | undefined> {
+async function refusalOf(
+  tx: Transaction,
+  course: CourseRow,
+  seen: number | undefined,
+): Promise<PublishResult | undefined> {
+  if (isUnseen(course, seen)) {
+    return { status: 'modules_changed' };
+  }
   const { modules } = await readModules(tx, course);
   const closed = course.hasModules && closedItem(modules);
   if (closed) {
@@ -48,22 +73,23 @@ async function refusalOf(tx: Transaction, course: CourseRow): Promise<PublishRes
   if (!course.hasModules || !canBePublished(modules)) {
     return { status: 'not_launchable' };
   }
-  const item = await lessonWithoutTool(tx, course.organisationId, modules);
+  const item = (await lessonsWithoutTool(tx, course.organisationId, modules)).at(0);
   return item && { status: 'tool_removed', item };
 }
 
-/** Publishes a course made of modules, once every item in it can be opened. */
+/** Publishes a course made of modules, as it was `seen`, once every item in it can be opened. */
 export const publishModules = (
   db: Database,
   actor: AuditActor,
   courseId: string,
+  seen?: number,
 ): Promise<PublishResult> =>
   db.transaction(async (tx) => {
     const held = await holdForItems(tx, actor.organisationId, courseId);
     if (!held) {
       return { status: 'not_found' };
     }
-    const refused = await refusalOf(tx, held);
+    const refused = await refusalOf(tx, held, seen);
     if (refused) {
       return refused;
     }

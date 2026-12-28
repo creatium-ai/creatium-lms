@@ -93,7 +93,7 @@ async function alreadyDone({ db, actor }: UploadContext, uploadId: string): Prom
   return course;
 }
 
-/** Ends or reopens an upload that was not completed, unless its course was deleted meanwhile. */
+/** Ends or reopens an upload that was not completed, unless a change of its course ended it meanwhile. */
 async function letGo({ db, actor }: UploadContext, uploadId: string, err: unknown) {
   if (!(err instanceof Refused)) {
     await reopenUpload(db, uploadId);

@@ -23,7 +23,7 @@ const BY_ENROLMENT_LISTED = /, enrolments\b/;
 const KEEPS_EVERY_COURSE =
   /\.(rightJoin|fullJoin|crossJoin)\w*\(|\b(right|full|cross)( outer)? join\b/i;
 const RELATIONAL = new RegExp(String.raw`\.query\.(${NAMES})\.find(Many|First)$`);
-const CONDITION = /\b(notDeleted(In)?|isDeleted|(page|picture)CanBeFound)\b/;
+const CONDITION = /\b(notDeleted(In)?|isDeleted|(page|pictures?)CanBeFound)\b/;
 
 export interface Finding {
   /** `courses/delete.ts deleteCourse`: the file and what it is in, without a line that moves. */

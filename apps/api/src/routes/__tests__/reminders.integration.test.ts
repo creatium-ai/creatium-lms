@@ -1,0 +1,102 @@
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REMINDER_LIMITS } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
+import { openWorld, type Actor, type World } from '../../__tests__/world.js';
+
+const PATH = '/admin/reminders';
+const BODY = { enabled: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const OFF = { ...BODY, problem: null, notSent: 0, unsure: 0 };
+const mailer = { configured: true, send: vi.fn() } as const;
+
+let world: World;
+let admin: Actor;
+
+beforeAll(async () => {
+  world = await openWorld({ invites: { mailer, webOrigin: 'https://learn.example.test' } });
+  admin = await world.actor(['it_admin']);
+});
+afterAll(() => world.close());
+beforeEach(() => world.db.delete(schema.dueReminderSettings));
+
+describe('the settings of the reminders', () => {
+  it('are for those who manage the platform', async () => {
+    await request(world.server).get(PATH).expect(401);
+    for (const caller of [await world.actor(), await world.actor(['manager'])]) {
+      expect((await caller.call('get', PATH)).status).toBe(403);
+      expect((await caller.call('put', PATH, { ...BODY, enabled: true })).status).toBe(403);
+    }
+  });
+
+  it('are off until turned on, for one company', async () => {
+    expect((await admin.call('get', PATH)).body).toEqual(OFF);
+    const wanted = { enabled: true, daysBefore: [1, 14], daysAfter: [] };
+    const on = { ...OFF, enabled: true, daysBefore: [14, 1], daysAfter: [] };
+    expect((await admin.call('put', PATH, wanted)).body).toEqual(on);
+    expect((await admin.call('get', PATH)).body).toEqual(on);
+    const other = await world.actor(['it_admin'], world.otherOrg);
+    expect((await other.call('get', PATH)).body).toEqual(OFF);
+  });
+
+  it('take the days from 1 to 60, three before and three after, each once', async () => {
+    const wrong = [
+      {},
+      { enabled: true },
+      { ...BODY, enabled: 'yes' },
+      { ...BODY, organisationId: world.otherOrg },
+      { ...BODY, daysBefore: [0] },
+      { ...BODY, daysBefore: [1.5] },
+      { ...BODY, daysAfter: [61] },
+      { ...BODY, daysAfter: [1, 2, 3, 4] },
+      { ...BODY, daysAfter: [7, 7] },
+      { ...BODY, daysBefore: [], daysAfter: [] },
+      { ...BODY, was: { enabled: true } },
+    ];
+    for (const body of wrong) {
+      expect((await admin.call('put', PATH, body)).status).toBe(400);
+    }
+    const most = { ...BODY, daysBefore: [60, 2, 1], daysAfter: [1, 2, 60] };
+    expect((await admin.call('put', PATH, most)).body).toMatchObject(most);
+    expect(REMINDER_LIMITS).toEqual({
+      day: schema.MAX_REMINDER_DAY,
+      reminders: schema.MAX_REMINDERS,
+    });
+  });
+
+  it('are not saved by a page that shows what no longer stands', async () => {
+    const on = { ...BODY, enabled: true };
+    await admin
+      .call('put', PATH, { ...on, was: BODY })
+      .then(({ status }) => expect(status).toBe(200));
+    await admin.call('put', PATH, { ...BODY, was: on });
+    const late = await admin.call('put', PATH, { ...on, daysBefore: [14, 7, 1], was: on });
+    expect(late.status).toBe(409);
+    expect((late.body as { error: unknown }).error).toMatchObject({ details: [{ path: 'was' }] });
+    expect((await admin.call('get', PATH)).body).toEqual(OFF);
+  });
+
+  it('come with how many people did not get their reminder', async () => {
+    const row = { organisationId: world.org, userId: admin.id, endedAt: new Date() };
+    await world.db.insert(schema.mailQueue).values([
+      { ...row, kind: 'course_due', key: 'one', state: 'failed' },
+      { ...row, kind: 'course_assigned', key: 'two', state: 'unsure' },
+    ]);
+    expect((await admin.call('get', PATH)).body).toMatchObject({ notSent: 1, unsure: 0 });
+  });
+
+  it('cannot be turned on without email, but can be turned off', async () => {
+    const without = await openWorld({ invites: {} });
+    try {
+      const caller = await without.actor(['it_admin']);
+      expect((await caller.call('get', PATH)).body).toMatchObject({ problem: 'no_email' });
+      const refused = await caller.call('put', PATH, { ...BODY, enabled: true });
+      expect(refused.status).toBe(409);
+      expect((refused.body as { error: unknown }).error).toMatchObject({
+        details: [{ path: 'problem', message: 'no_email' }],
+      });
+      expect((await caller.call('put', PATH, BODY)).status).toBe(200);
+    } finally {
+      await without.close();
+    }
+  });
+});

@@ -3,7 +3,7 @@ import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import { lockTurn } from './pause.js';
-import { GIVE_UP_AT, isKind, mayBeTold, sendable } from './sendable.js';
+import { GIVE_UP_AT, mayBeTold, sendable } from './sendable.js';
 
 /** Longer than sending one takes, so only a server that stopped in the middle loses its email. */
 const LEASE_MINUTES = 5;
@@ -36,10 +36,27 @@ const COMPANIES = sql`companies as (
     from companies c where c.id is not null
   )`;
 
+/** Give each kind a chance even when another has a long head start. */
+function shuffled(kinds: readonly string[]): string[] {
+  const order = [...kinds];
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
 /**
- * The first one it is time for, of the first company after `after` that has one. The same index
- * gives them in this order, so it stops at the first, however long the queue is. A locked one is
- * skipped, so that nobody waits for a change to a person or a course.
+ * Whether another email of that kind is on its way to the person of the row `q`. The next one waits
+ * until it is known how that went, as what it says can depend on it. Right only under the lock of
+ * the turn. Looked up by the person, for the reason `sendable` gives.
+ */
+const ON_ITS_WAY = sql`coalesce((select true from mail_queue m where m.user_id = q.user_id
+  and m.kind = q.kind and m.state = 'sending' limit 1), false)`;
+
+/**
+ * Sort the turns first so the search can stop at the first match. Within each kind the index
+ * gives the oldest first. Skip locked rows so nobody waits for a change to a person or a course.
  *
  * With it goes all else that waits for the person, also what is new and for later. What failed
  * before keeps its own time: new ones must not use up its tries.
@@ -51,14 +68,19 @@ async function takeOne(
 ): Promise<TakenEmail | undefined> {
   const [taken] = await rowsOf<TakenEmail>(
     tx,
-    sql`with recursive ${COMPANIES}, first as (
-        select found.* from companies c
+    sql`with recursive ${COMPANIES}, turns as (
+        select c.id > ${after}::uuid as ahead, c.id, k.place, k.tried, one.kind, one.nr
+        from companies c
         cross join (values (1, ${retries}::boolean), (2, not ${retries}::boolean)) k(place, tried)
+        cross join unnest(${sql.param(shuffled(kinds))}::text[]) with ordinality as one(kind, nr)
+        order by ahead desc, c.id, k.place, one.nr
+      ), first as (
+        select found.* from turns t
         cross join lateral (select q.user_id, q.kind from mail_queue q
-          where q.organisation_id = c.id and not q.held and (q.tries > 0) = k.tried and q.send_at <= now()
-            and ${isKind(kinds)} and ${sendable('q')}
+          where q.organisation_id = t.id and not q.held and (q.tries > 0) = t.tried and q.send_at <= now()
+            and q.kind = t.kind and ${sendable('q')} and not ${ON_ITS_WAY}
           order by q.send_at limit 1 for update of q skip locked) found
-        order by c.id > ${after}::uuid desc, c.id, k.place limit 1
+        order by t.ahead desc, t.id, t.place, t.nr limit 1
       ), claimed as (select gen_random_uuid() as claim)
       update mail_queue t set state = 'sending', claim = claimed.claim,
         send_at = now() + make_interval(mins => ${LEASE_MINUTES}), give_up_at = ${GIVE_UP_AT}
@@ -90,11 +112,31 @@ export function takeEmail(db: Database, which: WhichEmail): Promise<TakenEmail |
 
 /**
  * Puts back what may not be told any more since the email was taken, as its course is not published
- * now, or its person was deactivated. It is held, and goes out once it may. To call right before
- * the email is written, which is then about what is left of the claim.
+ * now, or its person was deactivated. It is held, and goes out once it may. Writers get this from
+ * `readForEmail`.
  */
 export async function putBackEmails(db: Database, { claim }: TakenEmail): Promise<void> {
   await db.execute(sql`update mail_queue q set state = 'waiting', claim = null, held = true,
       send_at = now(), give_up_at = null
     where q.claim = ${claim} and q.state = 'sending' and not ${mayBeTold('q')}`);
 }
+
+/**
+ * Reads what an email says, right before it is sent. First it puts back what may not be told any
+ * more, so the email is about what is left of the claim.
+ *
+ * Both see the same moment, so each thing is either told of as it was then, or waits. When the rows
+ * of the queue are changed meanwhile this fails, and the email is tried again.
+ */
+export const readForEmail = <T>(
+  db: Database,
+  taken: TakenEmail,
+  read: (tx: Transaction) => Promise<T>,
+): Promise<T> =>
+  db.transaction(
+    async (tx) => {
+      await putBackEmails(tx, taken);
+      return read(tx);
+    },
+    { isolationLevel: 'repeatable read' },
+  );

@@ -11,6 +11,8 @@ this have none.
 Both can be changed or taken away later, from the menu of the row. It needs the same permission as
 assigning (`enrolments.manage`), and the audit log keeps each change.
 
+Learners can get [an email before and after the date](due-reminders.md).
+
 ## The rules
 
 - **The earliest date counts** when a person has the course in several ways.
@@ -65,9 +67,13 @@ the People tab of a course, for anyone enrolled there, with the same permission.
 | `GET /progress/people/{id}/courses`                | `dueAt`, `overdue`                       |
 | `PUT`, `PATCH /courses/{id}/enrolments/{userId}`   | takes `due`, answers `ownDueAt`          |
 | `POST`, `PATCH /courses/{id}/enrolment-rules`      | takes `due`, answers `due`               |
+| `POST /courses/{id}/enrolment-rules/dry-run`       | answers `assigned.due`                   |
 
 `due` is `{ "kind": "none" }`, `{ "kind": "fixed", "at": "2027-01-12T23:59:59Z" }` or, for a rule,
 `{ "kind": "relative", "days": 14 }`.
+
+`assigned` is there only when the very audience asked about has the course by a rule already. Saving
+the same again then changes nothing, and saving another due date is answered with `409`.
 
 When a due date is changed, `dueWas` can come with `due`: what the sender saw, in the same shape. For
 one person that is `ownDueAt`, for a rule its `due`. If it is no longer that, the answer is 409

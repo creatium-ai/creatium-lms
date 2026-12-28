@@ -1,14 +1,17 @@
 import type { AuditEvent, Permission } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { anAuditEvent } from '../../../../../../../test/audit';
+import { aCourse, COURSE_ID } from '../../../../../../../test/courses';
 import { aPerson, PERSON_ID } from '../../../../../../../test/people';
 import { fetchAuditEvents } from '../../../../../../_api/audit-events';
+import { loadCourse } from '../../../../../../_api/courses';
 import { loadPerson } from '../../../../../../_api/people';
 import { toAuditRow } from '../../_copy/sentence';
 import { NO_FILTERS } from '../address';
 import { loadAudit } from '../load';
 
 vi.mock('../../../../../../_api/audit-events', () => ({ fetchAuditEvents: vi.fn() }));
+vi.mock('../../../../../../_api/courses', () => ({ loadCourse: vi.fn() }));
 vi.mock('../../../../../../_api/people', () => ({ loadPerson: vi.fn() }));
 vi.mock('../connections', () => ({
   connectionTimesOf: vi.fn().mockResolvedValue({ t1: '2026-10-14T14:20:00.000Z' }),
@@ -27,6 +30,7 @@ const page = (items: AuditEvent[], nextCursor: string | null = null, total?: num
 beforeEach(() => {
   vi.mocked(fetchAuditEvents).mockReset();
   vi.mocked(loadPerson).mockReset();
+  vi.mocked(loadCourse).mockReset();
 });
 
 describe('reading a page of the log', () => {
@@ -40,7 +44,7 @@ describe('reading a page of the log', () => {
       next: 'c2',
       total: 87,
       recovered: false,
-      names: { who: null, about: null },
+      names: { who: null, about: null, course: null },
     });
   });
 
@@ -60,6 +64,39 @@ describe('reading a page of the log', () => {
   });
 });
 
+describe('the selected course', () => {
+  const state = { ...NO_FILTERS, course: COURSE_ID };
+  const course = aCourse();
+  const permissions = [...MAY, 'courses.manage'] as const;
+
+  it('asks for edits to this course and uses the title in the records', async () => {
+    const subject = {
+      type: 'course',
+      id: COURSE_ID,
+      name: course.title,
+      status: 'active',
+    } as const;
+    vi.mocked(fetchAuditEvents).mockResolvedValue(
+      page([anAuditEvent({ action: 'course.updated', subject })]),
+    );
+    const view = await loadAudit(state, permissions);
+    expect(fetchAuditEvents).toHaveBeenCalledWith(
+      `subjectType=course&subjectId=${COURSE_ID}&limit=50&total=true`,
+    );
+    expect(view.names.course).toBe(course.title);
+    expect(loadCourse).not.toHaveBeenCalled();
+  });
+
+  it('looks up the title on an empty page only with course access', async () => {
+    vi.mocked(fetchAuditEvents).mockResolvedValue(page([]));
+    await loadAudit(state, MAY);
+    expect(loadCourse).not.toHaveBeenCalled();
+    vi.mocked(loadCourse).mockResolvedValue({ ok: true, data: course });
+    expect((await loadAudit(state, permissions)).names.course).toBe(course.title);
+    expect(loadCourse).toHaveBeenCalledWith(COURSE_ID);
+  });
+});
+
 describe('naming the people the filters hold', () => {
   it('takes the name from the records when they have it', async () => {
     const event = anAuditEvent({
@@ -67,7 +104,7 @@ describe('naming the people the filters hold', () => {
     });
     vi.mocked(fetchAuditEvents).mockResolvedValue(page([event]));
     const view = await loadAudit({ ...NO_FILTERS, about: PERSON_ID }, MAY);
-    expect(view.names).toEqual({ who: null, about: 'Rosa Lind' });
+    expect(view.names).toEqual({ who: null, about: 'Rosa Lind', course: null });
     expect(loadPerson).not.toHaveBeenCalled();
   });
 

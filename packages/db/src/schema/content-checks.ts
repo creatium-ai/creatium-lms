@@ -63,6 +63,14 @@ export const namedByItem = (
   t: Record<'kind' | 'pageId' | 'ltiToolId' | 'organisationId', AnyPgColumn>,
 ) => [...pageOfOrganisation(table, t), ...toolOfOrganisation(table, t)];
 
+/** A written page is required for a page lesson and optional around a SCORM package. */
+const pageFitsKind = (table: string, t: ContentColumns) =>
+  check(
+    `${table}_page_fits_kind`,
+    sql`case ${t.kind} when 'page' then ${t.pageId} is not null
+      when 'scorm' then true else ${t.pageId} is null end`,
+  );
+
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
   check(
@@ -81,7 +89,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} = 'page' and ${t.completionRule} = 'on_confirm'
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
   ),
-  check(`${table}_page_fits_kind`, sql`(${t.pageId} is not null) = (${t.kind} = 'page')`),
+  pageFitsKind(table, t),
   check(
     `${table}_launch_target_fits_kind`,
     sql`(${t.launchTargetId} is not null) = (${t.kind} in ('coach', 'roleplay'))`,

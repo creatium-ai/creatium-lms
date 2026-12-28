@@ -24,7 +24,7 @@ const ENTRY = {
   icon: 'chat',
   summary: 'The coach your people see.',
 } as const;
-const NONE: AiCoachView = { isOn: true, name: null, url: null, picture: null };
+const NONE: AiCoachView = { isOn: true, name: null, url: null, picture: null, version: null };
 const INSTALL: InstallCoach = { name: 'Coach', picture: null, url: null };
 const LINK = 'https://coach.example.org/i/1';
 
@@ -121,7 +121,7 @@ describe('the AI coach page', () => {
     vi.mocked(changeCoachPictureAction).mockResolvedValue({ kind: 'done', coach: NONE });
     fireEvent.click(button(COPY.save));
     expect(await screen.findByText(COPY.saved)).toBeTruthy();
-    expect(changeCoachPictureAction).toHaveBeenLastCalledWith(null);
+    expect(changeCoachPictureAction).toHaveBeenLastCalledWith(null, null);
   });
 
   it.each(['http://coach.example.org', 'javascript:alert(1)', 'coach'])(
@@ -162,12 +162,12 @@ describe('the AI coach page', () => {
   );
 
   it('takes the picture away', async () => {
-    show({ picture: '/learner-api/me/coach-picture?v=1' });
+    show({ picture: '/learner-api/me/coach-picture?v=1', version: '1' });
     fireEvent.click(button(COPY.removePicture));
     expect(screen.queryByRole('img', { name: 'Coach' })).toBeNull();
     vi.mocked(changeCoachPictureAction).mockResolvedValue({ kind: 'done', coach: NONE });
     fireEvent.click(button(COPY.save));
     expect(await screen.findByText(COPY.saved)).toBeTruthy();
-    expect(changeCoachPictureAction).toHaveBeenCalledWith(null);
+    expect(changeCoachPictureAction).toHaveBeenCalledWith(null, '1');
   });
 });

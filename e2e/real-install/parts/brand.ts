@@ -49,7 +49,7 @@ const button = (page: Page, name: string): Locator =>
 
 async function openBrand(page: Page): Promise<void> {
   await new AdminShellPage(page).openShell(PATH);
-  await expect(page.getByText('Everything here is live.')).toBeVisible();
+  await expect(button(page, 'Publish')).toBeDisabled();
 }
 
 async function publish(page: Page): Promise<void> {

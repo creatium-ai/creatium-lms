@@ -42,10 +42,31 @@ export const note = (theme: Theme): CSSObject => ({
 
 const line = (theme: Theme): string => `1px solid var(--line, ${theme.maker.border.default})`;
 
+// Keep both fades outside a table that fits. Only a scrollable table has an active timeline.
+const phoneEdges: CSSObject = {
+  '@supports (animation-timeline: scroll(self inline))': {
+    '@keyframes lesson-table-edges': {
+      from: { maskSize: 'calc(100% + 20px) 100%', maskPosition: 'right' },
+      '8%, 92%': { maskSize: '100% 100%', maskPosition: 'center' },
+      to: { maskSize: 'calc(100% + 20px) 100%', maskPosition: 'left' },
+    },
+    maskImage:
+      'linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent)',
+    maskSize: 'calc(100% + 40px) 100%',
+    maskPosition: 'center',
+    maskRepeat: 'no-repeat',
+    animation: 'lesson-table-edges linear both',
+    animationTimeline: 'scroll(self inline)',
+    '&:dir(rtl)': { animationDirection: 'reverse' },
+    '&:focus-visible': { maskImage: 'none' },
+  },
+};
+
 /** On a phone a wide table moves in itself, and the page stays where it is. */
 export const table = (theme: Theme): CSSObject => ({
   margin: '0 0 1em',
   overflowX: 'auto',
+  [theme.breakpoints.down('sm')]: phoneEdges,
   border: line(theme),
   borderRadius: CORNER,
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },

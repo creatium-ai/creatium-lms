@@ -1,10 +1,12 @@
 // PATCH /course-categories of the mock API.
-import type { Course, RenameCategoryBody } from '@open-lms/contracts';
+import { oneSpelling, type Course, type RenameCategoryBody } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 
 const LONGEST = 60;
 
-const same = (a: string | null, b: string): boolean => a?.toLowerCase() === b.toLowerCase();
+const seen = (name: string): string => oneSpelling(name).toLowerCase();
+// The mock has no two that only look the same, so one comparison does.
+const same = (a: string | null, b: string): boolean => a !== null && seen(a) === seen(b);
 const isName = (name: unknown): name is string =>
   typeof name === 'string' && name !== '' && name.length <= LONGEST;
 
@@ -20,7 +22,7 @@ function file(courses: Course[], { from, to, merge = false }: RenameCategoryBody
   if (other && !merge) {
     return failure('conflict', wrong('body.to'));
   }
-  const category = other?.category ?? to;
+  const category = other?.category ?? oneSpelling(to);
   for (const course of mine) {
     course.category = category;
   }

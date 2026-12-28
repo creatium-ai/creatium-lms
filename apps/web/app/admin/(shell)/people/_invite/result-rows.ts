@@ -3,7 +3,8 @@ import { FAILED_AGAIN, NO_EMAIL_SENT } from '../_copy/invites';
 import type { Resent } from './resend-outcome';
 
 /** What one line of the results says. */
-export type RowStatus = 'sent' | 'link' | 'failed' | 'member' | 'deactivated' | 'invalid';
+export type RowStatus =
+  'sent' | 'link' | 'failed' | 'unsure' | 'recent' | 'member' | 'deactivated' | 'invalid';
 
 /** How a deactivated person comes back, by whether they signed in before and who is asking. */
 export type WayBack = 'reactivate_then_invite' | 'reactivate' | 'ask';
@@ -26,13 +27,15 @@ export interface ResultRow {
 const knownAs = ({ deactivated }: InviteResult): RowStatus =>
   deactivated ? 'deactivated' : 'member';
 
+const NOT_SENT = { just_invited: 'recent', invalid: 'invalid' } as const;
+
 function statusOf(result: InviteResult): RowStatus {
   const { outcome, mail } = result;
   if (outcome !== 'invited') {
-    return outcome === 'invalid' ? 'invalid' : knownAs(result);
+    return outcome === 'already_member' ? knownAs(result) : NOT_SENT[outcome];
   }
   if (mail === 'failed') {
-    return 'failed';
+    return result.unsure ? 'unsure' : 'failed';
   }
   return mail === 'not_configured' ? 'link' : 'sent';
 }
@@ -59,7 +62,7 @@ export function rowOf(result: InviteResult): ResultRow {
     status,
     wayBack: wayBackOf(result),
     link: result.link ?? null,
-    personId: status === 'failed' ? (result.personId ?? null) : null,
+    personId: status === 'failed' || status === 'unsure' ? (result.personId ?? null) : null,
     note: null,
   };
 }
@@ -84,6 +87,7 @@ export function summaryOf(results: readonly InviteResult[]): string {
   const members = count(results, 'member');
   const parts: [number, string][] = [
     [results.filter((result) => result.outcome === 'invited').length, 'invited'],
+    [count(results, 'recent'), 'invited a moment ago'],
     [members, members === 1 ? 'already a member' : 'already members'],
     [count(results, 'deactivated'), 'deactivated'],
     [count(results, 'invalid'), 'not valid'],
@@ -102,6 +106,10 @@ export const hasLinks = (rows: readonly ResultRow[]): boolean =>
 
 /** The line after its invite was sent again. A new link replaces the old one, which stopped working. */
 export function afterResend(row: ResultRow, outcome: Resent): ResultRow {
+  if (outcome.kind !== 'sent' && outcome.because === 'unsure') {
+    const link = outcome.kind === 'link' ? outcome.link : null;
+    return { ...row, status: 'unsure', link, note: null };
+  }
   if (outcome.kind === 'said') {
     return { ...row, note: outcome.text };
   }

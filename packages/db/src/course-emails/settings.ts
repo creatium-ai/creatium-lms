@@ -1,8 +1,9 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
+import { dropWaiting } from '../mail-queue/index.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
-import { courseEmailSettings, mailQueue } from '../schema.js';
+import { courseEmailSettings } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
 /** The kind in the mail queue. The trigger on `enrolments` writes it too. */
@@ -34,15 +35,7 @@ async function turn(tx: Transaction, organisationId: string, on: boolean): Promi
     .delete(courseEmailSettings)
     .where(eq(courseEmailSettings.organisationId, organisationId))
     .returning();
-  await tx
-    .delete(mailQueue)
-    .where(
-      and(
-        eq(mailQueue.organisationId, organisationId),
-        eq(mailQueue.kind, COURSE_ASSIGNED),
-        isNull(mailQueue.endedAt),
-      ),
-    );
+  await dropWaiting(tx, organisationId, COURSE_ASSIGNED);
   return removed.length > 0;
 }
 
@@ -67,33 +60,4 @@ export function turnCourseEmails(
     }
     return 'saved';
   });
-}
-
-/** So many people, of the emails of the last week. */
-export interface NotEmailed {
-  /** Given up, or still tried again. Not somebody who is deactivated: they are to get none. */
-  notSent: number;
-  /** The mail server may have it, and never said so. It is not sent again. */
-  unsure: number;
-}
-
-export async function countNotEmailed(db: Database, organisationId: string): Promise<NotEmailed> {
-  const { state, failure, giveUpAt, kind, createdAt, userId } = mailQueue;
-  const people = sql`count(distinct ${userId})`;
-  const givenUp = sql`${state} = 'failed' and ${failure} is distinct from 'DEACTIVATED'`;
-  const notSent = sql`(${givenUp}) or (${state} = 'waiting' and ${giveUpAt} is not null)`;
-  const [counted] = await db
-    .select({
-      notSent: sql<number>`(${people} filter (where ${notSent}))::int`,
-      unsure: sql<number>`(${people} filter (where ${state} = 'unsure'))::int`,
-    })
-    .from(mailQueue)
-    .where(
-      and(
-        eq(mailQueue.organisationId, organisationId),
-        eq(kind, COURSE_ASSIGNED),
-        sql`${createdAt} > now() - interval '7 days'`,
-      ),
-    );
-  return counted;
 }

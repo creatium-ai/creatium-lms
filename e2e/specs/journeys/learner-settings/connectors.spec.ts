@@ -42,9 +42,12 @@ test.describe('Connectors in Settings', () => {
     await test.step('lets coaches use what is read, until it is turned off', async () => {
       const coaches = learner.main.getByRole('switch', { name: /Coaches and roleplays may use/ });
       await expect(coaches).toBeChecked();
+      const readAgain = page.waitForResponse(/\/learner-api\/me\/connectors$/);
       await coaches.click();
       await expect(learner.main.getByText(/no longer use Google Drive/)).toBeVisible();
       await expect(coaches).not.toBeChecked();
+      await (await readAgain).finished();
+      await expect(learner.main.getByText(/shown to you only/)).toBeVisible();
       await expectNoA11yViolations(page);
       await page.reload();
       await learner.main.getByRole('button', { name: 'Google Drive', exact: true }).click();
@@ -54,8 +57,8 @@ test.describe('Connectors in Settings', () => {
       await learner.button('Disconnect Google Drive').click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await expectNoA11yViolations(page);
-      // The page reads itself again after this. A reload before that ends would cut it off.
-      const readAgain = page.waitForResponse(/\/settings\?_rsc=/);
+      // The page asks for the accounts again after this. A reload before that ends would cut it off.
+      const readAgain = page.waitForResponse(/\/learner-api\/me\/connectors$/);
       await page.getByRole('alertdialog').getByRole('button', { name: 'Disconnect' }).click();
       await expect(learner.main.getByText('Google Drive is disconnected.')).toBeVisible();
       await expect(learner.button('Connect Google Drive')).toBeFocused();

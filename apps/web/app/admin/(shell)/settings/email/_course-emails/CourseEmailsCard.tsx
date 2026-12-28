@@ -1,21 +1,12 @@
 'use client';
 
 import type { CourseEmails } from '@open-lms/contracts';
-import { Notice, SectionCard, Switch } from '@open-lms/maker-ui';
-import { useId, useRef, useState, type JSX } from 'react';
+import { useRef, useState, type JSX } from 'react';
 import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import { changeCourseEmailsAction, readCourseEmailsAction } from './actions';
 import type { CourseEmailsResult } from './change';
-import {
-  failureText,
-  NOT_KEPT,
-  NOTE,
-  PROBLEMS,
-  TITLE,
-  troubleOf,
-  UNKNOWN,
-  UNREADABLE,
-} from './copy';
+import { failureText, NOT_KEPT, NOTE, TITLE, UNKNOWN } from './copy';
+import { EmailsCard, UnreadableCard } from './EmailsCard';
 
 /** What the switch is to show after a change, and what to say. `isOn` null: it cannot be told. */
 async function outcomeOf(enabled: boolean): Promise<{ isOn: boolean | null; said: string | null }> {
@@ -45,6 +36,8 @@ function useSwitch(saved: boolean) {
   const [isOn, setIsOn] = useState(saved);
   const [isUnknown, setIsUnknown] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  // Guard a second activation even before React renders the saving state.
   const sending = useRef(false);
   const leaveStale = useFreshAfterLeaving();
 
@@ -53,6 +46,7 @@ function useSwitch(saved: boolean) {
       return;
     }
     sending.current = true;
+    setIsSaving(true);
     setFailure(null);
     setIsOn(enabled);
     const outcome = await outcomeOf(enabled);
@@ -63,65 +57,27 @@ function useSwitch(saved: boolean) {
     setIsOn(outcome.isOn ?? enabled);
     setFailure(outcome.said);
     sending.current = false;
+    setIsSaving(false);
   };
-  return { isOn, isUnknown, failure, turn };
-}
-
-type State = ReturnType<typeof useSwitch>;
-
-function Toggle({
-  isOn,
-  turn,
-  noteId,
-}: Pick<State, 'isOn' | 'turn'> & { noteId: string }): JSX.Element {
-  return (
-    <Switch
-      aria-label={TITLE}
-      aria-describedby={noteId}
-      checked={isOn}
-      onChange={(on) => void turn(on)}
-    />
-  );
-}
-
-/** What the admin has to know, or nothing: an empty card body would leave a gap. */
-function said(current: CourseEmails, failure: string | null) {
-  if (failure) {
-    return (
-      <Notice tone="warning" role="alert">
-        {failure}
-      </Notice>
-    );
-  }
-  if (current.problem) {
-    return <Notice>{PROBLEMS[current.problem]}</Notice>;
-  }
-  const trouble = troubleOf(current);
-  return trouble ? <Notice tone="warning">{trouble}</Notice> : null;
+  return { isOn, isUnknown, isSaving, failure, turn };
 }
 
 function Card({ current }: { current: CourseEmails }): JSX.Element {
-  const state = useSwitch(current.enabled);
-  const noteId = useId();
-  // What is on can be turned off, also while no email can go out. A switch shows nothing unknown.
-  const isOffered = !state.isUnknown && (!current.problem || state.isOn);
+  const { isOn, isUnknown, isSaving, failure, turn } = useSwitch(current.enabled);
   return (
-    <SectionCard
+    <EmailsCard
       title={TITLE}
-      description={<span id={noteId}>{NOTE}</span>}
-      actions={isOffered ? <Toggle {...state} noteId={noteId} /> : undefined}
-    >
-      {said(current, state.failure)}
-    </SectionCard>
+      note={NOTE}
+      current={current}
+      isOn={isOn}
+      isUnknown={isUnknown}
+      isSaving={isSaving}
+      onTurn={(on) => void turn(on)}
+      failure={failure}
+    />
   );
 }
 
 /** Whether learners get an email about a new course. Null when that could not be read. */
 export const CourseEmailsCard = ({ current }: { current: CourseEmails | null }): JSX.Element =>
-  current ? (
-    <Card current={current} />
-  ) : (
-    <SectionCard title={TITLE}>
-      <Notice tone="warning">{UNREADABLE}</Notice>
-    </SectionCard>
-  );
+  current ? <Card current={current} /> : <UnreadableCard title={TITLE} />;

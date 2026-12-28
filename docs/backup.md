@@ -149,7 +149,7 @@ rest, keep a separate off-site copy and test a restore before expiring older cop
    ```
 
 Emails that waited in the backup are [not sent](mail-queue.md): they may have gone out since it was
-made.
+made. [Due date reminders](due-reminders.md) begin again the next day.
 
 ## Rehearse recovery
 

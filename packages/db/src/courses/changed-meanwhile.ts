@@ -1,8 +1,10 @@
 import { contentColumns, type CourseContentValues, type CourseRow } from './content-values.js';
+import { written } from './opens-another.js';
+import { sameText } from './same-text.js';
 
-const TEXTS = ['title', 'description', 'objectives'] as const;
+const TEXTS = ['title', 'description', 'objectives', 'category'] as const;
 type TextField = (typeof TEXTS)[number];
-export type ComparedField = TextField | 'content';
+export type ComparedField = TextField | 'content' | 'coverVersion';
 
 export interface CourseChanges {
   title?: string;
@@ -21,6 +23,8 @@ export interface CourseChanges {
 export type CourseSeen = Partial<Pick<CourseRow, TextField>> & {
   /** Null: it opened nothing yet. */
   content?: ContentSeen | null;
+  /** Which uploaded picture it had. Null: none. */
+  coverVersion?: string | null;
 };
 
 /** `videoId`: which uploaded file it was. Left out, any file counts as that one. */
@@ -44,13 +48,13 @@ const plain = (value: Text): string =>
 
 const isSame = (one: Text, other: Text): boolean => plain(one) === plain(other);
 
+/** Letter case tells no two categories apart. */
+const isSameCategory = (one: string | null, other: string | null): boolean =>
+  sameText(one ?? '') === sameText(other ?? '');
+
 const isFile = ({ contentUrl }: ContentSeen): boolean => contentUrl === undefined;
 const hasFile = ({ videoId }: CourseRow, seen: string | undefined): boolean =>
   seen === undefined ? videoId !== null : videoId === seen;
-
-/** An address the way it is written out for a save. A row can be older than that rule. */
-const written = (value: unknown): unknown =>
-  typeof value === 'string' && URL.canParse(value) ? new URL(value).href : value;
 
 /** Whether it opens just that: an address belongs to its type, its length and how it is done. */
 function opens(stored: CourseRow, content: ContentSeen | null): boolean {
@@ -72,10 +76,27 @@ const withFileOf = ({ content, ...texts }: CourseSeen, was: CourseSeen): CourseS
   content: content && isFile(content) ? { ...content, videoId: was.content?.videoId } : content,
 });
 
-const isIn = (stored: CourseRow, field: ComparedField, seen: CourseSeen): boolean =>
-  field === 'content'
-    ? opens(stored, seen.content ?? null)
+function isIn(stored: CourseRow, field: TextField | 'content', seen: CourseSeen): boolean {
+  if (field === 'content') {
+    return opens(stored, seen.content ?? null);
+  }
+  return field === 'category'
+    ? isSameCategory(stored.category, seen.category ?? null)
     : isSame(stored[field], seen[field] ?? null);
+}
+
+type Changes = CourseSeen & Pick<CourseChanges, 'thumbnailUrl' | 'coverPhoto'>;
+
+/** Another picture was chosen, and would delete an uploaded one that its author did not see. */
+const hidesUnseen = (
+  stored: CourseRow,
+  { thumbnailUrl, coverPhoto }: Changes,
+  { coverVersion }: CourseSeen,
+): boolean =>
+  Boolean(thumbnailUrl ?? coverPhoto) &&
+  coverVersion !== undefined &&
+  stored.coverVersion !== null &&
+  stored.coverVersion !== coverVersion;
 
 /** Someone else changed these since the author saw them, so nothing was saved. */
 export interface ChangedMeanwhile {
@@ -89,13 +110,16 @@ export interface ChangedMeanwhile {
  */
 export function changedMeanwhile(
   stored: CourseRow,
-  changes: CourseSeen,
+  changes: Changes,
   was: CourseSeen,
 ): ChangedMeanwhile | null {
   const mine = withFileOf(changes, was);
-  const fields = ([...TEXTS, 'content'] as const).filter((field) => {
+  const fields: ComparedField[] = ([...TEXTS, 'content'] as const).filter((field) => {
     const isCompared = changes[field] !== undefined && was[field] !== undefined;
     return isCompared && !isIn(stored, field, was) && !isIn(stored, field, mine);
   });
+  if (hidesUnseen(stored, changes, was)) {
+    fields.push('coverVersion');
+  }
   return fields.length > 0 ? { status: 'changed_meanwhile', fields } : null;
 }

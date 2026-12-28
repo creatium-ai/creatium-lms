@@ -53,12 +53,12 @@ describeBackAfterNoAnswer([
   screenOf(
     'a course that is deleted',
     () => useDeleteCourse(aCourse(), vi.fn()),
-    (now) => now.confirm(),
+    (now) => now.confirm(now.published),
     FORBIDDEN,
   ),
   screenOf(
     'the tool a course opens',
-    () => useChangeTool(aToolCourse(), 0),
+    () => useChangeTool(aToolCourse(), 0, vi.fn()),
     (now) => now.submit(),
     { ...FORBIDDEN, first: (now) => now.link('https://tool.example.com/another') },
   ),

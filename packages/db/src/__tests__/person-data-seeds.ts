@@ -97,6 +97,19 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
     .select()
     .from(schema.enrolments)
     .where(and(eq(schema.enrolments.userId, person.id), eq(schema.enrolments.courseId, courseId)));
+  await db
+    .insert(schema.surveyAsked)
+    .values({ organisationId, enrolmentId: enrolment.id, outcome: 'sent' });
+  await db.insert(schema.surveyAnswers).values([
+    {
+      ...place,
+      courseId,
+      shown: true,
+      answeredAt: new Date(),
+      answers: { note: { text: person.name } },
+    },
+    { organisationId, courseId, shown: true, answers: { note: { text: 'Anonymous feedback' } } },
+  ]);
   const [attempt] = await db
     .insert(schema.attempts)
     .values({ organisationId, enrolmentId: enrolment.id, progress: 0.5, state: { position: 12 } })

@@ -1,7 +1,13 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type PlayedPackage } from '@open-lms/db';
 import { toLinkShown } from '../routes/link-shown.js';
-import { type ContentInFile, type CourseFile, HEADER, type ItemContentInFile } from './format.js';
+import {
+  type ContentInFile,
+  type CourseFile,
+  HEADER,
+  type ItemContentInFile,
+  WRAPPED_SCORM_VERSION,
+} from './format.js';
 import { captionsName, foldersOf, pagesOf, videoName } from './names.js';
 import { type Identifiers } from './which-lesson.js';
 
@@ -16,7 +22,12 @@ interface Names {
   identifiers: Identifiers;
 }
 
-function packageContent(names: Names, kind: 'scorm' | 'cmi5', itemId: string | null) {
+function packageContent(
+  names: Names,
+  kind: 'scorm' | 'cmi5',
+  itemId: string | null,
+  page?: string,
+) {
   const played = names.played.get(itemId);
   const folder = played && names.folders.get(played.storagePrefix);
   if (!folder) {
@@ -27,7 +38,13 @@ function packageContent(names: Names, kind: 'scorm' | 'cmi5', itemId: string | n
   }
   const identifier = names.identifiers.get(itemId);
   const launch = played.launchHref ?? '';
-  return { kind, package: folder, launch, ...(identifier && { identifier }) };
+  return {
+    kind,
+    package: folder,
+    launch,
+    ...(identifier && { identifier }),
+    ...(page && { page }),
+  };
 }
 
 /** What is at an address: the columns that say how it is opened and when it is done. */
@@ -60,7 +77,8 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
     return { kind: 'tool' };
   }
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
-    return packageContent(names, row.kind, itemId);
+    const page = 'pageId' in row && row.pageId ? names.pages.get(row.pageId) : undefined;
+    return packageContent(names, row.kind, itemId, page);
   }
   if ('pageId' in row && row.pageId) {
     return { kind: 'page', page: names.pages.get(row.pageId) as string };
@@ -126,6 +144,10 @@ export function describe(
       }));
   return {
     ...HEADER,
+    // Leave ordinary exports readable by earlier installations.
+    version: items.some((item) => item.kind === 'scorm' && item.pageId)
+      ? WRAPPED_SCORM_VERSION
+      : HEADER.version,
     title: course.title,
     description: course.description,
     objectives: course.objectives,

@@ -2,21 +2,25 @@
 export interface Abilities {
   /** See who is enrolled and how far they are. An author cannot. */
   readProgress: boolean;
+  manageCourses: boolean;
   /** Choosing people means searching for them, so this needs both permissions. */
   enrol: boolean;
   /** Take the course from a person, a group or a team, and see which groups and teams have it. */
   remove: boolean;
   /** Find groups by name. A manager of some teams cannot. */
   readGroups: boolean;
+  readAudit: boolean;
 }
 
 export function abilitiesOf(permissions: readonly string[]): Abilities {
   const readPeople = permissions.includes('people.read');
   const manage = permissions.includes('enrolments.manage');
   return {
+    manageCourses: permissions.includes('courses.manage'),
     readProgress: permissions.includes('progress.read'),
     enrol: manage && readPeople,
     remove: manage,
     readGroups: readPeople,
+    readAudit: permissions.includes('audit.read'),
   };
 }
