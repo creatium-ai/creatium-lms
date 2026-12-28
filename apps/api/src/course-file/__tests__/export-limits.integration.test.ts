@@ -23,8 +23,8 @@ beforeAll(async () => {
 afterAll(() => w.close());
 
 /** The course with more files in its SCORM package. */
-function withFiles(paths: readonly string[]): CourseContents {
-  const added = paths.map((path) => ({ path, size: 1 }));
+function withFiles(paths: readonly string[], size = 1): CourseContents {
+  const added = paths.map((path) => ({ path, size }));
   return {
     ...whole,
     uploads: whole.uploads.map((upload) =>
@@ -40,6 +40,16 @@ describe('the number of files of a course', () => {
     expect(() => checkSize(withFiles(numbered(room)))).not.toThrow();
     expect(() => checkSize(withFiles(numbered(room + 1)))).toThrow(/20,000 files/);
   });
+});
+
+it('counts written pages against the archive byte limit', () => {
+  const room = 64 * 1024;
+  const nearLimit = withFiles(['media.mp4'], COURSE_FILE_LIMITS.maxUploadBytes - room);
+  expect(() => checkSize(nearLimit)).not.toThrow();
+
+  // Both fixture pages can hold another 48 KiB of text. Only their sizes are needed here.
+  const written = { ...nearLimit.written, bytes: nearLimit.written.bytes + 2 * 48 * 1024 };
+  expect(() => checkSize({ ...nearLimit, written })).toThrow(/512 MiB/);
 });
 
 /** The course with its SCORM package played by this many lessons, with these files in it. */
