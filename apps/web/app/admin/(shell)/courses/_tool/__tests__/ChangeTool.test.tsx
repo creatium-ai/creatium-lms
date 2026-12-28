@@ -225,6 +225,36 @@ describe('after a change to another tool that got no answer', () => {
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('still asks about scores when a course read arrived before the save answered', async () => {
+    const saving = Promise.withResolvers<never>();
+    vi.mocked(changeToolAction).mockReturnValueOnce(saving.promise);
+    const again = show(SOME);
+    chooseCourseAction('Change tool');
+    choose(NEW.name);
+    press('Save');
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Change tool' }));
+    expect(changeToolAction).toHaveBeenCalledTimes(1);
+    again(aToolCourse());
+    saving.reject(new Error('lost'));
+    await screen.findByText(/could not be reached/);
+    await closed('alertdialog');
+    choose(OLD.name);
+    saveAnotherLink();
+    await question();
+    expect(changeToolAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing was saved when the course check failed and keeps the known tool', async () => {
+    vi.mocked(changeToolAction).mockResolvedValueOnce({ kind: 'not_checked', requestId: 'req-4' });
+    show(SOME);
+    chooseCourseAction('Change tool');
+    saveAnotherLink();
+    await screen.findByText(/could not check the course.*nothing was saved.*Reference req-4/i);
+    expect(linkField().value).toBe(LINK);
+    await cancel();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
   it('takes a failure that nobody can explain for no answer: a gateway can say that', async () => {
     vi.mocked(changeToolAction).mockResolvedValueOnce({ kind: 'failed', requestId: null });
     show({ counts: { learners: 3, completed: 1 } });
