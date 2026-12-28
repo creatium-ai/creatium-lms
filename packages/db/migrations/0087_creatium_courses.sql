@@ -1,3 +1,4 @@
+SET LOCAL lock_timeout = '5s';--> statement-breakpoint
 CREATE TABLE "creatium_courses" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organisation_id" uuid NOT NULL,
@@ -24,4 +25,5 @@ ALTER TABLE "creatium_courses" ADD CONSTRAINT "creatium_courses_organisation_id_
 ALTER TABLE "creatium_courses" ADD CONSTRAINT "creatium_courses_asked_by_users_id_fk" FOREIGN KEY ("asked_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "creatium_courses" ADD CONSTRAINT "creatium_courses_course_id_courses_id_fk" FOREIGN KEY ("course_id") REFERENCES "public"."courses"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "creatium_courses_due" ON "creatium_courses" USING btree ("next_look_at") WHERE "creatium_courses"."status" = 'making';--> statement-breakpoint
-CREATE INDEX "creatium_courses_asked" ON "creatium_courses" USING btree ("organisation_id","asked_by","created_at");
+CREATE INDEX "creatium_courses_asked" ON "creatium_courses" USING btree ("organisation_id","asked_by","created_at");--> statement-breakpoint
+SET LOCAL lock_timeout TO DEFAULT;
