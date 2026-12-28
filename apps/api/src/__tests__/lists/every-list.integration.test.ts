@@ -59,7 +59,7 @@ describe.each(LISTS)('$route', (list) => {
 
   it.each(list.filters ?? [])('gives and counts the rows of %s, each once', async (text) => {
     const filter = Object.fromEntries(new URLSearchParams(text));
-    const total = list.counted ? { total: true } : {};
+    const total = list.counted === 'when asked' ? { total: true } : {};
     const first = await pageOf(company, list, { ...filter, ...SMALL, ...total });
     const rows = await restOf(company, list, { ...filter, ...SMALL });
     const all = await restOf(company, list, largest);
