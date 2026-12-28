@@ -630,7 +630,57 @@ describe('progress while a video plays', () => {
     await act(async () => {
       fireEvent(video(), new Event('ended'));
     });
+    // It asks twice more for the time the server has not counted, and then takes its word.
+    await pass(20_000);
     expect(screen.getByText(/has ended, but not enough of it has played/)).toBeTruthy();
+  });
+
+  describe('once the video has ended', () => {
+    const TOO_SOON = /not enough of it has played/;
+    const COUNTING = /Your time is still being counted. Keep this page open until that is done./;
+    const end = async () => {
+      Object.defineProperty(video(), 'ended', { value: true, configurable: true });
+      await act(async () => void fireEvent(video(), new Event('ended')));
+    };
+
+    it('says that the time is still being counted until the last report is answered', async () => {
+      let answer = (_result: Answer): void => undefined;
+      vi.mocked(sendProgress).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      show();
+      await begin();
+      await play(10);
+      await end();
+      expect(screen.getByText(COUNTING)).toBeTruthy();
+      expect(screen.queryByText(TOO_SOON)).toBeNull();
+      await act(async () => answer(ok({ timeSpentSeconds: 10 })));
+      expect(screen.queryByText(COUNTING)).toBeNull();
+      expect(screen.getByText(TOO_SOON)).toBeTruthy();
+    });
+
+    it('does not say that too little has played while the report cannot be sent', async () => {
+      vi.mocked(sendProgress).mockResolvedValue(refused('offline', 0));
+      show();
+      await begin();
+      await play(10);
+      await end();
+      expect(screen.getByText(COUNTING)).toBeTruthy();
+      expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+      expect(screen.queryByText(TOO_SOON)).toBeNull();
+      vi.mocked(sendProgress).mockResolvedValue(ok({ completedAt: DONE, progress: 1 }));
+      await pass(3000);
+      expect(screen.queryByText(COUNTING)).toBeNull();
+      expect(screen.queryByText(TOO_SOON)).toBeNull();
+    });
+
+    it('says neither once the sign-in has ended, for then nobody knows', async () => {
+      vi.mocked(sendProgress).mockResolvedValue(refused('unauthenticated', 401));
+      show();
+      await begin();
+      await play(10);
+      await end();
+      expect(screen.queryByText(COUNTING)).toBeNull();
+      expect(screen.queryByText(TOO_SOON)).toBeNull();
+    });
   });
 
   it('explains that faster than normal speed counts as real time', async () => {
@@ -755,6 +805,22 @@ describe('a refusal in the middle of a video', () => {
     },
   );
 
+  it.each([
+    ['not_enrolled', 403, /^Your enrollment was removed while you were here\./],
+    ['course_not_published', 409, /^It was taken offline while you were here\./],
+    ['access_ended', 409, /^Your access ended\./],
+  ])('does not say that all is saved when a report had failed before: %s', async (...given) => {
+    const [code, status, reason] = given;
+    vi.mocked(sendProgress).mockResolvedValue(refused(code, status));
+    vi.mocked(sendProgress).mockResolvedValueOnce(refused('offline', 0));
+    show();
+    await begin();
+    await play(33);
+    const said = screen.getByText(/Your latest work here may not have been saved\.$/);
+    expect(said.textContent).toMatch(reason);
+    expect(screen.queryByText(/is saved/)).toBeNull();
+  });
+
   it('asks the server for the whole page again when the account was turned off', async () => {
     vi.mocked(sendProgress).mockResolvedValueOnce(refused('deactivated', 403));
     show();
@@ -803,6 +869,15 @@ describe('the course opened again somewhere else', () => {
     const note = screen.getByText(ELSEWHERE);
     expect(note.closest('[tabindex="-1"]')).toBe(document.activeElement);
     expect(bar().getAttribute('aria-valuenow')).toBe('30');
+  });
+
+  it('says that the latest time may be missing when it had not been saved', async () => {
+    vi.mocked(sendProgress).mockResolvedValueOnce(refused('offline', 0));
+    superseded();
+    show();
+    await begin();
+    await play(33);
+    expect(screen.getByText(/Your latest time here may not have been counted\./)).toBeTruthy();
   });
 
   it('opens it again here when the learner asks, with a launch of its own', async () => {

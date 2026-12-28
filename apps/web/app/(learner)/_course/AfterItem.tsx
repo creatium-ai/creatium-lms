@@ -4,6 +4,7 @@ import { ArrowRightIcon, CheckCircleIcon, ChevronLeftIcon } from '@open-lms/make
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
+import { CertificateButton, type CertificateView } from '../_certificates/Certificate';
 import { LocalDate } from '../_courses/LocalDate';
 import { coursePath, itemPath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { Step, StepsRow } from './AfterItem.styles';
@@ -13,6 +14,7 @@ import { doneIn, itemsOf, type Place } from './outline-model';
 interface AfterItemProps {
   outline: MyOutline;
   place: Place;
+  certificate?: CertificateView;
 }
 
 const allDone = (outline: MyOutline): boolean => {
@@ -108,12 +110,13 @@ function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
 }
 
 /** What the item came to, and where to go once there is no next one to open. */
-export function AfterItem({ outline, place }: AfterItemProps): JSX.Element {
+export function AfterItem({ outline, place, certificate }: AfterItemProps): JSX.Element {
   const { item, next } = place;
   const ends = item.state === 'completed' && (offered(next) === null || allDone(outline));
   return (
     <Outcome>
       <Finished outline={outline} place={place} />
+      {certificate && allDone(outline) ? <CertificateButton {...certificate} /> : null}
       {ends ? <Onwards outline={outline} /> : null}
     </Outcome>
   );

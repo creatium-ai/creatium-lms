@@ -20,11 +20,14 @@ const JOBS = '/job-roles';
 export const fetchJobRoles = (cursor?: string): Promise<ApiResult<JobRoleList>> =>
   callAdminApi({ path: cursor ? `${JOBS}?${queryOf({ cursor })}` : JOBS, shape: JobRoleList });
 
-export const saveJobRole = (name: string, id?: string): Promise<ApiResult<JobRole>> =>
+export const saveJobRole = (
+  name: string,
+  previous?: Pick<JobRole, 'id' | 'name'>,
+): Promise<ApiResult<JobRole>> =>
   callAdminApi({
-    method: id ? 'PATCH' : 'POST',
-    path: id ? `${JOBS}/${encodeURIComponent(id)}` : JOBS,
-    body: { name },
+    method: previous ? 'PATCH' : 'POST',
+    path: previous ? `${JOBS}/${encodeURIComponent(previous.id)}` : JOBS,
+    body: previous ? { name, expectedName: previous.name } : { name },
     shape: JobRole,
   });
 

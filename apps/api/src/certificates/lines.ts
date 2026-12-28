@@ -65,7 +65,12 @@ export function center(doc: Doc, line: Line, y: number, color: string, x = doc.p
   doc.fillColor(color);
   for (const part of line.pieces) {
     doc.font(part.file).fontSize(line.size);
-    doc.text(part.text, start, y, { lineBreak: false, features: [] });
+    // Align the type boxes, even when fonts have very different ascenders.
+    doc.text(part.text, start, y + line.height / 2, {
+      baseline: 'middle',
+      lineBreak: false,
+      features: [],
+    });
     start += part.width;
   }
   return y + line.height;

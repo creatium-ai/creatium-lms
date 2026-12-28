@@ -42,6 +42,8 @@ function show(item: ConnectorState) {
   fireEvent.click(button('Google Drive'));
 }
 const comeBack = () => act(async () => void window.dispatchEvent(new Event('focus')));
+/** Words are on the page a moment before the effects of the same change have run. */
+const effectsRan = () => act(async () => new Promise<void>((done) => void setImmediate(done)));
 
 beforeEach(() => {
   resetNavigation('/settings');
@@ -140,7 +142,9 @@ describe('the yes to coaches, when its answer is lost', () => {
     fireEvent.click(coaches());
     await waitFor(() => expect(said()).toBe(NOBODY_KNOWS));
     stored(connected({ coachesMayUse: true }));
+    await effectsRan();
     await comeBack();
+    await waitFor(() => expect(readConnectors).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(coaches().checked).toBe(true));
     expect(said()).toBe('');
     expect(screen.queryByRole('button', { name: LOOK_AGAIN })).toBeNull();

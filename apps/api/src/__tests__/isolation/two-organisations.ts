@@ -110,7 +110,11 @@ export async function serverWith(
         readyMade: new Map([['google_drive', { clientId: 'shared', clientSecret: 'made-up' }]]),
       },
     },
-    aiProviders: { status: 'ready', box: secretBox(INSTALL_KEY) },
+    aiProviders: {
+      status: 'ready',
+      box: secretBox(INSTALL_KEY),
+      fetch: () => Promise.reject(new Error('no network in this test')),
+    },
     lti: ltiOptions({ fetch: () => Promise.reject(new Error('no network in this test')) }),
     mcp: testAccess(authenticate),
     media,
