@@ -23,7 +23,7 @@ vi.mock('../actions', () => ({
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
 vi.mock('../why-not', () => ({ whyNot: vi.fn() }));
 
-const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
+const PICTURELESS = { logo: null, background: null, signIn: null, icon: null, adminHome: null };
 const NONE: BrandView = { name: null, look: null, theme: null, ...PICTURELESS };
 const WITH_A: BrandView = { ...NONE, logo: '/logo?v=a' };
 const THEMES = [

@@ -1,8 +1,12 @@
+import { soonestDueAt } from '@open-lms/contracts';
 import type { MyCourse } from '../../_api/my-course';
 import { toCourseRow, type CourseRow } from '../_courses/course-row';
 import { dueOfRow, type PathGroup } from '../_courses/path-groups';
 import { homeCoursePath } from '../_ui/routes';
 import type { CourseCard } from './model';
+
+// Home asks for the earliest path date with each page, including courses beyond the picker.
+const homeRow = (item: MyCourse): CourseRow => toCourseRow({ ...item, dueAt: soonestDueAt(item) });
 
 const FIRST: Readonly<Record<CourseRow['state'], number>> = {
   in_progress: 0,
@@ -36,7 +40,7 @@ export function firstOf(
 ): MyCourse | undefined {
   return courses
     .filter(({ available }) => available)
-    .map((course) => ({ course, row: toCourseRow(course) }))
+    .map((course) => ({ course, row: homeRow(course) }))
     .sort(
       ({ row: a }, { row: b }) =>
         placeOf(a) - placeOf(b) || (bySoonest ? waitsUntil(a, groups) - waitsUntil(b, groups) : 0),
@@ -61,7 +65,7 @@ export function courseCards(
 ): CourseCard[] {
   return courses
     .filter((course) => course.available || course.countedAs === 'completed')
-    .map((course) => ({ row: toCourseRow(course), id: course.course.id }))
+    .map((course) => ({ row: homeRow(course), id: course.course.id }))
     .sort((a, b) => placeOf(a.row) - placeOf(b.row))
     .map(({ row, id }) => ({
       id,

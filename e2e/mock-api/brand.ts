@@ -1,4 +1,4 @@
-// The organisation's theme, logo and pictures. Each test keeps its own.
+// The organization's theme, logo and pictures. Each test keeps its own.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BRAND_PICTURES, BRAND_PICTURE_KINDS, type BrandPictureKind } from '@open-lms/contracts';
@@ -18,13 +18,14 @@ type Part = keyof Kept;
 
 const kept = new Map<string, Kept>();
 const PATH =
-  /^\/(me|admin)\/brand(?:\/(look|logo|background|sign-in|admin-home|theme|website(?:\/pictures)?))?$/;
+  /^\/(me|admin)\/brand(?:\/(look|logo|icon|background|sign-in|admin-home|theme|website(?:\/pictures)?))?$/;
 const PLAIN: Kept = {
   look: null,
   theme: null,
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 
