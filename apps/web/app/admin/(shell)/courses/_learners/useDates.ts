@@ -1,6 +1,7 @@
 import type { ChangeEnrolmentBody, DueDate, OwnDueDate } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { refreshAfterChange } from '../../../../_update/old-page';
 import type { DatesResult } from '../_actions/dates';
 import { draftOf } from '../_due/model';
@@ -32,6 +33,7 @@ function formOver({ due, endsAt }: Days, typed: Partial<Dates>): { form: Dates; 
  */
 function useSeen({ due = { kind: 'none' }, endsAt, send, onSaved }: DatesAsked) {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const current: Days = { due, endsAt };
   const [was, setWas] = useState(current);
   const [saving, setSaving] = useState(false);
@@ -51,6 +53,8 @@ function useSeen({ due = { kind: 'none' }, endsAt, send, onSaved }: DatesAsked) 
     setRefused(result);
     if (result.kind === 'moved') {
       startRefresh(() => refreshAfterChange(router));
+    } else if (result.kind === 'unreachable') {
+      leaveStale();
     }
   };
   const start = () => {
