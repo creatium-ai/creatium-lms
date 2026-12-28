@@ -54,7 +54,12 @@ export async function recordConsent(db: Database, answer: ConsentAnswer): Promis
     if (!member) {
       throw new Error(`User ${answer.userId} is not in organisation ${answer.organisationId}`);
     }
-    const [event] = await tx.insert(consentEvents).values(answer).returning();
+    // Not when the transaction began: it may have waited since for an answer that came first.
+    const recordedAt = sql`clock_timestamp()`;
+    const [event] = await tx
+      .insert(consentEvents)
+      .values({ ...answer, recordedAt })
+      .returning();
     await makeCurrentAnswer(tx, event.id);
     return event;
   });
