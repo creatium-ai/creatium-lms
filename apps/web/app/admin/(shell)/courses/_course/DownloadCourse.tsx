@@ -7,7 +7,6 @@ import { leaveFor } from '../../../../_lms/leave';
 import { DOWNLOAD_COPY as C } from '../_copy/course-file';
 import { Reasons } from '../_package/styles';
 import { filePath } from './model';
-import * as S from './panel-styles';
 
 export interface Downloading {
   asking: boolean;
@@ -38,26 +37,21 @@ export function DownloadCourse({
 }): JSX.Element {
   const { asking, ask, start } = downloading;
   return (
-    <>
-      <S.CopyButton variant="tertiary" onClick={() => ask(true)}>
-        {C.action}
-      </S.CopyButton>
-      <ConfirmDialog
-        open={asking}
-        onClose={() => ask(false)}
-        onConfirm={start}
-        title={C.title(course.title)}
-        message={C.body}
-        confirmLabel={C.confirm}
-        phone="sheet"
-      >
-        <Reasons>
-          {C.points.map((point) => (
-            <li key={point}>{point}</li>
-          ))}
-        </Reasons>
-      </ConfirmDialog>
-    </>
+    <ConfirmDialog
+      open={asking}
+      onClose={() => ask(false)}
+      onConfirm={start}
+      title={C.title(course.title)}
+      message={C.body}
+      confirmLabel={C.confirm}
+      phone="sheet"
+    >
+      <Reasons>
+        {C.points.map((point) => (
+          <li key={point}>{point}</li>
+        ))}
+      </Reasons>
+    </ConfirmDialog>
   );
 }
 

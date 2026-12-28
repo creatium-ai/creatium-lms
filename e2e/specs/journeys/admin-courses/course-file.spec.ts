@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { controlCourseFile } from '../../../helpers/course-file-api';
 import { atEverySize } from '../../../helpers/every-size';
@@ -14,6 +15,11 @@ test.skip(noMockApi, 'signs in through the mock API');
 
 const DOWNLOAD = 'Download course';
 const COURSE = 'Joining the team';
+const more = (page: Page) => page.getByRole('button', { name: `More: ${COURSE}` });
+const chooseDownload = async (page: Page) => {
+  await more(page).click();
+  await page.getByRole('menuitem', { name: DOWNLOAD }).click();
+};
 const FILE = ['course.json', 'pages/1.json'];
 const DONE = 'The course is saved as a draft';
 const answered = (status: number): RegExp[] => [
@@ -34,9 +40,10 @@ test('a course is saved as a file, and the file makes a new draft', async ({
     await courses.openCourse(COURSES.divided);
     await courses.openTab('Details');
     if (isMobile) {
-      await expectTouchTarget(courses.button(DOWNLOAD), DOWNLOAD);
+      await expectTouchTarget(more(page), 'More');
     }
-    await courses.button(DOWNLOAD).press('Enter');
+    await more(page).press('Enter');
+    await page.getByRole('menuitem', { name: DOWNLOAD }).press('Enter');
     const dialog = page.getByRole('alertdialog', { name: `Download “${COURSE}”?` });
     await expect(dialog.getByText(/up to 512 MB/)).toBeVisible();
     await expect(dialog.getByText(/key or a password in it, so has the file/)).toBeVisible();
@@ -71,7 +78,7 @@ test('says why a course cannot be one file', async ({ page, signInAs, request })
   await controlCourseFile(request, token, { refuse: { code: 'payload_too_large' } });
   await courses.openCourse(COURSES.divided);
   await courses.openTab('Details');
-  await courses.button(DOWNLOAD).click();
+  await chooseDownload(page);
   await page.getByRole('button', { name: 'Download', exact: true }).click();
   await expect(courses.main.getByText(/too large for one file/)).toBeVisible();
   // Said once: the address is that of the course again.
@@ -155,8 +162,8 @@ test('both pages fit every size', async ({ page, signInAs, request, isMobile }, 
   const token = await signInAs('author');
   await courses.openCourse(COURSES.divided);
   await courses.openTab('Details');
-  await atEverySize(page, () => expect(courses.button(DOWNLOAD)).toBeVisible());
-  await courses.button(DOWNLOAD).click();
+  await atEverySize(page, () => expect(more(page)).toBeVisible());
+  await chooseDownload(page);
   const confirm = page.getByRole('button', { name: 'Download', exact: true });
   await atEverySize(page, () => expect(confirm).toBeInViewport({ ratio: 1 }));
   await file.open();

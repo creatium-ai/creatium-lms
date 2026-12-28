@@ -43,6 +43,7 @@ describe('completion by lesson', () => {
       items: [
         { id: 'a', moduleTitle: 'Basics', title: 'Welcome', started: 7, finished: 6 },
         { id: 'b', moduleTitle: 'Practice', title: 'Review', started: 5, finished: 2 },
+        { id: 'c', moduleTitle: 'Untitled', title: 'More', started: 1, finished: 0 },
       ],
     });
     await open(managerOfATeam());
@@ -58,6 +59,8 @@ describe('completion by lesson', () => {
       ['Lesson', 'Started', 'Finished'],
       ['BasicsWelcome', '7', '6'],
       ['PracticeReview', '5', '2'],
+      // The report has no place for a module, so one without a name is not named.
+      ['More', '1', '0'],
     ]);
     await user.keyboard(' ');
     expect(toggle().getAttribute('aria-expanded')).toBe('false');

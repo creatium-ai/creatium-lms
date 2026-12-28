@@ -8,6 +8,7 @@ export type PartOf = PictureKind | 'look' | 'theme' | 'font';
 const PART_NAMES: Readonly<Record<PartOf, string>> = {
   theme: COPY.theme,
   logo: COPY.logo,
+  icon: COPY.icon,
   look: COPY.color,
   font: 'Font',
   ...PICTURE_NAMES,

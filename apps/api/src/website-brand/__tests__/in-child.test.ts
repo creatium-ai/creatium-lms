@@ -11,6 +11,14 @@ const TOO_MUCH = {
 };
 
 describe('reading beside the server', () => {
+  it('stops a running parser when its caller leaves', async () => {
+    const caller = new AbortController();
+    const result = inChild('page', { url, text: TOO_MUCH.time }, undefined, caller.signal);
+    await new Promise((resolve) => setImmediate(resolve));
+    caller.abort();
+    await expect(result).rejects.toBeInstanceOf(TookTooLong);
+  });
+
   it('brings back what was found', { timeout: 30_000 }, async () => {
     const text = '<link rel="stylesheet" href="/a.css"><style>a{}</style>';
     expect(await inChild('page', { url, text })).toEqual({

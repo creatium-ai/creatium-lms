@@ -119,7 +119,7 @@ function RefusedFile({ code }: { code: string | null }): JSX.Element | null {
 
 type OneCourseProps = CourseScreenProps & {
   course: Course;
-  onLeaving: DetailsPanelProps['onLeaving'];
+  onLeaving: (leaving: boolean) => void;
 };
 
 /** Who is enrolled, or who can say so. Enrolling is up on the picture once the course is published. */
@@ -159,15 +159,13 @@ function peopleOf(props: CourseScreenProps): ReturnType<typeof numberOf> {
   return isWhole ? list.rows.length : numberOf(props);
 }
 
-function Details(
-  props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned' | 'learners'>,
-) {
-  const { course, state, content, publishing, onLeaving, abilities, assigned } = props;
+function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'content'>) {
+  const { course, state, content, abilities, assigned } = props;
   const isKnown = assigned && assigned.kind !== 'missing';
   return (
     <DetailsPanel
-      {...{ course, state, content, publishing, onLeaving, abilities, tools: props.tools }}
-      learners={numberOf(props)}
+      {...{ course, state, content, tools: props.tools }}
+      canEdit={abilities.manageCourses}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (
@@ -185,18 +183,28 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const { copying, refused } = useCopyLink(course.id, props.address);
   const hasModules = course.moduleCounts !== undefined;
   const state = stateOf(course, hasModules ? contentsOf(content) : undefined);
-  const shared = { course, state, content: knownOf(course, content), publishing };
-  const enrolling = { enrol: abilities.enrol, enrolNow: mark === 'enrol' };
+  const shared = { course, state, content: knownOf(course, content) };
   return (
     <S.CoursePage>
       <S.Top>
         <Trail current={course.title} />
-        <CourseNotices course={course} state={state} counts={counts} refused={refused}>
+        <CourseNotices course={course} state={state} counts={counts}>
           <MarkNotice mark={mark} course={course} />
           <RefusedFile code={refusedFile} />
         </CourseNotices>
       </S.Top>
-      <CourseHero {...shared} {...enrolling} copying={copying} />
+      <CourseHero
+        course={course}
+        state={state}
+        abilities={abilities}
+        enrolNow={mark === 'enrol'}
+        copying={copying}
+        refused={refused}
+        publishing={publishing}
+        tools={props.tools}
+        learners={numberOf(props)}
+        onLeaving={props.onLeaving}
+      />
       <CourseTabs
         first={firstTab(props)}
         learners={peopleOf(props)}

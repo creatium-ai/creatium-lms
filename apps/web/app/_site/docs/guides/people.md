@@ -41,9 +41,11 @@ Run `openssl rand -hex 32` and put what it prints in place of `your-client-secre
 
 ## Teams or groups?
 
+Each new part of your company is a team. Existing divisions stay in place.
+
 |                       | Teams                            | Groups                |
 | --------------------- | -------------------------------- | --------------------- |
-| Shape                 | Divisions with teams inside them | A flat list           |
+| Shape                 | Teams can sit inside other teams | A flat list           |
 | Good for              | Who reports where, and managers  | A cohort or a project |
 | Can be kept by a sync | Yes                              | Yes                   |
 
