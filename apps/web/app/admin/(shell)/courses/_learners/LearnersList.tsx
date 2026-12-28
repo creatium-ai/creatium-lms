@@ -7,7 +7,9 @@ import {
   ChevronRightIcon,
   Meter,
   RowList,
+  toggleRow,
   type TableColumn,
+  type TableSelection,
 } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
@@ -21,6 +23,7 @@ import * as S from './styles';
 export interface LearnersListProps {
   rows: LearnerRow[];
   busy: boolean;
+  selection?: TableSelection;
   /** Opens everything else there is to say of a learner, and what can be changed. */
   onOpen: (row: LearnerRow) => void;
 }
@@ -81,7 +84,7 @@ const columnsFor = (
 ];
 
 /** The learners: a table where there is room, a list of rows on a phone. A row opens the person. */
-export function LearnersList({ rows, busy, onOpen }: LearnersListProps): JSX.Element {
+export function LearnersList({ rows, busy, onOpen, selection }: LearnersListProps): JSX.Element {
   return (
     <>
       <WideOnly>
@@ -92,6 +95,8 @@ export function LearnersList({ rows, busy, onOpen }: LearnersListProps): JSX.Ele
           columns={columnsFor(rows, onOpen)}
           rows={rows}
           getRowId={(row) => row.key}
+          getRowLabel={(row) => row.name}
+          selection={selection}
           busy={busy}
         />
       </WideOnly>
@@ -104,6 +109,12 @@ export function LearnersList({ rows, busy, onOpen }: LearnersListProps): JSX.Ele
             caption: endLine(row),
             badge: <Progress row={row} />,
             onClick: () => onOpen(row),
+            select: selection && {
+              label: `Select ${row.name}`,
+              checked: selection.selected.includes(row.key),
+              unavailable: selection.unavailable?.(row.key),
+              onChange: () => selection.onChange(toggleRow(selection.selected, row.key)),
+            },
           }))}
         />
       </NarrowOnly>

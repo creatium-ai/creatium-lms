@@ -1,0 +1,80 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { recordAudit, type AuditActor, type Transaction } from './audit.js';
+import { constraintOf, sqlStateOf, SQLSTATE } from './groups/failures.js';
+import { jobRoles } from './schema.js';
+import type { Database } from './sign-in.js';
+
+const { organisationId: owner, id, name, source } = jobRoles;
+const fields = { id, name, manual: sql<boolean>`${source} = 'manual'` };
+type Position = { id: string; name: string };
+type Title = Position & { manual: boolean };
+
+export async function listJobRoles(
+  db: Database,
+  organisationId: string,
+  limit: number,
+  after?: Position,
+): Promise<{ items: Title[]; next: Position | null }> {
+  const key = sql`lower(${name})`;
+  const beyond = after && sql`(${key}, ${id}) > (lower(${after.name}), ${after.id})`;
+  const rows = await db
+    .select(fields)
+    .from(jobRoles)
+    .where(and(eq(owner, organisationId), beyond))
+    .orderBy(key, id)
+    .limit(limit + 1);
+  const last = rows[limit - 1];
+  return {
+    items: rows.slice(0, limit),
+    next: rows.length > limit ? { id: last.id, name: last.name } : null,
+  };
+}
+
+async function createTitle(tx: Transaction, actor: AuditActor, title: string): Promise<Title> {
+  const [created] = await tx
+    .insert(jobRoles)
+    .values({ organisationId: actor.organisationId, name: title })
+    .returning(fields);
+  await recordAudit(tx, actor, { action: 'job_role.created', targetId: created.id, details: {} });
+  return created;
+}
+
+type Saved = Title | { refused: 'not_found' | 'synced' | 'name_taken' };
+
+export async function saveJobRole(
+  db: Database,
+  actor: AuditActor,
+  title: string,
+  jobId?: string,
+): Promise<Saved> {
+  const { organisationId } = actor;
+  try {
+    return await db.transaction<Saved>(async (tx) => {
+      if (!jobId) {
+        return createTitle(tx, actor, title);
+      }
+      const own = and(eq(owner, organisationId), eq(id, jobId));
+      const [current] = await tx.select(fields).from(jobRoles).where(own).for('update');
+      if (!current) {
+        return { refused: 'not_found' };
+      }
+      if (!current.manual) {
+        return { refused: 'synced' };
+      }
+      if (current.name === title) {
+        return current;
+      }
+      const [renamed] = await tx.update(jobRoles).set({ name: title }).where(own).returning(fields);
+      await recordAudit(tx, actor, { action: 'job_role.renamed', targetId: jobId, details: {} });
+      return renamed;
+    });
+  } catch (error) {
+    if (
+      sqlStateOf(error) === SQLSTATE.unique &&
+      constraintOf(error) === 'job_roles_org_lower_name'
+    ) {
+      return { refused: 'name_taken' };
+    }
+    throw error;
+  }
+}

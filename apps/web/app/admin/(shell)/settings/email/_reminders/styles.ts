@@ -8,7 +8,7 @@ export { Legend, Privacy as DaysField } from '../../outside-tools/_screen/styles
 export const Days = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.lg,
-  '&:not(:first-child)': { marginTop: theme.maker.space.md },
+  '* + &': { marginTop: theme.maker.space.lg - theme.maker.space.xxs },
 }));
 
 export const DayRow = styled('div')(({ theme }) => ({
