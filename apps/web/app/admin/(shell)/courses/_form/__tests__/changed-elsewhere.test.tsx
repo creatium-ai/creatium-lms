@@ -1,13 +1,14 @@
 import { UpdateCourseBody } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, anUploadedVideo } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
 import type { Course } from '../../../../../_api/course-shape';
 import { fetchCourse, updateCourse } from '../../../../../_api/courses';
-import { sendPictureAction } from '../../_actions/actions';
+import { askPictureAction, sendPictureAction } from '../../_actions/actions';
 import { COVER_COPY } from '../../_cover/cover-copy';
+import { ASK_EVERY_MS } from '../../_cover/useMaking';
 import { shrink } from '../../../brand/_screen/shrink';
 import { CourseForm } from '../CourseForm';
 import { seenFormOf } from '../seen-form';
@@ -43,7 +44,11 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 // The form and the server action as they are. Only the API behind them is a stand-in.
 vi.mock('../../_actions/actions', async () => {
   const { changeCourse } = await import('../../_actions/change');
-  return { changeCourseAction: changeCourse, sendPictureAction: vi.fn() };
+  return {
+    changeCourseAction: changeCourse,
+    sendPictureAction: vi.fn(),
+    askPictureAction: vi.fn(),
+  };
 });
 vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
 const api = vi.hoisted(() => {
@@ -454,6 +459,83 @@ describe('a course somebody else changed while its form was open', () => {
     };
     const refused = () =>
       waitFor(() => expect(message()).toContain('Cover picture is now different.'));
+
+    describe('after a made picture arrives', () => {
+      const MADE = crypto.randomUUID();
+
+      beforeEach(async () => {
+        api.course = aCourse({ title: 'Price talk', coverVersion: null });
+        vi.mocked(askPictureAction).mockResolvedValueOnce({ kind: 'made', coverVersion: MADE });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+          renderInTheme(
+            <CourseForm
+              {...seenFormOf(stored())}
+              madePicture={{ available: true, state: 'making', problem: null }}
+            />,
+          );
+          elsewhere({ coverVersion: MADE });
+          await act(() => vi.advanceTimersByTimeAsync(ASK_EVERY_MS));
+        } finally {
+          vi.useRealTimers();
+        }
+        expect(screen.getByRole('img', { name: /^Cover picture/ }).getAttribute('src')).toContain(
+          MADE,
+        );
+      });
+
+      it('saves a photo on the second try after another upload replaces it', async () => {
+        await choosePhoto();
+        type('Description', 'Mine');
+        elsewhere({ coverVersion: THEIRS });
+        await save();
+        await refused();
+        expect(stored().coverVersion).toBe(THEIRS);
+        expect(screen.queryByRole('button', { name: 'Keep their picture' })).toBeNull();
+        await save();
+        await waitFor(() => expect(updateCourse).toHaveBeenCalledTimes(2));
+        expect(vi.mocked(updateCourse).mock.calls[1]?.[1].was?.coverVersion).toBe(THEIRS);
+        await waitFor(() => expect(router.push).toHaveBeenCalled());
+        expect(stored()).toMatchObject({ coverVersion: null, description: 'Mine' });
+        expect(stored().coverPhoto).toBeTruthy();
+      });
+
+      it('retries a refused upload against the replacement and keeps the saved details', async () => {
+        await addPicture();
+        type('Description', 'Mine');
+        vi.mocked(sendPictureAction).mockImplementationOnce(async () => {
+          elsewhere({ coverVersion: THEIRS });
+          return { kind: 'changed_meanwhile', now: seenFormOf(stored()) };
+        });
+        await save();
+        await refused();
+        expect(sendPictureAction).toHaveBeenCalledWith(
+          stored().id,
+          expect.objectContaining({ coverVersion: MADE }),
+        );
+        expect(message()).toContain('Your other changes are saved');
+        expect(screen.getByRole('button', { name: 'Keep their picture' })).toBeTruthy();
+        vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'saved', id: stored().id });
+        await save();
+        await waitFor(() => expect(router.push).toHaveBeenCalled());
+        expect(sendPictureAction).toHaveBeenLastCalledWith(
+          stored().id,
+          expect.objectContaining({ coverVersion: THEIRS, data: 'iVBORw0KGgo=' }),
+        );
+        expect(stored().description).toBe('Mine');
+        expect(updateCourse).toHaveBeenCalledTimes(1);
+      });
+
+      it('reports only the name conflict when a photo replaces the same made picture', async () => {
+        await choosePhoto();
+        type('Course name', 'Mine');
+        elsewhere({ title: 'Theirs' });
+        await save();
+        await waitFor(() => expect(message()).toContain('Course name is now “Theirs”'));
+        expect(message()).not.toContain('Cover picture is now different.');
+        expect(value('Course name')).toBe('Mine');
+      });
+    });
 
     it('offers the saved picture separately and drops the pending file when it is kept', async () => {
       open(aCourse({ title: 'Price talk', coverVersion: LATER }));

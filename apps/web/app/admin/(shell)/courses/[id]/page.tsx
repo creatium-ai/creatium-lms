@@ -8,6 +8,8 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { ComingPicture } from '../_cover/ComingPicture';
+import { isPictureComing } from '../_cover/load-making';
 import { amongOf, statusOf } from '../_learners/learner-filter';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
@@ -70,7 +72,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead, address, tools, assistants] =
+  const [[assigned, learners], content, numbers, mayRead, address, tools, assistants, coming] =
     await Promise.all([
       loadPeople(view.course.id, abilities, query ?? {}),
       loadModules(view.course),
@@ -79,21 +81,25 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       openAddress(),
       loadOtherTools(course),
       loadAssistants(course),
+      isPictureComing(course),
     ]);
   return (
-    <CourseScreen
-      {...shared}
-      // Deleted between the reads: the course itself was asked for first.
-      view={assigned?.kind === 'missing' ? assigned : view}
-      assigned={assigned}
-      learners={learners}
-      content={content}
-      {...numbers}
-      atLearners={asksLearners(query ?? {})}
-      mayRead={mayRead}
-      address={address}
-      tools={tools}
-      assistants={assistants}
-    />
+    <>
+      <CourseScreen
+        {...shared}
+        // Deleted between the reads: the course itself was asked for first.
+        view={assigned?.kind === 'missing' ? assigned : view}
+        assigned={assigned}
+        learners={learners}
+        content={content}
+        {...numbers}
+        atLearners={asksLearners(query ?? {})}
+        mayRead={mayRead}
+        address={address}
+        tools={tools}
+        assistants={assistants}
+      />
+      {coming ? <ComingPicture courseId={course.id} /> : null}
+    </>
   );
 });
