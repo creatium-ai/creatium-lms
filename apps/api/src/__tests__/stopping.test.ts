@@ -3,6 +3,7 @@ import { Agent, createServer, get, type IncomingMessage, type RequestListener } 
 import { type AddressInfo } from 'node:net';
 import { afterEach, expect, it, vi } from 'vitest';
 import { fakeMailer } from '../mail/mailer.js';
+import { runningWork } from '../running-work.js';
 import { stopApi } from '../stopping.js';
 
 const ends: (() => void)[] = [];
@@ -53,7 +54,7 @@ it('keeps the mail server until a request that still sends has its answer', asyn
   const answer = ask();
   await begun.passed;
 
-  const stopped = stopApi({ server, stopMail: nothing, mailer });
+  const stopped = stopApi({ server, running: runningWork(), stopMail: nothing, mailer });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(mailer.close).not.toHaveBeenCalled();
 
@@ -68,7 +69,7 @@ it('keeps the mail server until the email on its way has gone', async () => {
   const mail = gate();
   const mailer = mailServer();
 
-  const stopped = stopApi({ server, stopMail: () => mail.passed, mailer });
+  const stopped = stopApi({ server, running: runningWork(), stopMail: () => mail.passed, mailer });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(mailer.close).not.toHaveBeenCalled();
 
@@ -86,7 +87,12 @@ it('takes no more requests over a connection that was busy when it stopped', asy
   const first = ask();
   await begun.passed;
 
-  const stopped = stopApi({ server, stopMail: nothing, mailer: mailServer() });
+  const stopped = stopApi({
+    server,
+    running: runningWork(),
+    stopMail: nothing,
+    mailer: mailServer(),
+  });
   done.open();
   expect((await first).statusCode).toBe(200);
   // The answer to the first was begun before the stop. The next one over it is the last.
@@ -100,7 +106,7 @@ it('stops moving in, and ends when the mail queue cannot', async () => {
   const mailer = mailServer();
   const stopMail = () => Promise.reject(new Error('no database'));
 
-  await stopApi({ server, stopMovingIn, stopMail, mailer });
+  await stopApi({ server, running: runningWork(), stopMovingIn, stopMail, mailer });
 
   expect(stopMovingIn).toHaveBeenCalledOnce();
   expect(mailer.close).toHaveBeenCalledOnce();

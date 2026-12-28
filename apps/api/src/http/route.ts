@@ -12,6 +12,7 @@ import { checkMcpFlag, type McpFlag } from './mcp-flag.js';
 import { rawBodyOf, type RawBody } from './raw-body.js';
 import { keepShapes, type ForTheDocument } from './route-shapes.js';
 import { goneSignal, requestIdOf, requestLog, silentLog, type Log } from './request-context.js';
+import { runningWork, type RunningWork } from '../running-work.js';
 
 export { allows, anyOf, overUnits } from './access.js';
 export type { Access, AnyOf, Authenticate, UnitAccess } from './access.js';
@@ -201,12 +202,16 @@ function routeRunner<A extends Access, P, Q, B, R>(
   };
 }
 
-/** The only way to add a route: it checks who is calling, then the input, then the answer. */
+/**
+ * The only way to add a route: it checks who is calling, then the input, then the answer. What it
+ * runs is counted in `running`, for a stop to wait for: it goes on when the caller has left.
+ */
 export function createApi(
   app: Pick<Express, Method>,
   authenticate: Authenticate,
   log: Log = silentLog,
   requireMayChange: MayChange = () => Promise.resolve(),
+  running: RunningWork = runningWork(),
 ): Api {
   const routes: RouteInfo[] = [];
   const tools: RouteTool[] = [];
@@ -218,7 +223,8 @@ export function createApi(
       const flags = checkMcpFlag(spec, routes);
       checkCacheControl(spec);
       routes.push(keepShapes({ method, path, access, ...(mcp && { mcp }) }, spec));
-      const run = routeRunner(spec, authenticate, log, requireMayChange);
+      const steps = routeRunner(spec, authenticate, log, requireMayChange);
+      const run: typeof steps = (...asked) => running.follow(steps(...asked));
       for (const mcp of flags) {
         tools.push({ method, path, access, mcp, params, query, run });
       }

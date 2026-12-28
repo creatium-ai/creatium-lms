@@ -1,10 +1,13 @@
 import { type Server } from 'node:http';
 import { closeMailer } from './invites/setup.js';
 import { type Mailer } from './mail/mailer.js';
+import { type RunningWork } from './running-work.js';
 
 /** What may still be at work when the API is told to stop. */
 interface Running {
   server: Server;
+  /** What the routes run, which goes on when whoever asked has left. */
+  running: RunningWork;
   stopMovingIn?: () => Promise<void>;
   stopMail: () => Promise<void>;
   mailer: Mailer;
@@ -19,11 +22,13 @@ function answerOnceMore(server: Server): void {
 
 /**
  * Takes nothing new and lets what has begun end. The mail server comes last: a request that is
- * still inviting people needs it until its answer.
+ * still inviting people needs it to the end of its list, also when nobody waits for the answer.
  */
-export async function stopApi({ server, stopMovingIn, stopMail, mailer }: Running): Promise<void> {
+export async function stopApi(what: Running): Promise<void> {
+  const { server, running, stopMovingIn, stopMail, mailer } = what;
   answerOnceMore(server);
   const answered = new Promise((resolve) => server.close(resolve));
   await Promise.allSettled([answered, stopMail(), stopMovingIn?.()]);
+  await running.ended();
   closeMailer(mailer);
 }

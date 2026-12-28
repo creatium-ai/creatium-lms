@@ -32,6 +32,7 @@ import { queueMail } from './mail-queue/writers.js';
 import { storageAnswers } from './readiness.js';
 import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
+import { runningWork } from './running-work.js';
 import { scimBaseUrl } from './scim/settings.js';
 import { startScorm } from './scorm/start.js';
 import { stopApi } from './stopping.js';
@@ -113,8 +114,10 @@ if (!storage) {
 }
 const sampleCourses = await loadSampleCourses(process.env, logTo(logger));
 const moveIn = moveInDeps(process.env, { db, aiProviders, media, mailer, log: logTo(logger) });
+const running = runningWork();
 const app = createApp({
   db,
+  running,
   moveIn,
   readiness: {
     database: () => ping(db),
@@ -161,7 +164,8 @@ const stopMail = startMailQueue({
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');
-  void stopApi({ server, stopMovingIn, stopMail, mailer }).then(() => logger.info('api stopped'));
+  const stopped = stopApi({ server, running, stopMovingIn, stopMail, mailer });
+  void stopped.then(() => logger.info('api stopped'));
 });
 
 startPageSweep(db, logTo(logger));
