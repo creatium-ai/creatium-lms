@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { deleteCourseAction } from '../_actions/actions';
 import type { DeleteResult } from '../_actions/delete';
 import { DELETE_COPY as C } from '../_copy/delete';
@@ -41,6 +42,7 @@ function useToldPublished(shown: Course) {
 export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => void): Deleting {
   const { course, learn } = useToldPublished(shown);
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const { id, published } = course;
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<{ text: string; published: boolean } | null>(null);
@@ -71,6 +73,9 @@ export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => 
     }
     const conflict = published ? C.keptPublished : C.keptDraft;
     setRefusal({ text: failureText(result, conflict), published });
+    if (result.kind === 'unreachable') {
+      leaveStale();
+    }
   };
   const refused = refusal?.published === published ? refusal.text : null;
   return { published, busy, refused, confirm };

@@ -4,6 +4,7 @@ import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook } from '../../../../_brand/palette';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { useFontDraft, type FontDraft } from '../_font/use-font-draft';
 import {
   changedPictures,
@@ -103,6 +104,7 @@ function usePublish(
   partsNow: PartsNow,
   onSaved: OnSaved,
 ) {
+  const leaveStale = useFreshAfterLeaving();
   const [busy, setBusy] = useState(false);
   /** Sent, and the answer is not here: not live yet, whatever was chosen since. */
   const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
@@ -130,7 +132,10 @@ function usePublish(
     if (result) {
       const failed = messageOf(result, someSaved);
       setMessage(failed);
-      setUnsure((before) => (failed.unsure ? failed : before));
+      if (failed.unsure) {
+        setUnsure(failed);
+        leaveStale();
+      }
     }
     return result === null;
   };
@@ -186,10 +191,8 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
     const pending = font.now();
     return pending ? [...parts, pending] : parts;
   };
-  const waiting = partsIn(chosen.choice, pictures.picked, saved);
-  if (font.part) {
-    waiting.push(font.part);
-  }
+  const parts = partsIn(chosen.choice, pictures.picked, saved);
+  const waiting = font.part ? [...parts, font.part] : parts;
   return { saved, live, chosen, pictures, waiting, partsNow, onSaved, font };
 }
 

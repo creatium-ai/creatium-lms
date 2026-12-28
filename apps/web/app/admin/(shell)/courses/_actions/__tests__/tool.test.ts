@@ -73,6 +73,14 @@ describe('changing the tool of a course', () => {
     expect(await changeTool(COURSE_ID, chosen())).toEqual({ kind });
   });
 
+  it('does not call a yes that cannot be read a failure: the course may open it now', async () => {
+    vi.mocked(changeCourseTool).mockResolvedValue({
+      ...{ ok: false, kind: 'unreadable' },
+      requestId: 'req-3',
+    });
+    expect(await changeTool(COURSE_ID, chosen())).toEqual({ kind: 'unreachable' });
+  });
+
   it('says when the course is gone', async () => {
     vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'not_found' });
     expect(await changeTool(COURSE_ID, chosen())).toEqual({ kind: 'gone' });
