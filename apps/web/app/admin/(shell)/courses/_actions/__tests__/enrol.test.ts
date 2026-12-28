@@ -34,6 +34,14 @@ describe('finding people to enrol', () => {
     expect(fetchPeople).toHaveBeenCalledWith('q=far&cursor=c&limit=25');
   });
 
+  it('restarts only for a rejected page cursor', async () => {
+    vi.mocked(fetchPeople)
+      .mockResolvedValueOnce({ ok: false, kind: 'invalid', paths: ['query.cursor'] })
+      .mockResolvedValueOnce({ ok: false, kind: 'invalid', paths: ['query.q'] });
+    expect(await searchPeople({ q: 'lee', after: 'old' })).toMatchObject({ restart: true });
+    expect(await searchPeople({ q: 'lee', after: 'old' })).not.toHaveProperty('restart');
+  });
+
   it('lists everyone for no search, and refuses input that is not one', async () => {
     vi.mocked(fetchPeople).mockResolvedValue({ ok: false, kind: 'forbidden' });
     expect(await searchPeople({})).toEqual({ kind: 'forbidden' });

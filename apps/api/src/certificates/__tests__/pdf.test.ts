@@ -72,6 +72,38 @@ describe('local certificate PDF', () => {
       expect(pdf?.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
     },
   );
+  it.each([
+    ['สมชาย ใจดี', 'noto-sans-thai'],
+    ['יעל כהן', 'noto-sans-hebrew'],
+    ['김민지', 'noto-sans-kr'],
+    ['অনিতা দাস', 'noto-sans-bengali'],
+    ['அருண் குமார்', 'noto-sans-tamil'],
+  ])('embeds local fonts for %s and a course emoji', async (recipient, family) => {
+    for (const run of runs(recipient, 500)) {
+      if (run.text.trim()) {
+        expect(run.file).toContain(family);
+      }
+    }
+    const pdf = await certificatePdf(
+      { ...record, course: 'Teamwork 🎓', award: { ...record.award, recipient } },
+      now,
+    );
+    const bytes = pdf?.toString('latin1');
+    expect(bytes?.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+    expect(bytes).toContain('NotoEmoji');
+  });
+  it('keeps emoji together without replacing ordinary digits or ignoring unsupported names', () => {
+    for (const text of ['🚀', '👩🏽‍💻', '1️⃣', '❤️']) {
+      expect(runs(text, 500)).toEqual([{ file: expect.stringContaining('noto-emoji'), text }]);
+    }
+    expect(runs('123', 500)[0].file).toContain('inter');
+    expect(runs('🎓 🚀', 500)[1]).toEqual({ file: expect.stringContaining('inter'), text: ' ' });
+    expect(() => runs('A\u{10FFFF}', 500)).toThrow('No local certificate font');
+  });
+  it.each(['יעל', 'ريم'])('keeps a space between %s and a Latin word', (name) => {
+    const parts = runs(`${name} Rose`, 500);
+    expect(parts.map((run) => run.text)).toEqual(['Rose', ' ', name]);
+  });
   it('keeps a right-to-left name in logical order for font shaping', () => {
     const parts = runs('ريم علي', 500);
     expect(parts).toHaveLength(1);

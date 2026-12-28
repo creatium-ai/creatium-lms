@@ -55,12 +55,12 @@ async function renameTitle(
   if (!current.manual) {
     return { refused: 'synced' };
   }
-  // Check the name the editor saw only after taking the row lock.
-  if (current.name !== previous.name) {
-    return { refused: 'changed' };
-  }
+  // A retry after a lost response has the old name, but the locked row is already up to date.
   if (current.name === title) {
     return current;
+  }
+  if (current.name !== previous.name) {
+    return { refused: 'changed' };
   }
   const [renamed] = await tx.update(jobRoles).set({ name: title }).where(own).returning(fields);
   await recordAudit(tx, actor, { action: 'job_role.renamed', targetId: previous.id, details: {} });

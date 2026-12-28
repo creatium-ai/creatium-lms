@@ -50,6 +50,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it('tries the same search from the beginning after a rejected cursor', async () => {
+  const dialog = await open();
+  vi.mocked(searchPeopleAction)
+    .mockResolvedValueOnce({ kind: 'people', people: [person('p4', 'Alex Lee')], next: 'old' })
+    .mockResolvedValueOnce({ kind: 'failed', requestId: null, restart: true });
+  fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'lee' } });
+  fireEvent.click(await dialog.findByRole('button', { name: 'Show more people' }));
+  fireEvent.click(await dialog.findByRole('button', { name: 'Try again' }));
+  await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
+  expect(searchPeopleAction).toHaveBeenNthCalledWith(3, { q: 'lee', after: 'old' });
+  expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'lee' });
+});
+
 describe('a dialog that opened with the page', () => {
   const button = () => screen.getByRole('button', { name: 'Enroll people' });
   const openWithPage = () =>
@@ -134,6 +147,11 @@ describe('enrolling people', () => {
   });
 
   it('never chooses people of an earlier search after a search failed', async () => {
+    vi.mocked(searchPeopleAction).mockResolvedValueOnce({
+      kind: 'people',
+      people: FIRST,
+      next: 'old',
+    });
     const dialog = await open();
     vi.mocked(searchPeopleAction).mockResolvedValueOnce({ kind: 'unreachable' });
     fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'sales' } });
@@ -142,7 +160,56 @@ describe('enrolling people', () => {
     expect(dialog.queryByRole('button', { name: 'Enroll 2 people' })).toBeNull();
     fireEvent.click(dialog.getByRole('button', { name: 'Try again' }));
     await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
-    expect(searchPeopleAction).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'sales' }));
+    expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'sales' });
+  });
+
+  it('keeps both pages and their choices when the third page fails and is retried', async () => {
+    const dialog = await open();
+    vi.mocked(searchPeopleAction)
+      .mockResolvedValueOnce({ kind: 'people', people: [person('a', 'Alex Lee')], next: 'two' })
+      .mockResolvedValueOnce({ kind: 'people', people: [person('b', 'Bo Lee')], next: 'three' })
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({
+        kind: 'people',
+        people: [person('b', 'Bo Lee'), person('c', 'Cam Lee')],
+        next: null,
+      });
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'lee' } });
+    fireEvent.click(await dialog.findByRole('checkbox', { name: /Alex Lee/ }));
+    const more = dialog.getByRole('button', { name: 'Show more people' });
+    fireEvent.click(more);
+    fireEvent.click(await dialog.findByRole('checkbox', { name: /Bo Lee/ }));
+    more.scrollIntoView = vi.fn();
+    more.focus();
+    fireEvent.click(more);
+
+    const retry = await dialog.findByRole('button', { name: 'Try again' });
+    const chosen = (name: RegExp) => dialog.getByRole('checkbox', { name, checked: true });
+    expect(chosen(/Alex Lee/)).toBeTruthy();
+    expect(chosen(/Bo Lee/)).toBeTruthy();
+    expect(dialog.getByRole('alert').textContent).toContain('more people');
+    expect(dialog.queryByRole('button', { name: 'Show more people' })).toBeNull();
+    expect(document.activeElement).toBe(retry);
+    expect(more.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    fireEvent.click(retry);
+
+    await dialog.findByRole('checkbox', { name: /Cam Lee/ });
+    expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'lee', after: 'three' });
+    expect(dialog.getAllByRole('listitem')).toHaveLength(3);
+    expect(chosen(/Alex Lee/)).toBeTruthy();
+    expect(chosen(/Bo Lee/)).toBeTruthy();
+    expect(dialog.queryByRole('alert')).toBeNull();
+  });
+
+  it('hides earlier pages when access to people is lost', async () => {
+    vi.mocked(searchPeopleAction)
+      .mockResolvedValueOnce({ kind: 'people', people: FIRST, next: 'two' })
+      .mockResolvedValueOnce({ kind: 'forbidden' });
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Show more people' }));
+    await dialog.findByText(/You can no longer see people/);
+    expect(dialog.queryByRole('checkbox', { name: /Grace Mbeki/ })).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Show more people' })).toBeNull();
   });
 
   it('shows a person once who comes again after they were renamed between two pages', async () => {

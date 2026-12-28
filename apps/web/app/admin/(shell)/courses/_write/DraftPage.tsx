@@ -23,6 +23,7 @@ const Form = styled(Panel)(({ theme }) => ({
 }));
 
 interface Props {
+  append: boolean;
   onInsert: (doc: PageDoc) => void;
   onClose: () => void;
 }
@@ -127,7 +128,12 @@ function Topic({ draft, onClose }: TopicProps) {
   );
 }
 
-const focusReview = (node: HTMLHeadingElement | null) => node?.focus();
+function focusReview(node: HTMLHeadingElement | null) {
+  // A late reply must not take the cursor away from someone still typing in the lesson.
+  if (node && document.activeElement === document.body) {
+    node.focus();
+  }
+}
 
 function Review({ paragraphs }: PageDraft) {
   return (
@@ -142,7 +148,7 @@ function Review({ paragraphs }: PageDraft) {
   );
 }
 
-export function DraftPage({ onInsert, onClose }: Props): JSX.Element {
+export function DraftPage({ append, onInsert, onClose }: Props): JSX.Element {
   const draft = useDraft();
   const { state, setState } = draft;
   return (
@@ -167,7 +173,7 @@ export function DraftPage({ onInsert, onClose }: Props): JSX.Element {
             {C.discard}
           </Button>
           <Button onClick={() => onInsert({ type: 'doc', content: state.paragraphs.map(line) })}>
-            {C.insertDraft}
+            {append ? C.appendDraft : C.insertDraft}
           </Button>
         </>
       ) : (
