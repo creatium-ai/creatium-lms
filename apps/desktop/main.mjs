@@ -1,0 +1,147 @@
+import path from 'node:path';
+import process from 'node:process';
+import { pathToFileURL } from 'node:url';
+import { app, dialog, ipcMain, Menu } from 'electron';
+import { checkUpdates } from './updates/desktop.mjs';
+import { attachQuick, quickMenu, registerQuick } from './quick/desktop.mjs';
+import { siteAddress } from './address.mjs';
+import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
+import { calendarMenu, registerCalendar } from './calendar/desktop.mjs';
+import { Background } from './background/desktop.mjs';
+import { notificationMenu, todayMenu } from './background/panels.mjs';
+
+app.enableSandbox();
+if (!app.isPackaged) {
+  app.setName('Your LMS');
+}
+
+const launcher = path.join(import.meta.dirname, 'launcher.html');
+const sites = new Map();
+let chooser;
+let pending;
+const background = new Background(connect, selectSite);
+
+function selectSite() {
+  if (chooser) {
+    reveal(chooser);
+    return;
+  }
+  const win = localWindow(app.name, path.join(import.meta.dirname, 'preload.cjs'));
+  chooser = win;
+  win.once('closed', () => {
+    chooser = undefined;
+    pending?.destroy();
+  });
+  void win.loadFile(launcher);
+}
+
+async function connect(value) {
+  const address = siteAddress(value);
+  if (!address) {
+    return 'Enter your LMS home address, like https://learn.example.com. Leave out sign-in details.';
+  }
+  if (pending) {
+    return 'Please wait for the other site to open.';
+  }
+  let win = sites.get(address);
+  if (!win) {
+    win = createWindow(app.name, undefined, {}, background.prepare(address));
+    pending = win;
+    const success = await loadSite(win, address);
+    pending = undefined;
+    if (!success) {
+      background.failed(address);
+      if (!win.isDestroyed()) {
+        win.destroy();
+      }
+      return 'Couldn’t open this LMS. Check the address and your connection, then try again.';
+    }
+    sites.set(address, win);
+    const site = background.attach(win, address);
+    attachQuick(win, site);
+    win.once('closed', () => sites.delete(address));
+  }
+  reveal(win);
+  if (process.argv.includes('--hidden')) {
+    chooser?.hide();
+  } else {
+    chooser?.close();
+  }
+  return null;
+}
+
+function fromLauncher(channel, handler) {
+  ipcMain.handle(channel, (event, ...args) => {
+    const page = chooser?.webContents;
+    if (
+      !page ||
+      event.sender !== page ||
+      event.senderFrame !== page.mainFrame ||
+      event.senderFrame.url !== pathToFileURL(launcher).href
+    ) {
+      throw new Error('Only the site selector can use this action.');
+    }
+    return handler(...args);
+  });
+}
+
+function makeMenu() {
+  const mac = process.platform === 'darwin';
+  return Menu.buildFromTemplate([
+    ...(mac ? [{ role: /** @type {const} */ ('appMenu') }] : []),
+    {
+      label: 'File',
+      submenu: [
+        { label: 'Open or switch LMS…', accelerator: 'CmdOrCtrl+L', click: selectSite },
+        ...quickMenu,
+        todayMenu,
+        notificationMenu,
+        calendarMenu,
+        { label: 'Settings…', click: () => background.settings() },
+        { type: 'separator' },
+        { role: 'close' },
+        ...(!mac ? [{ role: /** @type {const} */ ('quit') }] : []),
+      ],
+    },
+    { role: 'editMenu' },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    { role: 'windowMenu' },
+  ]);
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.whenReady().then(async () => {
+    if (await checkUpdates()) {
+      return;
+    }
+    Menu.setApplicationMenu(makeMenu());
+    registerCalendar(sites);
+    fromLauncher('app-name', () => app.name);
+    fromLauncher('connect', connect);
+    fromLauncher('addresses', () => background.labels());
+    background.start();
+    registerQuick(background, chooser);
+    const { readOnly, backup } = background.store;
+    if (readOnly) {
+      void dialog.showMessageBox({
+        message: 'Could not load LMS settings. Changes will not be saved.',
+      });
+    } else if (backup) {
+      void dialog.showMessageBox({
+        message: 'Some LMS settings were damaged. We saved a copy here.',
+        detail: backup,
+      });
+    }
+  });
+}

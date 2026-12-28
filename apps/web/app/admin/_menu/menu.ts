@@ -128,7 +128,7 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     icon: 'orgTree',
     permission: 'people.read',
     over: 'unit',
-    summary: 'The tree of divisions and teams, who is in each and who manages it.',
+    summary: 'See how teams fit inside other teams, who belongs to each team and who manages it.',
   },
   {
     key: 'analytics',

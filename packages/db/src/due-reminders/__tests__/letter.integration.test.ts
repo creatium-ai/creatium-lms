@@ -1,6 +1,9 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { openTestDb, seedPerson, type OpenTestDb } from '../../__tests__/test-db.js';
+import { enrolByHand } from '../../courses/enrol-by-hand.js';
+import { findMyCourse } from '../../courses/my-course.js';
 import {
   dropEmail,
   emailFailed,
@@ -79,6 +82,40 @@ describe('what a reminder says', () => {
       started: false,
     });
     expect(await w.next(t.db)).toBeUndefined();
+  });
+});
+
+describe('a course that a learning path asks for sooner', () => {
+  it('is said to be due on the day its own page shows, and stands in that order', async () => {
+    const [asked, other] = [await give(7, 'Asked'), await give(4, 'Other')];
+    await w.pathAsks(t.db, { org, userId: someone, courseId: asked }, 1);
+    const letter = await readDueLetter(t.db, await taken());
+    expect(letter?.courses).toMatchObject([
+      { id: asked, dueAt: w.endOfDay(1), inDays: 1 },
+      { id: other, inDays: 4 },
+    ]);
+    const learner = { organisationId: org, userId: someone };
+    const page = await findMyCourse(t.db, { ...learner, courseId: asked });
+    expect(page).toMatchObject({ course: { pathDueAt: letter?.courses[0].dueAt } });
+  });
+
+  it('is named with its own day once the reminders of the path are over', async () => {
+    const other = await give(1);
+    const courseId = await give(7);
+    await w.pathAsks(t.db, { org, userId: someone, courseId }, -20);
+    const letter = await readDueLetter(t.db, await taken());
+    expect(letter?.courses.map(({ id, inDays }) => [id, inDays])).toEqual([
+      [other, 1],
+      [courseId, 7],
+    ]);
+  });
+
+  it('is not named for the path alone, without a day of its own', async () => {
+    const week = await give(7);
+    const courseId = await seedCourse(t.db, org);
+    await enrolByHand(t.db, unnamed(org), { courseId, userId: someone });
+    await w.pathAsks(t.db, { org, userId: someone, courseId }, 1);
+    expect(await named(await taken())).toEqual([week]);
   });
 });
 

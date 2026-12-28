@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { CompanyFontCard } from '../../admin/(shell)/brand/_font/CompanyFontCard';
@@ -16,7 +17,7 @@ vi.mock('../../admin/(shell)/brand/_screen/actions', () => ({
   changePictureAction: vi.fn(),
   changeThemeAction: vi.fn(),
 }));
-function SharedBrand() {
+function SharedBrand({ onReady }: { onReady: () => void }) {
   const brand = useBrand(
     {
       name: null,
@@ -25,10 +26,17 @@ function SharedBrand() {
       logo: null,
       background: null,
       signIn: null,
+      icon: null,
       adminHome: null,
     },
     'paper',
   );
+  // Click as soon as Publish becomes enabled, before React runs passive effects.
+  useLayoutEffect(() => {
+    if (brand.changed) {
+      onReady();
+    }
+  }, [brand.changed, onReady]);
   return (
     <>
       <LiveState brand={brand} />
@@ -83,11 +91,13 @@ describe('signed-in company typography', () => {
     send
       .mockResolvedValueOnce(missing())
       .mockResolvedValueOnce(new Response(null, { status: 409 }));
+    const onReady = vi.fn<() => void>();
     const screen = renderInTheme(
       <CompanyFontScope company="oak">
-        <SharedBrand />
+        <SharedBrand onReady={onReady} />
       </CompanyFontScope>,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Change font' }));
     await waitFor(() =>
       expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(false),
     );
@@ -105,10 +115,11 @@ describe('signed-in company typography', () => {
     choose();
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(send).toHaveBeenCalledTimes(1);
+    const publish = screen.getByRole('button', { name: 'Publish' });
+    onReady.mockImplementationOnce(() => publish.click());
     fireEvent.change(await screen.findByLabelText('Regular font', { selector: 'input' }), {
       target: { files: [file] },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     await screen.findByText(/company storage/);
     expect(screen.getByText('Sample.ttf')).toBeTruthy();
     expect(send.mock.calls[1]?.[0]).toBe('/admin-api/brand/fonts/1');

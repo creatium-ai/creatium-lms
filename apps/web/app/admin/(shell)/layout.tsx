@@ -42,7 +42,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
   await openSetupFirst(me);
   // Not waited for: the shell opens without the way to connect an assistant, which follows.
   const connect = connectWay(me);
-  const [preferences, { look, logo, background }] = await Promise.all([
+  const [preferences, { look, logo, icon, background }] = await Promise.all([
     readPreferences(),
     loadBrand(),
   ]);
@@ -51,7 +51,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
     me.organisationId,
     <AdminTheme look={look}>
       <LmsTab id={me.organisationId} />
-      <OrganizationIcon logo={logo} />
+      <OrganizationIcon key={me.organisationId} icon={icon} logo={logo} />
       <AdminShell
         data={data}
         logo={logo}

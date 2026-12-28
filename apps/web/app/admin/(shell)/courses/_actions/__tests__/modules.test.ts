@@ -77,12 +77,16 @@ describe('saving the modules', () => {
     expect(toolsOff('First call')).toContain('“First call”');
   });
 
-  it('passes on that someone else was first, and drops nothing', async () => {
-    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'modules_changed' });
-    const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
-    expect(result).toEqual({ kind: 'modules_changed' });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
+  it.each(['modules_changed', 'published_meanwhile'] as const)(
+    'passes on %s, and drops nothing',
+    async (kind) => {
+      vi.mocked(saveModules).mockResolvedValue({ ok: false, kind });
+      const sent = { revision: 4, modules: [], wasPublished: false };
+      expect(await saveCourseModules(COURSE_ID, sent)).toEqual({ kind });
+      expect(saveModules).toHaveBeenCalledWith(COURSE_ID, sent);
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('the course a lost answer was about', () => {

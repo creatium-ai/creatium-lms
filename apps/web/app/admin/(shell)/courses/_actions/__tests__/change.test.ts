@@ -22,7 +22,8 @@ import { saveCoursePicture } from '../../../../../_api/course-pictures';
 import { defaultPhotoOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
-import { addCourse, addToolCourse, changeCourse, publishCourse, sendPicture } from '../change';
+import { addCourse, addToolCourse, changeCourse, sendPicture } from '../change';
+import { publishCourse } from '../publish';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({
@@ -193,6 +194,22 @@ describe('the picture of a course', () => {
     const companyLimit = { kind: 'company_limit', message: 'Full.' } as const;
     vi.mocked(saveCoursePicture).mockResolvedValue({ ok: false, kind: 'conflict', companyLimit });
     expect(await sendPicture(COURSE_ID, PICTURE)).toEqual({ kind: 'no_picture', why: 'Full.' });
+  });
+
+  it('reads the saved course after a picture conflict', async () => {
+    const picture = { ...PICTURE, coverVersion: null };
+    vi.mocked(saveCoursePicture).mockResolvedValue({
+      ok: false,
+      kind: 'conflict',
+      paths: ['coverVersion'],
+    });
+    const data = aCourse({ coverVersion: crypto.randomUUID() });
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data });
+    expect(await sendPicture(COURSE_ID, picture)).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { course: { coverVersion: data.coverVersion } },
+    });
+    expect(saveCoursePicture).toHaveBeenCalledWith(COURSE_ID, picture);
   });
 
   it('is sent as a file, unless it is not a picture', async () => {
@@ -472,17 +489,18 @@ describe('a kind the form cannot make', () => {
 describe('publishing', () => {
   it('publishes and answers where the course stands now', async () => {
     vi.mocked(setCoursePublished).mockResolvedValue({ ok: true, data: aVideo() });
-    expect(await publishCourse(COURSE_ID, true)).toEqual({ kind: 'done', state: 'published' });
-    expect(setCoursePublished).toHaveBeenCalledWith(COURSE_ID, true);
+    expect(await publishCourse(COURSE_ID, true, 4)).toEqual({ kind: 'done', state: 'published' });
+    expect(setCoursePublished).toHaveBeenCalledWith(COURSE_ID, true, 4);
   });
 
-  it('says a course that cannot be opened yet was refused', async () => {
-    vi.mocked(setCoursePublished).mockResolvedValue({ ok: false, kind: 'conflict' });
-    expect(await publishCourse(COURSE_ID, true)).toEqual({ kind: 'conflict' });
+  it.each(['conflict', 'modules_changed'] as const)('says it was refused: %s', async (kind) => {
+    vi.mocked(setCoursePublished).mockResolvedValue({ ok: false, kind });
+    expect(await publishCourse(COURSE_ID, true, 4)).toEqual({ kind });
   });
 
-  it('refuses anything but yes or no', async () => {
+  it('refuses anything but yes or no, and a revision that is none', async () => {
     expect(await publishCourse(COURSE_ID, 'yes')).toMatchObject({ kind: 'failed' });
+    expect(await publishCourse(COURSE_ID, true, 'latest')).toMatchObject({ kind: 'failed' });
     expect(setCoursePublished).not.toHaveBeenCalled();
   });
 });

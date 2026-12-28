@@ -78,7 +78,10 @@ describe('changing the tool of a course', () => {
       ...{ ok: false, kind: 'unreadable' },
       requestId: 'req-3',
     });
-    expect(await changeTool(COURSE_ID, chosen())).toEqual({ kind: 'unreachable' });
+    expect(await changeTool(COURSE_ID, chosen())).toEqual({
+      kind: 'unreachable',
+      requestId: 'req-3',
+    });
   });
 
   it('says when the course is gone', async () => {
