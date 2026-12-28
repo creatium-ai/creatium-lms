@@ -1,4 +1,4 @@
-import { PageColor, WORD_SIZES, type WordSize } from '@open-lms/contracts';
+import { PageColor, WORD_FONTS, WORD_SIZES, type WordSize } from '@open-lms/contracts';
 import { Mark, mergeAttributes } from '@tiptap/core';
 import { colored } from '../../../../_page/word-colors';
 
@@ -46,6 +46,21 @@ const colorMark = (name: Colored, tag: 'span' | 'mark') =>
     renderHTML: ({ HTMLAttributes }) => [tag, mergeAttributes(HTMLAttributes), 0],
   });
 
+export const fontOf = (value: unknown) => WORD_FONTS.find((font) => font === value);
+
+const FontMark = Mark.create({
+  name: 'font',
+  addAttributes: () => ({
+    name: {
+      default: null,
+      parseHTML: (element: HTMLElement) => fontOf(element.dataset['wordFont']),
+      renderHTML: ({ name }: Record<string, unknown>) => ({ 'data-word-font': fontOf(name) }),
+    },
+  }),
+  parseHTML: () => WORD_FONTS.map((font) => ({ tag: `span[data-word-font="${font}"]` })),
+  renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
+});
+
 const SizeMark = Mark.create({
   name: 'size',
   addAttributes: () => ({
@@ -76,6 +91,7 @@ export const WORD_MARKS = [
   colorMark('color', 'span'),
   colorMark('highlight', 'mark'),
   SizeMark,
+  FontMark,
   offLine('subscript', 'superscript', 'sub', 'sub', 'Mod-,'),
   offLine('superscript', 'subscript', 'sup', 'super', 'Mod-.'),
 ];

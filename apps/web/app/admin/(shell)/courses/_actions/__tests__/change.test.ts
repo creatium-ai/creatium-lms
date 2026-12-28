@@ -22,7 +22,8 @@ import { saveCoursePicture } from '../../../../../_api/course-pictures';
 import { defaultPhotoOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
-import { addCourse, addToolCourse, changeCourse, publishCourse, sendPicture } from '../change';
+import { addCourse, addToolCourse, changeCourse, sendPicture } from '../change';
+import { publishCourse } from '../publish';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({
@@ -472,17 +473,18 @@ describe('a kind the form cannot make', () => {
 describe('publishing', () => {
   it('publishes and answers where the course stands now', async () => {
     vi.mocked(setCoursePublished).mockResolvedValue({ ok: true, data: aVideo() });
-    expect(await publishCourse(COURSE_ID, true)).toEqual({ kind: 'done', state: 'published' });
-    expect(setCoursePublished).toHaveBeenCalledWith(COURSE_ID, true);
+    expect(await publishCourse(COURSE_ID, true, 4)).toEqual({ kind: 'done', state: 'published' });
+    expect(setCoursePublished).toHaveBeenCalledWith(COURSE_ID, true, 4);
   });
 
-  it('says a course that cannot be opened yet was refused', async () => {
-    vi.mocked(setCoursePublished).mockResolvedValue({ ok: false, kind: 'conflict' });
-    expect(await publishCourse(COURSE_ID, true)).toEqual({ kind: 'conflict' });
+  it.each(['conflict', 'modules_changed'] as const)('says it was refused: %s', async (kind) => {
+    vi.mocked(setCoursePublished).mockResolvedValue({ ok: false, kind });
+    expect(await publishCourse(COURSE_ID, true, 4)).toEqual({ kind });
   });
 
-  it('refuses anything but yes or no', async () => {
+  it('refuses anything but yes or no, and a revision that is none', async () => {
     expect(await publishCourse(COURSE_ID, 'yes')).toMatchObject({ kind: 'failed' });
+    expect(await publishCourse(COURSE_ID, true, 'latest')).toMatchObject({ kind: 'failed' });
     expect(setCoursePublished).not.toHaveBeenCalled();
   });
 });

@@ -37,6 +37,21 @@ const Search = z
   .refine((text) => !CONTROL_CHARACTER.test(text), 'Search text cannot hold control characters');
 
 export const OrgUnitParams = z.object({ id: Id });
+
+export const JobRole = z.object({ id: Id, name: z.string(), manual: z.boolean() });
+export type JobRole = z.infer<typeof JobRole>;
+export const JobRoleBody = z.strictObject({ name: OrgUnitName });
+// Compare exactly what was read, even for titles saved before name normalization.
+export const RenameJobRoleBody = JobRoleBody.extend({
+  expectedName: z
+    .string()
+    .max(ORG_UNIT_NAME_MAX)
+    .refine((name) => OrgUnitName.safeParse(name).success),
+});
+export const ListJobRolesQuery = z.strictObject({ cursor: Cursor.optional(), limit: Limit });
+export const JobRoleList = z.object({ items: z.array(JobRole), nextCursor: z.string().nullable() });
+export type JobRoleList = z.infer<typeof JobRoleList>;
+
 export const OrgUnitMemberParams = z.object({ id: Id, userId: Id });
 /** Giving takes only a role that can be held over a unit. */
 export const GiveUnitRoleParams = z.object({ id: Id, role: UnitRole, userId: Id });

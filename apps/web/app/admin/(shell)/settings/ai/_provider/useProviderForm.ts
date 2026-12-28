@@ -121,9 +121,9 @@ function useTried(id: AiProviderId) {
       last.current.set(id, values);
       lose(values);
     },
-    /** An answer says what is stored now. */
+    /** A fresh settings reply includes every provider. */
     hear: () => {
-      last.current.delete(id);
+      last.current.clear();
       forget();
     },
     /** Another provider is shown: what its form opens with, when that is not what is stored. */

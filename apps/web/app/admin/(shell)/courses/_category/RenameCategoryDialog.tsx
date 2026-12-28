@@ -46,6 +46,24 @@ function Actions({ form, id, onClose }: { form: FormState; id: string; onClose: 
   );
 }
 
+function CategoryName({ form }: { form: FormState }): JSX.Element {
+  return (
+    <>
+      <TextField
+        ref={form.field}
+        label={C.name}
+        maxLength={MAX_CATEGORY_LENGTH}
+        autoComplete="off"
+        value={form.name}
+        error={form.error}
+        readOnly={form.busy}
+        onChange={(event) => form.type(event.target.value)}
+      />
+      <p>{C.scope}</p>
+    </>
+  );
+}
+
 /** Another name for a category. When it is in use, it says that the two become one. */
 export function RenameCategoryDialog(props: RenameCategoryDialogProps): JSX.Element {
   const { category, onClose } = props;
@@ -70,16 +88,7 @@ export function RenameCategoryDialog(props: RenameCategoryDialogProps): JSX.Elem
           form.submit();
         }}
       >
-        <TextField
-          ref={form.field}
-          label={C.name}
-          maxLength={MAX_CATEGORY_LENGTH}
-          autoComplete="off"
-          value={form.name}
-          error={form.error}
-          readOnly={form.busy}
-          onChange={(event) => form.type(event.target.value)}
-        />
+        <CategoryName form={form} />
         <Effect effect={form.effect} />
         <Problem text={form.problem} />
         <VisuallyHidden role="status">{form.busy ? busyText : ''}</VisuallyHidden>

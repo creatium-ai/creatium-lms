@@ -21,6 +21,8 @@ export interface AuditState extends Numbered {
   who: string | null;
   /** A person the changes were made to. */
   about: string | null;
+  /** The course named as the subject instead of a person. */
+  course: string | null;
   /** Inclusive start and exclusive end, with an offset, as the API takes them. */
   from: string | null;
   to: string | null;
@@ -41,17 +43,19 @@ function range(from: string | null, to: string | null): Pick<AuditState, 'from' 
 /** A mistyped address still shows the log: anything the API would refuse is dropped. */
 export function parseAuditState(params: AddressParams): AuditState {
   const after = readParam(shape.cursor.unwrap(), params.after);
+  const course = readParam(shape.subjectId.unwrap(), params.course);
   return {
     group: readParam(Group, params.group),
     who: readParam(Who, params.who),
-    about: readParam(Id, params.about),
+    course,
+    about: course === null ? readParam(Id, params.about) : null,
     ...range(readParam(Time, params.from), readParam(Time, params.to)),
     after,
     ...readNumbers(params, after),
   };
 }
 
-const ORDER = ['group', 'who', 'about', 'from', 'to', 'after'] as const;
+const ORDER = ['group', 'who', 'about', 'course', 'from', 'to', 'after'] as const;
 
 /** The address of the log in this state. */
 export function auditHref(state: AuditState): string {
@@ -74,9 +78,10 @@ function setWho(query: URLSearchParams, who: string | null): void {
 function filtersOf(state: AuditState): URLSearchParams {
   const query = new URLSearchParams();
   setWho(query, state.who);
-  if (state.about !== null) {
-    query.set('subjectType', 'person');
-    query.set('subjectId', state.about);
+  const subject = state.course ?? state.about;
+  if (subject !== null) {
+    query.set('subjectType', state.course === null ? 'person' : 'course');
+    query.set('subjectId', subject);
   }
   const actions = state.group === null ? [] : ACTION_GROUPS[state.group];
   actions.forEach((action) => query.append('action', action));
@@ -116,6 +121,7 @@ export const NO_FILTERS: AuditState = {
   group: null,
   who: null,
   about: null,
+  course: null,
   from: null,
   to: null,
   after: null,

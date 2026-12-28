@@ -194,6 +194,26 @@ describe('an old value typed back after a save without an answer', () => {
     expect(value('Deployment name')).toBe('mine');
   });
 
+  it('uses the latest model and change time returned when another provider was saved', async () => {
+    lostOnce();
+    const settings = withOther(replaced.providers[0]);
+    action.mockResolvedValue({ kind: 'saved', settings });
+    show(withOther());
+    await type('Deployment name', 'mine');
+    await press('Save');
+    await pick('OpenAI');
+    await type('API key', MINE);
+    await press('Save');
+    await pick('Azure OpenAI');
+    expect(value('Deployment name')).toBe('second');
+    await press('Save');
+    expect(action).toHaveBeenLastCalledWith({
+      do: 'save',
+      provider: 'azure_openai',
+      body: expect.objectContaining({ model: 'second', seenChangedAt: LATER }),
+    });
+  });
+
   it('is only what was typed since the provider was picked', async () => {
     lostOnce();
     movedTo({ model: 'theirs' });

@@ -8,16 +8,30 @@ import { namesHere, type AddName } from './add-choices';
 import { cleanDoc } from './clean-doc';
 import { ColorPanel } from './ColorPanel';
 import { AddressPanel } from './AddressPanel';
+import { AccessibilityCheck } from './AccessibilityCheck';
 import { FindPanel } from './FindPanel';
 import { putFold, putNote, putPart, putQuote, putTable } from './put';
 import { chosenPart } from './inline-parts';
 import { FootnotePanel } from './FootnotePanel';
 import { MathPanel } from './MathPanel';
 import { SymbolPanel } from './SymbolPanel';
-import { Toolbar, type Panel } from './Toolbar';
 import { useAddMenu } from './useAddMenu';
 import type { Pictures } from './usePageEditor';
 import * as S from './write-styles';
+
+/** What a tool asks for under the toolbar. */
+export type Panel =
+  | 'link'
+  | 'video'
+  | 'embed'
+  | 'button'
+  | 'color'
+  | 'highlight'
+  | 'accessibility'
+  | 'find'
+  | 'symbol'
+  | 'math'
+  | 'footnote';
 
 interface DeskOptions {
   editor: Editor;
@@ -47,16 +61,24 @@ function usePicturePicker({ editor, pictures }: Omit<DeskOptions, 'onPackage'>) 
 const readPacked = ({ editor }: { editor: Editor }): boolean =>
   hasPackage(cleanDoc(editor.getJSON()));
 
-// Add beside a selected equation or footnote instead of reopening its edit panel.
-function leaveSelectedPart(editor: Editor, name: AddName): void {
-  if ((name === 'math' || name === 'footnote') && chosenPart(editor)) {
-    editor.commands.setTextSelection(editor.state.selection.to);
-  }
+/** Leave a selected equation or footnote so its edit panel does not hide the requested tool. */
+function usePanel(editor: Editor) {
+  const [panel, showPanel] = useState<Panel | null>(null);
+  const setPanel = (next: Panel | null) => {
+    if (
+      (next === 'math' || next === 'footnote' || next === 'accessibility') &&
+      chosenPart(editor)
+    ) {
+      editor.commands.setTextSelection(editor.state.selection.to);
+    }
+    showPanel(next);
+  };
+  return { panel, setPanel };
 }
 
 /** What the toolbar and the menu over the page can both ask for. */
 export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const { panel, setPanel } = usePanel(editor);
   const { picker, pick } = usePicturePicker({ editor, pictures });
   useFindKey(editor, () => setPanel('find'));
   const put = (name: AddName): void => {
@@ -86,7 +108,6 @@ export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
         putPart(editor, { type: 'horizontalRule' });
         break;
       default:
-        leaveSelectedPart(editor, name);
         setPanel(name);
     }
   };
@@ -110,6 +131,8 @@ function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
     case 'color':
     case 'highlight':
       return <ColorPanel kind={panel} {...rest} />;
+    case 'accessibility':
+      return <AccessibilityCheck {...rest} />;
     case 'find':
       return <FindPanel {...rest} />;
     case 'symbol':
@@ -156,22 +179,12 @@ export function Desk({
   panel,
   setPanel,
   picker,
-  menu,
-  isAdding,
   children,
-}: DeskState & { children?: ReactNode }): JSX.Element {
+}: DeskState & { children: ReactNode }): JSX.Element {
   const chosen = useEditorState({ editor, selector: () => chosenPart(editor) });
   return (
     <S.Desk>
-      {children ?? (
-        <Toolbar
-          editor={editor}
-          panel={panel}
-          onPanel={(next) => setPanel(panel === next ? null : next)}
-          menu={menu}
-          isAdding={isAdding}
-        />
-      )}
+      {children}
       <Asked
         // Another one that is chosen is asked about anew.
         key={chosen?.at}
