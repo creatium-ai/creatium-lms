@@ -13,6 +13,7 @@ import { CoursesPage } from '../../../pages/courses-page';
 const DRAFT = GENERATED_IDS[0] ?? '';
 const EXAMPLE = 'Make lesson 2 of “Discovery calls, part 1” shorter';
 const LEAD = 'Connect once, then ask for changes. Publishing stays here.';
+const LEAD_LIVE = 'Connect once, then ask for changes. Each one waits here until you press Apply.';
 const LINK = 'https://learn.example.org/mcp';
 const BOTH = { chatgpt: true, claude: true };
 const WIDTHS = [390, 768, 1280];
@@ -202,14 +203,14 @@ test('only an assistant that is on is named, and none leaves no link', async ({
   });
 });
 
-test('a published course has no link, as assistants change drafts only', async ({
+test('for a published course the dialog says that a change waits', async ({
   page,
   request,
   signInAs,
 }) => {
-  const courses = new CoursesPage(page);
+  const connect = new ConnectAssistantDialog(page);
   await chooseAssistants(request, await signInAs('author'), BOTH);
-  await courses.openCourse(COURSES.manyModules);
-  await expect(courses.link('Edit content')).toBeVisible();
-  await expect(new ConnectAssistantDialog(page).way).toHaveCount(0);
+  await new CoursesPage(page).openCourse(COURSES.manyModules);
+  await connect.open();
+  await expect(connect.dialog.getByText(LEAD_LIVE)).toBeVisible();
 });
