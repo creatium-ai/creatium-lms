@@ -67,18 +67,27 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, removed, numbers, mayRead, address, tools, assistants, coming] =
-    await Promise.all([
-      loadPeople(view.course.id, abilities, query ?? {}),
-      loadModules(view.course),
-      loadRemoved(view.course),
-      loadNumbers(course, abilities),
-      loadMayRead(view.course, me.permissions),
-      openAddress(),
-      loadOtherTools(course),
-      loadAssistants(course),
-      isPictureComing(course),
-    ]);
+  const [
+    [assigned, learners],
+    content,
+    removed,
+    numbers,
+    mayRead,
+    address,
+    tools,
+    assistants,
+    coming,
+  ] = await Promise.all([
+    loadPeople(view.course.id, abilities, query ?? {}),
+    loadModules(view.course),
+    loadRemoved(view.course),
+    loadNumbers(course, abilities),
+    loadMayRead(view.course, me.permissions),
+    openAddress(),
+    loadOtherTools(course),
+    loadAssistants(course),
+    isPictureComing(course),
+  ]);
   return (
     <>
       <CourseScreen
