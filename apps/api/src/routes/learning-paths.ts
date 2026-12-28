@@ -40,7 +40,10 @@ function registerCreateAndList(api: Api, db: () => Database): void {
     status: 201,
     errors: ['conflict'],
     handler: async ({ principal, requestId, body }) => {
-      const path = await createPath(db(), actorOf(principal, requestId), body);
+      const path = await createPath(db(), actorOf(principal, requestId), {
+        ...body,
+        description: body.description || null,
+      });
       if (path === 'deleted') {
         throw new ApiError('conflict', 'The path that was made with this key has been deleted');
       }
