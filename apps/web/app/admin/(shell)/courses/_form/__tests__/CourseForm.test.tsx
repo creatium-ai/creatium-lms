@@ -434,7 +434,7 @@ describe('changing the picture of a course', () => {
 
     vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'saved', id: ID });
     await save();
-    expect(sendPictureAction).toHaveBeenLastCalledWith(ID, PICTURE);
+    expect(sendPictureAction).toHaveBeenLastCalledWith(ID, { ...PICTURE, coverVersion: null });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?changed=1`));
   });
 
@@ -475,6 +475,8 @@ describe('changing the picture of a course', () => {
     await act(async () => answer(PICTURE));
     expect(isBusy()).toBe(false);
     await save();
-    await waitFor(() => expect(sendPictureAction).toHaveBeenCalledWith(ID, PICTURE));
+    await waitFor(() =>
+      expect(sendPictureAction).toHaveBeenCalledWith(ID, { ...PICTURE, coverVersion: null }),
+    );
   });
 });

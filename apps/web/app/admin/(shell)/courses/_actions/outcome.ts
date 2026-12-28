@@ -27,7 +27,7 @@ export type Failure =
   /** The course has another category by now than the form showed, and nothing was saved. */
   | { kind: 'category_moved'; category: string }
   /** Someone else changed the same fields. `now`: the course as it is, null when it was not read. */
-  | { kind: 'changed_meanwhile'; now: SeenForm | null }
+  | { kind: 'changed_meanwhile'; now: SeenForm | null; detailsSaved?: true }
   /** No answer came, so the change may or may not have been saved. */
   | { kind: 'unreachable' }
   | { kind: 'failed'; requestId: string | null };

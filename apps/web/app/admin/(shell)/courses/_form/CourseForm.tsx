@@ -9,14 +9,15 @@ import { CONFLICTS, failureText } from '../_copy/reasons';
 import type { SaveResult } from '../_actions/change';
 import { StorageText } from '../_deleted/StorageText';
 import { coursePath } from '../_course/model';
-import { CoverPicker } from '../_cover/CoverPicker';
-import { useMaking, type Making } from '../_cover/useMaking';
-import { useReading, type Reading } from '../_cover/useReading';
+import { useMaking } from '../_cover/useMaking';
+import { useReading } from '../_cover/useReading';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { COURSES_PATH } from '../_list/list-state';
 import { ChangedMeanwhile } from './ChangedMeanwhile';
 import type { FormValues } from './course-form';
 import { CourseFields } from './CourseFields';
+import { MEANWHILE_COPY as C } from './form-copy';
+import { SavedCover, type SavedCoverProps } from './SavedCover';
 import type { SeenForm } from './seen-form';
 import * as S from './styles';
 import type { TheirChanges } from './their-changes';
@@ -68,30 +69,6 @@ export function Problem({ text, answer }: ProblemProps): JSX.Element {
   );
 }
 
-interface SavedCoverProps {
-  /** The name it has now: the default picture stays with it while another is typed. */
-  title: string;
-  cover: ReturnType<typeof useSavedCover>;
-  reading: Reading;
-  making: Making | null;
-  form: Pick<CourseFormState, 'values' | 'busy' | 'set'>;
-}
-
-function SavedCover({ title, cover, reading, making, form }: SavedCoverProps): JSX.Element {
-  return (
-    <CoverPicker
-      wide
-      title={title}
-      photo={cover.photoOf(form.values)}
-      own={cover.own}
-      disabled={form.busy}
-      onPhoto={(coverPhoto) => form.set({ coverPhoto })}
-      reading={reading}
-      making={making}
-    />
-  );
-}
-
 interface WhyNotProps {
   problem: FormProblem;
   theirs: TheirChanges | null;
@@ -99,7 +76,7 @@ interface WhyNotProps {
 
 const WhyNot = ({ problem, theirs }: WhyNotProps): JSX.Element =>
   problem.kind === 'changed_meanwhile' ? (
-    <ChangedMeanwhile theirs={theirs} />
+    <ChangedMeanwhile theirs={theirs} lead={problem.detailsSaved ? C.detailsSaved : undefined} />
   ) : (
     <StorageText>{failureText(problem, CONFLICTS.change)}</StorageText>
   );
@@ -189,7 +166,7 @@ export function CourseForm(props: CourseFormProps): JSX.Element {
             silentTools={silentTools}
             rules={rules}
           />
-          <SavedCover title={course.title} {...{ cover, reading, making, form }} />
+          <SavedCover title={course.title} {...{ cover, reading, making, theirs, form }} />
           <Problem
             answer={form.problem}
             text={form.problem && <WhyNot problem={form.problem} theirs={theirs} />}
