@@ -2,7 +2,7 @@ import { and, count, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { ownFields, personFieldValues as values } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { type GivenOption, type Lost, type OwnFieldRow } from './types.js';
+import { type Lost, type OwnFieldOption, type OwnFieldRow } from './types.js';
 
 type Reader = Database | Transaction;
 
@@ -73,7 +73,7 @@ export async function useOfField(
 export async function holdLostChoices(
   tx: Transaction,
   { id, options }: OwnFieldRow,
-  given: readonly GivenOption[],
+  given: readonly OwnFieldOption[],
 ): Promise<Lost> {
   const kept = new Set(given.map((one) => one.id));
   const left = new Map(options.filter((one) => !kept.has(one.id)).map((one) => [one.id, one.name]));
@@ -87,3 +87,11 @@ export async function holdLostChoices(
   const inUse = used.map((one) => ({ name: left.get(one.id) as string, people: one.people }));
   return { ...(await holdersOf(tx, id, ids)), inUse };
 }
+
+/** Whether these are the people the sender saw. Nobody, when the sender names none. */
+export const areAsSeen = ({ peopleHash }: Pick<Holders, 'peopleHash'>, seen?: string): boolean =>
+  peopleHash === (seen ?? null);
+
+/** For the record: how many people lost something, if anybody did. */
+export const counted = ({ people }: { people: number }) =>
+  people > 0 ? { people: String(people) } : {};

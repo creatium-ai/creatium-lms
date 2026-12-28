@@ -29,7 +29,8 @@ beforeEach(async () => {
 
 const create = (body: object) => request(app).post('/own-fields').send(body);
 const change = (id: string, body: object) => request(app).patch(`/own-fields/${id}`).send(body);
-const list = async () => (await request(app).get('/own-fields').expect(200)).body.items;
+const answer = async () => (await request(app).get('/own-fields').expect(200)).body;
+const list = async () => (await answer()).items;
 /** The parts of the request that an error names. */
 const paths = ({ body }: request.Response): string[] =>
   (body.error.details ?? []).map(({ path }: { path: string }) => path);
@@ -53,9 +54,10 @@ it('makes, lists, changes, orders and deletes fields', async () => {
 
   const order = await request(app)
     .put('/own-fields/order')
-    .send({ was: [text.id, cost.id], ids: [cost.id, text.id] })
+    .send({ seenOrder: (await answer()).order, ids: [cost.id, text.id] })
     .expect(200);
   expect(order.body.items).toEqual([cost, renamed]);
+  expect(order.body).toEqual(await answer());
 
   await request(app).delete(`/own-fields/${cost.id}`).query({ revision: 0 }).expect(204);
   expect(await list()).toEqual([renamed]);
@@ -89,7 +91,7 @@ describe('what is refused', () => {
     const gone = randomUUID();
     await request(app)
       .put('/own-fields/order')
-      .send({ was: [gone], ids: [gone] })
+      .send({ seenOrder: (await answer()).order, ids: [gone] })
       .expect(409);
     await request(app).delete(`/own-fields/${field.id}`).query({ revision: 0 }).expect(409);
     expect(await list()).toEqual([{ ...field, managersSee: true, revision: 1 }]);
@@ -101,7 +103,9 @@ describe('what is refused', () => {
     const options = [{ id: randomUUID(), name: 'HR' }];
     const missing = await change(cost.id, { revision: 0, options }).expect(409);
     expect(paths(missing)).toEqual(['body.options']);
-    await change(text.id, { revision: 0, options: [{ name: 'HR' }] }).expect(400);
+    await change(text.id, { revision: 0, options: [{ key: randomUUID(), name: 'HR' }] }).expect(
+      400,
+    );
   });
 
   it('an order of the second admin who saw the same as the first', async () => {
@@ -110,14 +114,24 @@ describe('what is refused', () => {
       made.push((await create({ ...TEXT, name }).expect(201)).body.id);
     }
     const [a, b, c] = made;
-    const order = (ids: string[]) =>
-      request(app)
-        .put('/own-fields/order')
-        .send({ was: [a, b, c], ids });
+    const { order: seenOrder } = await answer();
+    const order = (ids: string[]) => request(app).put('/own-fields/order').send({ seenOrder, ids });
     await order([b, a, c]).expect(200);
     await order([a, c, b]).expect(409);
     await order([b, a, c]).expect(200);
     expect((await list()).map(({ id }: { id: string }) => id)).toEqual([b, a, c]);
+  });
+
+  it('a field that was made, and deleted by somebody else, when it is asked for again', async () => {
+    const given = { ...TEXT, key: randomUUID() };
+    const { body: field } = await create(given).expect(201);
+    expect((await create(given).expect(201)).body).toEqual(field);
+    await request(app).delete(`/own-fields/${field.id}`).query({ revision: 0 }).expect(204);
+    const refused = await create(given).expect(409);
+    expect(refused.body.error.message).toBe(
+      'This field was deleted meanwhile. Nothing was created',
+    );
+    expect(await list()).toEqual([]);
   });
 
   it('a deletion that does not say what was seen', async () => {

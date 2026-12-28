@@ -11,7 +11,8 @@ import { updatePerson } from '../../people/edit.js';
 import { type PeopleActor } from '../../people/types.js';
 import { ownFieldOptions, personFieldValues } from '../../schema.js';
 import { eq } from 'drizzle-orm';
-import { changeOwnField, deleteOwnField } from '../change.js';
+import { changeOwnField } from '../change.js';
+import { deleteOwnField } from '../delete.js';
 import { listOwnFields } from '../read.js';
 import { type OwnFieldRow } from '../types.js';
 import { useOfField } from '../use.js';
@@ -102,7 +103,7 @@ describe('deleting a field that people have', () => {
   it('takes the values along of exactly those who were seen', async () => {
     expect(await remove(await hashNow())).toEqual({ ok: true });
     expect(await rows()).toEqual([]);
-    expect(await listOwnFields(t.db, actor.organisationId, 'person')).toEqual([]);
+    expect((await listOwnFields(t.db, actor.organisationId, 'person')).fields).toEqual([]);
     expect((await auditAbout(t.db, field.id)).at(-1)?.details).toEqual({
       name: 'Cost center',
       people: '3',

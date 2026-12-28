@@ -1,4 +1,5 @@
 export * from './change.js';
+export { deleteOwnField } from './delete.js';
 export { listOwnFields } from './read.js';
 export { useOfField, type FieldUse } from './use.js';
 export { type OwnValueGiven, type OwnValueRow } from './value.js';
@@ -10,4 +11,5 @@ export {
   type OwnFieldRefused,
   type OwnFieldRow,
   type OwnFieldRules,
+  type OwnFieldsInOrder,
 } from './types.js';

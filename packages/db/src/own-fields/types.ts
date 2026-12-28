@@ -25,9 +25,10 @@ export interface NewOwnField extends Pick<
   key?: string;
 }
 
+/** A choice that stays, by its id, or a new one, by a key that is the same when it is sent again. */
 export interface GivenOption {
-  /** Left out for a new one. */
   id?: string;
+  key?: string;
   name: string;
 }
 
@@ -59,6 +60,8 @@ export type OwnFieldRefusal =
   | 'name_taken'
   | 'name_reserved'
   | 'too_many'
+  /** It was made by this very request, and somebody deleted it since. */
+  | 'deleted_meanwhile'
   | 'changed'
   | 'not_a_list'
   | 'no_such_option'
@@ -98,4 +101,9 @@ export interface OwnFieldSeenBefore {
   /** Stands for the people the sender knows to lose their value. */
   peopleHash?: string;
 }
-export type OwnFieldOrderOutcome = { ok: true; fields: OwnFieldRow[] } | OwnFieldRefused;
+/** The fields of a company, and what stands for them and their order. */
+export interface OwnFieldsInOrder {
+  fields: OwnFieldRow[];
+  order: string;
+}
+export type OwnFieldOrderOutcome = ({ ok: true } & OwnFieldsInOrder) | OwnFieldRefused;

@@ -35,6 +35,7 @@ function as(id: string, given: Pick<Principal, 'permissions' | 'unitRoles'>) {
     signedInAs({ ...PERSON, id, organisationId, ...given }),
   );
   return {
+    list: async () => (await request(app).get('/own-fields').expect(200)).body,
     fields: async () => (await request(app).get('/own-fields').expect(200)).body.items,
     create: async (body: object) =>
       (await request(app).post('/own-fields').send(body).expect(201)).body,
@@ -89,7 +90,7 @@ describe('a team manager', () => {
     const hidden = await admin.create({ name: 'Salary band', kind: 'text' });
     await admin.save({ ownFields: [{ id: hidden.id, value: 'E7' }] }).expect(200);
     const reader = await manager();
-    expect(await reader.fields()).toEqual([]);
+    expect(await reader.list()).toEqual({ items: [] });
     expect(await reader.read()).not.toHaveProperty('ownFields');
   });
 

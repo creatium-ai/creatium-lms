@@ -35,7 +35,13 @@ const UNSURE = failureOf('unreachable');
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const alertText = () => screen.queryByRole('alert')?.textContent;
-const saysAllIsLive = () => screen.queryByText(/Everything here is live/) !== null;
+function expectLostAnswer() {
+  expect(alertText()).toBe(UNSURE);
+  expect(screen.getByRole('status', { name: COPY.state }).textContent).toBe('');
+  expect(screen.queryByText(COPY.undone)).toBeNull();
+  expect(screen.queryByText(COPY.published)).toBeNull();
+  expect(screen.queryByText(COPY.notLive)).toBeNull();
+}
 
 /** Room is published, and no answer comes: it may be live. */
 beforeEach(async () => {
@@ -53,21 +59,21 @@ afterEach(cleanup);
 it('is still said after Undo, which does not know what is live', async () => {
   await press(COPY.undo);
   expect(radio('Paper').checked).toBe(true);
-  expect([alertText(), saysAllIsLive()]).toEqual([UNSURE, false]);
+  expectLostAnswer();
   // The button went away, and the focus must not go with it.
   expect(document.activeElement?.textContent).toBe(UNSURE);
 });
 
 it('is said again once the choice is put back by hand, and the focus stays there', async () => {
   await userEvent.click(radio('Paper'));
-  expect([alertText(), saysAllIsLive()]).toEqual([UNSURE, false]);
+  expectLostAnswer();
   expect(document.activeElement).toBe(radio('Paper'));
 });
 
 it('is still said when something else was chosen before Undo', async () => {
   await userEvent.click(radio('Gold'));
   await press(COPY.undo);
-  expect([alertText(), saysAllIsLive()]).toEqual([UNSURE, false]);
+  expectLostAnswer();
 });
 
 it('is over with the next answer, which says what is live', async () => {
