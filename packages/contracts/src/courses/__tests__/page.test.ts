@@ -8,9 +8,28 @@ import {
   MAX_TABLE_ROWS,
   PageDoc,
   PageDocInput,
+  PageDraft,
+  PageDraftBody,
   pagePictures,
   type PageList,
 } from '../page.js';
+
+describe('a lesson suggestion', () => {
+  it('takes just a short topic', () => {
+    expect(PageDraftBody.parse({ topic: '  Clouds ' })).toEqual({ topic: 'Clouds' });
+    for (const topic of [' ', 'a'.repeat(501), '\0']) {
+      expect(PageDraftBody.safeParse({ topic }).success).toBe(false);
+    }
+    expect(PageDraftBody.safeParse({ topic: 'Clouds', model: 'other' }).success).toBe(false);
+  });
+
+  it('accepts a bounded list of paragraphs that the editor can save', () => {
+    expect(PageDraft.safeParse({ paragraphs: ['First.', 'Second.'] }).success).toBe(true);
+    for (const paragraphs of [[], [' '], ['a\0b'], ['a'.repeat(2001)], Array(41).fill('a')]) {
+      expect(PageDraft.safeParse({ paragraphs }).success).toBe(false);
+    }
+  });
+});
 
 const doc = (...content: unknown[]) => ({ type: 'doc', content });
 const says = (text: string, marks?: unknown[]) => ({

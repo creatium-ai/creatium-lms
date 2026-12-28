@@ -2,7 +2,9 @@
 
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
-import type { JSX } from 'react';
+import type { PageDoc } from '@open-lms/contracts';
+import { useState, type JSX } from 'react';
+import { DraftPage } from './DraftPage';
 import { Starts } from './find-styles';
 import { TEMPLATES } from './templates';
 import { WRITE_COPY as C } from './write-copy';
@@ -20,22 +22,33 @@ function canStart(editor: Editor): boolean {
 
 export function StartFrom({ editor }: { editor: Editor }): JSX.Element | null {
   const isEmpty = useEditorState({ editor, selector: () => canStart(editor) });
-  return isEmpty ? (
+  return isEmpty ? <Choices editor={editor} /> : null;
+}
+
+function Choices({ editor }: { editor: Editor }): JSX.Element {
+  const [drafting, setDrafting] = useState(false);
+  const insert = (doc: PageDoc) => {
+    if (canStart(editor)) {
+      editor.chain().setContent(doc, { emitUpdate: true }).focus('start').run();
+    }
+  };
+  const close = () => {
+    setDrafting(false);
+    editor.commands.focus();
+  };
+  return drafting ? (
+    <DraftPage onInsert={insert} onClose={close} />
+  ) : (
     <Starts role="group" aria-label={C.startFrom}>
       <span aria-hidden="true">{C.startFrom}</span>
       {TEMPLATES.map(({ name, doc }) => (
-        <Quiet
-          key={name}
-          type="button"
-          onClick={() => {
-            if (canStart(editor)) {
-              editor.chain().setContent(doc, { emitUpdate: true }).focus('start').run();
-            }
-          }}
-        >
+        <Quiet key={name} type="button" onClick={() => insert(doc)}>
           {name}
         </Quiet>
       ))}
+      <Quiet type="button" onClick={() => setDrafting(true)}>
+        {C.draft}
+      </Quiet>
     </Starts>
-  ) : null;
+  );
 }

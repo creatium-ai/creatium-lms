@@ -37,7 +37,98 @@ beforeEach(() => {
   calls.save.mockResolvedValue({ ok: true, data: { id: ONE, revision: 4 } });
   calls.read.mockResolvedValue({ ok: true, data: { id: ONE, revision: 3, doc } });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('drafting a lesson', () => {
+  const open = async (available = true) => {
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ available }));
+    vi.stubGlobal('fetch', send);
+    show();
+    await body();
+    await press(C.draft);
+    return send;
+  };
+
+  it('reviews, discards and then saves only the second draft as plain text', async () => {
+    const send = await open();
+    const field = await screen.findByRole('textbox', { name: C.topic });
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByRole('button', { name: C.generate }).hasAttribute('disabled')).toBe(true);
+    send.mockResolvedValueOnce(Response.json({ paragraphs: ['First draft'] }));
+    await userEvent.type(field, '  Clouds {Enter}');
+    await screen.findByText('First draft');
+    expect(send).toHaveBeenLastCalledWith(
+      '/admin-api/page-draft',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ topic: 'Clouds' }),
+      }),
+    );
+    expect((await body()).textContent).toBe('');
+    await press(C.discard);
+    expect(screen.queryByText('First draft')).toBeNull();
+    expect(calls.add).not.toHaveBeenCalled();
+    const paragraphs = ['Second draft', '<b>Water droplets</b>'];
+    send.mockResolvedValueOnce(Response.json({ paragraphs }));
+    await press(C.generate);
+    await screen.findByText(paragraphs[1]!);
+    expect(calls.add).not.toHaveBeenCalled();
+    await press(C.insertDraft);
+    expect((await body()).textContent).toBe(paragraphs.join(''));
+    await press(C.done);
+    await waitFor(() =>
+      expect(calls.add).toHaveBeenCalledExactlyOnceWith({
+        type: 'doc',
+        content: paragraphs.map((text) => ({
+          type: 'paragraph',
+          content: [{ type: 'text', text }],
+        })),
+      }),
+    );
+  });
+
+  it('offers no generation when the company has no provider', async () => {
+    const send = await open(false);
+    await screen.findByText(C.unavailable);
+    expect(screen.queryByRole('button', { name: C.generate })).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+    await press(C.cancel);
+    expect(calls.add).not.toHaveBeenCalled();
+  });
+
+  it('keeps the topic after a failed request and closes with Escape', async () => {
+    const send = await open();
+    send.mockResolvedValueOnce(Response.json({}, { status: 502 }));
+    const field = await screen.findByRole('textbox', { name: C.topic });
+    await userEvent.type(field, 'Clouds{Enter}');
+    await screen.findByText(C.draftFailed);
+    expect(screen.getByDisplayValue('Clouds')).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('form', { name: C.draft })).toBeNull();
+    expect(calls.add).not.toHaveBeenCalled();
+  });
+
+  it('ignores a late answer when someone writes in the editor', async () => {
+    const send = await open();
+    let reply!: (response: Response) => void;
+    send.mockReturnValueOnce(
+      new Promise((resolve) => {
+        reply = resolve;
+      }),
+    );
+    await userEvent.type(await screen.findByRole('textbox', { name: C.topic }), 'Clouds{Enter}');
+    await screen.findByText(C.generating);
+    const page = await body();
+    fireEvent.paste(page, { clipboardData: { files: [], getData: () => 'My own words' } });
+    reply(Response.json({ paragraphs: ['Late answer'] }));
+    await waitFor(() => expect(page.textContent).toBe('My own words'));
+    expect(screen.queryByText(C.insertDraft)).toBeNull();
+    expect(screen.queryByText(C.draft)).toBeNull();
+  });
+});
 
 describe('the writing screen', () => {
   it('keeps a title on its own as a lesson, and closes', async () => {
@@ -154,6 +245,7 @@ describe('the writing screen', () => {
   it('opens a page as it was kept, and saves nothing by itself', async () => {
     show({ title: 'Kept', pageId: ONE });
     expect((await body()).textContent).toBe('As it was');
+    expect(screen.queryByText(C.draft)).toBeNull();
     await press(C.done);
     await waitFor(() => expect(told.onClose).toHaveBeenCalled());
     expect(calls.save).not.toHaveBeenCalled();
