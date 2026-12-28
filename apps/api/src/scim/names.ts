@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { canBeSeen, NewPersonBody } from '@open-lms/contracts';
+import { attributeValue } from './invalid-values.js';
 import { attributes } from './protocol.js';
 
 /**
@@ -13,6 +14,10 @@ const { displayName } = NewPersonBody.shape;
 /** For one that has to be there. */
 export const PersonName = z.preprocess(sentName, displayName);
 export const PersonNameIfAny = z.preprocess(sentName, displayName.nullish()).nullish();
+
+/** A directory can echo a name that was accepted before current validation. */
+export const patchedName = (field: string, value: unknown, before: string | null | undefined) =>
+  typeof value === 'string' && value === before ? value : attributeValue(field, PersonName, value);
 
 const Part = z.preprocess(sentName, displayName.optional()).optional();
 /** The parts of a name. One that was not sent is not there at all, so a change leaves it alone. */

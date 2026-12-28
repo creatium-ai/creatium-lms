@@ -106,6 +106,24 @@ describe('checking a file with people who are here', () => {
     expect(await lineOf(file)).toMatchObject({ outcome: 'existing' });
   });
 
+  it('imports a role while keeping an unchanged legacy invisible name', async () => {
+    const unseen = '\u200b';
+    await t.db.update(schema.users).set({ displayName: unseen }).where(eq(schema.users.id, ada));
+    const withName = (name: string) => `email,name,role\nada@example.test,${name},Manager`;
+
+    expect(await lineOf(withName('\u200d'))).toMatchObject({
+      outcome: 'refused',
+      reason: 'invalid_name',
+    });
+    const file = withName(unseen);
+    const checked = await check(file);
+    expect(checked.rows[0]).toMatchObject({ outcome: 'changed' });
+    expect(checked.rows[0].changes).toEqual([{ what: 'role', from: [], to: ['manager'] }]);
+    const response = await importSeen(file, checked.changesKey).expect(200);
+    expect(response.body).toMatchObject({ changed: 1 });
+    expect((await personOf(ada)).displayName).toBe(unseen);
+  });
+
   it('refuses another name for someone a directory keeps, but not a role or nothing new', async () => {
     await t.db
       .update(schema.users)

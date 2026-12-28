@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { NewPersonBody } from '@open-lms/contracts';
 import { type ScimAttributes } from '@open-lms/db';
 import { attributeValue } from './invalid-values.js';
-import { NameParts, PersonName, PersonNameIfAny } from './names.js';
+import { NameParts, patchedName, PersonName, PersonNameIfAny } from './names.js';
 import {
   attributePath,
   attributes,
@@ -94,7 +94,7 @@ function setName(draft: Draft, path: string, op: Op, value: unknown) {
     if (op === 'remove') {
       delete parts[key];
     } else {
-      parts[key] = attributeValue(`name.${key}`, PersonName, value);
+      parts[key] = patchedName(`name.${key}`, value, parts[key]);
     }
     draft.name = parts;
   } else if (path === 'name') {
@@ -162,7 +162,7 @@ function apply(draft: Draft, op: Op, path: string, value: unknown) {
       draft.externalId = remove ? null : attributeValue('externalId', ExternalId, value);
       return;
     case 'displayname':
-      draft.displayName = remove ? null : attributeValue('displayName', PersonName, value);
+      draft.displayName = remove ? null : patchedName('displayName', value, draft.displayName);
       return;
     case 'active':
       // Taking the flag away says neither on nor off, so it turns nobody on or off.
