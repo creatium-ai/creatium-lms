@@ -44,6 +44,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/me/courses/:courseId/survey', 'signed-in'],
   ['post', '/me/courses/:courseId/survey/skip', 'signed-in'],
   ['get', '/courses/:courseId/content', 'courses.manage'],
+  ['get', '/courses/:courseId/preview/outline', 'courses.manage'],
+  ['post', '/courses/:courseId/preview/items/:itemId/open', 'courses.manage'],
   // What is written around a package, and a picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
   ['get', '/me/courses/:courseId/items/:itemId/page', 'signed-in'],
@@ -109,6 +111,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['delete', '/video-uploads/:uploadId', 'courses.manage'],
   ['post', '/me/attempts/:attemptId/playback', 'signed-in'],
   ['get', '/me/courses/:courseId/video-preview', 'signed-in'],
+  ['get', '/courses/:courseId/preview/items/:itemId/video', 'courses.manage'],
+  ['get', '/courses/:courseId/preview/items/:itemId/captions/:language', 'courses.manage'],
 ];
 
 const OURS =
