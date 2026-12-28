@@ -53,6 +53,21 @@ describe('job titles', () => {
     ).toEqual(['job_role.created', 'job_role.created', 'job_role.renamed']);
   });
 
+  it('returns the saved title on a retry after a lost response and audits the rename once', async () => {
+    const actor = await company();
+    const job = await saveJobRole(t.db, actor, 'Writer');
+    if ('refused' in job) {
+      throw new Error(job.refused);
+    }
+    const renamed = await saveJobRole(t.db, actor, 'Editor', job);
+    expect(renamed).toEqual({ ...job, name: 'Editor' });
+    expect(await saveJobRole(t.db, actor, 'Editor', job)).toEqual(renamed);
+    const logs = await t.db.select().from(auditEvents);
+    expect(
+      logs.filter((event) => event.targetId === job.id && event.action === 'job_role.renamed'),
+    ).toHaveLength(1);
+  });
+
   it('rejects a second admin’s stale edit without overwriting or recording another rename', async () => {
     const actor = await company();
     const other = { ...actor, id: await seedPerson(t.db, actor.organisationId) };
@@ -88,6 +103,8 @@ describe('job titles', () => {
       items: [{ name: 'Writer' }],
       next: null,
     });
+    expect(await saveJobRole(t.db, other, synced.name, synced)).toEqual({ refused: 'not_found' });
+    expect(await saveJobRole(t.db, actor, synced.name, synced)).toEqual({ refused: 'synced' });
     expect(await saveJobRole(t.db, other, 'New', synced)).toEqual({ refused: 'not_found' });
     expect(await saveJobRole(t.db, actor, 'New', synced)).toEqual({ refused: 'synced' });
     expect((await listJobRoles(t.db, other.organisationId, 25)).items).toMatchObject([
