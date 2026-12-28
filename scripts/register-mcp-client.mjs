@@ -99,7 +99,7 @@ const writeScopeDefinition = {
   attributes: {
     'include.in.token.scope': 'true',
     'display.on.consent.screen': 'true',
-    'consent.screen.text': 'Create draft courses for me, if I may manage courses',
+    'consent.screen.text': 'Create and change draft courses for me, if I may manage courses',
   },
 };
 

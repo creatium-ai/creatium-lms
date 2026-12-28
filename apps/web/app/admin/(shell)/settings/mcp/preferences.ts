@@ -9,7 +9,7 @@ export const LABELS = {
   enabled: 'Assistants',
   chatgpt: 'ChatGPT',
   claude: 'Claude',
-  write: 'Create drafts',
+  write: 'Create and change draft courses',
 };
 /** An assistant, all of them, or what they may do beyond reading. */
 export type Setting = keyof typeof LABELS;
@@ -21,7 +21,7 @@ export const labelOf = (key: Switched): string =>
   isSetting(key) ? LABELS[key] : TOOL_GROUPS[key].name;
 const IN_A_QUESTION: Partial<Record<Switched, string>> = {
   enabled: 'assistants',
-  write: 'creating drafts',
+  write: 'creating and changing draft courses',
 };
 /** Its name in "Turn on …?" */
 export const askedName = (key: Switched): string => IN_A_QUESTION[key] ?? labelOf(key);

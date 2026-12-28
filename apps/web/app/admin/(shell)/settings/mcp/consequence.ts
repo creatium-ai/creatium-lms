@@ -19,8 +19,8 @@ export function consequence(key: Switched, current: McpSettings): string {
   }
   if (key === 'write') {
     return on
-      ? 'People who manage courses can ask an assistant to start a draft. A person still publishes it. Anyone already connected has to connect again.'
-      : 'Assistants will only read. Drafts they made stay.';
+      ? 'People who manage courses can ask an assistant to start a course, or to change one that is not published. A person still publishes it. Anyone already connected has to connect again.'
+      : 'Assistants will only read. Drafts they made or changed stay as they are.';
   }
   return on
     ? `People can use ${LABELS[key]} for what their role allows, after signing in and giving consent.`

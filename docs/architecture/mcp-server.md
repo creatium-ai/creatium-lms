@@ -328,16 +328,16 @@ command-line clients send none.
 
 ## Letting assistants write
 
-An assistant acts on what it reads, and what it reads may be written by someone else. So it may
-only add things that wait for a person: it never publishes, assigns, changes or deletes. A tool that
-writes is offered, and can be called, only when all four of these agree:
+An assistant acts on what it reads, and what it reads may be written by someone else. So it only
+works on things that wait for a person: it never publishes, assigns or deletes, and never changes
+what learners see. A tool that writes is offered, and can be called, only when all four of these agree:
 
-| Who decides      | How                                                             | Starts    |
-| ---------------- | --------------------------------------------------------------- | --------- |
-| The installation | `MCP_WRITE_ENABLED=true` on the API                             | Off       |
-| The organization | **Create drafts** in **Settings → Connections → MCP**           | Off       |
-| The person       | Agrees to "Create draft courses for me" when they connect       | Not asked |
-| Their role       | The route's own permission, `courses.manage` for a draft course | By role   |
+| Who decides      | How                                                                     | Starts    |
+| ---------------- | ----------------------------------------------------------------------- | --------- |
+| The installation | `MCP_WRITE_ENABLED=true` on the API                                     | Off       |
+| The organization | **Create and change draft courses** in **Settings → Connections → MCP** | Off       |
+| The person       | Agrees to "Create and change draft courses for me" when they connect    | Not asked |
+| Their role       | The route's own permission, `courses.manage` for a draft course         | By role   |
 
 - The person's agreement is the `mcp:write` scope in the assistant's token. It counts only beside
   `mcp:read`, and only while the installation's switch is on. A normal web route refuses a token
@@ -475,7 +475,14 @@ once, before you turn on the new version:
    Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts. If I can view other people and my organization allows it, also read their names, emails, roles, groups and teams within my access. If I can view their progress and my organization allows it, also read their names or emails, progress and scores.
    ```
 
-3. Run the registration command again for each assistant. It ends without an error when the scope
+3. Is there an **mcp:write** scope too, from a version whose assistants could only create drafts? Put
+   this in its **Consent screen text**, or people agree to less than an assistant may do:
+
+   ```text
+   Create and change draft courses for me, if I may manage courses
+   ```
+
+4. Run the registration command again for each assistant. It ends without an error when the scopes
    and the client are as they should be.
 
 New connections show the new text. Keycloak doesn't ask people again who agreed before. To ask

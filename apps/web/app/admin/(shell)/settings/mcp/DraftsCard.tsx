@@ -6,9 +6,10 @@ import { useId, type JSX } from 'react';
 import { LABELS, type Preferences } from './preferences';
 import { Toggle } from './Toggle';
 
-const DRAFTS = 'For people who manage courses. Someone still checks and publishes each one.';
+const DRAFTS =
+  'For people who manage courses. Includes drafts by other people who make courses. Someone still checks and publishes each one.';
 
-/** Why assistants cannot be allowed to create drafts here, though they may read. */
+/** Why assistants cannot be allowed to work on drafts here, though they may read. */
 function blockedBy({ enabled, serverWrites }: McpSettings): string | null {
   if (!enabled) {
     return 'Turn on assistants first.';
@@ -16,7 +17,7 @@ function blockedBy({ enabled, serverWrites }: McpSettings): string | null {
   return serverWrites ? null : 'Not set up on this server. Ask the person who runs it.';
 }
 
-/** Off until an admin asks for it: reading and making things are two decisions. */
+/** Off until an admin asks for it: reading and changing things are two decisions. */
 export function DraftsCard(state: Preferences): JSX.Element | null {
   const reasonId = useId();
   const blocked = blockedBy(state.current);
