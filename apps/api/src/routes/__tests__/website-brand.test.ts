@@ -94,6 +94,12 @@ describe('reading a brand from a website', () => {
     expect(WebsitePictures.parse(body)).toEqual({ logos: [], photos: [] });
   });
 
+  it('reports an unreadable website without saying why', async () => {
+    const response = await server()('absent.example', ADMIN, PATH + '/pictures');
+    expect(response.status).toBe(404);
+    expect(ErrorBody.parse(response.body).error.code).toBe('not_found');
+  });
+
   it('asks only for addresses on the internet', () => {
     expect(rules).toEqual([{ allowThisMachine: false, publicOnly: true }]);
   });
@@ -116,7 +122,7 @@ describe('reading a brand from a website', () => {
       (await ask('slow.example', company(at), path)).status;
     // Its colors and its pictures take turns too.
     const both = [statusOf(1), statusOf(1, `${PATH}/pictures`), statusOf(1)];
-    expect((await Promise.all(both)).sort()).toEqual([200, 200, 429]);
+    expect((await Promise.all(both)).sort()).toEqual([200, 404, 429]);
     expect(most).toBe(1);
     expect(await Promise.all([1, 2, 3].map((at) => statusOf(at)))).toEqual([200, 200, 200]);
     expect(most).toBe(2);
@@ -136,23 +142,32 @@ describe('reading a brand from a website', () => {
   });
 
   it('stops when the person has left', async () => {
-    let asked = 0;
-    const ask = server((_url, init) => {
-      asked += 1;
+    const asked: string[] = [];
+    const stopped: string[] = [];
+    const ask = server((url, init) => {
+      asked.push(String(url));
       return new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(new Error('stopped')));
+        init?.signal?.addEventListener('abort', () => {
+          stopped.push(String(url));
+          reject(new Error('stopped'));
+        });
       });
     });
-    const left = [ask('slow.example'), ask('slow.example')];
-    left.forEach((one) => one.end(() => {}));
-    await vi.waitFor(() => expect(asked).toBe(1));
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    left.forEach((one) => one.abort());
-    // Neither of them is in the way of the next.
-    const next = ask('other.example');
+    const first = ask('slow.example');
+    first.end(() => {});
+    await vi.waitFor(() => expect(asked).toEqual(['https://slow.example/']));
+    const next = ask('other.example', ADMIN, PATH + '/pictures');
     next.end(() => {});
-    await vi.waitFor(() => expect(asked).toBe(2));
-    next.abort();
+    try {
+      first.abort();
+      await vi.waitFor(() => {
+        expect(stopped).toEqual(['https://slow.example/']);
+        expect(asked).toEqual(['https://slow.example/', 'https://other.example/']);
+      });
+    } finally {
+      next.abort();
+    }
+    await vi.waitFor(() => expect(stopped).toHaveLength(2));
   });
 
   it('refuses what is no website', async () => {
