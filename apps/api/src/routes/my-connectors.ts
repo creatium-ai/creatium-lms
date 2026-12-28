@@ -108,6 +108,11 @@ function registerFinish(api: Api, db: () => Database, connectors: Connectors): v
       const agreed = coachesMayUse ? { to: coachSourcesOf(connectors, id), at } : undefined;
       const connection = { provider: id, ...sealed, agreed, readyMadeClientId };
       const result = await saveOwnConnection(db(), actor, OWN, connection);
+      if (result === 'revoking') {
+        throw refused(
+          'Your previous connection is still being removed. Try connecting again shortly',
+        );
+      }
       if (result !== 'saved') {
         throw result === 'no_app' ? notOffered() : forbidden();
       }

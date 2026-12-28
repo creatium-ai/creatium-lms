@@ -5,6 +5,7 @@ import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { connectorApps, connectorConnections, connectorRecords } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { appOf } from './apps.js';
+import { revoking } from './ended-keys.js';
 import { settleConsents, stillStands, type CoachSource, type CoachYes } from './coach-use.js';
 
 export interface SealedKey {
@@ -122,7 +123,7 @@ export function saveOwnConnection(
   actor: PeopleActor,
   policy: PeoplePolicy,
   { agreed, ...connection }: OwnConnection,
-): Promise<'saved' | 'not_allowed' | 'no_app'> {
+): Promise<'saved' | 'not_allowed' | 'no_app' | 'revoking'> {
   return db.transaction(async (tx) => {
     if (!(await openScene(tx, actor, policy))) {
       return 'not_allowed';
@@ -139,6 +140,9 @@ export function saveOwnConnection(
       return 'no_app';
     }
     const person = { organisationId, userId };
+    if (await revoking(tx, person, connection.provider)) {
+      return 'revoking';
+    }
     // They may have said no in the meantime, on another page.
     const mayUse = agreed?.to.length ? await stillStands(tx, person, agreed) : null;
     const { id: targetId, coachesMayUse } = await putConnection(tx, person, connection, mayUse);

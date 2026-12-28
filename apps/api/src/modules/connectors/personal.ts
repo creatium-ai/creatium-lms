@@ -17,7 +17,7 @@ import {
 import { type Connectors } from './settings.js';
 
 const FINISH_MS = 25_000;
-const REVOKE_MS = 5000;
+export const REVOKE_MS = 5000;
 // An admin waits for this one.
 const ASK_ABOUT_APP_MS = 8000;
 

@@ -3,6 +3,8 @@ import {
   dropEndedKey,
   ENDED_KEY_TRIES,
   endConnections,
+  grantFamily,
+  holdsEndedTurn,
   replacementKey,
   requireOpenCompany,
   restoreEndedTry,
@@ -12,20 +14,19 @@ import {
 } from '@open-lms/db';
 import { reasonOf } from '../../errors.js';
 import { type Log } from '../../http/request-context.js';
-import { forgetToken } from './personal.js';
+import { forgetToken, REVOKE_MS } from './personal.js';
 import { type Connectors } from './settings.js';
 
 const REMOVED = 'connector of a deactivated person removed';
 const GIVEN_UP = 'connector of a deactivated person given up: never revoked';
 
-// Drive and Calendar can share a Google app. Revoking either can end both grants.
-const GOOGLE = ['google_drive', 'google_calendar'];
-
 async function mayRevoke(db: Database, { box }: Connectors, ended: EndedKey, token: string) {
   const { provider } = ended;
-  const providers = GOOGLE.includes(provider) ? GOOGLE : [provider];
-  const current = await replacementKey(db, ended, providers);
+  const current = await replacementKey(db, ended, grantFamily(provider));
   await requireOpenCompany(db, ended.organisationId);
+  if (!(await holdsEndedTurn(db, ended, REVOKE_MS))) {
+    throw new Error('The turn to remove this connection expired');
+  }
   if (!current) {
     return true;
   }

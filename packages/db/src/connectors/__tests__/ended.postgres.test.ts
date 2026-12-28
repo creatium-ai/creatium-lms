@@ -1,9 +1,17 @@
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, assert, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
-import { connectorConnections, endedConnectorKeys } from '../../schema.js';
-import { dropEndedKey, takeEndedKey } from '../ended-keys.js';
+import { partOf, whileChanging } from '../../__tests__/while-changing.js';
+import { connectorApps, connectorConnections, endedConnectorKeys } from '../../schema.js';
+import { saveOwnConnection } from '../connections.js';
+import {
+  dropEndedKey,
+  holdsEndedTurn,
+  replacementKey,
+  restoreEndedTry,
+  takeEndedKey,
+} from '../ended-keys.js';
 import { endConnections } from '../ended.js';
 
 const url = process.env.TEST_POSTGRES_URL;
@@ -31,6 +39,86 @@ describe.runIf(url)('several servers that end connections at once', () => {
     }
     const here = await seedPerson(db, organisationId, { status: 'active' });
     await db.insert(connectorConnections).values({ ...sealed, userId: here, sealedKey: 'kept' });
+  });
+
+  async function reconnect() {
+    const userId = await seedPerson(db, organisationId, { status: 'active' });
+    const key = { sealedKey: 'new', sealedWith: 'test' };
+    const provider = 'google_calendar';
+    await db.insert(connectorApps).values({ organisationId, provider, clientId: 'app', ...key });
+    await db.insert(endedConnectorKeys).values({
+      organisationId,
+      userId,
+      provider: 'google_drive',
+      sealedKey: 'old',
+      sealedWith: 'test',
+      id: crypto.randomUUID(),
+    });
+    const actor = { id: userId, organisationId, requestId: null };
+    const policy = {
+      mayAct: () => true,
+      mayManage: () => true,
+      mayAssign: () => false,
+      canManageRoles: () => false,
+      protectedRole: '',
+      keptRoles: [],
+    };
+    return (on = db) => saveOwnConnection(on, actor, policy, { provider, ...key });
+  }
+
+  it('does not claim Drive while a Calendar reconnect is committing', async () => {
+    const connect = await reconnect();
+    const taken = await whileChanging(
+      real,
+      (other) => connect(partOf(other)),
+      () => takeEndedKey(db),
+    );
+    expect(taken).toBeUndefined();
+    const next = await takeEndedKey(db);
+    assert.isDefined(next);
+    expect(await replacementKey(db, next, ['google_calendar'])).toMatchObject({
+      sealedKey: 'new',
+    });
+  });
+
+  it('asks Calendar to retry while Drive revocation is in flight', async () => {
+    const connect = await reconnect();
+    const taken = await takeEndedKey(db);
+    assert.isDefined(taken);
+    expect(await replacementKey(db, taken, ['google_calendar'])).toBeUndefined();
+    expect(await connect()).toBe('revoking');
+    await dropEndedKey(db, taken);
+    expect(await connect()).toBe('saved');
+  });
+
+  it('returning a try after company closure does not revive a previous worker', async () => {
+    await reconnect();
+    const first = await takeEndedKey(db);
+    assert.isDefined(first);
+    await db.update(endedConnectorKeys).set({ nextTryAt: new Date(0) });
+    const next = await takeEndedKey(db);
+    assert.isDefined(next);
+    await restoreEndedTry(db, next);
+    expect(await holdsEndedTurn(db, first, 5000)).toBe(false);
+    await dropEndedKey(db, first);
+    await restoreEndedTry(db, first);
+    expect(await db.select().from(endedConnectorKeys)).toMatchObject([{ tries: 1 }]);
+  });
+
+  it('a stale worker cannot revoke or discard the next turn', async () => {
+    const connect = await reconnect();
+    const first = await takeEndedKey(db);
+    assert.isDefined(first);
+    expect(await holdsEndedTurn(db, first, 5000)).toBe(true);
+    expect(await holdsEndedTurn(db, first, 300_000)).toBe(false);
+    await db.update(endedConnectorKeys).set({ nextTryAt: new Date(0) });
+    expect(await holdsEndedTurn(db, first, 5000)).toBe(false);
+    const second = await takeEndedKey(db);
+    assert.isDefined(second);
+    await dropEndedKey(db, first);
+    expect(await holdsEndedTurn(db, first, 5000)).toBe(false);
+    expect(await holdsEndedTurn(db, second, 5000)).toBe(true);
+    expect(await connect()).toBe('revoking');
   });
 
   /** One round of a server. It ends with a key in its hands after `stopsAfter` of them. */
