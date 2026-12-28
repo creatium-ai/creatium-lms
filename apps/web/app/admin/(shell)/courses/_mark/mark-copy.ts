@@ -3,13 +3,14 @@ import { UNSURE_MESSAGE } from '../../../_ui/state-copy';
 import type { MarkResult } from '../_actions/mark';
 import { failureText } from '../_copy/reasons';
 import { readableDate } from '../_course/model';
+import { dayOf } from './model';
 
 export const MARK_COPY = {
   mark: 'Mark as complete',
   marking: 'Marking',
   cancel: 'Cancel',
   day: 'Completed on',
-  dayWrong: 'Choose today or an earlier day.',
+  dayWrong: 'Choose a date from January 1, 2000 through today.',
   reason: 'Reason',
   reasonHint: 'Admins and managers can read it. It stays in the audit log for good.',
   reasonExample: 'Attended the class on site',
@@ -32,7 +33,7 @@ export const undoTitle = (name: string): string => `Undo the completion of ${nam
 export const undone = (name: string, completedAt: string | null): string =>
   completedAt === null
     ? `The completion of ${name} is undone.`
-    : `The completion by hand is undone. ${name} finished the course on ${readableDate(completedAt)}.`;
+    : `The completion by hand is undone. ${name} finished the course on ${readableDate(dayOf(new Date(completedAt)))}.`;
 
 /** `now`: how it is marked by then. Null when that was undone, undefined when it is not known. */
 export function markMoved(name: string, now: CompletionMark | null | undefined): string {

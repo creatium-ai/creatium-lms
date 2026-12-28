@@ -30,6 +30,7 @@ export function GoogleSignIn({ linked }: { linked: boolean }): JSX.Element | nul
   if (!linked && link.connected) {
     return null;
   }
+  const words = link.connected ? C.connected : C.notConnected;
   return (
     <section className={styles.panel} aria-label={TITLE}>
       <div className={styles.head}>
@@ -43,14 +44,14 @@ export function GoogleSignIn({ linked }: { linked: boolean }): JSX.Element | nul
           <span className={ui.text}>
             <b>{C.name}</b>
             <span ref={link.status} role="status" tabIndex={-1}>
-              {link.connected ? C.connected : C.notConnected}
+              {link.unanswered ? null : words}
             </span>
           </span>
           {link.connected ? <DisconnectButton onClick={link.ask} /> : null}
         </li>
       </ul>
       <p role="alert" className={settings.note}>
-        {link.failed ? C.failed : null}
+        {link.message}
       </p>
       <DisconnectGoogle link={link} />
     </section>

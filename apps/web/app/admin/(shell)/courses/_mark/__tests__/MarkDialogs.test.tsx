@@ -41,6 +41,7 @@ const press = (name: string) =>
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('a mark, from the list of learners', () => {
@@ -85,6 +86,19 @@ describe('a mark, from the list of learners', () => {
     await press('Cancel');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('shows the local day of the learner’s own completion after undo', async () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata');
+    vi.mocked(unmarkLearnerAction).mockResolvedValue({
+      kind: 'done',
+      completedAt: '2026-11-20T20:00:00.000Z',
+    });
+    show(aLearner(MARKED));
+    await press('Grace Mbeki');
+    await press('Undo completion');
+    await press('Undo completion');
+    expect(screen.getByText(/finished the course on 21 Nov 2026\./)).toBeTruthy();
   });
 
   it.each([
