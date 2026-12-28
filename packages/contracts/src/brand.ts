@@ -7,11 +7,13 @@ export type PictureType = z.infer<typeof PictureType>;
 
 /** The largest picture kept. In base64 it still fits the API's 1 MB limit on a body. */
 export const PICTURE_MAX_BYTES = 600 * 1024;
+export const ICON_MAX_EDGE = 256;
 const BASE64_MAX = Math.ceil(PICTURE_MAX_BYTES / 3) * 4;
 
 /** Every picture an organisation can change, and the last part of its address in the API. */
 export const BRAND_PICTURES = {
   logo: 'logo',
+  icon: 'icon',
   /** Behind the learner screens. */
   background: 'background',
   /** On the company's own sign-in page. */
@@ -58,6 +60,8 @@ export const Brand = z.object({
   look: BrandLook.nullable(),
   /** Null: the name is written out. */
   logo: PictureVersion.nullable(),
+  /** Null uses the company logo or the installation icon. */
+  icon: PictureVersion.nullable().default(null),
   /** Null: the learner theme's own picture. */
   background: PictureVersion.nullable(),
   /** Null: the standard photo, as for the next one. */

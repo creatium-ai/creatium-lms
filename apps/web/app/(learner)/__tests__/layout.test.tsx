@@ -20,6 +20,7 @@ vi.mock('../../_api/brand', () => ({
       logo: null,
       background: null,
       signIn: null,
+      icon: null,
       adminHome: null,
       theme: null,
     }),
@@ -50,6 +51,7 @@ it.each([
     logo: null,
     background,
     signIn: null,
+    icon: null,
     adminHome: null,
     theme: 'studio',
   });

@@ -27,7 +27,7 @@ const INPUT = {
   loginUrl: 'https://tool.example.org/login',
   redirectUris: ['https://tool.example.org/launch'],
   targetLinkUri: 'https://tool.example.org/launch',
-  key: { kind: 'public_key', key: PASTED_KEY },
+  key: { kind: 'public_key', key: JSON.stringify({ kty: 'RSA', n: PASTED_KEY, e: 'AQAB' }) },
 };
 const ok = <T>(data: T) => ({ ok: true, data });
 const no = (kind: string, more: object = {}) => ({ ok: false, kind, ...more });
@@ -44,6 +44,20 @@ beforeEach(() => {
 });
 
 describe('adding a tool', () => {
+  it('reports a removed tool when a retry finds it gone', async () => {
+    api.createLtiTool.mockResolvedValue(no('conflict'));
+    expect(await addTool({ ...INPUT, addKey: TOOL_ID })).toEqual(refused('gone'));
+  });
+
+  it('warns when another pasted key is on the tool after a lost answer', async () => {
+    api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
+    const key = { kind: 'public_key', key: JSON.stringify({ kty: 'RSA', n: 'other', e: 'AQAB' }) };
+    expect(await addTool({ ...INPUT, key, addKey: TOOL_ID })).toMatchObject({
+      kind: 'moved',
+      isOtherKey: true,
+    });
+  });
+
   it('gives the tool back with our addresses, and without the key that was pasted', async () => {
     api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
     const result = await addTool(INPUT);

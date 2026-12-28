@@ -29,6 +29,7 @@ const OPENED: BrandView = {
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 const THEMES = [

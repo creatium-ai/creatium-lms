@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, type FormEvent } from 'react';
+import { newId } from '../../../../../_ui/new-id';
 import type { Changes } from '../../sign-in/_screen/useChanges';
 import { addToolAction, changeToolAction } from '../_actions/actions';
 import type { AddResult, ChangeResult } from '../_actions/tools';
@@ -9,7 +10,6 @@ import { SAID } from '../_copy/screen';
 import { TOOL_FIELDS, valuesOf, type ToolField, type ToolValues } from '../_state/form';
 import { movedTool } from '../_state/moved-tool';
 import type { OutsideTool } from '../_state/tool';
-import { useAddTries } from './useAddTries';
 import { useSeenTool } from './useSeenTool';
 import type { Refused } from '../_actions/outcome';
 
@@ -81,14 +81,14 @@ function answersOf(on: Heard) {
 /** The tool the form changes: the given one, or one that an earlier try to add had made. */
 function useThere(tool: OutsideTool | null) {
   const [met, meet] = useState<OutsideTool | null>(null);
-  const tries = useAddTries();
-  return { there: tool ?? met, seen: useSeenTool(tool, met), meet, tries };
+  const [addKey] = useState(newId);
+  return { there: tool ?? met, seen: useSeenTool(tool, met), meet, addKey };
 }
 
 /** The form that adds a tool, or changes one. */
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
   const base = useId();
-  const { there, seen, meet, tries } = useThere(tool);
+  const { there, seen, meet, addKey } = useThere(tool);
   const [values, setValues] = useState(() => valuesOf(tool));
   const [state, setState] = useState<FormState>(CLEAN);
   const [added, setAdded] = useState<OutsideTool | null>(null);
@@ -109,7 +109,7 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
       await changes.run<AddResult | ChangeResult>(() =>
         there
           ? changeToolAction(there.id, body, seen.allowedBefore(values))
-          : addToolAction({ ...(body as object), addKey: tries.addKey }, tries.sending(values)),
+          : addToolAction({ ...(body as object), addKey }),
       ),
     );
   };

@@ -37,7 +37,7 @@ export class Keeper {
   private isHeld = false;
   /** What each try of a new page said. Any of them may be what the library has. */
   private readonly tries: Partial<Written>[] = [];
-  /** Set until it is known what a save over an earlier try left stored: what it was read as. */
+  /** The version an automatic retry or a confirmed overwrite may replace. */
   private seenUpdatedAt?: string;
 
   constructor(
@@ -127,11 +127,14 @@ export class Keeper {
       await this.send();
     } else {
       // Nothing is sent over it unasked.
-      this.hold(movedFrom(sent, now) ?? movedPageText(null, false));
+      this.hold(movedFrom(sent, now) ?? movedPageText(null, false), now.updatedAt);
     }
   }
 
-  private hold(said: string): void {
+  private hold(said: string, updatedAt: string): void {
+    // A later edit can restore an earlier title. It still needs a new confirmation.
+    this.tries.length = 0;
+    this.seenUpdatedAt = updatedAt;
     this.isHeld = true;
     this.onMoved(said);
   }
@@ -153,7 +156,7 @@ export class Keeper {
       this.seenUpdatedAt = kept.updatedAt;
       await this.send();
     } else {
-      this.hold(moved);
+      this.hold(moved, kept.updatedAt);
     }
   }
 

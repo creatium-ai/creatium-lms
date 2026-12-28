@@ -1,9 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { withLiveTool } from '../courses/content-values.js';
-import { holdPages } from '../lesson-pages/hold.js';
 import { idOfTry } from '../made-by-try.js';
-import { libraryItems } from '../schema.js';
+import { lessonPages, libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { columnsOf, held } from './change.js';
 import { withOwnPage } from './own-page.js';
@@ -30,8 +29,23 @@ async function onItsOwnPage(tx: Transaction, item: LibraryItemRow, content: Libr
   if (pageId === item.pageId) {
     return item;
   }
-  await tx.update(libraryItems).set({ pageId }).where(eq(libraryItems.id, item.id));
-  return { ...item, pageId };
+  const [stored] = await tx
+    .update(libraryItems)
+    .set({ pageId })
+    .where(eq(libraryItems.id, item.id))
+    .returning();
+  return stored;
+}
+
+/** Keep the sweep out, but let an editor holding the item take the page for no key update.
+ * Only after the insert wins does withOwnPage take that same write lock. */
+async function keepPage(tx: Transaction, pageId: string): Promise<boolean> {
+  const [page] = await tx
+    .select({ id: lessonPages.id })
+    .from(lessonPages)
+    .where(eq(lessonPages.id, pageId))
+    .for('key share');
+  return page !== undefined;
 }
 
 /**
@@ -48,7 +62,7 @@ export const addLibraryItem = (
     if (!content) {
       return 'no_such_tool';
     }
-    if (content.pageId && !(await holdPages(tx, [content.pageId]))) {
+    if (content.pageId && !(await keepPage(tx, content.pageId))) {
       return 'no_such_page';
     }
     const [item] = await tx

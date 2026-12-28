@@ -58,6 +58,15 @@ const rewrite = (id: string | null, words: string) =>
 const wordsOf = async (id: string | null) => (await findPage(t.db, org, id ?? randomUUID()))?.doc;
 
 describe('a page of the library', () => {
+  it('returns the version that can be edited immediately after copying a shared page', async () => {
+    const { id, updatedAt } = await added((await lessonPage()).pageId);
+    const changes = { title: 'Edited' };
+    expect(await updateLibraryItem(t.db, unnamed(org), id, changes, updatedAt)).toMatchObject({
+      id,
+      ...changes,
+    });
+  });
+
   it('is its own when it comes from a lesson, whichever of the two is written on', async () => {
     const { pageId, pictureId } = await lessonPage();
     const item = await added(pageId);
