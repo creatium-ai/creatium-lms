@@ -80,3 +80,40 @@ export const TEMPLATES: readonly { name: string; doc: PageDoc }[] = [
     ),
   },
 ];
+
+interface Entry {
+  term: string;
+  definition: string;
+}
+
+const alphabet = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+
+/** Only letters are headings, so the ordinary contents block links to each group once. */
+export function glossary(entries: Entry[]): PageDoc {
+  const groups = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const initial =
+      entry.term
+        .normalize()
+        .match(/^\p{L}/u)?.[0]
+        .toUpperCase() ?? '#';
+    const group = groups.get(initial) ?? [];
+    group.push(entry);
+    groups.set(initial, group);
+  }
+
+  const blocks: PageBlock[] = [{ type: 'contents' }];
+  for (const [initial, group] of [...groups].sort(([a], [b]) => alphabet.compare(a, b))) {
+    blocks.push(heading(initial));
+    for (const { term, definition } of group.sort((a, b) => alphabet.compare(a.term, b.term))) {
+      blocks.push({
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: term, marks: [{ type: 'bold' }] },
+          { type: 'text', text: `: ${definition}` },
+        ],
+      });
+    }
+  }
+  return page(...blocks);
+}

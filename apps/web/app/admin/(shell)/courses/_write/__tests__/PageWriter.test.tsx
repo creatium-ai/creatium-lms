@@ -1,7 +1,9 @@
+import { PageDocInput } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
+import { PageBody } from '../../../../../_page/PageBody';
 import PageWriter, { type PageWriterProps } from '../PageWriter';
 import { STATE_TEXT, WRITE_COPY as C } from '../write-copy';
 
@@ -266,6 +268,77 @@ describe('the writing screen', () => {
     expect(page.textContent).toContain('Before you start');
     expect(screen.queryByRole('group', { name: C.startFrom })).toBeNull();
     await waitFor(() => expect(calls.add).toHaveBeenCalled(), { timeout: 5000 });
+  });
+
+  it('saves a glossary with one keyboard link per letter and editable definitions', async () => {
+    const user = userEvent.setup();
+    const { unmount } = show();
+    const page = await body();
+    await press('Glossary');
+    const field = await screen.findByRole('textbox', { name: 'Terms and definitions' });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    await user.paste('Berry: A fruit\napple: A fruit with seeds\nApricot: A stone fruit');
+    await user.tab();
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(page.querySelectorAll('h2')).toHaveLength(2));
+    expect(screen.queryByRole('group', { name: C.startFrom })).toBeNull();
+    await press(C.done);
+    await waitFor(() =>
+      expect(told.onWritten).toHaveBeenCalledWith({ title: 'Glossary', pageId: ONE }),
+    );
+    const saved = PageDocInput.parse(calls.add.mock.calls[0]?.[0]);
+    unmount();
+
+    renderInTheme(<PageBody doc={saved} pictureAt={() => ''} />);
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings.map((node) => node.textContent)).toEqual(['A', 'B']);
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    for (const heading of headings) {
+      await user.tab();
+      const link = screen.getByRole('link', { name: heading.textContent ?? '' });
+      expect(document.activeElement).toBe(link);
+      expect(link.getAttribute('href')).toBe(`#${heading.id}`);
+    }
+    expect(
+      screen
+        .getAllByRole('paragraph')
+        .slice(1)
+        .map((node) => node.textContent),
+    ).toEqual(['apple: A fruit with seeds', 'Apricot: A stone fruit', 'Berry: A fruit']);
+  });
+
+  it('keeps incomplete entries for correction and cancels without changing the page', async () => {
+    show();
+    await body();
+    await press('Glossary');
+    const field = await screen.findByRole('textbox', { name: 'Terms and definitions' });
+    await press('Create glossary');
+    expect(screen.getByText('Enter at least one term and definition.')).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'Pear: A fruit\nApple:' } });
+    await press('Create glossary');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText(/line 2/i)).toBeTruthy();
+    expect((field as HTMLTextAreaElement).value).toBe('Pear: A fruit\nApple:');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Glossary' })),
+    );
+    expect(calls.add).not.toHaveBeenCalled();
+  });
+
+  it('keeps the lesson title and accepts pasted columns with colons in definitions', async () => {
+    show({ title: 'Time' });
+    const page = await body();
+    await press('Glossary');
+    const field = await screen.findByRole('textbox', { name: 'Terms and definitions' });
+    fireEvent.change(field, { target: { value: '  Noon\t12:00 PM  \n\n Midnight\t12:00 AM' } });
+    await press('Create glossary');
+    expect(page.textContent).toContain('Noon: 12:00 PM');
+    await press(C.done);
+    await waitFor(() =>
+      expect(told.onWritten).toHaveBeenCalledWith({ title: 'Time', pageId: ONE }),
+    );
   });
 
   const blank = { type: 'paragraph' };

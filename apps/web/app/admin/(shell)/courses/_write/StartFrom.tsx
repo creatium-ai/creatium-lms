@@ -1,12 +1,14 @@
 'use client';
 
+import type { PageDoc } from '@open-lms/contracts';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
-import type { PageDoc } from '@open-lms/contracts';
 import { useState, type JSX } from 'react';
 import { DraftPage } from './DraftPage';
 import { Starts } from './find-styles';
+import { Glossary } from './Glossary';
 import { TEMPLATES } from './templates';
+import type { Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
 import { Quiet } from './write-styles';
 
@@ -20,35 +22,70 @@ function canStart(editor: Editor): boolean {
   );
 }
 
-export function StartFrom({ editor }: { editor: Editor }): JSX.Element | null {
-  const isEmpty = useEditorState({ editor, selector: () => canStart(editor) });
-  return isEmpty ? <Choices editor={editor} /> : null;
+interface StartProps {
+  editor: Editor;
+  writing: Pick<Writing, 'title' | 'setTitle'>;
 }
 
-function Choices({ editor }: { editor: Editor }): JSX.Element {
-  const [drafting, setDrafting] = useState(false);
-  const insert = (doc: PageDoc) => {
+export function StartFrom(props: StartProps): JSX.Element | null {
+  const { editor } = props;
+  const isEmpty = useEditorState({ editor, selector: () => canStart(editor) });
+  return isEmpty ? <Choices {...props} /> : null;
+}
+
+function useStart({ editor, writing }: StartProps) {
+  const [isGlossaryOpen, setGlossaryOpen] = useState(false);
+  const start = (doc: PageDoc) => {
     if (canStart(editor)) {
-      editor.chain().setContent(doc, { emitUpdate: true }).focus('start').run();
+      // A letter heading would otherwise become the title of an untitled page.
+      if (isGlossaryOpen && !writing.title.trim()) {
+        writing.setTitle(C.glossary);
+      }
+      setGlossaryOpen(false);
+      editor
+        .chain()
+        .setContent(doc, { emitUpdate: true })
+        .focus(doc.content[0]?.type === 'contents' ? 'end' : 'start')
+        .run();
     }
   };
-  const close = () => {
+  return { isGlossaryOpen, setGlossaryOpen, start };
+}
+
+function Choices(props: StartProps): JSX.Element {
+  const [drafting, setDrafting] = useState(false);
+  const { isGlossaryOpen, setGlossaryOpen, start } = useStart(props);
+  const closeDraft = () => {
     setDrafting(false);
-    editor.commands.focus();
+    props.editor.commands.focus();
   };
   return drafting ? (
-    <DraftPage onInsert={insert} onClose={close} />
+    <DraftPage onInsert={start} onClose={closeDraft} />
   ) : (
-    <Starts role="group" aria-label={C.startFrom}>
+    <Starts
+      role="group"
+      aria-label={C.startFrom}
+      onKeyDown={(event) => {
+        // The editor modal stops Escape before the dialog's document listener.
+        if (isGlossaryOpen && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.stopPropagation();
+          setGlossaryOpen(false);
+        }
+      }}
+    >
       <span aria-hidden="true">{C.startFrom}</span>
       {TEMPLATES.map(({ name, doc }) => (
-        <Quiet key={name} type="button" onClick={() => insert(doc)}>
+        <Quiet key={name} type="button" onClick={() => start(doc)}>
           {name}
         </Quiet>
       ))}
+      <Quiet type="button" aria-haspopup="dialog" onClick={() => setGlossaryOpen(true)}>
+        {C.glossary}
+      </Quiet>
       <Quiet type="button" onClick={() => setDrafting(true)}>
         {C.draft}
       </Quiet>
+      {isGlossaryOpen && <Glossary onCreate={start} onCancel={() => setGlossaryOpen(false)} />}
     </Starts>
   );
 }
