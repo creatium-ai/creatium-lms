@@ -16,6 +16,7 @@ import { useInViewOnTurn } from './use-in-view-on-turn';
 import { Stage, Video } from './Video.styles';
 import { VideoCaptions } from './VideoCaptions';
 import { Notes } from './VideoNotes';
+import { VideoTranscript } from './VideoTranscript';
 import { Trouble } from './VideoTrouble';
 
 export type VideoLaunch = LaunchResponse & {
@@ -155,7 +156,11 @@ function useStage(video: VideoRef, props: VideoStageProps) {
       void started.dispose().finally(pagesAreStale);
     };
   }, [video, launch, live.at, setView]);
-  return { view, flags, session };
+  const reload = () => {
+    session.current?.reload();
+    video.current?.focus();
+  };
+  return { view, flags, session, reload };
 }
 
 /** Only the first address of an uploaded video: the session moves the player to the next ones. */
@@ -166,14 +171,11 @@ const firstAddress = ({ content, playback }: VideoLaunch): string | undefined =>
 export function VideoStage(props: VideoStageProps): JSX.Element {
   const { launch, live, paths } = props;
   const video = useRef<HTMLVideoElement>(null);
-  const { view, flags, session } = useStage(video, props);
+  const { view, flags, session, reload } = useStage(video, props);
+  const playback = flags.replacedBy ?? launch.playback;
   const cannotPlay = flags.broken === 'cannot_play';
   const done = live.course.state === 'completed';
   const target = done ? null : launch.content.completionPercent;
-  const reload = () => {
-    session.current?.reload();
-    video.current?.focus();
-  };
   return (
     <Stage>
       <Trouble
@@ -195,10 +197,11 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
         tabIndex={0}
         aria-label={live.course.course.title}
       >
-        <VideoCaptions playback={flags.replacedBy ?? launch.playback} />
+        <VideoCaptions playback={playback} />
       </Video>
       <Notes flags={flags} url={launch.content.url} done={done} onReload={reload} />
       <ProgressBar value={done ? 1 : shareSoFar(view.server.progress)} target={target} />
+      {playback?.captions?.length ? <VideoTranscript key={playback.videoId} video={video} /> : null}
       <Quiet aria-live="polite">{view.retrying ? 'Not saved yet. Trying again.' : ''}</Quiet>
     </Stage>
   );
