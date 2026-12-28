@@ -16,6 +16,19 @@ export const askInVain = (page: Page): Promise<number> =>
     [ACTION, UNKNOWN] as const,
   );
 
+/** Every time this page reads itself again from now on. Next.js marks such a request. */
+export function readsAgain(page: Page): string[] {
+  const reads: string[] = [];
+  page.on('request', (request) => {
+    const headers = request.headers();
+    const isAhead = headers['next-router-prefetch'] !== undefined;
+    if (headers.rsc !== undefined && headers[ACTION] === undefined && !isAhead) {
+      reads.push(request.url());
+    }
+  });
+  return reads;
+}
+
 const GONE = '/_next/static/chunks/of-the-build-before.js';
 const SCRIPTS = '**/_next/static/chunks/*.js*';
 

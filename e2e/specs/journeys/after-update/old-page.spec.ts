@@ -2,9 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/old-page';
 import { atSize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
-import { loseActions, SHOWN_AT } from '../../../helpers/old-page';
+import { loseActions, readsAgain, SHOWN_AT } from '../../../helpers/old-page';
 import { GOOGLE_URL } from '../../../helpers/ports';
 import { expectSound } from '../../../helpers/sound';
+import { COURSES } from '../../../mock-api/courses-data';
 import { CoursesPage } from '../../../pages/courses-page';
 import { UpdateNotice } from '../../../pages/update-notice';
 
@@ -102,13 +103,18 @@ test('nothing reloads by itself where the page reads itself again', async ({
   const courses = new CoursesPage(page);
   const notice = new UpdateNotice(page);
   await signInAs('admin');
-  await page.goto(COURSE);
-  await courses.button('Enroll people').click();
-  await courses.person('Aiko Eze').check();
+  await courses.openCourse(COURSES.crowded);
+  await courses.openTab('People');
+  const learner = await courses.openLearner('Lena Tanaka');
+  await learner.getByRole('button', { name: 'Remove from course' }).click();
   await loseActions(page);
   await mark(page);
-  await courses.dialog.getByRole('button', { name: /^Enroll 1 person/ }).click();
+  const reads = readsAgain(page);
+  await courses.confirm('Remove').click();
   await expect(notice.words).toBeVisible();
+  // The list reads itself again right after the answer, whatever it was.
+  await expect(courses.confirm('Remove')).toHaveCount(0);
+  expect(reads).toEqual([]);
   await notice.close();
   await expect(notice.bar).toBeVisible();
   expect(await isSameLoad(page)).toBe(true);
