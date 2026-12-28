@@ -40,6 +40,18 @@ const readyVideo = ({ organisationId, videoId }: VideoOf) =>
     canBeFound(videos.id),
   );
 
+/** The uploaded file's probed length, only where its captions may be managed. */
+export async function captionVideoDuration(
+  db: Database,
+  video: VideoOf,
+): Promise<number | undefined> {
+  const [found] = await db
+    .select({ seconds: videos.durationSeconds })
+    .from(videos)
+    .where(readyVideo(video));
+  return found?.seconds ?? undefined;
+}
+
 async function languagesOf(db: Database | Transaction, videoId: string): Promise<string[]> {
   const { language } = videoCaptions;
   const rows = await db
