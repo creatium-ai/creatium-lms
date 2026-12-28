@@ -4,6 +4,7 @@ import type { PageDoc } from '@open-lms/contracts';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { useState, type JSX } from 'react';
+import { DraftPage } from './DraftPage';
 import { Starts } from './find-styles';
 import { Glossary } from './Glossary';
 import { TEMPLATES } from './templates';
@@ -26,8 +27,13 @@ interface StartProps {
   writing: Pick<Writing, 'title' | 'setTitle'>;
 }
 
-export function StartFrom({ editor, writing }: StartProps): JSX.Element | null {
+export function StartFrom(props: StartProps): JSX.Element | null {
+  const { editor } = props;
   const isEmpty = useEditorState({ editor, selector: () => canStart(editor) });
+  return isEmpty ? <Choices {...props} /> : null;
+}
+
+function useStart({ editor, writing }: StartProps) {
   const [isGlossaryOpen, setGlossaryOpen] = useState(false);
   const start = (doc: PageDoc) => {
     if (canStart(editor)) {
@@ -43,7 +49,19 @@ export function StartFrom({ editor, writing }: StartProps): JSX.Element | null {
         .run();
     }
   };
-  return isEmpty ? (
+  return { isGlossaryOpen, setGlossaryOpen, start };
+}
+
+function Choices(props: StartProps): JSX.Element {
+  const [drafting, setDrafting] = useState(false);
+  const { isGlossaryOpen, setGlossaryOpen, start } = useStart(props);
+  const closeDraft = () => {
+    setDrafting(false);
+    props.editor.commands.focus();
+  };
+  return drafting ? (
+    <DraftPage onInsert={start} onClose={closeDraft} />
+  ) : (
     <Starts
       role="group"
       aria-label={C.startFrom}
@@ -64,7 +82,10 @@ export function StartFrom({ editor, writing }: StartProps): JSX.Element | null {
       <Quiet type="button" aria-haspopup="dialog" onClick={() => setGlossaryOpen(true)}>
         {C.glossary}
       </Quiet>
+      <Quiet type="button" onClick={() => setDrafting(true)}>
+        {C.draft}
+      </Quiet>
       {isGlossaryOpen && <Glossary onCreate={start} onCancel={() => setGlossaryOpen(false)} />}
     </Starts>
-  ) : null;
+  );
 }

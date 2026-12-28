@@ -26,6 +26,8 @@ const footnoteNumbers = (theme: Theme): CSSObject => ({
 export const Words = styled('div')(({ theme }) => ({
   position: 'relative',
   ...roomForColors(theme),
+  // Keep the draft in the normal flow so even a long preview stays on the sheet.
+  '&:has([data-page-draft]) .ProseMirror': { minHeight: 'auto' },
   '& .ProseMirror': {
     ...pageText(theme),
     minHeight: '46dvh',
