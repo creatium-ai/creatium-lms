@@ -62,19 +62,16 @@ const BY_PATHS = sql`(select min(l.due_at) from ${PATH_DAYS}
 export const pathDayOfEnrolment = sql<string | null>`case when ${enrolments.completedAt} is null
   then ${timeText(BY_PATHS)} end`;
 
-/**
- * The day the course's own page shows, for a course with a due date of its own: that one, or the day
- * of a learning path when it is sooner. Null for a course that only a path gives a day.
- */
-const soonest = (own: SQL, byPaths: SQL): SQL =>
-  sql`case when ${own} is not null then least(${own}, ${byPaths}) end`;
+const A_DAY = sql`least(day.own, day.by_path)`;
 
 /**
- * That day of one enrolment. For a read of `enrolments` that stand and are not completed.
- * `offset 0` keeps Postgres from working out the own due date twice.
+ * The soonest day that still counts, of the course itself or of a learning path. When none does it
+ * is the soonest of all, as the course's page shows it. Null for a course that only a path gives a
+ * day.
  */
-export const soonestDueOfEnrolment = sql`(select ${soonest(sql`own.at`, BY_PATHS)}
-  from (select ${dueAtOfEnrolment} as at offset 0) own)`;
+const soonest = (isOver: (day: SQL) => SQL): SQL =>
+  sql`case when min(day.own) is not null
+    then coalesce(min(${A_DAY}) filter (where not ${isOver(A_DAY)}), min(${A_DAY})) end`;
 
 const isOneOf = (organisationId: string, userIds: readonly string[], row: SQL): SQL =>
   sql`${row}.organisation_id = ${organisationId}
@@ -82,13 +79,18 @@ const isOneOf = (organisationId: string, userIds: readonly string[], row: SQL): 
 
 /**
  * That day of every enrolment some people of a company can still work on: it stands, is open and
- * not completed, and its course is published. All days are put in one list and grouped, never
- * joined or asked for each enrolment: right after many people got a rule or a path, Postgres has no
- * statistics of it yet, and can plan a join that compares all with all.
+ * not completed, and its course is published. `isOver` says which days count no more. All days are
+ * put in one list and grouped, never joined or asked for each enrolment: right after many people got
+ * a rule or a path, Postgres has no statistics of it yet, and can plan a join that compares all with
+ * all.
  */
-export const soonestDuesOf = (organisationId: string, userIds: readonly string[]): SQL => sql`(
+export const soonestDuesOf = (
+  organisationId: string,
+  userIds: readonly string[],
+  isOver: (day: SQL) => SQL,
+): SQL => sql`(
   select (array_agg(day.id) filter (where day.id is not null))[1] as id, day.user_id, day.course_id,
-    ${soonest(sql`min(day.own)`, sql`min(day.by_path)`)} as at
+    ${soonest(isOver)} as at
   from (
     select enrolments.id, enrolments.user_id, enrolments.course_id,
       ${BY_HAND} as own, null::timestamptz as by_path

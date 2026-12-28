@@ -4,7 +4,7 @@ import { seedAssignment, seedPath } from '../../__tests__/learning-paths.js';
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import { enrolByHand } from '../../courses/enrol-by-hand.js';
 import { takeEmail, type TakenEmail } from '../../mail-queue/index.js';
-import { dueReminderSettings, enrolments, mailQueue } from '../../schema.js';
+import { dueReminderSettings, enrolments, learningPathLearners, mailQueue } from '../../schema.js';
 import { queueReminders } from '../look.js';
 import { COURSE_DUE } from '../settings.js';
 
@@ -57,7 +57,11 @@ export async function pathAsks(
   inDays: number,
 ): Promise<string> {
   const path = await seedPath(db, org, [courseId]);
-  return seedAssignment(db, org, path, { kind: 'person', userId }, { dueAt: endOfDay(inDays) });
+  const dueAt = endOfDay(inDays);
+  const asked = await seedAssignment(db, org, path, { kind: 'person', userId }, { dueAt });
+  // Only a day that was still ahead when it was given counts, so one that has passed is set here.
+  await db.update(learningPathLearners).set({ dueAt }).where(eq(learningPathLearners.pathId, path));
+  return asked;
 }
 
 export const moveDue = (db: TestDb, userId: string, courseId: string, inDays: number) =>

@@ -3,7 +3,7 @@ import { type Transaction } from '../audit.js';
 import { soonestDuesOf } from '../courses/due.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
-import { dayOf, keyOf, RECENT_REMINDERS, remindedToday } from './days.js';
+import { dayOf, keyOf, RECENT_REMINDERS, remindedToday, remindersOver } from './days.js';
 import { COURSE_DUE } from './settings.js';
 
 const LOOK_EVERY_MINUTES = 60;
@@ -55,7 +55,7 @@ const NEWEST = sql`(
 const addReminders = (tx: Transaction, organisationId: string, userIds: readonly string[]) =>
   rowsOf<{ count: number }>(
     tx,
-    sql`with due as materialized (select * from ${soonestDuesOf(organisationId, userIds)} dues),
+    sql`with due as materialized (select * from ${soonestDuesOf(organisationId, userIds, remindersOver(organisationId))} dues),
     added as (insert into mail_queue (organisation_id, user_id, kind, course_id, key)
     select s.organisation_id, due.user_id, ${COURSE_DUE}, due.course_id, ${keyOf(sql`due.id`)}
     from due_reminder_settings s

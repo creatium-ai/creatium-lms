@@ -115,6 +115,31 @@ describe('a course that a learning path asks for as well', () => {
   });
 });
 
+describe('a course with several days, once the reminders of the earlier one are over', () => {
+  it.each<[string, number, number[], number[]]>([
+    ['the path is long over, its own day is ahead', 7, [-20], [-7]],
+    ['the path had its last reminder yesterday', 7, [-8], [-7]],
+    ['the path has its last reminder today', 7, [-7], [7]],
+    ['its own day passed yesterday', -1, [-20], [1]],
+    ['its own day is long over, the path is ahead', -20, [1], [-1]],
+    ['one path is long over, another is ahead', 30, [-20, 7], [-7]],
+    ['all are long over', -10, [-20], []],
+  ])('%s', async (_what, own, paths, days) => {
+    const courseId = await give(own);
+    for (const path of paths) {
+      await w.pathAsks(t.db, { org, userId: someone, courseId }, path);
+    }
+    expect(await look()).toEqual(days.map((which) => [courseId, which]));
+  });
+
+  it('is so the day after it was due when the company wants none after that', async () => {
+    await t.db.update(dueReminderSettings).set({ daysAfter: [] });
+    const courseId = await give(1);
+    await w.pathAsks(t.db, { org, userId: someone, courseId }, -1);
+    expect(await look()).toEqual([[courseId, -1]]);
+  });
+});
+
 describe('who gets none', () => {
   const past = new Date(Date.now() - 1000);
   const gone = { status: 'deactivated', deactivatedAt: past } as const;

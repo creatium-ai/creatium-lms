@@ -99,6 +99,17 @@ describe('a course that a learning path asks for sooner', () => {
     expect(page).toMatchObject({ course: { pathDueAt: letter?.courses[0].dueAt } });
   });
 
+  it('is named with its own day once the reminders of the path are over', async () => {
+    const other = await give(1);
+    const courseId = await give(7);
+    await w.pathAsks(t.db, { org, userId: someone, courseId }, -20);
+    const letter = await readDueLetter(t.db, await taken());
+    expect(letter?.courses.map(({ id, inDays }) => [id, inDays])).toEqual([
+      [other, 1],
+      [courseId, 7],
+    ]);
+  });
+
   it('is not named for the path alone, without a day of its own', async () => {
     const week = await give(7);
     const courseId = await seedCourse(t.db, org);
