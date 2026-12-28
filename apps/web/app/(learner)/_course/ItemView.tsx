@@ -10,12 +10,12 @@ import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
-import { AfterItem, Steps } from './AfterItem';
+import { AfterItem, CompletionNotice, Steps } from './AfterItem';
 import { ClosedNotice } from './ClosedNotice';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { LockedLesson } from './LockedLesson';
-import { useLessonFrame } from './look';
+import { Under, useLessonFrame } from './look';
 import { isSingle, itemsOf, placeOf, playableOf, type Place } from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
@@ -136,6 +136,11 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       back={single ? TO_COURSES : linkTo(outline)}
     >
       {player}
+      {outline.state === 'completed' && outline.completedByHand ? (
+        <Under>
+          <CompletionNotice outline={outline} place={place} />
+        </Under>
+      ) : null}
     </Frame>
   );
 }
