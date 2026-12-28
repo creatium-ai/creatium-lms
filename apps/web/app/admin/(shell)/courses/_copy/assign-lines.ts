@@ -48,20 +48,20 @@ export const reasonText = ({ reason, otherLine }: AssignFileRow): string => {
 
 /** In a few words, for a count of each. */
 const REASONS_IN_SHORT: Readonly<Record<AssignFileReason, string>> = {
-  extra_cells: 'too many cells',
-  no_person: 'no email',
-  unknown_person: 'email not in People',
-  deactivated: 'person is deactivated',
-  no_course: 'no course',
-  unknown_course: 'course not found',
-  ambiguous_course: 'several courses with one title',
-  duplicate: 'same as another line',
-  bad_due: 'due date cannot be read',
-  bad_end: 'end of access cannot be read',
-  unclear_date: 'date is not clear',
-  due_passed: 'due date has passed',
-  end_passed: 'end of access has passed',
-  due_after_end: 'due date after the end of access',
+  extra_cells: 'Too many cells',
+  no_person: 'No email',
+  unknown_person: 'Email not in People',
+  deactivated: 'Person is deactivated',
+  no_course: 'No course',
+  unknown_course: 'Course not found',
+  ambiguous_course: 'Several courses with one title',
+  duplicate: 'Same as another line',
+  bad_due: 'Due date cannot be read',
+  bad_end: 'End of access cannot be read',
+  unclear_date: 'Date is not clear',
+  due_passed: 'Due date has passed',
+  end_passed: 'End of access has passed',
+  due_after_end: 'Due date after the end of access',
 };
 /** How many lines have each reason, the most first: one wrong title can stop hundreds of them. */
 export function reasonsText(rows: readonly AssignFileRow[]): string {
@@ -69,6 +69,6 @@ export function reasonsText(rows: readonly AssignFileRow[]): string {
   rows.forEach(({ reason }) => reason && counts.set(reason, (counts.get(reason) ?? 0) + 1));
   return [...counts]
     .sort(([, one], [, other]) => other - one)
-    .map(([reason, count]) => `${number(count)} ${REASONS_IN_SHORT[reason]}`)
+    .map(([reason, count]) => `${REASONS_IN_SHORT[reason]}: ${number(count)}`)
     .join(' · ');
 }

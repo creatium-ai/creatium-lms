@@ -182,7 +182,7 @@ describe('what the check says', () => {
       row(line, { outcome: 'refused', reason });
     const many = Array.from({ length: 11 }, (_, at) => at + 2).map(wrong('unknown_course'));
     await checked(checkOf([...many, wrong('no_person')(20), row(21)]));
-    expect(screen.getByText('11 course not found · 1 no email')).toBeTruthy();
+    expect(screen.getByText('Course not found: 11 · No email: 1')).toBeTruthy();
   });
 
   it('has the count of a list whose lines did not all come, and no empty list', async () => {
