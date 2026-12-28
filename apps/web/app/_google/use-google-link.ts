@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../_ui/useFreshAfterLeaving';
 import { disconnectGoogleAction, type GoogleDisconnect } from './actions';
 
@@ -19,28 +19,58 @@ export const GOOGLE_COPY = {
   unanswered: 'We could not confirm whether Google was disconnected. Reopen settings to check.',
 } as const;
 
-type LinkState = 'connected' | 'asked' | 'busy' | GoogleDisconnect;
+type LinkStatus = 'connected' | GoogleDisconnect;
+type DialogState = 'closed' | 'asked' | 'busy';
 
-/** The link between Google and the person's account, and the question before it ends. */
-export function useGoogleLink() {
-  const router = useRouter();
-  const leaveStale = useFreshAfterLeaving();
+/** Keep the last answer while asking again. A new link read from the server takes its place. */
+function useLinkStatus(seen?: string) {
+  const [previous, setPrevious] = useState(seen);
+  const [state, setState] = useState<LinkStatus>('connected');
+  const [dialog, setDialog] = useState<DialogState>('closed');
+  if (seen !== previous) {
+    setPrevious(seen);
+    setDialog('closed');
+    if (seen) {
+      setState('connected');
+    }
+  }
+  const version = useRef(0);
+  useLayoutEffect(() => {
+    version.current += 1;
+  }, [seen]);
+  return { state, setState, dialog, setDialog, version };
+}
+
+function useCompletionFocus(state: LinkStatus) {
   const status = useRef<HTMLSpanElement>(null);
-  const sending = useRef(false);
-  const [state, setState] = useState<LinkState>('connected');
   useEffect(() => {
     if (state === 'gone') {
       status.current?.focus();
     }
   }, [state]);
+  return status;
+}
+
+/** The link between Google and the person's account, and the question before it ends. */
+export function useGoogleLink(seen?: string) {
+  const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
+  const sending = useRef(false);
+  const { state, setState, dialog, setDialog, version } = useLinkStatus(seen);
+  const status = useCompletionFocus(state);
   const leave = async (): Promise<void> => {
     if (sending.current) {
       return;
     }
     sending.current = true;
-    setState('busy');
+    const sentFor = version.current;
+    setDialog('busy');
     const result = await disconnectGoogleAction().catch(() => 'unanswered' as const);
     sending.current = false;
+    if (sentFor !== version.current) {
+      return;
+    }
+    setDialog('closed');
     setState(result);
     if (result === 'gone') {
       router.refresh();
@@ -51,12 +81,12 @@ export function useGoogleLink() {
   return {
     status,
     connected: state !== 'gone',
-    asked: state === 'asked' || state === 'busy',
-    busy: state === 'busy',
+    asked: dialog !== 'closed',
+    busy: dialog === 'busy',
     unanswered: state === 'unanswered',
     message: state === 'failed' || state === 'unanswered' ? GOOGLE_COPY[state] : null,
-    ask: () => setState('asked'),
-    close: () => setState('connected'),
+    ask: () => setDialog('asked'),
+    close: () => setDialog('closed'),
     leave: () => void leave(),
   };
 }

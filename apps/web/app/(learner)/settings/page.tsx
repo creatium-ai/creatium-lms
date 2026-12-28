@@ -13,12 +13,12 @@ interface Props {
 export const generateMetadata = learnerTitle<Props>(SETTINGS_TITLE);
 
 /** Asked only where Google is set up. The page stands without the answer. */
-async function opensWithGoogle(): Promise<boolean> {
+async function googleLinkedSince(): Promise<string | undefined> {
   if (!(await offersGoogle())) {
-    return false;
+    return undefined;
   }
   const signIn = await readMySignIn();
-  return signIn.ok && signIn.data.google !== undefined;
+  return signIn.ok ? signIn.data.google?.since : undefined;
 }
 
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
@@ -26,7 +26,7 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
     loadConnectors(),
     loadCalendarLink(),
     loadLmsRows(me.manyLms),
-    opensWithGoogle(),
+    googleLinkedSince(),
   ]);
   if (!own.ok) {
     return learnerFailure(own.failure);

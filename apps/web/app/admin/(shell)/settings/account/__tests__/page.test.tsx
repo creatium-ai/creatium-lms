@@ -1,5 +1,5 @@
 import { CHANGE_CUT_OFF, type MySignIn } from '@open-lms/contracts';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../../../test/me';
@@ -351,6 +351,72 @@ it('says an unanswered Google disconnect is uncertain and refreshes on leave', a
   expect(navigation.refresh).not.toHaveBeenCalled();
   unmount();
   expect(navigation.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('keeps an uncertain Google status after cancelling a retry', async () => {
+  await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  vi.mocked(deleteMyGoogle)
+    .mockResolvedValueOnce(LOST)
+    .mockResolvedValueOnce({ ok: true, data: START });
+  const retry = screen.getByRole('button', { name: 'Disconnect Google' });
+
+  await click('Disconnect Google');
+  await click('Disconnect');
+  const words = /could not confirm whether Google was disconnected/i;
+  await screen.findByText(words);
+
+  await click('Disconnect Google');
+  await click('Cancel');
+  expect(screen.getByText(words)).toBeTruthy();
+  expect(screen.queryByText('Connected')).toBeNull();
+  expect(deleteMyGoogle).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(document.activeElement).toBe(retry));
+
+  await click('Disconnect Google');
+  await click('Disconnect');
+  const confirmed = await screen.findByText('Not connected');
+  expect(document.activeElement).toBe(confirmed);
+  expect(deleteMyGoogle).toHaveBeenCalledTimes(2);
+});
+
+it('discards an open confirmation when the server shows a new Google link', async () => {
+  const { rerender } = await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  await click('Disconnect Google');
+  expect(await screen.findByRole('alertdialog')).toBeTruthy();
+
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...START, google: { since: '2026-01-06T10:00:00.000Z' } },
+  });
+  rerender(await AccountPage({ searchParams: Promise.resolve({}) }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(deleteMyGoogle).not.toHaveBeenCalled();
+  expect(screen.getByText('Connected')).toBeTruthy();
+  await click('Disconnect Google');
+  expect(await screen.findByRole('alertdialog')).toBeTruthy();
+});
+
+it('ignores a disconnect reply for a link replaced while the request was pending', async () => {
+  const { rerender } = await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  let answer!: (result: Awaited<ReturnType<typeof deleteMyGoogle>>) => void;
+  vi.mocked(deleteMyGoogle).mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  await click('Disconnect Google');
+  await click('Disconnect');
+
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...START, google: { since: '2026-01-06T10:00:00.000Z' } },
+  });
+  rerender(await AccountPage({ searchParams: Promise.resolve({}) }));
+  await act(async () => answer({ ok: true, data: START }));
+
+  expect(screen.getByText('Connected')).toBeTruthy();
+  expect(screen.queryByText('Not connected')).toBeNull();
+  expect(navigation.refresh).not.toHaveBeenCalled();
 });
 
 it('offers to disconnect a new Google link after the previous one was disconnected', async () => {
