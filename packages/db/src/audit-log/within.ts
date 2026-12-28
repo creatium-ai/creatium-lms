@@ -11,9 +11,13 @@ const WITHIN: readonly (readonly [detail: string, type: string])[] = [
   ['courseId', 'course'],
   ['groupId', 'group'],
   ['copiedFrom', 'course'],
+  ['askedBy', 'person'],
 ];
 
-/** The course or group a person was put in or taken out of, or the course another is a copy of. */
+/**
+ * The course or group a person was put in or taken out of, the course another is a copy of, or who
+ * asked for a change that was decided on.
+ */
 export function withinOf(details: StoredDetails): PartyKey | undefined {
   for (const [detail, type] of WITHIN) {
     const id = details[detail];

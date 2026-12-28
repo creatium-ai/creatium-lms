@@ -2,6 +2,7 @@ import type { AuditEvent, AuditParty } from '@open-lms/contracts';
 import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
+import { assistantName } from './assistant';
 import { CATEGORY_DETAILS } from './category-details';
 import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
@@ -80,6 +81,7 @@ const UNSAID: readonly string[] = [
   'videoId',
   'replacedVideoId',
   'contentType',
+  'changeId',
 ];
 const DUE: Readonly<Record<string, string>> = {
   none: 'No due date',
@@ -140,6 +142,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
+  assistant: ([via = '']) => `Asked for in: ${assistantName(via)}`,
   ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
   pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...CATEGORY_DETAILS,
@@ -161,6 +164,15 @@ function changedText(fields: string[], subject: AuditParty): string {
   return `Changed: ${fields.map((field) => words[field] ?? field).join(', ')}`;
 }
 
+/** The ids that `within` has the name for, and what is said before it. */
+const PLACES: Readonly<
+  Record<string, readonly [words: string, type: Parameters<typeof placeName>[0]]>
+> = {
+  courseId: ['Course', 'course'],
+  copiedFrom: ['Copied from', 'course'],
+  groupId: ['Group', 'group'],
+  askedBy: ['Asked for by', 'person'],
+};
 const TAKEN_ALONG: readonly string[] = ['ruleIds', 'pathIds'];
 
 // A count of nobody and nothing says nothing.
@@ -183,14 +195,9 @@ export function detailLines(
     if (key === 'kind') {
       return coversText(list(value), subject);
     }
-    if (key === 'courseId') {
-      return `Course: ${placeName('course', within)}`;
-    }
-    if (key === 'copiedFrom') {
-      return `Copied from: ${placeName('course', within)}`;
-    }
-    if (key === 'groupId') {
-      return `Group: ${placeName('group', within)}`;
+    if (Object.hasOwn(PLACES, key)) {
+      const [words, type] = PLACES[key];
+      return `${words}: ${placeName(type, within)}`;
     }
     // Somebody's own words, not one of the codes a video is refused with.
     if (key === 'reason' && subject.type === 'person') {

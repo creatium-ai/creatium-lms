@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { pageOf, seedEvent } from '../../__tests__/audit-log.js';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import { openCountingDb, seedGroup, type CountingDb } from '../../__tests__/groups.js';
-import { seedOrganisation } from '../../__tests__/test-db.js';
+import { seedOrganisation, seedPerson } from '../../__tests__/test-db.js';
 import { courses } from '../../schema.js';
 
 let t: CountingDb;
@@ -32,6 +32,13 @@ it('names the group a person was put in', async () => {
   const id = await seedGroup(t.db, org, { name: 'Wardens' });
   await seedEvent(t.db, org, { action: 'group.person_added', details: { groupId: id } });
   expect(await placesOf()).toEqual([{ type: 'group', id, name: 'Wardens', status: 'active' }]);
+});
+
+it('names who asked for a change that somebody else decided on', async () => {
+  const id = await seedPerson(t.db, org, { displayName: 'Asha Rao' });
+  const details = { changeId: crypto.randomUUID(), assistant: 'claude', askedBy: id };
+  await seedEvent(t.db, org, { action: 'course.change_applied', targetType: 'course', details });
+  expect(await placesOf()).toMatchObject([{ type: 'person', id, name: 'Asha Rao' }]);
 });
 
 it('names a deleted course as its deletion kept it, and has no name for an older deletion', async () => {
