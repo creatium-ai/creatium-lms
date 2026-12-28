@@ -4,6 +4,7 @@ import { connected, connection } from '../../../../../test/connections';
 import { resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import { disconnect } from '../../../_client/learner-api';
+import { readConnectors } from '../../../_client/my-settings';
 import { connectorOf } from '../../../_connections/connection-copy';
 import type { Connector } from '../../../_learning/model';
 import { Loading } from '../loading/Loading';
@@ -18,6 +19,7 @@ vi.mock('../../../_client/learner-api', () => ({
   disconnect: vi.fn(),
   letCoachesUse: vi.fn(),
 }));
+vi.mock('../../../_client/my-settings', () => ({ readConnectors: vi.fn(), readMyName: vi.fn() }));
 
 const OFFERED = connectorOf(connection());
 const HELD = connectorOf(connected());
@@ -52,6 +54,7 @@ describe('"Your apps" in Settings', () => {
 
   it('stays to say that the last account is disconnected, when no app is left', async () => {
     vi.mocked(disconnect).mockResolvedValue({ ok: true, data: null });
+    vi.mocked(readConnectors).mockResolvedValue({ ok: true, data: { items: [] } });
     const { rerender } = renderInTheme(settings([HELD]));
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google Drive' }));
     const question = within(screen.getByRole('alertdialog'));

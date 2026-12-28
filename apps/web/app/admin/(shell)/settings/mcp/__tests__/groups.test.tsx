@@ -5,6 +5,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { saveMcp } from '../actions';
 import { Controls } from '../Controls';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../actions', () => ({ saveMcp: vi.fn() }));
 
 const LIST = { name: 'list_courses', label: 'List courses', does: 'reads' } as const;

@@ -16,6 +16,7 @@ import { CONTENT_COPY as C, mergedText } from '../content-copy';
 import { ContentScreen, type ContentScreenProps } from '../ContentScreen';
 import { ADD_COPY } from '../_add/add-copy';
 import { EDITOR_COPY as E } from '../editor-copy';
+import { NO_CLASHES } from '../merge';
 
 const router = { push: vi.fn(), refresh: vi.fn() };
 vi.mock('../../_library/pick/actions', () => ({
@@ -77,7 +78,7 @@ describe('changing what a course is made of', () => {
     show();
     rename('Before you start');
     await press(C.save);
-    expect(screen.getByRole('alert').textContent).toBe(mergedText({ shown: [], gone: [] }));
+    expect(screen.getByRole('alert').textContent).toBe(mergedText(NO_CLASHES));
     expect([field(1).value, field(2).value]).toEqual(['Before you start', 'Role plays']);
     expect(router.push).not.toHaveBeenCalled();
     await press(C.save);
@@ -94,7 +95,7 @@ describe('changing what a course is made of', () => {
     rename('Before you start');
     await press(C.save);
     expect(screen.getByRole('alert').textContent).toBe(
-      mergedText({ shown: ['Before you start'], gone: [] }),
+      mergedText({ ...NO_CLASHES, shown: ['Before you start'] }),
     );
     expect(field().value).toBe('Before you start');
   });
