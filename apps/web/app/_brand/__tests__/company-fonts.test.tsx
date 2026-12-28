@@ -7,6 +7,10 @@ import { LiveState } from '../../admin/(shell)/brand/_screen/LiveState';
 import { CompanyFontScope, useCompanyFonts } from '../CompanyFonts';
 
 const page = vi.hoisted(() => ({ id: 'oak' }));
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../test/next-navigation')).navigationMock,
+);
 vi.mock('../../admin/(shell)/brand/_screen/actions', () => ({
   changeLookAction: vi.fn(),
   changePictureAction: vi.fn(),
