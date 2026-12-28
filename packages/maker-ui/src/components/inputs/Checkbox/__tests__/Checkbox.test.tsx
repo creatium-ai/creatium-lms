@@ -49,6 +49,17 @@ describe('Checkbox', () => {
     expect(box).toBeDisabled();
   });
 
+  it('draws no tick in a disabled box that is not ticked', () => {
+    const { rerender } = renderMaker(<Checkbox label="Archive" disabled />);
+    const colour = () => getComputedStyle(screen.getByRole('checkbox').nextElementSibling!).color;
+    const unticked = colour();
+    expect(unticked).toMatch(/transparent|rgba\(0, 0, 0, 0\)/);
+    rerender(<Checkbox label="Archive" disabled checked onChange={vi.fn()} />);
+    expect(colour()).not.toBe(unticked);
+    rerender(<Checkbox label="Archive" disabled indeterminate onChange={vi.fn()} />);
+    expect(colour()).not.toBe(unticked);
+  });
+
   it('as a row, ticks from a click on the row away from its text', async () => {
     const onChange = vi.fn();
     renderMaker(

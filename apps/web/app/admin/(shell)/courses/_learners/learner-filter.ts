@@ -1,4 +1,4 @@
-import { CourseLearnersQuery, LearnerStatus } from '@open-lms/contracts';
+import { CourseLearnersQuery, LearnerStatus, type LearnerFileField } from '@open-lms/contracts';
 import { PROGRESS_PATH, type AddressParams } from '../_list/list-state';
 
 export const LEARNER_STATUSES = LearnerStatus.options;
@@ -67,12 +67,16 @@ export const withAmong = (base: string, among: Among | null): string =>
   among === null ? base : withParam(base, among.kind, among.id);
 
 /** One address for both pages that show the learners: whoever sees the list may open it. */
-export const learnersFileHref = (
+export function learnersFileHref(
   courseId: string,
   status: LearnerStatus,
   among: Among | null = null,
-): string =>
-  withAmong(`${PROGRESS_PATH}/${encodeURIComponent(courseId)}/export?status=${status}`, among);
+  fields?: readonly LearnerFileField[],
+): string {
+  const path = `${PROGRESS_PATH}/${encodeURIComponent(courseId)}/export?status=${status}`;
+  const href = withAmong(path, among);
+  return fields ? withParam(href, 'fields', fields.join(',')) : href;
+}
 
 const LONGEST = 80;
 const NO_NAME = 'learners';

@@ -24,6 +24,8 @@ export interface Area {
   canAdd: boolean;
   /** Its courses have a type to filter by. One made of modules has none. */
   hasTypes: boolean;
+  /** From here one can go to the deleted ones. */
+  leadsToDeleted: boolean;
   /** What is said when there are none at all. */
   empty: { title: string; body: string };
   hrefOf: (course: CourseCard) => string;
@@ -40,6 +42,7 @@ export const AREAS: Readonly<Record<AreaName, Area>> = {
     intro: COURSES_INTRO,
     canAdd: true,
     hasTypes: false,
+    leadsToDeleted: true,
     empty: { title: LIST_COPY.emptyTitle, body: LIST_COPY.emptyBody },
     hrefOf: (course) => coursePath(course.id),
   },
@@ -49,6 +52,7 @@ export const AREAS: Readonly<Record<AreaName, Area>> = {
     intro: OWN_COPY.intro,
     canAdd: false,
     hasTypes: true,
+    leadsToDeleted: true,
     empty: { title: OWN_COPY.emptyTitle, body: OWN_COPY.emptyBody },
     hrefOf: (course) => coursePath(course.id),
   },
@@ -58,6 +62,7 @@ export const AREAS: Readonly<Record<AreaName, Area>> = {
     intro: PROGRESS_INTRO,
     canAdd: false,
     hasTypes: true,
+    leadsToDeleted: false,
     empty: { title: LIST_COPY.emptyTitle, body: LIST_COPY.emptyReportBody },
     hrefOf: reportPath,
   },

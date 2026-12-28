@@ -2,6 +2,7 @@ import { expect, test } from '../../../fixtures/test';
 import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
 import { expectEvenSpace } from '../../../helpers/layout';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
@@ -27,6 +28,29 @@ test('an admin unpublishes a course after being asked', async ({ page, signInAs 
     courses.main.getByText('Unpublished. Learners can no longer open it.'),
   ).toBeVisible();
   await expect(courses.button('Next: review')).toBeVisible();
+});
+
+test('Back shows a course as unpublished, also when nothing was answered', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.openCourse(COURSES.link);
+  await courses.openTab('Details');
+  // The change arrives and is saved. Only its answer is lost.
+  const answerAgain = await loseAnswers(page, `${COURSES_PATH}/${COURSES.link}*`);
+  await courses.button('Unpublish').click();
+  await courses.confirm('Unpublish').click();
+  await expect(courses.details.getByRole('alert')).toBeVisible();
+  await answerAgain();
+
+  await courses.main.getByRole('link', { name: 'Courses', exact: true }).click();
+  await expect(page).toHaveURL(COURSES_PATH);
+  await page.goBack();
+  await courses.openTab('Details');
+  await expect(courses.button('Next: review')).toBeVisible();
+  await expect(courses.button('Unpublish')).toHaveCount(0);
 });
 
 for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {

@@ -86,6 +86,13 @@ describe('assigning a course', () => {
     expect(createRule).not.toHaveBeenCalled();
   });
 
+  it('hands on the due date of a rule that is there already', async () => {
+    const assigned = { due: { kind: 'relative', days: 14 } } as const;
+    const counts = { people: 3, alreadyEnrolled: 3, wouldEnrol: 0, assigned };
+    vi.mocked(dryRunRule).mockResolvedValue({ ok: true, data: counts });
+    expect(await countAssignment(COURSE_ID, TARGET)).toEqual({ kind: 'counted', ...counts });
+  });
+
   it.each([true, false])('says whether it is new: %s', async (created) => {
     vi.mocked(createRule).mockResolvedValue({ ok: true, data: { ...aRule(), created } });
     expect(await assignCourse(COURSE_ID, TARGET)).toEqual({ kind: 'assigned', created });

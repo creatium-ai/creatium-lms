@@ -113,10 +113,7 @@ function registerCreate(api: Api, db: () => Database): void {
   });
 }
 
-export function registerPathAssignmentRoutes(api: Api, db: () => Database): void {
-  registerList(api, db);
-  registerCreate(api, db);
-
+function registerRedate(api: Api, db: () => Database): void {
   /** A new due date for everyone the assignment covers. */
   api.route({
     method: 'patch',
@@ -132,10 +129,18 @@ export function registerPathAssignmentRoutes(api: Api, db: () => Database): void
       if (result.status !== 'changed') {
         throw NOT_CHANGED[result.status]();
       }
-      log({ level: 'info', msg: 'learning path due date changed', ...params });
+      if (!result.unchanged) {
+        log({ level: 'info', msg: 'learning path due date changed', ...params });
+      }
       return toAssignment(result.assignment);
     },
   });
+}
+
+export function registerPathAssignmentRoutes(api: Api, db: () => Database): void {
+  registerList(api, db);
+  registerCreate(api, db);
+  registerRedate(api, db);
 
   /** Takes the path from those only this assignment gave it to. What they did stays recorded. */
   api.route({
