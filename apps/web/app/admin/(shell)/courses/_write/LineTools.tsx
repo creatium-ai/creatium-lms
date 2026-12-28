@@ -19,8 +19,8 @@ const SIDES = [
 const read = ({ editor }: { editor: Editor }): LineLook => lookHere(editor);
 
 /** Where the chosen lines stand, and how much room is between them. */
-export function LineTools({ editor }: { editor: Editor }): JSX.Element {
-  const { align = null, spacing = '' } = useEditorState({ editor, selector: read });
+export function Alignment({ editor }: { editor: Editor }): JSX.Element {
+  const { align = null } = useEditorState({ editor, selector: read });
   return (
     <>
       {SIDES.map((side) => (
@@ -31,18 +31,31 @@ export function LineTools({ editor }: { editor: Editor }): JSX.Element {
           onClick={() => placeLines(editor, { align: side.align })}
         />
       ))}
+    </>
+  );
+}
+
+export function Indentation({ editor }: { editor: Editor }): JSX.Element {
+  return (
+    <>
       <Tool name="outdent" onClick={() => indentLines(editor, -1)} />
       <Tool name="indent" onClick={() => indentLines(editor, 1)} />
-      <S.Style
-        aria-label={C.spacing}
-        title={C.spacing}
-        value={spacing}
-        onChange={({ target }) => placeLines(editor, { spacing: target.value || null })}
-      >
-        <option value="">{C.normalSpacing}</option>
-        <option value="tight">{C.tightSpacing}</option>
-        <option value="wide">{C.wideSpacing}</option>
-      </S.Style>
     </>
+  );
+}
+
+export function Spacing({ editor }: { editor: Editor }): JSX.Element {
+  const { spacing = '' } = useEditorState({ editor, selector: read });
+  return (
+    <S.Style
+      aria-label={C.spacing}
+      title={C.spacing}
+      value={spacing}
+      onChange={({ target }) => placeLines(editor, { spacing: target.value || null })}
+    >
+      <option value="">{C.normalSpacing}</option>
+      <option value="tight">{C.tightSpacing}</option>
+      <option value="wide">{C.wideSpacing}</option>
+    </S.Style>
   );
 }

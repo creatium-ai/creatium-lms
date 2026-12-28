@@ -619,31 +619,38 @@
       "breakpoints": true
     },
     {
-      "idx": 88,
-      "version": "7",
-      "when": 1798440807743,
-      "tag": "0088_creatium_keys",
-      "breakpoints": true
-    },
-    {
-      "idx": 89,
-      "version": "7",
-      "when": 1798443709388,
-      "tag": "0089_assistants_may_write",
-      "breakpoints": true
-    },
-    {
       "idx": 90,
       "version": "7",
-      "when": 1798448042057,
-      "tag": "0090_creatium_courses",
+      "when": 1798425865674,
+      "tag": "0090_invite_mail_begun",
       "breakpoints": true
     },
     {
       "idx": 91,
       "version": "7",
-      "when": 1798453069917,
-      "tag": "0091_packages_may_record",
+      "when": 1798457985843,
+      "tag": "0091_creatium_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798458089694,
+      "tag": "0092_assistants_may_write",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798458218409,
+      "tag": "0093_creatium_courses",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798458323987,
+      "tag": "0094_packages_may_record",
       "breakpoints": true
     }
   ]
