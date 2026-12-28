@@ -1,17 +1,18 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seedCourse } from '../../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-postgres.js';
 import { newPackage } from '../../../__tests__/scorm-seeds.js';
 import { seedOrganisation, type TestDb } from '../../../__tests__/test-db.js';
-import { whileChanging } from '../../../__tests__/while-changing.js';
+import { untilWaiting, whileChanging } from '../../../__tests__/while-changing.js';
 import { courses, packageLeftovers, scormPackages } from '../../../schema.js';
 import { packageLeftoversOf, postponePackageLeftover } from '../../package-leftovers.js';
 import { addScormPackage } from '../../scorm/packages.js';
 import { expectFiles, keepFiles, withExpectedFiles } from '../new-files.js';
 
 const url = process.env.TEST_POSTGRES_URL;
+/** Long enough to be waiting before it is over, also on a slow machine. */
+const TIME_LEFT_MS = 3_000;
 
 // The sweep and a record that is being written, each over its own connection.
 describe.runIf(url)('files whose record is written while their time ends', () => {
@@ -38,28 +39,55 @@ describe.runIf(url)('files whose record is written while their time ends', () =>
       .update(packageLeftovers)
       .set({ removedAt: sql`clock_timestamp() + ${ms} * interval '1 millisecond'` })
       .where(eq(packageLeftovers.storagePrefix, files));
+  /** By the clock of the database, which is the one the sweep and the writing go by. */
+  const isOver = async () => {
+    const over = sql<boolean>`${packageLeftovers.removedAt} <= clock_timestamp()`;
+    const note = eq(packageLeftovers.storagePrefix, files);
+    const [left] = await db.select({ over }).from(packageLeftovers).where(note);
+    return left?.over;
+  };
+  /** For who already waits: only then does the time end. */
+  const untilOver = async () => {
+    expect(await isOver(), 'the time was over before anybody waited').toBe(false);
+    await vi.waitUntil(isOver, { timeout: 2 * TIME_LEFT_MS, interval: 50 });
+  };
   /** What the sweep would remove now. */
   const found = async () => (await packageLeftoversOf(db)).map((left) => left.storagePrefix);
   const keep = (tx: TestDb) => keepFiles(tx as never, org, [files]);
 
-  /** Saves the package, which waits for a change of its course until its time has ended. */
-  const saveLate = async (course: string, ends?: Error) => {
+  const add = async (tx: TestDb, course: string, ends?: Error) => {
     const actor = { id: null, organisationId: org, requestId: null };
-    await endsIn(500);
+    const placed = newPackage(course, { storagePrefix: files });
+    const added = await addScormPackage(tx as never, actor, placed);
+    if (ends) {
+      throw ends;
+    }
+    return added;
+  };
+
+  /** Saves the package, which waits for a change of its course until its time has ended. */
+  const saveLate = (course: string, ends?: Error) => {
+    let early: { answer: unknown } | undefined;
+    const save = async () => {
+      const saved = withExpectedFiles(db, org, [files], (tx) => add(tx as never, course, ends));
+      const answer = await saved.catch((err: unknown) => err);
+      early = { answer };
+      return answer;
+    };
     return whileChanging(
       real,
-      (other) => other.select().from(courses).where(eq(courses.id, course)).for('update'),
-      () =>
-        withExpectedFiles(db, org, [files], async (tx) => {
-          const placed = newPackage(course, { storagePrefix: files });
-          const added = await addScormPackage(tx as never, actor, placed);
-          if (ends) {
-            throw ends;
-          }
-          return added;
-        }).catch((err: unknown) => err),
+      async (other) => {
+        await other.select().from(courses).where(eq(courses.id, course)).for('update');
+        await endsIn(TIME_LEFT_MS);
+      },
+      save,
       async () => {
-        await sleep(700);
+        if (early) {
+          throw new Error('the save ended before it waited for its course', {
+            cause: early.answer,
+          });
+        }
+        await untilOver();
         expect(await found()).not.toContain(files);
       },
     );
@@ -79,10 +107,9 @@ describe.runIf(url)('files whose record is written while their time ends', () =>
   });
 
   it('are not kept once the sweep has found them, however early the writing began', async () => {
-    await endsIn(500);
     const kept = await db.transaction(async (tx) => {
       await tx.execute(sql`select now()`);
-      await sleep(700);
+      await endsIn(0);
       expect(await found()).toContain(files);
       return keep(tx);
     });
@@ -101,13 +128,14 @@ describe.runIf(url)('files whose record is written while their time ends', () =>
   });
 
   it('are not kept when their time ends while the note is waited for', async () => {
-    await endsIn(500);
+    await endsIn(TIME_LEFT_MS);
     let kept: Promise<boolean> | undefined;
     await db.transaction(async (other) => {
       const note = eq(packageLeftovers.storagePrefix, files);
       await other.select().from(packageLeftovers).where(note).for('update');
       kept = db.transaction(keep);
-      await sleep(700);
+      await untilWaiting(real, 1);
+      await untilOver();
     });
     expect(await kept).toBe(false);
   });
