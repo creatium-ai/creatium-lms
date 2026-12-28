@@ -13,7 +13,7 @@ export const toolRefused = (title: string | null): string =>
 export const toolsOff = (title: string | null): string =>
   `${title ? `“${title}”` : 'A lesson you added'} opens an outside tool, and those are switched off on this server.`;
 
-const withReference = (message: string, requestId: string | null): string =>
+export const withReference = (message: string, requestId: string | null): string =>
   requestId ? `${message} Reference ${requestId}.` : message;
 
 const noPicture = (why = 'Save again to try it once more, or choose another one.'): string =>

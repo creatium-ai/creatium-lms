@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changeToolAction } from '../_actions/actions';
@@ -27,11 +27,16 @@ type Step = 'form' | 'question' | null;
  */
 function useKnown(course: Course) {
   const router = useRouter();
+  // A read that arrived while saving cannot confirm what the course opens after the save.
+  const latest = useRef(course);
+  useLayoutEffect(() => {
+    latest.current = course;
+  }, [course]);
   const [before, setBefore] = useState<Course | null>(null);
   const isKnown = course !== before;
   return {
     isKnown,
-    doubt: () => setBefore(course),
+    doubt: () => setBefore(latest.current),
     readAgain: () => {
       if (!isKnown) {
         router.refresh();
