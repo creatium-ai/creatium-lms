@@ -67,7 +67,12 @@ export const LtiToolChange = z
         redirectUris: toolFields.redirectUris,
         custom: toolFields.custom,
       })
-      .partial(),
+      .partial()
+      .refine(
+        ({ allowedFields, redirectUris, custom }) =>
+          allowedFields !== undefined || redirectUris !== undefined || custom !== undefined,
+        'Include at least one previously seen field',
+      ),
   })
   .partial()
   .refine(
