@@ -23,6 +23,7 @@ import {
   type SearchResult,
 } from './enrol';
 import { findCourses, type CoursePick } from './find-courses';
+import { madePicture, type MakingAnswer } from './made-picture';
 import {
   findUnanswered,
   readCourseModules,
@@ -59,6 +60,14 @@ export async function sendPictureAction(
   wasPublished?: boolean,
 ): Promise<SaveResult> {
   return sendPicture(id, picture, wasPublished);
+}
+
+export async function makePictureAction(id: string): Promise<MakingAnswer> {
+  return madePicture(id, true);
+}
+
+export async function askPictureAction(id: string, orderId?: string): Promise<MakingAnswer> {
+  return madePicture(id, false, orderId);
 }
 
 export async function publishCourseAction(
