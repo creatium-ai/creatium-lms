@@ -92,21 +92,9 @@ function registerCreate(api: Api, db: GetDb, lti: () => LtiContext, onNew?: OnNe
       if (body.content?.kind === 'video' && body.content.url === undefined) {
         throw new ApiError('conflict', REFUSED.no_file);
       }
-      const { course, isNew } = await courseOfRequest(
-        db(),
-        actorOf(principal, requestId),
-        body.key,
-        {
-          title: body.title,
-          description: body.description || null,
-          objectives: body.objectives,
-          category: body.category || null,
-          content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
-          thumbnailUrl: body.thumbnailUrl,
-          coverPhoto: body.coverPhoto,
-          inOrder: body.inOrder,
-        },
-      );
+      const content = body.content ? await valuesOf(db, principal, body.content, lti) : null;
+      const actor = actorOf(principal, requestId);
+      const { course, isNew } = await courseOfRequest(db(), actor, body, content);
       if (isNew) {
         logCreated(log, course);
         onNew?.(course, { principal, requestId, log, isDefault: hasDefaultPicture(body) });
