@@ -163,6 +163,8 @@ server.requestTimeout = 60 * 60 * 1000;
 server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
+const { on: enabled } = connectors;
+const stopSync = enabled && startConnectorSync(db, enabled, logTo(logger));
 const stopMovingIn = moveIn && startMovingIn(moveIn);
 const stopMail = startMailQueue({
   db,
@@ -171,7 +173,7 @@ const stopMail = startMailQueue({
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');
-  const stopped = stopApi({ server, running, stopMovingIn, stopMail, mailer });
+  const stopped = stopApi({ server, running, stopMovingIn, stopSync, stopMail, mailer });
   void stopped.then(() => logger.info('api stopped'));
 });
 
@@ -181,9 +183,6 @@ startMailSweep(db, logTo(logger));
 startPreviewSweep(db, logTo(logger));
 if (sampleCourses) {
   startReadyCourses(db, sampleCourses, logTo(logger));
-}
-if (connectors.on) {
-  startConnectorSync(db, connectors.on, logTo(logger));
 }
 startMoveLimit(db, pauseHours, logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));

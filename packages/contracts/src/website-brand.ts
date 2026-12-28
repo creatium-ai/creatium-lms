@@ -87,6 +87,7 @@ export type WebsitePhoto = z.infer<typeof WebsitePhoto>;
 
 /** To choose from: nothing is saved. Both are empty when the website shows none. */
 export const WebsitePictures = z.object({
+  icon: WebsiteLogo.optional(),
   logos: z.array(WebsiteLogo).max(MOST_WEBSITE_LOGOS),
   photos: z.array(WebsitePhoto).max(MOST_WEBSITE_PHOTOS),
 });

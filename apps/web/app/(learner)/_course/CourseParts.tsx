@@ -3,11 +3,10 @@
 import { ChevronLeftIcon, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { closedWords } from '../_courses/access';
 import { LearnerMessage, type LearnerMessageProps } from '../_ui/LearnerMessage';
 import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { Back, MidwayRoot, OneLine } from './CourseView.styles';
-import type { Midway } from './midway';
+import { midwayWords, type Midway } from './midway';
 
 interface MidwayMessageProps extends Pick<LearnerMessageProps, 'course'> {
   midway: Midway;
@@ -25,7 +24,7 @@ export function MidwayMessage({ midway, paths, course, endsAt }: MidwayMessagePr
       <LearnerMessage
         kind={midway.kind}
         requestId={midway.requestId}
-        body={midway.kind === 'access_ended' ? closedWords(endsAt) : undefined}
+        body={midwayWords(midway, endsAt)}
         course={course}
         {...paths}
       />
@@ -54,9 +53,9 @@ export function BackLink({
   href = MY_COURSES_PATH,
 }: BackLinkProps): JSX.Element {
   return (
-    <Back href={href}>
+    <Back href={href} title={title}>
       <ChevronLeftIcon />
-      <OneLine title={title}>{title}</OneLine>
+      <OneLine>{title}</OneLine>
     </Back>
   );
 }

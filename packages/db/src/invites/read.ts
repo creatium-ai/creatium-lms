@@ -4,6 +4,7 @@ import { organisations, personInvites, roleAssignments, users } from '../schema.
 import { mayTakeName } from '../first-sign-in.js';
 import { type Database } from '../sign-in.js';
 import { isLive } from './end.js';
+import { QUEUED_MAIL } from './link.js';
 import { type AcceptedLink, type InviteSummary, type OpenInvite } from './types.js';
 
 /**
@@ -86,6 +87,7 @@ export async function invitesOf(
       expiresAt: personInvites.expiresAt,
       sendCount: personInvites.sendCount,
       mail: personInvites.lastMailOutcome,
+      mailBegunAt: personInvites.mailBegunAt,
     })
     .from(personInvites)
     .innerJoin(users, eq(users.id, personInvites.userId))
@@ -99,8 +101,13 @@ export async function invitesOf(
         isNull(users.externalId),
       ),
     );
-  for (const { userId, ...summary } of rows) {
-    held.set(userId, summary);
+  for (const { userId, mailBegunAt, ...summary } of rows) {
+    const unstarted = mailBegunAt?.getTime() === QUEUED_MAIL.getTime();
+    held.set(userId, {
+      ...summary,
+      mailBegunAt: unstarted ? null : mailBegunAt,
+      queued: unstarted && summary.mail === null,
+    });
   }
   return held;
 }

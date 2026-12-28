@@ -1,0 +1,65 @@
+import { URL } from 'node:url';
+
+export function cleanName(value) {
+  if (typeof value !== 'string') {
+    return;
+  }
+  const name = value.trim();
+  if (name && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]|:\/\/|^www\.|@/iu.test(name)) {
+    return [...name].slice(0, 60).join('').trimEnd();
+  }
+}
+
+// Learner tabTitle() chooses the company or LMS_NAME. Account pages can show a different name.
+export function siteName(title, url, address) {
+  try {
+    const page = new URL(url);
+    if (
+      page.origin !== new URL(address).origin ||
+      /^\/(?:admin|account|auth|sign-in|sign-up)(?:\/|$)/.test(page.pathname)
+    ) {
+      return;
+    }
+  } catch {
+    return;
+  }
+  if (typeof title !== 'string' || !title.includes(' · ')) {
+    return;
+  }
+  return cleanName(title.split(' · ').at(-1));
+}
+
+/** @param {{address: string, name?: string}} site */
+export function siteDetails({ address, name }) {
+  const { host } = new URL(address);
+  return { address, name: name || host, host };
+}
+
+export function siteLabel(data, sites) {
+  const { name, host } = siteDetails(data);
+  if (name !== host && sites.some((other) => other !== data && siteDetails(other).name === name)) {
+    // Put the host first where a narrow panel or notification can shorten the label.
+    return host + ' · ' + name;
+  }
+  return name;
+}
+
+export function watchName(win, data, commit) {
+  const page = win.webContents;
+  const { origin, host } = new URL(data.address);
+  const changed = () => {
+    const url = page.getURL();
+    if (URL.parse(url)?.origin !== origin) {
+      return;
+    }
+    const name = siteName(page.getTitle(), url, data.address);
+    if (name && name !== data.name) {
+      data.name = name;
+      commit();
+    }
+    win.setTitle(data.name ? data.name + ' · ' + host : host);
+  };
+  page.on('did-finish-load', changed);
+  page.on('page-title-updated', changed);
+  changed();
+}

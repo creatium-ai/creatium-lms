@@ -24,6 +24,7 @@ import { registerWaysIn } from './my-lms/ways-in.js';
 import { type ReadinessChecks } from './readiness.js';
 import { type RunningWork } from './running-work.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
+import { registerPageDraft } from './routes/page-draft.js';
 import { type MailAdmin } from './modules/mail-settings/settings.js';
 import { startMail } from './mail/start.js';
 import { registerMailRoutes } from './routes/mail.js';
@@ -162,6 +163,7 @@ function registerDataRoutes(
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, ai);
+  registerPageDraft(api, db, ai);
   registerMailRoutes(api, db, options.mail, invites);
 }
 

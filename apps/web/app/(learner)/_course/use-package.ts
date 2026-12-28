@@ -24,6 +24,8 @@ interface State {
   starting: boolean;
   problem: LaunchProblem | null;
   note: CoverNote | null;
+  /** The content's latest work may not have been saved when it went. */
+  unsaved: boolean;
 }
 
 export interface PackageCourse {
@@ -32,6 +34,8 @@ export interface PackageCourse {
   begin(): void;
   /** The content is gone: back to the start button. */
   stop(note: CoverNote): void;
+  /** Whether the content's latest work is not saved, for what is said once it is gone. */
+  setUnsaved(next: (was: boolean) => boolean): void;
   /** Reads the course again. False once it is no longer the learner's to open. */
   check(): Promise<boolean>;
   again: Rereader;
@@ -42,9 +46,13 @@ interface Marks {
   open: boolean;
   launched: boolean;
   gone: boolean;
+  unsaved: boolean;
 }
 
-const COVER: State = { opening: null, run: 0, starting: false, problem: null, note: null };
+const COVER: State = {
+  ...{ opening: null, run: 0, starting: false },
+  ...{ problem: null, note: null, unsaved: false },
+};
 const TAKEN_OFFLINE = { code: 'course_not_published', requestId: null };
 const ACCESS_ENDED = { code: 'access_ended', requestId: null };
 const GONE = new Set([
@@ -90,6 +98,14 @@ function refusalOf(result: ClientResult<Playable>, open: boolean) {
   return passes ? null : failure;
 }
 
+function useMarks() {
+  const marks = useRef<Marks>({ open: false, launched: false, gone: false, unsaved: false });
+  const setUnsaved = useCallback((next: (was: boolean) => boolean) => {
+    marks.current.unsaved = next(marks.current.unsaved);
+  }, []);
+  return { marks, setUnsaved };
+}
+
 /** Reads what the content saved. It saves by itself: nothing goes through this page. */
 function useReads(live: LivePlayable, marks: RefObject<Marks>, order: AnswerOrder) {
   const { read, took, fail } = live;
@@ -106,7 +122,7 @@ function useReads(live: LivePlayable, marks: RefObject<Marks>, order: AnswerOrde
     }
     if (refusal !== null) {
       marks.current.gone = true;
-      fail(refusal);
+      fail({ ...refusal, unsaved: marks.current.unsaved });
     } else if (result.ok && result.data.attempt !== null) {
       took(result.data.attempt);
     }
@@ -141,7 +157,7 @@ function useStalePages(marks: RefObject<Marks>): void {
 export function usePackage(live: LivePlayable): PackageCourse {
   const router = useRouter();
   const [state, setState] = useState(COVER);
-  const marks = useRef<Marks>({ open: false, launched: false, gone: false });
+  const { marks, setUnsaved } = useMarks();
   const busy = useRef(false);
   const [order] = useState(answerOrder);
   const { check, again } = useReads(live, marks, order);
@@ -156,10 +172,10 @@ export function usePackage(live: LivePlayable): PackageCourse {
       return problemOf(result.failure) === null ? fail(result.failure) : undefined;
     }
     const open = openingOf(result.data) !== null;
-    marks.current = { open, launched: true, gone: false };
+    marks.current = { open, launched: true, gone: false, unsaved: false };
     // Another kind of content by now: the page draws the player for it.
     return open ? took(result.data.attempt) : router.refresh();
-  }, [at, launch, took, fail, router, order]);
+  }, [at, launch, took, fail, router, order, marks]);
   const begin = useCallback(() => {
     if (busy.current) {
       return;
@@ -171,10 +187,11 @@ export function usePackage(live: LivePlayable): PackageCourse {
   const stop = useCallback(
     (note: CoverNote) => {
       marks.current.open = false;
-      setState((now) => ({ ...COVER, run: now.run, note }));
+      const { unsaved } = marks.current;
+      setState((now) => ({ ...COVER, run: now.run, note, unsaved }));
       again.settle();
     },
-    [again],
+    [again, marks],
   );
-  return { state, begin, stop, check, again };
+  return { state, begin, stop, setUnsaved, check, again };
 }

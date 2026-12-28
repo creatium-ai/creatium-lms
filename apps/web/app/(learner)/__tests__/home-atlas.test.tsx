@@ -39,6 +39,7 @@ const PLAIN = {
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 const PROFILE = {
@@ -89,7 +90,7 @@ it.each(['paper', 'atlas'] as const)(
       data: { items: [done, unfinished], nextCursor: null },
     });
     await show(theme);
-    expect(screen.queryByText('Your first course will show up here.')).toBeNull();
+    expect(screen.queryByText('You don’t have any courses yet.')).toBeNull();
     expect(screen.getByRole('link', { name: 'View my courses' }).getAttribute('href')).toBe(
       '/courses',
     );

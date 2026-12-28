@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { brandOf, tabTitle } from '../brand';
+import { brandOf, installIcon, tabTitle } from '../brand';
 
 const LOGO = 'https://example.org/logo.svg';
 const install = (settings: Record<string, string>) =>
@@ -37,4 +37,18 @@ it('is the company, without the logo of the site, on a site for many companies',
   // Nobody is known yet, or their company has no name.
   expect(brandOf('light')).toEqual({ logo: 'Acme', picture: LOGO, owner: 'Acme' });
   expect(tabTitle('Home')).toBe('Home · Acme');
+});
+
+it.each([
+  ['/my.png', '/my.png'],
+  [LOGO, LOGO],
+  ['//other.org/a', null],
+  ['javascript:alert(1)', null],
+  ['http://other.org/icon', null],
+  ['/\\other.org/a', null],
+  ['', null],
+])('checks the installation icon like a logo (%s)', (address, expected) => {
+  install({ LMS_ICON: address, LMS_LOGO: address });
+  expect(installIcon()).toBe(expected);
+  expect(brandOf().picture).toBe(expected);
 });

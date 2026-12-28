@@ -125,12 +125,17 @@ async function forgetLeftBehind(db: Database, { personal }: Connectors, log: Log
   }
 }
 
-async function syncUntilNoneDue(db: Database, connectors: Connectors, log: Log): Promise<void> {
-  for (
-    let due = await claimDueConnection(db);
-    due !== undefined;
-    due = await claimDueConnection(db)
-  ) {
+async function syncUntilNoneDue(
+  db: Database,
+  connectors: Connectors,
+  log: Log,
+  stopping?: AbortSignal,
+): Promise<void> {
+  while (!stopping?.aborted) {
+    const due = await claimDueConnection(db);
+    if (!due) {
+      return;
+    }
     await syncOne(db, connectors, due, log);
   }
 }
@@ -144,10 +149,13 @@ export async function syncDue(
   connectors: Connectors,
   log: Log,
   atOnce = AT_ONCE,
+  stopping?: AbortSignal,
 ): Promise<void> {
   await forgetEnded(db, connectors, log);
   await forgetLeftBehind(db, connectors, log);
-  const lanes = Array.from({ length: atOnce }, () => syncUntilNoneDue(db, connectors, log));
+  const lanes = Array.from({ length: atOnce }, () =>
+    syncUntilNoneDue(db, connectors, log, stopping),
+  );
   const broken = (await Promise.allSettled(lanes)).find((lane) => lane.status === 'rejected');
   if (broken) {
     throw broken.reason;
@@ -161,6 +169,7 @@ export function startConnectorSync(
   log: Log,
   everyMs = LOOK_EVERY_MS,
 ): () => void {
+  const stopping = new AbortController();
   let running = false;
   const look = async () => {
     if (running) {
@@ -168,7 +177,7 @@ export function startConnectorSync(
     }
     running = true;
     try {
-      await syncDue(db, connectors, log);
+      await syncDue(db, connectors, log, AT_ONCE, stopping.signal);
     } catch (err) {
       log({ level: 'error', msg: 'connector sync could not run', reason: reasonOf(err) });
     } finally {
@@ -177,5 +186,8 @@ export function startConnectorSync(
   };
   const timer = setInterval(() => void look(), everyMs);
   timer.unref();
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    stopping.abort();
+  };
 }

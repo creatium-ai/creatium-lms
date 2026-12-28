@@ -27,6 +27,7 @@ export const picturesOf = (
   saved: BrandView,
 ): Record<PictureKind, string | null> => ({
   logo: shown('logo', picked, saved),
+  icon: shown('icon', picked, saved),
   background: shown('background', picked, saved),
   signIn: shown('signIn', picked, saved),
   adminHome: shown('adminHome', picked, saved),

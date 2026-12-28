@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type RunJob } from '../jobs.js';
 import { measured } from '../picture-size.js';
 import { readBrand } from '../read-brand.js';
-import { readPictures } from '../read-pictures.js';
+import { readPictures, UnreadableWebsite } from '../read-pictures.js';
 import { here } from './here.js';
 import { jpeg, png, webp } from './pictures.js';
 import { TookTooLong } from '../turns.js';
@@ -91,6 +91,28 @@ describe('the logo', () => {
     expect(starts).toEqual(['M0', 'M2', 'M1']);
   });
 
+  it('skips controls inside a brand header but keeps a home link and a named logo', async () => {
+    const icon = (id: string) =>
+      '<svg id="' + id + '" viewBox="0 0 16 16"><circle fill="#1234bb" r="4"/></svg>';
+    const { logos } = await pictures(
+      `<header class="brand-bar">
+        <button>${icon('arrow')}</button>
+        <form role="search">${icon('glass')}</form>
+        <form><label><input type="search"></label>${icon('lens')}</form>
+        <a href="#" aria-label="Menu">${icon('bars')}</a>
+        <a href="/login">${icon('person')}</a>
+        <a href="/bag">${icon('bag')}<span>Cart</span></a>
+        <a href="/" aria-label="Account">${icon('home')}</a>
+        <button>${icon('logo')}</button>
+      </header>`,
+    );
+    const drawings = logos.map(({ data }) => Buffer.from(data, 'base64').toString());
+    expect(drawings).toEqual([
+      expect.stringContaining('id="home"'),
+      expect.stringContaining('id="logo"'),
+    ]);
+  });
+
   it('takes one place when the page shows it twice', async () => {
     const top = '<a href="/"><img src="/top.png"></a>';
     const { logos, asked } = await pictures(
@@ -123,6 +145,51 @@ describe('the logo', () => {
     const page = '<header><img class="logo" src="/a.png"></header>';
     const { logos } = await pictures(page, { [`${HOME}a.png`]: file(png(16, 16), 'image/png') });
     expect(logos).toEqual([]);
+  });
+});
+
+describe('the website tab icon', () => {
+  it('requires a declared square of at least 32px and reads each address once', async () => {
+    const { icon, asked } = await pictures(
+      '<header><img class="logo" src="/logo"></header><link rel="icon" href="tiny"><link rel="icon" href="wide"><link rel="apple-touch-icon" href="right">',
+      {
+        [HOME + 'logo']: file(png(128, 128), 'image/png'),
+        [HOME + 'tiny']: file(png(31, 31), 'image/png'),
+        [HOME + 'wide']: file(webp(48, 45), 'image/webp'),
+        [HOME + 'right']: file(png(32, 32), 'image/png'),
+      },
+    );
+    expect(icon).toEqual({ contentType: 'image/png', data: png(32, 32).toString('base64') });
+    expect(asked).toHaveLength(5);
+  });
+  it('reserves a read for a clean drawing within the four-logo budget', async () => {
+    const { icon, asked } = await pictures(
+      '<header>' +
+        [1, 2, 3, 4].map((i) => '<img class="logo" src="/' + i + '">').join('') +
+        '</header><link rel="shortcut icon" href="/mark.svg">',
+      {
+        [HOME + 'mark.svg']: file(
+          '<svg viewBox="0 0 64 64" onload="alert(1)"><circle r="20"/></svg>',
+          'image/svg+xml',
+        ),
+      },
+    );
+    expect(asked).toHaveLength(5);
+    expect(icon?.contentType).toBe('image/svg+xml');
+    expect(Buffer.from(icon?.data ?? '', 'base64').toString()).not.toContain('alert');
+  });
+  it('does not use an ordinary square logo or a non-square drawing', async () => {
+    const { icon } = await pictures(
+      '<header><img class="logo" src="/logo"></header><link rel="icon" href="/wide.svg">',
+      {
+        [HOME + 'logo']: file(png(64, 64), 'image/png'),
+        [HOME + 'wide.svg']: file(
+          '<svg viewBox="0 0 90 60"><path d="M0 0"/></svg>',
+          'image/svg+xml',
+        ),
+      },
+    );
+    expect(icon).toBeUndefined();
   });
 });
 
@@ -189,7 +256,14 @@ describe('the photos', () => {
   });
 });
 
-it('finds nothing where nothing answers', async () => {
+it('tells an unreadable site from a page without pictures', async () => {
   const { fetch } = websiteWith({});
-  expect(await readPictures(fetch, new URL(HOME), here)).toEqual({ logos: [], photos: [] });
+  await expect(readPictures(fetch, new URL(HOME), here)).rejects.toBeInstanceOf(UnreadableWebsite);
+});
+
+it.each(['shortcut icon', 'mask-icon', 'icon'])('accepts %s as a fallback logo', async (rel) => {
+  const { logos } = await pictures('<link rel="' + rel + '" href="/symbol.svg">', {
+    [HOME + 'symbol.svg']: file('<svg viewBox="0 0 10 10"><circle r="4"/></svg>', 'image/svg+xml'),
+  });
+  expect(logos).toHaveLength(1);
 });

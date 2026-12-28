@@ -80,7 +80,9 @@ it('keeps the mail server until the email on its way has gone', async () => {
 
 it('takes no more requests over a connection that was busy when it stopped', async () => {
   const [begun, done] = [gate(), gate()];
+  const handled = vi.fn();
   const { server, ask } = await listening((_req, res) => {
+    handled();
     begun.open();
     void done.passed.then(() => res.end('ok'));
   });
@@ -95,18 +97,25 @@ it('takes no more requests over a connection that was busy when it stopped', asy
   });
   done.open();
   expect((await first).statusCode).toBe(200);
-  // The answer to the first was begun before the stop. The next one over it is the last.
-  expect((await ask()).headers.connection).toBe('close');
+  const refused = await ask();
+  expect(refused.headers.connection).toBe('close');
+  expect(handled).toHaveBeenCalledOnce();
+  expect(refused.statusCode).toBe(503);
   await stopped;
 });
 
-it('stops moving in, and ends when the mail queue cannot', async () => {
+it('stops connector sync and moving in, and ends when the mail queue cannot', async () => {
   const { server } = await listening((_req, res) => res.end());
   const stopMovingIn = vi.fn(nothing);
+  const stopSync = vi.fn();
   const mailer = mailServer();
   const stopMail = () => Promise.reject(new Error('no database'));
 
-  await stopApi({ server, running: runningWork(), stopMovingIn, stopMail, mailer });
+  const running = runningWork();
+  const stopped = stopApi({ server, running, stopMovingIn, stopSync, stopMail, mailer });
+
+  expect(stopSync).toHaveBeenCalledOnce();
+  await stopped;
 
   expect(stopMovingIn).toHaveBeenCalledOnce();
   expect(mailer.close).toHaveBeenCalledOnce();

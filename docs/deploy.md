@@ -245,7 +245,7 @@ The platform handles HTTPS. Send HTTP to `PORT` (default `8080`). Caddy answers 
 soon as it starts. Allow a few minutes for migrations, sign-in at `/auth` and the web app at
 `/`. `/up` answers 200 only once the web app is there, and DigitalOcean waits for it before it
 says the app is live. For a custom domain, set `PUBLIC_URL` to the exact HTTPS origin, such as
-`https://learn.example.org`, and redeploy. Set `LMS_NAME`, `LMS_LOGO` and `LMS_LOGO_ON_LIGHT`
+`https://learn.example.org`, and redeploy. Set `LMS_NAME`, `LMS_ICON`, `LMS_LOGO` and `LMS_LOGO_ON_LIGHT`
 on the app to change the [name and logos](learner-themes.md#name-the-install).
 
 **Without a persistent disk at `/data`, uploaded files are lost on restart or redeploy.**
@@ -1988,9 +1988,10 @@ nothing to do stops within a second or two.
 | Helm          | 65 seconds. For the first 5 a pod still answers, until no new requests reach it | `terminationGracePeriodSeconds`              |
 | One container | 55 seconds, or what your host gives if that is less. Docker gives 10            | Your host, or `docker run --stop-timeout 60` |
 
-What is not done by then is cut off. A list of invites takes 38 seconds at most, so it ends. These can
-take longer:
+The host cuts off any work still in progress when time runs out.
 
+- **A list of invites** can take longer than the shutdown period if the database is slow. Some
+  invites may remain unsent.
 - **An upload** may take one hour. The person sees an error and sends the file again.
 - **An answer from an AI provider** may take two minutes. The person asks again.
 

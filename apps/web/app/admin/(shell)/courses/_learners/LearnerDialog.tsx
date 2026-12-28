@@ -153,7 +153,7 @@ export function LearnerDialog({
       <div>
         <Facts row={row} />
         <LessonScores scores={row.scores} />
-        <LessonHistory key={row.key} courseId={courseId} userId={row.userId} />
+        <LessonHistory key={row.key} courseId={courseId} row={row} />
       </div>
     </Dialog>
   );

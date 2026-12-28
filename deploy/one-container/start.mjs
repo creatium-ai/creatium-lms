@@ -206,6 +206,7 @@ export function settings(env) {
       // Must match the API, or people invited without a password could not get a code.
       LMS_INVITE_EMAIL_CODE: env.LMS_INVITE_EMAIL_CODE,
       LMS_LOGO: env.LMS_LOGO,
+      LMS_ICON: env.LMS_ICON,
       // Password resets use the same optional mail server as API invites.
       SMTP_HOST: env.SMTP_HOST,
       SMTP_PORT: env.SMTP_PORT,
@@ -222,6 +223,7 @@ export function settings(env) {
       ...publicUrls,
       ...words,
       LMS_LOGO: env.LMS_LOGO,
+      LMS_ICON: env.LMS_ICON,
       LMS_LOGO_ON_LIGHT: env.LMS_LOGO_ON_LIGHT,
       LMS_FRONT_PAGE: env.LMS_FRONT_PAGE,
       LMS_FRONT_PAGE_MARK: env.LMS_FRONT_PAGE_MARK,

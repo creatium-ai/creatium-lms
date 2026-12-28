@@ -3,7 +3,7 @@ import { type DueValues } from '../learning-paths/index.js';
 import { DUE_OF_MANY, recordedIn, type DueOfMany } from './due-of-many.js';
 import { openRealPostgres, type RealPostgres } from './real-postgres.js';
 import { seedOrganisation, type TestDb } from './test-db.js';
-import { whileChanging } from './while-changing.js';
+import { partOf, whileChanging } from './while-changing.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 const NONE: DueValues = { kind: 'none' };
@@ -29,7 +29,7 @@ describe.runIf(url)('two admins who move the due date of many at the same moment
       org = await seedOrganisation(db);
       given = await give(db, org);
     });
-    const first = (other: TestDb) => change(other, given, { due: WEEK, dueWas: NONE });
+    const first = (other: TestDb) => change(partOf(other), given, { due: WEEK, dueWas: NONE });
     const second = (due: DueValues) => () => change(db, given, { due, dueWas: NONE });
 
     it('the second waits for the first, and is refused because they saw none', async () => {
