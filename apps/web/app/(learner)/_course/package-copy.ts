@@ -58,6 +58,16 @@ export const COVER_NOTE: Readonly<Record<CoverNote, Note>> = {
   },
 };
 
+/** Asked before content is closed whose latest work is not saved. */
+export const CLOSE_QUESTION = {
+  title: 'Close the course now?',
+  waiting: 'Your latest work is not saved yet. If you close the course now, it may be lost.',
+  too_large:
+    'The course holds more than can be saved. If you close it now, your latest work in it is lost.',
+  close: 'Close anyway',
+  keep: 'Keep it open',
+} as const;
+
 export const LAUNCH_PROBLEM: Readonly<Record<LaunchProblem, string>> = {
   offline:
     'The course could not start, because the server did not answer. Check your connection, then try again.',
@@ -73,6 +83,9 @@ export const LOADING = 'The course is loading.';
 export const STAGE_NOTE = {
   offline:
     'The connection is not working, so nothing is being saved right now. Keep this page open: saving carries on by itself once it works again.',
+  /** Of content that tells this page nothing: whether it sends its work again is not known. */
+  offline_untold:
+    'The connection is not working, so your work may not be saved right now. Stop for now, and go on once the connection works again.',
   too_large:
     'The course holds more than can be saved, so your latest work in it is not saved. Tell the person who runs your courses.',
   slow: 'The course is taking longer than usual to load. If nothing appears, close the course and open it again.',

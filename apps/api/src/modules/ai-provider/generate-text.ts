@@ -10,6 +10,7 @@ const MAX_TOKENS = 16_000;
 export interface GenerateTextInput {
   system?: string;
   prompt: string;
+  maxTokens?: number;
 }
 
 export interface GeneratedText {
@@ -18,17 +19,34 @@ export interface GeneratedText {
   model: string;
 }
 
+type Services = { db: Database; ai: AiProviders };
+
+// Text may be about a learner. The server must allow it to leave.
+function textKey({ db, ai }: Services, organisationId: string) {
+  return ai.status === 'ready' && ai.box && !ai.noLearnerData
+    ? findAiKey(db, organisationId)
+    : undefined;
+}
+
+export async function canGenerateText(
+  services: Services,
+  organisationId: string,
+): Promise<boolean> {
+  const saved = await textKey(services, organisationId);
+  return !!saved && services.ai.box?.knows(saved) === true;
+}
+
 /**
  * Text from the provider this organisation has in use. Every AI feature calls this, so none
  * handles a key. Throws `AiProviderError`, whose `reason` says why there is no text.
  */
 export async function generateText(
-  { db, ai }: { db: Database; ai: AiProviders },
+  services: Services,
   organisationId: string,
-  { system, prompt }: GenerateTextInput,
+  { system, prompt, maxTokens = MAX_TOKENS }: GenerateTextInput,
 ): Promise<GeneratedText> {
-  const { status, box, fetch } = ai;
-  const saved = status === 'ready' ? await findAiKey(db, organisationId) : undefined;
+  const { box, fetch } = services.ai;
+  const saved = await textKey(services, organisationId);
   if (!saved || !box) {
     throw new AiProviderError('not_set_up');
   }
@@ -37,7 +55,14 @@ export async function generateText(
   if (key === undefined) {
     throw new AiProviderError('key_unreadable');
   }
-  const request = { model, key, endpoint, system, prompt, maxTokens: MAX_TOKENS };
+  const request = {
+    model,
+    key,
+    endpoint,
+    system,
+    prompt,
+    maxTokens: Math.min(maxTokens, MAX_TOKENS),
+  };
   const answer = await callProvider(provider, request, { timeoutMs: TIMEOUT_MS, fetch });
   const text = TEXT_PROVIDERS[provider].read(answer);
   if (text === undefined) {

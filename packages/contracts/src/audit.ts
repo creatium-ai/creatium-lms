@@ -17,7 +17,9 @@ export const AUDIT_SUBJECT_TYPES = [
   'lti_tool',
   'lti_platform_key',
   'learning_path',
+  'skill',
   'unit',
+  'job_role',
   'connector',
   'connector_app',
   'ai_provider',
@@ -37,7 +39,7 @@ export const AUDIT_PARTY_STATUSES = [
 export const AUDIT_LIMITS = {
   pageSize: 100,
   defaultPageSize: 50,
-  actions: 20,
+  actions: 30,
   cursor: 512,
   /** The most records one CSV file holds; a longer search is refused, never cut short. */
   exportRows: 10_000,

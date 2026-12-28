@@ -11,19 +11,22 @@ share the work, and the database keeps two of them from sending the same email.
 Companies take turns. On each turn the server shuffles the kinds of email, so a course email can
 go out even when thousands of reminders are ahead of it.
 
-- **The mail server cannot be used, or does not answer.** All sending pauses, and goes on after 1, 5, 15
-  and then every 60 minutes, until an email goes out. After 12 hours the emails that waited all that
-  time have failed.
+- **The mail server cannot be used, or gives no answer for two people in a row.** All sending pauses, and
+  goes on after 1, 5, 15 and then every 60 minutes, until an email goes out. After 12 hours the emails
+  that waited all that time have failed.
+- **It gives no answer for one address** within 10 seconds, before it was given the email. Only that email
+  waits, like one that it asks to send later. Each such try holds up the server's other emails for those
+  10 seconds.
 - **It never answered after it was given an email.** That email may have arrived, so it is not sent
-  again. The same goes when the API stops halfway.
+  again, and all sending pauses. An email is also not sent again when the API stops halfway.
 - **It refuses an email.** The email is tried again after 1, 4, 12 and 24 hours, each counted from the
   try before, because a provider also refuses everybody for a while, as after a daily limit. The fifth
   time it has failed.
 - **It asks to come back later.** The email is tried again after 1, 5, 15 and then every 60 minutes. It
   has failed after 12 hours and at least 4 tries.
-- **An email may not be sent yet**, as its course is not published or the invite is not out. It is
-  back in line about a minute after it may be sent. Its 12 hours start then. A reminder more than
-  7 UTC days past its scheduled day is skipped.
+- **An email may not be sent yet**, as its course is not published or the person has no invite
+  that works. It is back in line about a minute after it may be sent. Its 12 hours start then. A
+  reminder more than 7 UTC days past its scheduled day is skipped.
 - **There is no mail server**, or no `LMS_WEB_URL` for the links. The emails wait for 12 hours as well.
 - **A company is closed, or a person is deactivated.** Their emails wait for a day, in case that is undone.
   Then they have failed, so somebody who is activated again after months gets no old news.
@@ -37,9 +40,6 @@ go out even when thousands of reminders are ahead of it.
 After a backup or such a standstill, emails that were held are not sent either.
 
 An email that is over is removed from the table after 90 days.
-
-Known limit: when the mail server takes more than 10 seconds for one address, it counts as a server
-that does not answer, so that email is not sent again and the emails to everybody else pause too.
 
 The API log says how each one went, by the person's id and never with an address or a text:
 

@@ -2,8 +2,12 @@ import 'server-only';
 import {
   type AddPageBody,
   BrandPicture,
+  ItemPage,
+  type ItemParams,
   LessonPage,
   LessonPicture,
+  PageDraft,
+  PageDraftStatus,
   SavedPage,
   type SavePageBody,
   type ItemPictureParams,
@@ -14,6 +18,14 @@ import { callApi, type ApiResult } from './call';
 const PAGES = '/lesson-pages';
 const PICTURES = '/lesson-pictures';
 const one = (root: string, id: string): string => `${root}/${encodeURIComponent(id)}`;
+
+const DRAFT = '/page-draft';
+export const pageDraftStatus = () =>
+  callApi({ method: 'GET', path: DRAFT, shape: PageDraftStatus });
+
+// The provider has up to two minutes to answer.
+export const draftLessonPage = (body: unknown) =>
+  callApi({ method: 'POST', path: DRAFT, body, shape: PageDraft, timeoutMs: 125_000 });
 
 /** The API checks every page again, so what the browser sent is passed on as it came. */
 export const addLessonPage = (body: unknown): Promise<ApiResult<SavedPage>> =>
@@ -35,6 +47,14 @@ export const addLessonPicture = (body: unknown): Promise<ApiResult<LessonPicture
 
 export const readLessonPicture = (pictureId: string): Promise<ApiResult<BrandPicture>> =>
   callApi({ method: 'GET', path: one(PICTURES, pictureId), shape: BrandPicture });
+
+/** The words around the package of a lesson in one of the person's own courses. */
+export const readMyItemPage = (at: ItemParams): Promise<ApiResult<ItemPage>> =>
+  callApi({
+    method: 'GET',
+    path: `${one('/me/courses', at.courseId)}${one('/items', at.itemId)}/page`,
+    shape: ItemPage,
+  });
 
 /** A picture in a lesson of one of the person's own courses. */
 export const readMyLessonPicture = (at: ItemPictureParams): Promise<ApiResult<BrandPicture>> =>

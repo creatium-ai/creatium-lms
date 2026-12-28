@@ -14,17 +14,15 @@ import {
   type LearnersExported,
   learnersExported,
 } from './audit-course-files.js';
-import {
-  type ItemRestored,
-  itemRestored,
-  type ModulesChanged,
-  modulesChanged,
-} from './audit-course-modules.js';
+import { type ItemRestored, itemRestored } from './audit-course-modules.js';
+import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
 import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
 import { type DueKind, dueKind, type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
 import { SCORM_VERSIONS } from './schema.js';
+
+export { countsToRecord, type ModulesChanged, modulesChanged };
 
 /** `itemId` is there when the package went to an item of a course made of modules. */
 export type Cmi5Package = { version: string; itemId?: string };
@@ -58,7 +56,11 @@ export const COURSE_FIELDS = [
   'inOrder',
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
-type CourseChange = { changed: CourseField[] };
+const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog'] as const;
+type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
+export const SURVEY_FIELDS = ['enabled', 'withNames', 'questions'] as const;
+export type SurveyField = (typeof SURVEY_FIELDS)[number];
+type SurveyChange = { changed: SurveyField[] };
 
 /** The rules and paths it was taken out of, so an admin finds in the log what they were. */
 export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
@@ -84,6 +86,13 @@ const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
   category: categoryName(given.category),
   previousCategory: categoryName(given.previousCategory),
   courses: countOf(given.courses),
+});
+
+const ORDERED_BY = ['button', 'new_course'] as const;
+/** What asked for a made picture: a person's press, or the company's switch for new courses. */
+type PictureOrdered = { asked: (typeof ORDERED_BY)[number] };
+const pictureOrdered = ({ asked }: PictureOrdered): PictureOrdered => ({
+  asked: oneOf(ORDERED_BY, asked, 'what asked for a picture'),
 });
 
 const KEEPERS = ['rule', 'path'] as const;
@@ -118,7 +127,11 @@ const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken =>
 
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
-  changed: changed.map((field) => oneOf(COURSE_FIELDS, field, 'a changed field')),
+  changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
+});
+
+const surveyChange = ({ changed }: SurveyChange): SurveyChange => ({
+  changed: changed.map((field) => oneOf(SURVEY_FIELDS, field, 'a changed field')),
 });
 
 export interface CourseAudit {
@@ -136,6 +149,8 @@ export interface CourseAudit {
   'course.exported': FileCounts;
   'course.learners_exported': LearnersExported;
   'course.category_renamed': CategoryRenamed;
+  'course.survey_changed': SurveyChange;
+  'course.picture_ordered': PictureOrdered;
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
@@ -163,6 +178,8 @@ export const COURSE_DETAILS = {
   'course.exported': fileCounts,
   'course.learners_exported': learnersExported,
   'course.category_renamed': categoryRenamed,
+  'course.survey_changed': surveyChange,
+  'course.picture_ordered': pictureOrdered,
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
@@ -190,6 +207,8 @@ export const COURSE_TARGETS = {
   'course.exported': 'course',
   'course.learners_exported': 'course',
   'course.category_renamed': 'organisation',
+  'course.survey_changed': 'course',
+  'course.picture_ordered': 'course',
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',

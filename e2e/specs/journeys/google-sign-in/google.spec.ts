@@ -19,6 +19,16 @@ async function choose(page: Page, who: string): Promise<void> {
   await page.getByRole('link', { name: who, exact: true }).click();
 }
 
+/** Types the name, and waits until its address is looked up: leaving earlier would cut that off. */
+async function nameCompany(page: Page, name: string): Promise<void> {
+  const lookedUp = page.waitForResponse(
+    (answer) =>
+      answer.request().method() === 'POST' && new URL(answer.url()).pathname === '/sign-up',
+  );
+  await page.getByLabel('Company name').fill(name);
+  await (await lookedUp).finished();
+}
+
 const passSent = (page: Page) => page.waitForRequest((asked) => SIGN_IN.test(asked.url()));
 
 test('signs in somebody with an account, without another question', async ({ page }) => {
@@ -39,7 +49,7 @@ test('signs in somebody with an account, without another question', async ({ pag
 
 test('somebody new names their company and is in', async ({ page }) => {
   await page.goto('/sign-up');
-  await page.getByLabel('Company name').fill('Oak Hill');
+  await nameCompany(page, 'Oak Hill');
   await choose(page, 'new');
   await expect(heading(page, 'Name your company')).toBeVisible();
   await expect(page.getByText('noa@example.org')).toBeVisible();

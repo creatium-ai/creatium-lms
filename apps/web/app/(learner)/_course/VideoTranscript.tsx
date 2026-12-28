@@ -1,0 +1,134 @@
+import { styled } from '@mui/material/styles';
+import { ChevronDownIcon, CompactPager, Notice, RowList, Select } from '@open-lms/maker-ui';
+import { useEffect, useState, type JSX, type RefObject } from 'react';
+import { clockText } from '../_courses/course-row';
+import { Quiet } from './CourseView.styles';
+import { GLASS } from './Outline.styles';
+import { useCaptionTrack } from './VideoCaptions';
+import { Rule } from './VideoCover.styles';
+
+const PAGE_SIZE = 20;
+
+const Panel = styled('div')(({ theme }) => ({
+  ...GLASS,
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  gap: theme.maker.space.sm,
+  padding: theme.maker.space.md,
+  borderRadius: theme.maker.corner.container,
+  color: theme.maker.text.primary,
+}));
+
+const Rows = styled(RowList)(({ theme }) => ({
+  paddingInline: theme.maker.space.xs,
+  maxHeight: theme.maker.controlHeight.md * 6,
+  overflowY: 'auto',
+  scrollPaddingBlock: theme.maker.space.xs,
+  '& bdi': { whiteSpace: 'pre-line' },
+}));
+
+type Cues = VTTCue[] | 'error' | null;
+
+function useCues(element: HTMLTrackElement): Cues {
+  const [cues, setCues] = useState<Cues>(null);
+  useEffect(() => {
+    const loaded = () => setCues(Array.from(element.track.cues ?? []) as VTTCue[]);
+    const failed = () => setCues('error');
+    element.addEventListener('load', loaded);
+    element.addEventListener('error', failed);
+    // A track already on screen can have loaded before the transcript was opened.
+    if (element.readyState === element.LOADED) {
+      loaded();
+    } else if (element.readyState === element.ERROR) {
+      failed();
+    }
+    return () => {
+      element.removeEventListener('load', loaded);
+      element.removeEventListener('error', failed);
+    };
+  }, [element]);
+  return cues;
+}
+
+interface LinesProps {
+  player: HTMLVideoElement;
+  element: HTMLTrackElement;
+}
+
+function Lines({ player, element }: LinesProps): JSX.Element {
+  const cues = useCues(element);
+  const [page, setPage] = useState(1);
+  if (cues === null) {
+    return <Quiet role="status">Loading transcript...</Quiet>;
+  }
+  if (cues === 'error') {
+    return (
+      <Notice role="alert" tone="warning">
+        Transcript could not load.
+      </Notice>
+    );
+  }
+  if (cues.length === 0) {
+    return <Quiet role="status">No transcript lines available.</Quiet>;
+  }
+  const start = (page - 1) * PAGE_SIZE;
+  const items = cues.slice(start, start + PAGE_SIZE).map((cue, index) => ({
+    key: String(start + index),
+    title: <bdi lang={element.srclang}>{cue.getCueAsHTML().textContent}</bdi>,
+    value: clockText(cue.startTime),
+    onClick: () => {
+      player.currentTime = cue.startTime;
+      player.focus();
+    },
+  }));
+  return (
+    <>
+      {cues.length > PAGE_SIZE ? (
+        <CompactPager
+          labels={{ nav: 'Transcript pages' }}
+          page={page}
+          pages={Math.ceil(cues.length / PAGE_SIZE)}
+          onPageChange={setPage}
+        />
+      ) : null}
+      <Rows key={page} aria-label="Transcript" items={items} />
+    </>
+  );
+}
+
+function OpenTranscript({ player }: { player: HTMLVideoElement }): JSX.Element | null {
+  const { tracks, selected, choose } = useCaptionTrack(player);
+  if (!selected) {
+    return null;
+  }
+  return (
+    <Panel>
+      {tracks.length > 1 ? (
+        <Select
+          aria-label="Transcript language"
+          value={selected.srclang}
+          options={tracks.map(({ srclang, label }) => ({ value: srclang, label }))}
+          onChange={choose}
+        />
+      ) : null}
+      <Lines key={selected.srclang} player={player} element={selected} />
+    </Panel>
+  );
+}
+
+interface TranscriptProps {
+  video: RefObject<HTMLVideoElement | null>;
+}
+
+export function VideoTranscript({ video }: TranscriptProps): JSX.Element {
+  const [player, setPlayer] = useState<HTMLVideoElement | null>(null);
+  return (
+    <Rule onToggle={(event) => setPlayer(event.currentTarget.open ? video.current : null)}>
+      <summary>
+        Transcript
+        <ChevronDownIcon />
+      </summary>
+      {player ? <OpenTranscript player={player} /> : null}
+    </Rule>
+  );
+}

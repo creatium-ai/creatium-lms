@@ -16,6 +16,8 @@ export type MockGroup = Omit<Group, 'memberCount'> & {
   members: MockMembership[];
   /** A course enrols people through it, so it cannot be deleted. */
   inUse?: boolean;
+  /** What the page called it when it asked for it, to know a second send. */
+  key?: string;
 };
 
 /** Groups the journeys open by id. */

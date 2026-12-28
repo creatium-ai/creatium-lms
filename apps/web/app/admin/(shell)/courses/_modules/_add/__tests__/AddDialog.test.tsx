@@ -14,6 +14,8 @@ import { ModulesEditor } from '../../ModulesEditor';
 import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, ROW, TILE, TITLE } from '../add-copy';
 import type { LinkedKind, Tiled } from '../choices';
 
+const item = vi.hoisted(() => ({ addItemAction: vi.fn() }));
+vi.mock('../../../_library/actions', () => item);
 const library = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
 vi.mock('../../../_library/pick/actions', () => library);
 vi.mock('../../../_cover/defaults', () => ({
@@ -40,6 +42,7 @@ const press = (name: string | RegExp) => userEvent.click(button(name));
 const tile = (kind: Tiled) => button(new RegExp(`^${TILE[kind].name}`));
 const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
 const type = (name: string, value: string) => fireEvent.change(box(name), { target: { value } });
+const LIBRARY_CARD = `${ROW.library} Use again`;
 const flip = (name: string) => screen.getByRole('switch', { name });
 const isOn = (name: string) => flip(name).getAttribute('aria-checked') === 'true';
 const lessons = () => latest.flatMap(({ items }) => items);
@@ -68,12 +71,26 @@ describe('the first step', () => {
     expect(focused()?.textContent).toBe(C.ask);
     const tiles = [...document.querySelectorAll('[data-choice]')].map((one) => one.textContent);
     expect(tiles).toEqual([
-      ...Object.values(TILE).map(({ name, format }) => name + format),
-      ROW.tool,
-      ROW.library,
+      TILE.link.name,
+      TILE.simulation.name,
+      TILE.page.name + TILE.page.format,
+      TILE.video.name + TILE.video.format,
+      TILE.package.name + TILE.package.format,
+      ROW.tool + 'Connected service',
+      TILE.coach.name + TILE.coach.format,
+      TILE.roleplay.name + TILE.roleplay.format,
+      TILE.assessment.name + TILE.assessment.format,
+      ROW.library + 'Use again',
     ]);
     expect(screen.queryByRole('textbox', { name: C.link })).toBeNull();
     expect(screen.queryByRole('button', { name: C.back })).toBeNull();
+  });
+
+  it('calls every card by all that is written on it, so it can be asked for by voice', async () => {
+    await open();
+    expect(button(`${TILE.coach.name} ${TILE.coach.format}`)).toBeTruthy();
+    expect(button(`${ROW.tool} Connected service`)).toBeTruthy();
+    expect(button(LIBRARY_CARD)).toBeTruthy();
   });
 
   it.each([
@@ -88,23 +105,55 @@ describe('the first step', () => {
     expect(focused()).toBe(tile(kind));
   });
 
+  it('offers a single link for review and preserves the corrected name', async () => {
+    await open();
+    type('Paste a link or embed code', 'https://academy.example.org/coach/sales');
+    await press('Add');
+    expect(box('Name').value).toBe('Sales');
+    type('Name', 'Sales coach');
+    await press('Add lesson');
+    expect(lessons().map((entry) => entry.title)).toEqual(['Sales coach']);
+    expect(item.addItemAction).not.toHaveBeenCalled();
+    expect(lessons()[0]?.content).toMatchObject({ kind: 'link', activity: 'coach' });
+  });
+
+  it('only saves a requested copy and keeps both forms intact if the library refuses', async () => {
+    item.addItemAction
+      .mockResolvedValueOnce({ kind: 'failed' })
+      .mockResolvedValueOnce({ kind: 'added' });
+    await open();
+    type('Paste a link or embed code', 'https://example.org/sales');
+    await press('Add');
+    const also = screen.getByRole('checkbox', { name: 'Also save to library' });
+    await userEvent.click(also);
+    await press('Add lesson');
+    await screen.findByRole('alert');
+    expect(lessons()).toHaveLength(0);
+    expect(box('Name').value).toBe('Sales');
+    await press('Add lesson');
+    await waitFor(() => expect(lessons()).toHaveLength(1));
+    expect(item.addItemAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Sales', url: 'https://example.org/sales' }),
+    );
+  });
+
   it('puts focus on the title of a step that starts with no field', async () => {
     await openAt('package');
     expect(focused()?.textContent).toBe(TITLE.package);
     await press(C.back);
-    await press(TITLE.library);
+    await press(LIBRARY_CARD);
     expect(focused()?.textContent).toBe(TITLE.library);
     await press(C.back);
-    expect(focused()).toBe(button(TITLE.library));
+    expect(focused()).toBe(button(LIBRARY_CARD));
   });
 
   it('keeps the search in the library for a look at another step', async () => {
     await open();
-    await press(TITLE.library);
+    await press(LIBRARY_CARD);
     const search = screen.getByRole<HTMLInputElement>('searchbox');
     await userEvent.type(search, 'price');
     await press(C.back);
-    await press(TITLE.library);
+    await press(LIBRARY_CARD);
     expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('price');
   });
 });

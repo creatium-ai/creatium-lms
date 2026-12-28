@@ -1,7 +1,10 @@
+import { Suspense } from 'react';
 import { ACTIVE_COURSE } from '../_courses/active-course';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
 import { lastCourseOf } from '../_home/last-course';
-import { loadLearnerHome } from '../_home/load';
+import { dueCourses } from '../_home/due-reminders';
+import { HomeReminders } from '../_themes/_shared/HomeReminders';
+import { loadLearnerHome, loadOlderDue } from '../_home/load';
 import type { ApiResult } from '../../_api/call';
 import type { LearnerHome } from '../_home/model';
 import type { CourseTotals } from '../_learning/model';
@@ -14,6 +17,12 @@ interface Props {
 }
 
 export const generateMetadata = learnerTitle<Props>('Home');
+
+async function Reminders({ home }: { home: LearnerHome }) {
+  const older = home.hasMore ? await loadOlderDue() : [];
+  const reminders = dueCourses([...(home.courses ?? []), ...older], home.active);
+  return reminders.length > 0 ? <HomeReminders courses={reminders} now={Date.now()} /> : null;
+}
 
 /** The home stands without the numbers when they do not come. */
 const withTotals = (home: LearnerHome, totals?: ApiResult<CourseTotals>): LearnerHome =>
@@ -37,6 +46,9 @@ export default learnerPage<Props>(async (_context, { searchParams }) => {
   return (
     <>
       <Home home={withTotals(home.data, totals)} />
+      <Suspense fallback={null}>
+        <Reminders home={home.data} />
+      </Suspense>
       {courses === null ? null : <RememberEmpty screen="home" isEmpty={isEmpty} />}
     </>
   );

@@ -13,6 +13,7 @@ const SCRIPT = `
   const STOPPED = { launch_superseded: 'superseded', not_enrolled: 'not_allowed', not_found: 'not_allowed' };
   let progress = Number(start);
   let saved = progress;
+  let waits = false;
   const say = (message) => {
     if (reports === 'yes') parent.postMessage({ source: 'open-lms-scorm', ...message }, '*');
   };
@@ -24,16 +25,19 @@ const SCRIPT = `
     const sent = progress;
     const answer = await fetch('save', { method: 'POST', body, keepalive: leaving }).catch(() => null);
     if (answer === null || answer.status >= 500) {
+      if (!waits) say({ event: 'waiting' });
+      waits = true;
       say({ event: 'stopped', reason: 'offline' });
       setTimeout(() => save(finish, false), 500);
       return;
     }
     if (!answer.ok) {
       const { error } = await answer.json();
-      say({ event: 'stopped', reason: STOPPED[error.code] ?? 'refused' });
+      say({ event: 'stopped', reason: STOPPED[error.code] ?? 'refused', unsaved: true });
       return;
     }
     saved = sent;
+    waits = false;
     say({ event: finish ? 'finished' : 'saved' });
   }
   const turn = () => { progress = Math.min(1, Math.round(progress * 10 + 1) / 10); show(); };

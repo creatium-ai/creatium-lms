@@ -16,6 +16,8 @@ export interface Viewer {
 export interface PersonEdit {
   displayName?: string;
   email?: string;
+  /** The email the page showed. */
+  was?: { email?: string };
 }
 
 export type PersonAction =
@@ -35,6 +37,8 @@ export type Reason =
   | 'last_it_admin'
   | 'email_taken'
   | 'email_fixed'
+  /** Someone else changed it since the page showed it. */
+  | 'email_moved'
   | 'deactivated'
   | 'conflict';
 

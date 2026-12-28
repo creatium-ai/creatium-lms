@@ -112,6 +112,24 @@ describe('deleting now', () => {
     expect(await goneForGood(id)).toBe(1);
   });
 
+  it('comes back only as the deletion that was seen, when that is said', async () => {
+    const id = await deletedCourse(0, 'Original');
+    const seen = await stored.deletion(t.db, id);
+    await restoreCourse(t.db, author, id, seen);
+    await updateCourse(t.db, author, id, { title: 'Edited' });
+    await deleteCourse(t.db, author, id);
+    const before = await stored.course(t.db, id);
+
+    expect(await restoreCourse(t.db, author, id, seen)).toEqual({ status: 'deleted_again' });
+    expect(await stored.course(t.db, id)).toEqual(before);
+
+    const now = await stored.deletion(t.db, id);
+    const back = await restoreCourse(t.db, author, id, now);
+    expect(back).toMatchObject({ status: 'restored', course: { title: 'Edited' } });
+    // Someone who gets no answer asks again.
+    expect(await restoreCourse(t.db, author, id, now)).toEqual({ status: 'not_found' });
+  });
+
   it('knows two deletions apart that are a millionth of a second from each other', async () => {
     const id = await deletedCourse(0);
     const at = (micros: string) =>
