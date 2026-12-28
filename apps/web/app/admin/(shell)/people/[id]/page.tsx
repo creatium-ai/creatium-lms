@@ -1,6 +1,7 @@
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import type { AddressParams } from '../_list/list-state';
 import { loadPersonView } from '../_person/load';
+import { loadOwnFields } from '../_person/load-own-fields';
 import { loadPersonCourses } from '../_person/person-courses';
 import { loadPersonGroups } from '../_person/person-groups';
 import { PersonScreen } from '../_person/PersonScreen';
@@ -15,11 +16,12 @@ export const generateMetadata = adminTitle('people');
 
 export default adminPage('people', async ({ me }, props: PageProps | undefined) => {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
-  const [view, teamRoles, groups, courses] = await Promise.all([
+  const [view, teamRoles, groups, courses, ownFields] = await Promise.all([
     loadPersonView(params?.id),
     loadTeamRoles(me, params?.id),
     loadPersonGroups(me, params?.id),
     loadPersonCourses(me, params?.id),
+    loadOwnFields(params?.id),
   ]);
   const viewer = { id: me.id, permissions: me.permissions };
   return (
@@ -30,6 +32,7 @@ export default adminPage('people', async ({ me }, props: PageProps | undefined) 
       teamRoles={teamRoles}
       groups={groups}
       courses={courses}
+      ownFields={ownFields}
     />
   );
 });

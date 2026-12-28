@@ -5,6 +5,8 @@ import { useState, type JSX } from 'react';
 import { AccountCard, StatusSection } from './AccountSection';
 import { GroupsSection } from './GroupsSection';
 import * as L from './layout';
+import type { OwnFieldsView } from './load-own-fields';
+import { OwnFieldsSection } from './OwnFieldsSection';
 import type { PersonGroupsView } from './person-groups';
 import { RolesDialog } from './RolesDialog';
 import { RolesSection } from './RolesSection';
@@ -20,6 +22,7 @@ export interface SideCardProps {
   changes: PersonChanges;
   teamRoles?: TeamRolesView | null;
   groups?: PersonGroupsView | null;
+  ownFields?: OwnFieldsView | null;
 }
 
 /** Whether the role switches are open, and whether the last answer came while they were not. */
@@ -35,12 +38,19 @@ function useRolesDialog({ outcome }: PersonChanges) {
 
 /** What a person is here: their roles, teams, groups and account, and the ways to change them. */
 export function SideCard(props: SideCardProps): JSX.Element {
-  const { person, viewer, abilities, changes, teamRoles, groups } = props;
+  const { person, viewer, abilities, changes, teamRoles, groups, ownFields } = props;
   const { open, unseen, show, close } = useRolesDialog(changes);
   const canManage = abilities.canManageRoles;
   return (
     <L.SideColumn>
       <L.Side>
+        {ownFields ? (
+          <OwnFieldsSection
+            view={ownFields}
+            values={person.ownFields ?? []}
+            canEdit={abilities.canEdit}
+          />
+        ) : null}
         <RolesSection
           {...{ person, changes, unseen, teamRoles }}
           onChange={canManage ? show : null}

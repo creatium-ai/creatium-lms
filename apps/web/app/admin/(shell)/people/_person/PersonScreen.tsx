@@ -14,6 +14,7 @@ import { BackTo } from './BackTo';
 import { CoursesSection } from './CoursesSection';
 import { DetailsSection } from './DetailsSection';
 import * as L from './layout';
+import type { OwnFieldsView } from './load-own-fields';
 import type { PersonView } from './load';
 import type { PersonCoursesView } from './person-courses';
 import type { PersonGroupsView } from './person-groups';
@@ -81,10 +82,11 @@ interface OnePersonProps {
   teamRoles?: TeamRolesView | null;
   groups?: PersonGroupsView | null;
   courses?: PersonCoursesView | null;
+  ownFields?: OwnFieldsView | null;
 }
 
 function OnePerson(props: OnePersonProps): JSX.Element {
-  const { person, viewer, added, teamRoles, groups, courses } = props;
+  const { person, viewer, added, teamRoles, groups, courses, ownFields } = props;
   const invites = useInviteActions();
   // A role or a deactivation ends the invite, and a new email its link.
   const changes = usePersonChanges(person, invites.forget);
@@ -114,7 +116,7 @@ function OnePerson(props: OnePersonProps): JSX.Element {
             canManage={canChangeInvite(viewer, person)}
           />
         </L.Main>
-        <SideCard {...{ person, viewer, abilities, changes, teamRoles, groups }} />
+        <SideCard {...{ person, viewer, abilities, changes, teamRoles, groups, ownFields }} />
       </L.Columns>
     </L.Page>
   );
@@ -132,11 +134,13 @@ export interface PersonScreenProps {
   groups?: PersonGroupsView | null;
   /** The courses the person has; null or left out when the viewer may not see them. */
   courses?: PersonCoursesView | null;
+  /** The company's own fields; null or left out when there is none the viewer may see. */
+  ownFields?: OwnFieldsView | null;
 }
 
 /** One person's page: the person, or why there is none to show. */
 export function PersonScreen(props: PersonScreenProps): JSX.Element {
-  const { view, viewer, added, teamRoles, groups, courses } = props;
+  const { view, viewer, added, teamRoles, groups, courses, ownFields } = props;
   // A person this page has shown and now cannot find was removed while it was open.
   const [shown, setShown] = useState(view.kind === 'person');
   if (view.kind === 'person' && !shown) {
@@ -153,6 +157,6 @@ export function PersonScreen(props: PersonScreenProps): JSX.Element {
       </PageStack>
     );
   }
-  const shared = { viewer, added, teamRoles, groups, courses };
+  const shared = { viewer, added, teamRoles, groups, courses, ownFields };
   return <OnePerson person={view.person} {...shared} />;
 }
