@@ -135,6 +135,15 @@ const requests: Record<string, With | With[]> = {
     (a) => ({ role: 'manager', orgUnitId: a.unit }),
   ),
   'DELETE /admin/group-role-mappings/:id': at((a) => `/admin/group-role-mappings/${a.mapping}`),
+  'GET /job-roles': at(() => '/job-roles'),
+  'POST /job-roles': at(
+    () => '/job-roles',
+    () => ({ name: 'New title' }),
+  ),
+  'PATCH /job-roles/:id': at(
+    (a) => `/job-roles/${a.jobRole}`,
+    () => ({ name: 'Updated title' }),
+  ),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
   'POST /org-units': at(
