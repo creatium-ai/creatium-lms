@@ -180,7 +180,7 @@ it.each([
   [25, 'failed'],
   [90, 'passed'],
 ] as const)(
-  'holds %i%% against the passing score once it is completed',
+  'a score of %i with a passing score is %s once it is completed, not before',
   async (points, verdict) => {
     const { open, now } = await learnerIn(JUDGED.manifest);
     const first = await open();
