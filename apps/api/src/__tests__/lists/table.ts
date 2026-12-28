@@ -111,6 +111,7 @@ export const LISTS: readonly List[] = [
   { route: '/progress/learning-paths/:pathId/learners', who: 'admin', of: path, key: 'userId' },
   { route: '/progress/people/:id/courses', who: 'admin', of: learner, key: 'enrolmentId' },
   { route: '/progress/units', who: 'admin', query: inUnit },
+  { route: '/skills', who: 'admin' },
 ];
 
 /** Every list the app gives a page at a time, from its own routes. */

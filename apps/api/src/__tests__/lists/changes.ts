@@ -77,6 +77,9 @@ const PATHS = {
 const GROUPS = { move: rename('groups', 'name'), remove: removeGroup };
 const ENROLMENTS = { remove: removeFrom('enrolments') };
 
+/** For names that nobody can remove, only change. */
+const renamed = (table: string) => ({ move: rename(table, 'name'), ...addNamed(table, 'name') });
+
 const DUE = { first: '2020-01-01T00:00:00Z', last: null } as const;
 
 const ENROLLED = { first: '2100-01-01T00:00:00Z', last: '2000-01-01T00:00:00Z' } as const;
@@ -121,8 +124,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (id, { group }) =>
       sql`delete from group_members where group_id = ${group} and user_id = ${id}`,
   },
-  // Nobody can remove a job title.
-  '/job-roles': { move: rename('job_roles', 'name'), ...addNamed('job_roles', 'name') },
+  '/job-roles': renamed('job_roles'),
   '/learning-paths': PATHS,
   '/learning-paths/:pathId/assignments': { remove: removeFrom('learning_path_assignments') },
   '/library-items': { remove: removeFrom('library_items'), ...addTimed('library_items') },
@@ -170,4 +172,5 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   '/progress/people/:id/courses': ENROLMENTS,
   '/progress/units': UNITS,
+  '/skills': renamed('skills'),
 };

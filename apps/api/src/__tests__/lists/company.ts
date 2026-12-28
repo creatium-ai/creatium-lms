@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
 import { LINK_CONTENT } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
-import { ALIKE, idOf, KEPT, momentOf, nameOf, ROWS, uniqueNameOf } from './alike.js';
+import { ALIKE, idOf, KEPT, momentOf, nameOf, ROWS, skillNameOf, uniqueNameOf } from './alike.js';
 
 const s = schema;
 type Db = World['db'];
@@ -66,9 +66,11 @@ async function seedGroups(db: Db, organisationId: string, everyone: string[], le
   return groups;
 }
 
-async function seedJobTitles(db: Db, organisationId: string) {
-  const rows = each((i) => ({ organisationId, name: uniqueNameOf(i), createdAt: at(i) }));
-  await db.insert(s.jobRoles).values(rows);
+async function seedJobTitlesAndSkills(db: Db, organisationId: string) {
+  const rowsNamed = (name: (index: number) => string) =>
+    each((i) => ({ organisationId, name: name(i), createdAt: at(i) }));
+  await db.insert(s.jobRoles).values(rowsNamed(uniqueNameOf));
+  await db.insert(s.skills).values(rowsNamed(skillNameOf));
 }
 
 async function seedCourses(db: Db, organisationId: string) {
@@ -201,7 +203,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
   await enrol(db, organisationId, courses, [learner.id, ...people]);
   const paths = await seedPaths(db, organisationId, courses[KEPT]);
   const unit = await seedUnits(db, organisationId);
-  await seedJobTitles(db, organisationId);
+  await seedJobTitlesAndSkills(db, organisationId);
   const question = crypto.randomUUID();
   const about = { course: courses[KEPT], path: paths[KEPT], group: groups[KEPT], unit, question };
   const company = { world, organisationId, admin, learner, ...about };

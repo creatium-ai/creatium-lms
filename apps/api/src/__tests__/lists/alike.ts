@@ -33,6 +33,10 @@ export const nameOf = (index: number): string => NAMES[index % NAMES.length];
 /** For a table that takes a name once, in any letter case. */
 export const uniqueNameOf = (index: number): string => `${nameOf(index)} ${index}`;
 
+/** The same for skills, whose names have 120 characters at most. An emoji counts as two. */
+export const skillNameOf = (index: number): string =>
+  `${[...nameOf(index)].slice(0, 58).join('')} ${index}`;
+
 /** Thirty rows at one microsecond, and the next thirty one microsecond on. */
 export const momentOf = (index: number): string =>
   `2026-01-02T03:04:05.67890${Math.floor(index / 30)}Z`;
