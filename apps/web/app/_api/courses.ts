@@ -5,7 +5,6 @@ import {
   DeletedCourse,
   EnrolledByHand,
   Enrolment,
-  LessonHistory,
   RenamedCategory,
   ReportCourseList,
   type CourseContentInput,
@@ -221,19 +220,6 @@ export const fetchCourseLearners = (
   session?: ApiSession,
 ): Promise<ApiResult<CourseProgress>> =>
   callAdminApi({ path: `/progress${one(id)}/learners?${query}`, shape: CourseProgress }, session);
-
-export const fetchLessonHistory = (
-  courseId: string,
-  userId: string,
-  session?: ApiSession,
-): Promise<ApiResult<LessonHistory>> =>
-  callAdminApi(
-    {
-      path: `/progress${one(courseId)}/learners/${encodeURIComponent(userId)}/lessons`,
-      shape: LessonHistory,
-    },
-    session,
-  );
 
 /** The same filters as the people list, across all pages. */
 export async function fetchLessonReport(

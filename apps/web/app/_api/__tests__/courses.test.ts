@@ -8,7 +8,6 @@ import {
   enrolPerson,
   fetchCourse,
   fetchCourseLearners,
-  fetchLessonHistory,
   deleteCourse,
   fetchCourses,
   fetchReportCourses,
@@ -16,6 +15,7 @@ import {
   setCoursePublished,
   updateCourse,
 } from '../courses';
+import { fetchLessonHistory } from '../lesson-history';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 
