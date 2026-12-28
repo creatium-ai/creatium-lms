@@ -24,8 +24,8 @@ function usePicked() {
     now.current = next;
     setPicked(next);
   };
-  const put = (kind: PictureKind, body: PictureBody | null | undefined) =>
-    change({ ...now.current, [kind]: body });
+  const put = (kind: PictureKind, body: PictureBody | null | undefined, iconVersion?: string) =>
+    change({ ...now.current, [kind]: body, ...(kind === 'icon' && { iconVersion }) });
   /** What was sent is live. What was chosen meanwhile is not, and stays. */
   const published = (kind: PictureKind, sent: PictureBody | null) => {
     if (now.current[kind] === sent) {
@@ -76,23 +76,24 @@ export function usePictures(say: Say) {
   const { change, put, ...chosen } = usePicked();
   const { moveOn, keep, fail, watchReads, reading } = useReading();
   // A canceled website lookup must not displace a manual file that is still being read.
-  const prepare = async (kind: PictureKind, file: File) => {
+  const prepare = async (kind: PictureKind, file: File, version?: string) => {
     const { body, problem } = await readFile(kind, file);
-    return () => {
+    const apply = () => {
       if (problem) {
         fail();
         say({ tone: 'failed', text: COPY[problem] });
         return false;
       }
       moveOn(kind);
-      put(kind, body);
+      put(kind, body, version);
       return true;
     };
+    return { problem, apply };
   };
   const pick = (kind: PictureKind, file: File): Promise<void> => {
     say(null);
     const isNewest = moveOn(kind);
-    const job = prepare(kind, file).then((apply) => {
+    const job = prepare(kind, file).then(({ apply }) => {
       if (isNewest()) {
         apply();
       }

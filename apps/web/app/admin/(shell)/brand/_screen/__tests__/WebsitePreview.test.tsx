@@ -34,10 +34,10 @@ const current = {
 };
 const photo = { contentType: 'image/png', data: 'AHg=', width: 1800, height: 1200 } as const;
 const saved = { contentType: 'image/webp', data: 'UklGRg==' } as const;
-const show = async (ownAddress = false) => {
+const show = async (ownAddress = false, iconVersion?: string) => {
   renderInTheme(
     <BrandScreen
-      current={current}
+      current={iconVersion ? { ...current, icon: '/icon', iconVersion } : current}
       fallback="atlas"
       themes={[]}
       logo="/original.svg"
@@ -344,9 +344,60 @@ it('stages the website icon independently and publishes it only when asked', asy
   expect(logo()).toBe('/original.svg');
   expect(changePictureAction).not.toHaveBeenCalled();
   await click(COPY.publish);
-  await waitFor(() => expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('icon', saved));
+  await waitFor(() =>
+    expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('icon', saved, 'none'),
+  );
   await screen.findByText('Photos found');
   expect(screen.queryByText('Tab icon added')).toBeNull();
+});
+
+it('keeps the icon version from lookup when a color save reveals another icon', async () => {
+  const logoRead = Promise.withResolvers<typeof saved>();
+  vi.mocked(suggestPictures).mockResolvedValue({
+    kind: 'ready',
+    value: { ...logos.value, icon: saved },
+  });
+  vi.mocked(shrinkFor).mockImplementation(async (kind) =>
+    kind === 'logo' ? logoRead.promise : saved,
+  );
+  const brand = {
+    ...current,
+    icon: '/new',
+    iconVersion: 'new',
+    look: { mainColor: '#E0A63A', accentColor: '#D9A73E' },
+  };
+  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand });
+  vi.mocked(changePictureAction).mockImplementation(async (kind) =>
+    kind === 'icon' ? { kind: 'icon_changed' } : { kind: 'done', brand },
+  );
+  await show(false, 'original');
+  await start();
+  await waitFor(() => expect(shrinkFor).toHaveBeenCalledWith('icon', expect.any(File)));
+  await userEvent.click(radio('Gold'));
+  await click(COPY.publish);
+  await screen.findByText(COPY.published);
+  await act(async () => logoRead.resolve(saved));
+  await screen.findByText('Logo and tab icon added');
+  await click(COPY.publish);
+  await waitFor(() => expect(changePictureAction).toHaveBeenCalledWith('icon', saved, 'original'));
+  expect(screen.getByRole('alert').textContent).toContain('Reload');
+});
+
+it('stages nothing when a website icon cannot be decoded', async () => {
+  vi.mocked(suggestBrand).mockResolvedValue(look);
+  vi.mocked(suggestPictures).mockResolvedValue({
+    kind: 'ready',
+    value: { ...logos.value, icon: saved },
+  });
+  vi.mocked(shrinkFor).mockImplementation(async (kind) => (kind === 'icon' ? null : saved));
+  await show();
+  await start();
+  await screen.findByText(COPY.unreadable);
+  expect(logo()).toBe('/original.svg');
+  expect(radio('#123456').checked).toBe(false);
+  await click('Change website');
+  expect(radio('Teal').checked).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(true);
 });
 
 it('names only the website changes still in the draft', async () => {
@@ -411,7 +462,9 @@ it('keeps a pending manual upload when a website suggestion is canceled', async 
   await act(async () => logoRead.resolve(saved));
   await act(async () => manual.resolve(saved));
   await click(COPY.publish);
-  await waitFor(() => expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('icon', saved));
+  await waitFor(() =>
+    expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('icon', saved, 'none'),
+  );
 });
 
 it('discards an icon still being decoded when the search is canceled', async () => {

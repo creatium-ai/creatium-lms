@@ -30,22 +30,22 @@ import { checkIcon, pictureOf, pictureUpload } from './picture.js';
 const CHANGE: Permission = 'org.manage';
 const IconQuery = z.strictObject({
   version: z
-    .uuid()
+    .union([z.uuid(), z.literal('none')])
     .optional()
-    .describe('The icon version from GET /me/brand. Omit only if there is no icon.'),
+    .describe('The icon version from GET /me/brand. Send "none" if there is no icon.'),
 });
 
 function iconConflict(version?: string) {
   const reason = version
     ? 'The tab icon has changed.'
-    : 'Changing an existing tab icon requires its version.';
+    : 'Changing the tab icon requires its version.';
   return new ApiError(
     'conflict',
     `${reason} Reload the page or read GET /me/brand before trying again.`,
     [
       {
         path: 'query.version',
-        message: 'Send the icon version you saw, or omit it if there was no icon.',
+        message: 'Send the icon version you saw, or "none" if there was no icon.',
       },
     ],
   );
@@ -89,8 +89,12 @@ function registerReadRoutes(api: Api, db: () => Database): void {
 }
 
 /** Sets or removes one picture, for the caller's organisation only. */
-function registerPictureRoutes(api: Api, db: () => Database, kind: BrandPictureKind): void {
-  const path = `/admin/brand/${BRAND_PICTURES[kind]}`;
+function registerPictureRoutes(
+  api: Api,
+  db: () => Database,
+  kind: BrandPictureKind,
+  path = `/admin/brand/${BRAND_PICTURES[kind]}`,
+): void {
   const query = kind === 'icon' ? IconQuery : undefined;
   const upload = pictureUpload(db, kind);
   const common = { path, access: CHANGE, query, response: Brand } as const;
@@ -118,8 +122,7 @@ function registerPictureRoutes(api: Api, db: () => Database, kind: BrandPictureK
     method: 'delete',
     errors: kind === 'icon' ? ['conflict'] : [],
     handler: async ({ principal, requestId, query, log }) => {
-      const actor = actorOf(principal, requestId);
-      if (!(await removeBrandPicture(db(), actor, kind, query?.version))) {
+      if (!(await removeBrandPicture(db(), actorOf(principal, requestId), kind, query?.version))) {
         throw iconConflict(query?.version);
       }
       log({ level: 'info', msg: 'brand picture removed', kind });
@@ -151,6 +154,8 @@ export function registerBrandRoutes(api: Api, db: () => Database): void {
   registerReadRoutes(api, db);
   registerThemeRoute(api, db);
   BRAND_PICTURE_KINDS.forEach((kind) => registerPictureRoutes(api, db, kind));
+  // Older servers ignore the version on the original route.
+  registerPictureRoutes(api, db, 'icon', '/admin/brand/v2/icon');
 
   /** Sets the theme, colors and font. */
   api.route({

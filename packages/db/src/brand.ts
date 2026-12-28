@@ -139,7 +139,7 @@ export async function saveBrandPicture(
     // Serialize even the first upload, when there is no icon row to lock.
     if (kind === 'icon') {
       await holdOpenCompany(tx, organisationId, 'no key update');
-      if ((await versionOf(tx, organisationId, kind))?.version !== expectedVersion) {
+      if (((await versionOf(tx, organisationId, kind))?.version ?? 'none') !== expectedVersion) {
         return false;
       }
     }

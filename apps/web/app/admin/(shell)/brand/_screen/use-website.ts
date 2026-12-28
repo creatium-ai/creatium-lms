@@ -89,28 +89,30 @@ async function lookup(
     if (!picture || before[kind] !== edits[kind]) {
       return;
     }
-    const apply = await draft.prepare(kind, websiteFile(picture));
-    return () => before[kind] === edits[kind] && apply();
+    return draft.prepare(kind, websiteFile(picture));
   }
-  const [logo, icon] = await Promise.all([
+  const [preparedLogo, preparedIcon] = await Promise.all([
     suggest('logo', result.logos[0]),
     suggest('icon', result.icon),
   ]);
   if (signal.aborted) {
     return;
   }
+  const logo = before.logo === edits.logo ? preparedLogo : undefined;
+  const icon = before.icon === edits.icon ? preparedIcon : undefined;
+  const invalid = [logo, icon].find((picture) => picture?.problem);
+  const previousIcon = draft.unsaved.pictures.icon;
+  const previousLogo = draft.unsaved.pictures.logo;
+  const found = { ...result, previousIcon, previousLogo };
+  if (invalid) {
+    invalid.apply();
+    return { ...found, main: null, addedLogo: false, addedIcon: false };
+  }
   const main = before.color === edits.color ? result.main : null;
   if (main) {
     draft.suggestColor(main);
   }
-  return {
-    ...result,
-    main,
-    addedLogo: logo?.() ?? false,
-    addedIcon: icon?.() ?? false,
-    previousIcon: draft.unsaved.pictures.icon,
-    previousLogo: draft.unsaved.pictures.logo,
-  };
+  return { ...found, main, addedLogo: !!logo?.apply(), addedIcon: !!icon?.apply() };
 }
 
 function useRunning(setLoading: (loading: boolean) => void) {

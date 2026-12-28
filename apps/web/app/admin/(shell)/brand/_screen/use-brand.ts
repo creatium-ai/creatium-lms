@@ -226,7 +226,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
       chosen.change({ ...chosen.now.current, look: lookFor(color, draft.live.current) }),
     setTheme: (theme) => chosen.edit({ theme }),
     pick: pictures.pick,
-    prepare: pictures.prepare,
+    prepare: (kind, file) => pictures.prepare(kind, file, saved.iconVersion ?? 'none'),
     watchReads: pictures.watchReads,
     remove: pictures.remove,
     publish,

@@ -134,14 +134,14 @@ describe('one storage limit across upload routes', () => {
 
   it.each([
     '/admin/brand/logo',
-    '/admin/brand/icon',
+    '/admin/brand/icon?version=none',
     '/admin/brand/background',
     '/admin/brand/sign-in',
     '/admin/brand/admin-home',
     '/admin/ai-coach/picture',
   ])('refuses %s before parsing a body and checks the decoded bytes on save', async (path) => {
     const picture =
-      path === '/admin/brand/icon'
+      path === '/admin/brand/icon?version=none'
         ? { contentType: 'image/png', data: (await plainPicture(32, 32)).toString('base64') }
         : { contentType: 'image/jpeg', data: Buffer.from([255, 216, 255, 42]).toString('base64') };
     const full = await fill(author);
@@ -166,7 +166,7 @@ describe('one storage limit across upload routes', () => {
     const bytes = await plainPicture(64, 64);
     const picture = { contentType: 'image/png', data: bytes.toString('base64') };
     await fill(author, MiB - bytes.length);
-    const first = await author.call('put', path, picture);
+    const first = await author.call('put', path + '?version=none', picture);
     expect(first.status).toBe(200);
     refused(await begin(author, 1));
     const address = (body: unknown) => path + '?version=' + Brand.parse(body).icon!.version;

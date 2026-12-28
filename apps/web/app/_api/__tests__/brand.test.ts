@@ -35,11 +35,13 @@ it('sends only the displayed version and passes on a conflict without retrying',
   const session = { token: 'test', baseUrl, fetch: send };
   const conflict = { ok: false, kind: 'conflict' };
   expect(await savePicture('icon', picture, session)).toEqual(conflict);
+  expect(await savePicture('icon', picture, session, 'none')).toEqual(conflict);
   expect(await savePicture('icon', picture, session, version)).toEqual(conflict);
   expect(await removePicture('icon', session, version)).toEqual(conflict);
-  const path = baseUrl + '/admin/brand/icon';
+  const path = baseUrl + '/admin/brand/v2/icon';
   expect(send.mock.calls.map(([url, options]) => [url, options?.method])).toEqual([
     [path, 'PUT'],
+    [path + '?version=none', 'PUT'],
     [path + '?version=' + version, 'PUT'],
     [path + '?version=' + version, 'DELETE'],
   ]);

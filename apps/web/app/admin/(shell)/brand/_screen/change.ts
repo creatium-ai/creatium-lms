@@ -113,7 +113,13 @@ export async function changePicture(
     return INVALID;
   }
   const body = PictureBody.nullable().safeParse(input);
-  const expected = z.uuid().optional().safeParse(version);
+  if (kind === 'icon' && version === undefined) {
+    return { kind: 'icon_changed' };
+  }
+  const expected = z
+    .union([z.uuid(), z.literal('none')])
+    .optional()
+    .safeParse(version);
   if (!body.success || !expected.success) {
     return INVALID;
   }

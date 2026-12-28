@@ -11,6 +11,8 @@ const at =
 const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
 const NEW_ITEM = { title: 'New', content: { ...LINK } };
 const iconPath = ({ iconVersion }: Things) => '/admin/brand/icon?version=' + iconVersion;
+const versionedIconPath = ({ iconVersion }: Things) =>
+  '/admin/brand/v2/icon?version=' + iconVersion;
 const ICON = {
   contentType: 'image/png',
   data: 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAO0lEQVRIiWMQCIyiKWIYtSBwNIiiRlORwGhGixotKgRGS9PA0QpHYLTKDBxtVUSNNrwCR5uOUYO6dQ0ArcrsHzo3N5EAAAAASUVORK5CYII=',
@@ -211,6 +213,8 @@ const requests: Record<string, With | With[]> = {
   'GET /me/brand/icon': at(() => '/me/brand/icon'),
   'PUT /admin/brand/icon': at(iconPath, () => ICON),
   'DELETE /admin/brand/icon': at(iconPath),
+  'PUT /admin/brand/v2/icon': at(versionedIconPath, () => ICON),
+  'DELETE /admin/brand/v2/icon': at(versionedIconPath),
   'GET /me/brand/admin-home': at(() => '/me/brand/admin-home'),
   'PUT /admin/brand/admin-home': at(
     () => '/admin/brand/admin-home',

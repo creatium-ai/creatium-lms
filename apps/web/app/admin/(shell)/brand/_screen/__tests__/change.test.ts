@@ -39,9 +39,17 @@ describe('changing the brand', () => {
       [kind]: `/learner-api/me/${end}?v=${VERSION}`,
       ...(kind === 'icon' && { iconVersion: VERSION }),
     };
-    expect(await changePicture(kind, BODY)).toEqual({ kind: 'done', brand });
-    expect(savePicture).toHaveBeenCalledWith(kind, BODY, undefined, undefined);
+    const version = kind === 'icon' ? 'none' : undefined;
+    expect(await changePicture(kind, BODY, version)).toEqual({ kind: 'done', brand });
+    expect(savePicture).toHaveBeenCalledWith(kind, BODY, undefined, version);
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+  });
+
+  it('asks an older editor to reload when it sends no icon version', async () => {
+    expect(await changePicture('icon', BODY)).toEqual({ kind: 'icon_changed' });
+    expect(await changePicture('icon', null)).toEqual({ kind: 'icon_changed' });
+    expect(savePicture).not.toHaveBeenCalled();
+    expect(removePicture).not.toHaveBeenCalled();
   });
 
   it('sends the icon version on replacement and reset and reports a stale edit', async () => {

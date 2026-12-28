@@ -87,6 +87,9 @@ export const saveTheme = (
 ): Promise<AdminResult<Brand>> =>
   callAdminApi({ method: 'PUT', path: '/admin/brand/theme', body, shape: Brand }, session);
 
+const picturePath = (kind: PictureKind) =>
+  kind === 'icon' ? '/admin/brand/v2/icon' : `/admin/brand/${BRAND_PICTURES[kind]}`;
+
 export const savePicture = (
   kind: PictureKind,
   body: PictureBody,
@@ -96,7 +99,7 @@ export const savePicture = (
   callAdminApi(
     {
       method: 'PUT',
-      path: `/admin/brand/${BRAND_PICTURES[kind]}`,
+      path: picturePath(kind),
       query: kind === 'icon' ? { version } : undefined,
       body,
       shape: Brand,
@@ -112,7 +115,7 @@ export const removePicture = (
   callAdminApi(
     {
       method: 'DELETE',
-      path: `/admin/brand/${BRAND_PICTURES[kind]}`,
+      path: picturePath(kind),
       query: kind === 'icon' ? { version } : undefined,
       shape: Brand,
     },
