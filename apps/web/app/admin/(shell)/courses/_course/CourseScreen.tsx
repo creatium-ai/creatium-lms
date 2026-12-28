@@ -23,7 +23,7 @@ import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
 import type { ConnectOffer } from '../../../../_mcp/offer';
 import { CourseHero } from './CourseHero';
-import { CourseNotices, Trail } from './CourseNotices';
+import { CourseNotices, Trail, type CourseNoticesProps } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
 import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
@@ -167,6 +167,19 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
   );
 }
 
+type CourseHeadingProps = Pick<OneCourseProps, 'mark'> & CourseNoticesProps;
+
+function CourseHeading({ course, state, counts, mark }: CourseHeadingProps): JSX.Element {
+  return (
+    <S.Top>
+      <Trail current={course.title} />
+      <CourseNotices course={course} state={state} counts={counts}>
+        <MarkNotice mark={mark} course={course} />
+      </CourseNotices>
+    </S.Top>
+  );
+}
+
 function OneCourse(props: OneCourseProps): JSX.Element {
   const { course, content = WHOLE, counts, abilities, mark } = props;
   useMarkOnce(mark);
@@ -177,12 +190,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const shared = { course, state, content: knownOf(course, content) };
   return (
     <S.CoursePage>
-      <S.Top>
-        <Trail current={course.title} />
-        <CourseNotices course={course} state={state} counts={counts}>
-          <MarkNotice mark={mark} course={course} />
-        </CourseNotices>
-      </S.Top>
+      <CourseHeading {...{ course, state, counts, mark }} />
       <CourseHero
         course={course}
         state={state}
