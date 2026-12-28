@@ -2,7 +2,8 @@
 
 import { hasPackage, type PageDoc } from '@open-lms/contracts';
 import { useCallback, useEffect, useState, type JSX } from 'react';
-import { isTransient, readItemPage } from '../_client/learner-api';
+import { isTransient } from '../_client/learner-api';
+import { useCalls } from './calls';
 import { PackagePlayer } from './PackagePlayer';
 import { NotOpen, Written } from './PagePlayer';
 import type { PlayerProps } from './players';
@@ -10,6 +11,7 @@ import type { LivePlayable } from './use-course';
 
 /** The words. Reading them starts nothing: a package starts only where the learner presses it. */
 function useWordsAround({ at, fail }: LivePlayable) {
+  const { readItemPage } = useCalls();
   const [doc, setDoc] = useState<PageDoc | null>(null);
   const [failed, setFailed] = useState(false);
   const again = useCallback(async () => {
@@ -22,7 +24,7 @@ function useWordsAround({ at, fail }: LivePlayable) {
     } else {
       fail(result.failure);
     }
-  }, [at, fail]);
+  }, [readItemPage, at, fail]);
   useEffect(() => void again(), [again]);
   return { doc, failed, again: () => void again() };
 }
