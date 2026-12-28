@@ -3,10 +3,10 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
-import { useHasLeft } from '../../../../_ui/useHasLeft';
 import { publishCourseAction } from '../_actions/actions';
 import type { PublishResult } from '../_actions/publish';
 import { publishedPath } from './model';
+import { useDeparture } from './useDeparture';
 
 export interface Publishing {
   busy: boolean;
@@ -22,7 +22,7 @@ export interface Publishing {
 export function usePublish(id: string, seen?: number): Publishing {
   const router = useRouter();
   const leaveStale = useFreshAfterLeaving();
-  const hasLeft = useHasLeft();
+  const watchDeparture = useDeparture();
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Publishing['outcome']>(null);
   const sending = useRef(false);
@@ -33,11 +33,12 @@ export function usePublish(id: string, seen?: number): Publishing {
     sending.current = true;
     setBusy(true);
     setOutcome(null);
+    const hasLeft = watchDeparture();
     const sent = published ? publishCourseAction(id, true, seen) : publishCourseAction(id, false);
     const result = await sent.catch((): PublishResult => ({ kind: 'unreachable' }));
     if (published && result.kind === 'done') {
       // Busy until the next page is there: this one already offers "Unpublish" underneath.
-      if (!hasLeft.current) {
+      if (!hasLeft()) {
         router.push(publishedPath(id));
       }
       return;

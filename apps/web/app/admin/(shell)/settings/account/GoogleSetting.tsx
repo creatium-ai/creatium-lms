@@ -28,7 +28,7 @@ export function GoogleSetting({ since }: { since?: string }): JSX.Element | null
       name={C.name}
       state={
         <span ref={link.status} tabIndex={-1}>
-          {link.failed ? C.failed : words}
+          {link.message ?? words}
         </span>
       }
       live
