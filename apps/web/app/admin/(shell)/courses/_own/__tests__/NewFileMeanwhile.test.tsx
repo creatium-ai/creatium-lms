@@ -97,7 +97,7 @@ async function retyped(): Promise<void> {
   await userEvent.type(name(), ', part two');
 }
 
-it('saves words typed after a lost answer as a checked change of what was added', async () => {
+it('checks the original title and cover version when words typed after a lost answer change the default photo', async () => {
   api.updateCourse.mockResolvedValue({ ok: true, data: firstTry });
   await retyped();
   await next();
@@ -107,7 +107,8 @@ it('saves words typed after a lost answer as a checked change of what was added'
       COURSE_ID,
       expect.objectContaining({
         title: 'Working at height, part two',
-        was: { title: 'Working at height' },
+        coverPhoto: defaultPhotoOf('Working at height, part two')?.name,
+        was: { title: 'Working at height', coverVersion: null },
       }),
     ],
   ]);
