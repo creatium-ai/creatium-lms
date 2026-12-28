@@ -44,7 +44,7 @@ export const NOTICES = {
 export const FIGURES = 'Learning in numbers';
 export const WHAT_COUNTS_TITLE = 'What is counted';
 /** Why the two can differ: what happened in the period, beside what is there now. */
-const WHAT_COUNTS = `Enrolled and Completed also count enrollments removed, people deactivated and courses unpublished since. Active learners include people deactivated since. Completion rate leaves out ${NOT_CURRENT}.`;
+const WHAT_COUNTS = `Enrolled and Completed also count enrollments removed, people deactivated and courses unpublished since. More and fewer compare them with as many days before. Active learners include people deactivated since. Completion rate leaves out ${NOT_CURRENT}.`;
 const TIME = new Intl.DateTimeFormat('en-US', {
   hour: '2-digit',
   minute: '2-digit',
