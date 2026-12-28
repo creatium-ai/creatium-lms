@@ -532,12 +532,15 @@ An assistant sign-in reads the roles already stored for the person. It never syn
 - **After an upgrade:** nobody's time is known yet, so mapped roles count for an assistant again from
   the person's next visit to the web, or their next sign-in if the last one is over 24 hours old.
 
-The signed-in learner reads `GET /me/mcp-connection` to get `{enabled, url, providers, groups}`.
+The signed-in learner reads `GET /me/mcp-connection` to get
+`{enabled, url, providers, writes, groups}`.
 The list contains only providers allowed by the learner's organization, in the order
 `claude`, `chatgpt`. Both use the same URL. When the installation or organization disables
-MCP, or neither provider is allowed, the result is `{enabled: false, url: null, providers: [], groups: []}`.
+MCP, or neither provider is allowed, `enabled` is false, `url` is null,
+and `providers` and `groups` are empty.
 `groups` has only the tools this person's role opens and the organization left on, and says nothing of
-the switches themselves.
+the switches themselves. `writes` is true only when one of those tools changes a draft that is there, so
+the course page offers "Edit with Claude or ChatGPT" only then. A new draft alone does not count.
 The web app does not show it to learners, so an admin passes the address on. The API still checks access on every MCP request.
 With MCP off at installation, discovery and the MCP endpoint are absent and the API requires
 no connector configuration.

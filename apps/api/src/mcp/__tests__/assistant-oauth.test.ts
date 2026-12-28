@@ -126,6 +126,7 @@ describe('a learner connects an assistant', () => {
         enabled: true,
         url: resource,
         providers: ['claude', 'chatgpt'],
+        writes: false,
         groups: [expect.objectContaining({ id: 'learning' })],
       });
       const token = await authorize(resource, issuer.url, clientId);

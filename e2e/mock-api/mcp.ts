@@ -69,6 +69,10 @@ function groupsOnFor(token: string, { groups = [] }: McpSettings): McpGroupTools
   return offered.filter(({ id }) => groups.some((group) => group.id === id && group.on));
 }
 
+/** Whether they can change drafts with one: new drafts alone, and a role without courses, are a no. */
+const changesDrafts = ({ write, serverEdits }: McpSettings, groups: McpGroupTools[]): boolean =>
+  write === true && serverEdits === true && groups.some(({ id }) => id === 'courses');
+
 /** What anyone signed in may know to connect an assistant. */
 export async function answerMcpConnection(req: IncomingMessage, res: ServerResponse) {
   const caller = whoCalls(req);
@@ -82,7 +86,8 @@ export async function answerMcpConnection(req: IncomingMessage, res: ServerRespo
   const enabled = providers.length > 0;
   const groups = enabled ? groupsOnFor(caller.token, now) : [];
   const url = enabled ? now.url : null;
-  const body: McpConnection = { enabled, url, providers, writes: true, groups };
+  const writes = changesDrafts(now, groups);
+  const body: McpConnection = { enabled, url, providers, writes, groups };
   send(res, { status: 200, body });
 }
 
