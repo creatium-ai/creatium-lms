@@ -88,7 +88,7 @@ export async function play(at: { courseId: string; learner: Actor }): Promise<Pl
 type Values = Record<string, string>;
 
 export const commit = (
-  w: PlayerWorld,
+  w: Pick<PlayerWorld, 'content'>,
   { path, host, page }: Played,
   from: number,
   values: Values,
@@ -105,7 +105,7 @@ export const commit = (
     });
 
 /** Opens the launch's page, as a browser does when it loads or loads again. */
-export async function sessionOf(w: PlayerWorld, played: Played) {
+export async function sessionOf(w: Pick<PlayerWorld, 'content'>, played: Played) {
   const res = await request(w.content).post(`${played.path}session`).set('host', played.host);
   played.page = (res.body as { page?: number }).page ?? played.page;
   return res;
