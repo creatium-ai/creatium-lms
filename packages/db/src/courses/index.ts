@@ -59,6 +59,8 @@ export { type LearnerStatus } from './learner-status.js';
 export { lessonHistory } from './lesson-history.js';
 export * from './lists.js';
 export { type CompletionMark } from './mark-read.js';
+export * from './made-pictures.js';
+export * from './picture-status.js';
 export * from './modules/index.js';
 export { findMyCourse, type MyCourse, type MyCourseResult } from './my-course.js';
 export { readMySummary, type MySummary } from './my-summary.js';
@@ -78,7 +80,7 @@ export {
   titlesHere,
 } from './import-drafts.js';
 export { madeBefore } from './made-once.js';
-export { sameText } from './same-text.js';
+export { oneSpelling, readsAs, sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
 export * from './survey/index.js';

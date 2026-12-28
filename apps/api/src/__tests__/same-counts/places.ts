@@ -18,10 +18,16 @@ export type Said = string[];
 type Query = Record<string, string>;
 
 const address = (path: string, query: Query): string => `${path}?${new URLSearchParams(query)}`;
-const read = async <T>(by: Actor, path: string, query: Query = {}): Promise<T> =>
+export const read = async <T>(by: Actor, path: string, query: Query = {}): Promise<T> =>
   (await sure(by, 'get', address(path, { ...query }))) as T;
 
-async function told<T>({ server }: Company, by: Actor, tool: string, args: Query): Promise<T> {
+/** What a tool answers this person. */
+export async function told<T>(
+  { server }: Pick<Company, 'server'>,
+  by: Actor,
+  tool: string,
+  args: Query = {},
+): Promise<T> {
   const { failed, text } = await ask(server, by.token, tool, args);
   if (failed) {
     throw new Error(`${tool}: ${text}`);

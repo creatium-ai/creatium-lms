@@ -3,6 +3,7 @@
 import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { SearchField, Select } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { categoryPaths } from '../_category/category-paths';
 import { DELETED_OPTION, LIST_COPY, STATUS_OPTIONS, TYPE_OPTIONS } from '../_copy/courses';
 import { OWN_PATH, parseListState, withFilters, type Filters, type ListState } from './list-state';
 import { LookSwitch } from './LookSwitch';
@@ -160,7 +161,7 @@ export function CourseToolbar(props: CourseToolbarProps): JSX.Element {
     <S.Toolbar role="search">
       {lead}
       {categories.length > 0 ? (
-        <Categories names={categories} chosen={state.category} change={change} />
+        <Categories names={categoryPaths(categories)} chosen={state.category} change={change} />
       ) : null}
       <S.Find data-full={hasTypes || undefined}>
         <Choices {...{ hasTypes, change, onDeleted }} status={state.status} type={state.type} />

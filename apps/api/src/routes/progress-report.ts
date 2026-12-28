@@ -107,8 +107,8 @@ function registerLearnersFile(api: Api, db: () => Database): void {
     handler: async ({ principal, scope, params: { courseId }, query, requestId }) => {
       await mustSeeAmong(db(), { principal, scope }, query);
       const { csv, rows } = await learnersFile(db(), { scope, courseId, ...query });
-      const { status: filter, ...among } = query;
-      const details = { filter, rows: String(rows), ...among };
+      const { status: filter, unitId, groupId } = query;
+      const details = { filter, rows: String(rows), unitId, groupId };
       await recordLearnersFile(db(), actorOf(principal, requestId), courseId, details);
       return csv;
     },

@@ -147,7 +147,7 @@ export function Curriculum(props: CurriculumProps): JSX.Element {
           <S.Soft>{COPY.empty}</S.Soft>
         </Empty>
       ) : null}
-      {modules.map((module, index) => (
+      {(problem ? [] : modules).map((module, index) => (
         <Module
           key={module.key}
           module={module}

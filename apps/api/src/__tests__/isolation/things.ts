@@ -27,6 +27,7 @@ export interface Things {
   /** One the company directory keeps, which only SCIM changes. */
   scimGroup: string;
   mapping: string;
+  jobRole: string;
   unit: string;
   course: string;
   dividedCourse: string;
@@ -94,6 +95,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
+    jobRole: (await first(schema.jobRoles)).id,
     unit: (await first(schema.orgUnits)).id,
     course: course.id,
     dividedCourse: module.courseId as string,
