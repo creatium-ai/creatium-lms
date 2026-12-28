@@ -14,7 +14,7 @@ export const ALSO_NOTE =
 export const NOTES: Readonly<Record<AssignFileNote, string>> = {
   not_published: 'Not published yet. They see it once it is.',
   not_signed_in: 'Has not signed in yet.',
-  keeps_days: 'The file has another date. They keep the one they have.',
+  keeps_days: 'The file has another date. It is not used.',
   keeps_end: 'The day their access ends stays as it is.',
   access_ended: 'Their access has ended. Change that on the People tab of the course.',
 };
@@ -22,11 +22,11 @@ export const NOTES: Readonly<Record<AssignFileNote, string>> = {
 const REASONS: Readonly<Record<AssignFileReason, string>> = {
   extra_cells: 'It has more cells than there are columns. Put quotes around a cell with a comma.',
   no_person: 'It has no email.',
-  unknown_person: 'Nobody in People has this email. Check the spelling, or add them first.',
-  deactivated: 'This person is deactivated. Reactivate them on their page first.',
+  unknown_person: 'This email is not in People. Check it, or add them first.',
+  deactivated: 'This person is deactivated. Reactivate them first.',
   no_course: 'It has no course.',
-  unknown_course: 'No course has this title or address. Copy the title from Courses.',
-  ambiguous_course: 'Several courses have this title. Paste the address of the right one instead.',
+  unknown_course: 'No course matches this. Copy the title from Courses.',
+  ambiguous_course: 'Several courses have this title. Paste the right address.',
   duplicate: 'This person and course are on an earlier line.',
   bad_due:
     'The due date cannot be read. In Excel, set the cell to Text, then type it like 2027-01-14.',

@@ -84,7 +84,7 @@ test.describe('assigning courses from a file', () => {
       await expect(file.heading('Choose your file')).toBeFocused();
       await file.choose(GOOD);
       await expect(file.counts.first()).toHaveText('0 to assign');
-      await expect(file.main.getByText(/^Nothing to save/)).toBeVisible();
+      await expect(file.main.getByText(/^Nothing to save/).first()).toBeVisible();
       await expect(file.button(/^Save/)).toHaveCount(0);
       await expectSound(page);
     });
@@ -104,8 +104,8 @@ test.describe('assigning courses from a file', () => {
     await file.open();
     await file.choose(FAULTY);
     await expect(file.lines(LEFT_OUT)).toHaveText([
-      /Line 6.*nobody@example\.org.*Nobody in People has this email/,
-      /Line 7.*No course has this title or address.*No such course/,
+      /Line 6.*nobody@example\.org.*This email is not in People/,
+      /Line 7.*No course matches this.*No such course/,
       /Line 8.*The due date cannot be read/,
       /Line 9.*on line 3 too/,
     ]);

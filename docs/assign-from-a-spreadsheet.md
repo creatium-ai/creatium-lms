@@ -43,8 +43,9 @@ ben@example.com,Fire safety,2027-01-31,2027-06-30
 
 So you can use the same file twice: nobody gets a course twice, and nobody loses anything.
 
-Lines that cannot be used are left out, and the page says why for each one. Download them, fix them
-and choose that file. The others are saved together, all of them or none.
+Lines that cannot be used are left out, and the page says why for each one. The others are saved
+together, all of them or none. Fix the rest in your own file and choose it again. **Download these
+lines** gives you a list of what to fix.
 
 Dates that are not used, and courses that somebody gets back, are said above the button to save.
 

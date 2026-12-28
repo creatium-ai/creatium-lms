@@ -47,10 +47,12 @@ export const COLUMNS: readonly { name: string; about: string }[] = [
   },
   {
     name: 'due date',
-    about:
-      'Like 2027-01-14. In Excel, set the column to Text before you type. Empty is no due date.',
+    about: 'Like 2027-01-14. Leave it empty for none. In Excel, set the column to Text first.',
   },
-  { name: 'access ends', about: 'The last day they can open the course. Empty is no end.' },
+  {
+    name: 'access ends',
+    about: 'The last day they can open the course. Leave it empty for no end.',
+  },
 ];
 
 const YEAR_LENGTH = 4;
@@ -78,11 +80,11 @@ const lines = (count: number): string => counted(count, 'line');
 
 export const TILES = { save: 'to assign', existing: 'already assigned', refused: "can't be used" };
 
-const FIX = 'Download these, fix them, and choose that file';
+const AGAIN = 'choose it again. Nobody gets a course twice.';
 export const refusedAbout = (canSave: boolean): string =>
   canSave
-    ? `You can save the other lines now. ${FIX} later. Nobody gets a course twice.`
-    : `${FIX}. Nobody gets a course twice.`;
+    ? `You can save the other lines now. Then fix these in your own file and ${AGAIN}`
+    : `Fix these in your own file, then ${AGAIN}`;
 export const RETURNS_TITLE = 'Getting a course back';
 export const RETURNS_ABOUT =
   'The course was taken from these people before. Saving gives it back, with what they had done in it.';
@@ -104,16 +106,17 @@ export const NOTHING_NEW = 'Nothing to save: every line that can be used is assi
 export const NOTHING_GOOD = 'No line can be used, so there is nothing to save.';
 
 export const checkTitle = (file: string): string => `Check ${file}`;
-export const NOT_YET = 'Nothing is saved yet.';
-export const checkAbout = (canSave: boolean): string =>
-  canSave ? `${NOT_YET} Look at the lines below, then save.` : 'Nothing is saved.';
+/** Said while there is something to save. Else the page says that there is not. */
+export const CHECK_ABOUT = 'Nothing is saved yet. Look at the lines below before you save.';
 
 export const returnsWarning = (count: number): string =>
   count === 1
-    ? '1 of these gives back a course that was taken from the person. Check it below before you save.'
-    : `${number(count)} of these give back a course that was taken from the person. Check them below before you save.`;
+    ? 'On 1 line, saving gives back a course that was taken from the person. Check it below.'
+    : `On ${number(count)} lines, saving gives back a course that was taken from the person. Check them below.`;
 export const daysWarning = (count: number): string =>
-  `${count === 1 ? '1 line has a date that is' : `${number(count)} lines have dates that are`} not used, because the person has the course already and keeps the dates they have. ${CHANGE_DATE}`;
+  count === 1
+    ? 'On 1 line, a date in the file is not used, because the person has the course already.'
+    : `On ${number(count)} lines, a date in the file is not used, because these people have the course already.`;
 
 export function saveLabel(counts: Counts): string {
   const main = `Save ${assignments(toSave(counts))}`;
@@ -137,7 +140,7 @@ export const UNSURE =
   'The connection was cut before the answer came. Check the file again: it shows what is saved, and saving once more gives nobody a course twice.';
 
 export const savedTitle = (count: number): string =>
-  count === 0 ? 'Everything is assigned already' : `${assignments(count)} saved`;
+  count === 0 ? 'Nothing new was saved' : `${assignments(count)} saved`;
 export function restText({ existing, leftOut }: AssignFileResponse): string {
   const had =
     existing > 0 ? `${number(existing)} ${existing === 1 ? 'was' : 'were'} assigned already.` : '';

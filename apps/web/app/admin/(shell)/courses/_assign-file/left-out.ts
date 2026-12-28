@@ -10,14 +10,16 @@ export const notUsed = (columns: readonly string[]): string[] =>
   columns.filter((column) => !ABOUT.includes(column.toLowerCase()));
 
 /**
- * The lines that were left out, as a file that can be fixed and chosen as it is: the columns it
- * does not know are not used.
+ * The lines that were left out, as a list of what to fix. Chosen as it is, it does no harm: the
+ * columns it does not know are not used.
  */
 export const leftOutRows = (rows: readonly AssignFileRow[]): string[][] => [
   HEAD,
   ...rows.map((row) => {
     const { email, course, due, ends } = row.typed;
-    return [String(row.line), reasonText(row), email, course, due, ends];
+    // A comma cut a cell of such a line in two, and half a title can be the title of another course.
+    const rest = row.reason === 'extra_cells' ? ['', '', ''] : [course, due, ends];
+    return [String(row.line), reasonText(row), email, ...rest];
   }),
 ];
 

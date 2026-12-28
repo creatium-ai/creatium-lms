@@ -9,7 +9,7 @@ import { Elapsed, Working } from '../../people/_import/Working';
 import * as C from '../_copy/assign-file';
 import { COURSES_TITLE } from '../_copy/courses';
 import { COURSES_PATH } from '../_list/list-state';
-import { Checked, countsOf } from './Checked';
+import { Checked, countsOf, nothingText } from './Checked';
 import { Choosing } from './Choosing';
 import { Done } from './Done';
 import { useAssignFile, type AssignRun, type AssignStage } from './useAssignFile';
@@ -47,14 +47,18 @@ function Stage({ run }: { run: AssignRun }): JSX.Element {
 }
 
 /** What a screen reader hears when the check is over. Its heading takes focus too. */
-const saidOf = (stage: AssignStage): string =>
-  stage.kind === 'checked'
-    ? [
-        C.NOT_YET,
-        ...countsOf(stage.check).map(([count, what]) => `${count} ${what}.`),
-        ...(stage.check.counts.returns > 0 ? [C.returnsWarning(stage.check.counts.returns)] : []),
-      ].join(' ')
-    : '';
+function saidOf(stage: AssignStage): string {
+  if (stage.kind !== 'checked') {
+    return '';
+  }
+  const { counts, daysNotUsed, seen } = stage.check;
+  return [
+    seen ? C.CHECK_ABOUT : nothingText(stage.check),
+    ...countsOf(stage.check).map(([count, what]) => `${count} ${what}.`),
+    ...(counts.returns > 0 ? [C.returnsWarning(counts.returns)] : []),
+    ...(daysNotUsed > 0 ? [C.daysWarning(daysNotUsed)] : []),
+  ].join(' ');
+}
 
 /** Assigns courses to people from a CSV file: choose it, see what it will do, then save. */
 export function AssignScreen(): JSX.Element {

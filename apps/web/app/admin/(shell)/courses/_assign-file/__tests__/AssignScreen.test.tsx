@@ -139,7 +139,7 @@ describe('what the check says', () => {
     const twice = row(4, { outcome: 'refused', reason: 'duplicate', otherLine: 3 });
     await checked(checkOf([nobody, twice, row(3)]));
     expect(lines(C.REFUSED_TITLE)).toEqual([
-      expect.stringMatching(/^Line 2nobody@example\.com.*Nobody in People has this email/),
+      expect.stringMatching(/^Line 2nobody@example\.com.*This email is not in People/),
       expect.stringMatching(/^Line 4.*on line 3 too\. Only line 3 counts/),
     ]);
     expect(button('Save 1 assignment, leave out 2 lines')).toBeTruthy();
@@ -147,15 +147,19 @@ describe('what the check says', () => {
     const [, file] = vi.mocked(saveCsv).mock.calls[0] ?? [];
     expect(file?.[0]).toEqual(['line', 'reason', 'email', 'course', 'due date', 'access ends']);
     expect(file?.[1]).toEqual([
-      ...[
-        '2',
-        'Nobody in People has this email. Check the spelling, or add them first.',
-        'nobody@example.com',
-      ],
+      ...['2', 'This email is not in People. Check it, or add them first.', 'nobody@example.com'],
       ...['Fire safety', '=1+1', ''],
     ]);
     // The download marks what a spreadsheet could run, so that has to be said.
     expect(screen.getByText(C.MARKED)).toBeTruthy();
+  });
+
+  it('does not hand on half a title when a comma cut it in two', async () => {
+    const typed = { email: 'ana@example.com', course: 'Safety', due: 'part 1', ends: '' };
+    await checked(checkOf([row(2, { outcome: 'refused', reason: 'extra_cells', typed })]));
+    fireEvent.click(button(C.GET_REFUSED));
+    const [, file] = vi.mocked(saveCsv).mock.calls[0] ?? [];
+    expect(file?.[1]?.slice(2)).toEqual(['ana@example.com', '', '', '']);
   });
 
   it('names those who get a course back apart from the others', async () => {
@@ -170,7 +174,7 @@ describe('what the check says', () => {
 
   it('says above the button that dates are not used, wherever that line is', async () => {
     await checked(checkOf([row(2)], { daysNotUsed: 12 }));
-    expect(screen.getByText(/^12 lines have dates that are not used/)).toBeTruthy();
+    expect(screen.getByText(/^On 12 lines, a date in the file is not used/)).toBeTruthy();
   });
 
   it('counts the reasons once there are too many lines to read', async () => {
@@ -185,7 +189,7 @@ describe('what the check says', () => {
     const counts = { ...NO_COUNTS, new: 1, existing: 130 };
     await checked(checkOf([row(2)], { counts, rowsLeftOut: 130 }));
     expect(screen.getByRole('heading', { name: 'Already assigned (130)' })).toBeTruthy();
-    expect(screen.getByText('130 more in the file, not shown.')).toBeTruthy();
+    expect(screen.getByText('130 lines, not shown here.')).toBeTruthy();
     expect(screen.queryByRole('list', { name: /^Already assigned/ })).toBeNull();
   });
 
@@ -202,13 +206,14 @@ describe('what the check says', () => {
 
   it('offers nothing to save when everyone has their courses', async () => {
     await checked(checkOf([row(2, { outcome: 'existing' })]));
-    expect(screen.getByText(C.NOTHING_NEW)).toBeTruthy();
+    expect(screen.getAllByText(new RegExp(C.NOTHING_NEW))).toHaveLength(2);
+    expect(screen.queryByText(C.CHECK_ABOUT)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
   });
 
   it('says so when no line can be used', async () => {
     await checked(checkOf([row(2, { outcome: 'refused', reason: 'no_course' })]));
-    expect(screen.getByText(C.NOTHING_GOOD)).toBeTruthy();
+    expect(screen.getAllByText(new RegExp(C.NOTHING_GOOD))).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
   });
 
@@ -250,7 +255,7 @@ describe('saving', () => {
     vi.mocked(sendAssign).mockResolvedValue(saved({ existing: 1 }));
     await checked(checkOf([row(2)]));
     save();
-    await heading('Everything is assigned already');
+    await heading('Nothing new was saved');
     expect(screen.queryByText(C.EMAILS_OFF)).toBeNull();
   });
 

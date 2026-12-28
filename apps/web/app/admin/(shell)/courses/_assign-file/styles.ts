@@ -13,3 +13,9 @@ export const Lists = styled('div')(({ theme }) => ({
     '& ol > li': { gridTemplateColumns: '64px minmax(0, 2fr) minmax(0, 3fr)' },
   },
 }));
+
+/** Some sentences in one box, each on a line of its own. */
+export const Said = styled('span')(({ theme }) => ({
+  display: 'grid',
+  gap: theme.maker.space.xs,
+}));

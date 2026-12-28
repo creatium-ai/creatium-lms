@@ -73,7 +73,9 @@ export function MoreLines<Row>(props: MoreLinesProps<Row>): JSX.Element {
           </Button>
         </S.Buttons>
       ) : null}
-      {more <= 0 && total > rows.length ? <S.Soft>{C.notShown(total - rows.length)}</S.Soft> : null}
+      {more <= 0 && total > rows.length ? (
+        <S.Soft>{rows.length > 0 ? C.notShown(total - rows.length) : C.noneShown(total)}</S.Soft>
+      ) : null}
     </S.Panel>
   );
 }
