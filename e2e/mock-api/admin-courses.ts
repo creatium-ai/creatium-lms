@@ -22,6 +22,7 @@ import {
   copyModules,
   counted,
   isDivided,
+  publishedUnseen,
   readModules,
   saveModules,
   stored,
@@ -38,7 +39,7 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
-import { publishedUnseen } from './delete-seen.ts';
+import { publishedUnseen as deletedUnseen } from './delete-seen.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -354,7 +355,11 @@ function deleteCourse({ token, state }: Call, course: Course): Answer {
   return ok({ id });
 }
 
-function setPublished({ token }: Call, course: Course, published: boolean): Answer {
+function setPublished({ token, body }: Call, course: Course, published: boolean): Answer {
+  const unseen = published ? publishedUnseen(token, course, body) : null;
+  if (unseen) {
+    return unseen;
+  }
   return published && !canOpen(token, course)
     ? failure('conflict')
     : ok(counted(token, Object.assign(course, { published })));
@@ -712,7 +717,7 @@ const ROUTES: readonly Route[] = [
       withCourse(
         call,
         id,
-        (course) => publishedUnseen(course, call.query) ?? deleteCourse(call, course),
+        (course) => deletedUnseen(course, call.query) ?? deleteCourse(call, course),
       ),
   },
   {

@@ -3,6 +3,7 @@ import { type Transaction } from '../audit.js';
 import { CompanyLimitError } from '../company-limits.js';
 import { courses } from '../schema.js';
 import { holdAnyCategory, holdCategoriesAlone } from './category-lock.js';
+import { categoriesInUse, filedAs } from './category-spelling.js';
 
 /** How many a company can have. The lists and the picker show all of them at once. */
 export const MAX_COURSE_CATEGORIES = 200;
@@ -35,14 +36,16 @@ async function countNew(tx: Transaction, organisationId: string, names: Names): 
  *
  * Looked up while they are shared, as a rename may have come first. The share is then given back,
  * by going back to the savepoint: two who keep theirs and ask for all would wait for each other.
+ *
+ * Answers the names in their order, each as it is to be stored.
  */
 export async function holdCategories(
   tx: Transaction,
   organisationId: string,
   names: Names,
-): Promise<void> {
+): Promise<Names> {
   if (!names.some(Boolean)) {
-    return;
+    return names;
   }
   await tx.execute(sql`savepoint categories_shared`);
   await holdAnyCategory(tx, organisationId);
@@ -51,9 +54,12 @@ export async function holdCategories(
     await tx.execute(sql`rollback to savepoint categories_shared`);
   }
   await tx.execute(sql`release savepoint categories_shared`);
-  if (hasNew) {
-    await holdCategoriesAlone(tx, organisationId);
+  if (!hasNew) {
+    return names;
   }
+  await holdCategoriesAlone(tx, organisationId);
+  const inUse = await categoriesInUse(tx, organisationId);
+  return names.map((name) => name && filedAs(inUse, name));
 }
 
 /**

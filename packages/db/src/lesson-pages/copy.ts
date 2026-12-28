@@ -3,8 +3,15 @@ import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
 import { holdPages } from './hold.js';
 
-/** The same words under a new id. The pictures are the organisation's, so both show the same ones. */
-export async function copyPage(tx: Transaction, pageId: string): Promise<string> {
+/**
+ * The same words under a new id. The pictures are the organisation's, so both show the same ones.
+ * The page is held already: it must not change between the two looks at it.
+ */
+async function copyHeld(tx: Transaction, pageId: string): Promise<string> {
+  // Held, so the sweep takes none of them away before the copy is there to be found.
+  await tx.execute(sql`select from lesson_pictures
+    where id = any(select unnest(picture_ids) from lesson_pages where id = ${pageId})
+    for key share`);
   const [copy] = await rowsOf<{ id: string }>(
     tx,
     sql`insert into lesson_pages (organisation_id, doc, picture_ids)
@@ -12,6 +19,16 @@ export async function copyPage(tx: Transaction, pageId: string): Promise<string>
         returning id::text as "id"`,
   );
   return copy.id;
+}
+
+/** A copy of each of these pages, in the same order. All are held before the first is copied. */
+export async function copyPages(tx: Transaction, pageIds: readonly string[]): Promise<string[]> {
+  await holdPages(tx, pageIds);
+  const copies: string[] = [];
+  for (const pageId of pageIds) {
+    copies.push(await copyHeld(tx, pageId));
+  }
+  return copies;
 }
 
 /** Whether another lesson of a course, or another item of the library, has this page. */
@@ -39,19 +56,26 @@ export interface PageWanted {
 
 /**
  * The page each of these gets, in the same order: the one it names, or a copy of it when something
- * else has that one, as writing on in one place must not change the other.
+ * else has that one, as writing on in one place must not change the other. Undefined, with nothing
+ * written, when one of them is gone.
  */
-export async function ownPages(tx: Transaction, wanted: readonly PageWanted[]): Promise<string[]> {
+export async function ownPages(
+  tx: Transaction,
+  wanted: readonly PageWanted[],
+): Promise<string[] | undefined> {
   // Someone else may be giving one of them to something right now: then this finds it taken.
-  await holdPages(
+  const areThere = await holdPages(
     tx,
     wanted.map(({ pageId }) => pageId),
   );
+  if (!areThere) {
+    return undefined;
+  }
   const given = new Set<string>();
   const own: string[] = [];
   for (const { pageId, itemId } of wanted) {
     const isShared = given.has(pageId) || (await isPageTaken(tx, pageId, itemId));
-    own.push(isShared ? await copyPage(tx, pageId) : pageId);
+    own.push(isShared ? await copyHeld(tx, pageId) : pageId);
     given.add(pageId);
   }
   return own;

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { unnamed } from '../../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../../__tests__/test-db.js';
-import { whileChanging } from '../../../__tests__/while-changing.js';
+import { partOf, whileChanging } from '../../../__tests__/while-changing.js';
 import * as schema from '../../../schema.js';
 import { madeBefore } from '../../made-once.js';
 import { expectFiles } from '../new-files.js';
@@ -16,10 +16,6 @@ import { bareCourse, wholeCourse } from './new-course.js';
 
 const { auditEvents, courses } = schema;
 const url = process.env.TEST_POSTGRES_URL;
-
-/** So that what is made is saved only when the change around it is, not by itself. */
-const partOf = (other: TestDb) =>
-  ({ transaction: (work: (tx: TestDb) => unknown) => work(other) }) as unknown as TestDb;
 
 /** The same database, where something else happens between the first question and the second. */
 function betweenReads({ pool }: RealPostgres, happens: () => Promise<unknown>): TestDb {
