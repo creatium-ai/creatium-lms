@@ -12,5 +12,7 @@ export const OpenRow = styled('li')(({ theme }) => ({
   gap: theme.maker.space.sm,
   padding: `${theme.maker.space.sm}px 0`,
   '& + &': { borderTop: `1px solid ${theme.maker.border.default}` },
-  '& > div': { flex: '1 1 220px', minWidth: 0 },
+  // Only the text grows: buttons in a group of their own stay at the end of the row.
+  '& > div:first-of-type': { flex: '1 1 220px', minWidth: 0 },
+  [theme.breakpoints.down('sm')]: { '& > div + div': { flex: '1 1 220px' } },
 }));

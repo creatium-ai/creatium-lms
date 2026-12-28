@@ -156,10 +156,25 @@ it.each(LOST)('shows that it was saved after all, when %s', async (_case, lose) 
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
+it('keeps what was ticked meanwhile when an unanswered change was saved, in the order of the API', async () => {
+  action.mockResolvedValueOnce({ kind: 'unreachable' });
+  const saved = { ...ON, daysBefore: [14, 7, 1] };
+  read.mockResolvedValueOnce({ ...NOTHING, ...saved });
+  show();
+  fireEvent.click(box('Before', '14 days'));
+  fireEvent.click(box('After', '14 days'));
+  await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+  const wanted = { ...ON, daysBefore: [7, 1, 14], daysAfter: [1, 7, 14] };
+  expect(action).toHaveBeenLastCalledWith({ ...wanted, was: saved });
+  await vi.waitFor(() => expect(ticked('After')).toEqual([true, true, true]));
+  expect(ticked('Before')).toEqual([true, true, true]);
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it.each<[string, RemindersResult, RegExp]>([
-  ['no answer came', { kind: 'unreachable' }, /This is how the reminders are saved now/],
+  ['no answer came', { kind: 'unreachable' }, /so it may not be saved\. Reload the page to check/],
   ['it failed', { kind: 'failed' }, /could not be saved/i],
-])('shows what is saved, and that the change is not, when %s', async (_case, result, words) => {
+])('shows what is saved, and that the change may not be, when %s', async (_case, result, words) => {
   action.mockResolvedValueOnce(result);
   show();
   fireEvent.click(toggle());
@@ -210,6 +225,27 @@ it('has no switch, and says why, while this LMS cannot send email', () => {
   show({ enabled: false, problem: 'no_email' });
   expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.getByText(/cannot send email yet/)).toBeTruthy();
+});
+
+it('offers only to turn them off while they are on and no email can go out', () => {
+  show({ problem: 'no_email' });
+  expect(toggle().disabled).toBe(false);
+  for (const group of ['Before', 'After'] as const) {
+    const all = boxes(group).getAllByRole<HTMLInputElement>('checkbox');
+    expect(all.map(({ disabled }) => disabled)).toEqual([true, true, true]);
+  }
+});
+
+it('keeps the days apart from a note above them, and moves nothing without one', () => {
+  const space = () => {
+    const days = screen.getByRole('group', { name: /^Before/ }).parentElement!;
+    return getComputedStyle(days).marginTop || '0px';
+  };
+  show();
+  expect(space()).toBe('0px');
+  cleanup();
+  show({ problem: 'no_email' });
+  expect(space()).toBe('20px');
 });
 
 it('says when reminders did not go out', () => {

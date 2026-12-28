@@ -62,7 +62,9 @@ function checked(bytes: Uint8Array): string {
       throw err;
     }
     const path = err.line === undefined ? 'body' : captionsLinePath(err.line);
-    const message = 'This is not a WebVTT or SubRip file in UTF-8';
+    const message = err.isBackwards
+      ? 'A caption has to end after it starts'
+      : 'This is not a WebVTT or SubRip file in UTF-8';
     throw new ApiError('validation_failed', message, [{ path, message }]);
   }
 }

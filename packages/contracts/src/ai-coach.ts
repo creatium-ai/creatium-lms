@@ -41,5 +41,14 @@ export const AiCoach = z.object({
 });
 export type AiCoach = z.infer<typeof AiCoach>;
 
+/**
+ * The picture that the page of the caller showed, by its version. The change is refused (409) when
+ * someone else changed it since. Left out, it always counts.
+ */
+export const CoachPictureSeen = z.strictObject({
+  seenPicture: z.union([z.literal('none'), z.uuid().toLowerCase()]).optional(),
+});
+export type CoachPictureSeen = z.infer<typeof CoachPictureSeen>;
+
 export const AiCoachPicture = BrandPicture;
 export type AiCoachPicture = z.infer<typeof AiCoachPicture>;

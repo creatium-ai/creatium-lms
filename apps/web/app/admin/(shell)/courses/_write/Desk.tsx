@@ -2,8 +2,10 @@
 
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
-import { useEffect, useRef, useState, type JSX } from 'react';
-import type { AddName } from './add-choices';
+import { hasPackage } from '@open-lms/contracts';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { namesHere, type AddName } from './add-choices';
+import { cleanDoc } from './clean-doc';
 import { ColorPanel } from './ColorPanel';
 import { AddressPanel } from './AddressPanel';
 import { FindPanel } from './FindPanel';
@@ -20,9 +22,11 @@ import * as S from './write-styles';
 interface DeskOptions {
   editor: Editor;
   pictures: Pictures;
+  /** Asks for a package. Null where the page can have none. */
+  onPackage: (() => void) | null;
 }
 
-function usePicturePicker({ editor, pictures }: DeskOptions) {
+function usePicturePicker({ editor, pictures }: Omit<DeskOptions, 'onPackage'>) {
   const input = useRef<HTMLInputElement>(null);
   const picker = (
     <input
@@ -40,6 +44,9 @@ function usePicturePicker({ editor, pictures }: DeskOptions) {
   return { picker, pick: () => input.current?.click() };
 }
 
+const readPacked = ({ editor }: { editor: Editor }): boolean =>
+  hasPackage(cleanDoc(editor.getJSON()));
+
 // Add beside a selected equation or footnote instead of reopening its edit panel.
 function leaveSelectedPart(editor: Editor, name: AddName): void {
   if ((name === 'math' || name === 'footnote') && chosenPart(editor)) {
@@ -48,12 +55,15 @@ function leaveSelectedPart(editor: Editor, name: AddName): void {
 }
 
 /** What the toolbar and the menu over the page can both ask for. */
-export function useDesk({ editor, pictures }: DeskOptions) {
+export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const { picker, pick } = usePicturePicker({ editor, pictures });
   useFindKey(editor, () => setPanel('find'));
   const put = (name: AddName): void => {
     switch (name) {
+      case 'package':
+        onPackage?.();
+        break;
       case 'picture':
         pick();
         break;
@@ -80,8 +90,10 @@ export function useDesk({ editor, pictures }: DeskOptions) {
         setPanel(name);
     }
   };
-  const menu = useAddMenu(editor, put);
-  return { editor, panel, setPanel, picker, menu, isAdding: pictures.isAdding };
+  const isPacked = useEditorState({ editor, selector: readPacked });
+  const choices = namesHere(onPackage !== null && !isPacked);
+  const menu = useAddMenu(editor, choices, put);
+  return { editor, panel, setPanel, picker, menu, choices, put, isAdding: pictures.isAdding };
 }
 type DeskState = ReturnType<typeof useDesk>;
 
@@ -139,17 +151,27 @@ function useFindKey(editor: Editor, open: () => void): void {
 }
 
 /** The toolbar, and what one of its tools asks for. */
-export function Desk({ editor, panel, setPanel, picker, menu, isAdding }: DeskState): JSX.Element {
+export function Desk({
+  editor,
+  panel,
+  setPanel,
+  picker,
+  menu,
+  isAdding,
+  children,
+}: DeskState & { children?: ReactNode }): JSX.Element {
   const chosen = useEditorState({ editor, selector: () => chosenPart(editor) });
   return (
     <S.Desk>
-      <Toolbar
-        editor={editor}
-        panel={panel}
-        onPanel={(next) => setPanel(panel === next ? null : next)}
-        menu={menu}
-        isAdding={isAdding}
-      />
+      {children ?? (
+        <Toolbar
+          editor={editor}
+          panel={panel}
+          onPanel={(next) => setPanel(panel === next ? null : next)}
+          menu={menu}
+          isAdding={isAdding}
+        />
+      )}
       <Asked
         // Another one that is chosen is asked about anew.
         key={chosen?.at}

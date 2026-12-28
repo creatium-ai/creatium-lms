@@ -75,6 +75,9 @@ label, place to open or rule for when it is done is the course's own, and is no 
 The course gets its own copy. A later change in the library does not change a course that people
 are taking. The same goes the other way: a change you make in the course stays in that course.
 
+Over the API, an item can name the page of a lesson, or that of another item. It gets a copy, too, so
+`pageId` in the answer is that of the copy. Writing on in one place does not change the other.
+
 ## Change or archive an item
 
 Open the menu on an item's card.

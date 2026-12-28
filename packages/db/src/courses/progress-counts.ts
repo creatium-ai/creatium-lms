@@ -11,6 +11,9 @@ export interface CourseProgressCounts {
 
 const NOBODY: CourseProgressCounts = { learners: 0, completed: 0 };
 
+// Course and lesson reports retain progress after access ends. This does not grant course access.
+export const countedInReports = and(isNull(enrolments.removedAt), ne(users.status, 'deactivated'));
+
 /**
  * How many people in scope, or in one unit of it, are enrolled in each course now, and how many
  * of them completed it.
@@ -39,8 +42,7 @@ export async function countCourseProgress(
       and(
         eq(enrolments.organisationId, scope.organisationId),
         inArray(enrolments.courseId, [...courseIds]),
-        isNull(enrolments.removedAt),
-        ne(users.status, 'deactivated'),
+        countedInReports,
         enrolledIn(scope, unitId),
       ),
     )

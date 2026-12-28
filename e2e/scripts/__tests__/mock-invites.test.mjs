@@ -253,7 +253,7 @@ test('an invite to the address of someone still waiting invites them', () => {
     ['manager'],
   );
   const again = sendInvites({ ...s, now: at(MINUTE - 1) }, { emails: ['ines@example.org'] });
-  assert.equal(again.results[0].outcome, 'already_member');
+  assert.equal(again.results[0].outcome, 'just_invited');
 });
 
 test('cancel, reactivate, resend: the person is invited again with a first link', () => {
@@ -359,4 +359,19 @@ test('the organisation starts with one invite in each state the list draws', () 
   assert.equal(state('linkOnly').invite.mail, 'not_configured');
   assert.ok(state('expired').invite.expiresAt < NOW);
   assert.ok(state('sent').invite.expiresAt > NOW);
+});
+
+test('a mail that may have arrived says so, and holds the next one back for a minute', () => {
+  const given = scene(ADMIN, { mail: 'unsure' });
+  const [result] = sendInvites(given, { emails: ['new@example.org'] }).results;
+  assert.equal(result.mail, 'failed');
+  assert.equal(result.unsure, true);
+  assert.ok(result.link);
+  const { invite } = given.people.find(({ id }) => id === result.personId);
+  assert.equal(invite.unsure, true);
+  assert.equal(resendInvite(given, result.personId).refused, 'too_soon');
+  const later = { ...given, now: at(MINUTE) };
+  const { answer } = resendInvite(later, result.personId);
+  assert.equal(answer.unsure, true);
+  assert.equal(answer.nextResendAt, at(2 * MINUTE));
 });

@@ -47,16 +47,19 @@ interface WorldOptions extends Omit<Partial<AppOptions>, 'mcp'> {
   mcp?: boolean;
   /** How long a person's token works, for a test that moves the clock. Five minutes without it. */
   tokenLasts?: string;
+  /** The database to run on, in place of the in-process one. The world closes it. */
+  on?: OpenTestDb;
 }
 
 /** The real app on the real tables, with real signed tokens: only the sign-in server is local. */
 export async function openWorld({
   mcp = false,
   tokenLasts,
+  on,
   ...options
 }: WorldOptions = {}): Promise<World> {
   const idp = await startIdentityProvider();
-  const t = await openTestDb();
+  const t = on ?? (await openTestDb());
   const org = await seedOrganisation(t.db);
   const otherOrg = await seedOrganisation(t.db);
   const capture = captureLogs();

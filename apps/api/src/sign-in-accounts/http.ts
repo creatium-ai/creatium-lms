@@ -1,3 +1,5 @@
+import { textWithin } from '@open-lms/connectors/read-answer';
+import { SIGN_IN_ANSWER_BYTES } from '../http/limited-fetch.js';
 import { AccountsFault } from './fault.js';
 
 export interface HttpRequest {
@@ -42,7 +44,8 @@ export function fetchHttp(options: FetchHttpOptions = {}): Http {
       const signal = AbortSignal.timeout(timeoutMs);
       const response = await send(url, { ...request, redirect: 'error', signal });
       const location = response.headers.get('location') ?? undefined;
-      return { status: response.status, body: readJson(await response.text()), location };
+      const text = await textWithin(response, { most: SIGN_IN_ANSWER_BYTES, signal });
+      return { status: response.status, body: readJson(text), location };
     } catch (err) {
       const late = err instanceof Error && err.name === 'TimeoutError';
       throw new AccountsFault(late ? 'timeout' : 'unreachable');
