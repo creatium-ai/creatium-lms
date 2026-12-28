@@ -39,7 +39,7 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
-import { publishedUnseen as deletedUnseen } from './delete-seen.ts';
+import { publishedUnseen as publishedSince } from './delete-seen.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -738,7 +738,7 @@ const ROUTES: readonly Route[] = [
       withCourse(
         call,
         id,
-        (course) => deletedUnseen(course, call.query) ?? deleteCourse(call, course),
+        (course) => publishedSince(course, call.query) ?? deleteCourse(call, course),
       ),
   },
   {
@@ -769,7 +769,12 @@ const ROUTES: readonly Route[] = [
     method: 'PUT',
     pattern: at(`${ONE}\\/picture`),
     access: MANAGE,
-    run: (call, [id]) => withCourse(call, id, (course) => savePicture(call, course)),
+    run: (call, [id]) =>
+      withCourse(
+        call,
+        id,
+        (course) => publishedSince(course, call.query) ?? savePicture(call, course),
+      ),
   },
   {
     method: 'GET',

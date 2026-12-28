@@ -9,6 +9,7 @@ import { recordChange } from './change-records.js';
 import { type CourseRow } from './content-values.js';
 import { courseInScope } from './course-scope.js';
 import { notDeleted } from './not-deleted.js';
+import { refuseUnseen, unlessLive, type PublishedMeanwhile } from './published-meanwhile.js';
 
 const { coursePictures, courses } = schema;
 
@@ -66,12 +67,13 @@ export async function findCoursePicture(
   return row;
 }
 
-/** Points the course at another picture and records it. Undefined when there is no such course. */
-export function changeCover(
-  db: Database,
+type WriteCover = (tx: Transaction, course: CourseRow) => Promise<Partial<CourseRow>>;
+
+async function changeCoverIn(
+  tx: Transaction,
   actor: AuditActor,
   courseId: string,
-  write: (tx: Transaction, course: CourseRow) => Promise<Partial<CourseRow>>,
+  write: WriteCover,
 ): Promise<CourseRow | undefined> {
   const { organisationId } = actor;
   const mine = and(
@@ -79,24 +81,31 @@ export function changeCover(
     eq(courses.organisationId, organisationId),
     notDeleted,
   );
-  return db.transaction(async (tx) => {
-    const [before] = await tx.select().from(courses).where(mine).for('update');
-    if (!before) {
-      return undefined;
-    }
-    const change = await write(tx, before);
-    if (Object.keys(change).length === 0) {
-      return before;
-    }
-    const [after] = await tx
-      .update(courses)
-      .set({ ...change, updatedAt: sql`now()` })
-      .where(mine)
-      .returning();
-    await recordChange(tx, actor, before, after);
-    return after;
-  });
+  const [before] = await tx.select().from(courses).where(mine).for('update');
+  if (!before) {
+    return undefined;
+  }
+  const change = await write(tx, before);
+  if (Object.keys(change).length === 0) {
+    return before;
+  }
+  const [after] = await tx
+    .update(courses)
+    .set({ ...change, updatedAt: sql`now()` })
+    .where(mine)
+    .returning();
+  await recordChange(tx, actor, before, after);
+  return after;
 }
+
+/** Points the course at another picture and records it. Undefined when there is no such course. */
+export const changeCover = (
+  db: Database,
+  actor: AuditActor,
+  courseId: string,
+  write: WriteCover,
+): Promise<CourseRow | undefined> =>
+  db.transaction((tx) => changeCoverIn(tx, actor, courseId, write));
 
 /** Stores the file, under a new version so no browser keeps showing the old one. */
 export async function putPicture(
@@ -117,14 +126,20 @@ export async function putPicture(
   return { coverVersion: row.version, coverPhoto: null, thumbnailUrl: null };
 }
 
-/** Sets or replaces it. */
+/** Sets or replaces it. `wasPublished`: what the caller saw. Left out, it goes live at once. */
 export const saveCoursePicture = (
   db: Database,
   actor: AuditActor,
   courseId: string,
   picture: NewCoursePicture,
-): Promise<CourseRow | undefined> =>
-  changeCover(db, actor, courseId, (tx) => putPicture(tx, actor.organisationId, courseId, picture));
+  wasPublished?: boolean,
+): Promise<CourseRow | PublishedMeanwhile | undefined> =>
+  unlessLive(db, (tx) =>
+    changeCoverIn(tx, actor, courseId, (_tx, course) => {
+      refuseUnseen(course.published, wasPublished);
+      return putPicture(tx, actor.organisationId, courseId, picture);
+    }),
+  );
 
 /** Goes back to the default picture. Nothing changes when none was uploaded. */
 export const removeCoursePicture = (

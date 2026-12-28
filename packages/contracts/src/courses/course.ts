@@ -175,9 +175,12 @@ export const CourseCategoryList = z.object({
 });
 export type CourseCategoryList = z.infer<typeof CourseCategoryList>;
 
-/** Whether the caller saw a published course. Left out, the course goes whichever it is. */
-export const DeleteCourseQuery = z.strictObject({ wasPublished: YesOrNo.optional() });
+/** Whether the caller saw a published course. Left out, it is not asked. */
+const SeenQuery = z.strictObject({ wasPublished: YesOrNo.optional() });
+export const DeleteCourseQuery = SeenQuery;
 export type DeleteCourseQuery = z.infer<typeof DeleteCourseQuery>;
+/** In the address and not in the body, so that a server from before it still takes the picture. */
+export const CoursePictureQuery = SeenQuery;
 
 export const DeletedCourse = z.object({ id: z.guid() });
 export type DeletedCourse = z.infer<typeof DeletedCourse>;

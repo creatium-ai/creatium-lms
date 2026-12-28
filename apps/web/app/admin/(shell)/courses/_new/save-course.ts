@@ -120,15 +120,16 @@ async function savePicture(end: Saved, course: CourseToSave): Promise<CourseEnd>
   if (course.picture === null) {
     return end;
   }
-  const result = await sendPictureAction(end.id, course.picture).catch((): SaveResult => LOST);
+  const { picture, isLive } = course;
+  const result = await sendPictureAction(end.id, picture, isLive).catch((): SaveResult => LOST);
   if (result.kind === 'saved') {
     return end;
   }
   if (end.modules) {
     course.markEdit(editOf(end.modules));
   }
-  const failure = result.kind === 'no_picture' ? result : ({ kind: 'no_picture' } as const);
-  return { kind: 'refused', failure, made: true };
+  const isSaid = result.kind === 'no_picture' || result.kind === 'published_meanwhile';
+  return { kind: 'refused', failure: isSaid ? result : { kind: 'no_picture' }, made: true };
 }
 
 /**

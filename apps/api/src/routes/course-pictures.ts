@@ -1,4 +1,10 @@
-import { BrandPicture, Course, CourseParams, PictureBody } from '@open-lms/contracts';
+import {
+  BrandPicture,
+  Course,
+  CourseParams,
+  CoursePictureQuery,
+  PictureBody,
+} from '@open-lms/contracts';
 import {
   findCoursePicture,
   findMyCourse,
@@ -12,6 +18,7 @@ import { ApiError } from '../errors.js';
 import { anyOf, overUnits, type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { describeCourse } from './course-answers.js';
+import { publishedMeanwhile } from './course-refused.js';
 import { noSuchCourse } from './course-shapes.js';
 import { pictureOf } from './picture.js';
 
@@ -31,6 +38,13 @@ function found(course: CourseRow | undefined): CourseRow {
     throw noSuchCourse();
   }
   return course;
+}
+
+function saved(result: Awaited<ReturnType<typeof saveCoursePicture>>): CourseRow {
+  if (result && 'status' in result) {
+    throw publishedMeanwhile();
+  }
+  return found(result);
 }
 
 function registerReads(api: Api, db: () => Database): void {
@@ -82,13 +96,15 @@ export function registerCoursePictureRoutes(api: Api, db: () => Database): void 
     path: PATH,
     access: CHANGE,
     params: CourseParams,
+    query: CoursePictureQuery,
     body: PictureBody,
     response: Course,
     errors: ['not_found', 'company_storage_limit'],
-    handler: async ({ principal, requestId, params: { courseId }, body, log }) => {
+    handler: async ({ principal, requestId, params: { courseId }, query, body, log }) => {
       const picture = pictureOf(body);
       const actor = actorOf(principal, requestId);
-      const course = found(await saveCoursePicture(db(), actor, courseId, picture));
+      const { wasPublished } = query;
+      const course = saved(await saveCoursePicture(db(), actor, courseId, picture, wasPublished));
       log({
         level: 'info',
         msg: 'course picture saved',

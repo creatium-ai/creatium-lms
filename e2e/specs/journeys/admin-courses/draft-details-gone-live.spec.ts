@@ -1,3 +1,4 @@
+import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { courseRequests, publishElsewhere } from '../../../helpers/courses-api';
@@ -15,6 +16,27 @@ const NEW_NAME = 'Working at height';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
+interface Others {
+  page: Page;
+  request: APIRequestContext;
+  token: string;
+  testInfo: TestInfo;
+}
+
+/** A package saves the draft of a new course. It is published before the author goes on. */
+async function draftGoesLive(upload: PackageUploadPage, others: Others): Promise<void> {
+  const { courses } = upload;
+  const { page, request, token, testInfo } = others;
+  await courses.startCourse(NAME);
+  await new ModulesPage(page).startPackage('Untitled');
+  await upload.choose(await aZip(testInfo, 'height.zip', SCORM));
+  await expect(upload.done).toBeVisible();
+  await courses.dialogButton('Done').click();
+  const log = await courseRequests(request, token);
+  const id = log.join('\n').match(/PUT \/courses\/([^/]+)\/modules/)?.[1] ?? '';
+  await publishElsewhere(request, token, id);
+}
+
 test('a new name for a draft that someone else published is saved on purpose', async ({
   page,
   request,
@@ -27,14 +49,7 @@ test('a new name for a draft that someone else published is saved on purpose', a
     (await courseRequests(request, token)).filter((line) => line.startsWith('PATCH /courses/'));
 
   await test.step('a package saves the draft, and someone else publishes it', async () => {
-    await courses.startCourse(NAME);
-    await new ModulesPage(page).startPackage('Untitled');
-    await upload.choose(await aZip(testInfo, 'height.zip', SCORM));
-    await expect(upload.done).toBeVisible();
-    await courses.dialogButton('Done').click();
-    const log = await courseRequests(request, token);
-    const id = log.join('\n').match(/PUT \/courses\/([^/]+)\/modules/)?.[1] ?? '';
-    await publishElsewhere(request, token, id);
+    await draftGoesLive(upload, { page, request, token, testInfo });
   });
 
   const message = courses.main.getByRole('alert').filter({ hasText: 'Someone else published' });
@@ -70,4 +85,42 @@ test('a new name for a draft that someone else published is saved on purpose', a
     await expect(courses.heading(NEW_NAME)).toBeVisible();
     expect(await patches()).toHaveLength(2);
   });
+});
+
+test('a picture for a draft that someone else published is sent on purpose', async ({
+  page,
+  request,
+  signInAs,
+}, testInfo) => {
+  const upload = new PackageUploadPage(page, 'dialog');
+  const { courses } = upload;
+  const token = await signInAs('author');
+  const pictures = async () =>
+    (await courseRequests(request, token))
+      .filter((line) => /^PUT .*\/picture/.test(line))
+      .map((line) => line.split('?')[1]);
+
+  await draftGoesLive(upload, { page, request, token, testInfo });
+  await courses.button('Back').click();
+  const picture = await page.screenshot();
+  await courses.openCovers();
+  await courses.uploadCover(picture);
+  await expect(courses.covers.getByRole('radio', { name: 'Your own picture' })).toBeChecked();
+  await courses.button('Next: add content').click();
+  await courses.heading(NAME).click();
+  await courses.toPreview(NAME);
+
+  await courses.button('Save as draft').click();
+  const message = courses.main.getByRole('alert').filter({ hasText: 'Someone else published' });
+  await expect(message).toContainText('what you changed is not saved yet');
+  await expect(courses.button('Save as draft')).toBeFocused();
+  expect(await pictures()).toEqual(['wasPublished=false']);
+  await expectClearOfTabs(message);
+  await expectSound(page);
+
+  await courses.button('Save as draft').click();
+  await expect(page).toHaveURL(new RegExp(`${COURSES_PATH}/[^/?]+$`));
+  await expect(courses.heading(NAME)).toBeVisible();
+  expect(await pictures()).toEqual(['wasPublished=false', 'wasPublished=true']);
+  await expect.poll(() => courses.pictureIn(courses.main)).toMatch(/\/picture\?v=/);
 });

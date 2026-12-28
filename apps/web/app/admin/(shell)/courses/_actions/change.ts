@@ -194,14 +194,24 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   return send(courseId, { ...details, content, coverPhoto }, given.data, category.readAt);
 }
 
+const WasPublished = SaveInput.shape.wasPublished;
+
 /** Sets the person's own picture for a course that is there. */
-export async function sendPicture(id: unknown, input: unknown): Promise<SaveResult> {
+export async function sendPicture(
+  id: unknown,
+  input: unknown,
+  seen?: unknown,
+): Promise<SaveResult> {
   const params = CourseParams.safeParse({ courseId: id });
   const picture = PictureBody.safeParse(input);
-  if (!params.success || !picture.success) {
+  const wasPublished = WasPublished.safeParse(seen);
+  if (!params.success || !picture.success || !wasPublished.success) {
     return BROKEN;
   }
-  const answer = await saveCoursePicture(params.data.courseId, picture.data);
+  const answer = await saveCoursePicture(params.data.courseId, picture.data, wasPublished.data);
+  if (!answer.ok && isPublishedMeanwhile(answer)) {
+    return { kind: 'published_meanwhile' };
+  }
   if (!answer.ok && answer.kind === 'conflict' && answer.companyLimit) {
     return { kind: 'no_picture', why: answer.companyLimit.message };
   }

@@ -1,7 +1,7 @@
 import type { Course } from '@open-lms/contracts';
 import { failure } from './answers.ts';
 
-/** Refuses to delete a course that was a draft when it was seen, and is published by now. */
+/** Refuses to delete a course, or to change its picture, that was seen as a draft and is live by now. */
 export const publishedUnseen = (
   { published }: Pick<Course, 'published'>,
   query: URLSearchParams,

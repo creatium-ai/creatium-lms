@@ -53,8 +53,12 @@ export async function changeToolAction(id: string, tool: unknown): Promise<Chang
   return changeTool(id, tool);
 }
 
-export async function sendPictureAction(id: string, picture: unknown): Promise<SaveResult> {
-  return sendPicture(id, picture);
+export async function sendPictureAction(
+  id: string,
+  picture: unknown,
+  wasPublished?: boolean,
+): Promise<SaveResult> {
+  return sendPicture(id, picture, wasPublished);
 }
 
 export async function publishCourseAction(

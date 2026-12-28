@@ -884,7 +884,7 @@ describe('the cover picture of a new course', () => {
     const { container } = start();
     await upload(container);
     await saveDraft();
-    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE);
+    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE, false);
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });
 
@@ -900,6 +900,29 @@ describe('the cover picture of a new course', () => {
     await press(NEW_COPY.draft.full);
     expect(addCourseAction).toHaveBeenCalledOnce();
     expect(sendPictureAction).toHaveBeenCalledTimes(2);
+    expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('waits for one more press when someone published the draft since its picture failed', async () => {
+    vi.mocked(sendPictureAction)
+      .mockResolvedValueOnce({ kind: 'unreachable' })
+      .mockResolvedValueOnce({ kind: 'published_meanwhile' })
+      .mockResolvedValueOnce({ kind: 'saved', id: ID });
+    const { container } = start();
+    await upload(container);
+    await saveDraft();
+    expect(await screen.findByText(/saved as a draft, but not its picture/)).toBeTruthy();
+
+    await press(NEW_COPY.draft.full);
+    const { textContent } = screen.getByRole('alert');
+    expect(textContent).toMatch(/published this course in the meantime/);
+    expect(textContent).not.toMatch(/its picture/);
+    expect(router.push).not.toHaveBeenCalled();
+
+    await press(NEW_COPY.draft.full);
+    const sent = vi.mocked(sendPictureAction).mock.calls.map(([, , wasPublished]) => wasPublished);
+    expect(sent).toEqual([false, false, true]);
+    expect(addCourseAction).toHaveBeenCalledOnce();
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });
 
@@ -929,7 +952,7 @@ describe('the cover picture of a new course', () => {
     await finish(PICTURE);
     expect(isBusy()).toBe(false);
     await press(NEW_COPY.draft.full);
-    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE);
+    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE, false);
   });
 
   it('is said to be unreadable at the last step too', async () => {
