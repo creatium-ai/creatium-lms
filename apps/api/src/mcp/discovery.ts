@@ -51,7 +51,8 @@ export function registerConnection(api: Api, db: () => Database, access?: Assist
       const may = allowedBy(settings, access);
       const offered = enabled ? api.tools.filter((tool) => isOffered(asked, tool, may)) : [];
       const groups = groupsWith(offered.map(({ mcp }) => mcp.name));
-      return { enabled, url: enabled ? access.resource : null, providers, groups };
+      const writes = offered.some(({ mcp }) => mcp.writes === 'edit');
+      return { enabled, url: enabled ? access.resource : null, providers, writes, groups };
     },
   });
 }

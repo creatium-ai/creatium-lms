@@ -4,6 +4,7 @@ import { openWorld, type World } from '../../__tests__/world.js';
 
 const path = '/admin/mcp';
 const connection = '/me/mcp-connection';
+// Whether someone can change drafts is in connection-tools.integration.test.ts.
 const url = 'https://learn.example.test/mcp';
 const initial = { enabled: true, chatgpt: true, claude: true, write: false, version: 0 };
 // Which groups there are, and their switches, is in tool-groups.integration.test.ts.
@@ -43,7 +44,13 @@ describe('MCP controls', () => {
     const read = async () => (await learner.call('get', connection)).body;
     expect((await admin.call('get', path)).body).toEqual({ ...initial, ...on });
     expect((await admin.call('patch', path, initial)).body).toEqual({ ...initial, ...on });
-    expect(await read()).toEqual({ enabled: true, url, providers: ['claude', 'chatgpt'], groups });
+    expect(await read()).toEqual({
+      enabled: true,
+      url,
+      providers: ['claude', 'chatgpt'],
+      writes: false,
+      groups,
+    });
     const disabled = { ...initial, enabled: false, claude: false };
     const saved = await admin.call('patch', path, disabled);
     expect(saved.status).toBe(200);
@@ -51,23 +58,48 @@ describe('MCP controls', () => {
     expect((await admin.call('patch', path, { ...disabled, version: 1 })).body).toEqual(saved.body);
     expect((await admin.call('patch', path, initial)).status).toBe(409);
     expect((await other.call('get', path)).body).toEqual({ ...initial, ...on });
-    expect(await read()).toEqual({ enabled: false, url: null, providers: [], groups: [] });
+    expect(await read()).toEqual({
+      enabled: false,
+      url: null,
+      providers: [],
+      writes: false,
+      groups: [],
+    });
     const peer = await world.actor([], world.otherOrg);
     expect((await peer.call('get', connection)).body).toEqual({
       enabled: true,
       url,
       providers: ['claude', 'chatgpt'],
+      writes: false,
       groups,
     });
     const second = await world.actor(['it_admin']);
     expect((await second.call('get', path)).body).toEqual(saved.body);
     const enabled = await second.call('patch', path, { ...disabled, enabled: true, version: 1 });
     expect(enabled.body).toEqual({ ...initial, ...on, claude: false, version: 2 });
-    expect(await read()).toEqual({ enabled: true, url, providers: ['chatgpt'], groups });
+    expect(await read()).toEqual({
+      enabled: true,
+      url,
+      providers: ['chatgpt'],
+      writes: false,
+      groups,
+    });
     await admin.call('patch', path, { ...initial, version: 2, claude: false, chatgpt: false });
-    expect(await read()).toEqual({ enabled: false, url: null, providers: [], groups: [] });
+    expect(await read()).toEqual({
+      enabled: false,
+      url: null,
+      providers: [],
+      writes: false,
+      groups: [],
+    });
     await admin.call('patch', path, { ...initial, version: 3, chatgpt: false });
-    expect(await read()).toEqual({ enabled: true, url, providers: ['claude'], groups });
+    expect(await read()).toEqual({
+      enabled: true,
+      url,
+      providers: ['claude'],
+      writes: false,
+      groups,
+    });
   });
   it('keeps an unavailable installation locked even for IT admins', async () => {
     const off = await openWorld();
