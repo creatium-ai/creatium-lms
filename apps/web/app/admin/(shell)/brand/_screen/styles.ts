@@ -98,6 +98,8 @@ export const Buttons = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'row-reverse',
   gap: theme.maker.space.xxs,
+  // Room for the name of the row on one line.
+  '&& button[data-variant="tertiary"]': { paddingInline: theme.maker.space.xs },
   [PHONE]: { flexDirection: 'column', gap: 0 },
   '@media (max-width: 359.95px)': { '& button': { paddingInline: theme.maker.space.xs } },
 }));
