@@ -183,8 +183,12 @@ class ProgressReporter implements Reporter {
   }
 
   private goOn(): void {
-    if (this.quiet() || this.inFlight > 0) {
+    if (this.quiet()) {
       this.clearTimer();
+      return;
+    }
+    if (this.inFlight > 0) {
+      // An older answer must leave the newest report's retry in place.
       return;
     }
     if (this.again) {
