@@ -11,7 +11,8 @@ export interface Failure {
   /** A short code. Never the mail server's words. */
   failure: string;
   /**
-   * `later`: the mail server certainly does not have it, and asks to try another time.
+   * `later`: the mail server certainly does not have it, and asks to try another time, or gave no
+   * answer for this one alone.
    * `refused`: it does not have it, and says it never takes it. `unsure`: it may have it, and does
    * not answer. `unusable`: it cannot be reached, or lets nobody send.
    */

@@ -4,10 +4,10 @@ Fill an empty install with 50 made-up people, courses and progress, so every scr
 
 ## Add it
 
-Start the LMS once first, so the database is ready. Then, on your own server:
+The LMS has to be running. Then, on your own server:
 
 ```bash
-docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm \
+docker compose -f deploy/compose/docker-compose.yml --env-file .env exec \
   -e ALLOW_SAMPLE_DATA=true api \
   node node_modules/@open-lms/db/dist/sample-data/main.js load
 ```
@@ -17,7 +17,7 @@ Running it twice changes nothing.
 ## Take it out
 
 ```bash
-docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm api \
+docker compose -f deploy/compose/docker-compose.yml --env-file .env exec api \
   node node_modules/@open-lms/db/dist/sample-data/main.js remove
 ```
 

@@ -1,7 +1,7 @@
 import 'server-only';
 import { AiCoachBody, PictureBody, type AiCoach } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
 import {
   coachViewOf,
@@ -19,7 +19,12 @@ export type AiCoachResult =
   /** `coach` is how it is now. */
   { kind: 'done'; coach: AiCoachView } | PictureFailure;
 
-const INVALID: AiCoachResult = { kind: 'invalid' };
+export type AiCoachPictureResult =
+  | AiCoachResult
+  /** Someone else changed the picture, so nothing was saved. `coach` is how it is now. */
+  | { kind: 'picture_changed'; coach: AiCoachView };
+
+const INVALID = { kind: 'invalid' } as const;
 
 function outcomeOf(answer: ApiResult<AiCoach>): AiCoachResult {
   if (!answer.ok) {
@@ -68,11 +73,30 @@ export async function changeCoach(input: unknown): Promise<AiCoachResult> {
   return 'ok' in answer ? outcomeOf(answer) : answer;
 }
 
+const isChanged = (answer: ApiResult<AiCoach>): boolean =>
+  !answer.ok && answer.kind === 'conflict' && (answer.paths ?? []).includes('picture');
+
+/** Shows what is there now, so that it is replaced only by someone who saw it. */
+async function changedMeanwhile(): Promise<AiCoachPictureResult> {
+  const now = await readAiCoachToEdit();
+  return now.ok ? { kind: 'picture_changed', coach: coachViewOf(now.data) } : notRead(now);
+}
+
+const Picture = PictureBody.nullable();
+/** The version that the page showed. An older page does not say. */
+const Seen = z.uuid().nullable().optional();
+
 /** Sets the picture; null goes back to the one of the install. */
-export async function changeCoachPicture(input: unknown): Promise<AiCoachResult> {
-  if (input === null) {
-    return outcomeOf(await removeAiCoachPicture());
+export async function changeCoachPicture(
+  input: unknown,
+  seenInput?: unknown,
+): Promise<AiCoachPictureResult> {
+  const [picture, seen] = [Picture.safeParse(input), Seen.safeParse(seenInput)];
+  if (!picture.success || !seen.success) {
+    return INVALID;
   }
-  const body = PictureBody.safeParse(input);
-  return body.success ? outcomeOf(await saveAiCoachPicture(body.data)) : INVALID;
+  const answer = await (picture.data
+    ? saveAiCoachPicture(picture.data, seen.data)
+    : removeAiCoachPicture(seen.data));
+  return isChanged(answer) ? changedMeanwhile() : outcomeOf(answer);
 }

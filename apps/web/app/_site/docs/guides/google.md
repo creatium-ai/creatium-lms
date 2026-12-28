@@ -24,7 +24,7 @@ GOOGLE_CLIENT_ID=your-client-id
 GOOGLE_CLIENT_SECRET='your-client-secret'
 ```
 
-4. Run the start command again. The button shows within two minutes.
+4. [Restart the LMS](settings.md#after-a-change). The button shows within two minutes.
 
 ## Good to know
 

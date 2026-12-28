@@ -4,6 +4,7 @@ import {
   CreatiumSettings,
   type CreatiumCheckBody,
   type CreatiumKeyBody,
+  type SeenTime,
 } from '@open-lms/contracts';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
 
@@ -18,8 +19,11 @@ export const fetchCreatium = (session?: ApiSession): Settings =>
 export const saveCreatiumKey = (body: CreatiumKeyBody, session?: ApiSession): Settings =>
   callAdminApi({ method: 'PUT', path: PATH, body, shape }, session);
 
-export const removeCreatiumKey = (session?: ApiSession): Settings =>
-  callAdminApi({ method: 'DELETE', path: PATH, shape }, session);
+/** Removes the key that was seen, and not one that took its place since. */
+export const removeCreatiumKey = (seenChangedAt: SeenTime, session?: ApiSession): Settings => {
+  const path = `${PATH}?${new URLSearchParams({ seenChangedAt })}`;
+  return callAdminApi({ method: 'DELETE', path, shape }, session);
+};
 
 /** Has the API ask Creatium whether the key works. Saves nothing. */
 export const checkCreatiumKey = (

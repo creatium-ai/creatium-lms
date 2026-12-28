@@ -1,6 +1,6 @@
 import { type MoveKey, type NotSent } from '@open-lms/db';
 import { ApiError } from '../errors.js';
-import { attemptCap } from '../invites/attempts.js';
+import { attemptCap, MOST_STRANGERS } from '../invites/attempts.js';
 import { hashOf } from '../invites/link.js';
 import { movePauseHours } from './settings.js';
 
@@ -37,7 +37,7 @@ export type SlowDown = (address: string) => void;
 
 /** So many requests from one address in a quarter of an hour, and then none until it is over. */
 export function limitTries(most: number): SlowDown {
-  const tries = attemptCap({ most, windowMs: WINDOW_MS });
+  const tries = attemptCap({ most, windowMs: WINDOW_MS, keys: MOST_STRANGERS });
   return (address) => {
     if (!tries.take(address)) {
       throw new ApiError('too_many_requests', 'Too many tries. Wait a few minutes.');

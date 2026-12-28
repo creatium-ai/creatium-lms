@@ -18,10 +18,18 @@ const settingsFor = (token: string): CreatiumSettings => ({
   key: keys.get(token) ?? null,
 });
 
+const isMoved = (token: string, seen: string | null | undefined): boolean =>
+  typeof seen === 'string' && seen !== (keys.get(token)?.changedAt ?? 'none');
+const moved = (): Answer =>
+  failure('conflict', [{ path: 'seenChangedAt', message: 'mock: changed at another time' }]);
+
 function save(token: string, raw: unknown): Answer {
   const { data } = CreatiumKeyBody.safeParse(raw);
   if (!data) {
     return wrongKey();
+  }
+  if (isMoved(token, data.seenChangedAt)) {
+    return moved();
   }
   keys.set(token, {
     lastFour: data.key.slice(-4),
@@ -41,6 +49,17 @@ function check(token: string, raw: unknown): Answer {
   return ok({ result: ending === REFUSED_ENDING ? 'key_refused' : 'ok' });
 }
 
+function remove(token: string, seen: string | null): Answer {
+  if (!keys.has(token)) {
+    return failure('not_found');
+  }
+  if (isMoved(token, seen)) {
+    return moved();
+  }
+  keys.delete(token);
+  return ok(settingsFor(token));
+}
+
 async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   const caller = whoCalls(req);
   if ('status' in caller) {
@@ -56,8 +75,8 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if (req.method === 'PUT') {
     return save(token, await readJson(req));
   }
-  if (req.method === 'DELETE' && !keys.delete(token)) {
-    return failure('not_found');
+  if (req.method === 'DELETE') {
+    return remove(token, url.searchParams.get('seenChangedAt'));
   }
   return ok(settingsFor(token));
 }

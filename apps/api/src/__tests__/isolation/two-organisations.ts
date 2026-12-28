@@ -5,6 +5,7 @@ import request from 'supertest';
 import { permissionsOf } from '@open-lms/contracts';
 import { openTestDb, seedEveryTable } from '@open-lms/db/testing';
 import { createApp } from '../../app.js';
+import { type Authenticate } from '../../http/route.js';
 import { type Principal } from '../../auth/principal.js';
 import { testAccess } from '../../mcp/__tests__/access-fixture.js';
 import { secretBox as connectorBox } from '../../modules/connectors/secret-box.js';
@@ -81,7 +82,7 @@ const callerOf = (organisationId: string, { lead }: Things): Principal => ({
 });
 
 /** The app keeps one database for its life. This one is whichever `now` says. */
-const whichever = (now: () => Db): Db =>
+export const whichever = (now: () => Db): Db =>
   new Proxy({} as Db, {
     get: (_none, name) => {
       const db = now();
@@ -90,8 +91,12 @@ const whichever = (now: () => Db): Db =>
     },
   });
 
-async function serverFor(db: Db, caller: Principal, media: Media): Promise<Server> {
-  const authenticate = signedInAs(caller);
+/** An app with every part of it switched on. */
+export async function serverWith(
+  db: Db,
+  authenticate: Authenticate,
+  media: Media,
+): Promise<Server> {
   return createApp({
     db,
     authenticate,
@@ -107,7 +112,11 @@ async function serverFor(db: Db, caller: Principal, media: Media): Promise<Serve
       },
     },
     creatium: { ...NO_CREATIUM, status: 'ready', box: secretBox(INSTALL_KEY) },
-    aiProviders: { status: 'ready', box: secretBox(INSTALL_KEY) },
+    aiProviders: {
+      status: 'ready',
+      box: secretBox(INSTALL_KEY),
+      fetch: () => Promise.reject(new Error('no network in this test')),
+    },
     lti: ltiOptions({ fetch: () => Promise.reject(new Error('no network in this test')) }),
     mcp: testAccess(authenticate),
     media,
@@ -158,12 +167,12 @@ async function rowsOf(db: Db, tables: string[], org: string): Promise<string[]> 
 }
 
 /** An answer without a text of its own: what is in the files of a ZIP, or a picture. */
-const textOf = async (file: unknown): Promise<string> =>
+export const textOf = async (file: unknown): Promise<string> =>
   Buffer.isBuffer(file) && file.toString('latin1', 0, 2) === 'PK'
     ? JSON.stringify(await readZip(file))
     : String(file);
 
-async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
+export async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
   const { path, body, type } = ask.with(things);
   const method = ask.route.split(' ')[0].toLowerCase() as 'get';
   const call = request(server)[method](path);
@@ -210,9 +219,9 @@ export async function openTwoOrganisations(
   const mine = await seedThings(t.db, mineOrg);
   const media = memoryMediaStore();
   const start = () =>
-    serverFor(
+    serverWith(
       whichever(() => current),
-      callerOf(mineOrg, mine),
+      signedInAs(callerOf(mineOrg, mine)),
       media,
     );
   const before = await start();

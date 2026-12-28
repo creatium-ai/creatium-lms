@@ -1,5 +1,6 @@
 'use client';
 
+import type { LibraryKind } from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Failure } from '../../_actions/outcome';
 import { findItemsAction } from './actions';
@@ -10,22 +11,31 @@ interface Found {
   next: string | null;
 }
 
-export interface LibraryItems extends Found {
-  /** The search the items are an answer to. */
+interface Question {
   search: string;
+  /** Null for every type. */
+  kind: LibraryKind | null;
+}
+
+/** What the library holds for the question that was asked last. */
+export interface LibraryItems extends Found, Question {
   loading: boolean;
   failure: Failure | null;
   find: (search: string) => void;
+  filter: (kind: LibraryKind | null) => void;
   more: () => void;
-  /** Asks again for what failed: the search, or its next page. */
+  /** Asks again for what failed: the question, or its next page. */
   retry: () => void;
 }
 
 const NOTHING: Found = { items: [], next: null };
 
-const ask = (search: string, cursor: string | null): Promise<FindResult> =>
+const ALL: Question = { search: '', kind: null };
+
+const ask = ({ search, kind }: Question, cursor: string | null): Promise<FindResult> =>
   findItemsAction({
     ...(search === '' ? {} : { search }),
+    ...(kind === null ? {} : { kind }),
     ...(cursor === null ? {} : { cursor }),
   }).catch(() => ({ kind: 'unreachable' }));
 
@@ -34,14 +44,14 @@ export function useLibraryItems(): LibraryItems {
   const [found, setFound] = useState<Found>(NOTHING);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const asked = useRef({ turn: 0, search: '', cursor: null as string | null });
+  const asked = useRef({ turn: 0, question: ALL, cursor: null as string | null });
 
-  const load = useCallback(async (search: string, cursor: string | null) => {
+  const load = useCallback(async (question: Question, cursor: string | null) => {
     const turn = asked.current.turn + 1;
-    asked.current = { turn, search, cursor };
+    asked.current = { turn, question, cursor };
     setLoading(true);
     setFailure(null);
-    const result = await ask(search, cursor);
+    const result = await ask(question, cursor);
     if (asked.current.turn !== turn) {
       return;
     }
@@ -53,22 +63,25 @@ export function useLibraryItems(): LibraryItems {
     }
     setFailure(result);
     if (cursor === null) {
-      // The items of the search before are not an answer to this one.
+      // The items of the question before are not an answer to this one.
       setFound(NOTHING);
     }
   }, []);
 
   useEffect(() => {
-    void load('', null);
+    void load(ALL, null);
   }, [load]);
 
+  const { question, cursor } = asked.current;
   return {
     ...found,
-    search: asked.current.search,
+    ...question,
     loading,
     failure,
-    find: (search) => void load(search.trim(), null),
-    more: () => void load(asked.current.search, found.next),
-    retry: () => void load(asked.current.search, asked.current.cursor),
+    // From the ref, not from what was drawn: the search answers a moment after it was typed.
+    find: (search) => void load({ ...asked.current.question, search: search.trim() }, null),
+    filter: (kind) => void load({ ...asked.current.question, kind }, null),
+    more: () => void load(question, found.next),
+    retry: () => void load(question, cursor),
   };
 }

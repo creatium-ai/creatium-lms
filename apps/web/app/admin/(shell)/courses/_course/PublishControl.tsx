@@ -4,7 +4,7 @@ import { Button, ConfirmDialog, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
 import { PUBLISH_COPY as C } from '../_copy/courses';
-import { CONFLICTS, failureText } from '../_copy/reasons';
+import { CONFLICTS, failureText, LOOK_AGAIN } from '../_copy/reasons';
 import { canPublish, publishPath, type CourseState } from './model';
 import { useAnswerInView } from './use-answer-in-view';
 import type { Publishing } from './usePublish';
@@ -54,9 +54,13 @@ function textOf(outcome: Publishing['outcome']): { done?: string; refused?: stri
   if (outcome === null) {
     return {};
   }
-  return outcome.result.kind === 'done'
+  const { result } = outcome;
+  if (result.kind === 'modules_changed') {
+    return { refused: LOOK_AGAIN };
+  }
+  return result.kind === 'done'
     ? { done: C.unpublished }
-    : { refused: failureText(outcome.result, CONFLICTS.publish) };
+    : { refused: failureText(result, CONFLICTS.publish) };
 }
 
 type PublishMessageProps = Pick<Publishing, 'outcome'> & Pick<PublishControlProps, 'state'>;

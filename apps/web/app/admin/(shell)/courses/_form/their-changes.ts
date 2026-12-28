@@ -12,7 +12,7 @@ function brief(text: string): string {
   return letters.length > SHOWN ? `${letters.slice(0, SHOWN).join('').trimEnd()}…` : line;
 }
 
-const quoted = (text: string): string => (text.trim() === '' ? 'empty' : `“${brief(text)}”`);
+export const quoted = (text: string): string => (text.trim() === '' ? 'empty' : `“${brief(text)}”`);
 
 /** The values with the file they stand for, so that another file is a difference too. */
 type WithFile = FormValues & SeenFile;

@@ -6,13 +6,15 @@ for a course, and it arrives in the LMS as a draft.
 
 ## Set up the server
 
-Creatium needs the same two settings as an [AI provider](ai-provider.md#set-up-the-server):
+Creatium needs two settings that an [AI provider](ai-provider.md#set-up-the-server) can use too:
 `CONNECTOR_SECRETS_KEY`, which encrypts the saved key, and `CONTEXT_INSTALL_MODE=connected`, which
-lets the server call services outside it.
+lets the server call services outside it. `AI_ENABLED=true` is not enough: it lets the server call
+only an AI provider.
 
 `CREATIUM_API_URL` changes where Creatium is called. Leave it out unless Creatium gives you another
 address. Only an https address at `creatium.com` is accepted: with any other, Creatium is off and
-the log says so, and `/ready` shows `"creatium": false`.
+the log says so, and `/ready` shows `"creatium": false`. With Helm, it is `config.CREATIUM_API_URL`, and
+the chart refuses any other address.
 
 ## Connect
 
@@ -20,6 +22,9 @@ the log says so, and `/ready` shows `"creatium": false`.
 2. In **Settings > AI > Creatium**, paste the key. **Check key** asks Creatium whether the key works.
    It costs nothing and saves nothing.
 3. **Save**.
+
+When the key was changed or removed after the page was opened, saving and removing do nothing. The page
+then asks for a reload.
 
 To limit what a leaked key could do, use a Creatium user made only for the LMS, leave out the
 permission to delete, and give the key an end date.

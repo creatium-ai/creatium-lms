@@ -1,6 +1,11 @@
+import { count } from './audit-people.js';
+
 interface OfProvider {
   provider: string;
 }
+
+// Records from before the count have none.
+type AppRemoved = OfProvider & { disconnected?: string };
 
 /** The connector records. Each keeps the provider's name and nothing about the account. */
 export interface ConnectorDetails {
@@ -9,7 +14,9 @@ export interface ConnectorDetails {
   'connector.own_connected': OfProvider;
   'connector.own_disconnected': OfProvider;
   'connector_app.saved': OfProvider;
-  'connector_app.removed': OfProvider;
+  'connector_app.removed': AppRemoved;
+  /** Someone's own account, ended because they left. About them, so the log can say whose it was. */
+  'person.account_disconnected': OfProvider;
 }
 
 type ConnectorAction = keyof ConnectorDetails;
@@ -23,13 +30,21 @@ const provider = (given: OfProvider): OfProvider => {
   return { provider: given.provider };
 };
 
-export const CONNECTOR_DETAILS: Record<ConnectorAction, typeof provider> = {
+const appRemoved = ({ disconnected, ...given }: AppRemoved): AppRemoved => ({
+  ...provider(given),
+  ...(disconnected === undefined ? {} : { disconnected: count(disconnected) }),
+});
+
+export const CONNECTOR_DETAILS: {
+  [A in ConnectorAction]: (given: ConnectorDetails[A]) => ConnectorDetails[A];
+} = {
   'connector.connected': provider,
   'connector.disconnected': provider,
   'connector.own_connected': provider,
   'connector.own_disconnected': provider,
   'connector_app.saved': provider,
-  'connector_app.removed': provider,
+  'connector_app.removed': appRemoved,
+  'person.account_disconnected': provider,
 };
 
 export const CONNECTOR_TARGETS: Record<ConnectorAction, string> = {
@@ -39,4 +54,5 @@ export const CONNECTOR_TARGETS: Record<ConnectorAction, string> = {
   'connector.own_disconnected': 'connector',
   'connector_app.saved': 'connector_app',
   'connector_app.removed': 'connector_app',
+  'person.account_disconnected': 'person',
 };

@@ -1,7 +1,7 @@
 import type { FoundLesson, FoundPiece } from '@open-lms/contracts';
 import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
-import type { LessonsFound } from '../../_courses/use-found-lessons';
+import { keyOfLesson, type LessonsFound } from '../../_courses/use-found-lessons';
 import { coursePath, itemPath } from '../../_ui/routes';
 import styles from './found-lessons.module.css';
 import { useLook } from './look';
@@ -123,7 +123,7 @@ export function FoundLessons({ found, search }: ResultsProps): JSX.Element {
           </div>
           <ul ref={list} className={styles.lessons}>
             {found.items.map((lesson) => (
-              <Lesson key={lesson.itemId ?? lesson.courseId} lesson={lesson} />
+              <Lesson key={keyOfLesson(lesson)} lesson={lesson} />
             ))}
           </ul>
         </section>

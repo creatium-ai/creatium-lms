@@ -4,7 +4,7 @@ import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { seedCourseFile, seedVideo } from '../../__tests__/video-seeds.js';
-import { whileChanging } from '../../__tests__/while-changing.js';
+import { untilWaiting, whileChanging } from '../../__tests__/while-changing.js';
 import { courses, videos } from '../../schema.js';
 import { attachVideo } from '../../videos/attach.js';
 import { updateCourse } from '../authoring.js';
@@ -71,12 +71,15 @@ describe.skipIf(!url)('a new file and a link, for one course at once', { timeout
     }
   });
 
-  /** Both wait for the course at once, the first of them longer: so it is the first to get it. */
+  /** Both wait for the course before either gets it, and the first has waited longer. */
   async function inOrder<T>(id: string, first: () => Promise<T>, second: () => Promise<T>) {
     const later: Promise<T>[] = [];
     const hold = (other: TestDb) =>
       other.select().from(courses).where(eq(courses.id, id)).for('update');
-    const early = await whileChanging(pg, hold, first, async () => void later.push(second()));
+    const early = await whileChanging(pg, hold, first, async () => {
+      later.push(second());
+      await untilWaiting(pg, 2);
+    });
     return [early, await later[0]];
   }
 

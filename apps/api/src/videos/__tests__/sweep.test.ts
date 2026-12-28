@@ -157,3 +157,40 @@ it('rechecks the owner of each stray upload before aborting it', async () => {
   await sweepVideos(t.db, store, () => undefined, Date.now() + DAY + 1000);
   expect([...store.uploads.keys()]).toEqual([kept]);
 });
+
+it('puts a file storage will not remove behind the others, so fifty such never hold them up', async () => {
+  const store = memoryMediaStore();
+  const refused = new Set<string>();
+  for (let at = 0; at < 50; at += 1) {
+    refused.add((await seedVideo(t.db, org, null, READY)).storageKey);
+  }
+  const later = await seedVideo(t.db, org, null, READY);
+  // As one that was canceled lately: its upload time is not over, and it is to go all the same.
+  const canceled = await seedVideo(t.db, org, null, {
+    state: 'deleting',
+    expiresAt: new Date(Date.now() + DAY / 24),
+  });
+  store.deletePrefix = (key) =>
+    refused.has(key) ? Promise.reject(new Error('denied')) : Promise.resolve();
+
+  await sweepVideos(t.db, store, () => undefined);
+  await sweepVideos(t.db, store, () => undefined);
+
+  expect([await rowOf(later.id), await rowOf(canceled.id)]).toEqual([undefined, undefined]);
+});
+
+it('says which upload storage will not abort, and goes on with the ones after it', async () => {
+  const store = memoryMediaStore();
+  const first = await store.start(`videos/${org}/first`);
+  await store.start(`videos/${org}/second`);
+  const { abort } = store;
+  store.abort = (key, id) => (id === first ? Promise.reject(new Error('denied')) : abort(key, id));
+  const lines: LogEntry[] = [];
+
+  await sweepVideos(t.db, store, (line) => lines.push(line), Date.now() + DAY + 1000);
+
+  expect([...store.uploads.keys()]).toEqual([first]);
+  expect(lines).toContainEqual(
+    expect.objectContaining({ level: 'error', uploadId: first, error: 'denied' }),
+  );
+});

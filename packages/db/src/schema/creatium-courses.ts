@@ -7,6 +7,7 @@ import { users } from './people.js';
 // Same lists as in @open-lms/contracts; the API's types keep them equal.
 const STATUSES = ['making', 'ready', 'failed'] as const;
 const PROBLEMS = [
+  'not_allowed',
   'key_missing',
   'key_refused',
   'no_access',

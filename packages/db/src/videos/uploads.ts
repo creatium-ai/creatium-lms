@@ -6,6 +6,7 @@ import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { isCourseStarted } from '../courses/started.js';
 import * as schema from '../schema.js';
+import { TAKES_A_PLACE } from './begun.js';
 import { type Database } from '../sign-in.js';
 import { changesKind } from './started.js';
 
@@ -59,10 +60,11 @@ const awaited = (organisationId: string, id: string) =>
   );
 
 async function openCount(db: Database | Transaction, organisationId: string, courseId?: string) {
+  const ofCourse = courseId ? eq(videos.courseId, courseId) : undefined;
   const [row] = await db
     .select({ n: count() })
     .from(videos)
-    .where(and(openIn(organisationId), courseId ? eq(videos.courseId, courseId) : undefined));
+    .where(and(openIn(organisationId), TAKES_A_PLACE, ofCourse));
   return row.n;
 }
 
@@ -128,10 +130,6 @@ export function startVideoUpload(
     await recordAudit(tx, actor, { action: 'video_upload.started', targetId: id, details: {} });
     return { status: 'started', video };
   });
-}
-
-export async function setStorageUploadId(db: Database, id: string, storageUploadId: string) {
-  await db.update(videos).set({ storageUploadId }).where(eq(videos.id, id));
 }
 
 /** An upload still open in the organisation, whatever course it is for. */

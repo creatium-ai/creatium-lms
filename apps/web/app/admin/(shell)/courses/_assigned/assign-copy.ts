@@ -14,6 +14,7 @@ import {
   afterRemoveTitle,
   circleText,
 } from './after-copy';
+import { alreadyText, otherDueText, type GivenFrom } from './already-copy';
 import type { AssignedRow } from './model';
 
 export const ASSIGN_COPY = {
@@ -54,21 +55,6 @@ export const ASSIGN_COPY = {
 } as const;
 
 const MANY_CHANGES = 'Another change was being made at that moment. Try again.';
-// The API gives one code for another change at the same moment and for another due date.
-const otherDueText = (already: string, how: string): string =>
-  `Another change was being made, or ${already} already with another due date. To change that date, ${how}. Otherwise try again.`;
-const IN_DETAILS =
-  'open the Details tab and choose “Change due date” next to its name under “Assigned to”';
-const OTHER_DUE = {
-  inList: otherDueText('this group or team has this course', IN_DETAILS),
-  afterCourse: otherDueText('that course gives this one', IN_DETAILS),
-  fromGroup: otherDueText(
-    'this group has this course',
-    'open the course, go to Details, and choose “Change due date” next to the group under “Assigned to”',
-  ),
-};
-/** Where a course is being given: on its page, from a group's page, or after another course. */
-export type GivenFrom = keyof typeof OTHER_DUE;
 
 /** The line under a choice: what it is and how big, or where it sits. */
 export function describe(audience: Audience): string {
@@ -95,10 +81,17 @@ export function countText({ people: all, alreadyEnrolled, wouldEnrol }: Enrolmen
     : `${now} ${alreadyEnrolled} more ${alreadyEnrolled === 1 ? 'has' : 'have'} it already.`;
 }
 
-export const countTextFor = (
+/** What the choice means: that they have the course already, or how many people get it. */
+export function countTextFor(
   count: EnrolmentRuleDryRun,
-  who: Audience | Finishers | undefined,
-): string => (who?.kind === 'course' ? afterCountText(who.name, count) : countText(count));
+  who: Audience | Finishers,
+  from: GivenFrom,
+): string {
+  if (count.assigned) {
+    return alreadyText(count.assigned.due, from);
+  }
+  return who.kind === 'course' ? afterCountText(who.name, count) : countText(count);
+}
 
 export const actionsFor = (name: string): string => `Actions for ${name}`;
 export const showAllText = (count: number): string => `Show all ${count}`;
@@ -160,7 +153,7 @@ export function assignFailed(
       // A large group can take longer than the wait for an answer. Asking twice makes no second rule.
       return UNSURE_MESSAGE;
     default:
-      return failureText(failure, OTHER_DUE[from]);
+      return failureText(failure, otherDueText(from));
   }
 }
 
