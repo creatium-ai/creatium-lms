@@ -347,7 +347,10 @@ describe('the routes', () => {
       'get /job-roles': 'org.manage',
       'post /job-roles': 'org.manage',
       'patch /job-roles/:id': 'org.manage',
-      'get /own-fields': 'org.manage',
+      'get /own-fields': {
+        anyOf: ['org.manage', 'people.manage', { permission: 'people.read', over: 'unit' }],
+      },
+      'get /own-fields/:id/use': 'org.manage',
       'post /own-fields': 'org.manage',
       'put /own-fields/order': 'org.manage',
       'patch /own-fields/:id': 'org.manage',

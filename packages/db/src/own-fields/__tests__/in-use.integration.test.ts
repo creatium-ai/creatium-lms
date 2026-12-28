@@ -1,0 +1,123 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { auditAbout, policy, seedActor } from '../../__tests__/people.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  sqlStateOf,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
+import { updatePerson } from '../../people/edit.js';
+import { type PeopleActor } from '../../people/types.js';
+import { ownFieldOptions, personFieldValues } from '../../schema.js';
+import { eq } from 'drizzle-orm';
+import { changeOwnField, deleteOwnField } from '../change.js';
+import { listOwnFields } from '../read.js';
+import { type OwnFieldRow } from '../types.js';
+import { useOfField } from '../use.js';
+import { madeField, RULES } from './seeds.js';
+
+let t: OpenTestDb;
+let actor: PeopleActor;
+let field: OwnFieldRow;
+
+beforeAll(async () => {
+  t = await openTestDb();
+});
+afterAll(() => t.close());
+
+/** Three people: two in Sales, one in IT, and nobody in HR. */
+beforeEach(async () => {
+  actor = await seedActor(t.db, await seedOrganisation(t.db), 'admin');
+  field = await madeField(t.db, actor, {
+    name: 'Cost center',
+    kind: 'choice',
+    options: ['Sales', 'IT', 'HR'],
+  });
+  const [sales, it] = field.options;
+  for (const { id: value } of [sales, sales, it]) {
+    const person = await seedPerson(t.db, actor.organisationId);
+    const ownFields = [{ id: field.id, value }];
+    await updatePerson(t.db, actor, policy('people'), person, { ownFields });
+  }
+});
+
+const rows = () =>
+  t.db.select().from(personFieldValues).where(eq(personFieldValues.fieldId, field.id));
+
+it('says how many people have a value, and which', async () => {
+  const [sales, it] = field.options;
+  expect(await useOfField(t.db, actor.organisationId, field.id)).toEqual({
+    people: 3,
+    options: [
+      { id: sales.id, people: 2 },
+      { id: it.id, people: 1 },
+    ],
+  });
+  const other = await seedOrganisation(t.db);
+  expect(await useOfField(t.db, other, field.id)).toBeUndefined();
+});
+
+describe('deleting a field that people have', () => {
+  it('is refused without their number, or with another one', async () => {
+    const refused = { ok: false, refused: 'in_use', inUse: [{ name: 'Cost center', people: 3 }] };
+    expect(await deleteOwnField(t.db, actor, field.id)).toEqual(refused);
+    for (const people of [2, 4]) {
+      expect(await deleteOwnField(t.db, actor, field.id, { people })).toEqual(refused);
+    }
+    expect(await rows()).toHaveLength(3);
+  });
+
+  it('takes their values along once that number was seen', async () => {
+    expect(await deleteOwnField(t.db, actor, field.id, { people: 3 })).toEqual({ ok: true });
+    expect(await rows()).toEqual([]);
+    expect(await listOwnFields(t.db, actor.organisationId, 'person')).toEqual([]);
+  });
+});
+
+describe('a choice that people have', () => {
+  const change = (options: { id?: string; name: string }[], removeFromPeople?: number) =>
+    changeOwnField(t.db, actor, field.id, { revision: 0, options, removeFromPeople }, RULES);
+  const said = async () =>
+    (await auditAbout(t.db, field.id)).map(({ action, details }) => [action, details]).slice(1);
+
+  it('stays on the list without their number, or with another one', async () => {
+    const [, , hr] = field.options;
+    const refused = {
+      ok: false,
+      refused: 'option_in_use',
+      inUse: [
+        { name: 'Sales', people: 2 },
+        { name: 'IT', people: 1 },
+      ],
+    };
+    for (const people of [undefined, 2, 4]) {
+      expect(await change([hr], people)).toEqual(refused);
+    }
+    expect(await rows()).toHaveLength(3);
+    expect(await said()).toEqual([]);
+  });
+
+  it('goes with their values once that number was seen, and nobody is named', async () => {
+    const [, it] = field.options;
+    const outcome = await change([it], 2);
+    expect(outcome).toMatchObject({ ok: true, field: { options: [it], revision: 1 } });
+    expect(await rows()).toMatchObject([{ optionId: it.id }]);
+    // The same request again after a lost answer.
+    expect(await change([it], 2)).toEqual(outcome);
+    expect(await said()).toEqual([['own_field.updated', { changed: ['options'], people: '2' }]]);
+  });
+
+  it('can be renamed for all of them, and one that nobody has can go', async () => {
+    const [sales, it] = field.options;
+    const outcome = await change([{ ...sales, name: 'Field sales' }, it]);
+    expect(outcome).toMatchObject({ ok: true, field: { options: [{ name: 'Field sales' }, it] } });
+    expect(await rows()).toHaveLength(3);
+  });
+
+  it('is kept by the database itself', async () => {
+    const [sales] = field.options;
+    const deletion = t.db.delete(ownFieldOptions).where(eq(ownFieldOptions.id, sales.id));
+    expect(await sqlStateOf(deletion)).toBe('23503');
+  });
+});

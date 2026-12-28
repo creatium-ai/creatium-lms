@@ -39,6 +39,8 @@ export interface OwnFieldChanges {
   options?: readonly GivenOption[];
   isUnique?: false;
   managersSee?: boolean;
+  /** How many people the sender knows to lose a choice that is left out. */
+  removeFromPeople?: number;
 }
 
 /** Passed in, so this package keeps no list of what the pages call things. */
@@ -61,11 +63,29 @@ export type OwnFieldRefusal =
   | 'not_a_list'
   | 'no_such_option'
   | 'option_taken'
+  /** People have a value in it, and not as many as the sender said. */
+  | 'in_use'
+  /** The same for the choices that are left out. */
+  | 'option_in_use'
   | 'busy';
+
+/** A field, or a choice, and how many people have it. */
+export interface InUse {
+  name: string;
+  people: number;
+}
 
 export interface OwnFieldRefused {
   ok: false;
   refused: OwnFieldRefusal;
+  /** For the two that are in use. Left out when that began at this very moment. */
+  inUse?: InUse[];
 }
 export type OwnFieldOutcome = { ok: true; field: OwnFieldRow } | OwnFieldRefused;
+export type OwnFieldDeletion = { ok: true } | OwnFieldRefused;
+/** What the sender saw of a field they delete. */
+export interface OwnFieldSeenBefore {
+  revision?: number;
+  people?: number;
+}
 export type OwnFieldOrderOutcome = { ok: true; fields: OwnFieldRow[] } | OwnFieldRefused;

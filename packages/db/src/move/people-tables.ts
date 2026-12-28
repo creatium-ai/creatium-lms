@@ -102,6 +102,13 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('id organisation_id field_id field_kind name position created_at'),
   },
   {
+    table: schema.personFieldValues,
+    moves: columns(
+      `field_id user_id organisation_id about kind is_unique text_value number_value date_value
+       option_id updated_at`,
+    ),
+  },
+  {
     table: schema.roleSkillTargets,
     moves: columns('organisation_id job_role_id skill_id target_level created_at updated_at'),
   },

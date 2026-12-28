@@ -42,6 +42,12 @@ const REFUSALS: Record<Refusal, () => ApiError> = {
   name_from_directory: conflict(
     "Your name comes from your organization's directory, so it can only be changed there",
   ),
+  own_field_gone: conflict('This field is no longer there'),
+  own_value_wrong: () =>
+    new ApiError('validation_failed', 'This is not something the field can hold'),
+  own_value_moved: conflict('Someone else changed this, so nothing was saved'),
+  // Not who: the caller may not be allowed to see them.
+  own_value_taken: conflict('Somebody already has this, and no two people can have the same'),
 };
 
 export const refusalOf = (reason: Refusal): ApiError => REFUSALS[reason]();

@@ -19,6 +19,7 @@ import { inviteSetup } from '../invites/setup.js';
 import { shownPerson } from '../invites/shown.js';
 import { actorOf, NO_SUCH_PERSON, personOr } from '../people/answer.js';
 import { decodeCursor, encodeCursor } from '../people/cursor.js';
+import { ownFieldsOf, refuseOwnFields } from '../people/own-fields.js';
 import { peoplePolicy } from '../people/policy.js';
 import { type CodeSetup } from '../people/sign-in-code.js';
 import { registerPeopleAccessRoutes } from './people-access.js';
@@ -113,7 +114,9 @@ function registerEditing(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, params, body }) => {
       const actor = actorOf(principal, requestId);
       const outcome = await updatePerson(db(), actor, policy, params.id, body);
-      return shownPerson(db(), principal.organisationId, outcome);
+      refuseOwnFields(outcome, body);
+      const person = await shownPerson(db(), principal.organisationId, outcome);
+      return { ...person, ...(await ownFieldsOf(db(), principal, person.id)) };
     },
   });
 }

@@ -66,6 +66,8 @@ describe('making a field', () => {
     const key = randomUUID();
     const first = await create({ name: 'Cost center', key });
     expect(await create({ name: 'Cost center', key: key.toUpperCase() })).toEqual(first);
+    // The key stands for the first request, whatever comes with it later.
+    expect(await create({ name: 'Another', kind: 'number', key })).toEqual(first);
     expect(await names()).toEqual(['Cost center']);
     expect(first.ok && (await said(first.field.id))).toHaveLength(1);
   });
@@ -158,9 +160,10 @@ describe('deleting a field', () => {
       options: ['A'],
     });
     await change(id, { revision: 0, managersSee: true });
-    expect(await deleteOwnField(t.db, actor, id, 0)).toBe('changed');
-    expect(await deleteOwnField(t.db, actor, id, 1)).toBe('deleted');
-    expect(await deleteOwnField(t.db, actor, id)).toBe('not_found');
+    const remove = (revision?: number) => deleteOwnField(t.db, actor, id, { revision });
+    expect(await remove(0)).toEqual({ ok: false, refused: 'changed' });
+    expect(await remove(1)).toEqual({ ok: true });
+    expect(await remove()).toEqual({ ok: false, refused: 'not_found' });
     expect(await listed()).toEqual([]);
     expect((await said(id)).at(-1)).toEqual(['own_field.deleted', { name: 'Cost center' }]);
   });
@@ -170,7 +173,7 @@ it('nobody reaches the fields of another company', async () => {
   const field = await madeField(t.db, stranger, { kind: 'choice', options: ['A'] });
   const refused = { ok: false, refused: 'not_found' };
   expect(await change(field.id, { revision: 0, name: 'Mine' })).toEqual(refused);
-  expect(await deleteOwnField(t.db, actor, field.id)).toBe('not_found');
+  expect(await deleteOwnField(t.db, actor, field.id)).toEqual(refused);
   expect(await listed()).toEqual([]);
   expect(await listed(stranger)).toEqual([field]);
 });

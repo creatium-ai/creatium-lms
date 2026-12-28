@@ -18,6 +18,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   userName: 'directory user name',
   externalId: 'directory id',
   invite: 'invitation',
+  ownFields: 'your own fields',
 };
 const UNIT_FIELDS: Readonly<Record<string, string>> = {
   name: 'name',
@@ -87,6 +88,8 @@ const UNSAID: readonly string[] = [
   'name',
   'ruleId',
   'afterCourseId',
+  // Ids. The person's page says what each field is called.
+  'ownFields',
   'assignmentId',
   'videoId',
   'replacedVideoId',

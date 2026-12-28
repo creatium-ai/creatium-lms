@@ -8,15 +8,18 @@ import { type Database } from '../sign-in.js';
 import { changingFields, refused } from './hold.js';
 import { addOptions, isSameList, replaceOptions } from './options.js';
 import { findOwnField, listOwnFields } from './read.js';
+import { holdLostChoices, peopleWith } from './use.js';
 import {
   type NewOwnField,
   type OwnFieldAboutName,
   type OwnFieldChanges,
+  type OwnFieldDeletion,
   type OwnFieldOrderOutcome,
   type OwnFieldOutcome,
   type OwnFieldRefusal,
   type OwnFieldRow,
   type OwnFieldRules,
+  type OwnFieldSeenBefore,
 } from './types.js';
 
 const idFor = ({ organisationId, id }: AuditActor, key: string | undefined): string =>
@@ -122,6 +125,11 @@ export const changeOwnField = (
       return refused(reason);
     }
     const { name, managersSee, isUnique, options } = changes;
+    const lost = options ? await holdLostChoices(tx, before, options) : [];
+    const people = lost.reduce((sum, one) => sum + one.people, 0);
+    if (people !== (changes.removeFromPeople ?? 0)) {
+      return refused('option_in_use', lost);
+    }
     await tx
       .update(ownFields)
       .set({ name, managersSee, isUnique, revision: before.revision + 1 })
@@ -129,8 +137,8 @@ export const changeOwnField = (
     if (options && changed.includes('options')) {
       await replaceOptions(tx, { organisationId, fieldId: id }, options);
     }
-    const event = { action: 'own_field.updated', targetId: id, details: { changed } } as const;
-    await recordAudit(tx, actor, event);
+    const details = { changed, ...(people > 0 && { people: String(people) }) };
+    await recordAudit(tx, actor, { action: 'own_field.updated', targetId: id, details });
     return saved(tx, organisationId, id);
   });
 
@@ -164,28 +172,32 @@ export const orderOwnFields = (
     return { ok: true, fields: await listOwnFields(tx, organisationId, about) };
   });
 
-export type OwnFieldDeletion = 'deleted' | OwnFieldRefusal;
-
-/** Deletes a field with its choices. `seen` is the revision the sender saw; without it, any goes. */
-export async function deleteOwnField(
+/**
+ * Deletes a field with its choices and whatever people have in it, when that is as many people as the
+ * sender saw. Whoever is giving somebody a value in it is waited for, and counted.
+ */
+export const deleteOwnField = (
   db: Database,
   actor: AuditActor,
   id: string,
-  seen?: number,
-): Promise<OwnFieldDeletion> {
-  const { organisationId } = actor;
-  const outcome = await changingFields<OwnFieldDeletion>(db, organisationId, async (tx) => {
-    const field = await findOwnField(tx, organisationId, id);
+  seen: OwnFieldSeenBefore = {},
+): Promise<OwnFieldDeletion> =>
+  changingFields<OwnFieldDeletion>(db, actor.organisationId, async (tx) => {
+    const mine = isField(actor.organisationId, id);
+    const [field] = await tx.select().from(ownFields).where(mine).for('update');
     if (!field) {
-      return 'not_found';
+      return refused('not_found');
     }
-    if (seen !== undefined && seen !== field.revision) {
-      return 'changed';
+    const { name, revision } = field;
+    if ((seen.revision ?? revision) !== revision) {
+      return refused('changed');
     }
-    await tx.delete(ownFields).where(isField(organisationId, id));
-    const details = { name: field.name };
+    const people = await peopleWith(tx, id);
+    if (people !== (seen.people ?? 0)) {
+      return refused('in_use', [{ name, people }]);
+    }
+    await tx.delete(ownFields).where(mine);
+    const details = { name, ...(people > 0 && { people: String(people) }) };
     await recordAudit(tx, actor, { action: 'own_field.deleted', targetId: id, details });
-    return 'deleted';
+    return { ok: true };
   });
-  return typeof outcome === 'string' ? outcome : outcome.refused;
-}

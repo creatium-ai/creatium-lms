@@ -29,6 +29,8 @@ export interface Things {
   mapping: string;
   jobRole: string;
   ownField: string;
+  /** A choice of that field, which is a list. */
+  ownOption: string;
   unit: string;
   skill: string;
   course: string;
@@ -99,6 +101,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
     ownField: (await first(schema.ownFields)).id,
+    ownOption: (await first(schema.ownFieldOptions)).id,
     unit: (await first(schema.orgUnits)).id,
     skill: (await first(schema.skills)).id,
     course: course.id,

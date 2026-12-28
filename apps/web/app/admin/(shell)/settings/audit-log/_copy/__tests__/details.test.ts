@@ -46,7 +46,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.imported': ['person', { added: '2', updated: '3', existing: '1' }],
   'person.updated': [
     'person',
-    { changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] },
+    {
+      changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite', 'ownFields'],
+      ownFields: [ID],
+    },
   ],
   'person.deactivated': ['person', {}],
   'person.data_exported': ['person', {}],
@@ -164,8 +167,11 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'job_role.created': ['job_role', {}],
   'job_role.renamed': ['job_role', {}],
   'own_field.created': ['own_field', {}],
-  'own_field.updated': ['own_field', { changed: ['name', 'managersSee', 'isUnique', 'options'] }],
-  'own_field.deleted': ['own_field', { name: 'Cost center' }],
+  'own_field.updated': [
+    'own_field',
+    { changed: ['name', 'managersSee', 'isUnique', 'options'], people: '3' },
+  ],
+  'own_field.deleted': ['own_field', { name: 'Cost center', people: '3' }],
   'own_field.reordered': ['organisation', {}],
   'unit.updated': ['unit', { changed: ['name', 'kind', 'parentId'] }],
   'unit.deleted': ['unit', { name: 'Field sales' }],

@@ -39,6 +39,7 @@ export * from './one-spelling.js';
 export * from './org-unit-order.js';
 export * from './org-units.js';
 export * from './own-fields.js';
+export * from './own-values.js';
 export * from './overview.js';
 export * from './analytics.js';
 export * from './due-date.js';

@@ -93,9 +93,14 @@ export const OwnFieldChangesBody = z
     options: Options.optional(),
     isUnique: z.literal(false).optional(),
     managersSee: z.boolean().optional(),
+    /**
+     * For a choice that is left out of `options` and that people have: takes it from them too. It is
+     * how many people the sender was told, and nothing is saved (409) when it is another number.
+     */
+    removeFromPeople: z.int().min(0).optional(),
   })
   .refine(
-    ({ revision: _revision, ...changes }) =>
+    ({ revision: _revision, removeFromPeople: _people, ...changes }) =>
       Object.values(changes).some((value) => value !== undefined),
     'Nothing to change',
   );
@@ -110,9 +115,15 @@ export type OwnFieldOrderBody = z.infer<typeof OwnFieldOrderBody>;
 
 export const OwnFieldParams = z.object({ id: Id });
 export const OwnFieldsQuery = z.strictObject({ about: About });
-/** The `revision` the sender saw. Left out, the field goes whatever it is by now. */
+const Count = z.coerce.number().int().min(0).optional();
 export const OwnFieldSeen = z.strictObject({
-  revision: z.coerce.number().int().min(0).optional(),
+  /** The `revision` the sender saw. Left out, the field goes whatever it is by now. */
+  revision: Count,
+  /**
+   * How many people the sender was told would lose their value. When it is another number, or when
+   * it is left out and anybody has one, nothing is deleted (409).
+   */
+  people: Count,
 });
 
 export const OwnField = z.object({

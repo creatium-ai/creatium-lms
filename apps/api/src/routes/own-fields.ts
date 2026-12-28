@@ -10,6 +10,7 @@ import {
   OwnFieldOrderBody,
   OwnFieldParams,
   OwnFieldSeen,
+  OwnFieldUse,
   OwnFieldsQuery,
 } from '@open-lms/contracts';
 import {
@@ -18,19 +19,25 @@ import {
   deleteOwnField,
   listOwnFields,
   orderOwnFields,
+  useOfField,
   type Database,
   type OwnFieldOutcome,
   type OwnFieldRefusal,
+  type OwnFieldRefused,
   type OwnFieldRow,
   type OwnFieldRules,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { anyOf, overUnits } from '../http/access.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 
 const FIELDS = '/own-fields';
 const FIELD = '/own-fields/:id';
 const access = 'org.manage';
+// Whoever reads people needs to know what the fields are that they are shown.
+const MANAGE_PEOPLE = 'people.manage';
+const READ = anyOf(access, MANAGE_PEOPLE, overUnits('people.read'));
 
 const RULES: OwnFieldRules = {
   limit: OWN_FIELD_LIMITS.fields,
@@ -52,9 +59,22 @@ const REFUSALS: Record<OwnFieldRefusal, () => ApiError> = {
   not_a_list: invalid(OPTIONS, 'Only a list has choices'),
   no_such_option: conflict('One of these choices is no longer there', OPTIONS),
   option_taken: conflict('A choice is in the list twice', OPTIONS),
+  in_use: conflict('This is not how many people have a value in the field, so it was not deleted'),
+  option_in_use: conflict('This is not how many people have a choice that is left out', OPTIONS),
   busy: conflict('Someone else is changing the fields right now. Try again.'),
 };
-const refusalOf = (reason: OwnFieldRefusal): ApiError => REFUSALS[reason]();
+const people = (count: number): string => `${count} ${count === 1 ? 'person has' : 'people have'}`;
+
+function refusalOf({ refused, inUse }: OwnFieldRefused): ApiError {
+  const error = REFUSALS[refused]();
+  if (!inUse) {
+    return error;
+  }
+  // How many people it is about, so a page can say so and ask.
+  const path = refused === 'in_use' ? 'query.people' : 'body.removeFromPeople';
+  const details = inUse.map((one) => ({ path, message: `${people(one.people)} "${one.name}"` }));
+  return new ApiError(error.code, error.message, details);
+}
 
 const toField = ({ about, ...field }: OwnFieldRow): OwnField => ({
   ...field,
@@ -63,7 +83,7 @@ const toField = ({ about, ...field }: OwnFieldRow): OwnField => ({
 
 function fieldOr(outcome: OwnFieldOutcome): OwnField {
   if (!outcome.ok) {
-    throw refusalOf(outcome.refused);
+    throw refusalOf(outcome);
   }
   return toField(outcome.field);
 }
@@ -101,8 +121,8 @@ function registerChanging(api: Api, db: () => Database): void {
     status: 204,
     handler: async ({ principal, requestId, params, query }) => {
       const actor = actorOf(principal, requestId);
-      const outcome = await deleteOwnField(db(), actor, params.id, query.revision);
-      if (outcome !== 'deleted') {
+      const outcome = await deleteOwnField(db(), actor, params.id, query);
+      if (!outcome.ok) {
         throw refusalOf(outcome);
       }
       return null;
@@ -110,19 +130,42 @@ function registerChanging(api: Api, db: () => Database): void {
   });
 }
 
-/** What a company wants to know about people besides what the LMS keeps itself. */
-export function registerOwnFieldRoutes(api: Api, db: () => Database): void {
+function registerReading(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: FIELDS,
-    access,
+    access: READ,
     query: OwnFieldsQuery,
     response: OwnFieldList,
-    handler: async ({ principal, query }) => ({
-      items: (await listOwnFields(db(), principal.organisationId, query.about)).map(toField),
-    }),
+    handler: async ({ principal, query }) => {
+      const fields = await listOwnFields(db(), principal.organisationId, query.about);
+      const { permissions } = principal;
+      const seesAll = permissions.includes(access) || permissions.includes(MANAGE_PEOPLE);
+      // One that is hidden from the caller is left out, so nothing says that it is there.
+      return { items: fields.filter((field) => seesAll || field.managersSee).map(toField) };
+    },
   });
 
+  /** For the question before a deletion: how many people would lose something. */
+  api.route({
+    method: 'get',
+    path: '/own-fields/:id/use',
+    access,
+    params: OwnFieldParams,
+    response: OwnFieldUse,
+    handler: async ({ principal, params }) => {
+      const use = await useOfField(db(), principal.organisationId, params.id);
+      if (!use) {
+        throw refusalOf({ ok: false, refused: 'not_found' });
+      }
+      return use;
+    },
+  });
+}
+
+/** What a company wants to know about people besides what the LMS keeps itself. */
+export function registerOwnFieldRoutes(api: Api, db: () => Database): void {
+  registerReading(api, db);
   registerChanging(api, db);
 
   api.route({
@@ -134,7 +177,7 @@ export function registerOwnFieldRoutes(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, body: { about, ids } }) => {
       const outcome = await orderOwnFields(db(), actorOf(principal, requestId), about, ids);
       if (!outcome.ok) {
-        throw refusalOf(outcome.refused);
+        throw refusalOf(outcome);
       }
       return { items: outcome.fields.map(toField) };
     },
