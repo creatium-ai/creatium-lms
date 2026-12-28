@@ -15,7 +15,7 @@ import { createPerson, findPerson, listPeople, updatePerson, type Database } fro
 import { ApiError } from '../errors.js';
 import { overUnits, type Api } from '../http/route.js';
 import { learningFor } from '../people/learning.js';
-import { listedPeople } from '../people/listed.js';
+import { listedPeople, teamsFor } from '../people/listed.js';
 import { inviteSetup } from '../invites/setup.js';
 import { shownPeople, shownPerson } from '../invites/shown.js';
 import { actorOf, NO_SUCH_PERSON, personOr } from '../people/answer.js';
@@ -86,7 +86,8 @@ function registerReading(api: Api, db: () => Database): void {
       }
       const [shown] = await shownPeople(db(), principal.organisationId, [person]);
       const learningBy = await learningFor(db(), principal, [person.id]);
-      return { ...shown, learning: learningBy(person.id) };
+      const teamsBy = await teamsFor(db(), scope, [person.id]);
+      return { ...shown, learning: learningBy(person.id), teams: teamsBy(person.id) };
     },
   });
 }

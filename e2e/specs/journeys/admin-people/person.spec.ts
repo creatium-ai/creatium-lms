@@ -5,8 +5,10 @@ import { expectInSight } from '../../../helpers/in-sight';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { controlPeople, peopleRequests } from '../../../helpers/people-api';
 import { expectTouchTarget } from '../../../helpers/targets';
+import { LONG_UNIT_NAME, UNITS } from '../../../mock-api/org-tree-data';
 import { FIXTURES } from '../../../mock-api/people-data';
 import { BROKEN_REQUEST_ID, PEOPLE } from '../../../mock-api/personas';
+import { OrgTreePage } from '../../../pages/org-tree-page';
 import { PeoplePage } from '../../../pages/people-page';
 
 const HTTP_OK = 200;
@@ -89,6 +91,41 @@ test.describe('one person', () => {
       await people.link('People').click();
       await people.search.fill('ndlovu');
       await expect(people.person('Grace Mbeki-Ndlovu')).toBeVisible();
+    });
+  });
+
+  test('the teams a person is in are read on their page, and lead to each team', async ({
+    page,
+    signInAs,
+  }) => {
+    const people = new PeoplePage(page);
+    const teams = people.section('Teams');
+    await signInAs('admin');
+
+    await test.step('no team is said in words', async () => {
+      await people.openPerson(FIXTURES.plain);
+      await expect(teams.getByText('No team')).toBeVisible();
+    });
+
+    await test.step('a very long name wraps on a small phone', async () => {
+      await page.setViewportSize(NARROWEST);
+      await people.openPerson(FIXTURES.longName);
+      await expect(teams.getByRole('link')).toHaveText([LONG_UNIT_NAME, 'Enterprise']);
+      await expectSound(people, page);
+      await page.setViewportSize(SMALL_PHONE);
+      await expectNoHorizontalOverflow(page);
+    });
+
+    await test.step('the first three are named, and the rest are counted', async () => {
+      await people.openPerson(FIXTURES.twoSources);
+      await expect(teams.getByRole('listitem')).toHaveText(['Facilities', 'Finance', 'Sales']);
+      await expect(teams.getByText('and 2 more')).toBeVisible();
+    });
+
+    await test.step('a team opens from its name', async () => {
+      await teams.getByRole('link', { name: 'Finance' }).click();
+      await expect(page).toHaveURL(new RegExp(`/admin/organisation\\?unit=${UNITS.finance}$`));
+      await expect(new OrgTreePage(page).card('Finance')).toBeVisible();
     });
   });
 

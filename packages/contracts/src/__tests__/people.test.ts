@@ -190,6 +190,12 @@ describe('Person', () => {
     expect(ok(Person, without)).toBe(false);
   });
 
+  it('has the teams they are in, where one person is read', () => {
+    const teams = { items: [{ id: ID, name: 'Sales' }], total: 4 };
+    expect(Person.parse({ ...person, teams })).toEqual({ ...person, teams });
+    expect(ok(Person, { ...person, teams: { items: teams.items } })).toBe(false);
+  });
+
   it('pages as a list and the cursor of the next page, if any', () => {
     const listed = { ...person, teams: { items: [], total: 0 }, unitRoles: [], learning: null };
     expect(ok(PeoplePage, { items: [listed], nextCursor: null })).toBe(true);

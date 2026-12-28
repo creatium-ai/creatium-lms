@@ -85,12 +85,52 @@ describe('GET /people: teams and learning', () => {
     expect(person.teams.total).toBe(1);
     expect(person.learning).toBeNull();
   });
+});
 
-  it('leaves the teams out of one person', async () => {
-    const { body } = await as(t, admin).get(`/people/${ada}`);
+describe('GET /people/:id: the teams of the person', () => {
+  const teamsOf = async (caller: Principal, id = ada) => {
+    const res = await as(t, caller).get(`/people/${id}`);
+    expect(res.status).toBe(200);
+    return Person.parse(res.body).teams;
+  };
 
-    expect(Person.parse(body)).toEqual(body);
-    expect(body).not.toHaveProperty('teams');
+  it('gives an admin every team', async () => {
+    expect(await teamsOf(admin)).toEqual({
+      items: [
+        { id: tree.leeds, name: 'Leeds' },
+        { id: tree.support, name: 'Support' },
+      ],
+      total: 2,
+    });
+  });
+
+  it('never tells a manager of a team outside their own, not even in the total', async () => {
+    expect(await teamsOf(overSales('people.read'))).toEqual({
+      items: [{ id: tree.leeds, name: 'Leeds' }],
+      total: 1,
+    });
+  });
+
+  it('names the first three and counts the rest', async () => {
+    const cy = await seedPerson(t.db, tree.org, { displayName: 'Cy', status: 'active' });
+    for (const unit of [tree.sales, tree.north, tree.leeds, tree.support]) {
+      await place(t.db, tree.org, unit, cy);
+    }
+    expect(await teamsOf(admin, cy)).toMatchObject({
+      items: [{ name: 'Leeds' }, { name: 'Sales' }, { name: 'Sales North' }],
+      total: 4,
+    });
+    expect(await teamsOf(overSales('people.read'), cy)).toMatchObject({ total: 3 });
+  });
+
+  it('says so of someone in no team', async () => {
+    expect(await teamsOf(admin, admin.id)).toEqual({ items: [], total: 0 });
+  });
+
+  it('leaves them out of the answer to a change', async () => {
+    const res = await as(t, admin).patch(`/people/${ada}`).send({ displayName: 'Ada' });
+    expect(res.status).toBe(200);
+    expect(res.body).not.toHaveProperty('teams');
   });
 });
 

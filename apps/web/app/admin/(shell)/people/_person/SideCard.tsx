@@ -10,6 +10,7 @@ import { RolesDialog } from './RolesDialog';
 import { RolesSection } from './RolesSection';
 import type { Abilities, Viewer } from './rules';
 import type { TeamRolesView } from './team-roles';
+import { TeamsSection } from './TeamsSection';
 import type { Outcome, PersonChanges } from './usePersonChanges';
 
 export interface SideCardProps {
@@ -32,7 +33,7 @@ function useRolesDialog({ outcome }: PersonChanges) {
   return { open, unseen: !open && outcome !== seen, show: () => setOpen(true), close };
 }
 
-/** What a person is here: their roles, groups and account, and the ways to change them. */
+/** What a person is here: their roles, teams, groups and account, and the ways to change them. */
 export function SideCard(props: SideCardProps): JSX.Element {
   const { person, viewer, abilities, changes, teamRoles, groups } = props;
   const { open, unseen, show, close } = useRolesDialog(changes);
@@ -44,6 +45,7 @@ export function SideCard(props: SideCardProps): JSX.Element {
           {...{ person, changes, unseen, teamRoles }}
           onChange={canManage ? show : null}
         />
+        {person.teams ? <TeamsSection teams={person.teams} /> : null}
         {groups ? <GroupsSection view={groups} /> : null}
         <StatusSection person={person} canDownload={abilities.canDownloadData} />
       </L.Side>
