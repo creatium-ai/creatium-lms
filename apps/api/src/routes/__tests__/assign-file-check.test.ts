@@ -222,6 +222,30 @@ describe('checking a file', () => {
     ]);
   });
 
+  it('knows a double that is written in another way', async () => {
+    await seedPerson(w.db, org, { email: 'ana@example.test', scimUserName: 'E-1042' });
+    const id = await seedCourse(w.db, org, { title: 'Fire' });
+    const page = `https://learn.example.org/admin/courses/${id}`;
+    const answer = await check(
+      csv('ana@example.test,Fire', 'E-1042,Fire', `ana@example.test,${page}`, `E-1042,${id}`),
+    );
+    expect(said(answer)).toEqual({ 2: 'new', 3: 'duplicate', 4: 'duplicate', 5: 'duplicate' });
+    expect(answer.rows.map(({ otherLine }) => otherLine)).toEqual([2, 2, 2, undefined]);
+  });
+
+  it('does not take half a title for another course when a comma has no quotes', async () => {
+    await person('ana@example.test');
+    await seedCourse(w.db, org, { title: 'Fire' });
+    await seedCourse(w.db, org, { title: 'Fire, part 2' });
+    const file = [
+      'email,course,notes',
+      'ana@example.test,Fire, part 2',
+      'ana@example.test,"Fire, part 2",x',
+      'ana@example.test,Fire,first',
+    ];
+    expect(said(await check(file.join('\n')))).toEqual({ 2: 'extra_cells', 3: 'new', 4: 'new' });
+  });
+
   it('counts the first good line, not one that is refused', async () => {
     await person('ana@example.test');
     await seedCourse(w.db, org, { title: 'Fire' });
@@ -236,6 +260,7 @@ describe('checking a file', () => {
   it('knows nobody and nothing of another company', async () => {
     await seedPerson(w.db, w.otherOrg, { email: 'theirs@example.test' });
     const theirs = await seedCourse(w.db, w.otherOrg, { title: 'Theirs' });
+    await seedCourse(w.db, w.otherOrg, { title: 'Fire' });
     await person('ana@example.test');
     await seedCourse(w.db, org, { title: 'Fire' });
     const answer = await check(

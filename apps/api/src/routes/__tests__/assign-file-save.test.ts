@@ -7,9 +7,10 @@ import {
   ErrorBody,
   IMPORT_CHANGED_SINCE,
 } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
+import { assignByFile, schema } from '@open-lms/db';
 import { deactivate, seedCourse, seedPerson } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
+import { peoplePolicy } from '../../people/policy.js';
 
 const { auditEvents, courses, enrolments, mailQueue } = schema;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -222,6 +223,10 @@ describe('what changed since the check', () => {
     ],
     ['a course got the same name', () => seedCourse(w.db, org, { title: 'fire' })],
     ['someone was given one of them', () => enrolled(ana, fire)],
+    [
+      'people are emailed now',
+      () => w.db.insert(schema.courseEmailSettings).values({ organisationId: org }),
+    ],
   ])('stops it: %s', async (_what, change) => {
     const { seen } = await check(file);
     await change();
@@ -244,6 +249,41 @@ describe('what changed since the check', () => {
     await expectChanged(await saveAs(NONE, file));
     expect(await held()).toEqual([]);
   });
+});
+
+it('writes nothing when an end was set while the file was held against the company', async () => {
+  await w.db
+    .insert(enrolments)
+    .values({ organisationId: org, userId: ana, courseId: fire, byHand: false });
+  const other = new Date(endOfDay(dayFromNow(5)));
+  const actor = { id: admin.id, organisationId: org, requestId: null };
+  const policy = peoplePolicy('enrolments.manage');
+  const given = { userId: ana, courseId: fire, dueAt: instant(SOON) };
+  for (const asked of [
+    { endsAt: instant(LATER), endIsNew: true },
+    { endsAt: null, endIsNew: false },
+  ]) {
+    const result = await assignByFile(w.db, actor, policy, async (tx) => {
+      await tx.update(enrolments).set({ endsAt: other }).where(eq(enrolments.userId, ana));
+      return [{ ...given, ...asked }];
+    });
+    expect(result).toEqual({ status: 'changed_since' });
+    expect(await heldBy(ana, fire)).toMatchObject({ byHand: false, dueAt: null, endsAt: null });
+  }
+  expect(await records()).toEqual([]);
+});
+
+it('does not write back an end that was taken away meanwhile', async () => {
+  const endsAt = instant(LATER);
+  await w.db
+    .insert(enrolments)
+    .values({ organisationId: org, userId: ana, courseId: fire, byHand: false, endsAt });
+  const actor = { id: admin.id, organisationId: org, requestId: null };
+  const result = await assignByFile(w.db, actor, peoplePolicy('enrolments.manage'), async (tx) => {
+    await tx.update(enrolments).set({ endsAt: null }).where(eq(enrolments.userId, ana));
+    return [{ userId: ana, courseId: fire, dueAt: null, endsAt, endIsNew: false }];
+  });
+  expect(result).toEqual({ status: 'changed_since' });
 });
 
 describe('who may save a file', () => {

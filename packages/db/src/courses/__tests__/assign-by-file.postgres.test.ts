@@ -5,7 +5,16 @@ import { policy, seedActor } from '../../__tests__/people.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import { type PeopleActor } from '../../people/types.js';
-import { auditEvents, courses, enrolments, groupMembers, groups, users } from '../../schema.js';
+import { CompanyClosedError } from '../../company-access.js';
+import {
+  auditEvents,
+  courses,
+  enrolments,
+  groupMembers,
+  groups,
+  organisations,
+  users,
+} from '../../schema.js';
 import { assignByFile, type Assignment } from '../assign-by-file.js';
 import { heldAmong } from '../assign-file.js';
 import { enrolByHand } from '../enrol-by-hand.js';
@@ -41,7 +50,7 @@ describe.skipIf(!url)('files of assignments on real Postgres', { timeout: 180_00
   afterAll(() => real.close());
 
   const to = (userId: string, courseId: string): Assignment => ({
-    ...{ userId, courseId, dueAt: null, endsAt: null },
+    ...{ userId, courseId, dueAt: null, endsAt: null, endIsNew: false },
   });
   /** Assigns those of them that are not there yet, as the API does. */
   const send = (actor: PeopleActor, asked: readonly Assignment[]) =>
@@ -117,6 +126,21 @@ describe.skipIf(!url)('files of assignments on real Postgres', { timeout: 180_00
       return ids.map((id) => to(id, courseId));
     });
     expect(result).toEqual({ status: 'changed_since' });
+    expect(await count()).toBe(0);
+  });
+
+  it('does not wait for whoever holds the company, as an upload does while it is counted', async () => {
+    const { courseId, ids } = await some(1);
+    await db.transaction(async (tx) => {
+      await tx.select().from(organisations).where(eq(organisations.id, org)).for('no key update');
+      expect(await send(one, [to(ids[0], courseId)])).toEqual({ status: 'assigned' });
+    });
+  });
+
+  it('writes nothing for a company that was closed', async () => {
+    const { courseId, ids } = await some(1);
+    await db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, org));
+    await expect(send(one, [to(ids[0], courseId)])).rejects.toThrow(CompanyClosedError);
     expect(await count()).toBe(0);
   });
 

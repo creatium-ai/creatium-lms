@@ -47,15 +47,16 @@ export async function checkAssignFile(
   const bytes = await readUpload(raw, ASSIGN_FILE_LIMITS.bytes);
   const file = readFile(bytes);
   const judged = await weighLines(db, organisationId, file.lines);
+  const courseEmails = await courseEmailsOn(db, organisationId);
   const shown = shownOf(judged);
   return {
     encoding: file.encoding,
     ignoredColumns: file.ignoredColumns,
     counts: countsOf(judged),
     daysNotUsed: judged.filter(({ notes }) => notes.some((note) => UNUSED.has(note))).length,
-    courseEmails: await courseEmailsOn(db, organisationId),
+    courseEmails,
     rows: shown.map(rowOf),
     rowsLeftOut: judged.length - shown.length,
-    ...(assignmentsOf(judged).length > 0 && { seen: seenKey(bytes, judged) }),
+    ...(assignmentsOf(judged).length > 0 && { seen: seenKey(bytes, judged, courseEmails) }),
   };
 }
