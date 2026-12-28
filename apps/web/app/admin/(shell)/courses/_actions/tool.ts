@@ -6,7 +6,7 @@ import type { ApiFailure } from '../../../../_api/admin-call';
 import { changeCourseTool, fetchCourse } from '../../../../_api/courses';
 import { coursePath } from '../_course/model';
 import { isTooLongAddress } from '../_form/course-form';
-import { failureOf, type Failure } from './outcome';
+import { expiredChoice, failureOf, type Failure } from './outcome';
 
 export type ChangeToolResult =
   | { kind: 'saved' }
@@ -23,6 +23,9 @@ const Chosen = z.strictObject({
 });
 
 const refusedBy = (answer: ApiFailure): ChangeToolResult => {
+  if (expiredChoice(answer)) {
+    return { kind: 'choice_expired' };
+  }
   if (answer.kind !== 'invalid') {
     return failureOf(answer);
   }

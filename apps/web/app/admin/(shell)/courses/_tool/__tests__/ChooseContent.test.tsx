@@ -74,3 +74,31 @@ it.each([
   });
   expect(picked).not.toHaveBeenCalled();
 });
+
+it('keeps waiting when opener isolation makes the window look closed', async () => {
+  popup();
+  const picked = show();
+  const url = 'https://tool.example.org/maps';
+  vi.mocked(poll)
+    .mockResolvedValueOnce({ status: 'waiting' })
+    .mockResolvedValue({ status: 'chosen', title: 'Maps', url });
+  press();
+  const win = vi.mocked(window.open).mock.results.at(-1)!.value;
+  await waitFor(() => expect(HTMLFormElement.prototype.submit).toHaveBeenCalled());
+  win.closed = true;
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('If you closed'), {
+    timeout: 5000,
+  });
+  expect(picked).not.toHaveBeenCalled();
+  await waitFor(() => expect(picked).toHaveBeenCalledOnce(), { timeout: 10000 });
+});
+it('recovers from a rejected poll and a missing answer', async () => {
+  popup();
+  const picked = show();
+  vi.mocked(poll)
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce(null)
+    .mockResolvedValue({ status: 'chosen', title: 'Maps', url: 'https://tool.example.org/' });
+  press();
+  await waitFor(() => expect(picked).toHaveBeenCalledOnce(), { timeout: 10000 });
+});

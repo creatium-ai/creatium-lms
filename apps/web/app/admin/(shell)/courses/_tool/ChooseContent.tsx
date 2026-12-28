@@ -19,6 +19,7 @@ interface Props {
 const messages = {
   waiting: 'Choose content in the other window.',
   blocked: 'Allow pop-ups for this site, then try again.',
+  detached: 'Waiting for your choice. If you closed the window, choose Cancel and try again.',
   closed: 'The window closed without a choice. You can try again.',
   empty: 'The tool returned without any content. Try choosing one item.',
   error: 'The tool reported a problem. Try again or paste a link.',
@@ -56,6 +57,7 @@ async function waitForChoice(
   id: string,
   active: () => boolean,
   onPick: Props['onPick'],
+  detached: () => void,
 ): Promise<State> {
   const start = await begin(id);
   if (!active() || popup.closed) {
@@ -65,7 +67,7 @@ async function waitForChoice(
     return 'failed';
   }
   post(popup, start);
-  return readResult(popup, start.launchId, active, onPick);
+  return readResult(popup, start.launchId, active, onPick, detached);
 }
 
 async function readResult(
@@ -73,18 +75,27 @@ async function readResult(
   choiceId: string,
   active: () => boolean,
   onPick: Props['onPick'],
+  detached: () => void,
 ): Promise<State> {
-  for (;;) {
+  let failures = 0;
+  while (failures < 4) {
     await pause();
     if (!active()) {
       return 'canceled';
     }
-    // A successful return closes the window too. Read once after it closes.
-    const closed = popup.closed;
-    const result = await poll(choiceId);
-    if (!active() || !result) {
-      return 'failed';
+    // A provider's opener policy can sever the handle while the catalog is still open.
+    if (popup.closed) {
+      detached();
     }
+    const result = await poll(choiceId).catch(() => null);
+    if (!active()) {
+      return 'canceled';
+    }
+    if (!result) {
+      failures += 1;
+      continue;
+    }
+    failures = 0;
     if (result.status === 'chosen') {
       onPick({ choiceId, title: result.title, url: result.url });
       return 'chosen';
@@ -92,10 +103,8 @@ async function readResult(
     if (result.status !== 'waiting') {
       return result.status;
     }
-    if (closed) {
-      return 'closed';
-    }
   }
+  return 'failed';
 }
 
 function usePicker({ id, onPick }: Props & { id: string }) {
@@ -116,7 +125,9 @@ function usePicker({ id, onPick }: Props & { id: string }) {
     windowRef.current = popup;
     setState('waiting');
     const active = () => windowRef.current === popup;
-    const result = await waitForChoice(popup, id, active, onPick).catch(() => 'failed' as const);
+    const result = await waitForChoice(popup, id, active, onPick, () => setState('detached')).catch(
+      () => 'failed' as const,
+    );
     if (active()) {
       close();
       setState(result);
@@ -131,7 +142,7 @@ function usePicker({ id, onPick }: Props & { id: string }) {
 function Picker(props: Props & { id: string }): JSX.Element {
   const { disabled } = props;
   const { state, cancel, choose } = usePicker(props);
-  const waiting = state === 'waiting';
+  const waiting = state === 'waiting' || state === 'detached';
   return (
     <div>
       <Button

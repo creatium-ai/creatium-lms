@@ -1,10 +1,10 @@
 import 'server-only';
 import {
   CourseParams,
+  CoursePictureBody,
   CoverPhoto,
   LinkCompletionRule,
   LtiInput,
-  PictureBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
@@ -22,7 +22,7 @@ import { checkForm, FORM_KINDS, type FormValues } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
 import { categoryToSave } from './category-to-save';
 import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
-import { failureOf, type Failure } from './outcome';
+import { expiredChoice, failureOf, type Failure } from './outcome';
 import { atFields, type AtFields } from './refused-save';
 
 export type SaveResult = { kind: 'saved'; id: string; updatedAt?: string } | AtFields | Failure;
@@ -117,6 +117,13 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   if (answer.kind === 'tools_off') {
     return { kind: answer.kind, title: null };
   }
+  return refusedCreation(answer);
+}
+
+function refusedCreation(answer: Parameters<typeof failureOf>[0]): SaveResult {
+  if (expiredChoice(answer)) {
+    return { kind: 'choice_expired' };
+  }
   return answer.kind === 'invalid' && answer.paths.some((path) => path.includes('content'))
     ? { kind: 'conflict' }
     : (atFields(answer) ?? failureOf(answer));
@@ -192,7 +199,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
 /** Sets the person's own picture for a course that is there. */
 export async function sendPicture(id: unknown, input: unknown): Promise<SaveResult> {
   const params = CourseParams.safeParse({ courseId: id });
-  const picture = PictureBody.safeParse(input);
+  const picture = CoursePictureBody.safeParse(input);
   if (!params.success || !picture.success) {
     return BROKEN;
   }
@@ -200,5 +207,5 @@ export async function sendPicture(id: unknown, input: unknown): Promise<SaveResu
   if (!answer.ok && answer.kind === 'conflict' && answer.companyLimit) {
     return { kind: 'no_picture', why: answer.companyLimit.message };
   }
-  return answer.ok ? done(answer.data.id) : failureOf(answer);
+  return answer.ok ? done(answer.data.id) : refusalOf(params.data.courseId, answer);
 }

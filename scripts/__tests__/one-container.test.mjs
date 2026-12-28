@@ -96,11 +96,17 @@ test('only the API and Keycloak receive the optional mail settings', () => {
 });
 
 test('the web app gets both logos and shares its name with the API and Keycloak', () => {
-  const brand = { LMS_NAME: 'Trial', LMS_LOGO: '/white.svg', LMS_LOGO_ON_LIGHT: '/dark.svg' };
+  const brand = {
+    LMS_NAME: 'Trial',
+    LMS_ICON: '/mark.png',
+    LMS_LOGO: '/white.svg',
+    LMS_LOGO_ON_LIGHT: '/dark.svg',
+  };
   const { web, api, keycloak } = settings({ ...env, ...brand });
   for (const [name, value] of Object.entries(brand)) assert.equal(web[name], value);
   assert.equal(api.LMS_NAME, brand.LMS_NAME);
   assert.equal(keycloak.LMS_NAME, brand.LMS_NAME);
+  assert.equal(keycloak.LMS_ICON, brand.LMS_ICON);
 });
 
 test('the web app gets the front page settings, which are off when left out', () => {
@@ -421,3 +427,28 @@ for (const end of ['web exits cleanly', 'SIGTERM', 'API exits before listening']
     }
   });
 }
+
+test('Compose gives the web app and Keycloak the same optional tab icon', () => {
+  const compose = readFileSync('deploy/compose/docker-compose.yml', 'utf8');
+  for (const service of ['web', 'keycloak']) {
+    const block = compose.split('\n  ' + service + ':')[1].split(/\n  \w/)[0];
+    assert.ok(block.includes('LMS_ICON: ${LMS_ICON:-}'), service);
+  }
+  const login = 'deploy/keycloak/themes/open-lms/login/';
+  assert.ok(readFileSync(login + 'theme.properties', 'utf8').includes('lmsIcon=${env.LMS_ICON:}'));
+  assert.ok(
+    readFileSync(login + 'footer.ftl', 'utf8').includes('data-icon="${properties.lmsIcon}"'),
+  );
+});
+
+test('the chart accepts the optional learner icon and passes it to web pods', () => {
+  const chart = 'deploy/helm/open-lms/';
+  const schema = JSON.parse(readFileSync(chart + 'values.schema.json', 'utf8'));
+  assert.equal(schema.properties.learner.properties.icon.type, 'string');
+  assert.match(readFileSync(chart + 'values.yaml', 'utf8'), /^  icon: ''/m);
+  assert.ok(
+    readFileSync(chart + 'templates/_helpers.tpl', 'utf8').includes(
+      'LMS_ICON: {{ .root.Values.learner.icon | quote }}',
+    ),
+  );
+});

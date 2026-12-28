@@ -1,4 +1,5 @@
 'use client';
+import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { ToolLessonFields } from '../_modules/ToolLessonFields';
@@ -19,9 +20,7 @@ export function AddTool({
       returnFocus={returnFocus}
     >
       <ToolLessonFields lesson={lesson} />
-      <div role="alert">
-        {failed ? 'We couldn’t add this item. Check the link or choose content again.' : null}
-      </div>
+      <div role="alert">{failed}</div>
       <Button
         size="lg"
         type="button"
@@ -38,7 +37,7 @@ export function AddTool({
 function useAddTool(onClose: () => void) {
   const lesson = useToolLesson({ was: null, isWanted: true });
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState('');
   const save = async () => {
     const item = lesson.check('new');
     if (item?.content.kind !== 'lti') {
@@ -51,9 +50,14 @@ function useAddTool(onClose: () => void) {
       content: { ...rest, url: url || undefined },
     }).catch(() => false);
     setBusy(false);
-    setFailed(!ok);
-    if (ok) {
+    if (ok === true) {
       onClose();
+    } else {
+      setFailed(
+        ok === 'choice_expired'
+          ? CHOICE_EXPIRED
+          : 'We couldn’t add this item. Check the link or choose content again.',
+      );
     }
   };
   return { lesson, busy, failed, save };

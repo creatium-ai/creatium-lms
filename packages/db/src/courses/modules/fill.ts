@@ -8,16 +8,7 @@ type HeldItems = ReadonlyMap<string, ReadItem>;
 function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
   const before = held.get(item.id ?? '');
   if (content) {
-    const columns = itemColumns(content);
-    if (
-      !content.choiceId &&
-      before?.ltiToolId &&
-      before.ltiToolId === columns.ltiToolId &&
-      before.contentUrl === columns.contentUrl
-    ) {
-      columns.ltiParams = before.ltiParams ?? null;
-    }
-    return { ...item, ...columns };
+    return { ...item, ...itemColumns(content) };
   }
   if (!before) {
     return undefined;

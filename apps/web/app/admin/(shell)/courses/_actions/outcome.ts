@@ -15,6 +15,8 @@ export type Failure =
   | { kind: 'published_meanwhile' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
+  /** What the author chose in the tool's own window can no longer be saved. */
+  | { kind: 'choice_expired' }
   /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
   | { kind: 'tool_refused'; title: string | null }
   /** This server opens no outside tools. `title`: the lesson that would open one, when known. */
@@ -24,12 +26,12 @@ export type Failure =
    * `updatedAt` is that of the rest, when it was saved with it.
    */
   | { kind: 'no_picture'; why?: string; updatedAt?: string }
-  /** After a lost answer: the course has another category by now, and nothing was saved. */
+  /** The course has another category by now than the form showed, and nothing was saved. */
   | { kind: 'category_moved'; category: string }
   /** Someone else changed the same fields. `now`: the course as it is, null when it was not read. */
-  | { kind: 'changed_meanwhile'; now: SeenForm | null }
-  /** No answer came, so the change may or may not have been saved. */
-  | { kind: 'unreachable' }
+  | { kind: 'changed_meanwhile'; now: SeenForm | null; detailsSaved?: true }
+  /** No clear answer. A request ID (or null) means the reply could not be read. */
+  | { kind: 'unreachable'; requestId?: string | null }
   | { kind: 'failed'; requestId: string | null };
 
 /** Every reason but those that only a save of the modules, of a tool, or of the picture, has. */
@@ -39,6 +41,7 @@ export function failureOf(failure: ApiFailure): Exclude<
     kind:
       | 'published_meanwhile'
       | 'not_in_library'
+      | 'choice_expired'
       | 'tool_refused'
       | 'tools_off'
       | 'no_picture'
@@ -58,10 +61,15 @@ export function failureOf(failure: ApiFailure): Exclude<
       return { kind: 'conflict' };
     case 'unavailable':
       return { kind: 'unreachable' };
-    case 'error':
     case 'unreadable':
+      return { kind: 'unreachable', requestId: failure.requestId };
+    case 'error':
       return { kind: 'failed', requestId: failure.requestId };
     default:
       return { kind: 'failed', requestId: null };
   }
+}
+
+export function expiredChoice(answer: ApiFailure): boolean {
+  return answer.kind === 'invalid' && answer.paths.some((path) => path.endsWith('.choiceId'));
 }

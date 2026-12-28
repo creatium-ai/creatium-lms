@@ -73,16 +73,23 @@ describe('what the company sign-in page can show', () => {
   const look = { mainColor: '#10515a', accentColor: '#C2410C' };
 
   it('allows the standard colors, no logo and no picture', () => {
-    const plain = { name, look: null, logo: null, signIn: null };
+    const plain = { name, look: null, logo: null, icon: null, signIn: null };
     expect(CompanySignIn.parse(plain)).toEqual(plain);
   });
 
   it('keeps only the name, colors and picture versions', () => {
-    const source = { name, look, logo: { version, data: 'UklGRg==' }, signIn: { version } };
+    const source = {
+      name,
+      look,
+      icon: { version },
+      logo: { version, data: 'UklGRg==' },
+      signIn: { version },
+    };
     expect(CompanySignIn.parse({ ...source, background: { version }, id: 'private' })).toEqual({
       name,
       look: { mainColor: '#10515A', accentColor: '#C2410C' },
       logo: { version },
+      icon: { version },
       signIn: { version },
     });
   });
@@ -96,7 +103,8 @@ describe('what the company sign-in page can show', () => {
     { logo: { version: 'old' } },
   ])('rejects invalid sign-in details %j', (changes) => {
     expect(
-      CompanySignIn.safeParse({ name, look, logo: null, signIn: null, ...changes }).success,
+      CompanySignIn.safeParse({ name, look, logo: null, icon: null, signIn: null, ...changes })
+        .success,
     ).toBe(false);
   });
 });

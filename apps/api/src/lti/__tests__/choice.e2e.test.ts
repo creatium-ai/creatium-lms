@@ -177,6 +177,17 @@ it('keeps verified parameters on lessons and copies from the library and clears 
   for (const row of rows) {
     expect(JSON.parse(row.ltiParams ?? 'null')).toMatchObject({ custom: item.custom });
   }
+  await world.db.delete(schema.ltiChoices).where(eq(schema.ltiChoices.id, content.choiceId));
+  const retry = [
+    { ...lesson, id: first.id },
+    { id: second.id, title: 'Maps' },
+  ];
+  const again = await admin.call('put', path, {
+    revision,
+    modules: [{ id: modules[0].id, title: 'Maps', items: retry }],
+  });
+  expect(again.status).toBe(200);
+  expect((await read()).find((row) => row.id === first.id)?.ltiParams).toBe(rows[0].ltiParams);
   const change = {
     ...lesson,
     id: first.id,
@@ -184,7 +195,7 @@ it('keeps verified parameters on lessons and copies from the library and clears 
   };
   const items = [change, { id: second.id, title: 'Kept' }];
   const result = await admin.call('put', path, {
-    revision,
+    revision: CourseModules.parse(again.body).revision,
     modules: [{ id: modules[0].id, title: 'Maps', items }],
   });
   expect(result.status).toBe(200);
@@ -253,4 +264,33 @@ it('shares the instructor role and only the allowed fields on a connected instal
   } finally {
     await connected.close();
   }
+});
+
+it('reuses stored parameters only at the saved address after expiry', async () => {
+  const { post, sign, content } = await picker();
+  expect((await post(await sign())).status).toBe(200);
+  const body = { title: 'Maps', content };
+  const course = Course.parse((await admin.call('post', '/courses', body)).body);
+  const library = LibraryItem.parse((await admin.call('post', '/library-items', body)).body);
+  await world.db
+    .update(schema.ltiChoices)
+    .set({ expiresAt: new Date(0) })
+    .where(eq(schema.ltiChoices.id, content.choiceId));
+  const retry = await admin.call('patch', '/courses/' + course.id, { content });
+  expect(retry.status).toBe(200);
+  expect((await admin.call('patch', '/library-items/' + library.id, { content })).status).toBe(200);
+  for (const table of [schema.courses, schema.libraryItems] as const) {
+    const rows = await world.db
+      .select({ params: table.ltiParams })
+      .from(table)
+      .where(eq(table.ltiToolId, content.toolId));
+    expect(JSON.parse(rows[0].params ?? 'null')).toMatchObject({ custom: item.custom });
+  }
+});
+it('explains a lost choice on a new item', async () => {
+  const { content } = await picker();
+  await world.db.delete(schema.ltiChoices).where(eq(schema.ltiChoices.id, content.choiceId));
+  const response = await admin.call('post', '/courses', { title: 'Maps', content });
+  expect(response.status).toBe(400);
+  expect(JSON.stringify(response.body)).toContain('The time to use this choice ran out.');
 });

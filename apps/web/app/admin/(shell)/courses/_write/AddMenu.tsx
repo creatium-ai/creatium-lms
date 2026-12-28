@@ -121,6 +121,7 @@ export function AddMenu({ editor, menu, zoom }: AddMenuProps): JSX.Element {
           type="button"
           tabIndex={-1}
           aria-hidden="true"
+          aria-expanded={menu.way !== null}
           style={{ top: top + height / 2 }}
           onMouseDown={(event) => event.preventDefault()}
           onClick={menu.toggle}

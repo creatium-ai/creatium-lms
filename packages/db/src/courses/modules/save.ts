@@ -155,12 +155,13 @@ async function completed(
   tx: Transaction,
   { organisationId, id }: AuditActor,
   { modules: sent, mayOpenAt = overHttps }: SavedModules,
+  held: HeldItems,
 ): Promise<CopiedModule[] | Extract<SaveModulesResult, { at: NotOffered }>> {
   const copied = await copiedIn(tx, organisationId, sent);
   if (!Array.isArray(copied)) {
     return { status: 'not_offered', at: copied };
   }
-  return withLiveTools(tx, organisationId, id, copied, mayOpenAt);
+  return withLiveTools(tx, { organisationId, userId: id, held }, copied, mayOpenAt);
 }
 
 // One that was there before stays while the course is unpublished: its author can take it out.
@@ -194,12 +195,12 @@ async function saveInto(
   if (refused) {
     return { status: refused };
   }
-  const complete = await completed(tx, actor, saved);
+  const modules = current.modules.map((one) => ({ ...one, items: one.items.filter(canBeItem) }));
+  const held = new Map(modules.flatMap(({ items }) => items).map((i) => [i.id, i]));
+  const complete = await completed(tx, actor, saved, held);
   if (!Array.isArray(complete)) {
     return complete;
   }
-  const modules = current.modules.map((one) => ({ ...one, items: one.items.filter(canBeItem) }));
-  const held = new Map(modules.flatMap(({ items }) => items).map((i) => [i.id, i]));
   const ready = prepare(modules, complete, held);
   if (typeof ready === 'string') {
     return { status: ready };

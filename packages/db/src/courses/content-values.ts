@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
-import { readChoice } from '../lti/choices.js';
+import { ChoiceExpiredError, readChoice } from '../lti/choices.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { courses, type courseItems } from '../schema.js';
 
@@ -120,25 +120,13 @@ export async function withLiveTool<T extends CourseContentValues>(
     return undefined;
   }
   const contentUrl = content.contentUrl || tool.targetLinkUri;
-  if (content.choiceId) {
-    const chosen = await choiceFor(
-      tx,
-      { organisationId, userId },
-      content.choiceId,
-      tool.id,
-      contentUrl,
-    );
-    if (!chosen) {
-      return undefined;
-    }
-    return { ...content, contentUrl, ltiParams: chosen.params };
-  }
   const same = previous?.ltiToolId === tool.id && previous.contentUrl === contentUrl;
-  return {
-    ...content,
-    contentUrl,
-    ltiParams: same ? previous.ltiParams : content.ltiParams,
-  };
+  const saved = same ? previous.ltiParams : undefined;
+  const owner = { organisationId, userId };
+  const ltiParams = content.choiceId
+    ? await choiceFor(tx, owner, content.choiceId, { toolId: tool.id, url: contentUrl, saved })
+    : (saved ?? content.ltiParams);
+  return { ...content, contentUrl, ltiParams };
 }
 
 /** Whether it can be opened as it is: a video at an address needs its length. */
@@ -157,16 +145,17 @@ async function choiceFor(
   tx: Transaction,
   owner: { organisationId: string; userId?: string | null },
   id: string,
-  toolId: string,
-  url: string,
+  { toolId, url, saved }: { toolId: string; url: string; saved?: string | null },
 ) {
   const { organisationId, userId } = owner;
-  if (!userId) {
-    return undefined;
+  const found = userId && (await readChoice(tx, id, { organisationId, userId }));
+  // A draft may still carry its last reference after the temporary row was pruned.
+  if (!found && saved) {
+    return saved;
   }
-  const found = await readChoice(tx, id, { organisationId, userId });
-  const choice = found?.choice;
-  return choice?.toolId === toolId && choice.outcome === 'chosen' && choice.url === url
-    ? choice
-    : undefined;
+  const choice = found && found.choice;
+  if (!choice || choice.toolId !== toolId || choice.outcome !== 'chosen' || choice.url !== url) {
+    throw new ChoiceExpiredError();
+  }
+  return choice.params;
 }

@@ -127,6 +127,7 @@ const VideoInput = z.strictObject({
 
 export const LtiInput = z.strictObject({
   kind: z.literal('lti'),
+  /** Reference to the verified selection, bound to this author, tool and address. */
   choiceId: z.guid().optional(),
   /** A registered LTI tool of the organisation; the tool reports completion. */
   toolId: z.guid(),

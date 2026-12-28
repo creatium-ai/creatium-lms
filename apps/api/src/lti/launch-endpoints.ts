@@ -11,8 +11,7 @@ import {
 import { lti } from '@open-lms/standards';
 import { choiceToken } from './choice-return.js';
 import { launchFor } from './claims.js';
-import { logLaunched, logOverHttp } from './log-lines.js';
-import { mayOpenAt } from './opens-at.js';
+import { logLaunched, refusedAddress } from './log-lines.js';
 import { readSignIn, type Refused } from './sign-in-request.js';
 import {
   answerPage,
@@ -50,12 +49,6 @@ function startOf(req: Request): { launch: string; key: string } | undefined {
     ? { launch, key }
     : undefined;
 }
-
-/** Looked at again as it opens: it can be from when this install allowed http. */
-const isOverHttp = (
-  ctx: LtiContext,
-  { targetLinkUri }: Pick<StartedLaunch, 'targetLinkUri'>,
-): boolean => targetLinkUri !== null && !mayOpenAt(() => ctx)(targetLinkUri);
 
 type Tool = NonNullable<Awaited<ReturnType<typeof findLtiTool>>>;
 
@@ -98,12 +91,8 @@ async function start(ctx: LtiContext, req: Request, res: Response): Promise<void
     page(ctx, res, 400);
     return;
   }
-  if (isOverHttp(ctx, started) || !mayOpenAt(() => ctx)(tool.loginUrl)) {
-    if ('courseId' in started) {
-      logOverHttp(ctx, res, started);
-    }
-    answerPage(res, 409, NOT_NOW, ctx.settings.frameAncestors);
-    return;
+  if (refusedAddress(ctx, res, started, tool.loginUrl)) {
+    return answerPage(res, 409, NOT_NOW, ctx.settings.frameAncestors);
   }
   setBindCookie(res, {
     launchId: started.launchId,

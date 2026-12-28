@@ -38,6 +38,7 @@ const toolFields = {
   redirectUris: z.array(ContentUrl).min(1).max(MAX_REDIRECT_URIS).refine(unique, 'Each once'),
   /** Where a course of this tool starts unless the course says otherwise. */
   targetLinkUri: ContentUrl,
+  /** Optional Deep Linking target. Without it the tool accepts pasted addresses only. */
   deepLinkUrl: ContentUrl.nullish(),
   key: LtiToolKeyInput,
   /** Sent to the tool with every launch, as LTI custom parameters. */
@@ -83,6 +84,7 @@ export const LtiTool = z.object({
   loginUrl: z.string(),
   redirectUris: z.array(z.string()),
   targetLinkUri: z.string(),
+  /** Optional Deep Linking target. Without it the tool accepts pasted addresses only. */
   deepLinkUrl: z.string().nullish(),
   key: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('jwks_url'), url: z.string() }),
@@ -126,8 +128,9 @@ export const LtiToolChoices = z.object({
       id: z.guid(),
       name: z.string(),
       /** Whether it ever sent this company a finished result. An older API leaves it out. */
-      canChoose: z.boolean().optional(),
       hasResults: z.boolean().optional(),
+      /** Whether this tool offers a content picker to authors. */
+      canChoose: z.boolean().optional(),
     }),
   ),
   isOff: z.boolean().optional(),
@@ -157,3 +160,5 @@ export const ChoiceResult = z.discriminatedUnion('status', [
   z.object({ status: z.enum(['waiting', 'empty', 'error', 'expired']) }),
 ]);
 export type ChoiceResult = z.infer<typeof ChoiceResult>;
+
+export const CHOICE_EXPIRED = 'The time to use this choice ran out. Choose the content again.';

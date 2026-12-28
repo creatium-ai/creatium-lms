@@ -25,22 +25,28 @@ it('binds a choice to its author and company, spends once and expires', async ()
     const startHash = digest(secret()),
       bind = digest(secret());
     const { launchId: id } = await openChoice(t.db, { ...owner, toolId, targetLinkUri, startHash });
+    expect((await readChoice(t.db, id, owner))?.choice.expiresAt.getTime()).toBeLessThanOrEqual(
+      Date.now() + 300_000,
+    );
     expect(await startChoice(t.db, id, startHash, bind)).toBeDefined();
     expect(await startChoice(t.db, id, startHash, bind)).toBeUndefined();
     expect(await authenticateChoice(t.db, id, bind, targetLinkUri, () => true)).toBeDefined();
     const seen = await readChoice(t.db, id);
+    expect(seen?.choice.expiresAt.getTime()).toBeGreaterThan(Date.now() + 3590_000);
     expect(seen).toBeDefined();
     if (!seen) {
       return;
     }
-    const result = { outcome: 'empty' as const, nonce: secret() };
+    const result = { outcome: 'chosen' as const, url: targetLinkUri, nonce: secret() };
     expect(await finishChoice(t.db, seen, result, () => false)).toBe(false);
     expect(await finishChoice(t.db, seen, result, () => true)).toBe(true);
     expect(await finishChoice(t.db, seen, result, () => true)).toBe(false);
     expect(
       await readChoice(t.db, id, { ...owner, organisationId: crypto.randomUUID() }),
     ).toBeUndefined();
-    expect(await readChoice(t.db, id, owner)).toBeDefined();
+    expect((await readChoice(t.db, id, owner))?.choice.expiresAt.getTime()).toBeGreaterThan(
+      Date.now() + 86390_000,
+    );
     const next = await openChoice(t.db, { ...owner, toolId, targetLinkUri, startHash });
     await startChoice(t.db, next.launchId, startHash, bind);
     await authenticateChoice(t.db, next.launchId, bind, targetLinkUri, () => true);

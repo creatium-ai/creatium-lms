@@ -619,10 +619,24 @@
       "breakpoints": true
     },
     {
-      "idx": 88,
+      "idx": 90,
       "version": "7",
-      "when": 1798448945021,
-      "tag": "0088_lti_deep_linking",
+      "when": 1798425865674,
+      "tag": "0090_invite_mail_begun",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798457098925,
+      "tag": "0091_brand_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798470055971,
+      "tag": "0092_lti_deep_linking",
       "breakpoints": true
     }
   ]

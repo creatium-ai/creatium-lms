@@ -9,6 +9,9 @@ import { rowsIn, subjectOf, LAUNCH_LIFETIME_SECONDS } from './launches.js';
 import { type PendingLaunch, type AuthenticatedLaunch } from './launch-auth.js';
 import { type LtiToolRow } from './tools.js';
 
+const CHOOSING_SECONDS = 60 * 60;
+const RESULT_SECONDS = 24 * 60 * 60;
+
 type Choice = typeof c.$inferSelect;
 type Owner = Pick<Choice, 'organisationId' | 'userId'>;
 type Allowed = (roles: string[]) => boolean;
@@ -99,7 +102,8 @@ export function authenticateChoice(
     }
     const [row] = await rowsIn<ChoiceLaunch>(
       tx,
-      sql`update lti_choices l set authenticated_at=now()
+      sql`update lti_choices l set authenticated_at=now(),
+        expires_at=clock_timestamp()+make_interval(secs=>${CHOOSING_SECONDS})
         from lti_tools t, users u, lti_subjects s
         where l.id = ${id} and l.organisation_id = ${owner.organisationId} and l.authenticated_at is null and l.expires_at > clock_timestamp()
           and t.id = l.tool_id and t.organisation_id = l.organisation_id and t.removed_at is null and t.deep_link_url = l.target_link_uri
@@ -155,6 +159,9 @@ function nonceUsed(error: unknown) {
   );
 }
 
+const resultExpiry = (outcome: Selection['outcome']) =>
+  outcome === 'chosen' ? sql`clock_timestamp()+make_interval(secs=>${RESULT_SECONDS})` : undefined;
+
 export async function finishChoice(
   db: Database,
   seen: { choice: Choice; tool: LtiToolRow },
@@ -171,7 +178,7 @@ export async function finishChoice(
       const params = parameters(tool.id, result);
       const rows = await tx
         .update(c)
-        .set({ nonce, outcome, title, url, params })
+        .set({ nonce, outcome, title, url, params, expiresAt: resultExpiry(outcome) })
         .where(
           and(
             live(choice.id),
@@ -193,3 +200,5 @@ export async function finishChoice(
     throw error;
   }
 }
+
+export class ChoiceExpiredError extends Error {}

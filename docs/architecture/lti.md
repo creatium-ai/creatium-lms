@@ -103,11 +103,11 @@ still works. Picking fills in the form. Nothing in the course or library changes
  normal save with choiceId      → copy the verified parameters
 ```
 
-| Table                                      | Purpose                                                                                                               |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `lti_tools`                                | Optional `deep_link_url`                                                                                              |
-| `lti_choices`                              | Five-minute session with start and browser hashes, random data, author, organisation, tool, response nonce and result |
-| `courses`, `course_items`, `library_items` | `lti_params` holds the tool, exact address and selected custom parameters                                             |
+| Table                                      | Purpose                                                                                                   |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `lti_tools`                                | Optional `deep_link_url`                                                                                  |
+| `lti_choices`                              | Session with start and browser hashes, random data, author, organisation, tool, response nonce and result |
+| `courses`, `course_items`, `library_items` | `lti_params` holds the tool, exact address and selected custom parameters                                 |
 
 The picker sends the same pairwise subject and follows the same sharing policy as a lesson,
 including `CONTEXT_INSTALL_MODE`. The role, when shared, is Instructor. There is no enrolment,
@@ -116,7 +116,13 @@ attempt, resource link or grade service in the request. The settings accept one
 A title, falling back to text, becomes one line of at most 200 characters. Tool HTML and error
 messages are never displayed. An empty return and a signed tool error have separate statuses.
 
-The popup has no opener. The author polls through the signed-in API. A cross-site form POST
+The start key and browser sign-in expire five minutes after the author starts. Authentication
+gives the author 60 minutes to choose. A successful selection gives the author 24 hours from
+its return to read and save it. These windows do not extend the signed response's lifetime.
+
+The popup has no opener. The author polls through the signed-in API. A provider's opener
+policy can make an open window look closed. Polling continues until a result, cancellation,
+expiry or four consecutive failed reads. A cross-site form POST
 cannot rely on the LMS sign-in cookie and the browser cookie was spent at authentication.
 The return URL names the session. Its tool supplies the verification keys. The signed response
 must name that client as issuer and this platform alone as audience, with a matching authorized
@@ -127,7 +133,9 @@ and unchanged registration again. Starting another choice prunes this company's 
 more than a day past expiry. Neither moves nor personal downloads carry these temporary rows.
 
 Only the initiating author may read and use the choice while it is live. Save checks the tool
-and address too. The browser cannot supply parameters. Up to 50 string values of 1,024
+and address too. After expiry or cleanup a retry may keep the parameters already stored on
+that same course, library item or lesson ID at the same tool and address. A new item or a
+different destination requires a fresh choice. The browser cannot supply parameters. Up to 50 string values of 1,024
 characters with names up to 64 characters override registration defaults for this resource.
 A new pick replaces them, even at the same address. Title edits keep them. Changing the tool
 or address drops them. Launch also checks the stored binding in case an older API edited the row.
@@ -251,18 +259,19 @@ time has no end (a unique index), and rotations take turns under an advisory loc
 One line per event, with ids only: never a name, an address, a score or a comment. Each also
 carries the request's `reqId`.
 
-| Message                     | Fields                                                                                                             |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `lti picker opened`         | `organisationId`, `userId`, `toolId`, `launchId`                                                                   |
-| `lti picker returned`       | `launchId`                                                                                                         |
-| `lti picker refused`        | `launchId` when present and valid                                                                                  |
-| `lti tool launched`         | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson               |
-| `lti launch failed`         | `launchId`, `error`, `stack` (error level): the install's own fault                                                |
-| `lti launch refused`        | `organisationId`, `itemId`, `toolId`, `launchId` and `reason`: `http_address`, a lesson from when http was allowed |
-| `lti score taken`           | `toolId`, `organisationId`, `lineItemId`, `subject`                                                                |
-| `lti score ignored`         | the same and `reason`: `stale`, a score as new or newer is kept                                                    |
-| `lti score refused`         | the same and `reason`; `subject` only when the person is one the LMS knows                                         |
-| `lti tool keys unavailable` | `toolId` and `reason` (error level): why its key set could not be read, as a code such as `ENOTFOUND`              |
+| Message                     | Fields                                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `lti launch refused`        | `organisationId`, `toolId`, `launchId` and reason `http_login` when a learner or picker would sign in over disallowed HTTP |
+| `lti picker opened`         | `organisationId`, `userId`, `toolId`, `launchId`                                                                           |
+| `lti picker returned`       | `launchId`                                                                                                                 |
+| `lti picker refused`        | `launchId` when present and valid                                                                                          |
+| `lti tool launched`         | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson                       |
+| `lti launch failed`         | `launchId`, `error`, `stack` (error level): the install's own fault                                                        |
+| `lti launch refused`        | `organisationId`, `itemId`, `toolId`, `launchId` and `reason`: `http_address`, a lesson from when http was allowed         |
+| `lti score taken`           | `toolId`, `organisationId`, `lineItemId`, `subject`                                                                        |
+| `lti score ignored`         | the same and `reason`: `stale`, a score as new or newer is kept                                                            |
+| `lti score refused`         | the same and `reason`; `subject` only when the person is one the LMS knows                                                 |
+| `lti tool keys unavailable` | `toolId` and `reason` (error level): why its key set could not be read, as a code such as `ENOTFOUND`                      |
 
 `subject` is the id the tool knows the person by (`lti_subjects`). A refusal's reason is one of
 `invalid_token`, `insufficient_scope`, `wrong_media_type`, `not_a_score`, `in_the_future`,
