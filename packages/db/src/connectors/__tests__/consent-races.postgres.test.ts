@@ -199,10 +199,11 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
       const signIn = { provider, coachesMayUse: true, readyMadeClientId: null, ...word };
       await startSignIn(db, person, { ...signIn, stateHash });
       return async (on: Database = db) => {
-        const begun = await takeSignIn(on, person, stateHash);
+        const finishId = 'a'.repeat(64);
+        const begun = await takeSignIn(on, person, stateHash, finishId);
         const key = { sealedKey: 'new', sealedWith: 'new' };
         const agreed = begun && { to: SOURCES[provider], at: begun.beganAt };
-        return saveOwnConnection(on, me, OWN, { provider, ...key, agreed });
+        return saveOwnConnection(on, me, OWN, { provider, ...key, agreed }, finishId);
       };
     }
 

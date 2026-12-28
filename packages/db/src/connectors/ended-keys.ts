@@ -4,6 +4,7 @@ import { openOrganisation } from '../company-access.js';
 import { connectorConnections, endedConnectorKeys } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type SealedKey } from './connections.js';
+import { invalidateFinishes } from './finish-marker.js';
 
 /** Longer than a provider may take, so a second server only takes over from one that ended. */
 const TURN_MINUTES = 5;
@@ -74,19 +75,35 @@ export async function restoreEndedTry(db: Database, key: EndedKey): Promise<void
     .where(sameTurn(key));
 }
 
+function inTurn(key: EndedKey, timeoutMs: number) {
+  return and(
+    sameTurn(key),
+    sql`${endedConnectorKeys.nextTryAt} > clock_timestamp() + ${timeoutMs} * interval '1 millisecond'`,
+  );
+}
+
 /** A slow worker must still own the key for the whole provider timeout. */
 export async function holdsEndedTurn(db: Database, key: EndedKey, timeoutMs: number) {
-  const { id, nextTryAt } = endedConnectorKeys;
-  const [row] = await db
-    .select({ id })
-    .from(endedConnectorKeys)
-    .where(
-      and(
-        sameTurn(key),
-        sql`${nextTryAt} > clock_timestamp() + ${timeoutMs} * interval '1 millisecond'`,
-      ),
-    );
+  const { id } = endedConnectorKeys;
+  const [row] = await db.select({ id }).from(endedConnectorKeys).where(inTurn(key, timeoutMs));
   return Boolean(row);
+}
+
+export async function prepareEndedRevoke(db: Database, key: EndedKey, timeoutMs: number) {
+  const ready = await db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({ id: endedConnectorKeys.id })
+      .from(endedConnectorKeys)
+      .where(inTurn(key, timeoutMs))
+      .for('update');
+    if (!owned) {
+      return false;
+    }
+    await invalidateFinishes(tx, key, grantFamily(key.provider));
+    return true;
+  });
+  // Waiting for marker locks may have consumed the provider's remaining time.
+  return ready && (await holdsEndedTurn(db, key, timeoutMs));
 }
 
 /** A connection that could be lost by revoking this person's old token. */

@@ -11,6 +11,7 @@ import { startSignIn, type Caller, type SignIn } from '../../__tests__/sign-in.j
 import { logTo } from '../../http/request-context.js';
 import { secretBox } from '../../modules/connectors/secret-box.js';
 import { type Connectors } from '../../modules/connectors/settings.js';
+import { forgetEnded } from '../../modules/connectors/forget-ended.js';
 import { syncDue } from '../../modules/connectors/sync.js';
 
 const MINE = '/me/connectors';
@@ -161,6 +162,34 @@ describe('connecting my own Google Drive', () => {
   });
 });
 
+function pauseAfterValidation() {
+  const checked = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const drive = googleDriveProvider();
+  const personal = {
+    returnUrl: RETURN_URL,
+    providers: [
+      {
+        ...drive,
+        open: (...args: Parameters<typeof drive.open>) => {
+          const session = drive.open(...args);
+          return {
+            ...session,
+            check: async (...checkArgs: Parameters<typeof session.check>) => {
+              await session.check(...checkArgs);
+              checked.resolve();
+              await resume.promise;
+            },
+          };
+        },
+      },
+    ],
+  };
+  connectors = { ...connectors, personal };
+  server = loggedApp({ db: t.db, authenticate: signIn.authenticate, connectors });
+  return { checked, resume };
+}
+
 describe('a sign-in that should not work', () => {
   it('is refused for anyone but the person who started it, and works once', async () => {
     const back = google.approve(await urlFor(ada), 'ada');
@@ -179,6 +208,67 @@ describe('a sign-in that should not work', () => {
     await finish(ada, first).expect(400);
     expect(await connections()).toEqual([]);
   });
+
+  it('refuses a validated sign-in when the previous grant was revoked before saving', async () => {
+    await connect(ada, 'ada');
+    const [previous] = await connections();
+    if (!previous) {
+      throw new Error('Expected an old connection');
+    }
+    const { organisationId, userId, provider, sealedKey, sealedWith } = previous;
+    await t.db.delete(schema.connectorConnections);
+    await t.db.insert(schema.endedConnectorKeys).values({
+      id: crypto.randomUUID(),
+      organisationId,
+      userId,
+      provider,
+      sealedKey,
+      sealedWith,
+    });
+
+    const { checked, resume } = pauseAfterValidation();
+    const back = google.approve(await urlFor(ada), 'ada');
+    const callback = finish(ada, back).then((response) => response);
+    try {
+      await Promise.race([checked.promise, callback]);
+      await forgetEnded(t.db, connectors, logTo(server.logger));
+      expect(await t.db.select().from(schema.endedConnectorKeys)).toEqual([]);
+    } finally {
+      resume.resolve();
+    }
+
+    const result = await callback;
+    expect(result.status).toBe(400);
+    expect(result.body.error.message).toMatch(/connect again/i);
+    expect(await connections()).toEqual([]);
+    await finish(ada, back).expect(400);
+  });
+
+  it.each(['expired', 'replaced'] as const)(
+    'refuses a sign-in that was %s while checking the provider',
+    async (change) => {
+      const { checked, resume } = pauseAfterValidation();
+      const back = google.approve(await urlFor(ada), 'ada');
+      const callback = finish(ada, back).then((response) => response);
+      let next: string | undefined;
+      try {
+        await Promise.race([checked.promise, callback]);
+        if (change === 'expired') {
+          await t.db.update(schema.connectorSignIns).set({ expiresAt: new Date(0) });
+        } else {
+          next = await urlFor(ada);
+        }
+      } finally {
+        resume.resolve();
+      }
+      expect((await callback).status).toBe(400);
+      expect(await connections()).toEqual([]);
+      if (next) {
+        await finish(ada, google.approve(next, 'ada')).expect(200);
+        expect(await connections()).toHaveLength(1);
+      }
+    },
+  );
 
   it('says what went wrong at Google, and stores nothing', async () => {
     const message = async (body: { state: string; code: string }, status: number) =>
@@ -313,7 +403,7 @@ describe('after connecting', () => {
     expect(await mine(ada)).toMatchObject([{ status: 'connected', problem: null }]);
   });
 
-  it('deletes and revokes the account of someone who is deactivated, and nobody else’s', async () => {
+  it('deletes and revokes the account of someone who is deactivated, and nobody elseÃ¢â‚¬â„¢s', async () => {
     await connect(ada, 'ada');
     await connect(bo, 'bo');
     await sync();

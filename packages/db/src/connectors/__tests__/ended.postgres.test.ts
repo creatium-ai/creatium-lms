@@ -8,11 +8,14 @@ import { saveOwnConnection } from '../connections.js';
 import {
   dropEndedKey,
   holdsEndedTurn,
+  prepareEndedRevoke,
   replacementKey,
   restoreEndedTry,
   takeEndedKey,
 } from '../ended-keys.js';
 import { endConnections } from '../ended.js';
+import { finishSignIn } from '../finish-marker.js';
+import { startSignIn, takeSignIn } from '../sign-ins.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 
@@ -119,6 +122,37 @@ describe.runIf(url)('several servers that end connections at once', () => {
     expect(await holdsEndedTurn(db, first, 5000)).toBe(false);
     expect(await holdsEndedTurn(db, second, 5000)).toBe(true);
     expect(await connect()).toBe('revoking');
+  });
+
+  it('invalidates a checked Calendar exchange before revoking Drive', async () => {
+    await reconnect();
+    const [owner] = await db.select().from(endedConnectorKeys);
+    assert.isDefined(owner);
+    const stateHash = 'a'.repeat(64);
+    const finishId = 'b'.repeat(64);
+    const pending = {
+      provider: 'google_calendar',
+      stateHash,
+      sealedKey: 'pending',
+      sealedWith: 'test',
+      coachesMayUse: false,
+      readyMadeClientId: null,
+    };
+    await startSignIn(db, owner, pending);
+    expect(await takeSignIn(db, owner, stateHash, finishId)).toBeDefined();
+    expect(await takeSignIn(db, owner, finishId, stateHash)).toBeUndefined();
+
+    const turn = await takeEndedKey(db);
+    assert.isDefined(turn);
+    expect(await prepareEndedRevoke(db, turn, 5000)).toBe(true);
+    expect(await finishSignIn(db, owner, finishId, true)).toBe(false);
+    await startSignIn(db, owner, pending);
+    expect(await takeSignIn(db, owner, stateHash, finishId)).toBeUndefined();
+
+    await dropEndedKey(db, turn);
+    expect(await takeSignIn(db, owner, stateHash, finishId)).toBeDefined();
+    expect(await prepareEndedRevoke(db, turn, 5000)).toBe(false);
+    expect(await finishSignIn(db, owner, finishId, true)).toBe(true);
   });
 
   /** One round of a server. It ends with a key in its hands after `stopsAfter` of them. */

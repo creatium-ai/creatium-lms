@@ -7,6 +7,7 @@ import {
 } from '@open-lms/connectors';
 import {
   findApp,
+  finishSignIn,
   resealApp,
   startSignIn,
   takeSignIn,
@@ -145,6 +146,7 @@ export interface Finished {
   /** They were told that coaches may use what is read, and went on. */
   coachesMayUse: boolean;
   beganAt: Date;
+  finishId: string;
   readyMadeClientId: string | null;
   /** Throws `ConnectorError` when the provider does not give a token that can read. */
   token: () => Promise<string>;
@@ -157,9 +159,13 @@ export async function resumeSignIn(
   person: SignInOwner,
   { state, code }: { state: string; code: string },
 ): Promise<Finished | undefined> {
-  const taken = await takeSignIn(db, person, sha256(state).digest('hex'));
+  const finishId = randomBytes(32).toString('hex');
+  const taken = await takeSignIn(db, person, sha256(state).digest('hex'), finishId);
   const provider = taken && personalProvider(connectors, taken.provider);
   if (!provider || !connectors.personal) {
+    if (taken) {
+      await finishSignIn(db, person, finishId);
+    }
     return undefined;
   }
   const owner = { ...person, provider: provider.id, use: 'sign_in' } as const;
@@ -167,6 +173,7 @@ export async function resumeSignIn(
   const used = await appFor(db, connectors, person.organisationId, provider.id);
   const { readyMadeClientId, coachesMayUse, beganAt } = taken;
   if (!verifier || !used || used.readyMadeClientId !== readyMadeClientId) {
+    await finishSignIn(db, person, finishId);
     return undefined;
   }
   const { app } = used;
@@ -180,7 +187,7 @@ export async function resumeSignIn(
     await provider.open(app, lasting, renewed).check(signal);
     return lasting;
   };
-  return { provider, coachesMayUse, beganAt, readyMadeClientId, token };
+  return { provider, coachesMayUse, beganAt, readyMadeClientId, finishId, token };
 }
 
 /**

@@ -5,7 +5,7 @@ import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { connectorApps, connectorConnections, connectorRecords } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { appOf } from './apps.js';
-import { revoking } from './ended-keys.js';
+import { finishRefusal } from './sign-ins.js';
 import { settleConsents, stillStands, type CoachSource, type CoachYes } from './coach-use.js';
 
 export interface SealedKey {
@@ -43,10 +43,7 @@ const ownedBy = ({ organisationId, userId }: ConnectionOwner) =>
 const connectionOf = (owner: ConnectionOwner, provider: string) =>
   and(ownedBy(owner), eq(connectorConnections.provider, provider));
 
-export async function listConnections(
-  db: Database,
-  owner: ConnectionOwner,
-): Promise<ConnectorConnection[]> {
+export async function listConnections(db: Database, owner: ConnectionOwner) {
   const count = db.$count(
     connectorRecords,
     eq(connectorRecords.connectionId, connectorConnections.id),
@@ -123,7 +120,8 @@ export function saveOwnConnection(
   actor: PeopleActor,
   policy: PeoplePolicy,
   { agreed, ...connection }: OwnConnection,
-): Promise<'saved' | 'not_allowed' | 'no_app' | 'revoking'> {
+  finishId?: string,
+): Promise<'saved' | 'not_allowed' | 'no_app' | 'revoking' | 'invalidated'> {
   return db.transaction(async (tx) => {
     if (!(await openScene(tx, actor, policy))) {
       return 'not_allowed';
@@ -140,8 +138,9 @@ export function saveOwnConnection(
       return 'no_app';
     }
     const person = { organisationId, userId };
-    if (await revoking(tx, person, connection.provider)) {
-      return 'revoking';
+    const refused = await finishRefusal(tx, person, connection.provider, finishId);
+    if (refused) {
+      return refused;
     }
     // They may have said no in the meantime, on another page.
     const mayUse = agreed?.to.length ? await stillStands(tx, person, agreed) : null;

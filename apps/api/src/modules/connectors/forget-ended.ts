@@ -4,7 +4,7 @@ import {
   ENDED_KEY_TRIES,
   endConnections,
   grantFamily,
-  holdsEndedTurn,
+  prepareEndedRevoke,
   replacementKey,
   requireOpenCompany,
   restoreEndedTry,
@@ -24,18 +24,22 @@ async function mayRevoke(db: Database, { box }: Connectors, ended: EndedKey, tok
   const { provider } = ended;
   const current = await replacementKey(db, ended, grantFamily(provider));
   await requireOpenCompany(db, ended.organisationId);
-  if (!(await holdsEndedTurn(db, ended, REVOKE_MS))) {
-    throw new Error('The turn to remove this connection expired');
-  }
   if (!current) {
-    return true;
+    return readyToRevoke(db, ended);
   }
   // Only revoke across a reconnect when the request targets a distinct refresh token.
   if (provider !== 'hubspot') {
     return false;
   }
   const replacement = box.open(current, ended);
-  return replacement !== undefined && replacement !== token;
+  return replacement !== undefined && replacement !== token && (await readyToRevoke(db, ended));
+}
+
+async function readyToRevoke(db: Database, ended: EndedKey) {
+  if (!(await prepareEndedRevoke(db, ended, REVOKE_MS))) {
+    throw new Error('The turn to remove this connection expired');
+  }
+  return true;
 }
 
 /** Asks once. A provider that refuses or does not answer is not asked again. */

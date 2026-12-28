@@ -9,6 +9,7 @@ import {
   FinishSignInBody,
 } from '@open-lms/contracts';
 import {
+  finishSignIn,
   listApps,
   listConnections,
   removeConnection,
@@ -85,6 +86,16 @@ function registerSignIn(api: Api, db: () => Database, connectors: Connectors): v
   });
 }
 
+function saveRefusal(result: Exclude<Awaited<ReturnType<typeof saveOwnConnection>>, 'saved'>) {
+  if (result === 'revoking') {
+    return refused('Your previous connection is still being removed. Try connecting again shortly');
+  }
+  if (result === 'invalidated') {
+    return refused('This sign-in is no longer valid. Connect again');
+  }
+  return result === 'no_app' ? notOffered() : forbidden();
+}
+
 function registerFinish(api: Api, db: () => Database, connectors: Connectors): void {
   /** Called by the return page, signed in as the person who left. */
   api.route({
@@ -100,23 +111,24 @@ function registerFinish(api: Api, db: () => Database, connectors: Connectors): v
       if (!finished) {
         throw refused('This sign-in is no longer valid. Connect again');
       }
-      const { id, name } = finished.provider;
-      const token = await tokenOf(finished);
-      const sealed = connectors.box.seal(token, { ...person, provider: id });
-      const actor = actorOf(principal, requestId);
-      const { readyMadeClientId, coachesMayUse, beganAt: at } = finished;
-      const agreed = coachesMayUse ? { to: coachSourcesOf(connectors, id), at } : undefined;
-      const connection = { provider: id, ...sealed, agreed, readyMadeClientId };
-      const result = await saveOwnConnection(db(), actor, OWN, connection);
-      if (result === 'revoking') {
-        throw refused(
-          'Your previous connection is still being removed. Try connecting again shortly',
-        );
+      try {
+        const { id, name } = finished.provider;
+        const token = await tokenOf(finished);
+        const sealed = connectors.box.seal(token, { ...person, provider: id });
+        const actor = actorOf(principal, requestId);
+        const { readyMadeClientId, coachesMayUse, beganAt: at } = finished;
+        const agreed = coachesMayUse ? { to: coachSourcesOf(connectors, id), at } : undefined;
+        const connection = { provider: id, ...sealed, agreed, readyMadeClientId };
+        const result = await saveOwnConnection(db(), actor, OWN, connection, finished.finishId);
+        if (result !== 'saved') {
+          throw saveRefusal(result);
+        }
+        return { provider: id, name };
+      } catch (err) {
+        // A later sign-in can already own this row. Cleanup only our marker.
+        await finishSignIn(db(), person, finished.finishId).catch(() => undefined);
+        throw err;
       }
-      if (result !== 'saved') {
-        throw result === 'no_app' ? notOffered() : forbidden();
-      }
-      return { provider: id, name };
     },
   });
 }
