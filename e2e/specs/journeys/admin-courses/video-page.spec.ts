@@ -50,7 +50,7 @@ test('a new video plays in the course, and a file asks for its length', async ({
   const minutes = courses.dialogField('Minutes');
   await signInAs('author');
   await courses.startCourse('Talking about price');
-  await courses.startItem('Untitled', 'Video');
+  await courses.startItem('Module 1', 'Video');
 
   await test.step('a page of videos needs nothing but its link', async () => {
     await courses.dialogField('Link').fill(WATCH);
@@ -59,7 +59,7 @@ test('a new video plays in the course, and a file asks for its length', async ({
     await expect(minutes).toHaveCount(0);
     await expectSound(page);
     await courses.dialogButton('Add video').click();
-    await expect(dialog.getByText(`${TITLE} added to Untitled.`)).toBeVisible();
+    await expect(dialog.getByText(`${TITLE} added to Module 1.`)).toBeVisible();
   });
 
   await test.step('a file goes in with its length', async () => {
@@ -70,7 +70,7 @@ test('a new video plays in the course, and a file asks for its length', async ({
     await expectSound(page);
     await dialog.getByRole('button', { name: /^Add(ed| video)$/ }).click();
     await courses.dialogButton('Done').click();
-    await modules.expectOutline([['Untitled', TITLE, 'Watch this']]);
+    await modules.expectOutline([['', TITLE, 'Watch this']]);
   });
 });
 

@@ -69,9 +69,8 @@ describe('uploading a package', () => {
     const itemIds = course.modules.flatMap(({ items }) => items.map(({ id }) => id));
     const stored = { itemId: itemIds[0]!, itemIds, course };
     const { last } = await run({ ok: true, added: anAddedPackage(), stored });
-    const modules = course.modules.filter(({ items }) => items.length > 0);
     expect(last?.stage).toMatchObject({
-      lessons: { count: itemIds.length, modules: modules.map(({ title }) => title) },
+      lessons: { count: itemIds.length, modules: [{ title: 'The basics', place: 1 }] },
     });
   });
 

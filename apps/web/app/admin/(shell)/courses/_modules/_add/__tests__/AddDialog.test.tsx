@@ -49,7 +49,7 @@ const lessons = () => latest.flatMap(({ items }) => items);
 const focused = () => document.activeElement;
 const told = () => screen.getByRole('dialog').textContent;
 
-async function open(start: Draft = FIRST_DRAFT, module = 'Untitled'): Promise<void> {
+async function open(start: Draft = FIRST_DRAFT, module = 'Module 1'): Promise<void> {
   renderInTheme(<Held start={start} />);
   await press(EDITOR_COPY.addItemTo(module));
 }
@@ -69,6 +69,8 @@ describe('the first step', () => {
     await open();
     expect(screen.getByRole('dialog', { name: C.ask })).toBeTruthy();
     expect(focused()?.textContent).toBe(C.ask);
+    // Its module has no name, so its place is said once.
+    expect(screen.getByText('Module 1')).toBeTruthy();
     const tiles = [...document.querySelectorAll('[data-choice]')].map((one) => one.textContent);
     expect(tiles).toEqual([
       TILE.link.name,
@@ -166,7 +168,7 @@ describe('a lesson by its link or embed code', () => {
       type(C.link, CALL);
       type(C.name, 'First call');
       expect(told()).toContain(`${TILE[kind].name}, link`);
-      expect(told()).toContain('First call, in Untitled');
+      expect(told()).toContain('First call, in Module 1');
       await press(ADD_LABEL[kind]);
       expect(lessons()).toMatchObject([
         {
@@ -362,7 +364,7 @@ describe('one after the other', () => {
     expect(screen.queryByText(ADDRESS_ERRORS.link)).toBeNull();
     expect(button(EDITOR_COPY.added)).toBeTruthy();
     expect([focused(), box(C.link).value, box(C.name).value]).toEqual([box(C.link), '', '']);
-    expect(told()).toContain('First call added to Untitled.');
+    expect(told()).toContain('First call added to Module 1.');
     type(C.link, `${CALL}/2`);
     expect(told()).not.toContain('First call added');
     await press(EDITOR_COPY.added);
@@ -385,7 +387,7 @@ describe('one after the other', () => {
     type(C.link, CALL);
     await press(ADD_LABEL.coach);
     await press(C.back);
-    expect(told()).toContain('coach.example.org/call added to Untitled.');
+    expect(told()).toContain('coach.example.org/call added to Module 1.');
     await press(EDITOR_COPY.done);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });

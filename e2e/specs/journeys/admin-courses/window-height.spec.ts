@@ -98,7 +98,7 @@ test('Publish stays at hand below ten items on a low window', async ({ page, sig
   await signInAs('admin');
   await courses.startCourse('Price talk');
   for (let item = 1; item <= ITEMS; item += 1) {
-    await courses.addPage(`https://learn.example.org/part-${item}`, 'Untitled', `Part ${item}`);
+    await courses.addPage(`https://learn.example.org/part-${item}`, 'Module 1', `Part ${item}`);
   }
   await courses.toPreview('Price talk');
   await page.evaluate(() => window.scrollTo(0, 0));

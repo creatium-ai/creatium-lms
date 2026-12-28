@@ -26,7 +26,7 @@ export async function uploadFile(page: Page, title: string, zip: string): Promis
   const courses = new CoursesPage(page);
   const upload = new PackageUploadPage(page, 'dialog');
   await courses.startCourse(title);
-  await new ModulesPage(page).startPackage('Untitled');
+  await new ModulesPage(page).startPackage('Module 1');
   await upload.choose(zip);
   await expect(upload.done).toBeVisible({ timeout: 120_000 });
 }

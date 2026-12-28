@@ -307,7 +307,7 @@ describe('uploading a package into a module', () => {
     arrivesIn(theModules({ revision: 6, modules: [...theModules().modules, made] }));
     show();
     await press(E.newModule);
-    await choosePackage('Untitled');
+    await choosePackage('Module 3');
     await screen.findByRole('heading', { name: P.doneTitle });
     expect(sent()[0]?.modules).toHaveLength(3);
     const place = { kind: 'module', id: moduleId(101) };
@@ -322,7 +322,7 @@ describe('uploading a package into a module', () => {
     const divided = { id: COURSE_ID, title: 'Untitled', items: [NEW] };
     arrivesIn(theModules({ revision: 6, modules: [divided] }));
     show({ view: { kind: 'modules', modules } });
-    await choosePackage('Untitled');
+    await choosePackage('Module 1');
     await screen.findByRole('heading', { name: P.doneTitle });
     expect(sent()[0]?.modules[0]).toMatchObject({ id: COURSE_ID, title: 'Untitled' });
   });

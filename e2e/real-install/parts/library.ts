@@ -37,7 +37,7 @@ export async function courseFromLibrary(page: Page): Promise<void> {
   await courses.startCourse(FROM_LIBRARY);
   await modules.addFromLibrary(GUIDE);
   await modules.addFromLibrary(TOUR);
-  await modules.expectOutline([['Untitled', GUIDE, TOUR]]);
+  await modules.expectOutline([['', GUIDE, TOUR]]);
   await bothSizes(page, 'course-from-library');
   await toPreview(page);
   await courses.button('Publish').click();

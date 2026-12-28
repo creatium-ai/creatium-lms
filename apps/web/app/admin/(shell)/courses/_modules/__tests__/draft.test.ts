@@ -1,16 +1,9 @@
 import { SaveModulesBody } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import type { CourseModules } from '../../../../../_api/course-shape';
+import { NO_NAME } from '../../../../../_api/module-name';
 import { applyChange } from '../changes';
-import {
-  draftOf,
-  FIRST_DRAFT,
-  isWhatWasSent,
-  nextKey,
-  sameDraft,
-  savedOf,
-  UNTITLED,
-} from '../draft';
+import { draftOf, FIRST_DRAFT, isWhatWasSent, nextKey, sameDraft, savedOf } from '../draft';
 
 const ids = (last: number): string => `22222222-2222-4222-8222-${String(last).padStart(12, '0')}`;
 const [BASICS, WELCOME, GAME] = [ids(1), ids(2), ids(3)];
@@ -78,11 +71,11 @@ describe('a draft of what a course is made of', () => {
       content: LINK,
       started: false,
     };
-    const home = { key: 'new-1', title: UNTITLED };
+    const home = { key: 'new-1', title: '' };
     const modules = savedOf(applyChange(FIRST_DRAFT, { do: 'add_item', home, item }), FIRST_DRAFT);
     expect(modules).toEqual([
       {
-        title: UNTITLED,
+        title: NO_NAME,
         items: [{ title: 'Welcome', description: 'What this covers', content: LINK }],
       },
     ]);
@@ -114,10 +107,18 @@ describe('a draft of what a course is made of', () => {
     expect(SaveModulesBody.safeParse({ revision: 0, modules }).success).toBe(true);
   });
 
-  it('gives an empty course an empty module, and the one part of an old course a name', () => {
+  it('gives an empty course an empty module, and an old course one without a name', () => {
     expect(draftOf({ modules: [] })).toEqual(FIRST_DRAFT);
     const old = { modules: [{ ...STORED.modules[0]!, title: null }] };
-    expect(draftOf(old)[0]?.title).toBe(UNTITLED);
+    expect(draftOf(old)[0]?.title).toBe('');
+  });
+
+  it('takes the name that is stored for none as none, and sends it back as it was', () => {
+    const was = draftOf({ modules: [{ ...STORED.modules[0]!, title: NO_NAME }] });
+    expect(was[0]?.title).toBe('');
+    expect(savedOf(was, was)[0]?.title).toBe(NO_NAME);
+    expect(isWhatWasSent(was, was)).toBe(true);
+    expect(isWhatWasSent(was, [{ ...was[0]!, title: NO_NAME }])).toBe(true);
   });
 
   it('knows an unchanged list from a changed one', () => {
@@ -146,7 +147,7 @@ describe('a draft of what a course is made of', () => {
   it('never gives out a key twice', () => {
     const more = applyChange(FIRST_DRAFT, {
       do: 'add_module',
-      module: { key: nextKey(FIRST_DRAFT), id: null, title: UNTITLED, items: [] },
+      module: { key: nextKey(FIRST_DRAFT), id: null, title: '', items: [] },
     });
     const keys = [...more.map(({ key }) => key), nextKey(more), nextKey(FIRST_DRAFT)];
     expect(new Set(keys.slice(0, 3)).size).toBe(3);

@@ -13,7 +13,7 @@ import {
 
 const CHANGED = withChange(NEW_EDIT, {
   do: 'add_item',
-  home: { key: 'new-1', title: 'Untitled' },
+  home: { key: 'new-1', title: '' },
   item: {
     key: 'new-2',
     id: null,
@@ -124,6 +124,15 @@ describe('the new course this tab keeps', () => {
     expect(Object.keys(readKeptCourse(ADMIN)?.values ?? {}).sort()).toEqual(
       Object.keys(EMPTY_FORM).sort(),
     );
+  });
+
+  it('has no name for a module that an older version kept as untitled', () => {
+    keepCourse(ADMIN, TYPED);
+    store(
+      (stored() ?? '').replaceAll('"key":"new-1","title":""', '"key":"new-1","title":"Untitled"'),
+    );
+    expect(stored()).toContain('Untitled');
+    expect(readKeptCourse(ADMIN)?.edit.log).toEqual(TYPED.edit.log);
   });
 
   it('is gone once forgotten', () => {
