@@ -3,7 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import { connectorConnections, endedConnectorKeys } from '../../schema.js';
-import { dropEndedKey, endConnections, takeEndedKey } from '../ended-keys.js';
+import { dropEndedKey, takeEndedKey } from '../ended-keys.js';
+import { endConnections } from '../ended.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 

@@ -12,6 +12,7 @@ const STATUS: Record<ErrorCode, number> = {
   invite_not_accepted: 409,
   company_people_limit: 409,
   company_storage_limit: 409,
+  company_categories_limit: 409,
   not_found: 404,
   validation_failed: 400,
   bad_json: 400,

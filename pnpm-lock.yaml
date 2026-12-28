@@ -102,6 +102,9 @@ importers:
       pdfkit:
         specifier: 0.21.0
         version: 0.21.0
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@26.6.12)
       woff2-encoder:
         specifier: 2.0.0
         version: 2.0.0

@@ -60,6 +60,29 @@ async function seedCoursePicture(db: TestDb, organisationId: string, courseId: s
     .update(schema.courses)
     .set({ coverVersion: version })
     .where(eq(schema.courses.id, courseId));
+  await db.insert(schema.coursePictureSettings).values({ organisationId });
+  await db.insert(schema.madePictures).values({ organisationId, courseId, endsAt: new Date() });
+}
+
+async function seedSurvey(db: TestDb, enrolment: typeof schema.enrolments.$inferSelect) {
+  const { id: enrolmentId, organisationId, courseId, userId } = enrolment;
+  const question = { id: randomUUID(), kind: 'stars', text: 'How was it?', options: [] } as const;
+  await db.insert(schema.courseSurveys).values({
+    courseId,
+    organisationId,
+    enabled: true,
+    withNames: true,
+    questions: [{ ...question, options: [] }],
+  });
+  await db.insert(schema.surveyAsked).values({ enrolmentId, organisationId, outcome: 'sent' });
+  await db.insert(schema.surveyAnswers).values({
+    organisationId,
+    courseId,
+    userId,
+    answeredAt: new Date(),
+    shown: true,
+    answers: { [question.id]: { stars: 4 } },
+  });
 }
 
 /** An organisation with at least one row in every table that belongs to one. */
@@ -100,6 +123,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: course.id })
     .returning();
+  await seedSurvey(db, enrolment);
   const [attempt] = await db
     .insert(schema.attempts)
     .values({ organisationId: org, enrolmentId: enrolment.id })
