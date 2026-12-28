@@ -1,12 +1,13 @@
 import { expect, test } from '../../../fixtures/test';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { cutOff } from '../../../helpers/table-fit';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
-import { CoursesPage } from '../../../pages/courses-page';
+import { CoursesPage, COURSES_PATH } from '../../../pages/courses-page';
 
 const LONG_WORD = 'Donaudampfschifffahrtsgesellschaft';
 const LONG_NAME = LONG_WORD.repeat(5);
@@ -20,6 +21,8 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
   request,
   isMobile,
 }) => {
+  // Many short steps and five accessibility checks: 23 to 45 s on a busy machine.
+  test.slow();
   const courses = new CoursesPage(page);
   const token = await signInAs('admin');
   const saved = async (): Promise<number> =>
@@ -116,6 +119,33 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
     await expect(courses.dialog.getByText(/You can no longer do this/)).toBeVisible();
     await expectSound(page);
   });
+});
+
+test('Back and Forward show who has the course, also when the popup got no answer', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.openCourse(COURSES.link);
+  await courses.main.getByRole('link', { name: 'Courses', exact: true }).click();
+  await expect(page).toHaveURL(COURSES_PATH);
+  await page.goBack();
+  await courses.openTab('Details');
+  await courses.assigned.getByRole('button', OPEN).click();
+  await courses.chooseAudience('Book club');
+  await expect(courses.dialog.getByText(/^2 people will get this course/)).toBeVisible();
+  // The rule arrives and is saved. Only its answer is lost.
+  const answerAgain = await loseAnswers(page, `${COURSES_PATH}/${COURSES.link}*`);
+  await courses.dialogButton('Assign').click();
+  await expect(courses.dialog.getByRole('alert').getByText(/safe to try again/)).toBeVisible();
+  await answerAgain();
+
+  await page.goForward();
+  await expect(page).toHaveURL(COURSES_PATH);
+  await page.goBack();
+  await courses.openTab('Details');
+  await expect(courses.assigned.getByText('Book club')).toBeVisible();
 });
 
 test('a very long name is whole in the messages at every size', async ({ page, signInAs }) => {

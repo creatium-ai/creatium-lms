@@ -35,6 +35,7 @@ const Fields = ({ draft, change, wrong, saving }: MarkForm): JSX.Element => (
       type="date"
       label={C.day}
       value={draft.day}
+      min="2000-01-01"
       max={dayOf(new Date())}
       disabled={saving}
       error={wrong.day ? C.dayWrong : undefined}

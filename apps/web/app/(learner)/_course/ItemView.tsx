@@ -16,7 +16,14 @@ import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts'
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { LockedLesson } from './LockedLesson';
 import { useLessonFrame } from './look';
-import { isSingle, itemsOf, placeOf, playableOf, type Place } from './outline-model';
+import {
+  isMarkedSingle,
+  isSingle,
+  itemsOf,
+  placeOf,
+  playableOf,
+  type Place,
+} from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
@@ -128,10 +135,13 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
     return player;
   }
   const title = single ? outline.title : item.title;
+  const lesson = playableOf(outline, item);
+  // The frame shows the course's completion. The player still uses the lesson's own attempt.
+  const { state, completedAt, completedDay } = outline;
   return (
     <Frame
       title={title}
-      lesson={playableOf(outline, item)}
+      lesson={isMarkedSingle(outline) ? { ...lesson, state, completedAt, completedDay } : lesson}
       due={single ? dueOf(outline, place) : null}
       back={single ? TO_COURSES : linkTo(outline)}
     >

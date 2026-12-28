@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { myCourse } from '../../../../test/learning';
 import { changed, done, ITEMS, only } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
+import { THEMES } from '../../_themes';
 import { CourseView } from '../CourseView';
 import { ItemView } from '../ItemView';
 
@@ -30,6 +31,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
+
+it.each(THEMES)(
+  'shows the marked day in $name while the only lesson is unfinished',
+  ({ Panel }) => {
+    const source = { ...only(ITEMS.pricing), ...MARKED, completedByHand: true };
+    const { container, getByRole } = renderInTheme(
+      <Panel>
+        <ItemView outline={source} itemId={ITEMS.pricing} paths={PATHS} />
+      </Panel>,
+    );
+    const date = container.querySelector('[role="status"] time');
+    expect(date?.textContent).toBe('26 Dec 2026');
+    expect(date?.getAttribute('datetime')).toBe(MARKED.completedDay);
+    expect(container.textContent).not.toMatch(/Lesson completed|was added later/);
+    expect(getByRole('button', { name: /^Open the page/ })).toBeTruthy();
+  },
+);
 
 it.each([
   ['a course that was never divided', <CourseView course={myCourse(MARKED)} paths={PATHS} />],

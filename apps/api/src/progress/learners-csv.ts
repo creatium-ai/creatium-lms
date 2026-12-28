@@ -65,8 +65,9 @@ const CELLS: Record<LearnerFileField, (learner: LearnerOfFile) => string | null>
   score: ({ scores }) => scores.map(scoreOf).join('; '),
   completedByHand: ({ completionMark }) => (completionMark ? 'Yes' : 'No'),
   timeSpentSeconds: ({ attempt }) => attempt?.timeSpentSeconds.toString() ?? null,
-  // As in the report, a completion can predate recorded attempts.
-  lastActivityAt: ({ attempt, completedAt }) => attempt?.lastActivityAt ?? completedAt,
+  // Only the learner's own completion can stand in for an older, unrecorded attempt.
+  lastActivityAt: ({ attempt, completedAt, completionMark }) =>
+    attempt?.lastActivityAt ?? (completionMark ? null : completedAt),
 };
 const columnOf = (field: LearnerFileField): Column<LearnerOfFile> => [
   LEARNER_FIELD_LABELS[field],

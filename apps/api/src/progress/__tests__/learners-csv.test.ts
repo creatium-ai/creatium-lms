@@ -78,6 +78,11 @@ describe('one learner of the file', () => {
     );
   });
 
+  it('leaves last activity blank for a manual completion without an attempt', () => {
+    const row = learner({ ...COMPLETED, completionMark: MARK });
+    expect(learnersCsv([row], ['lastActivityAt'])).toBe('\ufeff"Last activity (UTC)"\r\n""\r\n');
+  });
+
   it('keeps the day a deactivated person finished', () => {
     const cells = cellsOf({ ...GONE, completedAt: '2026-03-02T00:00:00.000Z' });
     expect([cells[STATUS], cells[FINISHED]]).toEqual(['Deactivated', '2026-03-02']);
