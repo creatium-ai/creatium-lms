@@ -1,5 +1,7 @@
 import 'server-only';
 import {
+  JobRole,
+  JobRoleList,
   OrgUnit,
   OrgUnitList,
   OrgUnitMemberList,
@@ -12,6 +14,19 @@ import {
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
+
+const JOBS = '/job-roles';
+
+export const fetchJobRoles = (cursor?: string): Promise<ApiResult<JobRoleList>> =>
+  callAdminApi({ path: cursor ? `${JOBS}?${queryOf({ cursor })}` : JOBS, shape: JobRoleList });
+
+export const saveJobRole = (name: string, id?: string): Promise<ApiResult<JobRole>> =>
+  callAdminApi({
+    method: id ? 'PATCH' : 'POST',
+    path: id ? `${JOBS}/${encodeURIComponent(id)}` : JOBS,
+    body: { name },
+    shape: JobRole,
+  });
 
 const UNITS = '/org-units';
 const one = (id: string): string => `${UNITS}/${encodeURIComponent(id)}`;

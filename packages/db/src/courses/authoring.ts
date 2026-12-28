@@ -2,7 +2,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { holdCategories } from './category-lock.js';
+import { holdCategories, requireRoom } from './category-limit.js';
 import { recordChange, recordDetached } from './change-records.js';
 import { contentRefused, type ContentRefusal } from './content-refused.js';
 import {
@@ -22,7 +22,7 @@ import {
   type LinkShown,
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
-import { publishModules, type PublishResult } from './modules/publish.js';
+import { asItIs, publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
 import { endUploadsFor } from './opens-another.js';
 
@@ -51,17 +51,18 @@ export function createCourse(
   actor: AuditActor,
   values: NewCourse,
 ): Promise<CourseRow | undefined> {
-  const { content, ...rest } = values;
+  const { content, ...sent } = values;
   const { organisationId } = actor;
   return db.transaction(async (tx) => {
-    await holdCategories(tx, organisationId, rest);
+    const [category] = await holdCategories(tx, organisationId, [sent.category]);
+    await requireRoom(tx, organisationId, [category]);
     const held = content && (await withLiveTool(tx, organisationId, content));
     if (content && !held) {
       return undefined;
     }
     const [course] = await tx
       .insert(courses)
-      .values({ ...rest, organisationId, ...(held ? contentColumns(held) : {}) })
+      .values({ ...sent, category, organisationId, ...(held ? contentColumns(held) : {}) })
       .returning();
     await recordAudit(tx, actor, { action: 'course.created', targetId: course.id, details: {} });
     return course;
@@ -96,12 +97,14 @@ export const updateCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
-  changes: CourseChanges,
+  sent: CourseChanges,
   was: CourseSeen = {},
 ): Promise<CourseUpdateResult> =>
   db.transaction(async (tx) => {
-    await holdCategories(tx, actor.organisationId, changes);
-    const mine = inOrganisation(actor.organisationId, id);
+    const { organisationId } = actor;
+    const [category] = await holdCategories(tx, organisationId, [sent.category]);
+    const changes = { ...sent, category };
+    const mine = inOrganisation(organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
     // `changeCourse` looks again, and would find a course that was restored since.
     if (!before) {
@@ -111,7 +114,8 @@ export const updateCourse = (
     if (refused) {
       return refused;
     }
-    const result = await changeCourse(tx, actor.organisationId, id, changes, actor);
+    await requireRoom(tx, organisationId, [category], id);
+    const result = await changeCourse(tx, organisationId, id, changes, actor);
     if (result.status === 'updated') {
       await recordChange(tx, actor, before, result.course);
     }
@@ -177,13 +181,16 @@ const turn = (
   actor: AuditActor,
   id: string,
   published: boolean,
+  seen: number | undefined,
 ): Promise<CourseRow | undefined> =>
   db.transaction(async (tx) => {
     const mine = inOrganisation(actor.organisationId, id);
+    const asSeen = seen === undefined ? undefined : eq(courses.modulesRevision, seen);
+    const mayBe = published ? and(launchable, asSeen) : undefined;
     const [course] = await tx
       .update(courses)
       .set({ published, updatedAt: sql`now()` })
-      .where(and(mine, ne(courses.published, published), published ? launchable : undefined))
+      .where(and(mine, ne(courses.published, published), mayBe))
       .returning();
     if (course) {
       const action = published ? PUBLISHED : UNPUBLISHED;
@@ -192,27 +199,30 @@ const turn = (
     return course;
   });
 
+/** `seen` is the revision of the modules that whoever publishes looked at. Left out: not known. */
 export async function setPublished(
   db: Database,
   actor: AuditActor,
   id: string,
   published: boolean,
+  seen?: number,
 ): Promise<PublishResult> {
-  const course = await turn(db, actor, id, published);
+  const course = await turn(db, actor, id, published, seen);
   if (course) {
     return { status: 'updated', course };
   }
   const found = await findCourse(db, actor.organisationId, id);
-  if (published && found?.hasModules) {
-    return publishModules(db, actor, id);
+  if (!found) {
+    return { status: 'not_found' };
   }
-  if (found?.published === published) {
-    return { status: 'updated', course: found };
+  if (published && found.hasModules) {
+    return publishModules(db, actor, id, seen);
+  }
+  const known = asItIs(found, published, seen);
+  if (known) {
+    return known;
   }
   // It can be back, or changed, since the first look: what is in its way is asked of it as it is.
-  const late = found && (await turn(db, actor, id, published));
-  if (late) {
-    return { status: 'updated', course: late };
-  }
-  return { status: found ? 'not_launchable' : 'not_found' };
+  const late = await turn(db, actor, id, published, seen);
+  return late ? { status: 'updated', course: late } : { status: 'not_launchable' };
 }

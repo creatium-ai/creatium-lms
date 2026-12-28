@@ -12,6 +12,7 @@ import {
   confirmFinished,
   disconnect,
   fetchCourses,
+  finishSignIn,
   launch,
   OFFLINE,
   readCourse,
@@ -53,6 +54,15 @@ describe('what the browser sends to its own web server', () => {
     expect(await readCourse(COURSE_ID)).toEqual({ ok: true, data: myCourse() });
     expect(sent(fetcher)[0]).toBe(`/learner-api/me/courses/${COURSE_ID}`);
     expect(sent(fetcher)[1].method).toBe('GET');
+  });
+
+  it('waits longer for the last step of connecting than its web server does', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    answerWith(json(200, {}));
+    await finishSignIn({ state: 's', code: 'c' });
+    await launch(COURSE_ID);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([35_000, 12_000]);
+    timeout.mockRestore();
   });
 
   it('launches a course with a post that carries no body', async () => {

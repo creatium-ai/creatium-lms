@@ -6,6 +6,7 @@ import {
   GroupRoleMapping,
   GroupRoleMappingList,
   permissionsOf,
+  ROLES,
 } from '@open-lms/contracts';
 import { seedOrganisation, seedUnit } from '@open-lms/db/testing';
 import { openWorld, type Caller, type World } from '../../__tests__/org-tree-world.js';
@@ -118,6 +119,26 @@ describe('administering sign-in group role mappings', () => {
     await as.patch(path).send({ orgUnitId }).expect(400);
     expect((await as.get(path)).body).toEqual(changed.body);
     expect(await audits(body.id)).toHaveLength(2);
+  });
+
+  it('lists the name of the unit a role is held over, and none for the organisation', async () => {
+    const as = w.as(admin);
+    const orgUnitId = await seedUnit(w.db, org, { name: 'North' });
+    const scoped = await as.post(PATH).send({ ...mapping, orgUnitId });
+    const wide = await as.post(PATH).send({ ...mapping, groupPath: '/Sales/South' });
+
+    const { body } = await as.get(PATH).expect(200);
+    expect(GroupRoleMappingList.parse(body)).toEqual(body);
+    expect(body).toEqual({ items: [{ ...scoped.body, orgUnitName: 'North' }, wide.body] });
+  });
+
+  // The names in the list are of any unit, so whoever may read it has to see every one of them.
+  it('is only for roles that see all units', () => {
+    const readers = ROLES.filter((role) => permissionsOf([role]).includes('roles.manage'));
+    expect(readers).toEqual(['it_admin', 'admin']);
+    for (const role of readers) {
+      expect(permissionsOf([role])).toContain('people.read');
+    }
   });
 
   it('requires roles.manage across the organisation for every operation', async () => {

@@ -22,7 +22,8 @@ import { saveCoursePicture } from '../../../../../_api/course-pictures';
 import { defaultPhotoOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
-import { addCourse, addToolCourse, changeCourse, publishCourse, sendPicture } from '../change';
+import { addCourse, addToolCourse, changeCourse, sendPicture } from '../change';
+import { publishCourse } from '../publish';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({
@@ -206,6 +207,28 @@ describe('the picture of a course', () => {
   });
 });
 
+describe('a new category when there are as many as there can be', () => {
+  const companyLimit = { kind: 'company_limit', message: 'Full.', of: 'categories' } as const;
+  const refused = { ok: false, kind: 'conflict', companyLimit } as const;
+  const atTheField = { kind: 'invalid', errors: { category: 'Full.' } };
+  const values = { ...VALUES, category: 'One too many' };
+
+  it('is refused at its field, for each way to save a course', async () => {
+    vi.mocked(createCourse).mockResolvedValue(refused);
+    expect(await addCourse(values)).toEqual(atTheField);
+    vi.mocked(createToolCourse).mockResolvedValue(refused);
+    expect(await addToolCourse(values, COURSE_ID)).toEqual(atTheField);
+    vi.mocked(updateCourse).mockResolvedValue(refused);
+    expect(await changeCourse(COURSE_ID, { values, rules: {} })).toEqual(atTheField);
+  });
+
+  it('is not what a move of the company says', async () => {
+    const { of: _of, ...moving } = companyLimit;
+    vi.mocked(createCourse).mockResolvedValue({ ...refused, companyLimit: moving });
+    expect(await addCourse(values)).toEqual({ kind: 'conflict' });
+  });
+});
+
 describe('changing a course', () => {
   it('sends the title, description and content as a whole', async () => {
     vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
@@ -240,16 +263,17 @@ describe('changing a course', () => {
       category: string,
       stored: { category: string | null; updatedAt: string; coverVersion?: string },
       coverBefore?: string,
+      shownCategory = 'Sales',
     ) => {
       vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
       vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: { ...aCourse(), ...stored } });
       const result = await changeCourse(COURSE_ID, {
         values: { ...VALUES, category },
         rules: { contentFixed: true },
-        shownCategory: 'Sales',
+        shownCategory,
         unansweredSince: OPENED_AT,
         opened: {
-          values: { ...VALUES, title: 'Before', category: 'Sales' },
+          values: { ...VALUES, title: 'Before', category: shownCategory },
           videoId: null,
           updatedAt: OPENED_AT,
           unanswered: [],
@@ -262,6 +286,24 @@ describe('changing a course', () => {
     it.each([
       ['it never arrived', 'Safety', { category: 'Sales', updatedAt: OPENED_AT }, 'Safety'],
       ['it had arrived', 'Safety', { category: 'Safety', updatedAt: LATER }, undefined],
+      [
+        'it had arrived and is stored with one space',
+        'Fire  safety',
+        { category: 'Fire safety', updatedAt: LATER },
+        undefined,
+      ],
+      [
+        'it had arrived in a category that reads the same',
+        'fire safety',
+        { category: 'Fire  Safety', updatedAt: LATER },
+        undefined,
+      ],
+      [
+        'it never arrived and changes only a capital',
+        'sales',
+        { category: 'Sales', updatedAt: OPENED_AT },
+        'sales',
+      ],
       [
         'it never arrived and was put back',
         'Sales',
@@ -293,6 +335,29 @@ describe('changing a course', () => {
         expect(sent).toBeUndefined();
       },
     );
+
+    describe('and the other category looks the same as the one it had', () => {
+      it('sends it when nothing was saved since', async () => {
+        const stored = { category: 'Sales EU', updatedAt: OPENED_AT };
+        const { result, sent } = await again('Sales  EU', stored, undefined, 'Sales EU');
+        expect(result).toMatchObject({ kind: 'saved' });
+        expect(sent?.category).toBe('Sales  EU');
+      });
+
+      it('asks when somebody changed the course since', async () => {
+        const stored = { category: 'Sales EU', updatedAt: LATER };
+        const { result, sent } = await again('Sales  EU', stored, undefined, 'Sales EU');
+        expect(result).toEqual({ kind: 'category_moved', category: 'Sales EU' });
+        expect(sent).toBeUndefined();
+      });
+
+      it('knows it when it is there', async () => {
+        const stored = { category: 'Sales  EU', updatedAt: LATER };
+        const { result, sent } = await again('Sales  EU', stored, undefined, 'Sales EU');
+        expect(result).toMatchObject({ kind: 'saved' });
+        expect(sent?.category).toBeUndefined();
+      });
+    });
 
     describe('and one of a picture that got none either', () => {
       it('sends it when that picture is all that was stored since', async () => {
@@ -408,17 +473,18 @@ describe('a kind the form cannot make', () => {
 describe('publishing', () => {
   it('publishes and answers where the course stands now', async () => {
     vi.mocked(setCoursePublished).mockResolvedValue({ ok: true, data: aVideo() });
-    expect(await publishCourse(COURSE_ID, true)).toEqual({ kind: 'done', state: 'published' });
-    expect(setCoursePublished).toHaveBeenCalledWith(COURSE_ID, true);
+    expect(await publishCourse(COURSE_ID, true, 4)).toEqual({ kind: 'done', state: 'published' });
+    expect(setCoursePublished).toHaveBeenCalledWith(COURSE_ID, true, 4);
   });
 
-  it('says a course that cannot be opened yet was refused', async () => {
-    vi.mocked(setCoursePublished).mockResolvedValue({ ok: false, kind: 'conflict' });
-    expect(await publishCourse(COURSE_ID, true)).toEqual({ kind: 'conflict' });
+  it.each(['conflict', 'modules_changed'] as const)('says it was refused: %s', async (kind) => {
+    vi.mocked(setCoursePublished).mockResolvedValue({ ok: false, kind });
+    expect(await publishCourse(COURSE_ID, true, 4)).toEqual({ kind });
   });
 
-  it('refuses anything but yes or no', async () => {
+  it('refuses anything but yes or no, and a revision that is none', async () => {
     expect(await publishCourse(COURSE_ID, 'yes')).toMatchObject({ kind: 'failed' });
+    expect(await publishCourse(COURSE_ID, true, 'latest')).toMatchObject({ kind: 'failed' });
     expect(setCoursePublished).not.toHaveBeenCalled();
   });
 });

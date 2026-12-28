@@ -7,7 +7,7 @@ import { closedWords } from '../_courses/access';
 import { LearnerMessage, type LearnerMessageProps } from '../_ui/LearnerMessage';
 import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { Back, MidwayRoot, OneLine } from './CourseView.styles';
-import type { Midway } from './use-live';
+import type { Midway } from './midway';
 
 interface MidwayMessageProps extends Pick<LearnerMessageProps, 'course'> {
   midway: Midway;
