@@ -1,9 +1,8 @@
 import 'server-only';
 import { CourseParams, CoverPhoto, PictureBody, type UpdateCourseBody } from '@open-lms/contracts';
 import { z } from 'zod';
-import { fetchCourse, setCoursePublished, updateCourse } from '../../../../_api/courses';
+import { fetchCourse, updateCourse } from '../../../../_api/courses';
 import { saveCoursePicture } from '../../../../_api/course-pictures';
-import { stateOf, type CourseState } from '../_course/model';
 import { loadedPictureOf } from '../_cover/picture';
 import { checkForm, type FormValues } from '../_form/course-form';
 import { categoryToSave } from './category-to-save';
@@ -13,8 +12,6 @@ import { failureOf, type Failure } from './outcome';
 import { atFields, type AtFields } from './refused-save';
 
 export type SaveResult = { kind: 'saved'; id: string; updatedAt?: string } | AtFields | Failure;
-
-export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
 
 const Rules = z.strictObject({
   needsLength: z.boolean().optional(),
@@ -111,18 +108,4 @@ export async function sendPicture(id: unknown, input: unknown): Promise<SaveResu
     return { kind: 'no_picture', why: answer.companyLimit.message };
   }
   return answer.ok ? done(answer.data.id) : failureOf(answer);
-}
-
-/** Publishes or unpublishes. Unpublishing keeps what learners did. */
-export async function publishCourse(id: unknown, published: unknown): Promise<PublishResult> {
-  const params = CourseParams.safeParse({ courseId: id });
-  if (!params.success || typeof published !== 'boolean') {
-    return BROKEN;
-  }
-  const answer = await setCoursePublished(params.data.courseId, published);
-  if (!answer.ok) {
-    return failureOf(answer);
-  }
-  done(answer.data.id);
-  return { kind: 'done', state: stateOf(answer.data) };
 }

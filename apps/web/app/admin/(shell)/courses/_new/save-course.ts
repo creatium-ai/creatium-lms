@@ -24,6 +24,8 @@ export interface CourseToSave extends Omit<KeptCourseState, 'restored' | 'startA
   values: FormValues;
   set: NewCourseState['set'];
   edit: Edit;
+  /** Learners see what is saved right away, as someone else published the course. */
+  isLive: boolean;
   /** The person's own picture. Null: a photo of ours, which goes with the details. */
   picture: PictureBody | null;
   /** The course of an earlier try that somebody else has changed, once one was found. */
@@ -140,6 +142,7 @@ async function saveContent(id: string, course: CourseToSave): Promise<CourseEnd>
   const end = await saveEdit({
     courseId: id,
     edit: course.edit,
+    isLive: course.isLive,
     onSend: course.markEdit,
     read: readModulesAction,
     save: saveModulesAction,

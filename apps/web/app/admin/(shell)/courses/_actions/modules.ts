@@ -43,7 +43,7 @@ function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer 
   if (result.kind === 'not_in_library' || result.kind === 'tools_off') {
     return { kind: result.kind, title: titleAt(result.path, sent) };
   }
-  if (result.kind === 'modules_changed') {
+  if (result.kind === 'modules_changed' || result.kind === 'published_meanwhile') {
     return { kind: result.kind };
   }
   const refused = result.kind === 'invalid' ? refusedTool(result, sent) : null;

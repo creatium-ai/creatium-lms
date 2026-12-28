@@ -59,3 +59,21 @@ export async function arrive(page: Page, { request, headers }: Held): Promise<vo
   const answer = await page.request.fetch(request, { headers });
   expect(answer.ok()).toBe(true);
 }
+
+/** What a page sends to `path` arrives and is done. Its answer waits until `letGo` is called. */
+export async function holdAnswers(page: Page, path: string) {
+  let letGo = (): void => undefined;
+  const mayGo = new Promise<void>((resolve) => (letGo = resolve));
+  let arrived = (): void => undefined;
+  const isDone = new Promise<void>((resolve) => (arrived = resolve));
+  await page.route(`**${path}`, async (route) => {
+    if (route.request().method() !== 'POST') {
+      return route.continue();
+    }
+    const response = await route.fetch();
+    arrived();
+    await mayGo;
+    return route.fulfill({ response });
+  });
+  return { isDone, letGo };
+}
