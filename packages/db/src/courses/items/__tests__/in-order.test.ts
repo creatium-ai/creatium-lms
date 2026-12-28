@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { opensAfterIn, type LessonInOrder } from '../in-order.js';
+import type { ScormOrder } from '../../scorm/order.js';
+import { waitingIn, opensAfterIn, type LessonInOrder } from '../in-order.js';
 
 /** One letter a lesson: `d` done, `s` started, `.` not touched. Each is called by its number. */
 const STATES = { d: 'completed', s: 'in_progress', '.': 'not_started' } as const;
@@ -44,5 +45,38 @@ describe('lessons that open in order', () => {
         expect(waits[firstToDo], drawn).toBeUndefined();
       }
     }
+  });
+});
+
+describe('package conditions in a learner outline', () => {
+  const choices = [{ id: 'A' }, { id: 'B' }, { id: 'C' }];
+  function answer(rule: ScormOrder['rule'], status: string | null = null) {
+    const items = ['A', 'B', 'C', 'D'].map((id) => ({
+      id,
+      title: id,
+      state: 'not_started' as const,
+      upload: 'here',
+      status: id === 'A' ? status : null,
+      order: { identifier: id, ...(id === 'D' && { rule }) },
+    }));
+    return waitingIn(items, false).get('D');
+  }
+  it('offers both options for either, and counts the members of a set', () => {
+    expect(answer({ minimum: 1, of: choices.slice(0, 2) })).toMatchObject({
+      title: expect.stringContaining(' or '),
+      alternatives: ['A', 'B'],
+    });
+    expect(answer({ minimum: 1, of: choices }, 'passed')).toBeUndefined();
+    expect(answer({ minimum: 2, of: choices }, 'completed')).toMatchObject({
+      title: expect.stringContaining('at least 2'),
+      alternatives: ['B', 'C'],
+    });
+  });
+  it('distinguishes a pass from completion and never recommends finishing a negated lesson', () => {
+    expect(answer({ id: 'A', status: 'passed' }, 'completed')?.title).toBe('you pass "A"');
+    expect(answer({ not: { id: 'A' } }, 'passed')?.title).toBe(
+      'you have yet to pass or complete "A"',
+    );
+    expect(answer({ not: { id: 'A' } }, 'failed')).toBeUndefined();
   });
 });

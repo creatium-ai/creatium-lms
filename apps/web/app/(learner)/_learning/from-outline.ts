@@ -30,7 +30,11 @@ const toItem = ({ courseId, ended }: MyOutline, item: MyItem): CourseItem => ({
   left: leftOf(item),
   href: itemPath(courseId, item.id),
   // Once access ended nothing opens, so nothing waits for another lesson either.
-  ...(item.opensAfter && !ended && { opensAfter: item.opensAfter.title }),
+  ...(item.opensAfter &&
+    !ended && {
+      opensAfter: item.opensAfter.title,
+      ...(item.opensAfter.alternatives && { condition: 'Opens when ' + item.opensAfter.title }),
+    }),
 });
 
 /** Null while one of them has no length: a total without it would be too short. */

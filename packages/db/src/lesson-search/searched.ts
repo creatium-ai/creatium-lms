@@ -1,4 +1,21 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, isNotNull, sql, type SQL } from 'drizzle-orm';
+import {
+  attempts,
+  courseItems,
+  courses,
+  enrolments,
+  scormPackages,
+  scormAttempts,
+} from '../schema.js';
+import type { Database } from '../sign-in.js';
+import {
+  applyOrders,
+  currentPackage,
+  orderColumns,
+  ownRun,
+  type OrderedLesson,
+} from '../courses/scorm/order.js';
+import { stateOf } from '../courses/items/in-order.js';
 import { stillOpen } from '../courses/access.js';
 import { type Learner, visibleTo } from '../courses/my-course.js';
 
@@ -23,9 +40,9 @@ const LOCKED = sql`courses.in_order and a.id is null
  * Learners read the page an item names. What an author is still writing for a published course is
  * in a page of its own until it is saved to the item, so it is never found.
  */
-export const lessonsSearched = (learner: Learner): SQL => sql`
+export const lessonsSearched = (learner: Learner, blocked: string[] = []): SQL => sql`
   select courses.id as course_id, courses.title as course_title, i.id as item_id, i.kind,
-    i.title, i.description, case when ${LOCKED} then null else i.page_id end as page_id,
+    i.title, i.description, case when ${LOCKED} or i.id = any(${sql.param(blocked)}::uuid[]) then null else i.page_id end as page_id,
     enrolments.created_at as enrolled_at, m.position as module_position, i.position as item_position
   from enrolments
   join courses on courses.id = enrolments.course_id
@@ -42,3 +59,35 @@ export const lessonsSearched = (learner: Learner): SQL => sql`
   join courses on courses.id = enrolments.course_id
   where ${openTo(learner)} and not courses.has_modules
     and courses.kind is not null`;
+
+// Only package lessons can have these rules. Scope the upload map to one course at a time.
+export async function lockedPackages(db: Database, learner: Learner) {
+  const rows = await db
+    .select({
+      courseId: courses.id,
+      id: courseItems.id,
+      title: courseItems.title,
+      completedAt: attempts.completedAt,
+      attemptId: attempts.id,
+      ...orderColumns,
+    })
+    .from(enrolments)
+    .innerJoin(courses, eq(courses.id, enrolments.courseId))
+    .innerJoin(courseItems, eq(courseItems.courseId, courses.id))
+    .innerJoin(scormPackages, currentPackage)
+    .leftJoin(
+      attempts,
+      and(eq(attempts.enrolmentId, enrolments.id), eq(attempts.itemId, courseItems.id)),
+    )
+    .leftJoin(scormAttempts, ownRun)
+    .where(
+      and(openTo(learner), isNull(courseItems.removedAt), isNotNull(scormPackages.lessonOrder)),
+    );
+  const grouped = new Map<string, OrderedLesson[]>();
+  for (const row of rows) {
+    const group = grouped.get(row.courseId) ?? [];
+    group.push({ ...row, state: stateOf(row.attemptId ? row : null) });
+    grouped.set(row.courseId, group);
+  }
+  return [...grouped.values()].flatMap((group) => [...applyOrders(group, new Map()).keys()]);
+}

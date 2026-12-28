@@ -520,6 +520,7 @@ describe('the details of a record', () => {
   });
 
   it('says which package was added', () => {
+    expect(linesOf({ prerequisite: 'followed' }, {}, 'course')).toEqual(['Lesson rule followed']);
     expect(linesOf({ version: '2', scormVersion: '2004' }, {}, 'course')).toEqual([
       'Package version 2',
       'SCORM 2004',

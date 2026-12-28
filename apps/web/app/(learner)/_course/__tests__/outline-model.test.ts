@@ -103,6 +103,17 @@ describe('the lessons that waited for the one just finished', () => {
   const finish = (source: MyOutline, itemId: string) =>
     withAttemptAt(source, itemId, attemptProgress({ completedAt: DONE }));
 
+  it('keeps a package condition until the server confirms the reported status', () => {
+    const opensAfter = {
+      id: ITEMS.pricing,
+      title: 'you pass the quiz',
+      alternatives: [ITEMS.pricing],
+    };
+    const source = changed(outline(), (item) =>
+      item.id === ITEMS.game ? { ...item, opensAfter } : item,
+    );
+    expect(waitsFor(finish(source, ITEMS.pricing), ITEMS.game)).toBe(ITEMS.pricing);
+  });
   it('wait for the nearest earlier one still unfinished', () => {
     const now = finish(beganAhead(), ITEMS.pricing);
     expect(placeOf(now, ITEMS.game)?.item.opensAfter).toEqual({

@@ -7,6 +7,7 @@ import {
   HEADER,
   type ItemContentInFile,
   WRAPPED_SCORM_VERSION,
+  ORDER_VERSION,
 } from './format.js';
 import { captionsName, foldersOf, pagesOf, videoName } from './names.js';
 import { type Identifiers } from './which-lesson.js';
@@ -36,12 +37,13 @@ function packageContent(
   if (kind === 'cmi5') {
     return { kind, package: folder };
   }
-  const identifier = names.identifiers.get(itemId);
+  const identifier = played.manifestId ?? names.identifiers.get(itemId);
   const launch = played.launchHref ?? '';
   return {
     kind,
     package: folder,
     launch,
+    ...(played.manifestId && { prerequisites: true as const }),
     ...(identifier && { identifier }),
     ...(page && { page }),
   };
@@ -122,6 +124,15 @@ interface FoundOut {
   identifiers?: Identifiers;
 }
 
+// Leave ordinary exports readable by earlier installations.
+function versionOf({ played, items }: CourseContents) {
+  if (played.some((one) => one.manifestId)) {
+    return ORDER_VERSION;
+  }
+  const wrapped = items.some((item) => item.kind === 'scorm' && item.pageId);
+  return wrapped ? WRAPPED_SCORM_VERSION : HEADER.version;
+}
+
 /** What `course.json` says. */
 export function describe(
   contents: CourseContents,
@@ -144,10 +155,7 @@ export function describe(
       }));
   return {
     ...HEADER,
-    // Leave ordinary exports readable by earlier installations.
-    version: items.some((item) => item.kind === 'scorm' && item.pageId)
-      ? WRAPPED_SCORM_VERSION
-      : HEADER.version,
+    version: versionOf(contents),
     title: course.title,
     description: course.description,
     objectives: course.objectives,

@@ -1,10 +1,18 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
+import {
+  applyOrders,
+  currentPackage,
+  ownRun,
+  orderColumns,
+  type OrderedLesson,
+} from '../scorm/order.js';
+import { stillOpen } from '../access.js';
 import { type LaunchRequest } from '../launch.js';
 import { type MyCourse } from '../my-course.js';
 
-const { attempts, courseItems, courseModules, enrolments } = schema;
+const { attempts, courseItems, courseModules, enrolments, scormPackages, scormAttempts } = schema;
 
 export type LearnerState = MyCourse['state'];
 
@@ -24,7 +32,7 @@ export interface LessonInOrder {
   state: LearnerState;
 }
 
-export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'>;
+export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'> & { alternatives?: string[] };
 
 /**
  * What each lesson that cannot be opened yet opens after: the last one before it that is still to
@@ -47,32 +55,47 @@ export function opensAfterIn(lessons: readonly LessonInOrder[]): Map<string, Les
 /** How far one person is in each lesson of a course, in order. */
 async function lessonsOf(
   tx: Transaction,
-  { courseId, userId }: LaunchRequest,
-): Promise<LessonInOrder[]> {
+  { courseId, userId, organisationId }: LaunchRequest,
+): Promise<OrderedLesson[]> {
   const rows = await tx
-    .select({ id: courseItems.id, title: courseItems.title, attempt: attempts })
+    .select({ id: courseItems.id, title: courseItems.title, attempt: attempts, ...orderColumns })
     .from(courseItems)
     .innerJoin(courseModules, eq(courseModules.id, courseItems.moduleId))
     .leftJoin(
       enrolments,
-      and(eq(enrolments.courseId, courseItems.courseId), eq(enrolments.userId, userId)),
+      and(
+        eq(enrolments.courseId, courseItems.courseId),
+        eq(enrolments.userId, userId),
+        isNull(enrolments.removedAt),
+        stillOpen(sql`enrolments`),
+      ),
     )
     .leftJoin(
       attempts,
       and(eq(attempts.enrolmentId, enrolments.id), eq(attempts.itemId, courseItems.id)),
     )
-    .where(and(eq(courseItems.courseId, courseId), isNull(courseItems.removedAt)))
+    .leftJoin(scormPackages, currentPackage)
+    .leftJoin(scormAttempts, ownRun)
+    .where(
+      and(
+        eq(courseItems.organisationId, organisationId),
+        eq(courseItems.courseId, courseId),
+        isNull(courseItems.removedAt),
+      ),
+    )
     .orderBy(asc(courseModules.position), asc(courseItems.position));
   return rows.map(({ attempt, ...lesson }) => ({ ...lesson, state: stateOf(attempt) }));
 }
 
-/**
- * Whether the person has to complete another lesson first. The caller holds the course, so the
- * order stays as it is, and what was completed once stays so: a lesson found open is open.
- */
+/** Launch holds the course attempt so the status cannot change under this check. */
 export async function opensLater(
   tx: Transaction,
   request: LaunchRequest & { itemId: string },
+  inOrder: boolean,
 ): Promise<boolean> {
-  return opensAfterIn(await lessonsOf(tx, request)).has(request.itemId);
+  const lessons = await lessonsOf(tx, request);
+  return waitingIn(lessons, inOrder).has(request.itemId);
+}
+export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
+  return applyOrders(lessons, inOrder ? opensAfterIn(lessons) : new Map());
 }

@@ -5,7 +5,7 @@ import { toPage, type Page } from '../courses/paging.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import { textOfPage } from './page-words.js';
-import { lessonsSearched } from './searched.js';
+import { lessonsSearched, lockedPackages } from './searched.js';
 import { pieceOf, queryOf, termsOf, wordsIn, type Piece } from './words.js';
 
 export interface LessonSearch extends Learner {
@@ -35,8 +35,12 @@ const TITLE = wordsIn(sql`coalesce(l.title, '')`);
 const DESCRIPTION = wordsIn(sql`coalesce(l.description, '')`);
 
 /** Lessons with every one of the words, by title first, then by description, then by page. */
-const found = ({ skip, limit, ...learner }: LessonSearch, terms: readonly string[]) => sql`
-  with searched as (${lessonsSearched(learner)}),
+const found = (
+  { skip, limit, ...learner }: LessonSearch,
+  terms: readonly string[],
+  blocked: string[],
+) => sql`
+  with searched as (${lessonsSearched(learner, blocked)}),
   worded as (
     select l.*, p.id as page, ${TITLE} as in_title, ${DESCRIPTION} as in_description,
       coalesce(p.words, ''::tsvector) as in_page
@@ -67,7 +71,7 @@ export async function searchMyLessons(
   if (terms.length === 0) {
     return { items: [], next: null };
   }
-  const rows = await rowsOf<Row>(db, found(search, terms));
+  const rows = await rowsOf<Row>(db, found(search, terms, await lockedPackages(db, search)));
   const { items, next } = toPage(rows, search.limit, () => ({ skip: search.skip + search.limit }));
   return { items: items.map((row) => toLesson(row, terms)), next };
 }

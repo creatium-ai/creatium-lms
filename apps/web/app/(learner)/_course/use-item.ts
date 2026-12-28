@@ -15,7 +15,11 @@ const GONE = 'item_not_found';
 const LOCKED = 'opens_after';
 
 const stateOf = (outline: MyOutline): string =>
-  [outline, ...itemsOf(outline)].map(({ state }) => state).join();
+  [outline, ...itemsOf(outline)]
+    .map((lesson) =>
+      'opensAfter' in lesson ? [lesson.state, lesson.opensAfter?.title] : lesson.state,
+    )
+    .join();
 
 /** A course made of modules on screen, with how far the learner is in each item. */
 export function useOutline(source: MyOutline): Live<MyOutline> {
@@ -31,7 +35,7 @@ function itemOf(result: ClientResult<MyOutline>, itemId: string): ClientResult<P
   const place = placeOf(result.data, itemId);
   return place === null
     ? { ok: false, failure: { code: NOT_FOUND, status: 404, requestId: null } }
-    : { ok: true, data: playableOf(result.data, place.item) };
+    : { ok: true, data: { ...playableOf(result.data, place.item), outline: result.data } };
 }
 
 /** One item of it, for a player: what the server says of the item goes into the outline too. */
@@ -48,7 +52,8 @@ export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
     [courseId, itemId],
   );
   const took = useCallback(
-    (attempt: AttemptProgress) => change((outline) => withAttemptAt(outline, itemId, attempt)),
+    (attempt: AttemptProgress, answer?: MyOutline) =>
+      change((outline) => answer ?? withAttemptAt(outline, itemId, attempt)),
     [change, itemId],
   );
   const failed = useCallback(

@@ -17,6 +17,7 @@ export interface CourseItem {
   href: string;
   /** Set while it is locked: the title of the lesson to finish first. */
   opensAfter?: string;
+  condition?: string;
 }
 
 export interface CourseModule {

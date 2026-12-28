@@ -85,9 +85,24 @@ function lessonsPlayed(
   });
 }
 
-function scormRow({ title, launchHref, settings }: ScormLesson, warnings: string[]) {
+function scormRow(
+  { title, launchHref, settings, lessonOrder }: ScormLesson,
+  notes: string[],
+  follow: boolean,
+) {
+  const warnings = follow ? notes : notes.filter((note) => !note.startsWith('prerequisite:'));
+  if (!follow && warnings.length !== notes.length) {
+    warnings.push('prerequisites-not-enforced');
+  }
   const { scormVersion } = settings;
-  const row = { title, launchHref, scormVersion, settings: { ...settings }, warnings };
+  const row = {
+    ...(follow && lessonOrder && { lessonOrder }),
+    title,
+    launchHref,
+    scormVersion,
+    settings: { ...settings },
+    warnings,
+  };
   return { kind: 'scorm', ...row } as const;
 }
 
@@ -110,7 +125,13 @@ const readScorm: ReadPackage = async (listing, { playing, isWhole }, room) => {
   }
   const lessons = lessonsPlayed(all, playing as PlayingScorm[]);
   // Lessons that play the same share a row, here and in the copy.
-  const rows = new Map(lessons.map((lesson) => [lesson, scormRow(lesson, launch.warnings)]));
+  const follow = playing.some((content) => 'prerequisites' in content && content.prerequisites);
+  if (follow && new Set(lessons).size !== lessons.length) {
+    throw refusedFile('A lesson with rules is listed twice', playing[0].package);
+  }
+  const rows = new Map(
+    lessons.map((lesson) => [lesson, scormRow(lesson, launch.warnings, follow)]),
+  );
   const played = lessons.map((lesson) => rows.get(lesson) as ReturnType<typeof scormRow>);
   room.take(played);
   return { ...sizes, played: structuredClone(played) };

@@ -7,7 +7,10 @@ import { insertPackage } from './insert.js';
 import { type NewScormPackage, type ScormPackageRow } from './packages.js';
 
 /** What one lesson of a package has of its own. */
-export type NewScormLesson = Pick<NewScormPackage, 'title' | 'launchHref' | 'settings'>;
+export type NewScormLesson = Pick<
+  NewScormPackage,
+  'title' | 'launchHref' | 'settings' | 'lessonOrder'
+>;
 
 export interface NewScormLessons extends Omit<NewScormPackage, keyof NewScormLesson | 'target'> {
   moduleId: string;

@@ -100,7 +100,13 @@ function Stage({ live, place, paths }: StageProps): JSX.Element {
     return <ClosedNotice endsAt={outline.endsAt} ended={outline.ended} />;
   }
   if (item.opensAfter) {
-    return <LockedLesson outline={outline} after={item.opensAfter.title} />;
+    return (
+      <LockedLesson
+        outline={outline}
+        after={item.opensAfter.title}
+        alternatives={item.opensAfter.alternatives}
+      />
+    );
   }
   const Player = playerOf(item);
   return <Player live={played} paths={paths} />;

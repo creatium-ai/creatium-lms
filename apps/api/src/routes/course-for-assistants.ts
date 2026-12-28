@@ -20,7 +20,7 @@ import { noSuchCourse } from './course-shapes.js';
 import { courseContentTool, courseLink } from './managed-course-tools.js';
 
 const LEFT_OUT =
-  'The descriptions and addresses of the lessons: this course is too long to send whole.';
+  'Lesson descriptions and addresses and any package notes were left out because this course is too long.';
 
 const pageIdOf = ({ content }: CourseItem): string | undefined =>
   content.kind === 'page' ? content.pageId : undefined;
@@ -32,6 +32,7 @@ function toLesson(item: CourseItem, revisions: ReadonlyMap<string, number>): Les
     id,
     title,
     kind: content.kind,
+    ...(item.package?.prerequisiteNote && { prerequisiteNote: item.package.prerequisiteNote }),
     description,
     ...('url' in content && { url: content.url }),
     ...(pageId && { pageId, pageRevision: revisions.get(pageId) }),
@@ -46,7 +47,9 @@ function fitting(content: CourseContentForAssistant): CourseContentForAssistant 
   }
   const modules = content.modules.map((module) => ({
     ...module,
-    lessons: module.lessons.map(({ description: _, url: __, ...lesson }) => lesson),
+    lessons: module.lessons.map(
+      ({ description: _, url: __, prerequisiteNote: _note, ...lesson }) => lesson,
+    ),
   }));
   return { ...content, modules, leftOut: LEFT_OUT };
 }

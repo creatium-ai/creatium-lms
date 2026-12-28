@@ -89,7 +89,7 @@ export function opensAfterIn(
 function unlockedBy(outline: MyOutline, finishedId: string): MyOutline {
   const waiting = opensAfterIn(itemsOf(outline));
   return mapItems(outline, (item) => {
-    if (item.opensAfter?.id !== finishedId) {
+    if (item.opensAfter?.alternatives || item.opensAfter?.id !== finishedId) {
       return item;
     }
     const { opensAfter: _gone, ...open } = item;

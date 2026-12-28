@@ -28,6 +28,7 @@ export interface MockCourse {
   ownWindow?: boolean;
   /** Left out: a course's lessons open at any time. */
   inOrder?: boolean;
+  prerequisite?: boolean;
 }
 
 export interface MockAttempt extends AttemptProgress {

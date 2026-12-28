@@ -50,6 +50,51 @@ const takeOut = (itemId: string) =>
     .where(eq(courseItems.id, itemId));
 
 describe('two lessons of one package with the same address', () => {
+  it('restores the rule and its manifest identities after export and import', async () => {
+    const rule = '<adlcp:prerequisites type="aicc_script">item1</adlcp:prerequisites>';
+    const id = await course(
+      packageOf(manifest12('index.html', EXAM.replace('</item>', rule + '</item>'))),
+    );
+    const admin = await author.call('get', '/courses/' + id + '/modules');
+    expect(admin.body.modules[0].items[1].package.prerequisiteNote).toContain('We follow');
+    const assistant = await author.call('get', '/courses/' + id + '/content');
+    expect(assistant.body.modules[0].lessons[1].prerequisiteNote).toContain('We follow');
+    const { course: made } = await w.bringIn(author, await w.download(author, id));
+    const rows = await w.db.select().from(scormPackages).where(eq(scormPackages.courseId, made.id));
+    expect(rows.map((row) => row.lessonOrder)).toEqual(
+      expect.arrayContaining([
+        { identifier: 'item1' },
+        expect.objectContaining({
+          identifier: 'exam',
+          rule: { id: 'item1' },
+          note: expect.stringContaining('We follow'),
+        }),
+      ]),
+    );
+  });
+  it('keeps longer identifiers used in a rule', async () => {
+    const identifier = 'lesson'.repeat(50);
+    const rule = '<adlcp:prerequisites type="aicc_script">item1</adlcp:prerequisites>';
+    const manifest = manifest12('index.html', EXAM.replace('</item>', rule + '</item>'));
+    const id = await course(packageOf(manifest.replaceAll('item1', identifier)));
+    const { course: made } = await w.bringIn(author, await w.download(author, id));
+    const rows = await w.db.select().from(scormPackages).where(eq(scormPackages.courseId, made.id));
+    expect(rows.map((row) => row.lessonOrder?.rule)).toContainEqual({ id: identifier });
+  });
+  it('keeps legacy packages unenforced when exporting and importing them', async () => {
+    const rule = '<adlcp:prerequisites type="aicc_script">item1</adlcp:prerequisites>';
+    const id = await course(
+      packageOf(manifest12('index.html', EXAM.replace('</item>', rule + '</item>'))),
+    );
+    await w.db
+      .update(scormPackages)
+      .set({ lessonOrder: null, warnings: ['prerequisites-not-enforced'] })
+      .where(eq(scormPackages.courseId, id));
+    const { course: made } = await w.bringIn(author, await w.download(author, id));
+    const rows = await w.db.select().from(scormPackages).where(eq(scormPackages.courseId, made.id));
+    expect(rows.map((row) => row.lessonOrder)).toEqual([null, null]);
+    expect(rows[0].warnings).toContain('prerequisites-not-enforced');
+  });
   it('keep their own settings when they changed places', async () => {
     const id = await course();
     const [first, second] = await lessonsOf(id);

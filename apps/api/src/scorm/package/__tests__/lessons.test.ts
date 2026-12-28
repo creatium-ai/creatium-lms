@@ -60,12 +60,47 @@ describe('a package with several lessons', () => {
     expect(launch).toMatchObject({ title: 'Fire safety basics', warnings: [] });
   });
 
-  it('says that lessons do not wait for each other', async () => {
+  it('follows a rule from the package', async () => {
     const rule = '<adlcp:prerequisites type="aicc_script">item1</adlcp:prerequisites>';
-    expect((await read(lesson('A', rule))).warnings).toContain('prerequisites-not-enforced');
+    const launch = await read(lesson('A', rule));
+    expect(launch.warnings).toEqual(['prerequisite:We follow the rule for "A".']);
+    expect(launch.groups?.[0].lessons[1].lessonOrder?.rule).toEqual({ id: 'item1' });
     expect((await read(lesson('A'))).warnings).not.toContain('prerequisites-not-enforced');
   });
 
+  it.each([
+    ['A', 'itself'],
+    ['unknown', 'missing'],
+    ['item1 &amp; ~item1', 'cannot all'],
+    ['item1 |', 'incorrectly'],
+  ])('explains %s', async (script, reason) => {
+    const result = await read(
+      lesson('A', '<adlcp:prerequisites type="aicc_script">' + script + '</adlcp:prerequisites>'),
+    );
+    expect(result.warnings[0]).toContain(reason);
+    expect(result.warnings[0]).toContain('"A"');
+    expect(result.groups?.[0].lessons[1].lessonOrder?.rule).toBeUndefined();
+  });
+  it('checks hidden lessons, script types, cycles and folder members', async () => {
+    const asks = (id: string, type = 'aicc_script') =>
+      '<adlcp:prerequisites type="' + type + '">' + id + '</adlcp:prerequisites>';
+    const extra =
+      lesson('A', asks('B')) +
+      lesson('B', asks('A')) +
+      lesson('C', asks('A', 'other')) +
+      lesson('H').replace('<item', '<item isvisible="false"') +
+      lesson('D', asks('H')) +
+      folder('F', lesson('E') + lesson('G')) +
+      lesson('Z', asks('F'));
+    const result = await read(extra);
+    expect(result.warnings.filter((note) => note.includes('each other'))).toHaveLength(2);
+    expect(result.warnings.join()).toContain('script type');
+    expect(result.warnings.join()).toContain('hidden and left out');
+    expect(result.groups?.at(-1)?.lessons[0].lessonOrder?.rule).toEqual({
+      minimum: 2,
+      of: [{ id: 'E' }, { id: 'G' }],
+    });
+  });
   it('is read the same way in SCORM 2004', async () => {
     const second = '<item identifier="item2" identifierref="res1"><title>Again</title></item>';
     const xml = manifest2004().replace('</organization>', `${second}</organization>`);

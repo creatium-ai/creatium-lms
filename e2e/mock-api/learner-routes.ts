@@ -342,6 +342,8 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       }
     }),
   // An admin turns on that the lessons of a course open in order.
+  prerequisite: (session, { courseId }) =>
+    heldIn(session, courseId).forEach((held) => void (held.course.prerequisite = true)),
   'in-order': (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.course.inOrder = true)),
   unpublish: (session, { courseId }) =>

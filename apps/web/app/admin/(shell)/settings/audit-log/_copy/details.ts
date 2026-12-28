@@ -142,6 +142,8 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
   version: ([version]) => `Package version ${version}`,
   fontSlot: ([slot]) => `Font file ${slot}`,
+  prerequisite: ([result]) =>
+    result === 'followed' ? 'Lesson rule followed' : 'Lesson rule not supported',
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',

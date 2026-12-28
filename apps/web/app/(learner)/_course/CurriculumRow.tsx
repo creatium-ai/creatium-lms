@@ -63,7 +63,10 @@ function LockedRow({ lesson, isCurrent }: Omit<CurriculumRowProps, 'href'>): JSX
         </KindBox>
         <Words>
           <Name>{lesson.title}</Name> <VisuallyHidden>Locked.</VisuallyHidden>{' '}
-          <Facts>Opens after {lesson.opensAfter?.title}</Facts>
+          <Facts>
+            {lesson.opensAfter?.alternatives ? 'Opens when' : 'Opens after'}{' '}
+            {lesson.opensAfter?.title}
+          </Facts>
         </Words>
       </Waiting>
     </li>

@@ -40,6 +40,7 @@ export interface PlayedPackage {
   /** What the manifest says of this lesson of a SCORM package. A cmi5 package has only one. */
   launchHref: string | null;
   settings: Record<string, unknown> | null;
+  manifestId?: string;
 }
 
 export interface FileOfVideo {
@@ -102,7 +103,14 @@ async function packagesIn(
     take(row);
     const { id, storagePrefix, title } = row;
     const { launchHref, settings } = kind === 'scorm' ? row : { launchHref: null, settings: null };
-    played.push({ itemId, storagePrefix, title, launchHref, settings });
+    played.push({
+      itemId,
+      storagePrefix,
+      title,
+      launchHref,
+      settings,
+      ...(row.lessonOrder && { manifestId: row.lessonOrder.identifier }),
+    });
     if (!uploads.has(storagePrefix)) {
       uploads.set(storagePrefix, { kind, storagePrefix, files: await filesOf(tx, kind, id) });
     }

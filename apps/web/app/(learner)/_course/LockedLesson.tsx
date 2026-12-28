@@ -6,7 +6,7 @@ import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
 import { itemPath } from '../_ui/routes';
-import { openNext } from './outline-model';
+import { openNext, itemsOf } from './outline-model';
 
 /** The link stands level with the two lines of words. */
 const Message = styled(Notice)({ alignItems: 'center' });
@@ -18,11 +18,15 @@ const GoLink = styled(ActionLink)({ lineHeight: 1.35 });
 export function LockedLesson({
   outline,
   after,
+  alternatives,
 }: {
   outline: MyOutline;
   after: string;
+  alternatives?: string[];
 }): JSX.Element {
-  const next = openNext(outline);
+  const next =
+    itemsOf(outline).find((item) => !item.opensAfter && alternatives?.includes(item.id)) ??
+    openNext(outline);
   return (
     <Message
       tone="neutral"
@@ -37,7 +41,7 @@ export function LockedLesson({
     >
       <b>This lesson is not open yet</b>
       <br />
-      Opens after {after}.
+      {alternatives ? 'Opens when' : 'Opens after'} {after}.
     </Message>
   );
 }

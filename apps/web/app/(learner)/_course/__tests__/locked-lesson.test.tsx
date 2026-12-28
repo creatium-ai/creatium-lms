@@ -39,6 +39,19 @@ afterEach(() => {
 });
 
 describe('a locked lesson opened by its address', () => {
+  it('names alternatives and links to a relevant open lesson even if another comes first', () => {
+    const title = 'you pass Our pricing page or complete Welcome';
+    const opensAfter = { id: ITEMS.pricing, title, alternatives: [ITEMS.pricing] };
+    show(
+      ITEMS.game,
+      changed(outline(), (item) => (item.id === ITEMS.game ? { ...item, opensAfter } : item)),
+    );
+    expect(screen.getByText('Opens when ' + title + '.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to Our pricing page' }).getAttribute('href')).toBe(
+      ITEM + '/' + ITEMS.pricing,
+    );
+    expect(launchItem).not.toHaveBeenCalled();
+  });
   it('says what it opens after, leads to the right lesson and starts nothing', () => {
     show(ITEMS.pricing, inOrder());
     expect(screen.getByText('This lesson is not open yet')).toBeTruthy();

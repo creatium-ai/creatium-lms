@@ -122,6 +122,7 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
           <span>{about ? `${type} · ` : type}</span>
           {about}
         </S.Soft>
+        {item.package?.prerequisiteNote ? <S.Soft>{item.package.prerequisiteNote}</S.Soft> : null}
       </S.ItemText>
       <span data-menu={item.key}>
         <Menu label={C.itemActions(item.title)} items={entries} disabled={busy} />

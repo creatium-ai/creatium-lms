@@ -4,6 +4,7 @@ import { type CourseContentValues, type CourseRow } from '../content-values.js';
 import { type NewCoursePicture } from '../cover.js';
 import { type ItemContentValues } from '../modules/values.js';
 import { type PackageFileRow } from '../package-files.js';
+import type { ScormOrder } from '../scorm/order.js';
 import { type ScormVersionName } from '../scorm/packages.js';
 
 /** Read when it is written, so that only one is in memory. */
@@ -26,6 +27,7 @@ export type NewPackageRow = PackageBase &
         scormVersion: ScormVersionName;
         launchHref: string;
         settings: Record<string, unknown>;
+        lessonOrder?: ScormOrder;
       }
     | {
         kind: 'cmi5';

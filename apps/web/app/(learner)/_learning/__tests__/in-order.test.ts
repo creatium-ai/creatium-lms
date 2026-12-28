@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attemptProgress } from '../../../../test/learning';
-import { inOrder, ITEMS, outline } from '../../../../test/outline';
+import { changed, inOrder, ITEMS, outline } from '../../../../test/outline';
 import { itemsOf, openNext, withAttemptAt } from '../../_course/outline-model';
 import { toCourse } from '../from-outline';
 import { nextItemOf } from '../model';
@@ -21,6 +21,18 @@ describe('lessons that open in order', () => {
     expect(lessons(outline()).some((item) => 'opensAfter' in item)).toBe(false);
   });
 
+  it('keeps the whole condition for themes and skips a locked first choice', () => {
+    const opensAfter = {
+      id: ITEMS.game,
+      title: 'you pass Pricing game',
+      alternatives: [ITEMS.game],
+    };
+    const data = changed(outline(), (item) =>
+      item.id === ITEMS.objections ? { ...item, opensAfter } : item,
+    );
+    expect(lessons(data)[1]?.condition).toBe('Opens when you pass Pricing game');
+    expect(nextItemOf(toCourse(data, null))?.id).toBe(ITEMS.pricing);
+  });
   it('never offer one that waits as the next to do', () => {
     const onlyLocked = toCourse(inOrder(), null).modules.slice(1);
     expect(nextItemOf({ modules: onlyLocked })).toBeUndefined();

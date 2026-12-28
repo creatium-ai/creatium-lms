@@ -16,7 +16,7 @@ import {
   Title,
 } from '@open-lms/contracts';
 import { z } from 'zod';
-import { MAX_IDENTIFIER } from './limits.js';
+import { MAX_COURSE_JSON } from './limits.js';
 
 /**
  * What `course.json` in the file of a course says. The other files have numbers for names, and it
@@ -26,6 +26,7 @@ import { MAX_IDENTIFIER } from './limits.js';
 export const COURSE_JSON = 'course.json';
 const FORMAT = 'creatium-lms-course';
 /** One more with each change that an older LMS could not read. */
+export const ORDER_VERSION = 3;
 export const WRAPPED_SCORM_VERSION = 2;
 
 const MAX_LAUNCH = 4096;
@@ -45,8 +46,9 @@ const Scorm = z.strictObject({
   package: PackageFolder,
   /** Which lesson of the package it is, as its manifest has it: a package can have several. */
   launch: z.string().min(1).max(MAX_LAUNCH),
-  /** Its item in the manifest: two lessons can have one address. Without it, their order says it. */
-  identifier: z.string().min(1).max(MAX_IDENTIFIER).optional(),
+  prerequisites: z.literal(true).optional(),
+  /** Rules need the exact identifier, even when it exceeds the old export limit. */
+  identifier: z.string().min(1).max(MAX_COURSE_JSON).optional(),
 });
 const ItemScorm = Scorm.extend({ page: PageFile.optional() });
 const Cmi5 = z.strictObject({ kind: z.literal('cmi5'), package: PackageFolder });
@@ -118,7 +120,7 @@ const Cover = z.union([
 export const CourseFile = z
   .strictObject({
     format: z.literal(FORMAT),
-    version: z.literal([1, WRAPPED_SCORM_VERSION]),
+    version: z.literal([1, WRAPPED_SCORM_VERSION, ORDER_VERSION]),
     title: Title,
     description: Description,
     objectives: CreateCourseBody.shape.objectives.unwrap(),
