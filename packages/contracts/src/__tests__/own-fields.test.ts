@@ -86,16 +86,20 @@ describe('a change to a field', () => {
   });
 });
 
-it('an order names every field once', () => {
-  expect(OwnFieldOrderBody.parse({ ids: [ID] })).toEqual({ about: 'person', ids: [ID] });
-  expect(OwnFieldOrderBody.safeParse({ ids: [ID, ID] }).success).toBe(false);
-  expect(OwnFieldOrderBody.safeParse({ ids: [] }).success).toBe(false);
+it('an order names every field once, as it was and as it is to be', () => {
+  const OTHER = ID.replace('5f0c', '6f0c');
+  const order = { was: [ID, OTHER], ids: [OTHER, ID] };
+  expect(OwnFieldOrderBody.parse(order)).toEqual({ about: 'person', ...order });
+  for (const wrong of [{ ids: [ID] }, { ids: [ID, ID] }, { ids: [] }, { was: undefined }]) {
+    expect(OwnFieldOrderBody.safeParse({ ...order, ...wrong }).success).toBe(false);
+  }
 });
 
-it('a deletion can say which version was seen', () => {
+it('a deletion says which version was seen', () => {
   expect(OwnFieldSeen.parse({ revision: '3' })).toEqual({ revision: 3 });
-  expect(OwnFieldSeen.parse({})).toEqual({});
-  expect(OwnFieldSeen.safeParse({ revision: '-1' }).success).toBe(false);
+  for (const wrong of [{}, { revision: '-1' }, { revision: '' }]) {
+    expect(OwnFieldSeen.safeParse(wrong).success).toBe(false);
+  }
 });
 
 describe('a name the LMS uses itself', () => {

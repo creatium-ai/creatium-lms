@@ -134,22 +134,38 @@ export const changeOwnField = (
     return saved(tx, organisationId, id);
   });
 
-/** Puts the fields in this order. It has to name all there are, or it was made from an older list. */
+/** The fields of a company by id, as the sender saw them and as they are to be. */
+export interface OwnFieldOrder {
+  was: readonly string[];
+  ids: readonly string[];
+}
+
+const isSameOrder = (now: readonly OwnFieldRow[], ids: readonly string[]): boolean =>
+  now.length === ids.length && ids.every((id, at) => id === now[at].id);
+
+/**
+ * Puts the fields in another order than the sender saw. Refused when it is another by now, whether
+ * somebody else moved a field, added one or deleted one. Asking for what is there is a retry.
+ */
 export const orderOwnFields = (
   db: Database,
   actor: AuditActor,
   about: OwnFieldAboutName,
-  ids: readonly string[],
+  { was, ids }: OwnFieldOrder,
 ): Promise<OwnFieldOrderOutcome> =>
   changingFields<OwnFieldOrderOutcome>(db, actor.organisationId, async (tx) => {
     const { organisationId } = actor;
     const now = await listOwnFields(tx, organisationId, about);
-    const known = new Set(now.map(({ id }) => id));
-    if (ids.length !== now.length || !ids.every((id) => known.has(id))) {
-      return refused('changed');
-    }
-    if (ids.every((id, at) => id === now[at].id)) {
+    if (isSameOrder(now, ids)) {
       return { ok: true, fields: now };
+    }
+    const wanted = new Set(ids);
+    if (
+      !isSameOrder(now, was) ||
+      wanted.size !== now.length ||
+      !now.every(({ id }) => wanted.has(id))
+    ) {
+      return refused('changed');
     }
     const placed = JSON.stringify(ids.map((id, position) => ({ id, position })));
     await tx.execute(sql`
@@ -166,12 +182,12 @@ export const orderOwnFields = (
 
 export type OwnFieldDeletion = 'deleted' | OwnFieldRefusal;
 
-/** Deletes a field with its choices. `seen` is the revision the sender saw; without it, any goes. */
+/** Deletes a field with its choices. `seen` is the revision the sender saw. */
 export async function deleteOwnField(
   db: Database,
   actor: AuditActor,
   id: string,
-  seen?: number,
+  seen: number,
 ): Promise<OwnFieldDeletion> {
   const { organisationId } = actor;
   const outcome = await changingFields<OwnFieldDeletion>(db, organisationId, async (tx) => {
@@ -179,7 +195,7 @@ export async function deleteOwnField(
     if (!field) {
       return 'not_found';
     }
-    if (seen !== undefined && seen !== field.revision) {
+    if (seen !== field.revision) {
       return 'changed';
     }
     await tx.delete(ownFields).where(isField(organisationId, id));

@@ -4,7 +4,7 @@ import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgr
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { type PeopleActor } from '../../people/types.js';
-import { changeOwnField, createOwnField, deleteOwnField } from '../change.js';
+import { changeOwnField, createOwnField, deleteOwnField, orderOwnFields } from '../change.js';
 import { listOwnFields } from '../read.js';
 import { madeField, newField, RULES } from './seeds.js';
 
@@ -56,11 +56,27 @@ describe.skipIf(!url)('two admins and one company’s fields', { timeout: 60_000
     expect(await listed()).toMatchObject([{ name: 'First', revision: 1 }]);
   });
 
+  it('the second to put them in order is told, and undoes nothing', async () => {
+    const [a, b, c] = [
+      await madeField(db, one),
+      await madeField(db, one),
+      await madeField(db, one),
+    ];
+    const was = [a.id, b.id, c.id];
+    const second = await whileChanging(
+      pg,
+      (other) => orderOwnFields(partOf(other), one, 'person', { was, ids: [b.id, a.id, c.id] }),
+      () => orderOwnFields(db, two, 'person', { was, ids: [a.id, c.id, b.id] }),
+    );
+    expect(second).toEqual({ ok: false, refused: 'changed' });
+    expect((await listed()).map(({ id }) => id)).toEqual([b.id, a.id, c.id]);
+  });
+
   it('a change that comes after the deletion finds nothing', async () => {
     const { id } = await madeField(db, one);
     const second = await whileChanging(
       pg,
-      (other) => deleteOwnField(partOf(other), one, id),
+      (other) => deleteOwnField(partOf(other), one, id, 0),
       () => changeOwnField(db, two, id, { revision: 0, managersSee: true }, RULES),
     );
     expect(second).toEqual({ ok: false, refused: 'not_found' });

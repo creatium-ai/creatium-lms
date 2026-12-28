@@ -101,18 +101,34 @@ export const OwnFieldChangesBody = z
   );
 export type OwnFieldChangesBody = z.infer<typeof OwnFieldChangesBody>;
 
-/** Every field there is, in the order pages show them. */
-export const OwnFieldOrderBody = z.strictObject({
-  about: About,
-  ids: z.array(Id).min(1).max(OWN_FIELD_LIMITS.fields).refine(isEachOnce, 'Name each field once'),
-});
+/** Every field there is, each once. */
+const EveryField = z
+  .array(Id)
+  .min(1)
+  .max(OWN_FIELD_LIMITS.fields)
+  .refine(isEachOnce, 'Name each field once');
+
+export const OwnFieldOrderBody = z
+  .strictObject({
+    about: About,
+    /** The order that was seen. The new one is refused (409) when it is another by now. */
+    was: EveryField,
+    ids: EveryField,
+  })
+  .refine(({ was, ids }) => was.length === ids.length && ids.every((id) => was.includes(id)), {
+    path: ['ids'],
+    message: 'Name the same fields as in the order that was seen',
+  });
 export type OwnFieldOrderBody = z.infer<typeof OwnFieldOrderBody>;
 
 export const OwnFieldParams = z.object({ id: Id });
 export const OwnFieldsQuery = z.strictObject({ about: About });
-/** The `revision` the sender saw. Left out, the field goes whatever it is by now. */
+/** The `revision` that was seen. The field stays (409) when it is another by now. */
 export const OwnFieldSeen = z.strictObject({
-  revision: z.coerce.number().int().min(0).optional(),
+  revision: z
+    .string()
+    .regex(/^\d{1,9}$/, 'A whole number')
+    .transform(Number),
 });
 
 export const OwnField = z.object({

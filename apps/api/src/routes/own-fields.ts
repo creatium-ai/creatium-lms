@@ -131,8 +131,8 @@ export function registerOwnFieldRoutes(api: Api, db: () => Database): void {
     access,
     body: OwnFieldOrderBody,
     response: OwnFieldList,
-    handler: async ({ principal, requestId, body: { about, ids } }) => {
-      const outcome = await orderOwnFields(db(), actorOf(principal, requestId), about, ids);
+    handler: async ({ principal, requestId, body: { about, ...order } }) => {
+      const outcome = await orderOwnFields(db(), actorOf(principal, requestId), about, order);
       if (!outcome.ok) {
         throw refusalOf(outcome.refused);
       }
