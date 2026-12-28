@@ -85,8 +85,8 @@ level, not only the ones on the page. The first column says what a row counts: t
 period before, now, by team, by course or by day. The teams are
 those at the top, or those right under the chosen one.
 
-Names that a spreadsheet would run as a formula (they start with `=`, `+`, `-` or `@`) are saved as
-text, with a `'` in front. If any part cannot be read, or there are more than 10,000 teams or
+Names that a spreadsheet could run as a formula are saved as text, with a `'` in front of the `=`,
+`+`, `-` or `@`. If any part cannot be read, or there are more than 10,000 teams or
 courses, no file is made and the page says so.
 
 **The people in every course** answers "who is late, in anything?" in one file: All learners, Done,
@@ -101,14 +101,14 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 
 ## API
 
-| Route                                                    | Gives                                                                 |
-| -------------------------------------------------------- | --------------------------------------------------------------------- |
-| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                          |
-| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                    |
-| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                    |
-| `GET /progress/courses/<id>/learners?status=late`        | The learners of a course: `all`, `finished`, `late` or `not_finished` |
-| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                         |
-| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                              |
+| Route                                                    | Gives                                                                         |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                                  |
+| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                            |
+| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                            |
+| `GET /progress/courses/<id>/learners?status=late`        | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
+| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                                 |
+| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
 
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the
@@ -126,6 +126,9 @@ Both take `was`, the mark the sender saw: `{ "day": "2026-12-01", "reason": "Att
 `null` for a new mark where there was none. If the course is marked otherwise by then, the answer is
 409 `conflict` with `body.was` in `details`, and nothing is saved or written to the audit log. Sending
 a change that is saved already is no conflict. Without `was`, whatever stands is written over or undone.
+
+Once the person is off the course, both answer 404. A mark still stands then, and so does a course it
+gave them. To undo it, enroll them again, undo the completion, and take them off the course again.
 
 Someone with `progress.read` over some teams only gets the courses the people in those teams have,
 and counts of those people alone. The lists of the learners of a course and of a learning path give an

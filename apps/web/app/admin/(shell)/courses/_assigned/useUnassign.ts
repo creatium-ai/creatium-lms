@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { isFocusLost } from '../../../_ui/focus-lost';
 import { unassignCourseAction } from '../_actions/actions';
 import type { SectionMessage } from '../_course/section-parts';
@@ -31,6 +32,7 @@ export function useUnassign(courseId: string, rows: readonly AssignedRow[]) {
   const [message, setMessage] = useState<SectionMessage | null>(null);
   const sending = useRef(false);
   const { list, removed } = useFocusKept(rows, asking);
+  const leaveStale = useFreshAfterLeaving();
 
   const remove = async (): Promise<void> => {
     if (asking === null || sending.current) {
@@ -50,6 +52,8 @@ export function useUnassign(courseId: string, rows: readonly AssignedRow[]) {
     // would take this message away, and the message says to check.
     if (removed.current) {
       router.refresh();
+    } else if (result.kind === 'unreachable') {
+      leaveStale();
     }
   };
 

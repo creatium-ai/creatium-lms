@@ -3,11 +3,11 @@ import type { Failure } from '../../_actions/outcome';
 export const PICK_COPY = {
   search: 'Search the library',
   list: 'Library items',
-  add: 'Add',
-  added: 'Added',
+  anyKind: 'All types',
+  addedKind: (kind: string): string => `${kind}, added`,
   more: 'Show more',
   loading: 'Loading the library.',
-  none: 'Nothing found. Try another word, or add a new link.',
+  none: 'Nothing found. Try another word or type, or add a new link.',
   empty: 'Nothing in the library yet. Add a new link instead.',
   retry: 'Try again',
 } as const;

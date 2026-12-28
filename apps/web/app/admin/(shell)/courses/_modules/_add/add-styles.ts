@@ -2,7 +2,7 @@
 
 import { alpha, styled } from '@mui/material/styles';
 import { SHORT_SCREEN, ToggleGroup } from '@open-lms/maker-ui';
-import { Round as PlainRound, Tile as PlainTile } from '../../_library/add-styles';
+import { Round as PlainRound } from '../../_library/add-styles';
 
 export const Steps = styled('div')(({ theme }) => ({
   display: 'grid',
@@ -15,11 +15,6 @@ export const Steps = styled('div')(({ theme }) => ({
 /** Takes focus when a step opens that has no first field. */
 export const Title = styled('span')({ outline: 'none' });
 
-export const Groups = styled(Steps)({
-  '&& > section': { margin: 0 },
-  '& h3': { fontWeight: 600 },
-});
-
 /** What a lesson is, in a circle: teal to watch or read, gold to practice. */
 export const Round = styled(PlainRound)(({ theme }) => ({
   background: alpha(theme.maker.scale.teal['100'], 0.5),
@@ -29,49 +24,6 @@ export const Round = styled(PlainRound)(({ theme }) => ({
   },
   '& svg': { width: 20, height: 20 },
   [theme.breakpoints.down('sm')]: { width: 42, height: 42 },
-}));
-
-export const Tile = styled(PlainTile)(({ theme }) => ({
-  justifyContent: 'flex-start',
-  gap: 3,
-  minHeight: 134,
-  padding: '18px 8px 16px',
-  background: alpha(theme.maker.surface.card, 0.6),
-  '& > b': { marginTop: 9, fontSize: 16, fontWeight: 600, lineHeight: 1.25 },
-  '&:disabled': { opacity: 0.55, cursor: 'default' },
-  [theme.breakpoints.down('sm')]: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 0,
-    minHeight: 104,
-    padding: '14px 6px',
-    borderRadius: 20,
-    textAlign: 'center',
-    '& > b': { marginTop: 8, fontSize: 15 },
-  },
-}));
-
-/** The format a kind comes in. A phone has the room for the name only. */
-export const Format = styled('span')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  color: theme.maker.text.secondary,
-  fontSize: 14,
-  fontWeight: 450,
-  [theme.breakpoints.down('sm')]: { display: 'none' },
-}));
-
-/** What is not one kind of lesson: an outside tool, or what is in the library already. */
-export const Wide = styled(Tile)(({ theme }) => ({
-  '&&': {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    minHeight: 0,
-    padding: '13px 18px 13px 14px',
-    textAlign: 'start',
-  },
-  '& > b': { flex: 1, margin: '0 !important' },
-  '& > svg': { color: theme.maker.text.secondary },
 }));
 
 export const Note = styled('p')(({ theme }) => ({
@@ -111,7 +63,7 @@ export const Formats = styled(ToggleGroup)(({ theme }) => {
       border: 0,
       borderRadius: 9,
       background: 'none',
-      fontSize: 15,
+      fontSize: theme.typography.fieldValue.fontSize,
     },
     '& > button[aria-pressed="true"], & > button[aria-pressed="true"]:hover': {
       background: surface.card,
@@ -154,10 +106,7 @@ export const Two = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { gridAutoFlow: 'row', gap: 20 },
 }));
 
-export const Summary = styled('p')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  margin: 0,
-  color: theme.maker.text.secondary,
+export const Summary = styled(Note)(({ theme }) => ({
   '& button': { marginInlineStart: 4 },
   // Beside the line, so it is not alone and indented on a second one.
   [theme.breakpoints.down('sm')]: {
@@ -173,7 +122,7 @@ export const TextButton = styled('button')(({ theme }) => ({
   ...theme.typography.bodySm,
   padding: '4px',
   border: 0,
-  borderRadius: 6,
+  borderRadius: theme.maker.corner.controlXs,
   background: 'none',
   color: theme.maker.scale.teal['700'],
   fontWeight: 600,
@@ -190,15 +139,29 @@ export const Foot = styled('div')(({ theme }) => ({
   gap: 8,
   width: '100%',
   minWidth: 0,
+  '&& > button': {
+    borderRadius: theme.maker.corner.controlMd,
+    paddingInline: theme.maker.controlPaddingX.md + theme.maker.space.xxs,
+    minHeight: theme.maker.controlHeight.md,
+  },
+  '&[data-start] > button': { border: '1px solid ' + theme.maker.border.default },
+  '&[data-library-foot]': {
+    [theme.breakpoints.down('sm')]: {
+      '& > button:first-of-type': { display: 'none' },
+      '& > button:last-of-type': { flex: 'none' },
+      '& > div': { flex: 1 },
+      '& > div span:not([role])': { display: 'none' },
+    },
+  },
   // The way out is a button too, as in the other dialogs.
   '& > button:first-of-type:not(:last-of-type)': {
     border: `1px solid ${theme.maker.border.default}`,
-    background: theme.maker.surface.card,
+    background: theme.maker.surface.actionSecondary,
   },
   [theme.breakpoints.down('sm')]: {
     flexWrap: 'wrap',
     gap: '14px 10px',
-    '& > button': { flex: 1, minHeight: 50 },
+    '& > button': { flex: 1, minHeight: theme.maker.controlHeight.lg },
   },
   [SHORT_SCREEN]: { flexWrap: 'nowrap' },
 }));
@@ -218,8 +181,8 @@ export const Receipt = styled('div')(({ theme }) => ({
 export const What = styled('b')(({ theme }) => ({
   ...theme.typography.label,
   display: 'block',
-  fontSize: 16,
-  fontWeight: 600,
+  fontSize: theme.typography.fieldValue.fontSize,
+  fontWeight: theme.typography.label.fontWeight,
 }));
 
 export const Where = styled('span')(({ theme }) => ({
@@ -227,7 +190,40 @@ export const Where = styled('span')(({ theme }) => ({
   display: 'block',
   overflow: 'hidden',
   color: theme.maker.text.secondary,
-  fontSize: 14,
+  fontSize: theme.typography.caption.fontSize,
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
+}));
+
+export const WithPreview = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) minmax(200px, 35%)',
+  alignItems: 'start',
+  gap: 32,
+  minWidth: 0,
+  [theme.breakpoints.down('md')]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: 18 },
+}));
+
+export const Chooser = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gap: 12,
+  [theme.breakpoints.down('sm')]: {
+    gridTemplateColumns: 'repeat(2,minmax(0,1fr))',
+    '& > ul, & > p, & > div > span': { gridColumn: '1/-1' },
+  },
+}));
+export const MoreChoices = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  columnGap: theme.maker.space.md,
+  rowGap: 6,
+  ...theme.typography.label,
+  fontSize: 15,
+  '& > span': { marginRight: 'auto' },
+  '& > button': { fontSize: theme.typography.caption.fontSize },
+  [theme.breakpoints.down('sm')]: {
+    display: 'contents',
+    '& > button': { order: 3, minHeight: theme.maker.controlHeight.input },
+  },
 }));

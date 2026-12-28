@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { readInTime } from '../audit-log/time-limit.js';
 import { hasText } from '../search-text.js';
 import * as schema from '../schema.js';
@@ -26,6 +26,7 @@ export interface CourseFilter {
   kind?: CourseKindName;
   /** In any letter case; empty for the courses that have none. */
   category?: string;
+  includeSubcategories?: boolean;
   /** Only courses this scope covers: those people in it are or were enrolled in. */
   learnersIn?: UnitScope;
   /** Only courses this person made. One without a record of that is left out. */
@@ -43,11 +44,19 @@ const sortTitle = sql<string>`lower(${courses.title})`;
 export const isNamed = (category: string) =>
   eq(sql`lower(${courses.category})`, sql`lower(${category})`);
 
-function inCategory(category: string | undefined) {
+function inCategory(category: string | undefined, includeSubcategories?: boolean) {
   if (category === undefined) {
     return undefined;
   }
-  return category === '' ? isNull(courses.category) : isNamed(category);
+  if (category === '') {
+    return isNull(courses.category);
+  }
+  if (!includeSubcategories) {
+    return isNamed(category);
+  }
+  // Match the entire separator literally. "Sales" includes "Sales / East" but excludes "Salesforce".
+  const below = sql`starts_with(lower(${courses.category}), lower(${category + ' / '}))`;
+  return or(isNamed(category), below);
 }
 
 /** A course made of modules has no kind of its own, and neither has one with nothing in it yet. */
@@ -85,7 +94,7 @@ const matching = (db: Database, filter: Omit<CourseFilter, 'after' | 'limit'>) =
     filter.published === undefined ? undefined : eq(courses.published, filter.published),
     isSingle(filter.single),
     filter.kind ? eq(courses.kind, filter.kind) : undefined,
-    inCategory(filter.category),
+    inCategory(filter.category, filter.includeSubcategories),
     filter.learnersIn && courseInScope(filter.learnersIn, courses.id),
     filter.madeBy === undefined ? undefined : isMadeBy(db, filter.madeBy),
   );

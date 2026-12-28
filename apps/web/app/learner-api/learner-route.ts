@@ -162,6 +162,29 @@ function fileRoute<T, P>(
   };
 }
 
+/** A font is already a bounded binary response with a version and the decoded byte count. */
+export function learnerFont(read: (request: Request, slot: string) => Promise<Response>) {
+  return async function handler(
+    request: Request,
+    context: { params: Promise<{ slot: string }> },
+  ): Promise<Response> {
+    if (!isSameOrigin(request)) {
+      return refuse(403, 'forbidden');
+    }
+    try {
+      const file = await read(request, (await context.params).slot);
+      const headers = new Headers(file.headers);
+      headers.set('cross-origin-resource-policy', SAME_ORIGIN);
+      headers.set('x-content-type-options', 'nosniff');
+      headers.set('cache-control', FILE_CACHE);
+      return new Response(file.body, { status: file.status, headers });
+    } catch (error) {
+      logCrash(error);
+      return refuse(SERVER_ERROR, 'unexpected');
+    }
+  };
+}
+
 /** Declares a learner route that answers a picture's own bytes. */
 export const learnerPicture = <P = object>(
   read: Reading<BrandPicture, P>,

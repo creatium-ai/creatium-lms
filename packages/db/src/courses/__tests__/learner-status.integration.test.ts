@@ -139,12 +139,20 @@ describe('the learners of a course by how they stand', () => {
     ]);
   });
 
+  it('finds those still enrolled without a completion or a course attempt across pages', async () => {
+    const untouched = (await listed()).filter(
+      (row) => row.removedAt === null && row.completedAt === null && row.attempt === null,
+    );
+    expect(await listed('not_started')).toEqual(untouched);
+  });
+
   it('are only those of the reader’s own teams, whatever the filter', async () => {
     const found = async (status: LearnerStatus) => names(await listed(status, { scope: leeds }));
     expect(await found('all')).toEqual(['late in Leeds', 'done in time']);
     expect(await found('late')).toEqual(['late in Leeds']);
     expect(await found('finished')).toEqual(['done in time']);
     expect(await found('not_finished')).toEqual(['late in Leeds']);
+    expect(await found('not_started')).toEqual(['late in Leeds']);
   });
 
   it('are the same after their access ended, and as many as the counts say', async () => {

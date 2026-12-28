@@ -31,6 +31,7 @@ import { actorOf } from '../people/answer.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
+import { packageTeller } from './package-seen.js';
 import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
@@ -47,6 +48,7 @@ const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   unknown: () => new ApiError('not_found', 'A module or an item is not in this course'),
   kind_in_use: conflict('People have started this item, so its kind cannot change'),
   no_such_page: () => new ApiError('not_found', 'There is no such page'),
+  no_package: conflict('This item has no package, so upload one first'),
   not_launchable: conflict('A published course needs an item, and every video needs its length'),
 };
 
@@ -80,11 +82,12 @@ export async function toCourseModules(
   const items = modules.flatMap((module) => module.items);
   const ids = items.flatMap(({ videoId }) => videoId ?? []);
   const files = await videoFiles(db, organisationId, ids);
+  const packageOf = await packageTeller(db, organisationId, course.courseId, items);
   return {
     ...course,
     modules: modules.map((module) => ({
       ...module,
-      items: module.items.map((item) => toItem(item, files)),
+      items: module.items.map((item) => ({ ...toItem(item, files), package: packageOf(item) })),
     })),
   };
 }
@@ -93,7 +96,7 @@ export async function toCourseModules(
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
 function toItemContent(content: ItemContentInput): ItemContentValues {
-  if (content.kind === 'page') {
+  if (content.kind === 'page' || content.kind === 'scorm') {
     return toPageValues(content);
   }
   const { kind, url } = content;
