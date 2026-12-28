@@ -13,17 +13,20 @@ import { usePicture } from './use-picture';
 
 export interface Draft {
   isOn: boolean;
+  remembers: boolean;
   name: string;
   url: string;
 }
 
-const draftOf = ({ isOn, name, url }: AiCoachView): Draft => ({
+const draftOf = ({ isOn, remembers, name, url }: AiCoachView): Draft => ({
   isOn,
+  remembers,
   name: name ?? '',
   url: url ?? '',
 });
-const bodyOf = ({ isOn, name, url }: Draft): AiCoachBody => ({
+const bodyOf = ({ isOn, remembers, name, url }: Draft): AiCoachBody => ({
   isOn,
+  remembers,
   name: name.trim() || null,
   url: url.trim() || null,
 });

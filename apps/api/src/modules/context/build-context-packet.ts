@@ -68,7 +68,8 @@ export function buildContextPacket(input: ContextPacketInput): ContextPacketResu
     resultUrl: input.resultUrl,
     ...(input.locale ? { locale: input.locale } : {}),
     learner: learnerOf(input.profile, allowed),
-    weakSkills: allowed.has('skills') ? weakSkillsOf(input.profile) : [],
+    weakSkills:
+      input.item.kind !== 'roleplay' && allowed.has('skills') ? weakSkillsOf(input.profile) : [],
     ...(context ? { context } : {}),
     issuedAt: input.now.toISOString(),
     expiresAt: new Date(input.now.getTime() + MAX_PACKET_LIFETIME_MS).toISOString(),

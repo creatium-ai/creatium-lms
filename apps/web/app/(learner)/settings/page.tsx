@@ -2,7 +2,7 @@ import { readMySignIn } from '../../_api/my-sign-in';
 import { offersGoogle } from '../../_auth/google';
 import { loadLmsRows } from '../../_lms/rows';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
-import { loadCalendarLink, loadConnectors } from '../_learning/load';
+import { loadCalendarLink, loadCoachMemory, loadConnectors } from '../_learning/load';
 import { currentTheme } from '../_themes/current';
 import { SETTINGS_TITLE } from '../_ui/routes';
 
@@ -22,9 +22,10 @@ async function opensWithGoogle(): Promise<boolean> {
 }
 
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
-  const [own, calendar, lms, google] = await Promise.all([
+  const [own, calendar, coachMemory, lms, google] = await Promise.all([
     loadConnectors(),
     loadCalendarLink(),
+    loadCoachMemory(),
     loadLmsRows(me.manyLms),
     opensWithGoogle(),
   ]);
@@ -42,6 +43,7 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
       google={google}
       lms={lms}
       calendar={calendar.ok ? calendar.data : 'failed'}
+      coachMemory={coachMemory}
     />
   );
 });

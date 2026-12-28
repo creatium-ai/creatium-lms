@@ -88,6 +88,13 @@ describe('reading one company', () => {
     expect(looked).toBeGreaterThan(20);
   });
 
+  it('moves the memory settings and practice scores without the notes', () => {
+    expect(oakCopy.users[0]).toHaveProperty('coach_memory_off');
+    expect(oakCopy.ai_coaches[0]).toHaveProperty('remembers');
+    expect(oakCopy.launch_results[0]).toHaveProperty('score');
+    expect(oakCopy.launch_results[0]).not.toHaveProperty('coach_note');
+  });
+
   it('reads what a course saved, and leaves what it was launched with', async () => {
     const stored = await valuesOf('xapi_documents', 'document_id');
     expect(stored).toContain('LMS.LaunchData');

@@ -25,6 +25,8 @@ export interface GivenTable {
   why: string;
   /** The columns that are read, by their names in the database. No other column ever is. */
   gives: readonly string[];
+  /** Only in the personal download. */
+  ownOnly?: readonly string[];
   /** Columns that are never read: ids of others, secrets, and what says nothing on its own. */
   leaves: readonly string[];
   /** How a column is read in place of as it is, or one more value that is looked up. */

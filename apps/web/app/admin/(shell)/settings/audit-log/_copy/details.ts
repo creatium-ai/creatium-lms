@@ -49,6 +49,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   claude: 'Claude',
   tools: 'what assistants can do',
   coachOn: 'on or off',
+  coachMemory: 'memory of earlier sessions',
   coachName: 'name',
   coachLink: 'link',
   coachPicture: 'picture',

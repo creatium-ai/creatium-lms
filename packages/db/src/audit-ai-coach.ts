@@ -1,7 +1,7 @@
 import { oneOf } from './audit-roles.js';
 
 /** What an admin can change on the coach. Only these names are recorded, never the values. */
-const COACH_FIELDS = ['coachOn', 'coachName', 'coachLink', 'coachPicture'] as const;
+const COACH_FIELDS = ['coachOn', 'coachMemory', 'coachName', 'coachLink', 'coachPicture'] as const;
 export type AiCoachField = (typeof COACH_FIELDS)[number];
 
 export interface AiCoachAudit {

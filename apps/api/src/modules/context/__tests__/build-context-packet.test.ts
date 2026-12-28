@@ -140,6 +140,11 @@ describe('weak skills', () => {
     expect(packet.context).toEqual(RECORDS);
   });
 
+  it('keeps skills out of a roleplay even when the policy allows them', () => {
+    const item = { id: ITEM_ID, kind: 'roleplay' } as const;
+    expect(packetOf({ item, policy: ['skills'] }).weakSkills).toEqual([]);
+  });
+
   it('is empty when the policy does not allow skills', () => {
     expect(packetOf({ policy: ['role', 'team'] }).weakSkills).toEqual([]);
   });

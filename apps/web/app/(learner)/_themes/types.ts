@@ -1,4 +1,4 @@
-import type { BrandLook, CalendarLink, LearnerThemeId } from '@open-lms/contracts';
+import type { BrandLook, CalendarLink, CoachMemory, LearnerThemeId } from '@open-lms/contracts';
 import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
@@ -87,6 +87,8 @@ export interface SettingsProps {
   justConnected?: string;
   /** Google opens their account. */
   google?: boolean;
+  /** What coaches remember of the person. Left out where there is nothing to switch. */
+  coachMemory?: CoachMemory;
   /** Their account's LMSs, once there are two or more. */
   lms?: readonly LmsRow[];
   /** Left out with an API that has no calendar links yet, and `failed` when it could not be read. */

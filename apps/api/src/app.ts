@@ -15,6 +15,7 @@ import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
+import { type CoachOrigins } from './modules/coach-memory/origins.js';
 import { type LaunchKey } from './modules/context/launch-keys.js';
 import { PICTURE_DEFAULTS, type PictureSettings } from './modules/course-picture/settings.js';
 import { type InviteSetup } from './invites/setup.js';
@@ -79,6 +80,7 @@ export interface AppOptions {
   mcpOrigins?: readonly string[];
   /** Signs coach and roleplay launches; its public half is served at /.well-known/jwks.json. */
   launchKey?: LaunchKey;
+  coachOrigins?: CoachOrigins;
   /** `CONTEXT_INSTALL_MODE`. Only `connected` lets a coach or roleplay be launched at all. */
   contextInstallMode?: string;
   /** A launch key is set but cannot be used: /ready shows `launchSigning: false`, and stays ready. */
@@ -173,6 +175,7 @@ function registerLaunchRoutes(api: Api, options: AppOptions): void {
   registerLaunchKeyRoutes(api, launchKey);
   registerContextLaunchRoutes(api, databaseOf(options), {
     key: launchKey,
+    coachOrigins: options.coachOrigins,
     installMode: options.contextInstallMode,
   });
 }

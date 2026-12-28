@@ -13,6 +13,9 @@ export const COPY = {
   linkFromInstall: 'Empty uses the link this LMS was set up with.',
   badLink: 'Give a full address that starts with https://, with no name or password in it.',
   tryIt: 'Try it',
+  remembers: 'Coaches remember earlier sessions',
+  remembersHint:
+    'Only trusted coaches can use session notes. Learners can turn memory off or delete their notes. Admins cannot see them.',
   picture: 'Picture',
   pictureHint: 'SVG, PNG, JPG or WebP. A portrait with a clear background looks best.',
   choosePicture: 'Choose a picture',

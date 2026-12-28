@@ -17,7 +17,10 @@ interface Kept {
   picture: AiCoachPicture | null;
 }
 
-const UNCHANGED: Kept = { values: { isOn: true, name: null, url: null }, picture: null };
+const UNCHANGED: Kept = {
+  values: { isOn: true, remembers: true, name: null, url: null },
+  picture: null,
+};
 const kept = new Map<string, Kept>();
 const PATH = /^\/(me|admin)\/ai-coach(\/picture)?$/;
 
@@ -56,7 +59,10 @@ function sendCoach(res: ServerResponse, token: string): void {
 }
 
 const isSame = (one: AiCoachBody, other: AiCoachBody): boolean =>
-  one.isOn === other.isOn && one.name === other.name && one.url === other.url;
+  one.isOn === other.isOn &&
+  one.remembers === other.remembers &&
+  one.name === other.name &&
+  one.url === other.url;
 
 /** Answers whether it was saved: as the API, not when the page showed another picture. */
 async function changePicture(

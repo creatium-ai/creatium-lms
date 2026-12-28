@@ -114,9 +114,13 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
     .insert(schema.attempts)
     .values({ organisationId, enrolmentId: enrolment.id, progress: 0.5, state: { position: 12 } })
     .returning();
-  await db
-    .insert(schema.launchResults)
-    .values({ launchId: randomUUID(), organisationId, attemptId: attempt.id, score: 0.8 });
+  await db.insert(schema.launchResults).values({
+    launchId: randomUUID(),
+    organisationId,
+    attemptId: attempt.id,
+    score: 0.8,
+    coachNote: { score: 0.8, skills: [{ name: 'Listening', score: 0.9 }] },
+  });
   return { courseId, attemptId: attempt.id };
 }
 

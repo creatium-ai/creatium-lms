@@ -1,9 +1,10 @@
 import 'server-only';
 import { cache } from 'react';
-import type { CalendarLink } from '@open-lms/contracts';
+import type { CalendarLink, CoachMemory } from '@open-lms/contracts';
 import type { MyCourseList } from '../../_api/my-course';
 import type { ApiResult } from '../../_api/call';
 import { readCalendarLink } from '../../_api/calendar-link';
+import { readCoachMemory } from '../../_api/coach-memory';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyProfile, readMySummary } from '../../_api/learning';
 import { connectorOf } from '../_connections/connection-copy';
@@ -81,3 +82,9 @@ export async function loadConnectors(): Promise<ApiResult<readonly Connector[]>>
 /** Since when the person's calendar app may read their due dates. Sample courses have no calendar. */
 export const loadCalendarLink = async (): Promise<ApiResult<CalendarLink | undefined>> =>
   usesSample() ? { ok: true, data: undefined } : readCalendarLink();
+
+/** What coaches remember of the person, or nothing where it is off or cannot be read. */
+export async function loadCoachMemory(): Promise<CoachMemory | undefined> {
+  const result = usesSample() ? null : await readCoachMemory();
+  return result?.ok && result.data.available ? result.data : undefined;
+}

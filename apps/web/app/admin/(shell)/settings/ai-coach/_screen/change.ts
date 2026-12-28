@@ -51,25 +51,23 @@ async function changeNow(
   if (!now.ok) {
     return notRead(now);
   }
-  const { isOn, name, url } = now.data;
-  const was = { isOn, name, url };
+  const { isOn, remembers, name, url } = now.data;
+  const was = { isOn, remembers, name, url };
   return saveAiCoach({ ...was, ...change, was });
 }
 
 // The inputs are read as untrusted, like any server action's.
 
-/**
- * Switches the coach on or off, or sets its name or link: whichever is given. The API replaces all
- * three, so the coach is read again first, and what someone else changed since stays. It takes them
- * only while the coach is as it was read; else the change goes on the newer one.
- */
+/** Apply only edited fields to the latest settings. Retry if another admin saved first. */
 export async function changeCoach(input: unknown): Promise<AiCoachResult> {
   const change = Change.safeParse(input);
   // A page of the LMS in the coach's frame could act as the learner.
   if (!change.success || (change.data.url && isOwnSite(change.data.url))) {
     return INVALID;
   }
-  const answer = await untilNewest(['isOn', 'name', 'url'], () => changeNow(change.data));
+  const answer = await untilNewest(['isOn', 'remembers', 'name', 'url'], () =>
+    changeNow(change.data),
+  );
   return 'ok' in answer ? outcomeOf(answer) : answer;
 }
 

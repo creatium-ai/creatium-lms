@@ -6,6 +6,7 @@ import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { readCalendarLink } from '../../../_api/calendar-link';
 import { listMyConnections } from '../../../_api/connections';
+import { readCoachMemory } from '../../../_api/coach-memory';
 import { loadMe } from '../../../_api/me';
 import { deleteMyGoogle, readMySignIn } from '../../../_api/my-sign-in';
 import { offersGoogle } from '../../../_auth/google';
@@ -19,6 +20,7 @@ vi.mock('next/headers', async () => (await import('../../../../test/next-headers
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/my-sign-in', () => ({ readMySignIn: vi.fn(), deleteMyGoogle: vi.fn() }));
 vi.mock('../../../_auth/google', () => ({ offersGoogle: vi.fn(async () => false) }));
+vi.mock('../../../_api/coach-memory', () => ({ readCoachMemory: vi.fn() }));
 vi.mock('../../../_api/connections', () => ({ listMyConnections: vi.fn() }));
 vi.mock('../../../_api/calendar-link', () => ({ readCalendarLink: vi.fn() }));
 
@@ -42,6 +44,7 @@ beforeEach(() => {
   resetNavigation('/settings');
   vi.mocked(loadMe).mockResolvedValue(signedInAs());
   vi.mocked(readCalendarLink).mockResolvedValue({ ok: true, data: { since: null } });
+  vi.mocked(readCoachMemory).mockResolvedValue(BROKEN);
 });
 afterEach(cleanup);
 
@@ -144,5 +147,18 @@ it('says nothing about Google when no account is connected, or nobody could say'
     await open();
     expect(screen.queryByRole('region', { name: 'Sign-in' })).toBeNull();
     cleanup();
+  }
+});
+
+it('shows what coaches remember only where there is something to switch', async () => {
+  answer([connection()]);
+  const memory = () => screen.queryByRole('region', { name: 'What your coaches remember' });
+  await open();
+  expect(memory()).toBeNull();
+  for (const available of [false, true]) {
+    cleanup();
+    vi.mocked(readCoachMemory).mockResolvedValue({ ok: true, data: { available, isOn: true } });
+    await open();
+    expect(memory() !== null).toBe(available);
   }
 });

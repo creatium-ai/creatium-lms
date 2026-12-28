@@ -4,12 +4,20 @@ import {
   doublePrecision,
   foreignKey,
   index,
+  jsonb,
   pgTable,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { attempts } from './attempts.js';
 import { organisations } from './organisations.js';
+
+/** What a coach or roleplay said through the learner's browser, kept for their next session. */
+export interface CoachNote {
+  /** From 0 to 1, like that of a skill. */
+  score: number | null;
+  skills: { name: string; score: number | null; improve?: string }[];
+}
 
 /**
  * One row per finished session of a coach or roleplay, named after its launch. Every session is
@@ -25,6 +33,11 @@ export const launchResults = pgTable(
     attemptId: uuid('attempt_id').notNull(),
     /** From 0 to 1. Null until the coach or roleplay sends one, and for good if it never does. */
     score: doublePrecision('score'),
+    /**
+     * For the learner's own coaches only, while memory is on. No report, admin page, completion or
+     * skill level may read it: a browser reported it, and learners are told that admins never see it.
+     */
+    coachNote: jsonb('coach_note').$type<CoachNote>(),
     recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

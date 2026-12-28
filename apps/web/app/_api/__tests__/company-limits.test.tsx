@@ -54,6 +54,7 @@ beforeEach(() => {
         name: null,
         url: null,
         isOn: false,
+        remembers: true,
         picture: null,
         look: null,
         background: null,

@@ -36,6 +36,7 @@ import {
   endCalendarLink,
   makeCalendarLink,
 } from './calendar-link.ts';
+import { readCoachMemory, switchCoachMemory } from './coach-memory.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
 import {
   disconnectOwnGoogle,
@@ -95,6 +96,24 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/name$/,
     name: 'saveName',
     run: (c) => saveOwnName(c.session, c.body),
+  },
+  {
+    method: 'GET',
+    path: /^\/me\/coach-memory$/,
+    name: 'coachMemory',
+    run: (c) => readCoachMemory(c.session),
+  },
+  {
+    method: 'PUT',
+    path: /^\/me\/coach-memory$/,
+    name: 'coachMemory',
+    run: (c) => switchCoachMemory(c.session, c.body),
+  },
+  {
+    method: 'DELETE',
+    path: /^\/me\/coach-memory$/,
+    name: 'coachMemory',
+    run: (c) => readCoachMemory(c.session),
   },
   {
     method: 'GET',

@@ -15,6 +15,7 @@ export const CoachUrl = ContentUrl.refine(
 export const AiCoachBody = z.strictObject({
   /** Off takes the coach away from every learner screen. */
   isOn: z.boolean(),
+  remembers: z.boolean(),
   name: z.string().trim().min(1).max(COACH_NAME_MAX).refine(oneLine, NO_CONTROL).nullable(),
   url: CoachUrl.nullable(),
 });
@@ -22,6 +23,7 @@ export type AiCoachBody = z.infer<typeof AiCoachBody>;
 
 /** What the caller saw before. It is only compared, so today's rules for a name do not hold here. */
 const AiCoachWas = z.strictObject({
+  remembers: z.boolean(),
   isOn: z.boolean(),
   name: z.string().nullable(),
   url: z.string().nullable(),
@@ -34,6 +36,7 @@ export type AiCoachChange = z.infer<typeof AiCoachChange>;
 /** The coach the organisation's learners see. One that nobody changed is on, with all else null. */
 export const AiCoach = z.object({
   isOn: z.boolean(),
+  remembers: z.boolean(),
   name: z.string().nullable(),
   url: z.string().nullable(),
   /** `version` is new each time the picture changes. */

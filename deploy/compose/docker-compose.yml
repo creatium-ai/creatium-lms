@@ -187,6 +187,7 @@ services:
       LTI_KEY_ENCRYPTION_KEY: ${LTI_KEY_ENCRYPTION_KEY:-}
       LTI_KEY_ENCRYPTION_KEY_PREVIOUS: ${LTI_KEY_ENCRYPTION_KEY_PREVIOUS:-}
       LTI_FRAME_ANCESTORS: ${LTI_FRAME_ANCESTORS:-}
+      COACH_MEMORY_ORIGINS: ${COACH_MEMORY_ORIGINS:-}
       # Only `connected` lets names, emails and roles leave this install.
       CONTEXT_INSTALL_MODE: ${CONTEXT_INSTALL_MODE:-internal-only}
       MIGRATE_ON_START: 'true'

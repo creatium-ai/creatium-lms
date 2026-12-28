@@ -23,7 +23,14 @@ const ENTRY = {
   summary: 'The coach your people see.',
 } as const;
 const OURS = { contentType: 'image/png', data: 'AAAA' } as const;
-const NONE: AiCoachView = { isOn: true, name: null, url: null, picture: null, version: null };
+const NONE: AiCoachView = {
+  isOn: true,
+  remembers: true,
+  name: null,
+  url: null,
+  picture: null,
+  version: null,
+};
 const withPicture = (version: string): AiCoachView => ({
   ...NONE,
   picture: `/learner-api/me/coach-picture?v=${version}`,

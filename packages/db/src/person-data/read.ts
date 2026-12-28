@@ -65,6 +65,7 @@ export async function readPersonData(
   db: Database,
   person: PersonKey,
   take: TakeRows,
+  own = false,
 ): Promise<void> {
   await db.transaction(
     async (tx) => {
@@ -75,7 +76,10 @@ export async function readPersonData(
           where id = ${person.userId} and organisation_id = ${person.organisationId}`,
       );
       for (const given of found ? GIVEN_TABLES : []) {
-        await readTable(tx, given, { person, email: found.email, take });
+        const gives = own
+          ? given.gives
+          : given.gives.filter((key) => !given.ownOnly?.includes(key));
+        await readTable(tx, { ...given, gives }, { person, email: found.email, take });
       }
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },

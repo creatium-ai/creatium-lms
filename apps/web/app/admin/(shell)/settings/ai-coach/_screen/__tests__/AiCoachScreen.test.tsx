@@ -24,7 +24,14 @@ const ENTRY = {
   icon: 'chat',
   summary: 'The coach your people see.',
 } as const;
-const NONE: AiCoachView = { isOn: true, name: null, url: null, picture: null, version: null };
+const NONE: AiCoachView = {
+  isOn: true,
+  remembers: true,
+  name: null,
+  url: null,
+  picture: null,
+  version: null,
+};
 const INSTALL: InstallCoach = { name: 'Coach', picture: null, url: null };
 const LINK = 'https://coach.example.org/i/1';
 
@@ -122,6 +129,16 @@ describe('the AI coach page', () => {
     fireEvent.click(button(COPY.save));
     expect(await screen.findByText(COPY.saved)).toBeTruthy();
     expect(changeCoachPictureAction).toHaveBeenLastCalledWith(null, null);
+  });
+
+  it('switches off what coaches remember, and nothing else', async () => {
+    show();
+    vi.mocked(changeCoachAction).mockResolvedValue({ kind: 'refused' });
+    fireEvent.click(screen.getByRole('checkbox', { name: COPY.remembers }));
+    fireEvent.click(button(COPY.save));
+    await screen.findByText(/^Your account may not change this/);
+    const sent = { remembers: false };
+    expect(changeCoachAction).toHaveBeenCalledWith(sent);
   });
 
   it.each(['http://coach.example.org', 'javascript:alert(1)', 'coach'])(

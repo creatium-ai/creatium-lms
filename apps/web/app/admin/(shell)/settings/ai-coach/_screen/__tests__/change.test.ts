@@ -19,7 +19,7 @@ vi.mock('../../../../../../_api/ai-coach', async (load) => ({
   saveAiCoachPicture: vi.fn(),
 }));
 
-const COACH = { isOn: true, name: 'Ada', url: 'https://coach.example.org/i/1' };
+const COACH = { isOn: true, remembers: true, name: 'Ada', url: 'https://coach.example.org/i/1' };
 const PICTURE = { contentType: 'image/webp', data: 'UklGRg==' } as const;
 const VERSION = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
 
@@ -178,6 +178,12 @@ describe('two admins who change the coach', () => {
     expect(results.map(({ kind }) => kind)).toEqual(['done', 'done']);
     expect(stored.coach).toEqual({ ...COACH, isOn: false, name: 'Bea' });
     expect(saveAiCoach).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps a colleague’s memory change when renaming the coach', async () => {
+    const stored = anApi();
+    await Promise.all([changeCoach({ remembers: false }), changeCoach({ name: 'Bea' })]);
+    expect(stored.coach).toEqual({ ...COACH, remembers: false, name: 'Bea' });
   });
 
   it('give up after three tries, and are told no more than that it failed', async () => {

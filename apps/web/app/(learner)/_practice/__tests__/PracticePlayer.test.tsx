@@ -138,6 +138,19 @@ describe('a coach that is open', () => {
     expect(screen.getByText(/Practice score: 80%/)).toBeTruthy();
   });
 
+  it('saves a late score without losing earlier skills', async () => {
+    const objectives = [{ objective: 'Listening', lo_confidence_score: 9 }];
+    await says({
+      ...REPORT,
+      data: { analytics: { status: 'ready', skill_report: { objectives } } },
+    });
+    await says(REPORT);
+    expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, {
+      score: 0.8,
+      skills: [{ name: 'Listening', score: 0.9 }],
+    });
+  });
+
   it('sends the same news once', async () => {
     await says(REPORT);
     await says(REPORT);

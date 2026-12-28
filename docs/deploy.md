@@ -1540,6 +1540,11 @@ stop once the old one is gone.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
 
+## Coach memory
+
+Set `COACH_MEMORY_ORIGINS` on the API to a comma-separated list of trusted HTTPS origins for
+coaches and roleplays. Leave it empty to disable memory. See [coach memory](architecture/context-launch.md#what-coaches-remember).
+
 ## AI assistants (MCP)
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only

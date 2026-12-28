@@ -16,9 +16,10 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     as: 'details',
     why: 'who they are',
     gives: columns(
-      `id email display_name status deactivated_at source source_id scim_user_name scim_name
+      `id email display_name status coach_memory_off deactivated_at source source_id scim_user_name scim_name
        scim_deleted_at created_at updated_at`,
     ),
+    ownOnly: ['coach_memory_off'],
     // The id of their sign-in account, and when it was tied to them.
     leaves: columns('organisation_id external_id linked_at'),
     reads: {

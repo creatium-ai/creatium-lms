@@ -4,7 +4,7 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import { RememberEmpty } from '../known-empty';
 import type { SettingsProps } from '../types';
-import { CalendarCard, Connectors, GoogleSignIn, MyLms } from './parts';
+import { CalendarCard, CoachMemory, Connectors, GoogleSignIn, MyLms } from './parts';
 import { Profile } from './Profile';
 import styles from './settings.module.css';
 import ui from './ui.module.css';
@@ -34,10 +34,11 @@ export function Settings({ lms, google, calendar, ...own }: SettingsProps): JSX.
           <GoogleSignIn linked={Boolean(google)} />
           {lms ? <MyLms items={lms} /> : null}
           <CalendarCard calendar={calendar} />
+          {own.coachMemory ? <CoachMemory current={own.coachMemory} /> : null}
         </div>
         {showsApps ? <Apps {...own} /> : null}
       </div>
-      <RememberEmpty screen="settings" isEmpty={!showsApps} />
+      <RememberEmpty screen="settings" isEmpty={!own.coachMemory && !showsApps} />
     </div>
   );
 }
