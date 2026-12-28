@@ -21,7 +21,7 @@ interface Declared {
   method?: 'get' | 'post' | 'put' | 'patch' | 'delete';
   path?: string;
   access?: Access;
-  mcp?: { name: string; description: string; writes?: true };
+  mcp?: { name: string; description: string; writes?: true | 'edit' };
 }
 
 const declare =
@@ -205,12 +205,14 @@ describe('the mcp flag', () => {
     access?: Access;
     params?: z.ZodType;
     body?: z.ZodType;
+    mcp?: Declared['mcp'];
   }
+  const EDITS = { ...FLAG, writes: 'edit' } as const;
   const change =
-    (path: string, { access = 'courses.manage', params, body }: Change) =>
+    (path: string, { access = 'courses.manage', params, body, mcp = EDITS }: Change) =>
     () =>
       testApp((api) => {
-        const input = { params, body, response: Ok, handler: ok, mcp: WRITES };
+        const input = { params, body, response: Ok, handler: ok, mcp };
         api.route({ method: 'post', path, access, ...input });
       });
 
@@ -226,6 +228,8 @@ describe('the mcp flag', () => {
       change(path, { params: z.object({ courseId: z.string() }) }),
       change(path, { params, body: z.strictObject({ courseId: z.string() }) }),
       change(`${path}/more`, { params }),
+      // Who agreed to new drafts did not agree to this.
+      change(path, { params, mcp: WRITES }),
       read(path, 'courses.manage', params),
     ]) {
       expect(declared).toThrow(/path param/);

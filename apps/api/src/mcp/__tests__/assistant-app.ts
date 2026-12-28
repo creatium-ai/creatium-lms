@@ -11,12 +11,17 @@ export const RESOURCE = 'https://learn.example.test/mcp';
 export function assistantApp(
   db: TestDb,
   idp: FakeIdentityProvider,
-  { writes = false, ...options }: { writes?: boolean } & Partial<AppOptions> = {},
+  {
+    writes = false,
+    edits = false,
+    ...options
+  }: { writes?: boolean; edits?: boolean } & Partial<AppOptions> = {},
 ): Express {
   const env = {
     MCP_ENABLED: 'true',
     MCP_RESOURCE_URL: RESOURCE,
     MCP_WRITE_ENABLED: String(writes),
+    MCP_EDIT_ENABLED: String(edits),
     OIDC_ISSUER: ISSUER,
     OIDC_AUDIENCE: AUDIENCE,
     OIDC_JWKS_URL: idp.jwksUrl.href,

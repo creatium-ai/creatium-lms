@@ -6,7 +6,7 @@ import {
   type Database,
 } from '@open-lms/db';
 import type { Express } from 'express';
-import { assistantScopes } from '../auth/assistant-grant.js';
+import { allowedBy, assistantScopes } from '../auth/assistant-grant.js';
 import type { Principal } from '../auth/principal.js';
 import { signInOf } from '../auth/signed-in-at.js';
 import type { Api } from '../http/route.js';
@@ -48,8 +48,8 @@ export function registerConnection(api: Api, db: () => Database, access?: Assist
       const providers = settings.enabled ? McpProvider.options.filter((key) => settings[key]) : [];
       const enabled = providers.length > 0;
       const asked = { ...principal, toolsOff: settings.groupsOff };
-      const mayWrite = access.writes && settings.write;
-      const offered = enabled ? api.tools.filter((tool) => isOffered(asked, tool, mayWrite)) : [];
+      const may = allowedBy(settings, access);
+      const offered = enabled ? api.tools.filter((tool) => isOffered(asked, tool, may)) : [];
       const groups = groupsWith(offered.map(({ mcp }) => mcp.name));
       return { enabled, url: enabled ? access.resource : null, providers, groups };
     },
@@ -58,7 +58,7 @@ export function registerConnection(api: Api, db: () => Database, access?: Assist
 
 export function mountDiscovery(app: Express, access: AssistantAccess): string {
   const { name, resource, issuer } = access;
-  const scopes = assistantScopes(access.writes);
+  const scopes = assistantScopes(access);
   app.get(PATH, (_req, res) => {
     res.set('Cache-Control', 'no-store').json({
       resource,

@@ -8,7 +8,7 @@ const FROM_REVISION =
 const tool = (name: string, description: string, replaces?: true): McpFlag => ({
   name,
   description: `${description} ${RULES}`,
-  writes: true,
+  writes: 'edit',
   ...(replaces && { replaces }),
 });
 

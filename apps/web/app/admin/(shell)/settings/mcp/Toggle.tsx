@@ -23,7 +23,7 @@ export function Toggle({
   const { current, busy, error, setAsked } = state;
   return (
     <Switch
-      aria-label={labelOf(key)}
+      aria-label={labelOf(key, current)}
       aria-describedby={blocked ? reasonId : undefined}
       checked={current.enabled && !blocked && isOn(current, key)}
       disabled={busy || !!error || blocked}

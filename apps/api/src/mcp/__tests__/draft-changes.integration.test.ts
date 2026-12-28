@@ -3,20 +3,11 @@ import { MAX_COURSE_MODULES } from '@open-lms/contracts';
 import { deleteCourse, restoreCourse, schema } from '@open-lms/db';
 import { seedModule, seedOrganisation } from '@open-lms/db/testing';
 import { and, eq } from 'drizzle-orm';
+import { callsOn, EDIT_TOOLS, URL_A } from './draft-calls.js';
 import { openDraftWorld, WEB, type Assistant, type DraftWorld } from './draft-world.js';
 
-const TOOLS = [
-  'update_course_details',
-  'add_module',
-  'rename_or_move_module',
-  'add_page_lesson',
-  'update_page_lesson',
-  'add_link_lesson',
-  'rename_or_move_lesson',
-];
 /** The modules of a new draft, with their lessons. */
 const UNTOUCHED = [['Before', 'The plan', 'Read this page'], ['After']];
-const URL_A = 'https://example.test/exits';
 
 let w: DraftWorld;
 let author: Assistant;
@@ -26,7 +17,6 @@ beforeAll(async () => {
 });
 afterAll(() => w.close());
 
-type Draft = Awaited<ReturnType<DraftWorld['draft']>>;
 const { auditEvents, mcpSettings } = schema;
 
 const done = async (name: string, args: object) => {
@@ -40,26 +30,10 @@ const outline = async (courseId: string) =>
     ...lessons.map((lesson) => lesson.title),
   ]);
 
-/** One call of each tool that would work, from what was just read. */
-async function callsOn({ courseId, second, link, pageId }: Draft): Promise<[string, object][]> {
-  const { revision, detailsRevision } = await author.read(courseId);
-  const lesson = { courseId, revision, moduleId: second, title: 'New' };
-  const part = { pageRevision: 1, from: 0, nextBlock: null };
-  return [
-    ['update_course_details', { courseId, detailsRevision, title: 'New' }],
-    ['add_module', { courseId, revision, title: 'New' }],
-    ['rename_or_move_module', { courseId, revision, moduleId: second, title: 'New' }],
-    ['add_page_lesson', { ...lesson, markdown: 'New' }],
-    ['update_page_lesson', { courseId, pageId, ...part, markdown: 'New' }],
-    ['add_link_lesson', { ...lesson, url: URL_A }],
-    ['rename_or_move_lesson', { courseId, revision, lessonId: link, title: 'New' }],
-  ];
-}
-
 describe('who can change a draft from a chat', () => {
   it('lists the tools for who makes courses, and says which write over something', async () => {
-    const tools = (await author.tools()).filter(({ name }) => TOOLS.includes(name));
-    expect(tools.map(({ name }) => name).sort()).toEqual([...TOOLS].sort());
+    const tools = (await author.tools()).filter(({ name }) => EDIT_TOOLS.includes(name));
+    expect(tools.map(({ name }) => name).sort()).toEqual([...EDIT_TOOLS].sort());
     const over = tools.filter(({ annotations }) => 'destructiveHint' in annotations);
     const names = over
       .filter(({ annotations }) => (annotations as { destructiveHint: boolean }).destructiveHint)
@@ -79,9 +53,9 @@ describe('who can change a draft from a chat', () => {
   it('has none of them for somebody who may not manage courses, and refuses each', async () => {
     const other = await w.assistantOf(w.org, { role: 'manager' });
     const names = (await other.tools()).map(({ name }) => name);
-    expect(names.filter((name) => TOOLS.includes(name))).toEqual([]);
+    expect(names.filter((name) => EDIT_TOOLS.includes(name))).toEqual([]);
     const draft = await w.draft();
-    for (const [name, args] of await callsOn(draft)) {
+    for (const [name, args] of await callsOn(author, draft)) {
       expect((await other.call(name, args)).text).toContain(`Tool ${name} not found`);
     }
     expect(await outline(draft.courseId)).toEqual(UNTOUCHED);
@@ -92,8 +66,8 @@ describe('who can change a draft from a chat', () => {
     const draft = await w.draft();
     const names = (await reader.tools()).map(({ name }) => name);
     expect(names).toContain('get_course_content');
-    expect(names.filter((name) => TOOLS.includes(name))).toEqual([]);
-    for (const [name, args] of await callsOn(draft)) {
+    expect(names.filter((name) => EDIT_TOOLS.includes(name))).toEqual([]);
+    for (const [name, args] of await callsOn(author, draft)) {
       expect((await reader.call(name, args)).failed, name).toBe(true);
     }
     expect(await outline(draft.courseId)).toEqual(UNTOUCHED);
@@ -105,7 +79,7 @@ describe('who can change a draft from a chat', () => {
     const { courseId } = await closed.draft();
     const names = (await other.tools()).map(({ name }) => name);
     expect(names).toContain('get_course_content');
-    expect(names.filter((name) => TOOLS.includes(name))).toEqual([]);
+    expect(names.filter((name) => EDIT_TOOLS.includes(name))).toEqual([]);
     const { revision } = await other.read(courseId);
     const add = await other.call('add_module', { courseId, revision, title: 'New' });
     expect(add.failed).toBe(true);
@@ -127,7 +101,7 @@ describe('who can change a draft from a chat', () => {
     await set(off);
     const names = (await other.tools()).map(({ name }) => name);
     expect(names).toContain('list_my_courses');
-    expect(names.filter((name) => TOOLS.includes(name))).toEqual([]);
+    expect(names.filter((name) => EDIT_TOOLS.includes(name))).toEqual([]);
     expect((await other.call('add_module', add)).failed).toBe(true);
     await set(on);
     expect(await other.call('add_module', add)).toMatchObject({ failed: false });
@@ -233,7 +207,7 @@ describe('what each tool changes', () => {
 describe('what no tool does', () => {
   it('changes a course that was deleted after the read, and the course can come back as it was', async () => {
     const draft = await w.draft();
-    const calls = await callsOn(draft);
+    const calls = await callsOn(author, draft);
     const before = await author.read(draft.courseId);
     const actor = { id: null, organisationId: w.org, requestId: null };
     await deleteCourse(w.db, actor, draft.courseId);
@@ -248,8 +222,8 @@ describe('what no tool does', () => {
 
   it('writes over what someone changed after the read: it says to read it again', async () => {
     const draft = await w.draft();
-    const calls = await callsOn(draft);
-    for (const [name, args] of await callsOn(draft)) {
+    const calls = await callsOn(author, draft);
+    for (const [name, args] of await callsOn(author, draft)) {
       if (['update_course_details', 'add_module', 'update_page_lesson'].includes(name)) {
         await done(name, args);
       }
@@ -333,7 +307,7 @@ describe('what no tool does', () => {
 
 it('records each change of the course with the person and the assistant', async () => {
   const draft = await w.draft();
-  const [details, module] = await callsOn(draft);
+  const [details, module] = await callsOn(author, draft);
   await done(...details);
   await done(...module);
   const records = await w.db

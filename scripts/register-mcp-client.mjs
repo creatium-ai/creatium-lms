@@ -6,13 +6,15 @@ import { serviceMappers } from './sign-in-service-mappers.mjs';
 const PROTOCOL = 'openid-connect';
 const SCOPE = 'mcp:read';
 const WRITE_SCOPE = 'mcp:write';
+const EDIT_SCOPE = 'mcp:edit';
 const SCOPES_PATH = '/client-scopes';
 // The API links a first sign-in to the invited person by the verified email in the token.
 const DEFAULT_SCOPES = ['basic', 'email', SCOPE];
 // Keycloak refuses a whole sign-in when one requested scope is not assigned to the client.
 // Claude adds offline_access and ChatGPT asks for the realm's OIDC scopes. Both ask for mcp:write
-// once the LMS offers it (MCP_WRITE_ENABLED), and nobody is asked to agree to it before.
-const OPTIONAL_SCOPES = ['offline_access', 'profile', WRITE_SCOPE];
+// and mcp:edit once the LMS offers them (MCP_WRITE_ENABLED, MCP_EDIT_ENABLED), and nobody is asked
+// to agree to them before.
+const OPTIONAL_SCOPES = ['offline_access', 'profile', WRITE_SCOPE, EDIT_SCOPE];
 // What a person agrees to on the consent screen. A change needs the steps in
 // docs/architecture/mcp-server.md, "Update the consent text", on installs that registered before.
 const CONSENT =
@@ -92,16 +94,24 @@ function scopeDefinition(resource) {
   };
 }
 
-// It names no audience: only mcp:read does, so a token with this scope alone opens nothing.
-const writeScopeDefinition = {
-  name: WRITE_SCOPE,
+// They name no audience: only mcp:read does, so a token with one of these alone opens nothing. Each is
+// agreed to on its own: a yes to new drafts is no yes to changing those that are there.
+const changeScope = (name, text) => ({
+  name,
   protocol: PROTOCOL,
   attributes: {
     'include.in.token.scope': 'true',
     'display.on.consent.screen': 'true',
-    'consent.screen.text': 'Create and change draft courses for me, if I may manage courses',
+    'consent.screen.text': text,
   },
-};
+});
+const CHANGE_SCOPES = [
+  changeScope(WRITE_SCOPE, 'Create draft courses for me, if I may manage courses'),
+  changeScope(
+    EDIT_SCOPE,
+    "Change draft courses for me, including other authors' drafts, if I may manage courses",
+  ),
+];
 
 // HTTP only reaches a Keycloak on this machine, as in the CI check; the API allows the same.
 function secure(url) {
@@ -167,15 +177,20 @@ async function ensure(api, path, expected, key, query = '') {
   }
 }
 
-// A client registered before assistants could write lacks that one scope. Anything else that
-// differs is still refused below.
-async function offerWriting(api, client, query) {
+// A client registered before assistants could make or change drafts lacks those scopes. Anything
+// else that differs is still refused below.
+async function offerChanges(api, client, query) {
   const existing = (await api('/clients' + query)).find((row) => row.clientId === client.clientId);
-  if (!existing?.id || existing.optionalClientScopes?.includes(WRITE_SCOPE)) {
+  const has = existing?.optionalClientScopes ?? [];
+  const missing = CHANGE_SCOPES.filter(({ name }) => !has.includes(name));
+  if (!existing?.id || missing.length === 0) {
     return;
   }
-  const scope = (await api(SCOPES_PATH)).find((row) => row.name === WRITE_SCOPE);
-  await api(`/clients/${existing.id}/optional-client-scopes/${scope.id}`, undefined, 'PUT');
+  const scopes = await api(SCOPES_PATH);
+  for (const { name } of missing) {
+    const { id } = scopes.find((row) => row.name === name);
+    await api(`/clients/${existing.id}/optional-client-scopes/${id}`, undefined, 'PUT');
+  }
 }
 
 export async function registerClient(env, options, send = globalThis.fetch) {
@@ -183,9 +198,11 @@ export async function registerClient(env, options, send = globalThis.fetch) {
   const scope = scopeDefinition(env.MCP_RESOURCE_URL);
   const api = adminApi(env, send);
   await ensure(api, SCOPES_PATH, scope, 'name');
-  await ensure(api, SCOPES_PATH, writeScopeDefinition, 'name');
+  for (const one of CHANGE_SCOPES) {
+    await ensure(api, SCOPES_PATH, one, 'name');
+  }
   const query = '?clientId=' + client.clientId;
-  await offerWriting(api, client, query);
+  await offerChanges(api, client, query);
   await ensure(api, '/clients', client, 'clientId', query);
 }
 

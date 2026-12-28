@@ -51,6 +51,17 @@ describe('startAssistantAccess', () => {
     expect(logError).not.toHaveBeenCalled();
   });
 
+  it('says in one line that changes do nothing without new drafts, and stays on', () => {
+    const logError = vi.fn();
+    const on = { ...env, MCP_RESOURCE_URL: resource, MCP_EDIT_ENABLED: 'true' };
+    expect(startAssistantAccess(on, load, logError).access).toMatchObject({ edits: false });
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(logError).toHaveBeenCalledWith(expect.stringMatching(/MCP_EDIT_ENABLED.*MCP_WRITE_/));
+    const both = { ...on, MCP_WRITE_ENABLED: 'true' };
+    expect(startAssistantAccess(both, load, logError).access).toMatchObject({ edits: true });
+    expect(logError).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [
       'MCP_RESOURCE_URL is missing after an upgrade',

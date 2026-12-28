@@ -59,8 +59,9 @@ It can change every draft of your company, not only the ones that person made. I
 In a published course, a change waits. The course page shows old and new, and learners get it only after someone presses **Apply**.
 
 1. Run the registration command above again for each assistant. Without this, nobody can connect.
-2. Set `MCP_WRITE_ENABLED=true` and restart the API.
-3. Turn on **Create and change draft courses** in **Settings**, then **Claude and ChatGPT**.
-4. Ask people who are already connected to connect again.
+2. Set `MCP_WRITE_ENABLED=true` for new drafts. Set `MCP_EDIT_ENABLED=true` beside it to allow changes too.
+3. Restart the API.
+4. Turn on **Create and change draft courses** in **Settings**, then **Claude and ChatGPT**. Without the second setting it is called **Create drafts**.
+5. Ask people who are already connected to connect again. Until then their assistant does only what they agreed to before.
 
 The full guides are `docs/connect-claude.md` and `docs/connect-chatgpt.md`.

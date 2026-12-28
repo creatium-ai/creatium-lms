@@ -8,7 +8,7 @@ const url = 'https://learn.example.test/mcp';
 const initial = { enabled: true, chatgpt: true, claude: true, write: false, version: 0 };
 // Which groups there are, and their switches, is in tool-groups.integration.test.ts.
 const groups = expect.any(Array);
-const on = { serverEnabled: true, serverWrites: false, url, groups };
+const on = { serverEnabled: true, serverWrites: false, serverEdits: false, url, groups };
 describe('MCP controls', () => {
   let world: World;
   beforeAll(async () => {
@@ -76,6 +76,7 @@ describe('MCP controls', () => {
       expect((await admin.call('get', path)).body).toMatchObject({
         serverEnabled: false,
         serverWrites: false,
+        serverEdits: false,
         url: null,
       });
       expect((await admin.call('patch', path, initial)).status).toBe(403);

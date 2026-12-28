@@ -23,8 +23,10 @@ export interface McpFlag {
    * organisation and the person have each allowed that. Never set it on a route that publishes,
    * assigns or deletes, or that changes what learners see: an assistant works on drafts only, and
    * a person decides about them.
+   * `edit`: it changes a draft that is there, maybe one of another author. A person agrees to that
+   * apart from new drafts.
    */
-  writes?: true;
+  writes?: true | 'edit';
   /** It writes over something that was there, so the assistant can ask the person first. */
   replaces?: true;
   /** Optional projection of the route's validated response. */
@@ -45,6 +47,7 @@ interface Flagged {
 const TOOL_NAME = /^[a-z][a-z0-9_]{2,63}$/;
 const PATH_PARAM = /:\w+/;
 
+const MANAGE_COURSES = 'courses.manage';
 const READ_PEOPLE = 'people.read';
 const READ_PROGRESS = overUnits('progress.read');
 
@@ -54,8 +57,8 @@ type WithIds = Pick<Flagged, 'path' | 'access' | 'params'>;
 // the id shape it was allowed with.
 const READS_WITH_IDS: WithIds[] = [
   { path: '/me/courses/:courseId', access: 'signed-in', params: CourseParams },
-  { path: '/courses/:courseId/content', access: 'courses.manage', params: CourseParams },
-  { path: '/lesson-pages/:pageId/markdown', access: 'courses.manage', params: PageParams },
+  { path: '/courses/:courseId/content', access: MANAGE_COURSES, params: CourseParams },
+  { path: '/lesson-pages/:pageId/markdown', access: MANAGE_COURSES, params: PageParams },
   { path: '/people/:id', access: overUnits(READ_PEOPLE), params: PersonParams },
   { path: '/groups/:id/members', access: READ_PEOPLE, params: GroupParams },
   { path: '/org-units/:id/members', access: overUnits(READ_PEOPLE), params: OrgUnitParams },
@@ -65,7 +68,7 @@ const READS_WITH_IDS: WithIds[] = [
 
 const ofDrafts = (path: string, params: unknown): WithIds => ({
   path: `/courses/:courseId/draft/${path}`,
-  access: 'courses.manage',
+  access: MANAGE_COURSES,
   params,
 });
 const CHANGES_WITH_IDS: WithIds[] = [
@@ -89,9 +92,17 @@ const hidesParam = ({ path, query, body }: Flagged): boolean =>
       ),
   );
 
-const mayTakeIds = (route: Flagged): boolean =>
+const routesWithIds = (route: Flagged, flags: readonly McpFlag[]): WithIds[] => {
+  if (route.method === 'get') {
+    return READS_WITH_IDS;
+  }
+  // Under the scope for new drafts, a tool would change one that nobody agreed to.
+  return flags.every(({ writes }) => writes === 'edit') ? CHANGES_WITH_IDS : [];
+};
+
+const mayTakeIds = (route: Flagged, flags: readonly McpFlag[]): boolean =>
   !hidesParam(route) &&
-  (route.method === 'get' ? READS_WITH_IDS : CHANGES_WITH_IDS).some(
+  routesWithIds(route, flags).some(
     ({ path, access, params }) =>
       route.path === path && isDeepStrictEqual(route.access, access) && route.params === params,
   );
@@ -125,7 +136,7 @@ export function checkMcpFlag(route: Flagged, declared: readonly Flagged[]): McpF
   if (route.access === 'public') {
     throw new Error(`${where}: an MCP tool needs sign-in, so it cannot be public`);
   }
-  if (PATH_PARAM.test(route.path) && !mayTakeIds(route)) {
+  if (PATH_PARAM.test(route.path) && !mayTakeIds(route, flags)) {
     throw new Error(`${where}: unsupported MCP path param`);
   }
   if (route.send) {
