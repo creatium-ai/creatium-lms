@@ -63,7 +63,7 @@ export const EDITOR_COPY = {
   openedModule: 'People who finished a lesson in it may see their progress go down.',
   /** The course page has the way to them, once the change is saved. */
   comesBack: `You can bring it back for ${REMOVED_ITEM_DAYS} days, under “${REMOVED_TITLE}” on the course page.`,
-  comeBack: `You can bring back only saved lessons for ${REMOVED_ITEM_DAYS} days, under “${REMOVED_TITLE}” on the course page.`,
+  comeBack: `You can bring saved lessons back for ${REMOVED_ITEM_DAYS} days, under “${REMOVED_TITLE}” on the course page.`,
   removeModuleTitle: (title: string): string => `Remove ${quoted(title)}?`,
   removeModule: (count: number): string =>
     count === 1 ? 'The lesson in it goes too.' : `The ${count} lessons in it go too.`,
