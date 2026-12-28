@@ -64,6 +64,7 @@ export const LISTS: readonly List[] = [
     of: group,
     filters: ['q=asha', 'q=someone'],
   },
+  { route: '/job-roles', who: 'admin' },
   { route: '/learning-paths', who: 'admin', filters: ['search=emile'] },
   { route: '/learning-paths/:pathId/assignments', who: 'admin', of: path },
   {

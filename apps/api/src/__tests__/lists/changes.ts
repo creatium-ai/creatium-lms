@@ -112,6 +112,8 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (id, { group }) =>
       sql`delete from group_members where group_id = ${group} and user_id = ${id}`,
   },
+  // Nobody can remove a job title.
+  '/job-roles': { move: rename('job_roles', 'name'), ...addNamed('job_roles', 'name') },
   '/learning-paths': PATHS,
   '/learning-paths/:pathId/assignments': { remove: removeFrom('learning_path_assignments') },
   '/library-items': { remove: removeFrom('library_items'), ...addTimed('library_items') },
