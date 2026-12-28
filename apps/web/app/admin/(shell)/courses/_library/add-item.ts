@@ -51,6 +51,7 @@ const ChangedPage = z.strictObject({
   id: z.guid(),
   /** With a change that saves over an earlier try: what that try added, as it was read. */
   seenUpdatedAt: z.iso.datetime().optional(),
+  previousPageId: z.guid().nullable().optional(),
   title: PageTitle.optional(),
   /** Sent with a new name: those it had for the sender, also in saves that got no answer. */
   was: z.array(PageTitle).max(MOST_NAMES).default([]),
@@ -95,10 +96,14 @@ const addPage = ({ key, title, pageId }: z.infer<typeof NewPage>) =>
     thumbnailUrl: null,
   });
 
-type PageChange = Omit<z.infer<typeof ChangedPage>, 'was'>;
+type PageChange = Omit<z.infer<typeof ChangedPage>, 'was' | 'previousPageId'>;
 
-const changePage = ({ id, pageId, ...rest }: PageChange) =>
-  changeLibraryItem(id, { ...rest, ...(pageId && { content: contentOf(pageId) }) });
+const changePage = ({ id, pageId, title, seenUpdatedAt }: PageChange) =>
+  changeLibraryItem(id, {
+    seenUpdatedAt,
+    ...(title !== undefined && { title }),
+    ...(pageId && { content: contentOf(pageId) }),
+  });
 
 /** A change over an earlier try: only of what was seen. Refused, it answers what is there now. */
 async function saveOverTry(change: PageChange): Promise<KeepPageResult> {
@@ -110,20 +115,34 @@ async function saveOverTry(change: PageChange): Promise<KeepPageResult> {
   return now.ok ? keptAs('stale', now.data) : failureOf(answer);
 }
 
-/** Gives a page a new name, unless someone else did so meanwhile. Its words are kept anyway. */
-async function renamePage(
-  { id, title, pageId }: PageChange & { title: string },
-  was: readonly string[],
-): Promise<KeepPageResult> {
+/** Check the page and title independently, then change only the version we just read. */
+async function editPage({
+  id,
+  title,
+  pageId,
+  previousPageId,
+  was,
+  seenUpdatedAt,
+}: z.infer<typeof ChangedPage>): Promise<KeepPageResult> {
+  if (seenUpdatedAt !== undefined) {
+    return saveOverTry({ id, title, pageId, seenUpdatedAt });
+  }
   const now = await fetchLibraryItem(id);
   if (!now.ok) {
     return failureOf(now);
   }
-  if ([title, ...was].includes(now.data.title)) {
-    const { updatedAt } = now.data;
-    return resultOf(await changePage({ id, title, pageId, seenUpdatedAt: updatedAt }));
+  const current = keptAs('kept', now.data);
+  if (pageId && current.pageId !== previousPageId && current.pageId !== pageId) {
+    return { ...current, kind: 'stale' };
   }
-  const words = pageId ? resultOf(await changePage({ id, pageId })) : keptAs('kept', now.data);
+  const change = { id, pageId, seenUpdatedAt: current.updatedAt };
+  if (title === undefined) {
+    return saveOverTry(change);
+  }
+  if ([title, ...was].includes(current.title)) {
+    return resultOf(await changePage({ ...change, title }));
+  }
+  const words = pageId ? await saveOverTry(change) : current;
   return words.kind === 'kept' ? { ...words, kind: 'renamed' } : words;
 }
 
@@ -131,13 +150,7 @@ async function sendPage(written: z.infer<typeof WrittenPage>): Promise<KeepPageR
   if (written.id === null) {
     return resultOf(await addPage(written));
   }
-  const { was, title, ...change } = written;
-  if (change.seenUpdatedAt !== undefined) {
-    return saveOverTry({ ...change, title });
-  }
-  return title === undefined
-    ? resultOf(await changePage(change))
-    : renamePage({ ...change, title }, was);
+  return editPage(written);
 }
 
 /** Keeps a page someone wrote as an item of the library. Its words are kept by themselves. */

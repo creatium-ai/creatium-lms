@@ -1,5 +1,5 @@
 import type { LtiTool, LtiToolChange } from '@open-lms/contracts';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anLtiTool } from '../../../../../../../test/outside-tools';
@@ -137,18 +137,23 @@ describe('the ticks for personal data of a tool that someone else changed', () =
   });
 });
 
-describe('a pasted key that was changed here between two tries', () => {
+describe('a pasted key after a lost reply', () => {
+  const first = { kty: 'RSA', n: 'first', e: 'AQAB' };
+  const second = { ...first, n: 'second' };
   const stored = anLtiTool({
     ...theirs,
     name: typed.name,
     custom: {},
-    key: { kind: 'public_key', key: { kty: 'RSA', n: 'first', e: 'AQAB' } },
+    key: { kind: 'public_key', key: first },
   });
 
-  async function pasted(second: string): Promise<void> {
+  async function pasted(retry: typeof first, saved = first): Promise<void> {
     api.createLtiTool
       .mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' })
-      .mockResolvedValue({ ok: true, data: stored });
+      .mockResolvedValue({
+        ok: true,
+        data: { ...stored, key: { kind: 'public_key', key: saved } },
+      });
     renderInTheme(
       <ToolFormDialog open tool={null} sharesPersonData changes={changes} onClose={vi.fn()} />,
     );
@@ -156,23 +161,35 @@ describe('a pasted key that was changed here between two tries', () => {
     await userEvent.type(field('Login address'), typed.loginUrl);
     await userEvent.type(field('Launch address'), typed.targetLinkUri);
     await userEvent.click(dialog().getByRole('radio', { name: /^Pasted here/ }));
-    await userEvent.type(field('Public key'), 'the first key');
+    fireEvent.change(field('Public key'), { target: { value: JSON.stringify(first) } });
     await press('Add tool');
     await userEvent.clear(field('Public key'));
-    await userEvent.type(field('Public key'), second);
+    fireEvent.change(field('Public key'), { target: { value: JSON.stringify(retry) } });
     await press('Add tool');
   }
 
-  it('does not say it is added, as the two cannot be compared', async () => {
-    await pasted('the second key');
+  it('asks before replacing a key changed here between tries', async () => {
+    await pasted(second);
 
-    expect(dialog().getByRole('alert').textContent).toMatch(/pasted key cannot be compared/);
-    expect(field('Public key').value).toBe('the second key');
+    expect(dialog().getByRole('alert').textContent).toMatch(/pasted key.*replace the saved key/);
+    expect(field('Public key').value).toBe(JSON.stringify(second));
+  });
+
+  it('asks before replacing a key changed by another admin between tries', async () => {
+    await pasted(first, second);
+    expect(dialog().getByRole('alert').textContent).toMatch(/pasted key.*replace the saved key/);
+    expect(api.changeLtiTool).not.toHaveBeenCalled();
+    api.changeLtiTool.mockResolvedValue({ ok: true, data: stored });
+    await press('Save');
+    expect(api.changeLtiTool).toHaveBeenCalledWith(stored.id, {
+      key: { kind: 'public_key', key: JSON.stringify(first) },
+    });
   });
 
   it('says it is added when the same key was sent both times', async () => {
-    await pasted('the first key');
+    await pasted(first);
 
-    expect(dialog().queryByText(/pasted key cannot be compared/)).toBeNull();
+    expect(dialog().queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Practice coach is added' })).toBeTruthy();
   });
 });

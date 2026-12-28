@@ -10,6 +10,7 @@ import { findLtiTool } from '../lti/tools.js';
 import { type PeopleActor } from '../people/types.js';
 import { learningPaths, libraryItems, ltiTools } from '../schema.js';
 import { ltiPolicy, TOOL_VALUES } from './lti-seeds.js';
+import { PAGE_ITEM, seedPage } from './page-seeds.js';
 import { seedActor } from './people.js';
 import { openRealPostgres, type RealPostgres } from './real-postgres.js';
 import { seedOrganisation, type TestDb } from './test-db.js';
@@ -128,6 +129,27 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
 
     expect(answer).toMatchObject({ id, title: 'Theirs' });
     expect(await findLibraryItem(db, org, id)).toMatchObject({ title: 'Theirs' });
+  });
+
+  it('lets the editor holding the item lock its page while a retry waits', async () => {
+    const { pageId } = await seedPage(db, org);
+    const { title, ...page } = PAGE_ITEM;
+    const item = {
+      key: randomUUID(),
+      title,
+      description: null,
+      thumbnailUrl: null,
+      content: { ...page, pageId },
+    };
+    const { id } = (await addLibraryItem(db, sender, item)) as { id: string };
+    const answer = await whileChanging(
+      pg,
+      (other) => other.execute(sql`select from library_items where id = ${id} for update`),
+      () => addLibraryItem(db, sender, item),
+      (other) =>
+        other.execute(sql`select from lesson_pages where id = ${pageId} for no key update nowait`),
+    );
+    expect(answer).toMatchObject({ id, pageId });
   });
 
   it('writes nothing over a learning path the colleague is saving', async () => {

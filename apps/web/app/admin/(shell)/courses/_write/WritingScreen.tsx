@@ -75,7 +75,11 @@ function usePack({ writing, packing }: WritingScreenProps, editor: Editor | null
     setAsking(await writing.keep(true));
   };
   const asked: PackageAsk = {
-    onAdded: () => (editor ? putPart(editor, { type: 'package' }) : undefined),
+    onAdded: () => {
+      if (editor) {
+        putPart(editor, { type: 'package' }, { focus: false });
+      }
+    },
     onRefused: () => setTold(C.packageRefused),
     onClose: () => setAsking(false),
   };

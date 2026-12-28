@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { generateKeyPairSync } from 'node:crypto';
 import type { LtiField, LtiToolChange } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -27,7 +28,7 @@ const INPUT = {
   loginUrl: 'https://tool.example.org/login',
   redirectUris: ['https://tool.example.org/launch'],
   targetLinkUri: 'https://tool.example.org/launch',
-  key: { kind: 'public_key', key: PASTED_KEY },
+  key: { kind: 'public_key', key: JSON.stringify({ kty: 'RSA', n: PASTED_KEY, e: 'AQAB' }) },
 };
 const ok = <T>(data: T) => ({ ok: true, data });
 const no = (kind: string, more: object = {}) => ({ ok: false, kind, ...more });
@@ -44,6 +45,30 @@ beforeEach(() => {
 });
 
 describe('adding a tool', () => {
+  it('reports a removed tool when retrying its registration', async () => {
+    api.createLtiTool.mockResolvedValue(no('conflict'));
+    expect(await addTool(INPUT)).toEqual(refused('gone'));
+  });
+
+  it('recognizes the same public key in PEM and JWK and asks before replacing a different key', async () => {
+    const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const key = publicKey.export({ type: 'spki', format: 'pem' });
+    const sent = { ...INPUT, key: { kind: 'public_key', key } };
+    const jwk = publicKey.export({ format: 'jwk' });
+    api.createLtiTool.mockResolvedValueOnce(
+      ok({ ...aPastedTool(), key: { kind: 'public_key', key: jwk } }),
+    );
+    expect(await addTool(sent)).toEqual({ kind: 'added', tool: aTool({ keyUrl: null }) });
+
+    api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
+    expect(await addTool(sent, false)).toEqual({
+      kind: 'moved',
+      tool: aTool({ keyUrl: null }),
+      isOtherKey: true,
+    });
+    expect(api.changeLtiTool).not.toHaveBeenCalled();
+  });
+
   it('gives the tool back with our addresses, and without the key that was pasted', async () => {
     api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
     const result = await addTool(INPUT);

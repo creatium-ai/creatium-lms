@@ -15,7 +15,7 @@ import {
   testLtiTool,
 } from '../../../../../_api/lti-tools';
 import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
-import { isAsSent } from '../_state/as-sent';
+import { differentPastedKey, sameFields } from '../_state/as-sent';
 import { fieldsOf, type ToolField } from '../_state/form';
 import { toOutsideTool, type OutsideTool } from '../_state/tool';
 import { changed, reasonOf, refused, type Refused } from './outcome';
@@ -45,7 +45,7 @@ function notSaved(failure: ApiFailure): Invalid | Refused {
   return fields.length > 0 ? { kind: 'invalid', fields } : reasonOf(failure);
 }
 
-/** `otherKey`: an earlier try pasted another key, and two keys cannot be compared. */
+/** `otherKey`: the admin pasted different text on an earlier try. */
 export async function addTool(input: unknown, otherKey?: unknown): Promise<AddResult> {
   const body = AddLtiToolBody.safeParse(input);
   if (!body.success) {
@@ -53,12 +53,12 @@ export async function addTool(input: unknown, otherKey?: unknown): Promise<AddRe
   }
   const answer = await createLtiTool(body.data);
   if (!answer.ok) {
-    return notSaved(answer);
+    return answer.kind === 'conflict' ? refused('gone') : notSaved(answer);
   }
   changed('added', answer.data.id);
   const tool = toOutsideTool(answer.data);
-  const isOtherKey = otherKey === true;
-  return isAsSent(answer.data, body.data) && !isOtherKey
+  const isOtherKey = otherKey === true || differentPastedKey(answer.data, body.data);
+  return sameFields(answer.data, body.data) && !isOtherKey
     ? { kind: 'added', tool }
     : { kind: 'moved', tool, isOtherKey };
 }

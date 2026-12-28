@@ -70,9 +70,7 @@ export const movedText = (differs: string, isOtherTicks: boolean, isOtherKey: bo
     'This tool was added before and is not as in your form, so nothing was saved.',
     'The form shows what is there now, with what you typed.',
     ...(differs ? [`Not as in your form: ${differs}.`] : []),
-    ...(isOtherKey
-      ? ['A pasted key cannot be compared, so the one saved may be one you sent before.']
-      : []),
+    ...(isOtherKey ? ['Check the pasted key. Saving again will replace the saved key.'] : []),
     ...(isOtherTicks
       ? ['The ticks for personal data are as they are now, not as you made them.']
       : []),
