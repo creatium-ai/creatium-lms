@@ -45,6 +45,7 @@ interface Flagged {
 const TOOL_NAME = /^[a-z][a-z0-9_]{2,63}$/;
 const PATH_PARAM = /:\w+/;
 
+const MANAGE_COURSES = 'courses.manage';
 const READ_PEOPLE = 'people.read';
 const READ_PROGRESS = overUnits('progress.read');
 
@@ -54,8 +55,8 @@ type WithIds = Pick<Flagged, 'path' | 'access' | 'params'>;
 // the id shape it was allowed with.
 const READS_WITH_IDS: WithIds[] = [
   { path: '/me/courses/:courseId', access: 'signed-in', params: CourseParams },
-  { path: '/courses/:courseId/content', access: 'courses.manage', params: CourseParams },
-  { path: '/lesson-pages/:pageId/markdown', access: 'courses.manage', params: PageParams },
+  { path: '/courses/:courseId/content', access: MANAGE_COURSES, params: CourseParams },
+  { path: '/lesson-pages/:pageId/markdown', access: MANAGE_COURSES, params: PageParams },
   { path: '/people/:id', access: overUnits(READ_PEOPLE), params: PersonParams },
   { path: '/groups/:id/members', access: READ_PEOPLE, params: GroupParams },
   { path: '/org-units/:id/members', access: overUnits(READ_PEOPLE), params: OrgUnitParams },
@@ -65,7 +66,7 @@ const READS_WITH_IDS: WithIds[] = [
 
 const ofDrafts = (path: string, params: unknown): WithIds => ({
   path: `/courses/:courseId/draft/${path}`,
-  access: 'courses.manage',
+  access: MANAGE_COURSES,
   params,
 });
 const CHANGES_WITH_IDS: WithIds[] = [
