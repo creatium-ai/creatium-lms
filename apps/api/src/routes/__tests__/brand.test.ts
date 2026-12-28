@@ -1,3 +1,4 @@
+import { png, webp } from '../../website-brand/__tests__/pictures.js';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -30,6 +31,7 @@ const NO_PICTURE = {
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
   theme: null,
 };
@@ -154,6 +156,7 @@ describe('the logo', () => {
 });
 
 describe.each([
+  ['icon', 'icon', 'icon'],
   ['sign-in', 'signIn', 'sign_in_picture'],
   ['admin-home', 'adminHome', 'admin_home_picture'],
 ] as const)('the %s picture', (part, field, recorded) => {
@@ -164,12 +167,14 @@ describe.each([
     const actions = async () => (await auditAbout(t, org)).map(({ action }) => action);
     const before = await actions();
     expect((await read(admin)).status).toBe(404);
-    const first = Brand.parse((await as(admin).put(path).send(bodyOf(PNG))).body);
-    const second = Brand.parse((await as(admin).put(path).send(bodyOf(WEBP, 'image/webp'))).body);
+    const initial = bodyOf(field === 'icon' ? png(256, 256) : PNG);
+    const next = bodyOf(field === 'icon' ? webp(32, 32) : WEBP, 'image/webp');
+    const first = Brand.parse((await as(admin).put(path).send(initial)).body);
+    const second = Brand.parse((await as(admin).put(path).send(next)).body);
     expect(second[field]?.version).not.toBe(first[field]?.version);
     expect(second).toEqual({ ...NO_PICTURE, [field]: second[field] });
     expect(BrandPicture.parse((await read(learner)).body)).toEqual({
-      ...bodyOf(WEBP, 'image/webp'),
+      ...next,
       version: second[field]?.version,
     });
     expect((await as(otherAdmin).get(`/me/brand/${part}`)).status).toBe(404);
@@ -196,6 +201,17 @@ describe.each([
     }
     expect((await brandOf(admin))[field]).toBeNull();
   });
+});
+
+it.each([
+  [257, 257],
+  [64, 32],
+  [0, 0],
+])('refuses a %i by %i tab icon', async (width, height) => {
+  await as(admin)
+    .put('/admin/brand/icon')
+    .send(bodyOf(png(width, height)))
+    .expect(400);
 });
 
 describe('the colors', () => {

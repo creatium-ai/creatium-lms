@@ -162,6 +162,33 @@ test('a lesson frame needs a current delegation for the requested device', async
   assert.equal(check('audio', details), false);
 });
 
+test('embedded lessons ask by origin and never inherit LMS or other lesson answers', async () => {
+  const { request, page, questions, site, check } = setup();
+  assert.ok(await request());
+  page.executeJavaScriptInIsolatedWorld = async () => true;
+  for (const origin of [tool, otherTool]) {
+    const frame = { parent: page.mainFrame, origin, url: origin + '/play' };
+    page.mainFrame.framesInSubtree = [frame];
+    const details = {
+      ...audio,
+      isMainFrame: false,
+      requestingUrl: frame.url,
+      securityOrigin: origin,
+    };
+    assert.ok(await request(details));
+    assert.equal(questions.at(-1).detail, origin);
+    assert.ok(check('audio', details));
+    saveAnswer(site, 'microphone', 0, () => {}, origin);
+    assert.equal(check('audio', details), false);
+    assert.equal(await request(details), false);
+    assert.ok(check('audio'));
+  }
+  assert.deepEqual(
+    questions.map((q) => q.detail),
+    [lesson, tool, otherTool],
+  );
+});
+
 test('leaving while the question is open discards the answer', async () => {
   const { request, site, page } = setup(undefined, {
     ask: async () => {

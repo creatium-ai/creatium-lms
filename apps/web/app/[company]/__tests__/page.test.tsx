@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../test/me';
 import { resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
+import { TabIcon } from '../../_brand/TabIcon';
 import { loadMe } from '../../_api/me';
 import CompanyPage, { generateMetadata } from '../page';
 import Missing from '../not-found';
@@ -27,6 +28,7 @@ vi.mock('../../_api/brand', () => ({
     logo: null,
     background: null,
     signIn: null,
+    icon: null,
     adminHome: null,
     theme: null,
   }),
@@ -77,6 +79,22 @@ describe('a company sign-in address', () => {
     expect(url).toBe('https://api.example.org/companies/north-1');
     expect(options!.cache).toBe('no-store');
     expect(new Headers(options!.headers).has('authorization')).toBe(false);
+  });
+
+  it('uses the public versioned tab icon even when there is no logo', async () => {
+    vi.stubGlobal(
+      'Image',
+      class extends Image {
+        override decode = async () => {};
+      },
+    );
+    send.mockResolvedValue(Response.json({ ...COMPANY, logo: null, icon: { version: VERSION } }));
+    await act(async () => {
+      renderInTheme(<TabIcon>{await page()}</TabIcon>);
+    });
+    expect(document.head.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(
+      '/learner-api/companies/north-1/icon?v=' + VERSION,
+    );
   });
 
   it('names the company in the tab and keeps the usual title for a missing page', async () => {

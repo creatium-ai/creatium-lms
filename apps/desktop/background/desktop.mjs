@@ -8,7 +8,7 @@ import { openSaved } from './open.mjs';
 import { createTray } from './tray.mjs';
 import { closePanels, owner, registerPanels, today } from './panels.mjs';
 import { preferences } from './preferences.mjs';
-import { openStore, newSite } from './store.mjs';
+import { clearPartition, openStore, newSite } from './store.mjs';
 import { Monitor } from './monitor.mjs';
 import { watchAccount, watchWindow } from './account.mjs';
 import { read } from './reader.mjs';
@@ -18,7 +18,7 @@ import { installLinks } from './links.mjs';
 import { notify } from './notice.mjs';
 
 const temporary = process.argv.includes('--hidden');
-const partition = (data) => (temporary ? '' : 'persist:') + 'lms-' + data.partition;
+const partition = (id) => (temporary ? '' : 'persist:') + 'lms-' + id;
 const power = () => ({ battery: powerMonitor.isOnBatteryPower(), offline: !net.isOnline() });
 
 export class Background {
@@ -34,8 +34,14 @@ export class Background {
   }
 
   start(file = temporary ? null : path.join(app.getPath('userData'), 'background.json')) {
-    this.store = openStore(file);
+    this.store = openStore(file, () => void this.warn('Could not save LMS settings.'));
     this.data = this.store.data;
+    for (const id of this.data.pendingDeletion ?? []) {
+      const saved = session.fromPartition(partition(id));
+      void clearPartition(this.store, id, saved).catch(() =>
+        this.warn('Could not clear LMS data. Cleanup will retry on restart.'),
+      );
+    }
     this.badge = watchBadge(this.data.sites);
     this.badge();
     registerPanels();
@@ -87,7 +93,7 @@ export class Background {
   closed() {
     if (!isQuitting() && this.tray && !this.data.explained) {
       this.data.explained = true;
-      this.store.commit();
+      this.store.remember();
       const icon = process.platform === 'darwin' ? 'menu bar' : 'tray';
       this.hint = notify(
         app.name + ' is still running',
@@ -129,14 +135,14 @@ export class Background {
   prepare(address) {
     const data = this.#sites.get(address)?.data ?? newSite(address);
     this.#pending.set(address, data);
-    return { partition: partition(data), data, commit: this.store.commit };
+    return { partition: partition(data.partition), data, commit: this.store.commit };
   }
 
   failed(address) {
     const data = this.#pending.get(address);
     this.#pending.delete(address);
     if (data && !this.#sites.has(address)) {
-      void session.fromPartition(partition(data)).clearData();
+      void session.fromPartition(partition(data.partition)).clearData();
     }
   }
 
@@ -149,11 +155,11 @@ export class Background {
     }
     const site = this.#sites.get(address);
     site.window = win;
-    watchName(win, data, this.store.commit);
+    watchName(win, data, this.store.remember);
     owner(win, site);
     const focus = () => {
       this.data.active = address;
-      this.store.commit();
+      this.store.remember();
     };
     focus();
     win.on('focus', focus);
@@ -172,7 +178,7 @@ export class Background {
   track(data) {
     const site = {
       data,
-      session: session.fromPartition(partition(data)),
+      session: session.fromPartition(partition(data.partition)),
       label: () => siteLabel(data, this.data.sites),
     };
     this.#sites.set(data.address, site);
@@ -181,7 +187,9 @@ export class Background {
       sites: this.data.sites,
       read: (automatic) => read(site, automatic, courseRequest),
       commit: () => {
-        this.store.commit();
+        if (!this.store.readOnly) {
+          this.store.commit();
+        }
         this.badge();
       },
       pause: () => this.data.pause,
@@ -197,18 +205,12 @@ export class Background {
     if (!site || this.#pending.has(address)) {
       throw new Error('LMS is busy');
     }
+    this.store.queueRemoval(site.data);
     site.unsubscribe();
     site.monitor.reset(true);
     this.#sites.delete(address);
     site.window?.destroy();
-    this.data.sites.splice(this.data.sites.indexOf(site.data), 1);
     this.badge();
-    if (this.data.active === address) {
-      delete this.data.active;
-    }
-    this.store.commit();
-    await site.session.closeAllConnections();
-    await site.session.clearData();
-    await site.session.clearAuthCache();
+    await clearPartition(this.store, site.data.partition, site.session);
   }
 }

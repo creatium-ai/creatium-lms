@@ -18,9 +18,9 @@ const signIn = 'Open your learner home and sign in before enabling notifications
 // even user-initiated reads and clicks already in flight.
 export class Monitor {
   #generation = 0;
+  #read = 0;
   #poll;
   #firstCheck;
-  #wake = 0;
   #removed = false;
   #notices = new Set();
 
@@ -32,7 +32,7 @@ export class Monitor {
   }
 
   resume() {
-    this.#wake += 1;
+    this.#read += 1;
     this.#firstCheck = firstCheck(this.clock(), this.actions.random);
   }
 
@@ -99,10 +99,10 @@ export class Monitor {
     if (this.#removed) {
       return null;
     }
-    const wake = this.#wake;
-    const current = () => generation === this.#generation;
+    const read = ++this.#read;
+    const current = () => generation === this.#generation && read === this.#read;
     const result = await readForMonitor(this, automatic, current);
-    if (!current() || wake !== this.#wake) {
+    if (!current()) {
       return null;
     }
     if (!result && !this.site.id) {

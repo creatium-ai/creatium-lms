@@ -67,6 +67,10 @@ async function allowDevices(site, requested, actions, context) {
   );
 }
 
+function requestingTool(scope, frame) {
+  return scope.lesson || frame.origin !== scope.origin ? frame.origin : undefined;
+}
+
 function mediaCheck(windows, site, actions, approved) {
   return (sender, permission, source, details) => {
     const scope = windows.get(sender);
@@ -80,7 +84,7 @@ function mediaCheck(windows, site, actions, approved) {
     }
     return (
       approvedDevice(sender, frame, approved, device) &&
-      answers(site, scope.tool)?.[device] === true
+      answers(site, requestingTool(scope, frame))?.[device] === true
     );
   };
 }
@@ -154,7 +158,7 @@ export function lessonPermissions(page, site, actions) {
       return respond(false);
     }
     const current = () => mediaFrame(sender, scope, details) === frame;
-    const context = { sender, current, tool: scope.tool };
+    const context = { sender, current, tool: requestingTool(scope, frame) };
     pending = pending
       .then(async () => {
         if (!current() || !(await delegated(sender, frame, requested))) {

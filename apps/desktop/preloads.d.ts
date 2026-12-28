@@ -29,9 +29,12 @@ interface Window {
     read(): Promise<{
       startup: boolean;
       supported: boolean;
-      addresses: (DesktopSite & { devices: Record<string, boolean> | undefined })[];
+      addresses: (DesktopSite & {
+        devices: Record<string, boolean> | undefined;
+        toolDevices: Record<string, Record<string, boolean>> | undefined;
+      })[];
     }>;
-    device(address: string, device: string): Promise<void>;
+    device(address: string, device: string, tool?: string): Promise<void>;
     startup(value: boolean): Promise<void>;
     add(): Promise<void>;
     remove(address: string): Promise<void>;

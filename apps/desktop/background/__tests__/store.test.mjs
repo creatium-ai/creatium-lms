@@ -206,6 +206,14 @@ test('valid reminders and device choices survive invalid fields on the same site
   assert.equal(collect(data.sites[0], now), undefined);
 });
 
+test('pending cleanup ignores malformed IDs and partitions still in use', (t) => {
+  const { file } = fixture(t);
+  const site = newSite(address);
+  const pendingDeletion = [site.partition.toUpperCase(), null, 'bad', id, id];
+  writeFileSync(file, JSON.stringify({ sites: [site], pendingDeletion }));
+  assert.deepEqual(openStore(file).data, { sites: [site], pendingDeletion: [id] });
+});
+
 test('malformed lists and settings leave a usable address', (t) => {
   const { file } = fixture(t);
   const site = newSite(address);

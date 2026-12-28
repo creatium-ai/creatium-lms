@@ -115,6 +115,7 @@ try {
     false,
   );
   const practice = page.frame({ url: /\/practice$/ });
+  const tool = 'http://127.0.0.1:' + port(coach);
   const other = page.frame({ url: /\/other$/ });
   assert.equal(await capture(other, 'audio'), 'NotAllowedError');
   assert.deepEqual(await questions(), []);
@@ -125,11 +126,11 @@ try {
   assert.equal(await capture(page, 'video'), 'NotAllowedError');
   assert.deepEqual(
     (await questions()).map((q) => q.detail),
-    [origin + '/one', origin + '/one'],
+    [tool, origin + '/one', tool, origin + '/one'],
   );
   const second = await connect(app, launcher, origin + '/two');
   assert.equal(await capture(second, 'audio'), true);
-  assert.equal((await questions())[2].detail, origin + '/two');
+  assert.equal((await questions())[4].detail, origin + '/two');
 
   const [settings] = await Promise.all([
     app.waitForEvent('window', { timeout: 15000 }),
@@ -141,7 +142,10 @@ try {
       }),
     ),
   ]);
-  await expect(settings.getByText('Camera (Blocked)')).toBeVisible();
+  const lesson = settings.getByRole('group', { name: tool });
+  await expect(settings.getByText(tool, { exact: true })).toBeVisible();
+  await expect(settings.getByText('Camera (Blocked)')).toHaveCount(2);
+  await expect(lesson.getByText('Camera (Blocked)')).toBeVisible();
   if (process.platform === 'win32') {
     await expect(settings.getByText('Open when the computer starts')).toBeHidden();
     assert.equal(
@@ -152,10 +156,14 @@ try {
       false,
     );
   }
-  await settings.getByRole('button', { name: 'Camera (Blocked)' }).click();
-  await expect(settings.getByText('Camera (Allowed)')).toBeVisible();
+  await lesson.getByRole('button', { name: 'Camera (Blocked)' }).click();
+  await expect(lesson.getByText('Camera (Allowed)')).toBeVisible();
   assert.equal(await capture(practice, 'video'), true);
-  assert.equal((await questions()).length, 4);
+  assert.equal(await capture(page, 'video'), 'NotAllowedError');
+  await settings.getByRole('button', { name: 'Camera (Blocked)' }).click();
+  await expect(settings.getByText('Camera (Allowed)')).toHaveCount(2);
+  assert.equal(await capture(page, 'video'), true);
+  assert.equal((await questions()).length, 7);
 
   const full = () =>
     Promise.all(

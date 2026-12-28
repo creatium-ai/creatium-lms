@@ -93,7 +93,7 @@ function restoreDevices(site, saved) {
   }
   for (const [origin, choices] of Object.entries(saved.toolDevices ?? {})) {
     const url = webUrl(origin);
-    if (url?.protocol === 'https:' && url.origin === origin) {
+    if (url?.origin === origin) {
       site.toolDevices ??= {};
       site.toolDevices[origin] = fields(choices, checks);
     }
@@ -136,6 +136,15 @@ function validSite(site) {
   );
 }
 
+function restorePending(data, ids, partitions) {
+  if (Array.isArray(ids)) {
+    const pending = ids.filter((id) => validId(id) && !partitions.has(id.toLowerCase()));
+    if (pending.length) {
+      data.pendingDeletion = [...new Set(pending)];
+    }
+  }
+}
+
 function restore(saved) {
   const data = fields(saved, { pause: timestamp, explained: boolean });
   data.sites = [];
@@ -156,10 +165,50 @@ function restore(saved) {
   if (addresses.has(saved?.active)) {
     data.active = saved.active;
   }
+  restorePending(data, saved?.pendingDeletion, partitions);
   return data;
 }
 
-export function openStore(file) {
+export function openStore(file, warn = () => {}) {
   const { data, save, backup, readOnly = false } = openSettings(file, restore);
-  return { data, recovered: Boolean(backup), backup, readOnly, commit: () => save(data) };
+  let warned = false;
+  function remember() {
+    if (readOnly) {
+      return;
+    }
+    try {
+      save(data);
+    } catch {
+      if (!warned) {
+        warned = true;
+        warn();
+      }
+    }
+  }
+  function queueRemoval(site) {
+    const sites = data.sites.filter((entry) => entry !== site);
+    const active = data.active === site.address ? undefined : data.active;
+    const pendingDeletion = [...(data.pendingDeletion ?? []), site.partition];
+    save({ ...data, sites, active, pendingDeletion });
+    data.sites.splice(data.sites.indexOf(site), 1);
+    Object.assign(data, { active, pendingDeletion });
+  }
+  return {
+    data,
+    recovered: Boolean(backup),
+    backup,
+    readOnly,
+    commit: () => save(data),
+    remember,
+    queueRemoval,
+  };
+}
+
+export async function clearPartition(store, id, session) {
+  await session.closeAllConnections();
+  await session.clearData();
+  await session.clearAuthCache();
+  const remaining = store.data.pendingDeletion.filter((entry) => entry !== id);
+  store.data.pendingDeletion = remaining.length ? remaining : undefined;
+  store.commit();
 }

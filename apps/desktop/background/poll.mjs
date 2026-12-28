@@ -46,8 +46,11 @@ export async function readForMonitor({ site, actions, clock }, automatic, curren
   try {
     return await actions.read(automatic);
   } catch (error) {
+    if (!current()) {
+      return null;
+    }
     const retryAt = retryTime(error?.retryAfter, clock());
-    if (retryAt && current()) {
+    if (retryAt) {
       site.retryAt = Math.max(site.retryAt ?? 0, retryAt);
       actions.commit();
     }

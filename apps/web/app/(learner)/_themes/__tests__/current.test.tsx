@@ -16,7 +16,7 @@ vi.mock('next/headers', () => ({
   }),
 }));
 
-const PICTURES = { logo: null, background: null, signIn: null, adminHome: null };
+const PICTURES = { logo: null, background: null, signIn: null, icon: null, adminHome: null };
 const answer = (theme: 'paper' | 'studio' | null) =>
   vi.mocked(callApi).mockResolvedValue({ ok: true, data: { look: null, ...PICTURES, theme } });
 const noAnswer = () =>

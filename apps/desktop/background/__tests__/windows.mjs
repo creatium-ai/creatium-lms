@@ -63,7 +63,7 @@ async function start(background = false) {
   app = await electron.launch({
     executablePath,
     args: [
-      path.resolve(import.meta.dirname, '../..'),
+      path.resolve(import.meta.dirname, background ? 'restart.mjs' : '../..'),
       '--user-data-dir=' + profile,
       ...(background ? ['--background'] : []),
     ],

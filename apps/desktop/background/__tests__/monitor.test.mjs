@@ -90,6 +90,39 @@ function pair(second = 'https://learn.example/courses') {
 
 const enabled = { ...DEFAULTS, enabled: true, quiet: false };
 
+function delayedPoll(h) {
+  const pending = Promise.withResolvers();
+  const read = h.monitor.actions.read;
+  h.monitor.actions.read = (automatic) => (automatic ? pending.promise : read());
+  return { pending, poll: h.advance(day) };
+}
+
+test('a late automatic read cannot restore a course after a manual refresh', async () => {
+  const h = setup();
+  await h.monitor.save(enabled);
+  const { pending, poll } = delayedPoll(h);
+  const items = h.items;
+  h.items = [];
+  assert.deepEqual(await h.monitor.list(), []);
+  pending.resolve({ id, items });
+  await poll;
+  assert.deepEqual(h.state.rows, []);
+  assert.deepEqual(JSON.parse(h.disk).rows, []);
+});
+
+test('a superseded poll failure cannot delay the next check', async () => {
+  const h = setup();
+  await h.monitor.save(enabled);
+  const { pending, poll } = delayedPoll(h);
+  await h.monitor.refresh();
+  const next = h.state.next;
+  pending.reject(Object.assign(new Error('Unavailable'), { retryAfter: '7200' }));
+  await poll;
+  assert.equal(h.state.failures, 0);
+  assert.equal(h.state.retryAt, undefined);
+  assert.equal(h.state.next, next);
+});
+
 test('two addresses deliver each enrollment reminder once, even with overlapping reads', async () => {
   const [a, b] = pair();
   await Promise.all([a.monitor.save(enabled), b.monitor.save(enabled)]);

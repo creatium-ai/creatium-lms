@@ -6,6 +6,11 @@ import { startupControl } from './startup.mjs';
 import { localAction, notifications, panel } from './panels.mjs';
 
 const file = path.join(import.meta.dirname, 'preferences');
+function deviceSettings(actions, label) {
+  const { devices, toolDevices } = actions.find(label.address).data;
+  return { ...label, devices, toolDevices };
+}
+
 export function preferences(actions) {
   const startup = startupControl(
     app,
@@ -18,18 +23,18 @@ export function preferences(actions) {
   handle('preferences', () => ({
     startup: startup.read(),
     supported: startup.supported,
-    addresses: actions.labels().map((label) => ({
-      ...label,
-      devices: actions.find(label.address).data.devices,
-    })),
+    addresses: actions.labels().map((label) => deviceSettings(actions, label)),
   }));
-  handle('device', async (host, address, device) => {
+  handle('device', async (host, address, device, tool) => {
     const site = actions.find(address);
+    if (tool !== undefined && !Object.hasOwn(site?.data.toolDevices ?? {}, tool)) {
+      throw new Error('Unknown lesson tool');
+    }
     if (site) {
-      const question = deviceQuestion(address, device, true);
+      const question = deviceQuestion(tool ?? address, device, true);
       const { response } = await dialog.showMessageBox(host.settings, question);
       if (site === actions.find(address)) {
-        saveAnswer(site.data, device, response, actions.commit);
+        saveAnswer(site.data, device, response, actions.commit, tool);
       }
     }
   });

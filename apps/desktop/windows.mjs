@@ -175,12 +175,13 @@ export function restrictNavigation(win, origin, address) {
     }
   });
   handleNewWindows(win, origin, prompt);
+  return auth;
 }
 
 export async function loadSite(win, address) {
   const page = win.webContents;
   const origin = new URL(address).origin;
-  restrictNavigation(win, origin, address);
+  const auth = restrictNavigation(win, origin, address);
   let status = 0;
   page.once('did-navigate', (_event, _url, code) => {
     status = code;
@@ -196,7 +197,7 @@ export async function loadSite(win, address) {
       !win.isDestroyed() &&
       status >= 200 &&
       status < 400 &&
-      destination(origin, page.getURL()) === 'inside'
+      (destination(origin, page.getURL()) === 'inside' || auth.isHosted(page.getURL()))
     );
   } catch {
     return false;

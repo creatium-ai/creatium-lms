@@ -6,24 +6,39 @@ const error = find('#error');
 const dialog = find('dialog');
 let selected;
 
-function row({ address, name, devices }) {
-  const item = find('template').content.firstElementChild.cloneNode(true);
-  item.querySelector('strong').textContent = name;
-  item.querySelector('small').textContent = address;
-  for (const button of item.querySelectorAll('[data-device]')) {
+function controls(group, address, devices, tool) {
+  for (const button of group.querySelectorAll('[data-device]')) {
     const device = button.dataset.device;
     const state = { true: 'Allowed', false: 'Blocked' }[devices?.[device]] ?? 'Ask';
     button.textContent += ' (' + state + ')';
     button.onclick = async () => {
       error.textContent = '';
       try {
-        await api.device(address, device);
+        await api.device(address, device, tool);
       } catch {
         error.textContent = 'Could not save this choice. Try again.';
       }
       await refresh();
     };
   }
+}
+
+function row({ address, name, devices, toolDevices }) {
+  const item = find('template').content.firstElementChild.cloneNode(true);
+  item.querySelector('strong').textContent = name;
+  item.querySelector('small').textContent = address;
+  const group = item.querySelector('.devices');
+  for (const [origin, choices] of Object.entries(toolDevices ?? {})) {
+    const label = document.createElement('small');
+    label.textContent = origin;
+    const buttons = group.cloneNode(true);
+    buttons.setAttribute('role', 'group');
+    buttons.setAttribute('aria-label', origin);
+    controls(buttons, address, choices, origin);
+    item.insertBefore(label, item.lastElementChild);
+    item.insertBefore(buttons, item.lastElementChild);
+  }
+  controls(group, address, devices);
   item.querySelector('.notify').onclick = () => api.notifications(address);
   item.querySelector('.remove').onclick = () => {
     selected = address;
@@ -55,7 +70,7 @@ dialog.onclose = async () => {
   try {
     await api.remove(selected);
   } catch {
-    error.textContent = 'Could not clear this LMS. Try removing it again.';
+    error.textContent = 'Could not finish removing this LMS. Restart the app and check Settings.';
   }
   await refresh();
 };

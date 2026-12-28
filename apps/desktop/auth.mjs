@@ -27,7 +27,7 @@ export class HostedAuth {
   #timer;
   #post;
   #form = false;
-  #away = false;
+  #hostedUrl;
 
   constructor(origin, expired) {
     this.origin = origin;
@@ -39,7 +39,11 @@ export class HostedAuth {
     this.#timer = undefined;
     this.#post = undefined;
     this.#form = false;
-    this.#away = false;
+    this.#hostedUrl = undefined;
+  }
+
+  isHosted(url) {
+    return Boolean(this.#timer) && this.#hostedUrl === url;
   }
 
   /** @param {{ url: string, method?: string, initiatorOrigin?: string }} request */
@@ -49,9 +53,9 @@ export class HostedAuth {
       return false;
     }
     if (target.origin !== this.origin) {
-      return this.#away && !googleHost(target);
+      return Boolean(this.#hostedUrl) && !googleHost(target);
     }
-    const returning = this.#away;
+    const returning = this.#hostedUrl;
     this.reset();
     if (
       !returning &&
@@ -86,14 +90,14 @@ export class HostedAuth {
     if (target.origin === this.origin) {
       return google(target) ? 'google' : 'inside';
     }
-    if (!this.#away && !this.#form && !(redirect && this.#timer)) {
+    if (!this.#hostedUrl && !this.#form && !(redirect && this.#timer)) {
       return 'browser';
     }
     if (googleHost(target)) {
       this.reset();
       return 'google';
     }
-    this.#away = true;
+    this.#hostedUrl = target.href;
     this.#form = false;
     this.#post = undefined;
     return 'inside';
