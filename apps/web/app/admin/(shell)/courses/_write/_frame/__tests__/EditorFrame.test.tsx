@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import PageWriter from '../../PageWriter';
+import { ADD_NAMES } from '../../add-choices';
 import type { Packing } from '../../packing';
 import { WRITE_COPY as C } from '../../write-copy';
 
@@ -27,13 +28,7 @@ const choose = async (menu: string, command: string) => {
   await userEvent.click(await screen.findByRole('menuitem', { name: command }));
 };
 
-async function show(
-  enabled = true,
-  pageId: string | null = ONE,
-  isCopy = false,
-  packing?: Packing,
-) {
-  vi.stubEnv('NEXT_PUBLIC_LMS_EDITOR_FRAME', String(enabled));
+async function show(pageId: string | null = ONE, isCopy = false, packing?: Packing) {
   const onWritten = vi.fn();
   const onClose = vi.fn();
   renderInTheme(
@@ -61,10 +56,99 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
-describe('optional lesson editor frame', () => {
+// Give the toolbar room for just Add and More in jsdom.
+function narrowToolbar() {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.getAttribute('role') === 'toolbar') {
+      return new DOMRect(0, 0, 100, 44);
+    }
+    return this.dataset.group ? new DOMRect(0, 0, 50, 44) : new DOMRect();
+  });
+}
+
+describe('lesson editor frame', () => {
+  it('keeps More usable across formatting and editor focus until an outside press', async () => {
+    narrowToolbar();
+    const { body } = await show();
+    body.focus();
+    await userEvent.keyboard('{Control>}a{/Control}');
+    const more = button(C.more);
+    await userEvent.click(more);
+    const extra = within(screen.getByRole('group', { name: C.more }));
+    const size = extra.getByRole('combobox', { name: C.wordSize });
+    await userEvent.selectOptions(size, 'large');
+    await waitFor(() => expect(document.activeElement).toBe(body));
+    expect(size).toHaveProperty('value', 'large');
+    await userEvent.click(extra.getByRole('button', { name: 'Increase text size' }));
+    expect(size).toHaveProperty('value', 'huge');
+    for (const level of ['1', '2']) {
+      await userEvent.click(extra.getByRole('button', { name: C.indent }));
+      expect(body.querySelector('h2')?.dataset.indent).toBe(level);
+      expect(extra.getByText('9 of 9 words')).toBeTruthy();
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+    }
+    await userEvent.click(screen.getByRole('textbox', { name: C.title }));
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes More for the picture picker', async () => {
+    narrowToolbar();
+    await show();
+    const picker = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    const pick = vi.spyOn(picker, 'click');
+    const more = button(C.more);
+    await userEvent.click(more);
+    await userEvent.click(button(C.picture));
+    expect(pick).toHaveBeenCalledOnce();
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it.each([C.symbol, C.color, C.highlight])(
+    'tabs from More into %s after opening it by keyboard',
+    async (name) => {
+      narrowToolbar();
+      await show();
+      const more = button(C.more);
+      await userEvent.click(more);
+      const extra = within(screen.getByRole('group', { name: C.more }));
+      extra.getByRole('button', { name }).focus();
+      await userEvent.keyboard('{Enter}');
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(more);
+      const panel = screen.getByRole('group', { name });
+      await userEvent.tab();
+      expect(document.activeElement).toBe(within(panel).getAllByRole('button')[0]);
+    },
+  );
+
+  it.each([false, true])(
+    'reveals and focuses the narrow outline with reduced motion set to %s',
+    async (reduced) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)' && reduced,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      await show();
+      const dialog = screen.getByRole('dialog', { name: C.screen });
+      dialog.scrollTo = vi.fn();
+      await choose('View', 'Show outline');
+      const outline = screen.getByRole('navigation', { name: 'Lesson outline' });
+      expect(document.activeElement).toBe(outline);
+      expect(dialog.scrollTo).toHaveBeenCalledWith({
+        top: 0,
+        behavior: reduced ? 'instant' : 'smooth',
+      });
+      expect(calls.save).not.toHaveBeenCalled();
+    },
+  );
+
   it('checks a page from Tools and returns to writing with Escape', async () => {
     const { body } = await show();
     await choose('Tools', 'Check accessibility');
@@ -87,7 +171,7 @@ describe('optional lesson editor frame', () => {
     ['new', null, false],
     ['copied', ONE, true],
   ] as const)('does not announce an unsaved %s page as saved', async (_, id, copy) => {
-    await show(true, id, copy);
+    await show(id, copy);
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
@@ -100,10 +184,39 @@ describe('optional lesson editor frame', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     expect(document.activeElement).toBe(insert);
   });
-  it('keeps the existing writer when switched off', async () => {
-    await show(false);
-    expect(screen.queryByRole('navigation', { name: 'Lesson menus' })).toBeNull();
+  it('opens the lesson menus by default with exactly one title', async () => {
+    await show();
+    const menus = screen.getByRole('navigation', { name: 'Lesson menus' });
+    expect(
+      within(menus)
+        .getAllByRole('button')
+        .map((entry) => entry.textContent),
+    ).toEqual(['File', 'Edit', 'View', 'Insert', 'Format', 'Tools']);
     expect(screen.getAllByRole('textbox', { name: C.title })).toHaveLength(1);
+  });
+
+  it('keeps every add choice in Insert, in order, and also offers Link', async () => {
+    await show(ONE, false, { has: false, ask: () => null });
+    await userEvent.click(button('Insert'));
+    const menu = await screen.findByRole('menu');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual([C.link, ...ADD_NAMES.map((name) => C[name])]);
+  });
+
+  it('closes More with Escape and returns focus without editing the page', async () => {
+    await show();
+    const more = button(C.more);
+    await userEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    const extra = screen.getByRole('group', { name: C.more });
+    within(extra).getByRole('button', { name: C.strike }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(more);
+    expect(calls.save).not.toHaveBeenCalled();
   });
 
   it('keeps one title, preserves the page body and uses the same Done action', async () => {
@@ -118,6 +231,20 @@ describe('optional lesson editor frame', () => {
     await userEvent.click(button(C.done));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onWritten).toHaveBeenCalledWith({ title: 'After', pageId: ONE });
+  });
+
+  it('zooms the lesson without changing its contents or saving', async () => {
+    const { body } = await show();
+    await choose('View', 'Zoom in');
+    expect(
+      body.closest<HTMLElement>('[style*="--sheet-zoom"]')?.style.getPropertyValue('--sheet-zoom'),
+    ).toBe('1.1');
+    await choose('View', 'Reset zoom');
+    expect(
+      body.closest<HTMLElement>('[style*="--sheet-zoom"]')?.style.getPropertyValue('--sheet-zoom'),
+    ).toBe('1');
+    expect(body.textContent).toContain('Keep these words.');
+    expect(calls.save).not.toHaveBeenCalled();
   });
 
   it('opens and closes a live outline without writing content', async () => {
@@ -145,7 +272,7 @@ describe('optional lesson editor frame', () => {
 it.each([undefined, { has: true, ask: () => null }])(
   'omits package insertion when unavailable or already placed',
   async (packing) => {
-    await show(true, ONE, false, packing);
+    await show(ONE, false, packing);
     await userEvent.click(button('Insert'));
     const menu = await screen.findByRole('menu');
     expect(within(menu).queryByRole('menuitem', { name: C.package })).toBeNull();
@@ -153,7 +280,7 @@ it.each([undefined, { has: true, ask: () => null }])(
 );
 
 it('shows the package dialog in the frame and surfaces a refusal instead of Saved', async () => {
-  await show(true, ONE, false, {
+  await show(ONE, false, {
     has: false,
     ask: ({ onRefused, onClose }) => (
       <button

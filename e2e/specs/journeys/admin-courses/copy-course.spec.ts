@@ -23,10 +23,12 @@ test('a course is copied from its page, and the copy opens as a draft', async ({
   const token = await signInAs('author');
   await courses.openCourse(COURSES.divided);
   await courses.openTab('Details');
+  await courses.openMore();
   if (isMobile) {
-    await expectTouchTarget(courses.button(COPY), COPY);
+    await expectTouchTarget(courses.more, 'More');
+    await expectTouchTarget(courses.courseAction(COPY), COPY);
   }
-  await courses.button(COPY).press('Enter');
+  await courses.courseAction(COPY).press('Enter');
 
   await expect(courses.heading(COPIED)).toBeVisible();
   await expect(courses.main.getByText(/This is your copy/)).toBeVisible();
@@ -46,10 +48,10 @@ test('a copy whose answer was lost is not made a second time', async ({
   await courses.openCourse(COURSES.divided);
   await courses.openTab('Details');
   const answerAgain = await loseAnswers(page, new URL(page.url()).pathname);
-  await courses.button(COPY).click();
+  await courses.chooseCourseAction(COPY);
   await expect(courses.main.getByText(/could not be reached/)).toBeVisible();
   await answerAgain();
-  await courses.button(COPY).click();
+  await courses.chooseCourseAction(COPY);
   await expect(courses.heading(COPIED)).toBeVisible();
 
   const asked = (await courseRequests(request, token)).filter((line) => line.endsWith('/copy'));
@@ -70,7 +72,8 @@ test('the ways to change a course fit every size, with this one', async ({
   await courses.openCourse(COURSES.link);
   await courses.openTab('Details');
   await atEverySize(page, async () => {
-    await expect(courses.button(COPY)).toBeVisible();
-    await expect(courses.button('Delete course')).toBeVisible();
+    await courses.openMore();
+    await expect(courses.courseAction(COPY)).toBeVisible();
+    await expect(courses.courseAction('Delete course')).toBeVisible();
   });
 });

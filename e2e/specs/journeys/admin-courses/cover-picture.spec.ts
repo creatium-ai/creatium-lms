@@ -173,7 +173,7 @@ test('an uploaded picture is the course’s own, and can be changed later', asyn
     .toMatch(/^\/admin-api\/courses\/.+\/picture\?v=/);
 
   await courses.openTab('Details');
-  await courses.link('Edit details').click();
+  await courses.editCourseDetails();
   await courses.openCovers();
   await expect(courses.covers.getByRole('radio', { name: 'Your own picture' })).toBeChecked();
   await courses.covers.getByRole('radio').first().check();

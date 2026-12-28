@@ -111,7 +111,7 @@ function useFormWithCover(opened: CourseFormProps) {
   const cover = useSavedCover(seen, asked);
   const save = async (values: FormValues): Promise<SaveResult> => {
     const result = await cover.save(values);
-    form.set(hear(values, result) ?? {});
+    form.set(hear(values, result, cover) ?? {});
     return result;
   };
   const hasMore = cover.hasUpload;

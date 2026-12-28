@@ -26,8 +26,8 @@ function shownPhoto(course: SavedCourse, values: FormValues): string | undefined
 function useCoverChoice(course: SavedCourse) {
   const [upload, setUpload] = useState<PictureBody | null>(null);
   const [made, setMade] = useState<string | null>(null);
-  const own =
-    addressOf(upload) ?? loadedPictureOf({ ...course, coverVersion: made ?? course.coverVersion });
+  const seen = made === null ? course : { ...course, coverVersion: made };
+  const own = addressOf(upload) ?? loadedPictureOf(seen);
   /** What is chosen now: here, or before. */
   const photoOf = ({ coverPhoto }: FormValues): string =>
     coverPhoto || (own === null ? (course.coverPhoto ?? '') : '');
@@ -36,8 +36,14 @@ function useCoverChoice(course: SavedCourse) {
     setUpload(null);
     setMade(version);
   };
-  return { own, photoOf, upload, setUpload, showMade };
+  return { seen, own, photoOf, upload, setUpload, showMade };
 }
+
+/** Which picture the form knows of. One of its own may be stored since, when that got no answer. */
+const pictureSeen = ({ coverVersion = null }: SavedCourse, isPictureLost: boolean) => ({
+  coverVersion,
+  ...(isPictureLost ? { coverBefore: coverVersion } : {}),
+});
 
 /** The picture of a saved course while it is changed, and saving it with the rest. */
 export function useSavedCover(
@@ -46,15 +52,15 @@ export function useSavedCover(
 ) {
   const [knownAt, setKnownAt] = useState(course.updatedAt);
   const category = useShownCategory(initial.category, knownAt);
-  const { upload, ...choice } = useCoverChoice(course);
+  const { seen, upload, ...choice } = useCoverChoice(course);
   const [isPictureLost, setIsPictureLost] = useState(false);
-  const asked = isPictureLost ? { ...opened, coverBefore: course.coverVersion ?? null } : opened;
+  const asked = { ...opened, ...pictureSeen(seen, isPictureLost) };
 
   const save = async (values: FormValues): Promise<SaveResult> => {
     const result = await changeCourseAction(course.id, {
       values,
       rules: rulesToSave(rules, [initial, ...opened.unanswered], values),
-      shownPhoto: shownPhoto(course, values),
+      shownPhoto: shownPhoto(seen, values),
       ...category.asked,
       opened: asked,
     }).catch(() => UNANSWERED);
@@ -78,5 +84,5 @@ export function useSavedCover(
     const { updatedAt } = result;
     return { kind: 'no_picture', ...(sent.kind === 'no_picture' ? sent : {}), updatedAt };
   };
-  return { ...choice, hasUpload: upload !== null, save };
+  return { ...choice, hasUpload: upload !== null, isPictureLost, save };
 }

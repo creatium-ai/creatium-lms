@@ -74,7 +74,9 @@ describe('changing a course', () => {
     fill(field('Course name'), 'Updated title');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(changeCourseAction).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/admin/courses/' + course.id + '?changed=1'));
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/admin/courses/' + course.id + '?changed=1'),
+    );
   });
 
   it('keeps edits on the page while a picture is being made, even on form submission', () => {
