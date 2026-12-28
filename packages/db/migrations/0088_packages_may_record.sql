@@ -1,1 +1,3 @@
-ALTER TABLE "scorm_packages" ADD COLUMN "may_record" boolean DEFAULT false NOT NULL;
+SET LOCAL lock_timeout = '5s';--> statement-breakpoint
+ALTER TABLE "scorm_packages" ADD COLUMN "may_record" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+SET LOCAL lock_timeout TO DEFAULT;
