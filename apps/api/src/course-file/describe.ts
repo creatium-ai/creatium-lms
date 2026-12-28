@@ -18,7 +18,12 @@ interface Names {
   identifiers: Identifiers;
 }
 
-function packageContent(names: Names, kind: 'scorm' | 'cmi5', itemId: string | null) {
+function packageContent(
+  names: Names,
+  kind: 'scorm' | 'cmi5',
+  itemId: string | null,
+  page?: string,
+) {
   const played = names.played.get(itemId);
   const folder = played && names.folders.get(played.storagePrefix);
   if (!folder) {
@@ -29,7 +34,13 @@ function packageContent(names: Names, kind: 'scorm' | 'cmi5', itemId: string | n
   }
   const identifier = names.identifiers.get(itemId);
   const launch = played.launchHref ?? '';
-  return { kind, package: folder, launch, ...(identifier && { identifier }) };
+  return {
+    kind,
+    package: folder,
+    launch,
+    ...(identifier && { identifier }),
+    ...(page && { page }),
+  };
 }
 
 /** What is at an address: the columns that say how it is opened and when it is done. */
@@ -68,15 +79,20 @@ function uploadedVideo({ completionPercent }: Row, video: NamedVideo): InFile {
   };
 }
 
+/** The name of the page that is written in a lesson. */
+const pageOf = (row: Row, { pages }: Names): string | undefined =>
+  'pageId' in row && row.pageId ? pages.get(row.pageId) : undefined;
+
 function contentOf(row: Row, itemId: string | null, names: Names): InFile | null {
   if (row.kind === 'lti') {
     return { kind: 'tool' };
   }
+  const page = pageOf(row, names);
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
-    return packageContent(names, row.kind, itemId);
+    return packageContent(names, row.kind, itemId, page);
   }
-  if ('pageId' in row && row.pageId) {
-    return { kind: 'page', page: names.pages.get(row.pageId) as string };
+  if (page) {
+    return { kind: 'page', page };
   }
   const video = row.videoId === null ? undefined : names.videos.get(row.videoId);
   if (video) {

@@ -10,38 +10,16 @@ concurrency:
   # On main, let the run finish: a cancelled one hides a broken main.
   # A newer push replaces a run that still waits, and checks its commits too.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+  TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
+  NEXT_TELEMETRY_DISABLED: 1
 jobs:
-  # One job for every check: each job is billed by the whole minute and installs again.
-  # The quick checks come first, so a leak or a lint error stops the run early.
-  check:
+  quick:
     runs-on: ubuntu-latest
-    # Only for a run that hangs: a good one can take more than 40 minutes.
-    timeout-minutes: 75
-    # A real Postgres for the tests that need two connections at once. The in-process one has one.
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: lms
-          POSTGRES_PASSWORD: lms
-          POSTGRES_DB: lms
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U lms -d lms"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    env:
-      # Empty on push, so main always checks every package.
-      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
-      TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
-      TEST_POSTGRES_URL: postgres://lms:lms@localhost:5432/lms
-      TEST_S3_ENDPOINT: http://localhost:8333
-      NEXT_TELEMETRY_DISABLED: 1
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-        # --affected diffs the PR head against its base, and gitleaks reads the commits, so both
-        # need the full history.
         with: { fetch-depth: 0, persist-credentials: false }
       # The gitleaks CLI is MIT-licensed; the GitHub Action needs a paid key for organisations.
       # Without --log-opts gitleaks runs `git log --all`, so one unmerged branch fails every run.
@@ -55,21 +33,35 @@ jobs:
         env:
           PRIVATE_NAMES: '${{ secrets.PRIVATE_NAMES }}'
           PR_FROM_FORK: '${{ github.event.pull_request.head.repo.fork }}'
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/ci-setup
       - name: Licences
         run: node scripts/check-licenses.mjs
-      # turbo-args: `--affected` on a PR; empty on main or when a PR changes a shared root file.
-      # browser-smoke: false only on a PR that changes nothing the smoke tests load.
       - id: scope
         run: node scripts/ci-turbo-scope.mjs
       - run: pnpm format:check
-      - run: pnpm lint ${{ steps.scope.outputs.turbo-args }}
       - run: pnpm typecheck ${{ steps.scope.outputs.turbo-args }}
-      # Always: some of these tests read the whole repo, so any change can break one.
       - run: pnpm test:scripts
+      - uses: ./.github/actions/ci-save
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: ./.github/actions/ci-setup
+      - id: scope
+        run: node scripts/ci-turbo-scope.mjs
+      - run: pnpm lint ${{ steps.scope.outputs.turbo-args }}
+      - uses: ./.github/actions/ci-save
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: ./.github/actions/ci-setup
+      - id: scope
+        run: node scripts/ci-turbo-scope.mjs
       - run: pnpm build ${{ steps.scope.outputs.turbo-args }}
       # Only @smoke tests gate PRs and main; browser-tests.yml runs the journeys once a day.
       - name: Browser smoke tests
@@ -88,6 +80,30 @@ jobs:
           name: playwright-report
           path: e2e/playwright-report
           retention-days: 14
+      - uses: ./.github/actions/ci-save
+  test1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services: &services
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lms
+          POSTGRES_PASSWORD: lms
+          POSTGRES_DB: lms
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U lms -d lms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env: &storage
+      TEST_POSTGRES_URL: postgres://lms:lms@localhost:5432/lms
+      TEST_S3_ENDPOINT: http://localhost:8333
+    steps: &tests
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: ./.github/actions/ci-setup
       # The file store Compose runs. A step, because a service container takes no command.
       # It allows as many 1 GB volumes as the disk has room for, too few here for a bucket per test file.
       - name: Start SeaweedFS
@@ -100,8 +116,36 @@ jobs:
           done
           docker logs storage
           exit 1
-      # The longest step, so it goes last.
-      - run: pnpm test ${{ steps.scope.outputs.turbo-args }}
+      - run: node scripts/ci-tests.mjs "${{ github.job }}"
       - if: failure() && steps.storage.outcome != 'skipped'
         name: Show what SeaweedFS refused
         run: docker logs storage 2>&1 | grep -E '^[EF]' | tail -40
+      - uses: ./.github/actions/ci-save
+  test2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services: *services
+    env: *storage
+    steps: *tests
+  test3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services: *services
+    env: *storage
+    steps: *tests
+  test4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services: *services
+    env: *storage
+    steps: *tests
+  check:
+    if: always()
+    needs: [quick, lint, build, test1, test2, test3, test4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'length == 7 and all(.[]; .result == "success")' <<< "$RESULTS"

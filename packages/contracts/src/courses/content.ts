@@ -152,12 +152,19 @@ export type CourseContentInput = z.infer<typeof CourseContentInput>;
 /** A page written in the LMS. `pageId` is that of a `LessonPage`. */
 export const PageInput = z.strictObject({ kind: z.literal('page'), pageId: z.guid() });
 
+/**
+ * For an item that already has an uploaded SCORM package: the page around it. The package itself
+ * only comes from an upload.
+ */
+export const PackagedPageInput = z.strictObject({ kind: z.literal('scorm'), pageId: z.guid() });
+
 /** For one item of a course made of modules. */
 export const ItemContentInput = z.discriminatedUnion('kind', [
   ItemLinkInput,
   // Without an address the item keeps its uploaded file, as a course does.
   CourseVideoInput,
   PageInput,
+  PackagedPageInput,
   LtiInput,
 ]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;
@@ -184,7 +191,8 @@ export const CourseContent = z.discriminatedUnion('kind', [
   launchedContent('coach'),
   launchedContent('roleplay'),
   z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string() }),
-  z.object({ kind: z.literal('scorm') }),
+  /** An item can have a page around its package. */
+  z.object({ kind: z.literal('scorm'), pageId: z.guid().optional() }),
   z.object({ kind: z.literal('cmi5') }),
   /** Only an item can be one. What is written in it comes with a launch. */
   z.object({ kind: z.literal('page'), pageId: z.guid() }),

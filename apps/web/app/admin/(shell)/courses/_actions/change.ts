@@ -13,30 +13,19 @@ import {
   createCourse,
   createToolCourse,
   fetchCourse,
-  setCoursePublished,
   updateCourse,
 } from '../../../../_api/courses';
 import { saveCoursePicture } from '../../../../_api/course-pictures';
-import { coursePath, stateOf, type CourseState } from '../_course/model';
+import { coursePath } from '../_course/model';
 import { defaultPhotoOf, loadedPictureOf } from '../_cover/picture';
-import {
-  checkForm,
-  errorsOfPaths,
-  FORM_KINDS,
-  type FieldErrors,
-  type FormValues,
-} from '../_form/course-form';
+import { checkForm, FORM_KINDS, type FormValues } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
 import { categoryToSave } from './category-to-save';
 import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
 import { failureOf, type Failure } from './outcome';
+import { atFields, type AtFields } from './refused-save';
 
-export type SaveResult =
-  | { kind: 'saved'; id: string; updatedAt?: string }
-  | { kind: 'invalid'; errors: FieldErrors }
-  | Failure;
-
-export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
+export type SaveResult = { kind: 'saved'; id: string; updatedAt?: string } | AtFields | Failure;
 
 const Text = z.string().max(20_000);
 // A server action can be called with anything, so what arrives is read like any other input.
@@ -70,11 +59,7 @@ const SaveInput = z.strictObject({
   /** What the form knows of the course. Left out, its other details are saved whole. */
   opened: openedWith(Values).optional(),
 });
-const BROKEN = { kind: 'failed', requestId: null } as const;
-
-/** The fields that were refused. An older API that does not know `was` refuses the body as a whole. */
-const refusedFor = (paths: readonly string[]): SaveResult =>
-  paths.includes('body') ? BROKEN : { kind: 'invalid', errors: errorsOfPaths(paths) };
+export const BROKEN = { kind: 'failed', requestId: null } as const;
 
 /**
  * The photo a new course starts with, also when nobody chose one: stored, so that a new name does
@@ -83,7 +68,8 @@ const refusedFor = (paths: readonly string[]): SaveResult =>
 const photoFor = ({ coverPhoto, title }: z.infer<typeof Values>): CoverPhoto | undefined =>
   coverPhoto || defaultPhotoOf(title)?.name;
 
-function done(id: string, updatedAt?: string): SaveResult {
+/** The course is stored, so the pages that show it are drawn anew. */
+export function done(id: string, updatedAt?: string): SaveResult {
   revalidatePath(COURSES_PATH);
   revalidatePath(coursePath(id));
   return { kind: 'saved', id, updatedAt };
@@ -103,7 +89,7 @@ export async function addCourse(input: unknown): Promise<SaveResult> {
   if (answer.ok) {
     return done(answer.data.id);
   }
-  return answer.kind === 'invalid' ? refusedFor(answer.paths) : failureOf(answer);
+  return atFields(answer) ?? failureOf(answer);
 }
 
 /** Creates a course that opens an outside tool, as a draft. A tool that is gone is a `conflict`. */
@@ -129,12 +115,9 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   if (answer.kind === 'tools_off') {
     return { kind: answer.kind, title: null };
   }
-  if (answer.kind !== 'invalid') {
-    return failureOf(answer);
-  }
-  return answer.paths.some((path) => path.includes('content'))
+  return answer.kind === 'invalid' && answer.paths.some((path) => path.includes('content'))
     ? { kind: 'conflict' }
-    : refusedFor(answer.paths);
+    : (atFields(answer) ?? failureOf(answer));
 }
 
 /**
@@ -172,7 +155,7 @@ async function send(
   if (answer === null || answer.ok) {
     return done(courseId, answer?.data.updatedAt ?? asked.readAt ?? readAt);
   }
-  return answer.kind === 'invalid' ? refusedFor(answer.paths) : refusalOf(courseId, answer);
+  return atFields(answer) ?? refusalOf(courseId, answer);
 }
 
 /**
@@ -216,18 +199,4 @@ export async function sendPicture(id: unknown, input: unknown): Promise<SaveResu
     return { kind: 'no_picture', why: answer.companyLimit.message };
   }
   return answer.ok ? done(answer.data.id) : failureOf(answer);
-}
-
-/** Publishes or unpublishes. Unpublishing keeps what learners did. */
-export async function publishCourse(id: unknown, published: unknown): Promise<PublishResult> {
-  const params = CourseParams.safeParse({ courseId: id });
-  if (!params.success || typeof published !== 'boolean') {
-    return BROKEN;
-  }
-  const answer = await setCoursePublished(params.data.courseId, published);
-  if (!answer.ok) {
-    return failureOf(answer);
-  }
-  done(answer.data.id);
-  return { kind: 'done', state: stateOf(answer.data) };
 }

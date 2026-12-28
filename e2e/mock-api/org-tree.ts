@@ -132,6 +132,10 @@ function control(state: State, command: OrgTreeControl, people: readonly Person[
 export const hasUnitNow = (token: string, id: string): boolean =>
   stateFor(token).tree.units.has(id);
 
+/** What a unit of one token's tree is called now. */
+export const unitNameNow = (token: string, id: string): string | undefined =>
+  stateFor(token).tree.units.get(id)?.name;
+
 const CONTROL_PATH = '/__org-tree/control';
 const LOG_PATH = '/__org-tree/log';
 export const isOrgTreePath = (pathname: string): boolean =>

@@ -9,12 +9,12 @@ export interface LibraryPick {
   title: string;
   description: string | null;
   content: LibraryContent;
-  thumbnailUrl: string | null;
+  thumbnailUrl?: string | null;
 }
 
 export type FindResult = { kind: 'found'; items: LibraryPick[]; next: string | null } | Failure;
 
-const Question = LibraryListQuery.pick({ search: true, cursor: true });
+const Question = LibraryListQuery.pick({ search: true, kind: true, cursor: true });
 const FIND_PAGE = '20';
 
 // A course cannot take an item of a type newer than this build from here.
@@ -22,15 +22,16 @@ function toPick({ id, title, description, content, thumbnailUrl }: LibraryItem):
   return content.kind === 'other' ? [] : [{ id, title, description, content, thumbnailUrl }];
 }
 
-/** One page of the library for a search, newest first. Called from the browser, so it is checked. */
+/** One page of the library for a search and a type, newest first. Called from the browser, so it is checked. */
 export async function findItems(input: unknown): Promise<FindResult> {
   const question = Question.safeParse(input);
   if (!question.success) {
     return { kind: 'failed', requestId: null };
   }
-  const { search, cursor } = question.data;
+  const { search, kind, cursor } = question.data;
   const query = new URLSearchParams({
     ...(search ? { search } : {}),
+    ...(kind ? { kind } : {}),
     ...(cursor ? { cursor } : {}),
     forCourse: 'true',
     limit: FIND_PAGE,

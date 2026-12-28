@@ -348,9 +348,12 @@ describe('an item that was given other content while an upload for it came in', 
     expect(await itemRow(ids[0])).toEqual(before);
   });
 
-  it('keeps a page that was written on, with its new text', async () => {
+  it.each([
+    ['a page', PAGE_ITEM],
+    ['a package inside a page', SCORM_ITEM],
+  ])('keeps %s that was written on, with its new text', async (_, values) => {
     const { pageId } = await seedPage(t.db, org);
-    const { courseId, ids } = await aModule([{ ...PAGE_ITEM, pageId }]);
+    const { courseId, ids } = await aModule([{ ...values, pageId }]);
     const target = { itemId: ids[0] };
     const upload = await completing(courseId, target);
     const text = pageDoc('What a colleague wrote since');
@@ -360,12 +363,13 @@ describe('an item that was given other content while an upload for it came in', 
     });
 
     expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
-    expect(await itemRow(ids[0])).toMatchObject({ kind: 'page', pageId, videoId: null });
+    expect(await itemRow(ids[0])).toMatchObject({ kind: values.kind, pageId, videoId: null });
     const [kept] = await t.db.select().from(lessonPages).where(eq(lessonPages.id, pageId));
     expect(kept).toMatchObject({ doc: text, revision: 2 });
     // One that began after that knows the text it replaces.
     const late = await completing(courseId, target);
     expect(await attach(late.id)).toMatchObject({ status: 'attached' });
+    expect(await itemRow(ids[0])).toMatchObject({ kind: 'video', videoId: late.id, pageId: null });
   });
 
   const VTT = 'WEBVTT\n\n00:00.000 --> 00:01.000\nCorrected\n';

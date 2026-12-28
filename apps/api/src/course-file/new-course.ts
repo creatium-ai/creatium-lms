@@ -38,10 +38,13 @@ class Lessons {
   valuesOf(content: ComingAlong, itemId: string | null): ItemContentValues {
     switch (content.kind) {
       case 'page':
-        return toPageValues({ pageId: this.addPage(content.page) });
+        return toPageValues({ kind: content.kind, pageId: this.addPage(content.page) });
       case 'scorm':
       case 'cmi5':
         this.addPackage(content.package, itemId);
+        if ('page' in content && content.page) {
+          return toPageValues({ kind: content.kind, pageId: this.addPage(content.page) });
+        }
         return { kind: content.kind, contentUrl: null, completionRule: 'content_reports' };
       case 'video-file':
         return this.videoValues(content);

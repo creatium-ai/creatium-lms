@@ -1,4 +1,6 @@
+import { jsonWithin } from '@open-lms/connectors/read-answer';
 import { oidcDiscoveryUrl, validateIssuer, webAddress } from '../config.js';
+import { SIGN_IN_ANSWER_BYTES } from '../http/limited-fetch.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -62,11 +64,13 @@ export function signInProblem(env: Env): string | undefined {
 
 async function discoverKeys(issuer: string, fetchFn: typeof fetch): Promise<URL> {
   const url = oidcDiscoveryUrl({ OIDC_ISSUER: issuer })!;
-  const res = await fetchFn(url, { signal: AbortSignal.timeout(5000) });
+  const signal = AbortSignal.timeout(5000);
+  const res = await fetchFn(url, { signal });
   if (!res.ok) {
     throw new Error(`The sign-in discovery document returned ${res.status}`);
   }
-  const { jwks_uri: keys } = (await res.json()) as { jwks_uri?: unknown };
+  const limits = { most: SIGN_IN_ANSWER_BYTES, signal };
+  const { jwks_uri: keys } = (await jsonWithin(res, limits)) as { jwks_uri?: unknown };
   if (typeof keys !== 'string') {
     throw new Error('The sign-in discovery document has no jwks_uri');
   }

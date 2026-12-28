@@ -57,6 +57,19 @@ describe("one person's data", () => {
     expect(Object.keys(data).filter((as) => data[as].length === 0)).toEqual([]);
   });
 
+  it('keeps anonymous feedback separate and gives only the named answers of this learner', async () => {
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.survey_outcomes).toEqual([{ enrolment_id: expect.any(String), outcome: 'sent' }]);
+    expect(data.named_survey_answers).toEqual([
+      {
+        answered_at: expect.any(String),
+        course: expect.any(String),
+        answers: { note: { text: seeded.person.name } },
+      },
+    ]);
+    expect(JSON.stringify(data)).not.toContain('Anonymous feedback');
+  });
+
   it('names nobody else, and has no secret', async () => {
     const text = JSON.stringify((await readAs(admin, seeded.person.id)).data);
     const everybody = await t.db.select().from(schema.users);

@@ -1,4 +1,4 @@
-import type { ItemContentInput, SavedItem, SavedModule } from '@open-lms/contracts';
+import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
 
 /** An item while the course is being put together. */
@@ -14,6 +14,8 @@ export interface DraftItem {
   started: boolean;
   /** Set while it is new and as it was picked from the library: a save has it copied from there. */
   libraryItemId?: string;
+  /** The package it plays as it is stored. Left out when that is not known. */
+  package?: ItemPackage | null;
 }
 
 export interface DraftModule {
@@ -65,6 +67,10 @@ export const isUploadedVideo = (
 /** Whether only another upload can put it back once it is gone. A pick from the library can be made again. */
 export const needsUpload = ({ content, libraryItemId }: DraftItem): boolean =>
   libraryItemId === undefined && (isPackage(content) || isUploadedVideo(content));
+
+/** The page of a lesson that is written here, with a package in it or without. */
+export const pageOf = (content: ShownContent): string | null =>
+  'pageId' in content ? (content.pageId ?? null) : null;
 
 /** The saved modules, to change them. A course with nothing in it starts with an empty one. */
 export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
@@ -156,10 +162,13 @@ export function changedTo(
   return { ...item, title, description, content, ...(isCopy ? { libraryItemId } : {}) };
 }
 
-/** What an item opens as it is sent. Nothing for a package: it changes by an upload. */
+/** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
   if (content.kind === 'link' || content.kind === 'page') {
     return content;
+  }
+  if (content.kind === 'scorm' && content.pageId) {
+    return { kind: content.kind, pageId: content.pageId };
   }
   if (content.kind === 'lti') {
     const { url, ...tool } = content;

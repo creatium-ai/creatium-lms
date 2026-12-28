@@ -9,7 +9,7 @@ import { KindIcon } from '../_outline/KindIcon';
 import { KindTile } from '../_outline/outline-styles';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { UPLOAD_COPY } from '../_upload/upload-copy';
-import { isPackage, isUploadedVideo, type DraftItem, type DraftModule } from './draft';
+import { isPackage, isUploadedVideo, pageOf, type DraftItem, type DraftModule } from './draft';
 import type { Drag, Mark } from './drop';
 import { EDITOR_COPY as C } from './editor-copy';
 import * as S from './editor-styles';
@@ -92,7 +92,7 @@ function entriesOf(
       id: 'change',
       label: C.change,
       onSelect: () =>
-        item.content.kind === 'page'
+        pageOf(item.content) !== null
           ? editor.write(module.key, item)
           : editor.ask({ kind: 'change', key: item.key }),
     },

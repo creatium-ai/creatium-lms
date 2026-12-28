@@ -1,13 +1,14 @@
 import { type Group, type GroupMember, type GroupOfPerson } from '@open-lms/contracts';
 import {
   type GroupDeletion,
+  type GroupEditOutcome,
   type GroupMemberRecord,
-  type GroupOutcome,
   type GroupRecord,
   type GroupRefusal,
   type PersonGroupRecord,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { changedMeanwhile } from '../http/changed-meanwhile.js';
 
 export const NO_SUCH_GROUP = 'There is no such group';
 export const NO_SUCH_PERSON = 'There is no such person';
@@ -56,9 +57,11 @@ export const toGroup = (group: GroupRecord): Group => ({
   updatedAt: group.updatedAt.toISOString(),
 });
 
-export function groupOr(outcome: GroupOutcome): Group {
+export function groupOr(outcome: GroupEditOutcome): Group {
   if (!outcome.ok) {
-    throw refusalOf(outcome.refused);
+    throw outcome.refused === 'changed_meanwhile'
+      ? changedMeanwhile('this group', outcome.fields)
+      : refusalOf(outcome.refused);
   }
   return toGroup(outcome.group);
 }

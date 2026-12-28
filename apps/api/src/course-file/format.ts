@@ -25,8 +25,11 @@ import { MAX_IDENTIFIER } from './limits.js';
 
 export const COURSE_JSON = 'course.json';
 const FORMAT = 'creatium-lms-course';
-/** The newest that is read here. One more with each change that an older LMS could not read. */
-export const VERSION = 2;
+/** One more with each change that an older LMS could not read. */
+const WRAPPED_SCORM_VERSION = 2;
+const VIDEO_LESSON_VERSION = 3;
+/** The newest that is read here. */
+export const NEWEST_VERSION = VIDEO_LESSON_VERSION;
 
 const MAX_LAUNCH = 4096;
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
@@ -48,6 +51,7 @@ const Scorm = z.strictObject({
   /** Its item in the manifest: two lessons can have one address. Without it, their order says it. */
   identifier: z.string().min(1).max(MAX_IDENTIFIER).optional(),
 });
+const ItemScorm = Scorm.extend({ page: PageFile.optional() });
 const Cmi5 = z.strictObject({ kind: z.literal('cmi5'), package: PackageFolder });
 const Page = z.strictObject({ kind: z.literal('page'), page: PageFile });
 
@@ -84,7 +88,7 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, Scorm, Cmi5, Page, Tool],
+  [ItemLink, Video, UploadedVideo, ItemScorm, Cmi5, Page, Tool],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -119,7 +123,7 @@ const Cover = z.union([
 export const CourseFile = z
   .strictObject({
     format: z.literal(FORMAT),
-    version: z.int().min(1).max(VERSION),
+    version: z.int().min(1).max(NEWEST_VERSION),
     title: Title,
     description: Description,
     objectives: CreateCourseBody.shape.objectives.unwrap(),
@@ -141,15 +145,19 @@ export type CourseFile = z.infer<typeof CourseFile>;
 /** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;
 
-/** The kinds of lesson that came with version 2. */
-const SINCE_2: readonly ItemContentInFile['kind'][] = ['video-file'];
+/** The first version that knows what a lesson plays. */
+function versionOf(content: ItemContentInFile): number {
+  if (content.kind === 'video-file') {
+    return VIDEO_LESSON_VERSION;
+  }
+  return content.kind === 'scorm' && content.page ? WRAPPED_SCORM_VERSION : HEADER.version;
+}
 
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules']) {
-  const kinds = (modules ?? []).flatMap(({ lessons }) =>
-    lessons.map(({ content }) => content.kind),
-  );
-  return kinds.some((kind) => SINCE_2.includes(kind)) ? { ...HEADER, version: 2 } : HEADER;
+  const lessons = (modules ?? []).flatMap((module) => module.lessons);
+  const versions = lessons.map(({ content }) => versionOf(content));
+  return { ...HEADER, version: Math.max(HEADER.version, ...versions) };
 }
 
 /** Whether it says it is a course file, of whichever version. */

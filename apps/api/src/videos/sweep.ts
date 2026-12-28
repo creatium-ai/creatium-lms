@@ -5,6 +5,7 @@ import {
   forgetExpiredGrants,
   forgetVideos,
   knownStorageUploads,
+  postponeVideoGarbage,
   requireOpenCompany,
   type Database,
   type VideoGarbage,
@@ -29,7 +30,7 @@ async function removeFile(db: Database, store: MediaStore, garbage: VideoGarbage
   await store.deletePrefix(garbage.storageKey);
 }
 
-// A file storage would not remove keeps its row, so the next sweep tries again.
+// A file storage would not remove keeps its row, so a later sweep tries again.
 async function removeGarbage(db: Database, store: MediaStore, log: Log): Promise<number> {
   const removed: string[] = [];
   for (const garbage of await claimVideoGarbage(db)) {
@@ -42,6 +43,7 @@ async function removeGarbage(db: Database, store: MediaStore, log: Log): Promise
       }
       const fields = { videoId: garbage.id, error: reasonOf(err) };
       log({ level: 'error', msg: 'video file not removed', ...fields });
+      await postponeVideoGarbage(db, garbage.id);
     }
   }
   await forgetVideos(db, removed);
@@ -49,7 +51,7 @@ async function removeGarbage(db: Database, store: MediaStore, log: Log): Promise
 }
 
 /** Uploads storage began for a row that never learned of them: the API stopped in between. */
-async function dropStrays(db: Database, store: MediaStore, now: number): Promise<number> {
+async function dropStrays(db: Database, store: MediaStore, log: Log, now: number): Promise<number> {
   const old = (await store.openUploads(PREFIX)).filter(
     (upload) => now - upload.startedAt.getTime() > STRAY_AFTER_MS,
   );
@@ -62,8 +64,13 @@ async function dropStrays(db: Database, store: MediaStore, now: number): Promise
     if (known.has(stray.uploadId) || (await closedVideoOwner(db, stray.key))) {
       continue;
     }
-    await store.abort(stray.key, stray.uploadId);
-    removed += 1;
+    try {
+      await store.abort(stray.key, stray.uploadId);
+      removed += 1;
+    } catch (err) {
+      const fields = { uploadId: stray.uploadId, error: reasonOf(err) };
+      log({ level: 'error', msg: 'video upload not aborted', ...fields });
+    }
   }
   return removed;
 }
@@ -85,7 +92,7 @@ export async function sweepVideos(
     }
   };
   const files = await step('files', () => removeGarbage(db, store, log));
-  const strays = await step('uploads', () => dropStrays(db, store, now));
+  const strays = await step('uploads', () => dropStrays(db, store, log, now));
   const grants = await step('addresses', () => forgetExpiredGrants(db));
   if (files + strays > 0) {
     log({ level: 'info', msg: 'unused video files removed', files, strays, grants });

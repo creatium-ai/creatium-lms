@@ -43,3 +43,25 @@ export function changedMeanwhile(course: Course, { was, ...sent }: Seen & SeenBe
   const refused = clashes.map((path) => ({ path, message: 'changed meanwhile' }));
   return refused.length === 0 ? null : (failure('conflict', refused) satisfies Answer);
 }
+
+/**
+ * Hands a change on without its `was`, unless a field of it is neither what was seen nor what is
+ * sent: then those are named and nothing is saved.
+ */
+export function unlessMoved<Saved>(
+  now: object | undefined,
+  body: unknown,
+  save: (sent: unknown) => Saved,
+): Saved | Answer {
+  const { was, ...sent } = (body ?? {}) as Parts & { was?: Parts };
+  if (!was || !now) {
+    return save(was ? sent : body);
+  }
+  const clashes = Object.keys(was).filter(
+    (field) =>
+      sent[field] !== undefined &&
+      ![was[field], sent[field]].map(plain).includes(plain((now as Parts)[field])),
+  );
+  const refused = clashes.map((path) => ({ path, message: 'changed meanwhile' }));
+  return refused.length === 0 ? save(sent) : failure('conflict', refused);
+}

@@ -49,6 +49,7 @@ const PARTS: PageBlock[] = [
   { type: 'blockquote', content: [line('said')] },
   { type: 'horizontalRule' },
   { type: 'image', attrs: { pictureId: PICTURE, alt: 'A desk' } },
+  { type: 'image', attrs: { pictureId: PICTURE, alt: '', decorative: true } },
   { type: 'image', attrs: { pictureId: PICTURE, alt: '', size: 'small', caption: 'By hand' } },
   { type: 'video', attrs: { url: 'https://videos.example.org/1' } },
   { type: 'embed', attrs: { url: 'https://example.org/chart', title: 'Calls', height: 'tall' } },

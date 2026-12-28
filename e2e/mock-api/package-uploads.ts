@@ -10,8 +10,10 @@ import {
   putLessons,
   putPackage,
   type Place,
+  readModules,
 } from './admin-modules.ts';
 import type { Answer } from './answers.ts';
+import { isReplaced, putPlayed, replaceBehind } from './packages-played.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
 const MANIFEST = { scorm: 'imsmanifest.xml', cmi5: 'cmi5.xml' } as const;
@@ -35,7 +37,9 @@ export type PackagesControl =
   | { op: 'refuse'; code: Refused | null; problems?: string[] }
   | { op: 'warn'; warnings: string[] }
   /** The next SCORM packages for a module hold these lessons. */
-  | { op: 'pack'; groups: PackedGroup[] };
+  | { op: 'pack'; groups: PackedGroup[] }
+  /** Another admin replaces the package of a lesson, or of a course that is one part. */
+  | { op: 'replace'; id: string; title: string };
 
 export interface PackageSeen {
   kind: Kind;
@@ -47,6 +51,8 @@ interface Upload {
   kind: Kind;
   /** Left out for the package of a whole course. */
   place: Place | null;
+  /** The package its page showed. Null when it does not say. */
+  seen: string | null;
 }
 interface State {
   hold: Extract<PackagesControl, { op: 'hold' }>['at'];
@@ -145,20 +151,36 @@ function putIn(state: State, token: string, course: Course, { kind, place }: Upl
   if (!place) {
     course.content = { kind };
     course.updatedAt = new Date().toISOString();
-    return added(state, course.id, kind);
+    const whole = added(state, course.id, kind);
+    putPlayed(token, course.id, whole);
+    return whole;
   }
   const isPacked = place.kind === 'modules' && kind === 'scorm' && state.groups.length > 0;
-  const put = isPacked
+  const put: { itemId: string; itemIds?: string[] } = isPacked
     ? putLessons(token, course, place.id, state.groups)
     : putPackage(token, course, place, { content: { kind }, title: TITLE });
-  return { ...put, package: added(state, course.id, kind, put.itemId) };
+  const uploaded = added(state, course.id, kind, put.itemId);
+  for (const id of put.itemIds ?? [put.itemId]) {
+    putPlayed(token, id, uploaded);
+  }
+  return { ...put, package: uploaded, course: readModules(token, course, false) };
 }
 
-async function take(
-  req: IncomingMessage,
-  token: string,
-  { courseId, kind, place }: Upload,
-): Promise<Answer | null> {
+/** Why a package cannot go there now. */
+function refusalAt(token: string, course: Course, { kind, place, seen }: Upload): Answer | null {
+  const refusal = place && placeRefusal(token, course, place, kind);
+  if (refusal) {
+    return no(refusal);
+  }
+  const isNew = place?.kind === 'modules';
+  const now = readModules(token, course, false);
+  return !isNew && isReplaced(token, now, place?.id ?? course.id, seen)
+    ? no('conflict', ['package'])
+    : null;
+}
+
+async function take(req: IncomingMessage, token: string, upload: Upload): Promise<Answer | null> {
+  const { courseId, kind } = upload;
   const state = stateFor(token);
   const course = courseNow(token, courseId);
   if (!permissionsNow(token).includes('courses.manage')) {
@@ -167,9 +189,9 @@ async function take(
   if (!course) {
     return no('not_found');
   }
-  const refusal = place && placeRefusal(token, course, place, kind);
+  const refusal = refusalAt(token, course, upload);
   if (refusal) {
-    return no(refusal);
+    return refusal;
   }
   if (!(await released(req, state, 'sending'))) {
     return null;
@@ -185,7 +207,13 @@ async function take(
   if (!tail.includes(MANIFEST[kind])) {
     return no('package_refused', ['no_manifest']);
   }
-  return { status: CREATED, body: putIn(state, token, course, { courseId, kind, place }) };
+  // It was asked before the file came, and that takes a while.
+  return (
+    refusalAt(token, course, upload) ?? {
+      status: CREATED,
+      body: putIn(state, token, course, upload),
+    }
+  );
 }
 
 function statusFor(token: string): Answer {
@@ -197,13 +225,15 @@ function statusFor(token: string): Answer {
     : no('forbidden');
 }
 
-function control(state: State, command: PackagesControl): void {
+function control(token: string, state: State, command: PackagesControl): void {
   if (command.op === 'hold') {
     state.hold = command.at;
   } else if (command.op === 'warn') {
     state.warnings = command.warnings;
   } else if (command.op === 'pack') {
     state.groups = command.groups;
+  } else if (command.op === 'replace') {
+    replaceBehind(token, command.id, command.title);
   } else {
     const { code, problems = [] } = command;
     state.refuse = code === null ? null : { code, problems };
@@ -214,10 +244,10 @@ function control(state: State, command: PackagesControl): void {
 export const isPackagesPath = (pathname: string): boolean =>
   [CONTROL_PATH, LOG_PATH, STATUS_PATH].includes(pathname) || UPLOAD.test(pathname);
 
-function uploadOf(pathname: string): Upload {
+function uploadOf({ pathname, searchParams }: URL): Upload {
   const [, courseId = '', where, id = '', kind] = UPLOAD.exec(pathname) ?? [];
   const place = where ? { kind: where as Place['kind'], id } : null;
-  return { courseId, kind: kind as Kind, place };
+  return { courseId, kind: kind as Kind, place, seen: searchParams.get('seenPackage') };
 }
 
 /** Answers one package upload, or one of a test's control requests. */
@@ -226,13 +256,14 @@ export async function answerPackages(
   res: ServerResponse,
   url: URL,
 ): Promise<void> {
-  const state = stateFor(url.searchParams.get('token') ?? '');
+  const token = url.searchParams.get('token') ?? '';
+  const state = stateFor(token);
   if (url.pathname === LOG_PATH) {
     send(res, { status: 200, body: { seen: state.seen, cut: state.cut } });
     return;
   }
   if (url.pathname === CONTROL_PATH) {
-    control(state, (await readJson(req)) as PackagesControl);
+    control(token, state, (await readJson(req)) as PackagesControl);
     send(res, { status: 200, body: { status: 'ok' } });
     return;
   }
@@ -245,7 +276,7 @@ export async function answerPackages(
   const result =
     'status' in caller
       ? personaFailure(caller)
-      : await take(req, caller.token, uploadOf(url.pathname)).catch(() => null);
+      : await take(req, caller.token, uploadOf(url)).catch(() => null);
   if (result === null) {
     stateFor('status' in caller ? '' : caller.token).cut += 1;
     req.socket.destroy();

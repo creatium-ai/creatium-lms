@@ -67,7 +67,7 @@ const lower = (id: string): string => id.toLowerCase();
 interface PlaceRoute<P> {
   path: string;
   params: ZodType<P>;
-  placeOf: (params: P) => Required<Place>;
+  placeOf: (params: P) => Required<Pick<Place, 'courseId' | 'target'>>;
   errors: ErrorCode[];
 }
 

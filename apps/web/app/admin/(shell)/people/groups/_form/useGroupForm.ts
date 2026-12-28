@@ -9,6 +9,11 @@ export interface GroupValues {
   name: string;
   description: string;
 }
+/** The form goes on with these: someone else saved something first. */
+export interface GoOn {
+  kind: 'go_on';
+  values: GroupValues;
+}
 type Errors = Partial<Record<GroupField, string>>;
 
 interface FormState {
@@ -44,11 +49,11 @@ export interface GroupForm {
 
 /**
  * A group's name and description, checked here with the rules the API uses. `send` answers with
- * what was wrong, or null when there is nothing more to show.
+ * what was wrong, or what to go on with, or null when there is nothing more to show.
  */
 export function useGroupForm(
   initial: GroupValues,
-  send: (body: NewGroupBody) => Promise<Invalid | Refused | null>,
+  send: (body: NewGroupBody) => Promise<Invalid | Refused | GoOn | null>,
 ): GroupForm {
   const [values, setValues] = useState(initial);
   const [state, setState] = useState<FormState>(CLEAN);
@@ -72,7 +77,9 @@ export function useGroupForm(
     }
     setState(CLEAN);
     void send(checked.data).then((result) => {
-      if (result !== null) {
+      if (result?.kind === 'go_on') {
+        setValues(result.values);
+      } else if (result !== null) {
         setState(stateOf(result));
       }
     });

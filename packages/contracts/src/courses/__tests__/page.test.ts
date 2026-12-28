@@ -8,9 +8,28 @@ import {
   MAX_TABLE_ROWS,
   PageDoc,
   PageDocInput,
+  PageDraft,
+  PageDraftBody,
   pagePictures,
   type PageList,
 } from '../page.js';
+
+describe('a lesson suggestion', () => {
+  it('takes just a short topic', () => {
+    expect(PageDraftBody.parse({ topic: '  Clouds ' })).toEqual({ topic: 'Clouds' });
+    for (const topic of [' ', 'a'.repeat(501), '\0']) {
+      expect(PageDraftBody.safeParse({ topic }).success).toBe(false);
+    }
+    expect(PageDraftBody.safeParse({ topic: 'Clouds', model: 'other' }).success).toBe(false);
+  });
+
+  it('accepts a bounded list of paragraphs that the editor can save', () => {
+    expect(PageDraft.safeParse({ paragraphs: ['First.', 'Second.'] }).success).toBe(true);
+    for (const paragraphs of [[], [' '], ['a\0b'], ['a'.repeat(2001)], Array(41).fill('a')]) {
+      expect(PageDraft.safeParse({ paragraphs }).success).toBe(false);
+    }
+  });
+});
 
 const doc = (...content: unknown[]) => ({ type: 'doc', content });
 const says = (text: string, marks?: unknown[]) => ({
@@ -198,12 +217,14 @@ describe('a page as its author sends it', () => {
       { type: 'horizontalRule' },
       nested(MAX_LIST_DEPTH),
       picture({ alt: 'A desk' }),
+      picture({ decorative: true }),
       { type: 'video', attrs: { url: 'https://example.org/talk.mp4' } },
       picture({ size: 'small', caption: 'By hand' }),
       button(),
       { type: 'note', content: [says('Listen'), nested(MAX_LIST_DEPTH)] },
       table(3, 2),
       fold([says('Wait')]),
+      { type: 'package' },
       embed(),
       ...EMBED_HEIGHTS.map((height) => embed({ height })),
     );
@@ -222,6 +243,7 @@ describe('a page as its author sends it', () => {
     ],
     ['an attribute on a video', doc({ type: 'video', attrs: { url: HTTPS, srcdoc: '<b>' } })],
     ['an attribute on a picture', doc(picture({ onerror: 'alert(1)' }))],
+    ['a decorative flag made of text', doc(picture({ decorative: 'false' }))],
     ['a picture whose id is not one', doc(picture({ pictureId: '../../me' }))],
     ['a heading of the level of the title', doc({ type: 'heading', attrs: { level: 1 } })],
     [
@@ -264,6 +286,9 @@ describe('a page as its author sends it', () => {
     ['a table in a fold-out', doc(fold([table(1, 1)]))],
     ['a fold-out that is only a title', doc(fold([]))],
     ['a link in the title of a fold-out', doc(fold([says('x')], says('x', []).content))],
+    ['two packages', doc({ type: 'package' }, { type: 'package' })],
+    ['a package it names itself', doc({ type: 'package', attrs: { url: HTTPS } })],
+    ['a package in a note', doc({ type: 'note', content: [{ type: 'package' }] })],
     ['too many pictures', doc(...Array.from({ length: 51 }, () => picture()))],
   ])('refuses %s', (_name, page) => {
     expect(takes(page)).toBe(false);

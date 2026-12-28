@@ -46,6 +46,8 @@ it, so has the file. Give the file only to people who may see that.
   captions, videos and packages. A video may be as large as one that is uploaded (`VIDEO_MAX_BYTES`).
 - When something is refused, the answer says in which lesson, folder or file it is.
 - It counts towards what the company may store.
+- A company can have up to 200 course categories. A file that would bring another one is refused with `409` and
+  `company_categories_limit`. The categories of deleted courses count until those are gone for good.
 
 ## Limits
 
@@ -59,9 +61,8 @@ it, so has the file. Give the file only to people who may see that.
 - **50,000 values** in `course.json` and in each page, all lists and objects counted together. No course
   that the LMS makes comes near it.
 - The packages are not compressed, so the file can be larger than the packages that were uploaded.
-- A file from a newer version of the LMS is refused. Files from older versions are taken. A course with
-  an uploaded video as a lesson of a module makes a file with `version` 2; every other one still says 1,
-  so an LMS from before that takes it.
+- A file from a newer version of the LMS is refused. Files from older versions are taken. A file
+  says no newer version than its course needs (see [below](#the-format)), so an older LMS takes what it can.
 
 ## The format
 
@@ -82,6 +83,13 @@ Without `identifier`, lessons with the same `launch` are taken in the order of t
 
 Lessons can name the same video. They then have to give it the same name and the same captions, as these
 are kept with the video; how much of it someone has to watch is up to each lesson.
+
+When an author puts a SCORM package inside a written lesson, the same lesson also names its
+`page` in `pages/`. This keeps the text and pictures around the activity.
+
+The LMS writes the lowest version that says what the course has, so that older installations can ask for
+an update. Version 2 has a SCORM package inside a written lesson. Version 3 has an uploaded video as a
+lesson of a module. Other courses still use version 1. All three can be imported.
 
 A file may be unpacked, changed and packed again, as long as `course.json` names every file that is in
 it.

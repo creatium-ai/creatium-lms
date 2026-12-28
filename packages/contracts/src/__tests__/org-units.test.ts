@@ -35,8 +35,13 @@ describe('a unit name', () => {
     expect(accepts(OrgUnitName, ` ${'n'.repeat(200)} `)).toBe(true);
   });
 
-  it('can hold spaces of any kind inside, and loses a line separator at its ends', () => {
-    expect(OrgUnitName.parse('\u2028Sales EMEA\u00A0North\u2029')).toBe('Sales EMEA\u00A0North');
+  it('has one plain space for spaces of any kind inside, and no line separator at its ends', () => {
+    const typed = '\u2028Sales  EMEA\u00A0North\u2029';
+    expect(OrgUnitName.parse(typed)).toBe('Sales EMEA North');
+  });
+
+  it('has each letter in one piece', () => {
+    expect(OrgUnitName.parse('Cafe\u0301')).toBe('Caf\u00e9');
   });
 
   it('can hold letters of any script, and punctuation', () => {

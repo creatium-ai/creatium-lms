@@ -34,14 +34,19 @@ function momentOf(given: string): Moment | undefined {
   };
 }
 
-/** Undefined for a line that is no timing, or one that ends before it starts. */
-export function timingOf(line: string): Timing | undefined {
+/** Why a line with an arrow is no timing. `backwards`: it does not end after it starts. */
+export type NoTiming = 'no_times' | 'backwards';
+
+export function timingOf(line: string): Timing | NoTiming {
   const words = line.trim().split(/\s+/);
   const [from = '', arrow, to = '', ...rest] = words;
   const start = momentOf(from);
   const end = momentOf(to);
-  if (!start || !end || arrow !== ARROW || end.ms <= start.ms) {
-    return undefined;
+  if (!start || !end || arrow !== ARROW) {
+    return 'no_times';
+  }
+  if (end.ms <= start.ms) {
+    return 'backwards';
   }
   // SubRip has `X1:40` here, and WebVTT can name a region: neither means anything to a player.
   const settings = rest.filter((word) => PLACE.test(word)).map((word) => ` ${word}`);

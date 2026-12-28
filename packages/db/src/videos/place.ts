@@ -3,8 +3,8 @@ import {
   itemToChange,
   type PackageTarget,
   type PlaceRefusal,
-  roomIn,
 } from '../courses/modules/packages.js';
+import { roomIn } from '../courses/modules/room.js';
 import { isCourseStarted } from '../courses/started.js';
 import { type courses, type videos } from '../schema.js';
 import { changesKind } from './started.js';

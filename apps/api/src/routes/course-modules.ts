@@ -10,12 +10,10 @@ import {
   type Database,
   findCourseModules,
   type ItemContentValues,
-  type ItemAt,
   type KeptFile,
   type ReadModules,
   saveCourseModules,
   type SaveModulesResult,
-  type SaveRefusal,
   type SentCopy,
   type SentItem,
   type SentModule,
@@ -23,53 +21,21 @@ import {
   videoFiles,
   type VideoRow,
 } from '@open-lms/db';
-import { ApiError } from '../errors.js';
+import { type ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { logFinished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
+import { noFile, notOffered, REFUSALS } from './course-modules-refusals.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
+import { packageTeller } from './package-seen.js';
 import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
-
-const conflict = (message: string) => () => new ApiError('conflict', message);
-
-const REFUSALS: Record<SaveRefusal, () => ApiError> = {
-  not_found: noSuchCourse,
-  modules_changed: () =>
-    new ApiError('modules_changed', 'Someone else changed this course, so nothing was saved'),
-  started: conflict('People have started this course, so it cannot be divided into modules'),
-  not_an_item: conflict('What this course plays cannot be part of a course with modules yet'),
-  unknown: () => new ApiError('not_found', 'A module or an item is not in this course'),
-  kind_in_use: conflict('People have started this item, so its kind cannot change'),
-  no_such_page: () => new ApiError('not_found', 'There is no such page'),
-  not_launchable: conflict('A published course needs an item, and every video needs its length'),
-};
-
-const notOffered = ({ module, item }: ItemAt): ApiError =>
-  new ApiError(
-    'library_item_unavailable',
-    'An item is no longer offered in the library, so nothing was saved',
-    [
-      {
-        path: `modules.${module}.items.${item}.libraryItemId`,
-        message: 'Take this item out, or choose another one',
-      },
-    ],
-  );
-
-const noFile = ({ module, item }: ItemAt): ApiError =>
-  new ApiError('validation_failed', 'Some of the input is not valid', [
-    {
-      path: `body.modules.${module}.items.${item}.content.url`,
-      message: 'This item has no uploaded video to keep. Give an address, or upload the video.',
-    },
-  ]);
 
 type Files = ReadonlyMap<string, VideoRow>;
 
@@ -89,11 +55,12 @@ export async function toCourseModules(
   const items = modules.flatMap((module) => module.items);
   const ids = items.flatMap(({ videoId }) => videoId ?? []);
   const files = await videoFiles(db, organisationId, ids);
+  const packageOf = await packageTeller(db, organisationId, course.courseId, items);
   return {
     ...course,
     modules: modules.map((module) => ({
       ...module,
-      items: module.items.map((item) => toItem(item, files)),
+      items: module.items.map((item) => ({ ...toItem(item, files), package: packageOf(item) })),
     })),
   };
 }
@@ -102,7 +69,7 @@ export async function toCourseModules(
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
 function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile {
-  if (content.kind === 'page') {
+  if (content.kind === 'page' || content.kind === 'scorm') {
     return toPageValues(content);
   }
   const { kind, url } = content;
@@ -194,6 +161,7 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
       const result = await saveCourseModules(db(), actorOf(principal, requestId), {
         courseId: params.courseId,
         revision: body.revision,
+        wasPublished: body.wasPublished,
         modules: body.modules.map(toSentModule),
         mayOpenAt: mayOpenAt(lti),
       });
