@@ -48,7 +48,7 @@ test('a new name for a draft that someone else published is saved on purpose', a
     await courses.toPreview(NEW_NAME);
     await courses.button('Save as draft').click();
     await expect(message).toContainText('what you changed is not saved yet');
-    await expect(message).toBeFocused();
+    await expect(courses.button('Save as draft')).toBeFocused();
     expect(await patches()).toHaveLength(1);
     await expectClearOfTabs(message);
     await expectSound(page);
