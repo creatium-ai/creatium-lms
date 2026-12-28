@@ -18,6 +18,7 @@ import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
 import { type DueKind, dueKind, type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
+import * as waiting from './audit-waiting-changes.js';
 import { type ModuleCounts } from './courses/modules/plan.js';
 import { SCORM_VERSIONS } from './schema.js';
 
@@ -140,7 +141,7 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(COURSE_FIELDS, field, 'a changed field')),
 });
 
-export interface CourseAudit {
+export interface CourseAudit extends waiting.WaitingChangeAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -167,6 +168,7 @@ export interface CourseAudit {
 }
 
 export const COURSE_DETAILS = {
+  ...waiting.WAITING_CHANGE_DETAILS,
   'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
@@ -193,6 +195,7 @@ export const COURSE_DETAILS = {
 };
 
 export const COURSE_TARGETS = {
+  ...waiting.WAITING_CHANGE_TARGETS,
   'course.created': 'course',
   'course.updated': 'course',
   'course.published': 'course',

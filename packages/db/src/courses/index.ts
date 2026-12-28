@@ -72,3 +72,4 @@ export { madeBefore } from './made-once.js';
 export { sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
+export * from './waiting/index.js';

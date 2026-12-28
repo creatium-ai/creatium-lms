@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CourseParams } from './course.js';
+import { McpProvider } from '../mcp-settings.js';
 import { DraftChange } from './draft-changes.js';
 import { CourseLink } from './for-assistants.js';
 import { PageDoc } from './page.js';
@@ -45,7 +46,7 @@ export const WaitingChange = z.object({
   name: z.string(),
   /** Null when whoever asked is no longer there. */
   askedBy: z.string().nullable(),
-  assistant: z.enum(['claude', 'chatgpt']),
+  assistant: McpProvider,
   askedAt: z.iso.datetime(),
   /** Null when the course is no longer as it was read: then it can only be discarded. */
   shown: ShownChange.nullable(),

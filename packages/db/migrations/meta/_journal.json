@@ -610,6 +610,13 @@
       "when": 1798352919874,
       "tag": "0086_assistants_may_write",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798416039281,
+      "tag": "0087_waiting_course_changes",
+      "breakpoints": true
     }
   ]
 }

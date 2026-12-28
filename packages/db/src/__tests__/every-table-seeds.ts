@@ -124,6 +124,14 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .returning();
   const module = await seedModule(db, { organisationId: org, courseId: divided.id });
   await seedItem(db, module);
+  await db.insert(schema.waitingCourseChanges).values({
+    organisationId: org,
+    courseId: course.id,
+    about: 'details',
+    change: { kind: 'details' },
+    askedBy: lead,
+    via: 'claude',
+  });
   const { pageId } = await seedPage(db, org);
   await seedItem(db, module, 1, { ...PAGE_ITEM, pageId });
   await db.insert(schema.libraryItems).values({ ...LINK_ITEM, organisationId: org });
