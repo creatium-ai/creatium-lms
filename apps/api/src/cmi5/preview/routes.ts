@@ -74,7 +74,8 @@ function read(res: Response, resource: Resource, id: string | undefined): void {
   }
   const text = Buffer.from(JSON.stringify(document));
   const { content, contentType, etag } = documentRecord(text, JSON_TYPE);
-  res.set('ETag', `"${etag}"`).setHeader('Content-Type', contentType);
+  res.set({ ETag: `"${etag}"`, 'Last-Modified': new Date().toUTCString() });
+  res.setHeader('Content-Type', contentType);
   res.end(content);
 }
 

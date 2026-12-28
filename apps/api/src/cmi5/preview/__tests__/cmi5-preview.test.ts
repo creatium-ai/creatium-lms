@@ -99,6 +99,7 @@ describe('a cmi5 lesson in the preview', () => {
     const dataOf = async (au: Au) => {
       const read = await au.send('get', STATE, { query: au.state('LMS.LaunchData') });
       expect(read.headers.etag).toMatch(/^"[0-9a-f]{40}"$/);
+      expect(read.headers).toHaveProperty('last-modified');
       const { contextTemplate, ...data } = read.body as cmi5.Cmi5LaunchDataDocument;
       return { ...data, grouping: contextTemplate.contextActivities.grouping };
     };
