@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { openTestDb, seedPerson, type OpenTestDb } from '../../__tests__/test-db.js';
-import { auditEvents, brandLogos, organisations } from '../../schema.js';
+import { auditEvents, brandLogos, organisations, pendingImportCodes } from '../../schema.js';
 import { runCompanies, type CompanyCli } from '../cli.js';
 
 let t: OpenTestDb;
@@ -18,9 +18,64 @@ function command(reply = '') {
     connect: vi.fn(() => ({ db: t.db, close })),
     confirm: vi.fn(async () => reply),
     readInput: async () => '',
-    out: (line: string) => output.push(line),
+    out: vi.fn((line: string) => output.push(line)),
   } satisfies CompanyCli;
   return { deps, output, close, run: (...args: string[]) => runCompanies(args, deps) };
+}
+
+it('lists only a selected company’s overdue import-code IDs', async () => {
+  const { slug, overdue, fresh, other } = await importCodes();
+  const cli = command();
+  expect(await cli.run('import-codes', slug)).toBe(0);
+  expect(cli.output).toContain(overdue);
+  expect(cli.deps.out).toHaveBeenCalledWith(overdue);
+  expect(cli.output.join(' ')).not.toContain(fresh);
+  expect(cli.output.join(' ')).not.toContain(other);
+  expect(cli.output.join(' ')).not.toContain('@example.test');
+  expect(cli.deps.confirm).not.toHaveBeenCalled();
+  expect(await cli.run('import-codes', 'unknown-company')).toBe(1);
+});
+
+it('acknowledges just one overdue ID after exact confirmation, and can be repeated', async () => {
+  const { slug, overdue, fresh, other } = await importCodes();
+  const refused = command(slug);
+  expect(await refused.run('import-code-ack', slug, overdue)).toBe(1);
+  expect(refused.deps.connect).not.toHaveBeenCalled();
+  expect(await command(overdue).run('import-code-ack', slug, overdue, '--yes')).toBe(2);
+  expect(await command().run('import-code-ack', slug, 'not-a-person-id')).toBe(2);
+  expect(await command(other).run('import-code-ack', slug, other)).toBe(0);
+  expect(await command(fresh).run('import-code-ack', slug, fresh)).toBe(0);
+
+  const cli = command(overdue);
+  expect(await cli.run('import-code-ack', slug, overdue)).toBe(0);
+  expect(cli.deps.confirm).toHaveBeenCalledWith(overdue, expect.stringContaining('manual'));
+  expect(cli.output).toContain('Pending sign-in setup acknowledged.');
+  expect(await cli.run('import-code-ack', slug, overdue)).toBe(0);
+  expect(cli.output).toContain('No overdue pending setup matched. Nothing was changed.');
+  const rows = await t.db.select().from(pendingImportCodes);
+  expect(rows.map(({ personId }) => personId)).toEqual(expect.arrayContaining([fresh, other]));
+  expect(rows.map(({ personId }) => personId)).not.toContain(overdue);
+});
+
+async function importCodes() {
+  const slug = `code-${crypto.randomUUID().slice(0, 8)}`;
+  const [tenant, another] = await t.db
+    .insert(organisations)
+    .values([
+      { name: 'Private name', slug },
+      { name: 'Other company', slug: `${slug}-other` },
+    ])
+    .returning();
+  const overdue = await seedPerson(t.db, tenant.id, { email: 'private@example.test' });
+  const fresh = await seedPerson(t.db, tenant.id);
+  const other = await seedPerson(t.db, another.id);
+  const old = new Date(Date.now() - 20 * 60 * 1000);
+  await t.db.insert(pendingImportCodes).values([
+    { organisationId: tenant.id, personId: overdue, createdAt: old },
+    { organisationId: tenant.id, personId: fresh },
+    { organisationId: another.id, personId: other, createdAt: old },
+  ]);
+  return { slug, overdue, fresh, other };
 }
 
 it('lists independent counts, closes by exact address and reopens with one audit event per change', async () => {
@@ -86,6 +141,8 @@ it('rejects invalid commands without connecting and never prints a database erro
     [],
     ['list', 'maple'],
     ['close'],
+    ['import-codes'],
+    ['import-code-ack'],
     ['close', 'maple', 'willow'],
     ['open', 'maple', '--yes'],
     ['erase', 'willow'],

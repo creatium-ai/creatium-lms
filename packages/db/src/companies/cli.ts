@@ -5,6 +5,12 @@ import { openWithoutOldLms } from '../move/open-alone.js';
 import { type Database } from '../sign-in.js';
 import { listCompanies, setCompanyClosed } from './changes.js';
 import { parseAccounts, runAccounts, type AccountCommand } from './accounts.js';
+import {
+  IMPORT_CODE_ACK,
+  parseImportCodes,
+  runImportCodes,
+  type ImportCodeCommand,
+} from './import-codes.js';
 import { parseServices, runServices, type ServiceCommand } from './services.js';
 
 export interface CompanyCli extends Operator {
@@ -19,7 +25,7 @@ interface CloseCommand {
   yes: boolean;
 }
 type Command = { addressFrom?: string } & (
-  { name: 'list' } | CloseCommand | ServiceCommand | AccountCommand
+  { name: 'list' } | CloseCommand | ServiceCommand | AccountCommand | ImportCodeCommand
 );
 
 const validAddress = (slug: string) =>
@@ -45,7 +51,10 @@ function parseCommand(args: readonly string[]): Command | undefined {
     if (positionals.join() === 'list' && !yes) {
       return { name: 'list', addressFrom };
     }
-    const others = () => parseServices(positionals) ?? parseAccounts(positionals);
+    const others = () =>
+      parseServices(positionals) ??
+      parseAccounts(positionals) ??
+      (positionals[1] && validAddress(positionals[1]) ? parseImportCodes(positionals) : undefined);
     const command = parseClose(positionals, yes) ?? (yes ? undefined : others());
     return command && { ...command, addressFrom };
   } catch {
@@ -126,12 +135,19 @@ function run(db: Database, command: Command, operator: CompanyCli): Promise<numb
     case 'account':
     case 'account-release':
       return runAccounts(db, command, operator);
+    case 'import-codes':
+    case IMPORT_CODE_ACK:
+      return runImportCodes(db, command, operator);
     default:
       return runServices(db, command, operator);
   }
 }
 
 async function isConfirmed(command: Command, { confirm }: CompanyCli): Promise<boolean> {
+  if (command.name === IMPORT_CODE_ACK) {
+    const warning = `Acknowledge the pending record at ${command.slug} only after manual reconciliation.`;
+    return (await confirm(command.personId, warning)) === command.personId;
+  }
   if (!('yes' in command) || command.yes) {
     return true;
   }
@@ -145,6 +161,10 @@ export async function runCompanies(args: readonly string[], deps: CompanyCli): P
     deps.out(
       'Usage: list | close ADDRESS [--yes] | open ADDRESS | move-open ADDRESS [--yes] | services [ALIAS...] | sign-in ADDRESS ALIAS | sign-in-remove ALIAS | accounts-keep < LIST | account ID | account-release ID',
     );
+    deps.out('import-codes ADDRESS | import-code-ack ADDRESS PERSON_ID');
+    deps.out(
+      'Lists import sign-in setup pending at least 10 minutes. Setup may have been interrupted, unconfirmed, or already completed. Acknowledge an ID only after manual reconciliation.',
+    );
     return 2;
   }
   try {
@@ -154,7 +174,11 @@ export async function runCompanies(args: readonly string[], deps: CompanyCli): P
       return 1;
     }
     if (!(await isConfirmed(command, deps))) {
-      deps.out('The address did not match. Nothing was changed.');
+      deps.out(
+        command.name === IMPORT_CODE_ACK
+          ? 'The person ID did not match. Nothing was changed.'
+          : 'The address did not match. Nothing was changed.',
+      );
       return 1;
     }
     const { db, close } = deps.connect(url);
