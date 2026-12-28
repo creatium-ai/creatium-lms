@@ -69,18 +69,29 @@ export const Sample = styled('div')(({ theme }) => ({
   },
 }));
 
+const truncate = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const;
+
+export const FileName = styled(Help)(truncate);
+
 export const Files = styled(Stack)(({ theme }) => ({
   gap: 0,
   '& > div': {
     borderTop: `${theme.maker.borderWidth.default}px solid ${theme.maker.border.default}`,
     paddingBlock: theme.maker.space.sm,
-    '& > div:first-child': { flex: '1 1 auto' },
+    '& > div:first-child': { flex: '1 1 0', minWidth: 80 },
   },
   '& > div:last-child': { paddingBottom: 0 },
 }));
 
 export const Family = styled('span')(({ theme }) => ({
   ...theme.typography.sectionHeader,
+  ...truncate,
+  display: 'block',
+  maxWidth: '100%',
   fontSize: theme.maker.space.md + theme.maker.space.xxs,
   fontWeight: theme.typography.fontWeightRegular,
 }));

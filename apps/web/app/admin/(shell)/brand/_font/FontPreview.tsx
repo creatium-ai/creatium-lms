@@ -72,7 +72,7 @@ function FileRow({ kind, preview }: FileProps): JSX.Element {
       <div>
         {kind}
         {kind === 'Italic' && ' (optional)'}
-        {choice && <S.Help>{choice.name}</S.Help>}
+        {choice && <S.FileName>{choice.name}</S.FileName>}
       </div>
       <S.Row>
         {choice && (

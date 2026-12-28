@@ -30,10 +30,10 @@ test('six cards, named color dots and picture rows fit at every size', async ({
   await brand.open();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Start from your website',
-    'Learner theme',
     'Logo',
     'Color',
     'Font',
+    'Learner theme',
     'Pictures',
   ]);
   await atEverySize(page, async () => {

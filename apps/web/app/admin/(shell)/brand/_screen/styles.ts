@@ -3,6 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { PageStack } from '../../../_ui/parts';
 
+const WIDE = '@media (min-width: 1200px)';
 const PHONE = '@media (max-width: 700px)';
 
 export const Column = styled(PageStack)(({ theme }) => ({
@@ -11,6 +12,7 @@ export const Column = styled(PageStack)(({ theme }) => ({
   gap: 0,
   width: '100%',
   maxWidth: 720,
+  [WIDE]: { maxWidth: 'none' },
   margin: '0 auto',
   '& button': { minHeight: theme.maker.controlHeight.input },
   '& button[data-variant]:not(:disabled)': { backgroundImage: 'none', boxShadow: 'none' },
@@ -31,6 +33,14 @@ export const Column = styled(PageStack)(({ theme }) => ({
     '& button[data-variant]': { paddingInline: theme.maker.space.xs },
   },
 }));
+
+export const Columns = styled('div')({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  alignItems: 'start',
+  gap: 'inherit',
+  [WIDE]: { gridTemplateColumns: '432px minmax(0, 1fr)' },
+});
 
 export const Groups = styled('div')(({ theme }) => {
   const { space, focusRing, rail } = theme.maker;

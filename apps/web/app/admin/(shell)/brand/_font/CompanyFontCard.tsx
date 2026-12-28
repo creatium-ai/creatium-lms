@@ -53,7 +53,7 @@ function FileRow(props: RowProps) {
     <S.Row>
       <div>
         {kind}
-        <S.Help>{file?.name ?? draft.name(kind) ?? applied}</S.Help>
+        <S.FileName>{file?.name ?? draft.name(kind) ?? applied}</S.FileName>
         {draft.removal?.style === kind && <S.Help>Will be removed when published.</S.Help>}
         {requireRegular(draft.scope, kind) && !file && (
           <S.Help>Remove Bold and Italic before Regular.</S.Help>

@@ -57,28 +57,34 @@ export function BrandFields(props: BrandFieldsProps): JSX.Element {
   return (
     <S.Groups>
       <WebsitePreview site={site} />
-      <ThemeField
-        themes={themes}
-        look={brand.look}
-        value={brand.theme}
-        live={brand.liveTheme}
-        onChange={brand.setTheme}
-      />
-      <SectionCard title={COPY.logo}>
-        <PictureRow brand={brand} site={site} kind="logo" name={COPY.yourLogo} original={logo} />
-      </SectionCard>
-      <Color brand={brand} site={site} />
-      <CompanyFontCard preview={previewFonts} draft={brand.font} busy={brand.busy} />
-      <SectionCard title={COPY.pictures}>
-        {kinds.map((kind) => (
-          <PictureRow
-            key={kind}
-            {...{ brand, site, kind }}
-            name={PICTURE_NAMES[kind]}
-            original={originals[kind]}
+      <S.Columns>
+        <S.Groups>
+          <SectionCard title={COPY.logo}>
+            <PictureRow brand={brand} site={site} kind="logo" name={COPY.yourLogo} original={logo} />
+          </SectionCard>
+          <Color brand={brand} site={site} />
+          <CompanyFontCard preview={previewFonts} draft={brand.font} busy={brand.busy} />
+        </S.Groups>
+        <S.Groups>
+          <ThemeField
+            themes={themes}
+            look={brand.look}
+            value={brand.theme}
+            live={brand.liveTheme}
+            onChange={brand.setTheme}
           />
-        ))}
-      </SectionCard>
+          <SectionCard title={COPY.pictures}>
+            {kinds.map((kind) => (
+              <PictureRow
+                key={kind}
+                {...{ brand, site, kind }}
+                name={PICTURE_NAMES[kind]}
+                original={originals[kind]}
+              />
+            ))}
+          </SectionCard>
+        </S.Groups>
+      </S.Columns>
     </S.Groups>
   );
 }

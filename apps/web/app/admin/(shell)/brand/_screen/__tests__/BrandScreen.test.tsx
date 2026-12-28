@@ -84,10 +84,10 @@ describe('the Brand page', () => {
     show();
     expect(screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual([
       COPY.website,
-      COPY.theme,
       COPY.logo,
       COPY.color,
       'Font',
+      COPY.theme,
       'Pictures',
     ]);
     expect(button(`Change ${COPY.yourLogo}`)?.textContent).toBe('Change');
