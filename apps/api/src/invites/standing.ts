@@ -37,7 +37,7 @@ export async function itemsOf(
     if (row.outcome === 'invited' && secret) {
       const { email, personId, inviteId, wasWaiting } = row;
       const standing = wasWaiting ? await standingNow(db, secret, now) : ofNew;
-      items.push({ email, personId, inviteId, secret, ...standing });
+      items.push({ email, personId, inviteId, secret, sentAt: now, ...standing });
     }
   }
   return items;

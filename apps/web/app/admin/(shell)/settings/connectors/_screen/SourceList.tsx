@@ -8,6 +8,7 @@ import { Logo } from './logos';
 import { Problem } from './Problem';
 import * as S from './styles';
 import { isLost, type Source } from './sources';
+import { cardId } from './useCardFocus';
 
 const LOGO_SIZE = 28;
 
@@ -104,7 +105,7 @@ export const SourceList = ({
   <S.Frame>
     <S.Grid aria-label="Connectors">
       {sources.map((source) => (
-        <S.Item key={source.id}>
+        <S.Item key={source.id} id={cardId(source)}>
           <S.AppCard>
             <S.Tile>
               <Logo source={source} size={LOGO_SIZE} />

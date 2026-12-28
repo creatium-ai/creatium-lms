@@ -5,5 +5,8 @@
 58ba1b24237c541f9204df17c4d30b315e4004cd:apps/web/test/sign-in.ts:generic-api-key:5
 58ba1b24237c541f9204df17c4d30b315e4004cd:apps/web/app/_api/__tests__/scim-tokens.test.ts:generic-api-key:8
 
+# A synthetic enrolment UUID originally named "key" in the desktop schedule test.
+a4068201781818778a574aee2011b856953601d5:apps/desktop/__tests__/schedule.test.mjs:generic-api-key:7
+
 # A made-up client secret in a test, for a Keycloak client that exists only there.
 58ba1b24237c541f9204df17c4d30b315e4004cd:scripts/__tests__/invite-client.test.mjs:generic-api-key:20
