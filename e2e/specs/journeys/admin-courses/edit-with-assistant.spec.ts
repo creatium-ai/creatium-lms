@@ -15,7 +15,7 @@ const EXAMPLE = 'Make lesson 2 of “Discovery calls, part 1” shorter';
 const LEAD = 'Connect once, then ask for changes. Publishing stays here.';
 const LEAD_LIVE = 'Connect once, then ask for changes. Each one waits here until you press Apply.';
 const LINK = 'https://learn.example.org/mcp';
-const BOTH = { chatgpt: true, claude: true };
+const BOTH = { chatgpt: true, claude: true, write: true };
 const WIDTHS = [390, 768, 1280];
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -181,11 +181,18 @@ test('only an assistant that is on is named, and none leaves no link', async ({
   const courses = new CoursesPage(page);
   const token = await signInAs('author');
   const edit = courses.link('Edit content');
-  await chooseAssistants(request, token, { claude: true, chatgpt: false });
+  await chooseAssistants(request, token, { ...BOTH, chatgpt: false });
   await courses.openCourse(DRAFT);
   await expect(connect.way).toHaveText('Edit with Claude');
   await connect.open();
   await expect(connect.dialog.getByText(/ChatGPT/)).toHaveCount(0);
+
+  await test.step('the company does not let them change drafts', async () => {
+    await chooseAssistants(request, token, { ...BOTH, write: false });
+    await courses.openCourse(DRAFT);
+    await expect(edit).toBeVisible();
+    await expect(connect.way).toHaveCount(0);
+  });
 
   await test.step('assistants are off for the company', async () => {
     await chooseAssistants(request, token, { ...BOTH, enabled: false });

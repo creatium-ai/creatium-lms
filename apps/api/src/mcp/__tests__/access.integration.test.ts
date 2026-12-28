@@ -170,6 +170,7 @@ describe('assistant sign-in boundary', () => {
       enabled,
       url: enabled ? resource : null,
       providers: enabled ? ['claude', 'chatgpt'] : [],
+      ...(enabled && { writes: false }),
       groups: enabled ? expect.arrayContaining([expect.objectContaining({ id: 'learning' })]) : [],
     });
     if (!enabled) {
