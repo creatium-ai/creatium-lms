@@ -11,6 +11,7 @@ import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
+import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerCompletionMark } from './completion-mark.js';
@@ -65,6 +66,7 @@ export function registerContentRoutes(
   registerLessonPageRoutes(api, db);
   registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);
+  registerAssignFile(api, db);
   registerCompletionMark(api, db);
   registerPackagesStatusRoute(api, scorm !== undefined);
   registerScormPackageRoutes(api, db, scorm?.store);

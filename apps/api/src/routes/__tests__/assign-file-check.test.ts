@@ -1,0 +1,275 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  ASSIGN_FILE_LIMITS,
+  AssignFileCheckResponse,
+  endOfDay,
+  ErrorBody,
+} from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
+import { deactivate, seedCourse, seedPerson } from '@open-lms/db/testing';
+import { openWorld, type Actor, type World } from '../../__tests__/world.js';
+
+const { courses, enrolments } = schema;
+const CHECK = '/enrolments/spreadsheet/check';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const dayFromNow = (days: number): string =>
+  new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
+
+let w: World;
+let admin: Actor;
+let org: string;
+
+beforeAll(async () => {
+  w = await openWorld();
+});
+beforeEach(async () => {
+  const [row] = await w.db.insert(schema.organisations).values({ name: 'Oak' }).returning();
+  org = row.id;
+  admin = await w.actor(['admin'], org);
+});
+afterAll(() => w.close());
+
+const csv = (...lines: string[]): string =>
+  ['email,course,due date,access ends', ...lines].join('\n');
+const send = (file: string | Buffer, caller = admin) =>
+  caller.upload(CHECK, Buffer.from(file), 'text/csv', 'post');
+const check = async (file: string, caller = admin) => {
+  const res = await send(file, caller);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return AssignFileCheckResponse.parse(res.body);
+};
+const said = ({ rows }: AssignFileCheckResponse) =>
+  Object.fromEntries(rows.map((row) => [row.line, row.reason ?? row.outcome]));
+const person = (email: string, status: 'active' | 'invited' = 'active') =>
+  seedPerson(w.db, org, { email, status });
+type Held = Partial<typeof enrolments.$inferInsert>;
+const give = (userId: string, courseId: string, held: Held = {}) =>
+  w.db.insert(enrolments).values({ organisationId: org, userId, courseId, ...held });
+
+describe('who may check a file', () => {
+  it.each(['author', 'manager', 'auditor'] as const)('not an %s', async (role) => {
+    expect((await send(csv('a@example.test,Fire'), await w.actor([role], org))).status).toBe(403);
+  });
+
+  it('nobody without a role', async () => {
+    expect((await send(csv('a@example.test,Fire'), await w.actor([], org))).status).toBe(403);
+  });
+});
+
+describe('checking a file', () => {
+  it('says what is wrong with each line, those first', async () => {
+    await person('ana@example.test');
+    const gone = await person('gone@example.test');
+    await deactivate(w.db, gone);
+    await seedCourse(w.db, org, { title: 'Fire' });
+    await seedCourse(w.db, org, { title: 'Twice' });
+    await seedCourse(w.db, org, { title: 'twice' });
+    await seedCourse(w.db, org, { title: 'Deleted', published: false, deletedAt: new Date() });
+
+    const answer = await check(
+      csv(
+        'ana@example.test,Fire',
+        ',Fire',
+        'nobody@example.test,Fire',
+        'gone@example.test,Fire',
+        'ana@example.test,',
+        'ana@example.test,No such course',
+        'ana@example.test,Deleted',
+        'ana@example.test,Twice',
+        'ANA@example.test,FIRE',
+        'ana@example.test,Fire,,,more',
+      ),
+    );
+
+    expect(said(answer)).toEqual({
+      2: 'new',
+      3: 'no_person',
+      4: 'unknown_person',
+      5: 'deactivated',
+      6: 'no_course',
+      7: 'unknown_course',
+      8: 'unknown_course',
+      9: 'ambiguous_course',
+      10: 'duplicate',
+      11: 'extra_cells',
+    });
+    expect(answer.counts).toEqual({ new: 1, returns: 0, also: 0, existing: 0, refused: 9 });
+    expect(answer.rows.map(({ line }) => line)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 2]);
+    expect(answer.rows.find(({ line }) => line === 10)?.otherLine).toBe(2);
+  });
+
+  it('holds the days against today, in UTC', async () => {
+    await person('ana@example.test');
+    for (const title of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']) {
+      await seedCourse(w.db, org, { title });
+    }
+    const [yesterday, today, later, last] = [-1, 0, 10, 20].map(dayFromNow);
+    const answer = await check(
+      csv(
+        `ana@example.test,A,${today},${today}`,
+        `ana@example.test,B,${yesterday},`,
+        `ana@example.test,C,,${yesterday}`,
+        `ana@example.test,D,${last},${later}`,
+        'ana@example.test,E,soon,',
+        'ana@example.test,F,,soon',
+        'ana@example.test,G,3/4/2999,',
+        `ana@example.test,H,${later},${last}`,
+      ),
+    );
+    expect(said(answer)).toEqual({
+      2: 'new',
+      3: 'due_passed',
+      4: 'end_passed',
+      5: 'due_after_end',
+      6: 'bad_due',
+      7: 'bad_end',
+      8: 'unclear_date',
+      9: 'new',
+    });
+    expect(answer.rows.at(-1)).toMatchObject({ line: 9, due: later, ends: last });
+  });
+
+  it('tells what they have already from what they had and what a group gives them', async () => {
+    const ana = await person('ana@example.test');
+    const [has, had, byRule, done] = await Promise.all(
+      ['Has', 'Had', 'By rule', 'Done'].map((title) => seedCourse(w.db, org, { title })),
+    );
+    await give(ana, has);
+    await give(ana, had, { removedAt: new Date() });
+    await give(ana, byRule, { byHand: false });
+    await give(ana, done, { completedAt: new Date() });
+
+    const answer = await check(
+      csv(...['Has', 'Had', 'By rule', 'Done'].map((title) => `ana@example.test,${title}`)),
+    );
+
+    expect(said(answer)).toEqual({ 2: 'existing', 3: 'returns', 4: 'also', 5: 'existing' });
+    expect(answer.counts).toEqual({ new: 0, returns: 1, also: 1, existing: 2, refused: 0 });
+  });
+
+  it('does not mind that the days of the file have passed for what they have', async () => {
+    const ana = await person('ana@example.test');
+    const past = dayFromNow(-30);
+    const dueAt = new Date(endOfDay(past));
+    await give(ana, await seedCourse(w.db, org, { title: 'Fire' }), { dueAt });
+    await give(ana, await seedCourse(w.db, org, { title: 'Water' }));
+
+    const answer = await check(
+      csv(`ana@example.test,Fire,${past},`, `ana@example.test,Water,${past},`),
+    );
+
+    expect(said(answer)).toEqual({ 2: 'existing', 3: 'existing' });
+    expect(answer.rows.map(({ notes }) => notes)).toEqual([[], ['keeps_days']]);
+  });
+
+  it('keeps an end that a course of a group has, and holds the due date against it', async () => {
+    const ana = await person('ana@example.test');
+    const endsAt = new Date(endOfDay(dayFromNow(10)));
+    for (const title of ['A', 'B']) {
+      await give(ana, await seedCourse(w.db, org, { title }), { byHand: false, endsAt });
+    }
+    const answer = await check(
+      csv(`ana@example.test,A,,${dayFromNow(20)}`, `ana@example.test,B,${dayFromNow(11)},`),
+    );
+    expect(said(answer)).toEqual({ 2: 'also', 3: 'due_after_end' });
+    expect(answer.rows.at(-1)).toMatchObject({ ends: null, notes: ['keeps_days'] });
+  });
+
+  it('says what is good to know', async () => {
+    await person('new@example.test', 'invited');
+    const ana = await person('ana@example.test');
+    await seedCourse(w.db, org, { title: 'Draft', published: false });
+    const fire = await seedCourse(w.db, org, { title: 'Fire' });
+    await give(ana, fire, { endsAt: new Date(Date.now() - DAY_MS) });
+
+    const { rows } = await check(csv('new@example.test,Draft', 'ana@example.test,Fire'));
+
+    expect(rows).toMatchObject([
+      { line: 2, outcome: 'new', notes: ['not_published', 'not_signed_in'] },
+      { line: 3, outcome: 'existing', notes: ['access_ended'] },
+    ]);
+  });
+
+  it('finds a person by the user name of the directory, and a course by its address', async () => {
+    await seedPerson(w.db, org, { email: 'ana@example.test', scimUserName: 'E-1042' });
+    const id = await seedCourse(w.db, org, { title: 'Fire' });
+    const { rows } = await check(csv(`e-1042,https://learn.example.org/admin/courses/${id}`));
+    expect(rows).toMatchObject([
+      {
+        outcome: 'new',
+        typed: { email: 'e-1042' },
+        person: { email: 'ana@example.test' },
+        courseTitle: 'Fire',
+      },
+    ]);
+  });
+
+  it('counts the first good line, not one that is refused', async () => {
+    await person('ana@example.test');
+    await seedCourse(w.db, org, { title: 'Fire' });
+    const line = 'ana@example.test,Fire';
+    expect(said(await check(csv(`${line},soon,`, line, line)))).toEqual({
+      2: 'bad_due',
+      3: 'new',
+      4: 'duplicate',
+    });
+  });
+
+  it('knows nobody and nothing of another company', async () => {
+    await seedPerson(w.db, w.otherOrg, { email: 'theirs@example.test' });
+    const theirs = await seedCourse(w.db, w.otherOrg, { title: 'Theirs' });
+    await person('ana@example.test');
+    await seedCourse(w.db, org, { title: 'Fire' });
+    const answer = await check(
+      csv('theirs@example.test,Fire', 'ana@example.test,Theirs', `ana@example.test,${theirs}`),
+    );
+    expect(said(answer)).toEqual({ 2: 'unknown_person', 3: 'unknown_course', 4: 'unknown_course' });
+  });
+
+  it('writes nothing', async () => {
+    await person('ana@example.test');
+    await seedCourse(w.db, org, { title: 'Fire' });
+    const audit = await w.db.$count(schema.auditEvents);
+    await check(csv('ana@example.test,Fire'));
+    expect(await w.db.$count(enrolments, eq(enrolments.organisationId, org))).toBe(0);
+    expect(await w.db.$count(schema.auditEvents)).toBe(audit);
+  });
+
+  it('says whether learners are emailed', async () => {
+    await person('ana@example.test');
+    await seedCourse(w.db, org, { title: 'Fire' });
+    expect((await check(csv('ana@example.test,Fire'))).courseEmails).toBe(false);
+    await w.db.insert(schema.courseEmailSettings).values({ organisationId: org });
+    expect((await check(csv('ana@example.test,Fire'))).courseEmails).toBe(true);
+  });
+
+  it('always shows what is refused or given back, and counts what it leaves out', async () => {
+    const ana = await person('ana@example.test');
+    const many = ASSIGN_FILE_LIMITS.rowsShown + 5;
+    await w.db
+      .insert(courses)
+      .values(
+        Array.from({ length: many }, (_, at) => ({ organisationId: org, title: `Many ${at}` })),
+      );
+    await give(ana, await seedCourse(w.db, org, { title: 'Had' }), { removedAt: new Date() });
+    const answer = await check(
+      csv(
+        ...Array.from({ length: many }, (_, at) => `ana@example.test,Many ${at}`),
+        'ana@example.test,Had',
+        'ana@example.test,Nothing',
+      ),
+    );
+    expect(answer.rows).toHaveLength(ASSIGN_FILE_LIMITS.rowsShown);
+    expect(answer.rows.slice(0, 2).map(({ outcome }) => outcome)).toEqual(['refused', 'returns']);
+    expect(answer.rowsLeftOut).toBe(7);
+  });
+
+  it('refuses a file that is too large, and logs nothing of what is in one', async () => {
+    const res = await send(Buffer.alloc(ASSIGN_FILE_LIMITS.bytes + 1, 'a'));
+    expect(res.status).toBe(413);
+    expect(ErrorBody.parse(res.body).error.message).toContain(String(ASSIGN_FILE_LIMITS.bytes));
+    await check(csv('secret-person@example.test,Secret course'));
+    expect(JSON.stringify(w.logLines())).not.toMatch(/secret/i);
+  });
+});
