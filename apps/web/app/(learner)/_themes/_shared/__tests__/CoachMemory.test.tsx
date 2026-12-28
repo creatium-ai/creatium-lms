@@ -55,7 +55,9 @@ describe.each([
     await press(button('Delete notes'));
     await confirm('Delete notes');
     expect(deleteCoachMemory).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('button', { name: 'Delete notes' })).toBeNull();
+    // The question may still be closing, so look only at the card.
+    const card = within(screen.getByRole('region'));
+    expect(card.queryByRole('button', { name: 'Delete notes' })).toBeNull();
     expect(screen.getByRole('status').textContent).toMatch(/Deleted/);
   });
 
