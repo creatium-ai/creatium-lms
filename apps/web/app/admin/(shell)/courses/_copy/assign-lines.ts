@@ -29,7 +29,8 @@ export const NOTES: Readonly<Record<AssignFileNote, string>> = {
 };
 
 const REASONS: Readonly<Record<AssignFileReason, string>> = {
-  extra_cells: 'This line is split in the wrong place. Put quotes around a cell that has a comma in it.',
+  extra_cells:
+    'This line is split in the wrong place. Put quotes around a cell that has a comma in it.',
   no_person: 'It has no email.',
   unknown_person: 'This email is not in People. Check it, or add them first.',
   deactivated: 'This person is deactivated. Reactivate them first.',
