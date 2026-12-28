@@ -66,7 +66,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
-    'lesson-pages/change.ts isLive',
     'mail-queue/sendable.ts mayBeTold',
   ],
   'only courses that a rule names, and a deleted one took its rules along': [

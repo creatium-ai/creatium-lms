@@ -46,7 +46,8 @@ const REFUSALS: Record<Exclude<SavePageResult['status'], 'saved'>, () => ApiErro
     ]),
   changed: () =>
     new ApiError('page_changed', 'Someone else changed this page, so nothing was saved'),
-  live: () => new ApiError('conflict', 'This page is of a published course, so it stays as it is'),
+  live: () =>
+    new ApiError('conflict', 'The course is published or the lesson was removed. Save a new page.'),
 };
 
 const written = (doc: Doc) => ({ doc, pictureIds: pagePictures(doc) });

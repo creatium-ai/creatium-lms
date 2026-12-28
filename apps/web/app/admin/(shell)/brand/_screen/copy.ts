@@ -1,7 +1,7 @@
 import type { LearnerThemeId } from '@open-lms/contracts';
 import type { PictureKind } from '../../../../_api/brand';
 import { CLOSED_MESSAGE, COMPANY_STATES, DEACTIVATED_MESSAGE } from '../../../_ui/state-copy';
-import type { ChangeFailure, PictureFailure } from './change';
+import type { BrandFailure, ChangeFailure } from './change';
 
 export const COPY = {
   title: 'Brand',
@@ -80,7 +80,11 @@ export const failureOf = (kind: ChangeFailure): string => FAILURES[kind];
 const PARTLY_SAVED = `${COMPANY_STATES.company_changed.title}. Only some of your changes were saved.`;
 
 /** Why it was not saved. A company's own limit comes with its own words. */
-export function wordsFor(failure: PictureFailure, someSaved = false): string {
+export function wordsFor(failure: BrandFailure, someSaved = false): string {
+  if (failure.kind === 'icon_changed') {
+    const changed = 'The tab icon changed. Reload the page to see the current icon.';
+    return someSaved ? `Some changes were saved. ${changed}` : changed;
+  }
   if (failure.kind === 'company_limit') {
     return failure.message;
   }
