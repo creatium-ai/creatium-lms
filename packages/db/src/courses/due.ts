@@ -12,7 +12,7 @@ export interface CourseDue {
 export type DueJson = { at: string; overdue: boolean } | null;
 
 // A rule's fixed date that had passed when the rule began to cover the person is no due date.
-const BY_RULES = sql`(select min(case when r.due_at >= c.since then r.due_at
+export const BY_RULES = sql<string | null>`(select min(case when r.due_at >= c.since then r.due_at
     else c.since + r.due_days * interval '24 hours' end)
   from enrolment_rule_coverage c
   join enrolment_rules r on r.id = c.rule_id

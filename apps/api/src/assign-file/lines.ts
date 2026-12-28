@@ -13,17 +13,20 @@ const COLUMNS: Columns<AssignFileColumn> = {
     ['e mail', 'email'],
     ['email address', 'email'],
     ['e mail address', 'email'],
-    ['user name', 'email'],
-    ['username', 'email'],
     ['course', 'course'],
     ['course title', 'course'],
     ['course name', 'course'],
-    ['course id', 'course'],
     ['due', 'due'],
     ['due date', 'due'],
     ['access ends', 'ends'],
     ['access end', 'ends'],
     ['access end date', 'ends'],
+  ]),
+  // Beside an email or a title they can be the numbers of another system.
+  otherwise: new Map([
+    ['user name', 'email'],
+    ['username', 'email'],
+    ['course id', 'course'],
   ]),
   needed: ['email', 'course'],
 };
@@ -34,12 +37,13 @@ export interface AssignLine {
   typed: Record<AssignFileColumn, string>;
   /** More cells than the first line names: nobody can say which of them is which. */
   extra: boolean;
-  /** The course and the cell after it as one title, for a comma that is not in quotes. */
-  joined?: string;
+  /** The course and all cells after it, for a title that was not in quotes. */
+  fromCourse: readonly string[];
 }
 
 export interface AssignFile {
   encoding: Encoding;
+  separator: string;
   ignoredColumns: string[];
   lines: AssignLine[];
 }
@@ -47,7 +51,7 @@ export interface AssignFile {
 /** Reads the whole file, or throws what is wrong with it as a whole. Nothing is looked up. */
 export function readFile(bytes: Buffer): AssignFile {
   const { text, encoding } = decodeFile(bytes);
-  const { places, width, ignored, records } = readTable(text, COLUMNS);
+  const { separator, places, width, ignored, records } = readTable(text, COLUMNS);
   const lines: AssignLine[] = [];
   for (const { line, cells } of records) {
     if (lines.length === ASSIGN_FILE_LIMITS.lines) {
@@ -58,14 +62,13 @@ export function readFile(bytes: Buffer): AssignFile {
       cells[places.get(column) ?? -1]?.trim() ?? '',
     ]);
     const extra = cells.slice(width).some((more) => more.trim() !== '');
-    const [course, after = ''] = cells.slice(places.get('course') ?? cells.length);
+    const fromCourse = cells.slice(places.get('course') ?? cells.length);
     lines.push({
-      ...{ line, typed: Object.fromEntries(typed) as AssignLine['typed'], extra },
-      ...(after.trim() !== '' && { joined: `${course.trim()}, ${after.trim()}` }),
+      ...{ line, typed: Object.fromEntries(typed) as AssignLine['typed'], extra, fromCourse },
     });
   }
   if (lines.length === 0) {
     throw fileFault('file.empty', 'The file names its columns but nobody to assign a course to');
   }
-  return { encoding, ignoredColumns: ignored, lines };
+  return { encoding, separator, ignoredColumns: ignored, lines };
 }

@@ -48,9 +48,11 @@ export type AssignFileReason = z.infer<typeof AssignFileReason>;
 export const ASSIGN_FILE_NOTES = [
   'not_published',
   'not_signed_in',
-  /** The file has another day than the one they have, which stays. */
+  /** The file has another day than the one they have, or one nobody can read. Theirs stays. */
   'keeps_days',
   'access_ended',
+  /** They had completed the course before it was taken from them. That stays. */
+  'completed',
 ] as const;
 export const AssignFileNote = z.enum(ASSIGN_FILE_NOTES);
 export type AssignFileNote = z.infer<typeof AssignFileNote>;
@@ -69,6 +71,8 @@ export const AssignFileRow = z.object({
   /** The days that are saved, each up to midnight UTC. Null for none, and where theirs stay. */
   due: z.iso.date().nullable(),
   ends: z.iso.date().nullable(),
+  /** An earlier due date that a rule gives them. It is the one that counts, and not `due`. */
+  earlierDue: z.iso.date().nullable(),
   outcome: AssignFileOutcome,
   /** Set for `refused` only. */
   reason: AssignFileReason.optional(),

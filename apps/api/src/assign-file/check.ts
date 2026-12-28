@@ -18,6 +18,7 @@ const rowOf = ({ line, person, course, ...rest }: Judged): AssignFileRow => ({
   courseTitle: course?.title ?? null,
   due: rest.due,
   ends: rest.ends,
+  earlierDue: rest.earlierDue,
   outcome: rest.outcome,
   ...(rest.reason && { reason: rest.reason }),
   ...(rest.otherLine && { otherLine: rest.otherLine }),
@@ -43,7 +44,7 @@ export async function checkAssignFile(
   raw: RawBody,
 ): Promise<AssignFileCheckResponse> {
   const file = readFile(await readUpload(raw, ASSIGN_FILE_LIMITS.bytes));
-  const judged = await weighLines(db, organisationId, file.lines);
+  const judged = await weighLines(db, organisationId, file);
   const shown = shownOf(judged);
   return {
     encoding: file.encoding,

@@ -23,6 +23,8 @@ export interface Placed {
 export interface Judged extends Placed, Days {
   outcome: AssignFileOutcome;
   otherLine?: number;
+  /** The due date that counts in place of `due`, when a rule gives an earlier one. */
+  earlierDue: string | null;
   notes: AssignFileNote[];
 }
 
@@ -43,20 +45,29 @@ function outcomeOf(held: HeldCourse | undefined): AssignFileOutcome {
   return held.byHand ? 'existing' : 'also';
 }
 
-const differs = (day: string | null, has: Date | null): boolean =>
-  day !== null && instantOf(day)?.getTime() !== has?.getTime();
+/** Whether a cell says something else than what they have. One that nobody can read does too. */
+const differs = (typed: string, day: string | null, has: Date | null): boolean =>
+  typed !== '' && (day === null || instantOf(day)?.getTime() !== has?.getTime());
 
 /** Whether the file has another day than one that stays. */
-function keepsDays(held: HeldCourse | undefined, asked: Days): boolean {
+function keepsDays({ typed }: AssignLine, held: HeldCourse | undefined, asked: Days): boolean {
   const kept = endKept(held);
+  const otherEnd = differs(typed.ends, asked.ends, kept);
   if (held && outcomeOf(held) === 'existing') {
-    return differs(asked.due, held.dueAt) || differs(asked.ends, kept);
+    return differs(typed.due, asked.due, held.dueAt) || otherEnd;
   }
-  return kept !== null && differs(asked.ends, kept);
+  return kept !== null && otherEnd;
+}
+
+/** The earliest due date counts, and saving does not change the one of a rule. */
+function earlierDue(held: HeldCourse | undefined, due: string | null): string | null {
+  const byRule = held && !held.removed ? held.ruleDueAt : null;
+  const day = byRule?.toISOString().slice(0, 'YYYY-MM-DD'.length);
+  return due !== null && day !== undefined && day < due ? day : null;
 }
 
 function notesOf(
-  { person, course }: Found,
+  { line, person, course }: Placed & Found,
   held: HeldCourse | undefined,
   { asked, now }: { asked: Days; now: Date },
 ): AssignFileNote[] {
@@ -64,8 +75,9 @@ function notesOf(
   const said: [AssignFileNote, boolean][] = [
     ['not_published', !course.published],
     ['not_signed_in', person.status === 'invited'],
-    ['keeps_days', keepsDays(held, asked)],
+    ['keeps_days', keepsDays(line, held, asked)],
     ['access_ended', kept !== null && kept <= now],
+    ['completed', held !== undefined && held.removed && held.completed],
   ];
   return said.flatMap(([note, holds]) => (holds ? [note] : []));
 }
@@ -77,6 +89,7 @@ const refused = (placed: Placed, reason: AssignFileReason, otherLine?: number): 
   otherLine,
   due: null,
   ends: null,
+  earlierDue: null,
   notes: [],
 });
 
@@ -90,11 +103,11 @@ function judge(placed: Placed & Found, known: Known): Judged {
     return refused(placed, reason);
   }
   const asked = daysOf(placed.line, known.dayPlace);
+  const due = outcome === 'existing' ? null : asked.due;
   return {
-    ...placed,
-    outcome,
-    due: outcome === 'existing' ? null : asked.due,
+    ...{ ...placed, outcome, due },
     ends: outcome === 'existing' || endKept(held) ? null : asked.ends,
+    earlierDue: earlierDue(held, due),
     notes: notesOf(placed, held, { asked, now: known.now }),
   };
 }
