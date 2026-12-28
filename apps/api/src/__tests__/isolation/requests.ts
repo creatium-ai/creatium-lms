@@ -153,6 +153,20 @@ const requests: Record<string, With | With[]> = {
     (a) => `/job-roles/${a.jobRole}`,
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
+  'GET /own-fields': at(() => '/own-fields'),
+  'POST /own-fields': at(
+    () => '/own-fields',
+    () => ({ name: 'New field', kind: 'text' }),
+  ),
+  'PUT /own-fields/order': at(
+    () => '/own-fields/order',
+    (a) => ({ ids: [a.ownField] }),
+  ),
+  'PATCH /own-fields/:id': at(
+    (a) => `/own-fields/${a.ownField}`,
+    () => ({ revision: 0, name: 'Updated field' }),
+  ),
+  'DELETE /own-fields/:id': at((a) => `/own-fields/${a.ownField}`),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
   'POST /org-units': at(

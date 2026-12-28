@@ -91,6 +91,17 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('id organisation_id name source source_id created_at updated_at'),
   },
   {
+    table: schema.ownFields,
+    moves: columns(
+      `id organisation_id about name kind position is_unique managers_see revision created_at
+       updated_at`,
+    ),
+  },
+  {
+    table: schema.ownFieldOptions,
+    moves: columns('id organisation_id field_id field_kind name position created_at'),
+  },
+  {
     table: schema.roleSkillTargets,
     moves: columns('organisation_id job_role_id skill_id target_level created_at updated_at'),
   },

@@ -16,6 +16,7 @@ const NAMELESS: Readonly<Record<string, string>> = {
   library_item: 'A deleted library item',
   group_role_mapping: 'A deleted sign-in group rule',
   skill: 'A deleted skill',
+  own_field: 'A deleted field',
   unit: 'A deleted team or division',
   connector: 'A connector that was removed',
   connector_app: 'A connector that was removed',

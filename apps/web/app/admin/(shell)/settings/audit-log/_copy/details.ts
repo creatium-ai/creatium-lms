@@ -53,6 +53,12 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   coachLink: 'link',
   coachPicture: 'picture',
 };
+const OWN_FIELD_PARTS: Readonly<Record<string, string>> = {
+  name: 'name',
+  options: 'choices',
+  managersSee: 'whether team managers see it',
+  isUnique: 'whether two people can have the same',
+};
 const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   unit: UNIT_FIELDS,
   course: COURSE_FIELDS,
@@ -61,6 +67,7 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   learning_path: PATH_FIELDS,
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
+  own_field: OWN_FIELD_PARTS,
   ai_provider: { endpoint: 'address' },
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {

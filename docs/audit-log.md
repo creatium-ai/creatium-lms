@@ -18,6 +18,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
   or removed. Each person added or removed by hand has a record too, so you can find it by person
 - Teams and divisions, and the people placed in them
+- The company's own fields: made, changed, put in another order and deleted, and who sees them
 - Courses: created or copied, changed, published, unpublished, deleted, restored, and deleted for good.
   A deleted course is deleted for good after 30 days, and then no one is named. The record of a deletion
   lists the ids of the enrollment rules and learning paths the course was in
@@ -49,8 +50,8 @@ old or the new name.
 
 There are four exceptions:
 
-- When a course, a learning path, a team or division, or a group is deleted, the record keeps the
-  name it had, so you can still see what it was. A person's name is never kept. What was deleted
+- When a course, a learning path, a team or division, a group, or a field of your own is deleted,
+  the record keeps the name it had, so you can still see what it was. A person's name is never kept. What was deleted
   before this was added stays without a name.
 - When somebody marks a course as completed by hand, the record keeps the day and the reason they
   wrote. Both stay in the log for good, also after the completion is undone.

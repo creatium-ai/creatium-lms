@@ -1,0 +1,71 @@
+import { type ownFields } from '../schema.js';
+
+type Stored = typeof ownFields.$inferSelect;
+export type OwnFieldAboutName = Stored['about'];
+
+export interface OwnFieldOption {
+  id: string;
+  name: string;
+}
+
+export interface OwnFieldRow extends Pick<
+  Stored,
+  'id' | 'about' | 'name' | 'kind' | 'isUnique' | 'managersSee' | 'revision'
+> {
+  /** In order. Empty for a field that is no list. */
+  options: OwnFieldOption[];
+}
+
+export interface NewOwnField extends Pick<
+  Stored,
+  'about' | 'name' | 'kind' | 'isUnique' | 'managersSee'
+> {
+  options?: readonly string[];
+  /** The same one again is the same field, for a request whose answer was lost. */
+  key?: string;
+}
+
+export interface GivenOption {
+  /** Left out for a new one. */
+  id?: string;
+  name: string;
+}
+
+export interface OwnFieldChanges {
+  /** The one the sender saw. */
+  revision: number;
+  name?: string;
+  /** All of them, in order. One that is left out is deleted. */
+  options?: readonly GivenOption[];
+  isUnique?: false;
+  managersSee?: boolean;
+}
+
+/** Passed in, so this package keeps no list of what the pages call things. */
+export interface OwnFieldRules {
+  /** How many fields a company can have about one thing. */
+  limit: number;
+  isReserved: (about: OwnFieldAboutName, name: string) => boolean;
+}
+
+/**
+ * `changed`: it is not what the sender saw. `not_a_list`: it has no choices. `busy`: somebody else
+ * held the fields of the company for too long. After any of them nothing was written.
+ */
+export type OwnFieldRefusal =
+  | 'not_found'
+  | 'name_taken'
+  | 'name_reserved'
+  | 'too_many'
+  | 'changed'
+  | 'not_a_list'
+  | 'no_such_option'
+  | 'option_taken'
+  | 'busy';
+
+export interface OwnFieldRefused {
+  ok: false;
+  refused: OwnFieldRefusal;
+}
+export type OwnFieldOutcome = { ok: true; field: OwnFieldRow } | OwnFieldRefused;
+export type OwnFieldOrderOutcome = { ok: true; fields: OwnFieldRow[] } | OwnFieldRefused;
