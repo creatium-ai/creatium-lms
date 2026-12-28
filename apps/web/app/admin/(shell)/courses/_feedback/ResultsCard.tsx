@@ -1,7 +1,7 @@
 'use client';
 
 import type { CourseSurvey, SurveyQuestion, SurveyResult } from '@open-lms/contracts';
-import { Meter, SectionCard } from '@open-lms/maker-ui';
+import { Meter } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { answersText, averageText, FEEDBACK_COPY as C } from './copy';
 import { RESULTS_ID } from './FeedbackSection';
@@ -62,7 +62,7 @@ export interface ResultsCardProps {
 /** What people answered, question by question. */
 export function ResultsCard({ courseId, survey, texts }: ResultsCardProps): JSX.Element {
   return (
-    <SectionCard id={RESULTS_ID} title={C.results} description={answersText(survey.answers)}>
+    <S.Card id={RESULTS_ID} title={C.results} description={answersText(survey.answers)}>
       <S.Stack>
         {survey.questions.map((question) => {
           const result = survey.results.find(({ questionId }) => questionId === question.id);
@@ -75,6 +75,6 @@ export function ResultsCard({ courseId, survey, texts }: ResultsCardProps): JSX.
           );
         })}
       </S.Stack>
-    </SectionCard>
+    </S.Card>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { MAX_SURVEY_QUESTIONS } from '@open-lms/contracts';
-import { Button, Checkbox, Notice, PlusIcon, SectionCard, Switch } from '@open-lms/maker-ui';
+import { Button, Checkbox, Notice, PlusIcon, Switch } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { FEEDBACK_COPY as C } from './copy';
@@ -45,7 +45,7 @@ export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
     }
   };
   return (
-    <SectionCard title={C.questions}>
+    <S.Card title={C.questions}>
       <form noValidate onSubmit={(event) => void submit(event)}>
         <S.Stack>
           <Switch
@@ -69,6 +69,6 @@ export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
         </S.Stack>
       </form>
       {isChanged ? <LeaveUnsaved isSaving={saving} leave={() => undefined} /> : null}
-    </SectionCard>
+    </S.Card>
   );
 }

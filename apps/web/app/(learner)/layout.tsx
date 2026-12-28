@@ -39,6 +39,12 @@ async function brandWithPicture() {
 const personOf = (me: Me): LearnerPerson => ({
   name: nameOf(me),
   hasAdminAccess: offersAdminArea(me),
+  canAssignCourses:
+    me.permissions.includes('courses.manage') &&
+    me.permissions.includes('people.read') &&
+    me.permissions.includes('enrolments.manage')
+      ? true
+      : undefined,
   manyLms: me.manyLms,
 });
 

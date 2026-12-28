@@ -5,7 +5,7 @@ import { FILL, GLASS_EDGE, ON_FILL, TEAL } from '../_course/tones';
 
 const STAR = 44;
 
-/** A glass card like the others beside it. A frame without glass of its own gives it one. */
+/** Room supplies its own dark surface for light text. */
 export const Root = styled('section')(({ theme }) => ({
   boxSizing: 'border-box',
   display: 'grid',
@@ -16,7 +16,7 @@ export const Root = styled('section')(({ theme }) => ({
   padding: theme.maker.space.lg,
   textAlign: 'start',
   color: theme.maker.text.primary,
-  background: 'var(--survey-glass, var(--glass))',
+  background: `var(--survey-glass, ${theme.palette.common.white})`,
   border: `var(--survey-edge, ${GLASS_EDGE})`,
   borderRadius: 'var(--corner, 18px)',
   '& [role="radio"]:not([aria-disabled="true"]) > [aria-hidden="true"]': {
@@ -81,6 +81,7 @@ export const Foot = styled('div')(({ theme }) => ({
   gap: theme.maker.space.md,
   '& > p': { ...theme.typography.bodySm, margin: 0, color: theme.maker.text.secondary },
   '& > div': { display: 'flex', gap: theme.maker.space.sm },
+  '& > div > button': { borderRadius: theme.maker.corner.controlMd },
   [theme.breakpoints.down('sm')]: {
     '& > div': { width: '100%' },
     '& > div > button': { flex: 1 },

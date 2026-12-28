@@ -1,6 +1,13 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { SectionCard } from '@open-lms/maker-ui';
+
+export const Card = styled(SectionCard)(({ theme }) => ({
+  backgroundColor: theme.palette.common.white,
+  '& button:not([role="switch"])': { borderRadius: theme.maker.corner.controlMd },
+  '& button[role="combobox"]:not(:disabled)': { backgroundColor: theme.palette.common.white },
+}));
 
 const ONE_COLUMN = 'minmax(0, 1fr)';
 
