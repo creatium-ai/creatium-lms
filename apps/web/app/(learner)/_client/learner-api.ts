@@ -7,6 +7,7 @@ import {
   FinishedSignIn,
   type FinishSignInBody,
   ItemLaunchResponse,
+  ItemPage,
   LaunchResponse,
   type LaunchResultBody,
   LaunchResultResponse,
@@ -40,6 +41,8 @@ export const OFFLINE = 'offline';
 const UNEXPECTED = 'unexpected';
 const BAD_GATEWAY = 502;
 const TIMEOUT_MS = 12_000;
+// Its web server waits 30 seconds for the last step of connecting an account.
+const FINISH_TIMEOUT_MS = 35_000;
 const ROOT = '/learner-api';
 
 interface ClientCall<T> {
@@ -49,6 +52,8 @@ interface ClientCall<T> {
   shape: ZodType<T>;
   /** Lets the request finish after the page has gone. */
   keepalive?: boolean;
+  /** For a call the server works on for longer; twelve seconds otherwise. */
+  timeoutMs?: number;
 }
 
 const SERVER_ERROR = 500;
@@ -81,7 +86,7 @@ function send(call: ClientCall<unknown>): Promise<Response> {
     credentials: 'same-origin',
     cache: 'no-store',
     keepalive: call.keepalive,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(call.timeoutMs ?? TIMEOUT_MS),
   });
 }
 
@@ -116,6 +121,10 @@ export const launch = (courseId: string): Promise<ClientResult<LaunchResponse>> 
 
 export const readOutline = (courseId: string): Promise<ClientResult<MyOutline>> =>
   callLearnerApi({ method: 'GET', path: `/me/courses/${courseId}/outline`, shape: MyOutline });
+
+/** The words around the package of an item. `at` is the item's address under `/me/courses/`. */
+export const readItemPage = (at: string): Promise<ClientResult<ItemPage>> =>
+  callLearnerApi({ method: 'GET', path: `/me/courses/${at}/page`, shape: ItemPage });
 
 export const launchItem = (
   courseId: string,
@@ -205,6 +214,7 @@ export const finishSignIn = (answer: FinishSignInBody): Promise<ClientResult<Fin
     path: '/me/connectors/finish',
     body: answer,
     shape: FinishedSignIn,
+    timeoutMs: FINISH_TIMEOUT_MS,
   });
 
 export const disconnect = (provider: string): Promise<ClientResult<null>> =>

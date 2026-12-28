@@ -53,7 +53,7 @@ function keepSaying(
   }, keepEveryMs);
 }
 
-/** The company the admin began in is gone, and so are its files. */
+/** Once more after the company is gone: a file may have been on its way until then. */
 async function clearOwnFiles({ store, log }: MoveInDeps, organisationId: string): Promise<void> {
   await clearFiles(store, organisationId).catch((err: unknown) => {
     const msg = 'the files of the empty company are still in storage';

@@ -122,7 +122,7 @@ test('every choice of the filter is read whole on the narrowest phone', async ({
   const courses = new CoursesPage(page);
   await signInAs('admin');
   await courses.open(REPORT);
-  for (const which of ['Done', 'Overdue', 'Not done', 'All learners']) {
+  for (const which of ['Done', 'Overdue', 'Not done', 'Not started', 'All learners']) {
     await courses.showLearners(which);
     expect(await isCut(courses.learnerFilter), which).toBe(false);
   }

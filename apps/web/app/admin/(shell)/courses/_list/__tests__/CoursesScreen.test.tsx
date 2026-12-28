@@ -234,6 +234,37 @@ describe('the courses list', () => {
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses', { scroll: false });
   });
 
+  it('offers a shared parent once and keeps the search when choosing it by keyboard', async () => {
+    const categories = ['Sales / East', 'sales / West', 'Salesforce / East'];
+    const state = { ...FIRST, q: 'price', after: 'c1', page: 2 };
+    const { rerender } = show(view({ categories, state }));
+    const parent = screen.getByRole('button', { name: /^sales$/i });
+    parent.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?q=price&category=Sales', {
+      scroll: false,
+    });
+    const selected = { ...FIRST, category: 'SALES' };
+    rerender(<CoursesScreen view={view({ categories, state: selected })} />);
+    expect(screen.getByRole('button', { name: 'Sales', pressed: true })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Sales / East' }));
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?category=Sales+%2F+East', {
+      scroll: false,
+    });
+  });
+
+  it('shows intermediate categories in More and leaves ordinary slashes alone', async () => {
+    const categories = ['A/B', 'B', 'C', 'D', 'Sales', 'Sales / North / Field'];
+    show(view({ categories }));
+    expect(screen.getByRole('button', { name: 'A/B' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'A' })).toBeNull();
+    await userEvent.click(screen.getByLabelText('More categories'));
+    await userEvent.click(await screen.findByRole('option', { name: 'Sales / North' }));
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?category=Sales+%2F+North', {
+      scroll: false,
+    });
+  });
+
   it('keeps four categories in the row, and the rest in a menu', async () => {
     const categories = ['A', 'B', 'C', 'D', 'E', 'F'];
     const { rerender } = show(view({ categories }));

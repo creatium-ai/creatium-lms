@@ -65,9 +65,8 @@ function registerCourseReports(api: Api, db: () => Database): void {
   });
 
   /**
-   * The people of a course and how far they are: everyone ever enrolled, or only those who
-   * finished, did not, or are late, and only those of one team or one group. Reports and
-   * certificates read it.
+   * Reports and certificates use this list of everyone ever enrolled in the course.
+   * Readers can filter by progress, team or group.
    */
   api.route({
     method: 'get',
@@ -107,8 +106,8 @@ function registerLearnersFile(api: Api, db: () => Database): void {
     handler: async ({ principal, scope, params: { courseId }, query, requestId }) => {
       await mustSeeAmong(db(), { principal, scope }, query);
       const { csv, rows } = await learnersFile(db(), { scope, courseId, ...query });
-      const { status: filter, ...among } = query;
-      const details = { filter, rows: String(rows), ...among };
+      const { status: filter, unitId, groupId } = query;
+      const details = { filter, rows: String(rows), unitId, groupId };
       await recordLearnersFile(db(), actorOf(principal, requestId), courseId, details);
       return csv;
     },
