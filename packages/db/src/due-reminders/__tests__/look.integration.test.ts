@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { joinGroup } from '../../__tests__/enrolment-rules.js';
 import { seedGroup } from '../../__tests__/groups.js';
-import { seedAssignment, seedPath } from '../../__tests__/learning-paths.js';
+import { dropAssignment } from '../../__tests__/learning-paths.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -94,6 +94,52 @@ describe('the day of a reminder', () => {
   });
 });
 
+describe('a course that a learning path asks for as well', () => {
+  it.each([
+    ['sooner', 20, 7, [-7]],
+    ['sooner, and its days are not today', 7, 3, []],
+    ['later', 7, 20, [-7]],
+    ['later, on its own day', 20, 30, []],
+  ])('counts from the soonest of the two days: the path %s', async (_which, own, path, days) => {
+    const courseId = await give(own);
+    await w.pathAsks(t.db, { org, userId: someone, courseId }, path);
+    expect(await look()).toEqual(days.map((which) => [courseId, which]));
+  });
+
+  it('counts from its own day once the path is taken away', async () => {
+    const courseId = await give(7);
+    const asked = await w.pathAsks(t.db, { org, userId: someone, courseId }, 3);
+    expect(await look()).toEqual([]);
+    await dropAssignment(t.db, asked);
+    expect(await look()).toEqual([[courseId, -7]]);
+  });
+});
+
+describe('a course with several days, once the reminders of the earlier one are over', () => {
+  it.each<[string, number, number[], number[]]>([
+    ['the path is long over, its own day is ahead', 7, [-20], [-7]],
+    ['the path had its last reminder yesterday', 7, [-8], [-7]],
+    ['the path has its last reminder today', 7, [-7], [7]],
+    ['its own day passed yesterday', -1, [-20], [1]],
+    ['its own day is long over, the path is ahead', -20, [1], [-1]],
+    ['one path is long over, another is ahead', 30, [-20, 7], [-7]],
+    ['all are long over', -10, [-20], []],
+  ])('%s', async (_what, own, paths, days) => {
+    const courseId = await give(own);
+    for (const path of paths) {
+      await w.pathAsks(t.db, { org, userId: someone, courseId }, path);
+    }
+    expect(await look()).toEqual(days.map((which) => [courseId, which]));
+  });
+
+  it('is so the day after it was due when the company wants none after that', async () => {
+    await t.db.update(dueReminderSettings).set({ daysAfter: [] });
+    const courseId = await give(1);
+    await w.pathAsks(t.db, { org, userId: someone, courseId }, -1);
+    expect(await look()).toEqual([[courseId, -1]]);
+  });
+});
+
 describe('who gets none', () => {
   const past = new Date(Date.now() - 1000);
   const gone = { status: 'deactivated', deactivatedAt: past } as const;
@@ -114,9 +160,7 @@ describe('who gets none', () => {
   });
 
   it('somebody whose learning path has a due date, and not the course', async () => {
-    const path = await seedPath(t.db, org, [await seedCourse(t.db, org)]);
-    const dueAt = w.endOfDay(7);
-    await seedAssignment(t.db, org, path, { kind: 'person', userId: someone }, { dueAt });
+    await w.pathAsks(t.db, { org, userId: someone, courseId: await seedCourse(t.db, org) }, 7);
     expect(await t.db.$count(enrolments, eq(enrolments.userId, someone))).toBe(1);
     expect(await look()).toEqual([]);
   });

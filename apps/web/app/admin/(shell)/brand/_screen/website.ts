@@ -31,7 +31,12 @@ function refusal(status: number, reply: unknown): Proposal<never> {
 }
 
 // Searches run outside the server action queue so Publish never waits for a slow website.
-async function propose<T>(input: unknown, path: string, shape: ZodType<T>): Promise<Proposal<T>> {
+async function propose<T>(
+  input: unknown,
+  path: string,
+  shape: ZodType<T>,
+  signal?: AbortSignal,
+): Promise<Proposal<T>> {
   try {
     const answer = await fetch(path, {
       method: 'POST',
@@ -39,7 +44,7 @@ async function propose<T>(input: unknown, path: string, shape: ZodType<T>): Prom
       cache: 'no-store',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(input),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.any([AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]),
     });
     if (!answer.ok) {
       return refusal(answer.status, await answer.json().catch(() => null));
@@ -51,10 +56,16 @@ async function propose<T>(input: unknown, path: string, shape: ZodType<T>): Prom
   }
 }
 
-export function suggestBrand(input: unknown): Promise<Proposal<WebsiteBrandAnswer>> {
-  return propose(input, '/admin-api/website-brand', WebsiteBrandAnswer);
+export function suggestBrand(
+  input: unknown,
+  signal?: AbortSignal,
+): Promise<Proposal<WebsiteBrandAnswer>> {
+  return propose(input, '/admin-api/website-brand', WebsiteBrandAnswer, signal);
 }
 
-export function suggestPictures(input: unknown): Promise<Proposal<WebsitePictures>> {
-  return propose(input, '/admin-api/website-pictures', WebsitePictures);
+export function suggestPictures(
+  input: unknown,
+  signal?: AbortSignal,
+): Promise<Proposal<WebsitePictures>> {
+  return propose(input, '/admin-api/website-pictures', WebsitePictures, signal);
 }

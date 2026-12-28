@@ -20,7 +20,7 @@ test.skip(noMockApi, 'signs in through the mock API');
 async function unpublish(courses: CoursesPage, id: string): Promise<void> {
   await courses.openCourse(id);
   await courses.openTab('Details');
-  await courses.button('Unpublish').click();
+  await courses.chooseCourseAction('Unpublish');
   await courses.confirm('Unpublish').click();
   await expect(courses.main.getByText(/^Unpublished\./)).toBeVisible();
 }

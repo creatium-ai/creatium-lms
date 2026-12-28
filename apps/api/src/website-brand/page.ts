@@ -22,13 +22,18 @@ function sheetOf(link: Element, base: string): string | undefined {
   return isUsed ? URL.parse(attributeOf(link, 'href') ?? '', base)?.href : undefined;
 }
 
+function tintOf(element: Element, name: string) {
+  const color = colorOf(attributeOf(element, name)?.slice(0, MOST.color) ?? '');
+  return color && isColorful(color) ? color : undefined;
+}
+
 type Read = (element: Element, page: Page, base: string) => void;
 const READ = new Map<string, Read>([
   [
     'link',
     (element, page, base) => {
       if (attributeOf(element, 'rel')?.toLowerCase().trim() === 'mask-icon') {
-        page.maskColor ??= attributeOf(element, 'color')?.slice(0, MOST.color);
+        page.maskColor ??= tintOf(element, 'color');
       }
       const isRoom = page.sheets.length < MOST.sheets;
       const sheet = isRoom ? sheetOf(element, base) : undefined;
@@ -51,10 +56,7 @@ const READ = new Map<string, Read>([
     (element, page) => {
       const isDark = attributeOf(element, 'media')?.toLowerCase().includes('dark');
       if (attributeOf(element, 'name')?.toLowerCase() === 'theme-color' && !isDark) {
-        const color = colorOf(attributeOf(element, 'content')?.slice(0, MOST.color) ?? '');
-        if (color && isColorful(color)) {
-          page.themeColor ??= color;
-        }
+        page.themeColor ??= tintOf(element, 'content');
       }
     },
   ],

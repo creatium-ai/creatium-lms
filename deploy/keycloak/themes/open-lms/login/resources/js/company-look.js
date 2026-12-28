@@ -72,8 +72,10 @@ function setIcon(address, web, own, logo = false) {
   if (!address || address.includes('\\') || !/^(\/(?!\/)|https:\/\/)\S+$/.test(address)) {
     return;
   }
-  const url = URL.parse(address, web || undefined);
-  if (!url) {
+  let url;
+  try {
+    url = new URL(address, web || undefined);
+  } catch {
     return;
   }
   const image = new Image();

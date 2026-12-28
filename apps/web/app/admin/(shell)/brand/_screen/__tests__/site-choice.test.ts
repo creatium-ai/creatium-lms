@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { WebsiteBrand } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { websiteColors, websiteFile } from '../site-choice';
+import { websiteChoice, websiteColors, websiteFile } from '../site-choice';
 
 const empty: WebsiteBrand = {
   colors: { main: null, second: null, accent: null, page: null, card: null, text: null },
@@ -28,6 +28,10 @@ describe('a website proposal', () => {
     expect(
       websiteColors({ ...empty, colors: { ...empty.colors, second: '#000000' }, strongest }),
     ).toEqual(['#000000', ...strongest.slice(0, 4)]);
+  });
+  it('keeps the strongest colors as dots when there is no main color', () => {
+    const strongest = ['#F26D1E', '#1234BB'];
+    expect(websiteChoice({ ...empty, strongest })).toEqual({ main: null, colors: strongest });
   });
   it('passes the picture bytes to the upload flow', async () => {
     const picture = websiteFile({ contentType: 'image/png', data: 'AP+A' });

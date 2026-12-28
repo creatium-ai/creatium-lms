@@ -41,13 +41,13 @@ export class BrandPage {
     });
   }
 
-  /** Where every card of the page starts, from the top of the page. */
+  /** Where every card of the page starts, from the top of the page. Keep fractions until after comparing gaps. */
   cardTops(): Promise<number[]> {
     return this.page
       .getByRole('main')
       .locator('section')
       .evaluateAll((cards) =>
-        cards.map((card) => Math.round(card.getBoundingClientRect().top + window.scrollY)),
+        cards.map((card) => card.getBoundingClientRect().top + window.scrollY),
       );
   }
 

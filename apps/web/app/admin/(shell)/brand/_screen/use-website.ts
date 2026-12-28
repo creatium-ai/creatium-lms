@@ -1,8 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { WebsiteLogo, WebsitePictures } from '@open-lms/contracts';
-import { websiteColors, websiteFile } from './site-choice';
+import { websiteChoice, websiteFile } from './site-choice';
 import type { BrandDraft } from './use-brand';
 import { suggestBrand, suggestPictures } from './website';
 import { failureOf } from './copy';
@@ -15,7 +15,7 @@ const problems = {
   busy: 'Please wait a moment before trying again.',
   refused: 'Ask an administrator for permission to read website suggestions.',
   signed_out: 'Sign in again to look up a website.',
-  failed: 'We couldn’t read this website. Try again or choose your own colors and pictures below.',
+  failed: 'We could not read this website. Check the address, or add your logo below.',
 };
 
 interface Found extends WebsitePictures {
@@ -23,48 +23,52 @@ interface Found extends WebsitePictures {
   errors: string[];
   addedLogo: boolean;
   addedIcon: boolean;
-  addedColor: boolean;
+  previousIcon: BrandDraft['unsaved']['pictures']['icon'];
+  previousLogo: BrandDraft['unsaved']['pictures']['logo'];
+  main: string | null;
 }
 
 const failed = () => ({ kind: 'failed' }) as const;
-async function search(address: string) {
+async function search(address: string, signal: AbortSignal) {
   const [look, pictures] = await Promise.all([
-    suggestBrand({ address }).catch(failed),
-    suggestPictures({ address }).catch(failed),
+    suggestBrand({ address }, signal).catch(failed),
+    suggestPictures({ address }, signal).catch(failed),
   ]);
   const errors = [look, pictures].flatMap((answer) =>
     answer.kind === 'ready' ? [] : [problems[answer.kind]],
   );
   return {
-    colors: look.kind === 'ready' ? websiteColors(look.value.brand) : [],
+    ...websiteChoice(look.kind === 'ready' ? look.value.brand : null),
     ...(pictures.kind === 'ready' ? pictures.value : { logos: [], photos: [] }),
     errors: [...new Set(errors)],
   };
 }
 
 function summary(found: Found, brand: BrandDraft): string {
-  const logo = found.addedLogo && !!brand.unsaved.pictures.logo;
-  const color = found.addedColor && found.colors.includes(brand.unsaved.look?.mainColor ?? '');
-  const icon = found.addedIcon && !!brand.unsaved.pictures.icon;
-  const parts = [logo && 'logo', icon && 'tab icon', color && 'colors'].filter(
-    (part): part is string => typeof part === 'string',
-  );
+  const { logo, icon } = brand.unsaved.pictures;
+  const parts = [
+    found.addedLogo && logo && logo !== found.previousLogo && 'logo',
+    found.addedIcon && icon && icon !== found.previousIcon && 'tab icon',
+    found.main === brand.unsaved.look?.mainColor && 'color',
+  ].filter((part): part is string => typeof part === 'string');
   if (!parts.length) {
-    return noDraft(found);
+    return choices(found);
   }
-  const what = new Intl.ListFormat('en').format(parts);
-  return what.charAt(0).toUpperCase() + what.slice(1) + ' added. Not live until you publish.';
+  const what = new Intl.ListFormat('en-US').format(parts);
+  return what.charAt(0).toUpperCase() + what.slice(1) + ' added';
 }
 
-function noDraft(found: Found) {
-  if (found.errors.length || found.colors.length || found.logos.length || found.icon) {
-    return '';
+function choices(found: Found) {
+  if (found.colors.length) {
+    return 'Choose a color';
   }
-  return found.photos.length ? 'Choose your own below.' : 'Nothing found. Choose your own below.';
+  if (found.photos.length) {
+    return 'Photos found';
+  }
+  return found.errors.length || found.logos.length || found.icon ? '' : 'Nothing found.';
 }
 
 interface Turns {
-  search: number;
   icon: number;
   logo: number;
   color: number;
@@ -74,24 +78,23 @@ async function lookup(
   address: string,
   draft: BrandDraft,
   edits: Turns,
+  signal: AbortSignal,
 ): Promise<Found | undefined> {
-  const turn = ++edits.search;
   const before = { ...edits };
-  const current = () => turn === edits.search;
-  const result = await search(address.trim());
+  const current = () => !signal.aborted;
+  const result = await search(address.trim(), signal);
   if (!current()) {
     return;
   }
-  const main = result.colors[0];
-  const addedColor = !!main && before.color === edits.color;
-  if (addedColor) {
+  const main = before.color === edits.color ? result.main : null;
+  if (main) {
     draft.suggestColor(main);
   }
   async function suggest(kind: 'logo' | 'icon', picture: WebsiteLogo | undefined) {
     if (!picture || before[kind] !== edits[kind]) {
       return false;
     }
-    await draft.pick(kind, websiteFile(picture), current);
+    await draft.pick(kind, websiteFile(picture), () => current() && before[kind] === edits[kind]);
     return true;
   }
   const [addedLogo, addedIcon] = await Promise.all([
@@ -103,10 +106,29 @@ async function lookup(
   }
   return {
     ...result,
-    addedColor,
-    addedIcon: addedIcon && before.icon === edits.icon,
+    main: before.color === edits.color ? main : null,
     addedLogo: addedLogo && before.logo === edits.logo,
+    addedIcon: addedIcon && before.icon === edits.icon,
+    previousIcon: draft.unsaved.pictures.icon,
+    previousLogo: draft.unsaved.pictures.logo,
   };
+}
+
+function useRunning(setLoading: (loading: boolean) => void) {
+  const running = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const stop = () => running.current?.abort();
+    const leave = () => {
+      stop();
+      setLoading(false);
+    };
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      stop();
+    };
+  }, []);
+  return running;
 }
 
 export type Website = ReturnType<typeof useWebsite>['site'];
@@ -117,22 +139,27 @@ export function useWebsite(draft: BrandDraft) {
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [found, setFound] = useState<Found>();
-  const turns = useRef({ search: 0, logo: 0, icon: 0, color: 0 });
+  const turns = useRef({ logo: 0, icon: 0, color: 0 });
+  const running = useRunning(setLoading);
   function edit(value: string) {
-    turns.current.search++;
+    running.current?.abort();
     setAddress(value);
     setLoading(false);
     setFound(undefined);
   }
   const find = async () => {
-    if (!address.trim() || loading) {
+    if (!address.trim()) {
       return;
     }
+    running.current?.abort();
+    const controller = new AbortController();
+    running.current = controller;
     setLoading(true);
-    const result = await lookup(address, draft, turns.current);
+    const result = await lookup(address, draft, turns.current, controller.signal);
     if (!result) {
       return;
     }
+    running.current = null;
     setFound(result);
     setLoading(false);
   };

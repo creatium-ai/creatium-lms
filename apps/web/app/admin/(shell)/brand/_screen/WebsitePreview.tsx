@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, SectionCard, TextField } from '@open-lms/maker-ui';
+import { Button, SectionCard, Spinner, TextField } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import { COPY } from './copy';
 import type { Website } from './use-website';
@@ -19,14 +19,15 @@ export function WebsitePreview({ site }: { site: Website }): JSX.Element {
         <SearchResult site={site} change={change} />
       ) : (
         <Form
+          aria-busy={site.loading || undefined}
           onSubmit={(event) => {
             event.preventDefault();
             void site.find();
           }}
         >
           <Address site={site} editing={editing} />
-          <Button type="submit" loading={site.loading} busyLabel="Reading the website…">
-            Get my brand
+          <Button type="submit" startIcon={site.loading ? <Spinner size="xs" /> : undefined}>
+            {site.loading ? 'Reading the website...' : 'Get my brand'}
           </Button>
         </Form>
       )}

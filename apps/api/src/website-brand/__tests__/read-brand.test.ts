@@ -113,6 +113,12 @@ describe('the second color', () => {
 });
 
 describe('the strongest colors', () => {
+  it('offers faint evidence as a choice without setting the main color', async () => {
+    const brand = await withStyle('.tag{color:#f26d1e}.badge{color:#f26d1e}');
+    expect(brand?.colors.main).toBeNull();
+    expect(brand?.strongest).toEqual(['#F26D1E']);
+  });
+
   it('are at most six clearly different ones, with a dark button among them', async () => {
     const often = (color: string) => `.x { background: ${color} }`.repeat(12);
     const many = ['#cc7700', '#7a9900', '#0a7d99', '#4433bb', '#bb33aa', '#cc0044'].map(often);
@@ -278,6 +284,16 @@ describe('colors of invented sites', () => {
       expect(await withStyle(':root{--brand:' + value + '}')).toBeNull();
     },
   );
+  it.each([
+    ['.btn-primary, .btn-primary:hover', '#F26D1E'],
+    ['.btn:focus, .btn', '#F26D1E'],
+    ['.btn:is(.one, .two):hover, .btn:active', '#1234BB'],
+    ['.btn:where(.one, .two):focus, .btn:not(.one, .two):hover', '#1234BB'],
+    ['.btn[data-name="one,two"]:hover, .btn:visited', '#1234BB'],
+  ])('checks each state in %s', async (selectors, main) => {
+    const css = selectors + '{background:#f26d1e} a{color:#1234bb}';
+    expect((await colorsFrom(css))?.main).toBe(main);
+  });
   it('keeps interaction states out of the main color', async () => {
     const css =
       ':root{--brand-hover-bg:#993500;--primary:#f26d1e}' +
@@ -303,6 +319,14 @@ describe('colors of invented sites', () => {
     '<svg viewBox="0 0 20 20"><path fill="#111" d="M0 0h1"/>' +
     '<circle fill="#3366bb" r="2"/><path style="fill:#f26d1e" d="M2 2h2"/>' +
     '<path stroke="#f26d1e" d="M2 3h2"/></svg>';
+  it('uses a mask tint only after the page and logo', async () => {
+    const mask = '<link rel="mask-icon" color="#5bbad5">';
+    expect((await colorsFrom('.btn{background:#f26d1e}'.repeat(3), mask))?.main).toBe('#F26D1E');
+    expect((await colorsFrom('a{color:#1234bb}', mask))?.main).toBe('#1234BB');
+    expect(
+      (await colorsFrom('', mask + '<header><a href="/">' + mark + '</a></header>'))?.main,
+    ).toBe('#F26D1E');
+  });
   it('takes the most frequent colorful paint in the home mark, keeping the page font', async () => {
     const header = '<header><a href="/">' + mark + '</a></header>';
     const result = await withStyle('body{font-family:Inter}', header);

@@ -343,7 +343,10 @@ describe('what is not live yet', () => {
       expect(bar()).toBe('2 changes are not live yet: Learner theme, Learner home'),
     );
     expect(screen.getByRole('status', { name: COPY.state }).textContent).toBe(bar());
-    expect(screen.getAllByText(COPY.notLive)).toHaveLength(2);
+    expect(screen.getAllByText(COPY.notLive)).toHaveLength(3);
+    expect(document.querySelector('[data-live-state] [aria-hidden="true"]')?.textContent).toBe(
+      COPY.notLive,
+    );
     expect(within(card(COPY.pictures)).getByText(COPY.notLive)).toBeTruthy();
     expect(screen.queryByText('Everything here is live.')).toBeNull();
   });
