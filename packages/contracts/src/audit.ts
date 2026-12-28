@@ -19,6 +19,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'learning_path',
   'skill',
   'unit',
+  'job_role',
   'connector',
   'connector_app',
   'ai_provider',

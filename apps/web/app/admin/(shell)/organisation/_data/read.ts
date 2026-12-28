@@ -2,6 +2,7 @@ import 'server-only';
 import {
   ListOrgUnitsQuery,
   SkillList,
+  type JobRoleList,
   type OrgUnit,
   type OrgUnitList,
   type OrgUnitMemberList,
@@ -10,7 +11,13 @@ import {
 import { z } from 'zod';
 import { callAdminApi, type ApiResult } from '../../../../_api/admin-call';
 import type { Me } from '../../../../_api/me';
-import { fetchManagers, fetchMembers, fetchUnit, fetchUnits } from '../../../../_api/org-units';
+import {
+  fetchJobRoles,
+  fetchManagers,
+  fetchMembers,
+  fetchUnit,
+  fetchUnits,
+} from '../../../../_api/org-units';
 import { answerOf, type Answer } from './answer';
 import { readUnitPage, type UnitPage } from './unit-page';
 
@@ -26,6 +33,7 @@ const Query = z.discriminatedUnion('view', [
     /** How far each unit is, too. Not for a search. */
     progress: z.literal('true').optional(),
   }),
+  z.strictObject({ view: z.literal('jobs'), cursor: Cursor }),
   z.strictObject({ view: z.literal('unit'), id: Id }),
   z.strictObject({
     view: z.literal('members'),
@@ -40,7 +48,18 @@ const Query = z.discriminatedUnion('view', [
 type Query = z.infer<typeof Query>;
 
 export type DataOf =
-  OrgUnitList | UnitPage | OrgUnit | OrgUnitMemberList | UnitRoleHolderList | SkillList;
+  | JobRoleList
+  | OrgUnitList
+  | UnitPage
+  | OrgUnit
+  | OrgUnitMemberList
+  | UnitRoleHolderList
+  | SkillList;
+
+function askSkills(cursor?: string): Promise<ApiResult<SkillList>> {
+  const suffix = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return callAdminApi({ path: `/skills${suffix}`, shape: SkillList });
+}
 
 function askUnits(query: Extract<Query, { view: 'units' }>, me: Me): Promise<ApiResult<UnitPage>> {
   const page = { parentId: query.parent, cursor: query.cursor };
@@ -49,13 +68,12 @@ function askUnits(query: Extract<Query, { view: 'units' }>, me: Me): Promise<Api
 
 function ask(query: Query, me: Me): Promise<ApiResult<DataOf>> {
   switch (query.view) {
-    case 'skills': {
+    case 'skills':
+    case 'jobs':
       if (!me.permissions.includes('org.manage')) {
         return Promise.resolve({ ok: false, kind: 'forbidden' });
       }
-      const suffix = query.cursor ? `?cursor=${encodeURIComponent(query.cursor)}` : '';
-      return callAdminApi({ path: `/skills${suffix}`, shape: SkillList });
-    }
+      return query.view === 'jobs' ? fetchJobRoles(query.cursor) : askSkills(query.cursor);
     case 'units':
       return askUnits(query, me);
     case 'unit':
@@ -71,7 +89,7 @@ function ask(query: Query, me: Me): Promise<ApiResult<DataOf>> {
   }
 }
 
-/** One read the browser asks for while the page is open: units, people, managers or skills. */
+/** One read from the open Teams page, including its job titles and skills. */
 export async function readData(params: URLSearchParams, me: Me): Promise<Answer<DataOf>> {
   const query = Query.safeParse(Object.fromEntries(params));
   if (!query.success) {

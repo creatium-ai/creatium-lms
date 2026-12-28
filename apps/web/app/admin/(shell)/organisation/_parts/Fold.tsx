@@ -49,7 +49,7 @@ interface FoldProps {
   /** Open from the start, where what is inside is short. */
   startsOpen?: boolean;
   /** Lists that fetch their own data can wait until the panel opens. */
-  mountOnOpen?: boolean;
+  lazy?: boolean;
   children: ReactNode;
 }
 
@@ -58,7 +58,7 @@ export function Fold({
   title,
   line = '',
   startsOpen = false,
-  mountOnOpen,
+  lazy,
   children,
 }: FoldProps): JSX.Element {
   const [open, setOpen] = useState(startsOpen);
@@ -76,7 +76,7 @@ export function Fold({
         <ChevronDownIcon size={20} />
       </Toggle>
       <Panel id={panel} hidden={!open}>
-        {open || !mountOnOpen ? children : null}
+        {open || !lazy ? children : null}
       </Panel>
     </div>
   );

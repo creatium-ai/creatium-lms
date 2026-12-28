@@ -165,7 +165,7 @@ function SkillRows(): JSX.Element {
 export function Skills(): JSX.Element {
   return (
     <LineCard aria-label="Skills">
-      <Fold title="Skills" mountOnOpen>
+      <Fold title="Skills" lazy>
         <SkillRows />
       </Fold>
     </LineCard>

@@ -13,6 +13,7 @@ const {
   courses,
   groupRoleMappings,
   groups,
+  jobRoles,
   libraryItems,
   ltiPlatformKeys,
   ltiTools,
@@ -129,7 +130,7 @@ const platformKeys: Lookup = async (tx, _organisationId, ids) => {
 };
 
 const namesOf =
-  (table: typeof groups | typeof orgUnits | typeof skills): Lookup =>
+  (table: typeof groups | typeof orgUnits | typeof jobRoles | typeof skills): Lookup =>
   async (tx, organisationId, ids) => {
     const { id, name, organisationId: owner } = table;
     const rows = await tx
@@ -177,6 +178,7 @@ const LOOKUPS = new Map<string, Lookup>([
   ['lti_platform_key', platformKeys],
   ['skill', namesOf(skills)],
   ['unit', namesOf(orgUnits)],
+  ['job_role', namesOf(jobRoles)],
   ['connector', providersOf(connectorConnections)],
   ['connector_app', providersOf(connectorApps)],
   ['ai_provider', providersOf(aiProviderKeys)],

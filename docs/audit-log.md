@@ -24,6 +24,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - What a course asks for as feedback after it. The answers are not in the audit log
 - People enrolled in a course by hand, and enrollments taken back by hand
 - A course marked as completed for somebody by hand, and that completion undone
+- Pictures made for a course by AI: who asked for one, or that it was made for a new course
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
 - Video uploads, and the course a video is put in or taken out of
 - Captions of a video: added, replaced and removed

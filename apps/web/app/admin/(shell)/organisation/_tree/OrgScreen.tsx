@@ -6,6 +6,7 @@ import { PageStack } from '../../../_ui/parts';
 import { INTRO } from '../_copy/org-tree';
 import type { Answer } from '../_data/answer';
 import type { UnitPage } from '../_data/unit-page';
+import { JobRoles } from '../_parts/JobRoles';
 import { Skills } from '../_parts/Skills';
 import { AddUnit } from '../_unit/AddUnit';
 import { UnitLoading } from '../_unit/UnitLoading';
@@ -27,7 +28,8 @@ function Panels({ header, children }: PanelsProps): JSX.Element {
         <PageStack>
           {header}
           <TreePanel />
-          {canManage ? <Skills /> : null}
+          {canManage && <JobRoles />}
+          {canManage && <Skills />}
         </PageStack>
       </div>
       <div data-part="unit">{opening ? <UnitLoading /> : children}</div>
