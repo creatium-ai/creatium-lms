@@ -1,6 +1,5 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
 import { Button } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { FilterMenu } from '../../../_list/FilterMenu';
@@ -11,20 +10,6 @@ import { EXPORT_COPY as C, LEARNERS_COPY, onlyText, STATUS_WORDS } from './learn
 import type { Listed } from './load';
 import * as S from './styles';
 import type { useLearnerList } from './useLearnerList';
-
-// The status filter has its own row above the two export actions on a phone.
-const StatusFilter = styled(S.Filter)(({ theme }) => ({
-  [theme.breakpoints.down('sm')]: { '& > span': { maxWidth: 'none' } },
-}));
-
-const FileActions = styled('div')(({ theme }) => ({
-  display: 'flex',
-  gap: theme.maker.space.sm,
-  [theme.breakpoints.down('sm')]: {
-    flex: '1 1 100%',
-    '& > button': { flex: '1 1 0' },
-  },
-}));
 
 export interface LearnersBarProps {
   list: ReturnType<typeof useLearnerList>;
@@ -48,28 +33,21 @@ function leadOf({ status, among, rows }: Listed, everyone: boolean): string | nu
   return everyone ? LEARNERS_COPY.everyone : LEARNERS_COPY.teams;
 }
 
-function ExportButtons({ list, view }: Pick<LearnersBarProps, 'list' | 'view'>): JSX.Element {
+function ExportButton({ list, view }: Pick<LearnersBarProps, 'list' | 'view'>): JSX.Element {
   const { file } = list;
   return (
-    <FileActions>
-      <ExportFields
-        fields={list.fields}
-        onApply={list.setFields}
-        disabled={file.busy || view.rows.length === 0}
-      />
-      <S.Export>
-        <Button
-          variant="secondary"
-          onClick={file.run}
-          loading={file.busy}
-          busyLabel={C.busy}
-          // The filters leave nobody, so there is nothing to save.
-          disabled={view.rows.length === 0}
-        >
-          {C.label}
-        </Button>
-      </S.Export>
-    </FileActions>
+    <S.Export>
+      <Button
+        variant="secondary"
+        onClick={file.run}
+        loading={file.busy}
+        busyLabel={C.busy}
+        // The filters leave nobody, so there is nothing to save.
+        disabled={view.rows.length === 0}
+      >
+        {C.label}
+      </Button>
+    </S.Export>
   );
 }
 
@@ -87,14 +65,19 @@ export function LearnersBar(props: LearnersBarProps): JSX.Element {
     <S.Bar>
       <S.Head>
         <AmongFilter chosen={view.among ?? null} groups={groups} onChoose={list.choose} />
-        <StatusFilter>
+        <S.Filter>
           <FilterMenu words={STATUS_WORDS[view.status]} items={items} />
-        </StatusFilter>
+        </S.Filter>
         {lead === null ? null : <S.Lead data-names={view.among ? '' : undefined}>{lead}</S.Lead>}
         <S.Ends>
-          <ExportButtons list={list} view={view} />
+          <ExportButton list={list} view={view} />
           {children}
         </S.Ends>
+        <ExportFields
+          fields={list.fields}
+          onApply={list.setFields}
+          disabled={list.file.busy || view.rows.length === 0}
+        />
       </S.Head>
     </S.Bar>
   );

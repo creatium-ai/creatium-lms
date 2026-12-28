@@ -17,6 +17,7 @@ export const DETAILS_FORM_ID = 'new-course-details';
 type Moving = Pick<NewCourseState, 'step' | 'go'>;
 
 interface FinishProps extends Pick<Moving, 'go'> {
+  isLive: boolean;
   main: MainStep;
   /** The picture the course is saved with is not ready yet. */
   isWaiting: boolean;
@@ -24,7 +25,14 @@ interface FinishProps extends Pick<Moving, 'go'> {
   save: (how: Finishing) => Promise<void>;
 }
 
-function Finish({ main, isWaiting, saving, save, go }: FinishProps): JSX.Element {
+function Finish({ main, isWaiting, saving, save, go, isLive }: FinishProps): JSX.Element {
+  if (isLive) {
+    return (
+      <Button size="lg" loading={saving !== null || isWaiting} onClick={() => void save('draft')}>
+        {C.saveLive}
+      </Button>
+    );
+  }
   const canPublish = main === 'publish';
   return (
     <FinishButtons
@@ -79,7 +87,9 @@ export interface StepButtonsProps
 function Onward(props: StepButtonsProps): JSX.Element | null {
   const { step, go, isFirst, main, reading, saving, save } = props;
   if (step === 'preview') {
-    return <Finish {...{ main, saving, save, go }} isWaiting={reading.isReading} />;
+    return (
+      <Finish {...{ main, saving, save, go }} isLive={props.isLive} isWaiting={reading.isReading} />
+    );
   }
   return isFirst ? null : <NextButton step={step} go={go} />;
 }

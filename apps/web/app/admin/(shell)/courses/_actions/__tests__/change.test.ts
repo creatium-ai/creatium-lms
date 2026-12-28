@@ -196,6 +196,22 @@ describe('the picture of a course', () => {
     expect(await sendPicture(COURSE_ID, PICTURE)).toEqual({ kind: 'no_picture', why: 'Full.' });
   });
 
+  it('reads the saved course after a picture conflict', async () => {
+    const picture = { ...PICTURE, coverVersion: null };
+    vi.mocked(saveCoursePicture).mockResolvedValue({
+      ok: false,
+      kind: 'conflict',
+      paths: ['coverVersion'],
+    });
+    const data = aCourse({ coverVersion: crypto.randomUUID() });
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data });
+    expect(await sendPicture(COURSE_ID, picture)).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { course: { coverVersion: data.coverVersion } },
+    });
+    expect(saveCoursePicture).toHaveBeenCalledWith(COURSE_ID, picture, undefined);
+  });
+
   it('is sent as a file, unless it is not a picture', async () => {
     vi.mocked(saveCoursePicture).mockResolvedValue({ ok: true, data: aCourse() });
     expect(await sendPicture(COURSE_ID, PICTURE)).toEqual({ kind: 'saved', id: COURSE_ID });

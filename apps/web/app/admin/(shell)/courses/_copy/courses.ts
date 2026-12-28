@@ -211,6 +211,7 @@ export const LIVE_COPY = {
 } as const;
 
 export const MARK_COPY = {
+  addedLive: 'Changes saved. Learners can see them now.',
   added: 'Course saved as a draft. Publish it when it is ready for learners.',
   kept: 'The course is saved as a draft, but it could not be published. Try again.',
   changed: 'Changes saved.',

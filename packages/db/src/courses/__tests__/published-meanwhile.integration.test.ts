@@ -86,7 +86,7 @@ describe('the details of a draft that is published by now', () => {
 describe('a picture of their own for a draft that is published by now', () => {
   const picture = { contentType: 'image/png', bytes: Buffer.from('x') } as const;
   const send = (id: string, wasPublished?: boolean) =>
-    saveCoursePicture(t.db, unnamed(org), id, picture, wasPublished);
+    saveCoursePicture(t.db, unnamed(org), id, picture, { coverVersion: null, wasPublished });
   const versionOf = async (id: string) => (await stored.course(t.db, id)).coverVersion;
 
   it('is refused, and nothing of it is there until it is sent on purpose', async () => {
@@ -109,6 +109,7 @@ describe('a picture of their own for a draft that is published by now', () => {
     await send(id);
     const version = await versionOf(id);
     expect(await send(id, false)).toEqual({ status: 'published_meanwhile' });
+    expect(await send(id, true)).toEqual({ status: 'changed_meanwhile', fields: ['coverVersion'] });
     expect(await versionOf(id)).toBe(version);
     expect(await findCoursePicture(t.db, org, id)).toMatchObject({ version });
   });
@@ -125,6 +126,11 @@ describe('a picture of their own for a draft that is published by now', () => {
   it('has no course to go to in another company', async () => {
     const actor = unnamed(await seedOrganisation(t.db));
     const id = await seed(true);
-    expect(await saveCoursePicture(t.db, actor, id, picture, false)).toBeUndefined();
+    expect(
+      await saveCoursePicture(t.db, actor, id, picture, {
+        coverVersion: null,
+        wasPublished: false,
+      }),
+    ).toBeUndefined();
   });
 });

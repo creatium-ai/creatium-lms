@@ -19,6 +19,8 @@ export interface SentCourse {
 export interface KeptCourse {
   step: Step;
   values: FormValues;
+  /** Details last saved or sent when creating the course, before any further edits. */
+  savedValues?: FormValues;
   edit: Edit;
   /** Set when no answer came: a course of that name may be there. */
   sent?: SentCourse;
@@ -38,6 +40,21 @@ export const ownerOf = ({ id, organisationId }: Person): string => `${organisati
 
 const Typed = z.string();
 
+const Values = z.object({
+  title: Typed,
+  description: Typed,
+  // One kept before there were any has none.
+  objectives: Typed.default(''),
+  category: Typed,
+  coverPhoto: Typed.default(''),
+  url: Typed,
+  kind: z.enum(FORM_KINDS),
+  completionRule: LinkCompletionRule,
+  minutes: Typed,
+  seconds: Typed,
+  percent: Typed,
+});
+
 const Shape = z.object({
   owner: Typed,
   sent: z.object({ title: Typed, at: z.number() }).optional(),
@@ -45,20 +62,8 @@ const Shape = z.object({
   hadPicture: z.boolean().optional(),
   step: z.enum(STEPS),
   edit: KeptEdit,
-  values: z.object({
-    title: Typed,
-    description: Typed,
-    // One kept before there were any has none.
-    objectives: Typed.default(''),
-    category: Typed,
-    coverPhoto: Typed.default(''),
-    url: Typed,
-    kind: z.enum(FORM_KINDS),
-    completionRule: LinkCompletionRule,
-    minutes: Typed,
-    seconds: Typed,
-    percent: Typed,
-  }),
+  values: Values,
+  savedValues: Values.optional(),
 }) satisfies z.ZodType<KeptCourse>;
 
 export const forgetKeptCourse = (): void => forgetKept(KEPT_COURSE_KEY);
@@ -69,6 +74,7 @@ export function keepCourse(owner: string, course: KeptCourse): void {
     owner,
     step,
     values,
+    savedValues: course.savedValues,
     edit,
     sent,
     courseId,

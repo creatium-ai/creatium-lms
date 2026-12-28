@@ -6,6 +6,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { recordChange } from './change-records.js';
+import { type ChangedMeanwhile } from './changed-meanwhile.js';
 import { type CourseRow } from './content-values.js';
 import { courseInScope } from './course-scope.js';
 import { notDeleted } from './not-deleted.js';
@@ -126,20 +127,28 @@ export async function putPicture(
   return { coverVersion: row.version, coverPhoto: null, thumbnailUrl: null };
 }
 
-/** Sets or replaces it. `wasPublished`: what the caller saw. Left out, it goes live at once. */
-export const saveCoursePicture = (
+/** Check publication and the cover version under the same lock as the file and storage writes. */
+export async function saveCoursePicture(
   db: Database,
   actor: AuditActor,
   courseId: string,
   picture: NewCoursePicture,
-  wasPublished?: boolean,
-): Promise<CourseRow | PublishedMeanwhile | undefined> =>
-  unlessLive(db, (tx) =>
-    changeCoverIn(tx, actor, courseId, (_tx, course) => {
+  seen: { coverVersion?: string | null; wasPublished?: boolean } = {},
+): Promise<CourseRow | ChangedMeanwhile | PublishedMeanwhile | undefined> {
+  const { coverVersion, wasPublished } = seen;
+  let changed = false;
+  const saved = await unlessLive(db, (tx) =>
+    changeCoverIn(tx, actor, courseId, async (_, course) => {
       refuseUnseen(course.published, wasPublished);
+      if (coverVersion !== undefined && course.coverVersion !== coverVersion) {
+        changed = true;
+        return {};
+      }
       return putPicture(tx, actor.organisationId, courseId, picture);
     }),
   );
+  return changed ? { status: 'changed_meanwhile', fields: ['coverVersion'] } : saved;
+}
 
 /** Goes back to the default picture. Nothing changes when none was uploaded. */
 export const removeCoursePicture = (

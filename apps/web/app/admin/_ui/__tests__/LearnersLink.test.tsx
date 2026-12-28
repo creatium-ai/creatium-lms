@@ -20,15 +20,31 @@ describe('the link for learners on Home', () => {
     renderInTheme(<LearnersLink link={LINK} />);
     expect(screen.getByText('learn.example.org/acme')).toBeTruthy();
     press();
-    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+    const copied = await screen.findByText('Copied', { selector: 'button span' });
+    expect(copied.closest('button')).toBe(screen.getByRole('button', { name: 'Copy link' }));
+    expect(screen.getByRole('status').textContent).toBe('Copied');
     expect(writeText).toHaveBeenCalledWith(LINK);
   });
 
   it('opens the learner home in a new tab, not the address that leads an admin back', () => {
     renderInTheme(<LearnersLink link={LINK} />);
     const address = screen.getByRole('link', { name: 'learn.example.org/acme' });
+    expect(address.getAttribute('title')).toBe(LINK);
     expect(address.getAttribute('href')).toBe('/learner');
     expect(address.getAttribute('target')).toBe('_blank');
+  });
+
+  it('keeps a long address and Copy together, before Open', () => {
+    const link = LINK + 'a'.repeat(200);
+    renderInTheme(<LearnersLink link={link} />);
+    const address = screen.getByTitle(link);
+    const copy = screen.getByRole('button', { name: 'Copy link' });
+    expect(copy.textContent).toBe('Copy');
+    expect(address.nextElementSibling).toBe(copy);
+    expect(address.parentElement?.nextElementSibling).toBe(
+      screen.getByRole('link', { name: 'Open' }),
+    );
+    expect(getComputedStyle(address).textOverflow).toBe('ellipsis');
   });
 
   it('offers a separate Open action that opens the same learner home in a new tab', () => {

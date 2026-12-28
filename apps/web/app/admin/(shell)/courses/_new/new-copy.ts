@@ -28,6 +28,7 @@ export const NEW_COPY = {
   editDetails: 'Edit details',
   editContent: 'Edit content',
   draft: { full: 'Save as draft', short: 'Save draft' },
+  saveLive: 'Save live changes',
   publish: 'Publish',
   close: 'Leave this course',
   leaveTitle: 'Leave without saving?',
@@ -65,8 +66,14 @@ type NotSaved = Extract<SaveProblem, { kind: 'refused' }>;
 const isLost = ({ problem }: NotSaved): boolean =>
   problem.kind === 'unreachable' || problem.kind === 'failed';
 
+const publishedDuring = {
+  details: 'Your changes to the course details were not saved.',
+  lessons: 'The details were saved, but the lessons were not.',
+  picture: 'The details and lessons were saved, but the picture was not.',
+} as const;
+
 /** Why what is in the course was not saved, when the course itself is there already. */
-function contentFailed(failed: NotSaved): string {
+function contentFailed(failed: NotSaved & { part: keyof typeof publishedDuring }): string {
   switch (failed.problem.kind) {
     case 'signed_out':
       return 'The course is saved as a draft, but not what is in it: your session has ended. Sign in again in another tab, then try again here.';
@@ -79,7 +86,7 @@ function contentFailed(failed: NotSaved): string {
     case 'tools_off':
       return `The course is saved as a draft, but not what is in it. ${toolsOff(failed.problem.title)} Go back, take it out, then try again.`;
     case 'published_meanwhile':
-      return 'Someone else published this course in the meantime, so what you changed is not saved yet. It is still here. Save again, and learners get it at once.';
+      return `Someone else published this course in the meantime. ${publishedDuring[failed.part]} Save again to make the remaining changes live.`;
     case 'no_picture':
       return `The course is saved as a draft, but not its picture. ${failed.problem.why ?? 'Try again, or choose another picture under Details.'}`;
     default:
@@ -91,8 +98,8 @@ function contentFailed(failed: NotSaved): string {
 
 /** Why the course was not saved. Nothing here asks for a reload: that would lose what was typed. */
 export function saveFailed(failed: NotSaved): string {
-  if (failed.made) {
-    return contentFailed(failed);
+  if (failed.part !== 'creation') {
+    return contentFailed({ ...failed, part: failed.part });
   }
   switch (failed.problem.kind) {
     case 'signed_out':
@@ -109,4 +116,5 @@ export function saveFailed(failed: NotSaved): string {
 }
 
 /** Whether the course may be there although no good answer came. */
-export const maybeSaved = (failed: NotSaved): boolean => !failed.made && isLost(failed);
+export const maybeSaved = (failed: NotSaved): boolean =>
+  failed.part === 'creation' && isLost(failed);

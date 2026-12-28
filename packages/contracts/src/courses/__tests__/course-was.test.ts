@@ -10,6 +10,22 @@ describe('what a course was when a change to it was begun', () => {
     });
   });
 
+  it('has the category, and which uploaded picture there was', () => {
+    const coverVersion = crypto.randomUUID();
+    const was = { category: 'Sales', coverVersion };
+    expect(UpdateCourseBody.parse({ coverPhoto: 'desk-forest', was })).toMatchObject({ was });
+    const none = { category: null, coverVersion: null };
+    expect(UpdateCourseBody.parse({ category: 'Sales', was: none }).was).toEqual(none);
+    expect(UpdateCourseBody.safeParse({ title: 'New', was: { coverVersion: 'v1' } }).success).toBe(
+      false,
+    );
+  });
+
+  it('keeps every space of a stored category', () => {
+    const was = { category: ' Sales  EU ' };
+    expect(UpdateCourseBody.parse({ category: 'Sales', was }).was).toEqual(was);
+  });
+
   it('is trimmed as the change is', () => {
     const was = {
       title: ' Old ',
@@ -88,7 +104,7 @@ describe('what a course was when a change to it was begun', () => {
   });
 
   it('holds nothing that is not compared', () => {
-    const was = { category: 'Sales' };
+    const was = { inOrder: true };
     expect(UpdateCourseBody.safeParse({ title: 'New', was }).success).toBe(false);
   });
 });

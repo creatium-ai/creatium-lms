@@ -11,7 +11,6 @@ import {
 import type { SaveResult } from '../_actions/change';
 import type { FoundResult } from '../_actions/modules';
 import type { Failure } from '../_actions/outcome';
-import { withPhoto } from '../_cover/picture';
 import type { FieldErrors, FormValues } from '../_form/course-form';
 import { asNew, editOf, isStored, type Edit } from '../_modules/edit';
 import type { Clashes } from '../_modules/merge';
@@ -27,13 +26,14 @@ export interface CourseToSave extends Omit<KeptCourseState, 'restored' | 'startA
   picture: PictureBody | null;
 }
 
+export type SavePart = 'creation' | 'details' | 'lessons' | 'picture';
+
 export type CourseEnd =
   | { kind: 'saved'; id: string; modules: CourseModules | null }
   | { kind: 'invalid'; errors: FieldErrors }
   /** Someone else changed the course in between. Nothing of this side is lost, or saved yet. */
   | { kind: 'merged'; clashes: Clashes }
-  /** `made`: the course is there, and only what is in it is not saved. */
-  | { kind: 'refused'; failure: Failure; made: boolean };
+  | { kind: 'refused'; failure: Failure; part: SavePart };
 
 const LOST = { kind: 'unreachable' } as const;
 /** The course has its name and description here. What it opens is in its modules. */
@@ -58,7 +58,7 @@ async function madeBefore(course: CourseToSave): Promise<string | null | Failure
 async function makeCourse(course: CourseToSave): Promise<Made> {
   const before = await madeBefore(course);
   if (typeof before === 'string') {
-    course.markMade(before);
+    course.markMade(before, course.savedValues);
     return { id: before, isNew: false };
   }
   if (before !== null) {
@@ -78,10 +78,19 @@ async function makeCourse(course: CourseToSave): Promise<Made> {
 
 /** The name and the description may have changed since the course was made. */
 async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd | null> {
-  const values = withPhoto(course.values, course.values.title);
-  const input = { values, rules: RULES, wasPublished: course.isLive };
+  const { values, savedValues: before = values } = course;
+  // Creation already chose a default. Only a new choice can replace an uploaded picture.
+  const coverPhoto = values.coverPhoto === before.coverPhoto ? '' : values.coverPhoto;
+  const input = {
+    values: { ...values, coverPhoto },
+    rules: RULES,
+    shownCategory: before.category,
+    opened: { values: before, videoId: null, coverVersion: null, updatedAt: '', unanswered: [] },
+    wasPublished: course.isLive,
+  };
   const result = await changeCourseAction(id, input).catch((): SaveResult => LOST);
   if (result.kind === 'saved') {
+    course.markMade(id);
     return null;
   }
   if (result.kind === 'invalid') {
@@ -92,7 +101,7 @@ async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd 
     course.markMade(null);
     course.markEdit(asNew(course.edit));
   }
-  return { kind: 'refused', failure: result, made: !isGone };
+  return { kind: 'refused', failure: result, part: isGone ? 'creation' : 'details' };
 }
 
 async function saveContent(id: string, course: CourseToSave): Promise<CourseEnd> {
@@ -110,7 +119,7 @@ async function saveContent(id: string, course: CourseToSave): Promise<CourseEnd>
   course.markEdit(end.edit);
   return end.kind === 'merged'
     ? { kind: 'merged', clashes: end.clashes }
-    : { kind: 'refused', failure: end.failure, made: true };
+    : { kind: 'refused', failure: end.failure, part: 'lessons' };
 }
 
 type Saved = Extract<CourseEnd, { kind: 'saved' }>;
@@ -129,7 +138,7 @@ async function savePicture(end: Saved, course: CourseToSave): Promise<CourseEnd>
     course.markEdit(editOf(end.modules));
   }
   const isSaid = result.kind === 'no_picture' || result.kind === 'published_meanwhile';
-  return { kind: 'refused', failure: isSaid ? result : { kind: 'no_picture' }, made: true };
+  return { kind: 'refused', failure: isSaid ? result : { kind: 'no_picture' }, part: 'picture' };
 }
 
 /**
@@ -139,7 +148,7 @@ async function savePicture(end: Saved, course: CourseToSave): Promise<CourseEnd>
 export async function saveCourse(course: CourseToSave, hasContent: boolean): Promise<CourseEnd> {
   const made = await makeCourse(course);
   if (!('id' in made)) {
-    return made.kind === 'invalid' ? made : { kind: 'refused', failure: made, made: false };
+    return made.kind === 'invalid' ? made : { kind: 'refused', failure: made, part: 'creation' };
   }
   const refused = made.isNew ? null : await saveDetails(made.id, course);
   if (refused) {

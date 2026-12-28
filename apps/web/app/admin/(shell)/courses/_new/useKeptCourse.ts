@@ -39,7 +39,7 @@ export interface SaveMarks {
   markSent: (title: string) => void;
   markRefused: () => void;
   /** The course is there. Null: it was, and someone deleted it. */
-  markMade: (courseId: string | null) => void;
+  markMade: (courseId: string | null, savedValues?: FormValues) => void;
   /** Its modules are as here: about to be sent, or what came of that. */
   markEdit: (edit: Edit) => void;
 }
@@ -51,28 +51,29 @@ export interface KeptCourseState extends SaveMarks {
   sent: SentCourse | null;
   /** The course that saving goes on with, once there is one. */
   courseId: string | null;
+  savedValues?: FormValues;
   /** Empties the form and clears what was kept. */
   startAgain: () => void;
   /** The course was saved or given up: nothing of it is kept from here on. */
   forget: () => void;
 }
 
-type Sending = Pick<KeptCourseState, 'sent' | 'courseId'>;
+type Sending = Pick<KeptCourseState, 'sent' | 'courseId' | 'savedValues'>;
 const NOTHING: Sending = { sent: null, courseId: null };
 
 /** Where the saving of the course stands. Kept with the rest of it, by hand while it is running. */
 function useSending(typed: Typed, setEdit: Form['setEdit'], over: { current: boolean }) {
   const { owner, step, values, edit, touched } = typed;
   const hadPicture = typed.hasOwnPicture || undefined;
-  const [{ sent, courseId }, setSending] = useState(NOTHING);
+  const [{ sent, courseId, savedValues }, setSending] = useState(NOTHING);
   const latest = useRef<KeptCourse>({ step, values, edit, hadPicture });
   useEffect(() => {
-    const sending = { sent: sent ?? undefined, courseId: courseId ?? undefined };
+    const sending = { savedValues, sent: sent ?? undefined, courseId: courseId ?? undefined };
     latest.current = { step, values, edit, hadPicture, ...sending };
     if (touched && !over.current) {
       keepCourse(owner, latest.current);
     }
-  }, [owner, step, values, edit, hadPicture, touched, sent, courseId, over]);
+  }, [owner, step, values, edit, hadPicture, touched, sent, courseId, savedValues, over]);
 
   const keepNow = (change: Partial<KeptCourse>) => {
     latest.current = { ...latest.current, ...change };
@@ -82,24 +83,25 @@ function useSending(typed: Typed, setEdit: Form['setEdit'], over: { current: boo
     markSent: (title) => {
       // An earlier try of the same course may be the one that arrives.
       const at = sent?.title === title ? sent.at : Date.now();
-      keepNow({ sent: { title, at } });
-      setSending({ sent: { title, at }, courseId: null });
+      keepNow({ sent: { title, at }, savedValues: values });
+      setSending({ sent: { title, at }, courseId: null, savedValues: values });
     },
     // A refusal on retry cannot rule out an earlier, unanswered save.
     markRefused: () => {
-      keepNow({ sent: sent ?? undefined });
-      setSending({ sent, courseId });
+      keepNow({ sent: sent ?? undefined, savedValues });
+      setSending({ sent, courseId, savedValues });
     },
-    markMade: (id) => {
-      keepNow({ sent: undefined, courseId: id ?? undefined });
-      setSending({ sent: null, courseId: id });
+    markMade: (id, baseline = values) => {
+      const savedValues = id === null ? undefined : baseline;
+      keepNow({ sent: undefined, courseId: id ?? undefined, savedValues });
+      setSending({ sent: null, courseId: id, savedValues });
     },
     markEdit: (next) => {
       keepNow({ edit: next });
       setEdit(next);
     },
   };
-  return { sent, courseId, setSending, ...marks };
+  return { sent, courseId, savedValues, setSending, ...marks };
 }
 
 /**
@@ -116,7 +118,11 @@ export function useKeptCourse(typed: Typed, form: Form): KeptCourseState {
   useEffect(() => {
     const kept = readKeptCourse(owner);
     if (kept) {
-      setSending({ sent: kept.sent ?? null, courseId: kept.courseId ?? null });
+      setSending({
+        sent: kept.sent ?? null,
+        courseId: kept.courseId ?? null,
+        savedValues: kept.savedValues ?? (kept.courseId || kept.sent ? kept.values : undefined),
+      });
       form.setValues(kept.values);
       form.setEdit(kept.edit);
       form.setNoUpload(kept.hadPicture ?? false);

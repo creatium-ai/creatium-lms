@@ -1,5 +1,5 @@
 import 'server-only';
-import { isPictureAddress } from '../(learner)/_home/brand';
+import { isPictureAddress, installIcon } from '../(learner)/_home/brand';
 import { ownHost, usesHttps } from '../_auth/settings';
 import { DEFAULT_ICON } from '../_brand/default-icon';
 import { PRODUCT_NAME } from '../admin/_ui/brand';
@@ -20,7 +20,8 @@ export interface SiteBrand {
   logoOnLight: string | null;
   logoOnDark: string | null;
   /** The small mark in the round picture and the browser tab. */
-  mark: string;
+  mark: string | null;
+  icon: string;
   /** The website of whoever runs this LMS, for the footer. */
   ownerUrl: URL | null;
   /** What a company pays to be run here, as in "$3 per learner per year". Null: no price is said. */
@@ -47,7 +48,8 @@ export function siteBrand(): SiteBrand {
     name: /\blms$/i.test(name) ? name : `${name} LMS`,
     logoOnLight: picture('LMS_LOGO_ON_LIGHT'),
     logoOnDark: picture('LMS_LOGO'),
-    mark: picture('LMS_FRONT_PAGE_MARK') ?? DEFAULT_ICON,
+    mark: picture('LMS_FRONT_PAGE_MARK'),
+    icon: installIcon() ?? DEFAULT_ICON,
     ownerUrl: ownerUrl(),
     hostedPrice: hostedPrice?.trim() || null,
     hostedNote: hostedNote?.trim() || null,

@@ -28,7 +28,7 @@ async function draftGoesLive(upload: PackageUploadPage, others: Others): Promise
   const { courses } = upload;
   const { page, request, token, testInfo } = others;
   await courses.startCourse(NAME);
-  await new ModulesPage(page).startPackage('Untitled');
+  await new ModulesPage(page).startPackage('Module 1');
   await upload.choose(await aZip(testInfo, 'height.zip', SCORM));
   await expect(upload.done).toBeVisible();
   await courses.dialogButton('Done').click();
@@ -62,8 +62,8 @@ test('a new name for a draft that someone else published is saved on purpose', a
     await courses.heading(NEW_NAME).click();
     await courses.toPreview(NEW_NAME);
     await courses.button('Save as draft').click();
-    await expect(message).toContainText('what you changed is not saved yet');
-    await expect(courses.button('Save as draft')).toBeFocused();
+    await expect(message).toContainText('Your changes to the course details were not saved.');
+    await expect(message).toBeFocused();
     expect(await patches()).toHaveLength(1);
     await expectClearOfTabs(message);
     await expectSound(page);
@@ -80,9 +80,10 @@ test('a new name for a draft that someone else published is saved on purpose', a
   });
 
   await test.step('saving again is on purpose', async () => {
-    await courses.button('Save as draft').click();
+    await courses.button('Save live changes').click();
     await expect(page).toHaveURL(new RegExp(`${COURSES_PATH}/[^/?]+$`));
     await expect(courses.heading(NEW_NAME)).toBeVisible();
+    await expect(courses.main.getByText('Changes saved. Learners can see them now.')).toBeVisible();
     expect(await patches()).toHaveLength(2);
   });
 });
@@ -112,15 +113,18 @@ test('a picture for a draft that someone else published is sent on purpose', asy
 
   await courses.button('Save as draft').click();
   const message = courses.main.getByRole('alert').filter({ hasText: 'Someone else published' });
-  await expect(message).toContainText('what you changed is not saved yet');
-  await expect(courses.button('Save as draft')).toBeFocused();
+  await expect(message).toContainText(
+    'The details and lessons were saved, but the picture was not.',
+  );
+  await expect(message).toBeFocused();
   expect(await pictures()).toEqual(['wasPublished=false']);
   await expectClearOfTabs(message);
   await expectSound(page);
 
-  await courses.button('Save as draft').click();
+  await courses.button('Save live changes').click();
   await expect(page).toHaveURL(new RegExp(`${COURSES_PATH}/[^/?]+$`));
   await expect(courses.heading(NAME)).toBeVisible();
+  await expect(courses.main.getByText('Changes saved. Learners can see them now.')).toBeVisible();
   expect(await pictures()).toEqual(['wasPublished=false', 'wasPublished=true']);
   await expect.poll(() => courses.pictureIn(courses.main)).toMatch(/\/picture\?v=/);
 });

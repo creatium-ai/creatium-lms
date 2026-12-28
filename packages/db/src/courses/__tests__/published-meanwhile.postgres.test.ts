@@ -60,7 +60,8 @@ describe.skipIf(!url)(
       const saved = await whileChanging(
         pg,
         (other) => publish(partOf(other)),
-        () => saveCoursePicture(db, actor, id, picture, false),
+        () =>
+          saveCoursePicture(db, actor, id, picture, { coverVersion: null, wasPublished: false }),
         () => untilWaiting(pg, 1),
       );
 
