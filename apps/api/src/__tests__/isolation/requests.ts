@@ -69,6 +69,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /admin/learners/:userId/profile': at((a) => `/admin/learners/${a.person}/profile`),
   'GET /people': [at(() => '/people'), at(() => '/people?q=example')],
+  'GET /roles/export': at(() => '/roles/export'),
   'GET /people/:id': at((a) => `/people/${a.person}`),
   'GET /people/:id/data-export': at((a) => `/people/${a.person}/data-export`),
   'GET /me/data-export': at(() => '/me/data-export'),
@@ -134,6 +135,15 @@ const requests: Record<string, With | With[]> = {
     (a) => ({ role: 'manager', orgUnitId: a.unit }),
   ),
   'DELETE /admin/group-role-mappings/:id': at((a) => `/admin/group-role-mappings/${a.mapping}`),
+  'GET /job-roles': at(() => '/job-roles'),
+  'POST /job-roles': at(
+    () => '/job-roles',
+    () => ({ name: 'New title' }),
+  ),
+  'PATCH /job-roles/:id': at(
+    (a) => `/job-roles/${a.jobRole}`,
+    () => ({ name: 'Updated title' }),
+  ),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
   'POST /org-units': at(
@@ -595,6 +605,9 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/learners?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/learners?groupId=${a.group}`),
   ],
+  'GET /progress/courses/:courseId/learners/:userId/lessons': at(
+    (a) => `/progress/courses/${a.dividedCourse}/learners/${a.lead}/lessons`,
+  ),
   'GET /progress/courses/:courseId/learners/export': [
     at((a) => `/progress/courses/${a.course}/learners/export`),
     at((a) => `/progress/courses/${a.course}/learners/export?unitId=${a.unit}`),

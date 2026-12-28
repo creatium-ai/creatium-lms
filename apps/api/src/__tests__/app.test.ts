@@ -283,6 +283,7 @@ describe('the routes', () => {
       'get /audit-events': 'audit.read',
       'get /audit-events/export': 'audit.read',
       'get /people': { permission: 'people.read', over: 'unit' },
+      'get /roles/export': 'roles.manage',
       'get /people/:id': { permission: 'people.read', over: 'unit' },
       'get /people/:id/data-export': 'people.manage',
       'get /me/data-export': 'signed-in',
@@ -340,6 +341,9 @@ describe('the routes', () => {
       'get /org-units': { permission: 'people.read', over: 'unit' },
       'get /org-units/:id': { permission: 'people.read', over: 'unit' },
       'post /org-units': 'org.manage',
+      'get /job-roles': 'org.manage',
+      'post /job-roles': 'org.manage',
+      'patch /job-roles/:id': 'org.manage',
       'patch /org-units/:id': 'org.manage',
       'delete /org-units/:id': 'org.manage',
       'get /org-units/:id/members': { permission: 'people.read', over: 'unit' },
@@ -426,6 +430,10 @@ describe('the routes', () => {
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/lessons': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
+      'get /progress/courses/:courseId/learners/:userId/lessons': {
+        permission: 'progress.read',
+        over: 'unit',
+      },
       'get /progress/courses/:courseId/learners/export': {
         permission: 'progress.read',
         over: 'unit',

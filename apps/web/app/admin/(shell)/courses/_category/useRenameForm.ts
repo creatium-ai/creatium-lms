@@ -6,7 +6,7 @@ import { FIELD_ERRORS } from '../_form/form-copy';
 import { renameCategoryAction } from './actions';
 import { notRenamed, RENAME_COPY as C } from './category-copy';
 import type { CategoryInUse, Renamed, RenameResult } from './rename';
-import { sameCategory } from './same-category';
+import { exactlyIn, inUseAs, looksTheSame, sameCategory } from './same-category';
 import { useInUse } from './useInUse';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
@@ -27,9 +27,18 @@ interface Effect {
 }
 
 function effectOf(inUse: CategoryInUse[] | null, category: string, name: string): Effect | null {
-  const find = (wanted: string) => inUse?.find((one) => sameCategory(one.name, wanted)) ?? null;
-  const own = find(category);
-  return own && { count: own.count, other: sameCategory(name, category) ? null : find(name) };
+  const own = inUse?.find((one) => sameCategory(one.name, category));
+  if (!inUse || !own) {
+    return null;
+  }
+  const others = inUse.filter((one) => one !== own);
+  // As in the API: one that only looks like both is not in the way of a tidier spelling.
+  const find = looksTheSame(name, category) ? exactlyIn : inUseAs;
+  const meant = find(
+    others.map((one) => one.name),
+    name,
+  );
+  return { count: own.count, other: others.find((one) => one.name === meant) ?? null };
 }
 
 /** The text in the field, and what is wrong with it until it is changed. */
