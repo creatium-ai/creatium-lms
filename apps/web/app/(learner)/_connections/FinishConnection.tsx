@@ -1,76 +1,55 @@
 'use client';
 
-import { Notice, PageHeader, Spinner } from '@open-lms/maker-ui';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { Button, Notice, PageHeader, Spinner } from '@open-lms/maker-ui';
+import type { JSX, ReactNode } from 'react';
 import { ActionLink, PageStack } from '../../admin/_ui/parts';
-import { finishSignIn } from '../_client/learner-api';
 import { Focused } from '../_course/Focused';
+import { LOOK_AGAIN } from '../_client/what-is-stored';
 import { SETTINGS_PATH, SETTINGS_TITLE } from '../_ui/routes';
-import { backFrom } from './away';
-import { finishFailure, refusedBy } from './connection-copy';
+import { MAYBE_CONNECTED, NOT_CONNECTED } from './connection-copy';
+import { useFinish, type FinishConnectionProps } from './use-finish';
 
-export interface FinishConnectionProps {
-  state: string;
-  code: string;
-  /** The person said no at the provider. */
-  declined: boolean;
-  /** The provider sent them back with an error of any kind. */
-  refused: boolean;
-}
-
-const DECLINED = 'You did not allow access, so nothing was connected.';
-const INCOMPLETE = 'This address is not complete. Connect again from Settings.';
-
-function firstProblem({ state, code, declined, refused }: FinishConnectionProps): string | null {
-  if (declined) {
-    return DECLINED;
-  }
-  if (refused) {
-    return refusedBy(null);
-  }
-  return state && code ? null : INCOMPLETE;
-}
-
-/** Hands over the provider's answer once, then goes on to My connections, or says what is wrong. */
-export function FinishConnection(props: FinishConnectionProps): JSX.Element {
-  const { state, code } = props;
-  const router = useRouter();
-  const [problem, setProblem] = useState(() => firstProblem(props));
-  const sent = useRef(problem !== null);
-  useEffect(() => {
-    // They are back, so Settings has nothing to say about it. It also knows who refused.
-    const away = backFrom();
-    if (away !== null && props.refused && !props.declined) {
-      setProblem(refusedBy(away.name));
-    }
-    if (sent.current) {
-      return;
-    }
-    sent.current = true;
-    void finishSignIn({ state, code }).then((result) =>
-      result.ok
-        ? router.replace(`${SETTINGS_PATH}?connected=${encodeURIComponent(result.data.provider)}`)
-        : setProblem(finishFailure(result.failure)),
-    );
-  }, [code, router, state, props.refused, props.declined]);
-  if (problem === null) {
-    return (
-      <PageStack>
-        <PageHeader title="Connecting your account" description="This takes a few seconds." />
-        <Spinner label="Connecting" />
-      </PageStack>
-    );
-  }
+/** What came of it, in place of the page that waited, with the way back. */
+function Result({ title, children }: { title: string; children: ReactNode }): JSX.Element {
   return (
     <Focused>
       <PageStack>
-        <PageHeader title="Your account is not connected" />
-        <Notice tone="warning">{problem}</Notice>
+        <PageHeader title={title} />
+        {children}
         <div>
           <ActionLink href={SETTINGS_PATH}>Back to {SETTINGS_TITLE}</ActionLink>
         </div>
       </PageStack>
     </Focused>
+  );
+}
+
+/** Hands over the provider's answer once, then goes on to My connections, or says what is wrong. */
+export function FinishConnection(props: FinishConnectionProps): JSX.Element {
+  const { problem, isUnsure, looking, lookAgain } = useFinish(props);
+  if (problem !== null) {
+    return (
+      <Result title={NOT_CONNECTED}>
+        <Notice tone="warning">{problem}</Notice>
+      </Result>
+    );
+  }
+  if (isUnsure) {
+    return (
+      <Result title={MAYBE_CONNECTED.title}>
+        <Notice tone="warning">{MAYBE_CONNECTED.text}</Notice>
+        <div>
+          <Button loading={looking} onClick={() => void lookAgain()}>
+            {LOOK_AGAIN}
+          </Button>
+        </div>
+      </Result>
+    );
+  }
+  return (
+    <PageStack>
+      <PageHeader title="Connecting your account" description="This takes a few seconds." />
+      <Spinner label="Connecting" />
+    </PageStack>
   );
 }

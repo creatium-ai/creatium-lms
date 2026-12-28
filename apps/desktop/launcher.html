@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Your LMS</title>
+    <link rel="stylesheet" href="./launcher.css" />
+    <script defer src="./launcher.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <rect width="40" height="40" rx="11" fill="#104e54" />
+          <path
+            d="M9 12q5-1.6 10 1.5V29c-3.5-2-6.7-2.2-10-1.5zM31 12q-5-1.6-10 1.5V29c3.5-2 6.7-2.2 10-1.5z"
+            fill="#fffaf3"
+          />
+        </svg>
+        Your LMS
+      </header>
+      <section>
+        <h1>Open your LMS</h1>
+        <p>Enter the address your team shared with you.</p>
+        <form>
+          <label for="address">LMS address</label>
+          <div class="field">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <ellipse cx="12" cy="12" rx="4" ry="9" />
+              <path d="M3 12h18" />
+            </svg>
+            <input
+              id="address"
+              type="text"
+              inputmode="url"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="none"
+              maxlength="2048"
+              placeholder="learn.example.com"
+              aria-describedby="problem"
+              required
+            />
+          </div>
+          <p id="problem" role="alert"></p>
+          <button id="open" type="submit">
+            <span>Continue</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h14m-6-6 6 6-6 6" />
+            </svg>
+          </button>
+        </form>
+        <button class="help" type="button" aria-expanded="false" aria-controls="help-text">
+          Where do I find this?
+        </button>
+        <p id="help-text" hidden>
+          Open your LMS in a browser and copy the site address. You can also ask the person who
+          invited you.
+        </p>
+        <aside hidden>
+          <h2>Open on this computer</h2>
+          <ul></ul>
+        </aside>
+      </section>
+    </main>
+    <div class="picture" aria-hidden="true"></div>
+  </body>
+</html>

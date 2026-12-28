@@ -19,7 +19,7 @@ const startingWith = (...prefixes: string[]): AuditAction[] =>
 export const ACTION_GROUPS = {
   people: startingWith('person.'),
   roles: startingWith('role.', 'unit.role_', 'group_role_mapping.'),
-  units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_'),
+  units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_', 'job_role.'),
   groups: startingWith('group.'),
   courses: startingWith('course.', 'video_upload.'),
   library: startingWith('library_item.'),
@@ -31,8 +31,8 @@ export const ACTION_GROUPS = {
   brand: startingWith('brand.'),
   connectors: startingWith('connector.', 'connector_app.'),
   tools: startingWith('lti_'),
-  organisation: startingWith('organisation.'),
-  email: startingWith('mail_settings.', 'course_emails.'),
+  organisation: startingWith('organisation.', 'skill.'),
+  email: startingWith('mail_settings.', 'course_emails.', 'reminders.'),
   mcp: startingWith('mcp.'),
   ai: startingWith('context_policy.', 'ai_provider.'),
 } as const;
@@ -60,7 +60,7 @@ export const GROUP_KEYS = [
 export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   people: 'People',
   roles: 'Roles',
-  units: 'Teams and divisions',
+  units: 'Teams, divisions, and job titles',
   groups: 'Groups',
   courses: 'Courses',
   library: 'Library',

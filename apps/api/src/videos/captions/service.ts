@@ -1,6 +1,7 @@
 import {
   CaptionLanguage,
   CAPTIONS_MAX_BYTES,
+  captionsEndPath,
   captionsLinePath,
   MAX_CAPTION_LANGUAGES,
   type Captions,
@@ -50,6 +51,19 @@ export async function captionsOf(
   return { languages, savedAt: Object.fromEntries(times) };
 }
 
+/** Times that run backwards get a path of their own, so that a page can say so in its words. */
+function notCaptions({ line, isBackwards }: NotCaptions): ApiError {
+  const message = isBackwards
+    ? 'A caption has to end after it starts'
+    : 'This is not a WebVTT or SubRip file in UTF-8';
+  const paths = line === undefined ? ['body'] : [captionsLinePath(line)];
+  if (line !== undefined && isBackwards) {
+    paths.push(captionsEndPath(line));
+  }
+  const details = paths.map((path) => ({ path, message }));
+  return new ApiError('validation_failed', message, details);
+}
+
 function checked(bytes: Uint8Array): string {
   try {
     const vtt = toVtt(bytes);
@@ -61,9 +75,7 @@ function checked(bytes: Uint8Array): string {
     if (!(err instanceof NotCaptions)) {
       throw err;
     }
-    const path = err.line === undefined ? 'body' : captionsLinePath(err.line);
-    const message = 'This is not a WebVTT or SubRip file in UTF-8';
-    throw new ApiError('validation_failed', message, [{ path, message }]);
+    throw notCaptions(err);
   }
 }
 

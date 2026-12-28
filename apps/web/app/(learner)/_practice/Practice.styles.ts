@@ -18,6 +18,15 @@ export const Bar = styled('div')(({ theme }) => ({
   gap: theme.maker.space.sm,
 }));
 
+/** What can be done about a result, under the words that say why. */
+export const Steps = styled('span')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  columnGap: theme.maker.space.md,
+  marginTop: theme.maker.space.xs,
+}));
+
 export const Outcome = styled('p')(({ theme }) => ({
   ...theme.typography.body,
   margin: 0,

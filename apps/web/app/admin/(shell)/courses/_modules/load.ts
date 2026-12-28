@@ -1,5 +1,5 @@
 import 'server-only';
-import { fetchModules } from '../../../../_api/course-modules';
+import { fetchModules, hasNoModules } from '../../../../_api/course-modules';
 import type { Course, CourseModules } from '../../../../_api/course-shape';
 import { problemOf, type ListProblem } from '../../../_list/problem';
 
@@ -20,13 +20,14 @@ export async function loadModules({
   if (answer.ok) {
     return { kind: 'modules', modules: answer.data };
   }
-  // A course that was never divided says all there is itself, also where an older API has no modules.
-  if (moduleCounts === undefined) {
+  // Where an older API has no modules, a course that was never divided says all there is itself.
+  if (moduleCounts === undefined && hasNoModules(answer)) {
     return { kind: 'whole' };
   }
   // These are answers to a save, never to a read.
   const isOther =
     answer.kind === 'modules_changed' ||
+    answer.kind === 'published_meanwhile' ||
     answer.kind === 'not_in_library' ||
     answer.kind === 'tools_off';
   return { kind: 'problem', problem: isOther ? OTHER : problemOf(answer) };

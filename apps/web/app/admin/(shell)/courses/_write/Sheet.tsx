@@ -47,6 +47,12 @@ export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Elem
 
 /** The page as the learner sees it, with a single editable title. */
 export function Sheet({ editor, writing, menu, heading, zoom = 1 }: SheetProps): JSX.Element {
+  const onTyping = (event: KeyboardEvent) => {
+    if (event.target instanceof Element && event.target.closest('[data-page-draft]')) {
+      return;
+    }
+    menu.onTyping(event);
+  };
   return (
     <S.Sheet
       // Under the last words there is only more of the page to write on.
@@ -55,9 +61,9 @@ export function Sheet({ editor, writing, menu, heading, zoom = 1 }: SheetProps):
       }
     >
       {heading ?? <WriterTitle editor={editor} writing={writing} />}
-      <Words onKeyDownCapture={menu.onTyping}>
+      <Words onKeyDownCapture={onTyping}>
         <EditorContent editor={editor} />
-        {menu.way === null ? <StartFrom editor={editor} /> : null}
+        <StartFrom editor={editor} writing={writing} menuOpen={menu.way !== null} />
         <AddMenu editor={editor} menu={menu} zoom={zoom} />
       </Words>
     </S.Sheet>

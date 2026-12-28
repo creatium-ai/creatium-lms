@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import PageWriter from '../../PageWriter';
+import type { Packing } from '../../packing';
 import { WRITE_COPY as C } from '../../write-copy';
 
 const ONE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
@@ -26,7 +27,12 @@ const choose = async (menu: string, command: string) => {
   await userEvent.click(await screen.findByRole('menuitem', { name: command }));
 };
 
-async function show(enabled = true, pageId: string | null = ONE, isCopy = false) {
+async function show(
+  enabled = true,
+  pageId: string | null = ONE,
+  isCopy = false,
+  packing?: Packing,
+) {
   vi.stubEnv('NEXT_PUBLIC_LMS_EDITOR_FRAME', String(enabled));
   const onWritten = vi.fn();
   const onClose = vi.fn();
@@ -35,6 +41,7 @@ async function show(enabled = true, pageId: string | null = ONE, isCopy = false)
       title="Before"
       pageId={pageId}
       isCopy={isCopy}
+      packing={packing}
       onWritten={onWritten}
       onClose={onClose}
       onLeave={vi.fn()}
@@ -58,6 +65,16 @@ afterEach(() => {
 });
 
 describe('optional lesson editor frame', () => {
+  it('checks a page from Tools and returns to writing with Escape', async () => {
+    const { body } = await show();
+    await choose('Tools', 'Check accessibility');
+    expect(screen.getByText('No issues found.')).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByText('No issues found.')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(body));
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
   it('shows Saved on a loaded page without writing it again', async () => {
     await show();
     expect(screen.getByRole('status').textContent).toBe('Saved');
@@ -137,4 +154,35 @@ describe('optional lesson editor frame', () => {
     expect(body.textContent).toContain('Keep these words.');
     expect(calls.save).not.toHaveBeenCalled();
   });
+});
+
+it.each([undefined, { has: true, ask: () => null }])(
+  'omits package insertion when unavailable or already placed',
+  async (packing) => {
+    await show(true, ONE, false, packing);
+    await userEvent.click(button('Insert'));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).queryByRole('menuitem', { name: C.package })).toBeNull();
+  },
+);
+
+it('shows the package dialog in the frame and surfaces a refusal instead of Saved', async () => {
+  await show(true, ONE, false, {
+    has: false,
+    ask: ({ onRefused, onClose }) => (
+      <button
+        type="button"
+        onClick={() => {
+          onRefused();
+          onClose();
+        }}
+      >
+        Refuse sample package
+      </button>
+    ),
+  });
+  await choose('Insert', C.package);
+  await userEvent.click(await screen.findByRole('button', { name: 'Refuse sample package' }));
+  await screen.findByText(C.packageRefused);
+  expect(screen.queryByText('Saved')).toBeNull();
 });

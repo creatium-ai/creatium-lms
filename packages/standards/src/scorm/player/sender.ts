@@ -39,6 +39,8 @@ export class Sender {
   private finishing = false;
   private finished = false;
   private failures = 0;
+  /** The page knows that work waits. It holds until all that was committed is saved. */
+  private toldWaiting = false;
   private leavingBytes = 0;
   private stopped: StopReason | undefined;
 
@@ -107,14 +109,26 @@ export class Sender {
   }
 
   private async sendNext(): Promise<void> {
+    const chunk = this.queue.next(MAX_BYTES);
     const answer = await this.options
-      .post(this.bodyOf(this.queue.next(MAX_BYTES)), { leaving: false })
+      .post(this.bodyOf(chunk), { leaving: false })
       .catch((): Answer => ({ status: 503 }));
     if (!canRetry(answer.status)) {
-      this.take(answer);
+      this.take(answer, chunk);
       return;
     }
+    // A page that was hidden meanwhile may have had all of it saved by a later request.
+    if (this.hasWork()) {
+      await this.failed();
+    }
+  }
+
+  private async failed(): Promise<void> {
     this.failures += 1;
+    if (!this.toldWaiting) {
+      this.toldWaiting = true;
+      this.options.notify({ event: 'waiting' });
+    }
     if (this.failures === OFFLINE_AFTER) {
       this.options.notify({ event: 'stopped', reason: 'offline' });
     }
@@ -127,28 +141,28 @@ export class Sender {
     }
     const sure = this.queue.next(MAX_LEAVING_BYTES - this.leavingBytes);
     if (sure.last || sure.calls.length > 0) {
-      this.sendOnce(this.bodyOf(sure), true);
+      this.sendOnce(sure, true);
     }
     // A browser may drop this one with the page, but it is the only way out for the rest.
     if (!sure.last) {
-      this.sendOnce(this.bodyOf(this.queue.next(MAX_BYTES)), false);
+      this.sendOnce(this.queue.next(MAX_BYTES), false);
     }
   }
 
-  private sendOnce(body: string, leaving: boolean): void {
+  private sendOnce(chunk: Chunk, leaving: boolean, body = this.bodyOf(chunk)): void {
     const bytes = leaving ? bytesOf(body) : 0;
     this.leavingBytes += bytes;
     this.options
       .post(body, { leaving })
       .then((answer) => {
         if (!canRetry(answer.status)) {
-          this.take(answer);
+          this.take(answer, chunk);
         }
       })
       .catch(() => {
         // Refused by the browser rather than lost: other pages share the same allowance.
         if (leaving) {
-          this.sendOnce(body, false);
+          this.sendOnce(chunk, false, body);
         }
       })
       .finally(() => {
@@ -156,22 +170,41 @@ export class Sender {
       });
   }
 
-  private take({ status, code, applied, finished }: Answer): void {
+  private take({ status, code, applied, finished }: Answer, chunk: Chunk): void {
     if (this.finished || this.stopped !== undefined) {
+      return;
+    }
+    if (status !== 200 || applied === undefined) {
+      this.refused(status, reasonFor(code), chunk);
+      return;
+    }
+    this.failures = 0;
+    this.queue.confirm(applied);
+    this.finished = finished === true;
+    this.tellSaved();
+  }
+
+  private refused(status: number, reason: StopReason, chunk: Chunk): void {
+    // The others are about the launch, so they hold whatever was answered meanwhile.
+    if (reason === 'refused' && !this.queue.isCurrent(chunk)) {
       return;
     }
     if (status === 413 && this.queue.narrow()) {
       this.options.notify({ event: 'stopped', reason: 'too_large' });
       return;
     }
-    if (status !== 200 || applied === undefined) {
-      this.stopped = reasonFor(code);
-      this.options.notify({ event: 'stopped', reason: this.stopped });
-      return;
-    }
-    this.failures = 0;
-    this.queue.confirm(applied);
-    this.finished = finished === true;
-    this.options.notify({ event: this.finished ? 'finished' : 'saved' });
+    const unsaved = this.hasWork() || this.queue.isHolding;
+    this.stopped = reason;
+    this.options.notify({ event: 'stopped', reason, ...(unsaved && { unsaved: true }) });
+  }
+
+  /** What was too much, and what still waits after a failure, are said apart. */
+  private tellSaved(): void {
+    this.toldWaiting &&= !this.finished && (this.finishing || this.queue.isBehind);
+    this.options.notify({
+      event: this.finished ? 'finished' : 'saved',
+      ...(this.queue.isHolding && { unsaved: true }),
+      ...(this.toldWaiting && { waiting: true }),
+    });
   }
 }

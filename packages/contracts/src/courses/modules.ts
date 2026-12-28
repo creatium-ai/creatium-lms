@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Cmi5Package } from './cmi5.js';
 import { CourseContent, ItemContentInput } from './content.js';
 import { CourseParams, NO_CONTROL, oneLine, Title } from './course.js';
+import { ItemPackage } from './item-package.js';
 import { ScormPackage } from './scorm.js';
 
 export const MAX_COURSE_MODULES = 50;
@@ -34,6 +35,8 @@ export const CourseItem = z.object({
   content: CourseContent,
   /** Someone has opened it: its kind is then fixed, and removing it only hides it. */
   started: z.boolean(),
+  /** Null when it plays none. An API from before this leaves it out. */
+  package: ItemPackage.nullable().optional(),
 });
 export type CourseItem = z.infer<typeof CourseItem>;
 
@@ -65,7 +68,7 @@ export type CourseModules = z.infer<typeof CourseModules>;
 
 /**
  * With `id`, an item the course has; without, a new one. `content` is needed for a new item, and
- * left out it stays as it is. An uploaded package is always left out: it changes by an upload.
+ * left out it stays as it is. An uploaded package changes by an upload: only its page is sent.
  */
 export const SavedItem = z
   .strictObject({
@@ -113,7 +116,15 @@ const isRepeated = (ids: readonly (string | undefined)[]): boolean => {
  * Answers 409 `modules_changed`, with nothing saved, when `revision` is not the current one.
  */
 export const SaveModulesBody = z
-  .strictObject({ revision: Revision, modules: z.array(SavedModule).max(MAX_COURSE_MODULES) })
+  .strictObject({
+    revision: Revision,
+    modules: z.array(SavedModule).max(MAX_COURSE_MODULES),
+    /**
+     * Whether learners could see the course when the caller read it. False is refused (409, at
+     * `wasPublished`) once it is published. Left out, what is saved then goes live at once.
+     */
+    wasPublished: z.boolean().optional(),
+  })
   .refine(
     ({ modules }) =>
       modules.reduce((count, { items }) => count + items.length, 0) <= MAX_COURSE_ITEMS,
@@ -128,6 +139,13 @@ export const SaveModulesBody = z
     message: 'An item is in the list twice',
   });
 export type SaveModulesBody = z.infer<typeof SaveModulesBody>;
+
+/**
+ * `revision` is that of the modules the caller looked at. Answers 409 `modules_changed`, with
+ * nothing published, when it is not the current one. Left out, what is there now goes live.
+ */
+export const PublishCourseBody = z.strictObject({ revision: Revision.optional() });
+export type PublishCourseBody = z.infer<typeof PublishCourseBody>;
 
 const uploadedTo = <Package extends z.ZodType>(uploaded: Package) =>
   z.object({

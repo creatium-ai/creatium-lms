@@ -1,3 +1,4 @@
+import { INVITE_LIMITS, type MailOutcome } from '@open-lms/contracts';
 import {
   INVITE_EXPIRED,
   invitedCopy,
@@ -65,10 +66,29 @@ export interface InviteLine {
   problem: boolean;
 }
 
-interface InviteNow {
+/** An invite that is not known to have been mailed, and why. */
+export type NotMailed = Exclude<MailOutcome, 'sent'> | 'unsure';
+
+interface Mailed {
   sentAt: string;
+  mail: MailOutcome;
+  unsure?: boolean;
+}
+
+/** How the mail of an invite went. One without an answer is on its way at first. */
+export function mailNow(
+  { sentAt, mail, unsure }: Mailed,
+  now: Date,
+): MailOutcome | 'unsure' | 'sending' {
+  if (!unsure) {
+    return mail;
+  }
+  const wait = INVITE_LIMITS.answerSeconds * 1000;
+  return now.getTime() - Date.parse(sentAt) < wait ? 'sending' : 'unsure';
+}
+
+interface InviteNow extends Mailed {
   expiresAt: string;
-  mail: 'sent' | 'failed' | 'not_configured';
 }
 
 /**
@@ -81,10 +101,15 @@ export function inviteLine(invite: InviteNow, now: Date): InviteLine {
     const ranOut = ranOutCopy(exactDate(invite.expiresAt, 'UTC'));
     return { text: INVITE_EXPIRED, exact: `${sentCopy(made)}. ${ranOut}.`, problem: true };
   }
-  if (invite.mail === 'sent') {
+  const mail = mailNow(invite, now);
+  if (mail === 'sent' || mail === 'sending') {
     const text = invitedCopy(sinceInvited(invite.sentAt, now));
-    return { text, exact: sentCopy(made), problem: false };
+    const exact = mail === 'sent' ? sentCopy(made) : linkMadeCopy(made);
+    return { text, exact, problem: false };
   }
-  const exact = `${MAIL_ABOUT[invite.mail]} ${linkMadeCopy(made)}.`;
-  return { text: MAIL_ROW[invite.mail], exact, problem: true };
+  return {
+    text: MAIL_ROW[mail],
+    exact: `${MAIL_ABOUT[mail]} ${linkMadeCopy(made)}.`,
+    problem: true,
+  };
 }

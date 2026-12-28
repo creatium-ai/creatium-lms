@@ -5,6 +5,7 @@ import {
 } from '@open-lms/contracts';
 import { pause } from '../../people/_import/find-out';
 import { NO_ANSWER, type Refused, type SendEnd } from '../../people/_import/send';
+import { TOO_MANY_CATEGORIES } from '../_copy/spreadsheet';
 import { sendImport } from './send';
 
 const FIRST_MS = 5_000;
@@ -31,9 +32,9 @@ export interface Saved {
   unsure: boolean;
 }
 
-/** Only these two say what became of an import whose answer was lost. */
+/** Only these say what became of an import whose answer was lost: both refusals look for it first. */
 const settles = (end: Saved['end']): boolean =>
-  end.ok || end.problems.includes(IMPORT_CHANGED_SINCE);
+  end.ok || end.problems.includes(IMPORT_CHANGED_SINCE) || end.code === TOO_MANY_CATEGORIES;
 
 /**
  * Saves the courses. When the answer is lost the very same import is sent again: the API says what
