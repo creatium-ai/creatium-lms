@@ -1,15 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { launchCmi5 } from '../../__tests__/cmi5-seeds.js';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM, seedModule } from '../../__tests__/module-seeds.js';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { launchScorm } from '../../__tests__/scorm-seeds.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
 import { companyStorageBytes } from '../../company-storage.js';
 import { deleteCourse } from '../../courses/delete.js';
 import { publishModules } from '../../courses/modules/publish.js';
 import {
   cmi5Packages,
   courseItems,
+  enrolments,
   MAX_MODULE_ITEMS,
   organisations,
   scormPackages,
@@ -37,6 +45,85 @@ const moduleFor = async (organisationId: string) =>
       completionRule: null,
     }),
   });
+
+it.each([
+  { kind: 'scorm', launch: launchScorm },
+  { kind: 'cmi5', launch: launchCmi5 },
+] as const)('keeps $kind attempts separate after archiving the shared package', async (runtime) => {
+  const organisationId = await seedOrganisation(test.db);
+  const actor = { organisationId, id: null, requestId: null };
+  const userId = await seedPerson(test.db, organisationId, { status: 'active' });
+  const modules = [await moduleFor(organisationId), await moduleFor(organisationId)];
+  const storagePrefix = `${runtime.kind}/${organisationId}/${randomUUID()}/${randomUUID()}/`;
+  const common = { title: 'Safety', storagePrefix, files };
+  const entry = { title: 'Fire safety', warnings: [] };
+  const item = await storeLibraryPackage(
+    db(),
+    actor,
+    runtime.kind === 'scorm'
+      ? {
+          ...common,
+          kind: 'scorm',
+          entries: [{ ...entry, scormVersion: '1.2', launchHref: 'index.html', settings: {} }],
+        }
+      : {
+          ...common,
+          kind: 'cmi5',
+          entries: [{ ...entry, structure: { id: 'https://example.test/course' } }],
+        },
+  );
+  const copies = [];
+  for (const { id: moduleId, courseId } of modules) {
+    const attached = await attachLibraryPackage(db(), actor, {
+      libraryItemId: item.id,
+      courseId,
+      moduleId,
+      revision: 0,
+      wasPublished: false,
+    });
+    if (attached.status !== 'attached' || !('itemIds' in attached)) {
+      throw new Error(`Could not attach ${runtime.kind}: ${attached.status}`);
+    }
+    expect(await publishModules(db(), actor, courseId)).toMatchObject({ status: 'updated' });
+    const [{ id }] = await test.db
+      .insert(enrolments)
+      .values({ organisationId, userId, courseId })
+      .returning();
+    copies.push({
+      enrolment: { id, organisationId, userId, courseId },
+      itemId: attached.itemIds[0],
+    });
+  }
+  expect(await setLibraryItemArchived(db(), actor, item.id, true)).toMatchObject({
+    archivedAt: expect.anything(),
+  });
+
+  const launch = ({ enrolment, itemId }: (typeof copies)[number]) =>
+    runtime.launch(db(), enrolment, { itemId });
+  const [first, second] = await Promise.all(copies.map(launch));
+  expect(first.attemptId).not.toBe(second.attemptId);
+  expect(first.packageId).not.toBe(second.packageId);
+  const table = runtime.kind === 'scorm' ? scormPackages : cmi5Packages;
+  const rows = await test.db.select().from(table).where(eq(table.storagePrefix, storagePrefix));
+  expect(rows).toHaveLength(3);
+  for (const [index, played] of [first, second].entries()) {
+    expect(rows.find(({ id }) => id === played.packageId)).toMatchObject({
+      courseId: copies[index].enrolment.courseId,
+      itemId: copies[index].itemId,
+    });
+  }
+  const resumed = await launch(copies[0]);
+  expect(resumed).toMatchObject({ attemptId: first.attemptId, packageId: first.packageId });
+  if (runtime.kind === 'cmi5') {
+    if (!('registrationId' in first) || !('registrationId' in second)) {
+      throw new Error('Both cmi5 launches must have a registration');
+    }
+    expect(first.registrationId).toBeTruthy();
+    expect(second.registrationId).toBeTruthy();
+    expect(first.registrationId).not.toBe(second.registrationId);
+    expect(resumed).toMatchObject({ registrationId: first.registrationId });
+  }
+});
 
 it('adds each launchable to each course, sharing bytes and keeping distinct package IDs', async () => {
   const organisationId = await seedOrganisation(test.db);
