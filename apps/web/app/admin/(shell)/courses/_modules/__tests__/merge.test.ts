@@ -1,7 +1,8 @@
+import { MAX_MODULE_ITEMS } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { applyChange, type Change } from '../changes';
 import { FIRST_DRAFT, type Draft, type DraftItem } from '../draft';
-import { clashesOf, idsOfArrived, redo } from '../merge';
+import { clashesOf, idsOfArrived, NO_CLASHES, redo } from '../merge';
 
 const item = (key: string, more: Partial<DraftItem> = {}): DraftItem => ({
   key,
@@ -119,7 +120,16 @@ describe('doing it again on what someone else saved in between', () => {
     expect(draft[0]?.items[0]).toMatchObject({ title: 'Mine', content });
     // The next time, the new address is not something that was changed here.
     expect(done).toMatchObject([{ item: { title: 'Mine', content } }]);
-    expect(clashesOf(sides, draft, draft)).toEqual({ shown: [], gone: [] });
+    expect(clashesOf(sides, draft, draft)).toEqual(NO_CLASHES);
+  });
+
+  it('leaves the name they gave a page whose words went into a new one here', () => {
+    const page = (pageId: string) => ({ content: { kind: 'page', pageId } }) as const;
+    const base = [module('m1', item('a', page('one')))];
+    const stored = [module('m1', item('a', { ...page('one'), title: 'Theirs' }))];
+    const log: Change[] = [{ do: 'change_item', home, item: item('a', page('two')) }];
+    const { draft } = redo({ base, stored }, log);
+    expect(draft[0]?.items[0]).toMatchObject({ ...page('two'), title: 'Theirs' });
   });
 
   it('names what both changed, and what was removed there and kept here', () => {
@@ -135,8 +145,8 @@ describe('doing it again on what someone else saved in between', () => {
       { do: 'change_item', home: { key: 'm2', title: 'M' }, item: item('c', { title: 'Kept' }) },
     ]);
     expect(clashesOf(sides, draft, draft)).toEqual({
+      ...NO_CLASHES,
       shown: ['Mine', 'Mine too', 'Kept'],
-      gone: [],
     });
   });
 
@@ -145,7 +155,125 @@ describe('doing it again on what someone else saved in between', () => {
     const log = [rename('m2', 'Mine')];
     const mine = log.reduce<Draft>(applyChange, STORED);
     const { draft } = redo(sides, log);
-    expect(clashesOf(sides, mine, draft)).toEqual({ shown: [], gone: ['Mine'] });
+    expect(clashesOf(sides, mine, draft)).toEqual({ ...NO_CLASHES, gone: ['Mine'] });
+  });
+});
+
+describe('a lesson that was moved here', () => {
+  const LIST: Draft = [...STORED, module('m3', item('d'))];
+  const home = { key: 'm1', title: 'Module m1' };
+  const retitled: Change = { do: 'change_item', home, item: item('a', { title: 'New title' }) };
+  const both = (theirs: Change[], mine: Change[]) => {
+    const sides = { base: LIST, stored: theirs.reduce(applyChange, LIST) };
+    const { draft } = redo(sides, mine);
+    const clashes = clashesOf(sides, mine.reduce(applyChange, LIST), draft);
+    return { shape: shape(draft), ...clashes };
+  };
+
+  it('is named when they moved it to another module, and is where it was put here', () => {
+    expect(both([move('a', 'm3', 1)], [move('a', 'm2', 1)])).toEqual({
+      shape: 'm1: b | m2: c a | m3: d',
+      ...NO_CLASHES,
+      shown: ['Item a'],
+    });
+  });
+
+  it('is named when it was put back here, as that undoes their move', () => {
+    const mine = [move('a', 'm2', 1), move('a', 'm1', 0)];
+    expect(both([move('a', 'm3', 1)], mine)).toEqual({
+      shape: 'm1: a b | m2: c | m3: d',
+      ...NO_CLASHES,
+      shown: ['Item a'],
+    });
+  });
+
+  it('is named once when they renamed it as well', () => {
+    const { shown } = both([move('a', 'm3', 1), retitled], [move('a', 'm2', 1)]);
+    expect(shown).toEqual(['New title']);
+  });
+
+  it('is named when they removed it, as it is gone here too', () => {
+    expect(both([removeItem('a')], [move('a', 'm2', 1)])).toEqual({
+      shape: 'm1: b | m2: c | m3: d',
+      ...NO_CLASHES,
+      gone: ['Item a'],
+    });
+  });
+
+  it.each<[string, Change[], Change[], string]>([
+    [
+      'both moved it to the same module',
+      [move('a', 'm2', 0)],
+      [move('a', 'm2', 1)],
+      'm1: b | m2: c a | m3: d',
+    ],
+    [
+      'both moved it inside its module',
+      [move('a', 'm1', 1)],
+      [move('b', 'm1', 0)],
+      'm1: b a | m2: c | m3: d',
+    ],
+    ['only they moved it', [move('a', 'm3', 1)], [retitled], 'm1: b | m2: c | m3: d a'],
+    ['they only renamed it', [retitled], [move('a', 'm2', 1)], 'm1: b | m2: c a | m3: d'],
+    ['it was removed here', [move('a', 'm3', 1)], [removeItem('a')], 'm1: b | m2: c | m3: d'],
+  ])('is not named when %s', (_, theirs, mine, shape) => {
+    expect(both(theirs, mine)).toEqual({ ...NO_CLASHES, shape });
+  });
+
+  it.each<[string, Change[], Change[], string, string]>([
+    [
+      'they removed that module',
+      [remove('m2', item('c'))],
+      [move('a', 'm2', 1)],
+      'm1: a b | m3: d',
+      'Item a',
+    ],
+    [
+      'they removed that module and moved the lesson',
+      [remove('m2', item('c')), move('a', 'm3', 1)],
+      [move('a', 'm2', 1)],
+      'm1: b | m3: d a',
+      'Item a',
+    ],
+    [
+      'they removed that module, and it is a new lesson',
+      [remove('m2', item('c'))],
+      [{ do: 'add_item', home, item: item('new-1') }, move('new-1', 'm2', 1)],
+      'm1: a b new-1 | m3: d',
+      'Item new-1',
+    ],
+  ])('is named as not moved when %s', (_, theirs, mine, shape, title) => {
+    expect(both(theirs, mine)).toEqual({ ...NO_CLASHES, shape, unmoved: [title] });
+  });
+
+  it('is named as not moved when they filled that module', () => {
+    const more = Array.from({ length: MAX_MODULE_ITEMS - 1 }, (_, at) => item(`full-${at}`));
+    const m2 = { key: 'm2', title: 'Module m2' };
+    const fill = more.map((one): Change => ({ do: 'add_item', home: m2, item: one }));
+    const { shape: where, ...clashes } = both(fill, [move('a', 'm2', 1)]);
+    expect(where).toMatch(/^m1: a b \|/);
+    expect(clashes).toEqual({ ...NO_CLASHES, unmoved: ['Item a'] });
+  });
+
+  it('is not named when the module they removed is back, with what was added to it here', () => {
+    const m2 = { key: 'm2', title: 'Module m2' };
+    const mine: Change[] = [{ do: 'add_item', home: m2, item: item('new-1') }, move('a', 'm2', 0)];
+    expect(both([remove('m2', item('c'))], mine)).toEqual({
+      ...NO_CLASHES,
+      shape: 'm1: b | m3: d | m2: a new-1',
+      shown: ['Module m2'],
+    });
+  });
+
+  it('is not named when it was new, had arrived after all, and they moved it since', () => {
+    const base = LIST;
+    const arrived = [{ do: 'add_item', home, item: item('e') } satisfies Change].reduce(
+      applyChange,
+      LIST,
+    );
+    const stored = applyChange(arrived, move('e', 'm3', 1));
+    const { draft } = redo({ base, stored }, [{ do: 'add_item', home, item: item('e') }]);
+    expect(clashesOf({ base, stored }, arrived, draft)).toEqual(NO_CLASHES);
   });
 });
 

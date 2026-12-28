@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type ReportedScore } from '@open-lms/contracts';
-import { learnersCsv, type LearnerOfFile } from '../learners-csv.js';
+import { allLearnersCsv, learnersCsv, type LearnerOfFile } from '../learners-csv.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const GONE = { status: 'deactivated' } as const;
@@ -50,9 +50,42 @@ describe('one learner of the file', () => {
     expect(cellsOf(is)[STATUS]).toBe(status);
   });
 
+  it('keeps the original headers by default, even without rows', () => {
+    expect(learnersCsv([])).toBe(
+      '\ufeff"Name","Team","Status","Enrolled (UTC)","Due (UTC)","Late","Finished (UTC)","Score"\r\n',
+    );
+  });
+
+  it('keeps the course column and original fields in the all-course export', () => {
+    const csv = allLearnersCsv([{ ...learner(), course: { title: 'Safety' } }]);
+    expect(csv.trimEnd().split('\r\n')).toEqual([
+      '\ufeff"Name","Team","Course","Status","Enrolled (UTC)","Due (UTC)","Late","Finished (UTC)","Score"',
+      '"Ada","","Safety","Not started","2026-03-01","","No","",""',
+    ]);
+  });
+
+  it('uses the chosen order and the report fallback for older completions', () => {
+    const completedAt = '2026-03-02T09:10:11.000Z';
+    const csv = learnersCsv(
+      [learner({ completedAt, displayName: '+Bo' })],
+      ['lastActivityAt', 'name', 'timeSpentSeconds'],
+    );
+    expect(csv).toBe(
+      `\ufeff"Last activity (UTC)","Name","Time spent (seconds)"\r\n"${completedAt}","'+Bo",""\r\n`,
+    );
+  });
+
   it('keeps the day a deactivated person finished', () => {
     const cells = cellsOf({ ...GONE, completedAt: '2026-03-02T00:00:00.000Z' });
     expect([cells[STATUS], cells[FINISHED]]).toEqual(['Deactivated', '2026-03-02']);
+  });
+
+  it('has the day that was marked by hand, also where the time kept for it is on the day before', () => {
+    const cells = cellsOf({
+      completedAt: '2026-12-25T20:00:00.000Z',
+      completionMark: { byName: 'Robin', reason: 'Attended the class', day: '2026-12-26' },
+    });
+    expect([cells[STATUS], cells[FINISHED]]).toEqual(['Finished', '2026-12-26']);
   });
 
   it('has a name, else an email, else says that there is none', () => {

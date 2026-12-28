@@ -19,7 +19,9 @@ at `/lti` (like SCIM), because LTI has its own wire formats.
 | `LTI_ALLOW_HTTP_TOOLS`            | `true` allows http tool addresses, for development only                                        |
 
 Until the first two are set, `/lti/*`, the admin LTI routes and the launch of an LTI course
-answer 503 `lti_unavailable`, and the API logs why at start.
+answer 503 `lti_unavailable`, and the API logs why at start. So does a save that would add a tool to
+a course, a lesson or the library, or change one: `details` names it. What opens a tool already stays,
+and `GET /lti-tools` still names the tools, with `isOff`.
 
 An admin (`platform.manage`) registers a tool in Settings > Connections > Outside tools, or at
 `POST /admin/lti/tools` with its login initiation URL, redirect URIs (matched exactly), target
@@ -45,7 +47,11 @@ company. An admin who may add tools can therefore learn whether an https address
 A course author (`courses.manage`) picks a tool from `GET /lti-tools` and sets the course's
 content to `{ "kind": "lti", "toolId": "…", "url": "…" }`; the URL is optional and is
 filled in with the tool's target link when the course is saved. Such a course is completed by the
-tool (`tool_reports`).
+tool (`tool_reports`). `hasResults` in that list says whether a tool ever sent this organisation a score
+with the activity completed, also when newer work on the same lesson has replaced that score: the
+attempt keeps when it was completed. Where a second tool sent something for that attempt, this proves
+nothing for either. No part of LTI says so beforehand, and where lessons open in order, the next one
+waits for that score: the web app tells the author of a course in order.
 
 **A tool as a lesson.** A lesson of a course made of modules takes the same content, in
 `PUT /courses/:courseId/modules`, and so does an item of the library, which is copied into a
@@ -54,8 +60,8 @@ save holds it, so a removal waits. The address it will open has to be https, unl
 `LTI_ALLOW_HTTP_TOOLS` says otherwise: that is looked at where the address is final, the same for a
 lesson that is sent, one that is copied from the library, and one that takes the address of its
 tool. A lesson that keeps what it opens is not looked at in a save, but its launch does so again
-and opens nothing over http. A course that is a tool as a whole keeps the address it has, and stays
-one: it is not divided into modules.
+and opens nothing over http. The same is so for a course that is a tool as a
+whole, which stays one: it is not divided into modules.
 
 **The signed launch** goes to one of the redirect addresses of the tool. That address is looked at
 again before anything is signed or sent, for a lesson and for a whole course: one that was saved
@@ -161,7 +167,9 @@ time has no end (a unique index), and rotations take turns under an advisory loc
   verified, so nobody else can spend a tool's allowance. Counted per API process.
 - **Line items.** One per tool and course, or per tool and lesson, made at the first launch:
   `GET /lti/line-items/:id`, and `GET /lti/contexts/:courseId/line-items`, the course's own
-  container named in the id_token, where `resource_link_id` asks for those of one lesson. Every
+  container named in the id_token, where `resource_link_id` asks for those of one lesson. A list
+  has 100 or as many as `limit` says, up to 1,000, and names the next page in a `Link` header with
+  `rel="next"`, which the tool uses as it is. Every
   query is held to the token's tool and organisation, and to courses and lessons that still launch
   that tool.
 - **Scores.** `POST /lti/line-items/:id/scores` (`application/vnd.ims.lis.v1.score+json`).
@@ -184,14 +192,15 @@ time has no end (a unique index), and rotations take turns under an advisory loc
 One line per event, with ids only: never a name, an address, a score or a comment. Each also
 carries the request's `reqId`.
 
-| Message              | Fields                                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `lti tool launched`  | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson               |
-| `lti launch failed`  | `launchId`, `error`, `stack` (error level): the install's own fault                                                |
-| `lti launch refused` | `organisationId`, `itemId`, `toolId`, `launchId` and `reason`: `http_address`, a lesson from when http was allowed |
-| `lti score taken`    | `toolId`, `organisationId`, `lineItemId`, `subject`                                                                |
-| `lti score ignored`  | the same and `reason`: `stale`, a score as new or newer is kept                                                    |
-| `lti score refused`  | the same and `reason`; `subject` only when the person is one the LMS knows                                         |
+| Message                     | Fields                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `lti tool launched`         | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson               |
+| `lti launch failed`         | `launchId`, `error`, `stack` (error level): the install's own fault                                                |
+| `lti launch refused`        | `organisationId`, `itemId`, `toolId`, `launchId` and `reason`: `http_address`, a lesson from when http was allowed |
+| `lti score taken`           | `toolId`, `organisationId`, `lineItemId`, `subject`                                                                |
+| `lti score ignored`         | the same and `reason`: `stale`, a score as new or newer is kept                                                    |
+| `lti score refused`         | the same and `reason`; `subject` only when the person is one the LMS knows                                         |
+| `lti tool keys unavailable` | `toolId` and `reason` (error level): why its key set could not be read, as a code such as `ENOTFOUND`              |
 
 `subject` is the id the tool knows the person by (`lti_subjects`). A refusal's reason is one of
 `invalid_token`, `insufficient_scope`, `wrong_media_type`, `not_a_score`, `in_the_future`,

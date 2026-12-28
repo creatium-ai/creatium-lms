@@ -19,6 +19,7 @@ export type Panel =
   | 'button'
   | 'color'
   | 'highlight'
+  | 'accessibility'
   | 'find'
   | 'symbol'
   | 'math'
@@ -122,6 +123,7 @@ function RestTools({ editor, panel, onPanel, on, rest }: RestToolsProps): JSX.El
         <Tool name="numbers" isOn={on.numbers} onClick={() => go().toggleOrderedList().run()} />
         <Tool name="checks" isOn={on.checks} onClick={() => go().toggleTaskList().run()} />
         <Tool name="link" isOn={on.link || panel === 'link'} onClick={() => onPanel('link')} />
+        <Tool name="embed" isOn={panel === 'embed'} onClick={() => onPanel('embed')} />
       </Group>
       <Group rest={rest}>
         <Tool name="undo" disabled={!on.canUndo} onClick={() => go().undo().run()} />
@@ -170,7 +172,7 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
             editor={editor}
             panel={panel}
             onPanel={(next) => {
-              if (next === 'find') {
+              if (next === 'find' || next === 'accessibility') {
                 setOpen(false);
               }
               onPanel(next);

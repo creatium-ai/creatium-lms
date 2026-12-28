@@ -88,6 +88,14 @@ export class CoursesPage {
     return this.dialog.getByRole('button', { name: new RegExp(`^${kind}`) });
   }
 
+  /** An item in the library of that dialog. */
+  libraryItem(title: string): Locator {
+    return this.dialog
+      .getByRole('list', { name: 'Library items' })
+      .getByRole('button')
+      .filter({ has: this.page.getByText(title, { exact: true }) });
+  }
+
   /** Opens the dialog for a new lesson of a module, where it asks what is added. */
   async askForItem(module = 'Untitled'): Promise<void> {
     await this.addItemTo(module).click();
@@ -240,15 +248,18 @@ export class CoursesPage {
     return this.dialog.getByRole('button', { name, exact: true });
   }
 
-  /** The groups and teams the course is assigned to. */
+  /** Who the course is assigned to. */
   get assigned(): Locator {
     return this.main.getByRole('region', { name: 'Assigned to' });
   }
 
-  /** Opens the assign popup and chooses a group or team by its name. */
-  async chooseAudience(name: string): Promise<void> {
+  /**
+   * In the assign popup: a group or team by its name. `search` is a part of the name, for one that
+   * is longer than a search may be.
+   */
+  async chooseAudience(name: string, search = name): Promise<void> {
     await this.dialog.getByRole('button', { name: /^Group or team/ }).click();
-    await this.page.getByRole('combobox', { name: 'Search groups and teams' }).fill(name);
+    await this.page.getByRole('combobox', { name: 'Search groups and teams' }).fill(search);
     // The list first opens unfiltered and still moves, so a click then can miss.
     await expect(this.page.getByRole('option').first()).toContainText(name);
     await this.page

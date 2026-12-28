@@ -6,11 +6,11 @@ import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { courseItems, courseModules, courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { holdAnyCategory } from './category-lock.js';
+import { holdCategories, requireRoom } from './category-limit.js';
 import { type LinkedCourse, rowsOf } from './linked-modules.js';
 import { notDeleted } from './not-deleted.js';
 import { sameText } from './same-text.js';
-import { sameId } from './sample.js';
+import { inSmallLetters, sameId } from './sample.js';
 
 /** A title of the file that courses of the company have already, and how many of them do. */
 export interface TitleHere {
@@ -88,7 +88,8 @@ async function importAll(
   const { organisationId } = actor;
   // The order of the locks: the categories, who asks, the company, then the rows of courses. A
   // rename of a category waits for this, and finds the courses made here.
-  await holdAnyCategory(tx, organisationId);
+  const typed = asked.map(({ category }) => category);
+  const categories = await holdCategories(tx, organisationId, typed);
   if (!(await openScene(tx, actor, policy))) {
     return { status: 'not_allowed' };
   }
@@ -96,9 +97,10 @@ async function importAll(
   await holdOpenCompany(tx, organisationId, 'no key update');
 
   // The company is part of every id: whatever key is sent, it finds and makes nothing elsewhere.
-  const drafts = asked.map((course) => ({
+  const drafts = asked.map((course, at) => ({
     ...course,
-    id: sameId('course-import', organisationId, key, course.title),
+    category: categories[at] ?? null,
+    id: sameId('course-import', organisationId, inSmallLetters(key), course.title),
   }));
   const ids = drafts.map(({ id }) => id);
   // Also those that are deleted: their ids are taken for as long as they can come back.
@@ -110,6 +112,7 @@ async function importAll(
   if (!isSeen(await titlesHere(tx, organisationId, titles))) {
     return { status: 'changed_since' };
   }
+  await requireRoom(tx, organisationId, categories);
   await write(tx, actor, drafts);
   return { status: 'made', ids };
 }

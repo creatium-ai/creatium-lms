@@ -165,8 +165,9 @@ courses that were later unpublished. Removed enrolments are excluded. The counts
 `total`, `notStarted`, `inProgress` and `completed`. Retries count once. With `courseId`,
 the same API returns `courseId`, `state`, `completedAt` and `attempt`, and `itemCounts` for a
 course made of modules. A course stays completed when lessons are added later: `completed` is then
-lower than `total`. An unstarted course has a null attempt. An attempt includes progress from 0 to
-1 and time spent in seconds. Use the course state for completion because a video can meet its
+lower than `total`. It is also lower when an admin marked the course as completed by hand. The
+answer then has `completedByHand: true` and the day as `completedDay`, without the name or the reason. An unstarted course has a
+null attempt. An attempt includes progress from 0 to 1 and time spent in seconds. Use the course state for completion because a video can meet its
 completion threshold below 100%. These reads neither launch a course nor change its progress.
 
 ### Reading the courses of a company
@@ -212,8 +213,8 @@ completion threshold below 100%. These reads neither launch a course nor change 
 - **Who can't open it:** `overdue` counts somebody whose access has ended too, as the page does.
   `endsAt` is when it ended or ends. The `status` in `list_course_learners` marks somebody
   deactivated, who is never overdue and whom the counts of `list_course_progress` leave out.
-- **Only some people:** ask `list_course_learners` with `status` as `finished`, `not_finished` or
-  `late`, as in the filter of the page, and with a team (`unitId`) or a group (`groupId`).
+- **Filter people** by passing `finished`, `not_finished`, `not_started` or `late` as the
+  `status` in `list_course_learners`. You can also specify a team (`unitId`) or group (`groupId`).
 - **Scores** name the lesson they belong to.
 - **Length:** an answer holds up to 100,000 characters here too. Only scores make one longer, so a
   page that would be keeps every person or course, leaves out the scores, and `leftOut` says so. The

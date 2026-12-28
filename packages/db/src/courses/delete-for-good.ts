@@ -1,16 +1,18 @@
-import { and, asc, eq, notExists, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, notExists, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { isHeldOpen, openOrganisation } from '../company-access.js';
-import { courses, enrolments } from '../schema.js';
+import { courseItems, courses, enrolments, lessonPages } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type CourseRow } from './content-values.js';
 import { type CourseDeleteResult, wasEnrolledIn } from './delete.js';
+import { type EnrolmentKey } from './enrolment-page.js';
 import { isDeleted } from './not-deleted.js';
+import { timeText } from './raw.js';
 import { holdDeleted } from './restore.js';
 
 /** How many days a deleted course can be brought back. */
 export const DELETED_COURSE_DAYS = 30;
-/** At most this many in one run. What is left waits for the next one. */
+/** At most this many go in one run. What is left waits for the next one. */
 const A_RUN = 500;
 
 /** The one way a course goes for good. Its files follow: the sweeps find that nothing names them. */
@@ -23,6 +25,14 @@ async function removeHeld(
   if (await wasEnrolledIn(tx, id)) {
     return 'has_enrolments';
   }
+  const itsPages = tx
+    .select({ id: courseItems.pageId })
+    .from(courseItems)
+    .where(eq(courseItems.courseId, id));
+  await tx
+    .update(lessonPages)
+    .set({ courseGoneAt: sql`now()` })
+    .where(inArray(lessonPages.id, itsPages));
   await tx.delete(courses).where(eq(courses.id, id));
   const details = { name };
   await recordAudit(tx, actor, { action: 'course.deleted_for_good', targetId: id, details });
@@ -61,13 +71,27 @@ const isOld = (db: Database | Transaction) =>
     ),
   );
 
-const oldOnes = (db: Database, limit: number) =>
-  db
-    .select({ id: courses.id, organisationId: courses.organisationId })
+const isAfter = ({ at, id }: EnrolmentKey) =>
+  sql`(${courses.deletedAt}, ${courses.id}) > (${at}::timestamptz, ${id}::uuid)`;
+
+function oldOnes(db: Database, limit: number, after?: EnrolmentKey) {
+  const { id, organisationId, deletedAt } = courses;
+  return db
+    .select({ id, organisationId, at: timeText(sql`${deletedAt}`) })
     .from(courses)
-    .where(isOld(db))
-    .orderBy(asc(courses.deletedAt), asc(courses.id))
+    .where(and(isOld(db), after && isAfter(after)))
+    .orderBy(asc(deletedAt), asc(id))
     .limit(limit);
+}
+
+/** All of them, the oldest first. One that stays is passed, so it keeps nobody behind it waiting. */
+async function* allOld(db: Database, batch: number) {
+  let found: Awaited<ReturnType<typeof oldOnes>> = [];
+  do {
+    found = await oldOnes(db, batch, found.at(-1));
+    yield* found;
+  } while (found.length === batch);
+}
 
 export interface OldCourse {
   courseId: string;
@@ -101,7 +125,7 @@ export async function deleteOldCourses(
   limit = A_RUN,
 ): Promise<number> {
   let deleted = 0;
-  for (const { id, organisationId } of await oldOnes(db, limit)) {
+  for await (const { id, organisationId } of allOld(db, limit)) {
     try {
       // Nobody did it, so the audit log names nobody.
       const nobody = { organisationId, id: null, requestId: null };
@@ -112,6 +136,9 @@ export async function deleteOldCourses(
       deleted += result === 'deleted' ? 1 : 0;
     } catch (error) {
       onFailed({ courseId: id, organisationId }, error);
+    }
+    if (deleted === limit) {
+      break;
     }
   }
   return deleted;

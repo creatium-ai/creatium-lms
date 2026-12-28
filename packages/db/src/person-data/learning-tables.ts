@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { dueAtOfEnrolment } from '../courses/due.js';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
 import { cleanState } from './clean.js';
@@ -21,10 +22,34 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     file: 'learning',
     as: 'enrollments',
     why: 'the courses they are or were enrolled in',
-    gives: columns('id completed_at removed_at by_hand due_at ends_at created_at'),
-    leaves: IN_COURSE,
+    gives: columns('id completed_at completed_day removed_at by_hand due_at ends_at created_at'),
+    // The reason is a note for the staff. The person does not see it anywhere else either.
+    leaves: [...IN_COURSE, ...columns('completed_by completed_reason')],
+    // The day that counts wherever the LMS shows one, and the day of this person alone.
+    reads: { ...COURSE, due_at: dueAtOfEnrolment, own_due_at: sql`due_at` },
+    whose: own,
+  },
+  {
+    table: schema.surveyAsked,
+    time: null,
+    file: 'learning',
+    as: 'survey_outcomes',
+    why: 'whether they answered or skipped a course survey',
+    gives: columns('enrolment_id outcome'),
+    leaves: columns('organisation_id'),
+    whose: ofEnrolment,
+  },
+  {
+    table: schema.surveyAnswers,
+    time: schema.surveyAnswers.answeredAt,
+    file: 'learning',
+    as: 'named_survey_answers',
+    why: 'the answers they sent with their name',
+    gives: columns('answered_at answers'),
+    leaves: [...IN_COURSE, 'id', 'shown', 'waiting_for'],
     reads: COURSE,
     whose: own,
+    large: 10,
   },
   {
     table: schema.enrolmentRuleCoverage,
@@ -37,7 +62,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     reads: {
       course: sql`(select ${courseTitle(sql`r.course_id`)} from enrolment_rules r where r.id = rule_id)`,
       because_of: sql`(select coalesce(${groupName(sql`r.group_id`)}, ${teamName(sql`r.org_unit_id`)},
-        'everyone') from enrolment_rules r where r.id = rule_id)`,
+        ${courseTitle(sql`r.after_course_id`)}, 'everyone') from enrolment_rules r where r.id = rule_id)`,
     },
     whose: own,
   },

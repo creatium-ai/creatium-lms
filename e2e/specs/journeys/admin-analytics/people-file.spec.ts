@@ -13,7 +13,7 @@ import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const PHONE = 600;
-const CHOICES = ['All learners', 'Done', 'Overdue', 'Not done'];
+const CHOICES = ['All learners', 'Done', 'Overdue', 'Not done', 'Not started'];
 const EVERYONE = 'Everyone, in every course, as of today';
 
 const choice = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true });
@@ -144,8 +144,9 @@ test('the menu is whole at every size, and works with the keys alone', async ({
     }
     await page.keyboard.press('End');
     // On a low window the end of the menu is out of view until it is moved to.
-    await expect(choice(page, 'Not done')).toBeFocused();
-    await expect(choice(page, 'Not done')).toBeInViewport({ ratio: 0.99 });
+    const lastChoice = choice(page, CHOICES[CHOICES.length - 1]);
+    await expect(lastChoice).toBeFocused();
+    await expect(lastChoice).toBeInViewport({ ratio: 0.99 });
     await page.keyboard.press('Escape');
     await expect(button).toBeFocused();
   });

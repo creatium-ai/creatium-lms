@@ -13,14 +13,38 @@ export interface PathCoursesChange {
   pathId: string;
   /** Every course of the path, in order. */
   courseIds: string[];
+  /** The list the caller read, when the change counts only for that one. */
+  was?: string[];
   /** Whether the caller may enrol people: changing the courses of a given path does. */
   mayEnrol: boolean;
 }
 
-/** `assigned`: the path is given to people, and the caller may not change their enrolments. */
+/**
+ * `assigned`: the path is given to people, and the caller may not change their enrolments.
+ * `changed`: the list is no longer the one that was read. `unchanged`: it is already as asked for,
+ * so nothing was written.
+ */
 export type PathCoursesResult =
-  | { status: 'set'; path: PathWithCourses }
-  | { status: 'not_found' | 'course_not_found' | 'assigned' };
+  | { status: 'set'; path: PathWithCourses; unchanged?: true }
+  | { status: 'not_found' | 'course_not_found' | 'assigned' | 'changed' };
+
+const sameList = (one: readonly string[], other: readonly string[]): boolean =>
+  one.length === other.length &&
+  one.every((id, at) => id.toLowerCase() === other[at].toLowerCase());
+
+/** What a change comes to that has nothing to write. Undefined when it has. */
+async function withoutWriting(
+  tx: Transaction,
+  organisationId: string,
+  { pathId, courseIds, was }: PathCoursesChange,
+): Promise<PathCoursesResult | undefined> {
+  const path = (await findPath(tx, organisationId, pathId)) as PathWithCourses;
+  const now = path.courses.map(({ id }) => id);
+  if (sameList(now, courseIds)) {
+    return { status: 'set', path, unchanged: true };
+  }
+  return !was || sameList(now, was) ? undefined : { status: 'changed' };
+}
 
 async function isAssigned(tx: Transaction, pathId: string): Promise<boolean> {
   const [found] = await tx
@@ -88,6 +112,11 @@ async function setOnce(
   }
   if (!change.mayEnrol && (await isAssigned(tx, path.id))) {
     return { status: 'assigned' };
+  }
+  // Under the locks: no other writer of the list can come between this look and the write.
+  const settled = await withoutWriting(tx, organisationId, change);
+  if (settled) {
+    return settled;
   }
   if (!(await allInOrganisation(tx, organisationId, change.courseIds))) {
     return { status: 'course_not_found' };

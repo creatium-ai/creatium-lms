@@ -14,6 +14,8 @@ import { ModulesEditor } from '../../ModulesEditor';
 import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, ROW, TILE, TITLE } from '../add-copy';
 import type { LinkedKind, Tiled } from '../choices';
 
+const item = vi.hoisted(() => ({ addItemAction: vi.fn() }));
+vi.mock('../../../_library/actions', () => item);
 const library = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
 vi.mock('../../../_library/pick/actions', () => library);
 vi.mock('../../../_cover/defaults', () => ({
@@ -68,9 +70,16 @@ describe('the first step', () => {
     expect(focused()?.textContent).toBe(C.ask);
     const tiles = [...document.querySelectorAll('[data-choice]')].map((one) => one.textContent);
     expect(tiles).toEqual([
-      ...Object.values(TILE).map(({ name, format }) => name + format),
-      ROW.tool,
-      ROW.library,
+      TILE.link.name,
+      TILE.simulation.name,
+      TILE.page.name + TILE.page.format,
+      TILE.video.name + TILE.video.format,
+      TILE.package.name + TILE.package.format,
+      ROW.tool + 'Connected service',
+      TILE.coach.name + TILE.coach.format,
+      TILE.roleplay.name + TILE.roleplay.format,
+      TILE.assessment.name + TILE.assessment.format,
+      ROW.library + 'Use again',
     ]);
     expect(screen.queryByRole('textbox', { name: C.link })).toBeNull();
     expect(screen.queryByRole('button', { name: C.back })).toBeNull();
@@ -86,6 +95,38 @@ describe('the first step', () => {
     await press(C.back);
     expect(screen.getByRole('dialog', { name: C.ask })).toBeTruthy();
     expect(focused()).toBe(tile(kind));
+  });
+
+  it('offers a single link for review and preserves the corrected name', async () => {
+    await open();
+    type('Paste a link or embed code', 'https://academy.example.org/coach/sales');
+    await press('Add');
+    expect(box('Name').value).toBe('Sales');
+    type('Name', 'Sales coach');
+    await press('Add lesson');
+    expect(lessons().map((entry) => entry.title)).toEqual(['Sales coach']);
+    expect(item.addItemAction).not.toHaveBeenCalled();
+    expect(lessons()[0]?.content).toMatchObject({ kind: 'link', activity: 'coach' });
+  });
+
+  it('only saves a requested copy and keeps both forms intact if the library refuses', async () => {
+    item.addItemAction
+      .mockResolvedValueOnce({ kind: 'failed' })
+      .mockResolvedValueOnce({ kind: 'added' });
+    await open();
+    type('Paste a link or embed code', 'https://example.org/sales');
+    await press('Add');
+    const also = screen.getByRole('checkbox', { name: 'Also save to library' });
+    await userEvent.click(also);
+    await press('Add lesson');
+    await screen.findByRole('alert');
+    expect(lessons()).toHaveLength(0);
+    expect(box('Name').value).toBe('Sales');
+    await press('Add lesson');
+    await waitFor(() => expect(lessons()).toHaveLength(1));
+    expect(item.addItemAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Sales', url: 'https://example.org/sales' }),
+    );
   });
 
   it('puts focus on the title of a step that starts with no field', async () => {

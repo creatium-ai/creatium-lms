@@ -4,10 +4,12 @@ import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
+import { type PackageSeen } from '../modules/package-seen.js';
 import { type PackageTarget, placePackage, type PlaceRefusal } from '../modules/packages.js';
+import { addPackageFiles, type PackageFileRow } from '../package-files.js';
 import { packagesOf } from '../played.js';
 
-const { cmi5PackageFiles, cmi5Packages } = schema;
+const { cmi5Packages } = schema;
 
 export type Cmi5PackageRow = typeof cmi5Packages.$inferSelect;
 
@@ -16,6 +18,7 @@ export interface NewCmi5Package {
   courseId: string;
   /** What `lastDeletionOf` gave before the upload was read. */
   deletionSeen?: string | null;
+  packageSeen?: PackageSeen['packageSeen'];
   /** Its place in a course made of modules. */
   target?: PackageTarget;
   title: string;
@@ -23,21 +26,13 @@ export interface NewCmi5Package {
   warnings: string[];
   totalBytes: number;
   storagePrefix: string;
-  files: readonly { path: string; pathKey: string; size: number; contentType: string }[];
+  files: readonly PackageFileRow[];
 }
 
 export type AddCmi5PackageResult =
   { status: 'added'; course: CourseRow; package: Cmi5PackageRow } | { status: PlaceRefusal };
 
-const FILES_PER_INSERT = 1000;
 const ofItem = (itemId: string | null) => (itemId === null ? {} : { itemId });
-
-async function addFiles(tx: Transaction, packageId: string, files: NewCmi5Package['files']) {
-  for (let at = 0; at < files.length; at += FILES_PER_INSERT) {
-    const batch = files.slice(at, at + FILES_PER_INSERT);
-    await tx.insert(cmi5PackageFiles).values(batch.map((file) => ({ ...file, packageId })));
-  }
-}
 
 async function nextVersion(tx: Transaction, courseId: string, itemId: string | null) {
   const [{ latest }] = await tx
@@ -53,7 +48,7 @@ export async function addCmi5Package(
   actor: AuditActor,
   added: NewCmi5Package,
 ): Promise<AddCmi5PackageResult> {
-  const { files, target: _target, deletionSeen: _seen, ...values } = added;
+  const { files, target: _target, deletionSeen: _deletion, packageSeen: _seen, ...values } = added;
   return db.transaction(async (tx) => {
     const { organisationId } = actor;
     const placed = await placePackage(tx, { ...added, organisationId, actor, kind: 'cmi5' });
@@ -74,7 +69,7 @@ export async function addCmi5Package(
         uploadedBy: actor.type === 'scim_token' ? null : actor.id,
       })
       .returning();
-    await addFiles(tx, row.id, files);
+    await addPackageFiles(tx, 'cmi5', row.id, files);
     await recordAudit(tx, actor, {
       action: 'course.cmi5_package_added',
       targetId: added.courseId,

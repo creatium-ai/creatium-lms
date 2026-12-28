@@ -11,6 +11,7 @@ import {
 } from '@open-lms/contracts';
 import { cache } from 'react';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
+import { callApiFile } from './call-file';
 import { SHOWN_ADMIN, withOneAdmin } from './one-admin';
 
 // Read here and nowhere else, so no page has to know that there are two admin roles.
@@ -20,6 +21,9 @@ const PageShown = PeoplePage.transform((page) => ({
   ...page,
   items: page.items.map(withOneAdmin),
 }));
+
+/** All grants, including those over individual teams, in one CSV file. */
+export const fetchRoleAssignmentsCsv = () => callApiFile({ method: 'GET', path: '/roles/export' });
 
 const PEOPLE = '/people';
 const one = (id: string): string => `${PEOPLE}/${encodeURIComponent(id)}`;

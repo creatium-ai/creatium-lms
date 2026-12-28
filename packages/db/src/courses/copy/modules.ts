@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, isNull } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
-import { copyPage } from '../../lesson-pages/copy.js';
+import { copyPages } from '../../lesson-pages/copy.js';
 import { courseItems, courseModules } from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
+import { itemsIn, modulesIn } from './contents.js';
 
 type ItemRow = typeof courseItems.$inferSelect;
 type NewItem = typeof courseItems.$inferInsert;
@@ -19,7 +19,7 @@ async function addModules(
   from: string,
   courseId: string,
 ): Promise<ReadonlyMap<string, string>> {
-  const rows = await tx.select().from(courseModules).where(eq(courseModules.courseId, from));
+  const rows = await modulesIn(tx, from);
   const ids = newIds(rows);
   if (rows.length > 0) {
     await tx.insert(courseModules).values(
@@ -37,11 +37,17 @@ async function addModules(
 
 /** Each page is copied, as writing on in one course must not change the other. */
 async function withOwnPages(tx: Transaction, items: readonly ItemRow[]): Promise<NewItem[]> {
-  const done: NewItem[] = [];
-  for (const { createdAt: _createdAt, updatedAt: _updatedAt, ...item } of items) {
-    done.push({ ...item, pageId: item.pageId && (await copyPage(tx, item.pageId)) });
-  }
-  return done;
+  const written = items.flatMap(({ id, pageId }) => (pageId ? [{ id, pageId }] : []));
+  const copies = await copyPages(
+    tx,
+    written.map(({ pageId }) => pageId),
+  );
+  // By item: two of them can have one page.
+  const copyFor = new Map(written.map(({ id }, at) => [id, copies[at]]));
+  return items.map(({ createdAt: _createdAt, updatedAt: _updatedAt, ...item }) => ({
+    ...item,
+    pageId: copyFor.get(item.id) ?? null,
+  }));
 }
 
 /** Copies the modules of a course and what is in them now, without what was taken out. */
@@ -51,11 +57,7 @@ export async function copyModules(
   { id: courseId }: CourseRow,
 ): Promise<CopiedItems> {
   const modules = await addModules(tx, from, courseId);
-  const items = await tx
-    .select()
-    .from(courseItems)
-    .where(and(eq(courseItems.courseId, from), isNull(courseItems.removedAt)))
-    .orderBy(asc(courseItems.position));
+  const items = await itemsIn(tx, from);
   const ids = newIds(items);
   if (items.length > 0) {
     const rows = await withOwnPages(tx, items);

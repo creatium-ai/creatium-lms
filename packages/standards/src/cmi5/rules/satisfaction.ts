@@ -1,4 +1,4 @@
-import { type Cmi5Au, type Cmi5Block, type Cmi5Course } from '../course/types.js';
+import { type Cmi5Block, type Cmi5CourseOutline } from '../course/types.js';
 import { cmi5ActivityId } from '../launch/activity-ids.js';
 import { type Cmi5AuRecord, type Cmi5LmsResult, type Cmi5Registration } from './types.js';
 import { satisfiedStatement } from './lms-statements.js';
@@ -31,23 +31,29 @@ export interface Cmi5Satisfaction {
   course: boolean;
 }
 
-function blockAus(block: Cmi5Block): Cmi5Au[] {
-  return block.children.flatMap((child) => (child.kind === 'au' ? [child] : blockAus(child)));
+/** The blocks around the AUs, in document order: an outer one comes before those inside it. */
+function blocksOf({ aus }: Cmi5CourseOutline): Pick<Cmi5Block, 'id' | 'blockIds'>[] {
+  const around = new Map<string, string[]>();
+  for (const { blockIds } of aus) {
+    blockIds.forEach((id, depth) => around.set(id, blockIds.slice(0, depth)));
+  }
+  return [...around].map(([id, blockIds]) => ({ id, blockIds }));
 }
 
 /** Which AUs, blocks and whether the course have met their moveOn criteria (9.3.9). */
 export function evaluateCmi5Satisfaction(
-  course: Cmi5Course,
+  course: Cmi5CourseOutline,
   registration: Cmi5Registration,
 ): Cmi5Satisfaction {
   const met = new Set(registration.aus.filter(cmi5AuSatisfied).map((record) => record.publisherId));
-  const satisfied = new Set(course.aus.map((au) => au.id).filter((id) => met.has(id)));
+  const open = course.aus.filter((au) => !met.has(au.id));
+  const openBlocks = new Set(open.flatMap((au) => au.blockIds));
   return {
-    aus: [...satisfied],
-    blocks: course.blocks
-      .filter((block) => blockAus(block).every((au) => satisfied.has(au.id)))
-      .map((block) => block.id),
-    course: course.aus.every((au) => satisfied.has(au.id)),
+    aus: course.aus.map((au) => au.id).filter((id) => met.has(id)),
+    blocks: blocksOf(course)
+      .map((block) => block.id)
+      .filter((id) => !openBlocks.has(id)),
+    course: open.length === 0,
   };
 }
 
@@ -57,11 +63,11 @@ interface DueObject {
   kind: 'block' | 'course';
 }
 
-function satisfiedObjects(course: Cmi5Course, registration: Cmi5Registration): DueObject[] {
+function satisfiedObjects(course: Cmi5CourseOutline, registration: Cmi5Registration): DueObject[] {
   const state = evaluateCmi5Satisfaction(course, registration);
   const satisfiedBlocks = new Set(state.blocks);
   const base = registration.activityIdBase;
-  const due: DueObject[] = course.blocks
+  const due: DueObject[] = blocksOf(course)
     .filter((block) => satisfiedBlocks.has(block.id))
     .sort((a, b) => b.blockIds.length - a.blockIds.length)
     .map((block) => ({
@@ -82,7 +88,7 @@ function satisfiedObjects(course: Cmi5Course, registration: Cmi5Registration): D
  * session caused them, otherwise a new one.
  */
 export function dueSatisfiedStatements(
-  course: Cmi5Course,
+  course: Cmi5CourseOutline,
   registration: Cmi5Registration,
   frame: { sessionId: string; now: number; newId: () => string },
 ): Cmi5LmsResult {

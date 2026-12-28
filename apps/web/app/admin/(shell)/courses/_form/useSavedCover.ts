@@ -57,7 +57,8 @@ export function useSavedCover(
       return result;
     }
     const sent = await sendPictureAction(course.id, upload).catch(() => UNANSWERED);
-    setIsPictureLost(isUncertain(sent));
+    // Refused the next time, the one before may be stored all the same.
+    setIsPictureLost((before) => before || isUncertain(sent));
     if (sent.kind === 'saved') {
       return result;
     }

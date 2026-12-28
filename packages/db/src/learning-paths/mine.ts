@@ -21,6 +21,8 @@ export interface MyCourseRow {
   id: string;
   title: string;
   completedAt: string | null;
+  /** The day of a mark by hand. */
+  completedDay: string | null;
   access: AccessJson;
 }
 
@@ -87,6 +89,7 @@ export async function findMyPath(
     sql`select c.id::text as "id", c.title,
           case when e.completed_at is null then null
             else ${timeText(sql`e.completed_at`)} end as "completedAt",
+          e.completed_day::text as "completedDay",
           ${accessOf(sql`e`)} as "access"
         from learning_path_courses pc
         join courses c on c.id = pc.course_id and c.published

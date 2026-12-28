@@ -10,6 +10,8 @@ vi.mock('../actions', () => ({
   changeCourseEmailsAction: vi.fn(),
   readCourseEmailsAction: vi.fn(),
 }));
+const router = { refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const action = vi.mocked(changeCourseEmailsAction);
 
 const OFF: CourseEmails = { enabled: false, problem: null, notSent: 0, unsure: 0 };
@@ -100,6 +102,19 @@ it.each([
   fireEvent.click(toggle());
   expect(await screen.findByText(/is not known/)).toBeTruthy();
   expect(screen.queryByRole('switch')).toBeNull();
+  // Drawing it anew at once would take the message away, while the LMS is down.
+  expect(router.refresh).not.toHaveBeenCalled();
+  cleanup();
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('leaves the pages kept for Back alone where it is known what is saved', async () => {
+  action.mockResolvedValue({ kind: 'done', emails: { ...OFF, enabled: true } });
+  show();
+  fireEvent.click(toggle());
+  await vi.waitFor(() => expect(isOn()).toBe(true));
+  cleanup();
+  expect(router.refresh).not.toHaveBeenCalled();
 });
 
 it.each([
