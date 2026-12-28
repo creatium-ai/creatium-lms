@@ -30,6 +30,13 @@ export function markOld(): void {
   }
 }
 
+/**
+ * What came of a step: `lost` when no answer came, and null when the server refused it as one of an
+ * old page. Nothing was done then, so what was filled in has to stay in sight: the notice says so.
+ */
+export const unlessOld = <T>(sent: Promise<T>, lost: T): Promise<T | null> =>
+  sent.catch(() => (state.isAsked ? null : lost));
+
 export const closeNotice = (): void => set({ ...state, isAsked: false, isTold: true });
 
 /** For tests: they share what a page keeps until it is loaded anew. */
