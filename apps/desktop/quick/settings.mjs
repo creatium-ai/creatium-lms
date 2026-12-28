@@ -67,5 +67,5 @@ export function bindShortcut(show) {
   if (issue) {
     configure();
   }
-  app.on('before-quit', () => shortcut.set(null, false));
+  app.on('will-quit', () => shortcut.set(null, false));
 }

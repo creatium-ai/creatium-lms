@@ -1,7 +1,7 @@
 import process from 'node:process';
 import { URL } from 'node:url';
 import { app, BrowserWindow, screen } from 'electron';
-import { createWindow, reveal } from '../windows.mjs';
+import { createWindow, isQuitting, reveal } from '../windows.mjs';
 import { Latest } from './shortcut.mjs';
 import { search } from './search.mjs';
 import { bindShortcut, configure, file, local } from './settings.mjs';
@@ -9,7 +9,6 @@ import { bindShortcut, configure, file, local } from './settings.mjs';
 const sites = new Set();
 const latest = new Latest();
 let panel, active, selected, background;
-let quitting = false;
 let requested = false;
 
 function dismiss() {
@@ -88,7 +87,7 @@ function prepare() {
   });
   panel = win;
   win.on('close', (event) => {
-    if (!quitting) {
+    if (!isQuitting()) {
       event.preventDefault();
       dismiss();
     }
@@ -190,9 +189,6 @@ function closeIfAlone() {
 
 export function registerQuick(appBackground, chooser) {
   background = appBackground;
-  app.on('before-quit', () => {
-    quitting = true;
-  });
   if (process.argv.includes('--hidden')) {
     return;
   }

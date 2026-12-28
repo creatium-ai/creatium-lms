@@ -2,12 +2,16 @@ import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { URL } from 'node:url';
-import { BrowserWindow, dialog, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, dialog, shell, systemPreferences } from 'electron';
 import { destination } from './address.mjs';
 import { HostedAuth } from './auth.mjs';
 import { handleDownloads } from './downloads.mjs';
 import { handleNewWindows } from './lessons.mjs';
 import { lessonPermissions } from './permissions.mjs';
+import { guardUnloads } from './unload.mjs';
+
+const unloads = guardUnloads(app, dialog);
+export const isQuitting = unloads.isQuitting;
 
 function permissions(win, site) {
   const page = win.webContents;
@@ -45,6 +49,7 @@ export function createWindow(title, preload, size = {}, site) {
       webviewTag: false,
     },
   });
+  unloads.watch(win);
   permissions(win, site);
   handleDownloads(win, site?.data.address, dialog);
   win.on('page-title-updated', (event) => event.preventDefault());

@@ -38,7 +38,7 @@ async function restartNow(version) {
 function every(interval, fn) {
   const timer = setInterval(fn, interval);
   timer.unref();
-  app.once('before-quit', () => timer.close());
+  app.once('will-quit', () => timer.close());
 }
 
 export async function checkUpdates() {

@@ -84,6 +84,7 @@ const desktop = [
   'today/today.cjs',
   'today/today.js',
   'tokens.css',
+  'unload.mjs',
   'updates/cache.mjs',
   'updates/desktop.mjs',
   'updates/publisher.mjs',

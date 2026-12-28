@@ -2,6 +2,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { setInterval } from 'node:timers';
 import { app, dialog, net, powerMonitor, session } from 'electron';
+import { isQuitting } from '../windows.mjs';
 import { siteDetails, siteLabel, watchName } from '../site-name.mjs';
 import { openSaved } from './open.mjs';
 import { createTray } from './tray.mjs';
@@ -24,14 +25,10 @@ export class Background {
   #links = installLinks();
   #sites = new Map();
   #pending = new Map();
-  #quitting = false;
 
   constructor(connect, select) {
     this.connect = connect;
     this.select = select;
-    app.on('before-quit', () => {
-      this.#quitting = true;
-    });
     app.on('window-all-closed', () => this.closed());
     app.on('will-quit', () => this.tray?.destroy());
   }
@@ -88,7 +85,7 @@ export class Background {
   }
 
   closed() {
-    if (!this.#quitting && this.tray && !this.data.explained) {
+    if (!isQuitting() && this.tray && !this.data.explained) {
       this.data.explained = true;
       this.store.commit();
       const icon = process.platform === 'darwin' ? 'menu bar' : 'tray';
