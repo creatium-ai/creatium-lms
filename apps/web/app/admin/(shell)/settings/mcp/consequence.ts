@@ -3,6 +3,19 @@ import { isOn, isSetting, LABELS, type Switched } from './preferences';
 
 const providers = ['chatgpt', 'claude'] as const;
 
+const RECONNECT = 'A person still publishes it. Anyone already connected has to connect again.';
+
+function ofDrafts(on: boolean, { serverEdits }: McpSettings): string {
+  if (serverEdits) {
+    return on
+      ? `People who manage courses can ask an assistant to start a course, or to change one that is not published. ${RECONNECT}`
+      : 'Assistants will only read. Drafts they made or changed stay as they are.';
+  }
+  return on
+    ? `People who manage courses can ask an assistant to start a draft. ${RECONNECT}`
+    : 'Assistants will only read. Drafts they made stay.';
+}
+
 /** What the change means for people, asked before it is made. */
 export function consequence(key: Switched, current: McpSettings): string {
   const on = !isOn(current, key);
@@ -18,9 +31,7 @@ export function consequence(key: Switched, current: McpSettings): string {
       : 'Both will lose access. Your choice for each will be kept.';
   }
   if (key === 'write') {
-    return on
-      ? 'People who manage courses can ask an assistant to start a course, or to change one that is not published. A person still publishes it. Anyone already connected has to connect again.'
-      : 'Assistants will only read. Drafts they made or changed stay as they are.';
+    return ofDrafts(on, current);
   }
   return on
     ? `People can use ${LABELS[key]} for what their role allows, after signing in and giving consent.`

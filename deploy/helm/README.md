@@ -379,7 +379,7 @@ These are the chart's parts of them:
 
 To let assistants create and change draft courses too, follow
 [these steps](../../docs/deploy.md#let-assistants-work-on-draft-courses), with
-`MCP_WRITE_ENABLED: 'true'` under `config`.
+`MCP_WRITE_ENABLED: 'true'` under `config`, and `MCP_EDIT_ENABLED: 'true'` beside it for changes.
 
 ## Other settings
 

@@ -113,8 +113,10 @@ describe('assistant sign-in boundary', () => {
     const app = setup(true, { MCP_WRITE_ENABLED: 'true' });
     const token = await idp.token({ ...assistant, scope: 'openid mcp:write' });
     expect((await rpc(app, token, 'tools/list')).status).toBe(401);
-    const web = await idp.token({ scope: 'openid mcp:write' });
-    await request(app).get('/me').set('Authorization', `Bearer ${web}`).expect(401);
+    for (const scope of ['openid mcp:write', 'openid mcp:edit']) {
+      const web = await idp.token({ scope });
+      await request(app).get('/me').set('Authorization', `Bearer ${web}`).expect(401);
+    }
   });
   it("advertises the install's own name when it has one", async () => {
     const app = setup(true, { LMS_NAME: 'Acme' });

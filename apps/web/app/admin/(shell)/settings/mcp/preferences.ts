@@ -9,7 +9,12 @@ export const LABELS = {
   enabled: 'Assistants',
   chatgpt: 'ChatGPT',
   claude: 'Claude',
-  write: 'Create and change draft courses',
+  write: 'Create drafts',
+};
+/** The same switch where the server lets assistants change drafts that are there too. */
+const WITH_EDITS = {
+  label: 'Create and change draft courses',
+  asked: 'creating and changing draft courses',
 };
 /** An assistant, all of them, or what they may do beyond reading. */
 export type Setting = keyof typeof LABELS;
@@ -17,14 +22,21 @@ export type Setting = keyof typeof LABELS;
 export type Switched = Setting | McpToolGroup;
 
 export const isSetting = (key: Switched): key is Setting => key in LABELS;
-export const labelOf = (key: Switched): string =>
-  isSetting(key) ? LABELS[key] : TOOL_GROUPS[key].name;
+const changesToo = (key: Switched, { serverEdits }: McpSettings): boolean =>
+  key === 'write' && serverEdits === true;
+export function labelOf(key: Switched, settings: McpSettings): string {
+  if (changesToo(key, settings)) {
+    return WITH_EDITS.label;
+  }
+  return isSetting(key) ? LABELS[key] : TOOL_GROUPS[key].name;
+}
 const IN_A_QUESTION: Partial<Record<Switched, string>> = {
   enabled: 'assistants',
-  write: 'creating and changing draft courses',
+  write: 'creating drafts',
 };
 /** Its name in "Turn on …?" */
-export const askedName = (key: Switched): string => IN_A_QUESTION[key] ?? labelOf(key);
+export const askedName = (key: Switched, settings: McpSettings): string =>
+  changesToo(key, settings) ? WITH_EDITS.asked : (IN_A_QUESTION[key] ?? labelOf(key, settings));
 export const isOn = (settings: McpSettings, key: Switched): boolean =>
   isSetting(key)
     ? settings[key] === true

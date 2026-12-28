@@ -15,6 +15,7 @@ const initial = {
   version: 4,
   serverEnabled: true,
   serverWrites: true,
+  serverEdits: true,
   url: 'https://example.org/mcp',
 };
 const WRITE = 'Create and change draft courses';
@@ -96,6 +97,19 @@ it('lets assistants create and change drafts only after an admin confirms what t
   await waitFor(() => expect(toggle(WRITE).getAttribute('aria-checked')).toBe('true'));
   expect(vi.mocked(saveMcp).mock.calls[0]?.[0]).toMatchObject({ write: true, version: 4 });
 });
+it.each([false, undefined])(
+  'speaks of new drafts only where the server changes none (%s)',
+  (serverEdits) => {
+    renderInTheme(<Controls settings={{ ...initial, serverEdits }} />);
+    expect(screen.queryByRole('switch', { name: WRITE })).toBeNull();
+    expect(screen.queryByText(/drafts by other people/)).toBeNull();
+    fireEvent.click(toggle('Create drafts'));
+    const { textContent } = screen.getByRole('alertdialog');
+    expect(textContent).toContain('Turn on creating drafts?');
+    expect(textContent).toContain('can ask an assistant to start a draft.');
+    expect(textContent).not.toMatch(/chang(e|ing) (one|draft)/);
+  },
+);
 it('says why drafts cannot be turned on where the server does not allow writing', () => {
   renderInTheme(<Controls settings={{ ...initial, write: true, serverWrites: false }} />);
   expect(toggle(WRITE).hasAttribute('disabled')).toBe(true);
@@ -165,9 +179,9 @@ it('shows a version conflict without showing unsaved access', async () => {
   expect(toggle('Claude').getAttribute('aria-checked')).toBe('false');
 });
 it('shows no switch for drafts where the API is older than it', () => {
-  const { write: _write, serverWrites: _serverWrites, ...older } = initial;
+  const { write: _write, serverWrites: _serverWrites, serverEdits: _edits, ...older } = initial;
   renderInTheme(<Controls settings={older} />);
-  expect(screen.queryByRole('switch', { name: WRITE })).toBeNull();
+  expect(screen.queryByRole('switch', { name: /draft/i })).toBeNull();
 });
 it('keeps drafts off, and says why, while all assistants are off', () => {
   renderInTheme(<Controls settings={{ ...initial, enabled: false, write: true }} />);

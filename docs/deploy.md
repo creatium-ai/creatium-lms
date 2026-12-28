@@ -1600,20 +1600,30 @@ If the settings don't fit, the API still starts with `/mcp` off and logs which o
 
 ### Let assistants work on draft courses
 
-People who manage courses can then ask Claude or ChatGPT to start a course, or to change one that is
-not published. That goes for every draft of the company, not only their own. A person checks and
-publishes it. A published course is never changed.
+People who manage courses can then ask Claude or ChatGPT to start a course. It arrives as an
+unpublished draft, and a person checks and publishes it. With a second setting an assistant can also
+change courses that are not published: every draft of the company, not only their own. A published
+course is never changed.
 
-1. Run the registration command in step 3 above again for each assistant. It adds the permission to
-   work on drafts. **Do this first:** without it nobody can connect.
-2. Set `MCP_WRITE_ENABLED=true` on the API and restart it.
-3. An admin turns on **Create and change draft courses** in **Settings → Connections → MCP**.
-4. Anyone already connected disconnects and connects again, and agrees to it. Until then their
-   assistant only reads, and says so when they ask it for a change.
+1. Run the registration command in step 3 above again for each assistant. It adds the permissions
+   for new drafts and for changes. **Do this first:** without it nobody can connect, not even to read.
+2. Set `MCP_WRITE_ENABLED=true` on the API for new drafts. Set `MCP_EDIT_ENABLED=true` beside it to
+   allow changes too.
+3. Restart the API.
+4. An admin turns on **Create drafts** in **Settings → Connections → MCP**. With changes allowed the
+   switch is called **Create and change draft courses**. If it was on before, it stays on.
+5. Anyone already connected disconnects and connects again, and agrees to it. Until then their
+   assistant does only what they agreed to before.
 
-From step 2 on, everyone who connects is asked to agree to "Create and change draft courses for me":
-learners too, and people of companies that left it off. It gives them nothing, because their role or
-their company still says no. On a server with many companies, tell people before you turn it on.
+**Do you let assistants create drafts already?** Then nothing changes when you upgrade. To allow
+changes too, do step 1 again and then set `MCP_EDIT_ENABLED=true`. People who agreed to new drafts
+are not taken to have agreed to changes: their assistant goes on creating drafts, and changes one only
+after they connected again.
+
+From step 3 on, everyone who connects is asked to agree to "Create draft courses for me", and with the
+second setting to "Change draft courses for me" too: learners too, and people of companies that left
+it off. It gives them nothing, because their role or their company still says no. On a server with many
+companies, tell people before you turn it on.
 
 [Who has to agree, and why](architecture/mcp-server.md#letting-assistants-write).
 

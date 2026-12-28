@@ -1,25 +1,41 @@
 import { type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { assistantScopes, type ActingAssistant } from '../auth/assistant-grant.js';
+import { assistantScopes, type Changes } from '../auth/assistant-grant.js';
 import { type Caller } from './caller.js';
 import { logToolCall } from './events.js';
 import { rpcError } from './json-rpc.js';
-import { needsConsent, toolsFor, type PreparedTool } from './tools.js';
+import { answering, needsConsent, type PreparedTool } from './tools.js';
 
 const CODE = 'insufficient_scope';
 const NAMES = { claude: 'Claude', chatgpt: 'ChatGPT' } as const;
 
-function sentence(caller: Caller): string {
-  const client: ActingAssistant['client'] | undefined = caller.principal.assistant?.client;
+const MISSING = { create: 'make new draft courses', edit: 'change draft courses' } as const;
+
+type Writes = PreparedTool['route']['mcp']['writes'];
+const needs = (writes: Writes): Changes => ({ writes: writes === true, edits: writes === 'edit' });
+
+function sentence({ principal }: Caller, { route }: PreparedTool): string {
+  const client = principal.assistant?.client;
   const where = client ? NAMES[client] : 'your assistant';
-  return `This connection may only read. To allow changes to draft courses, connect again in ${where}.`;
+  const what = route.mcp.writes === 'edit' ? MISSING.edit : MISSING.create;
+  return `This connection may not ${what}. To allow it, connect again in ${where}.`;
 }
 
-const challengeOf = (caller: Caller): string =>
-  `${caller.challenge}, error="${CODE}", error_description="${sentence(caller)}"`;
+/** What they agreed to and what this tool needs, so that nobody is asked for more than they want. */
+function scopesFor({ principal: { assistant } }: Caller, { route }: PreparedTool): string {
+  const { writes, edits } = needs(route.mcp.writes);
+  return assistantScopes({
+    writes: writes || assistant?.mayWrite === true,
+    edits: edits || assistant?.mayEdit === true,
+  }).join(' ');
+}
+
+const challengeOf = (caller: Caller, tool: PreparedTool): string =>
+  caller.challenge.replace(/scope="[^"]*"/, `scope="${scopesFor(caller, tool)}"`) +
+  `, error="${CODE}", error_description="${sentence(caller, tool)}"`;
 
 /** What a tool needs the person to have agreed to. ChatGPT asks for it only when a tool says so. */
-export const securitySchemes = (writes: boolean) => [
-  { type: 'oauth2', scopes: assistantScopes(writes) },
+export const securitySchemes = (writes: Writes) => [
+  { type: 'oauth2', scopes: assistantScopes(needs(writes)) },
 ];
 
 const refused = (caller: Caller, tool: string): void => {
@@ -31,8 +47,8 @@ export function askInResult(tool: PreparedTool, caller: Caller): CallToolResult 
   refused(caller, tool.route.mcp.name);
   return {
     isError: true,
-    content: [{ type: 'text', text: sentence(caller) }],
-    _meta: { 'mcp/www_authenticate': [challengeOf(caller)] },
+    content: [{ type: 'text', text: sentence(caller, tool) }],
+    _meta: { 'mcp/www_authenticate': [challengeOf(caller, tool)] },
   };
 }
 
@@ -52,12 +68,12 @@ export function refuseWithoutConsent(
 ): boolean {
   const { principal, res } = caller;
   const name = calledTool(body);
-  const tool = toolsFor(principal, tools).find(({ route }) => route.mcp.name === name);
+  const tool = answering(principal, tools).find(({ route }) => route.mcp.name === name);
   if (!tool || !needsConsent(principal, tool) || principal.assistant?.client === 'chatgpt') {
     return false;
   }
   refused(caller, tool.route.mcp.name);
-  res.status(403).set('WWW-Authenticate', challengeOf(caller));
-  res.json(rpcError(-32001, sentence(caller)));
+  res.status(403).set('WWW-Authenticate', challengeOf(caller, tool));
+  res.json(rpcError(-32001, sentence(caller, tool)));
   return true;
 }

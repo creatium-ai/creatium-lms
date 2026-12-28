@@ -22,6 +22,8 @@ export const McpSettings = Preferences.extend({
   serverEnabled: z.boolean(),
   /** The installation lets assistants write; the organisation's own switch is `write`. */
   serverWrites: z.boolean().optional(),
+  /** It also lets them change drafts that are there. Left out by an older API: it doesn't. */
+  serverEdits: z.boolean().optional(),
   url: z.url().nullable(),
   /** Left out by an older API. */
   groups: z.array(McpGroupSetting).optional(),

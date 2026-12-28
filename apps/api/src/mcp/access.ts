@@ -1,17 +1,23 @@
 import { createAuthenticate } from '../auth/authenticate.js';
 import type { Principal } from '../auth/principal.js';
 import { loadVerifierSettings, signInProblem } from '../auth/settings.js';
+import type { Changes } from '../auth/assistant-grant.js';
 import { lazyVerifier, type TokenClaims } from '../auth/token.js';
 import type { Authenticate } from '../http/route.js';
-import { connectorName, mcpEnabled, mcpWriteEnabled } from './settings.js';
+import {
+  connectorName,
+  mcpEditEnabled,
+  mcpEditIgnored,
+  mcpEnabled,
+  mcpWriteEnabled,
+} from './settings.js';
 
-export interface AssistantAccess {
+/** `writes`: assistants make new drafts here. `edits`: they change drafts that are there. */
+export interface AssistantAccess extends Changes {
   /** What an assistant can call the connector. */
   name: string;
   resource: string;
   issuer: string;
-  /** This installation lets assistants write, where a person and their organisation agree. */
-  writes: boolean;
   authenticate: Authenticate;
 }
 
@@ -33,6 +39,17 @@ function resourceUrl(value: string | undefined): string {
   }
   return value;
 }
+
+// A token may still carry a scope after its switch is turned off, so it is dropped here. While the
+// switch is on, a token without it says so, since the person can then be asked.
+const within = (
+  { writes, edits }: Changes,
+  { assistantWrites, assistantEdits, ...claims }: TokenClaims,
+): TokenClaims => ({
+  ...claims,
+  ...(writes && { assistantWrites: assistantWrites === true }),
+  ...(edits && { assistantEdits: assistantEdits === true }),
+});
 
 /**
  * A separate verifier pins the issuer and resource at startup. Never use the request Host.
@@ -65,13 +82,9 @@ export function assistantAccess(
     ...(await loadVerifierSettings(settings)),
     assistant: true,
   }));
-  const writes = mcpWriteEnabled(env);
-  // A token may still carry the scope after the switch is turned off, so it is dropped here. While
-  // the switch is on, a token without it says so, since the person can then be asked.
-  const authenticate = createAuthenticate(verify, ({ assistantWrites, ...claims }) =>
-    load({ ...claims, ...(writes && { assistantWrites: assistantWrites === true }) }),
-  );
-  return { name: connectorName(env), resource, issuer, writes, authenticate };
+  const changes = { writes: mcpWriteEnabled(env), edits: mcpEditEnabled(env) };
+  const authenticate = createAuthenticate(verify, (claims) => load(within(changes, claims)));
+  return { name: connectorName(env), resource, issuer, ...changes, authenticate };
 }
 
 export interface AssistantStart {
@@ -90,7 +103,13 @@ export function startAssistantAccess(
   logError: (line: string) => void,
 ): AssistantStart {
   try {
-    return { access: assistantAccess(env, load), broken: false };
+    const access = assistantAccess(env, load);
+    if (access && mcpEditIgnored(env)) {
+      logError(
+        'MCP_EDIT_ENABLED does nothing without MCP_WRITE_ENABLED. Assistants change no draft.',
+      );
+    }
+    return { access, broken: false };
   } catch (err) {
     logError(`${(err as Error).message}. The MCP endpoint stays off until then.`);
     return { broken: true };

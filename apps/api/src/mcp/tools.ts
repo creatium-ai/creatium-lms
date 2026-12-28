@@ -1,4 +1,6 @@
 import { z, type ZodRawShape } from 'zod';
+import { type MayChange } from '../auth/assistant-grant.js';
+import { type McpFlag } from '../http/mcp-flag.js';
 import { type Principal } from '../auth/principal.js';
 import { allows, type RouteTool, type Sources } from '../http/route.js';
 import { groupOf } from './catalog.js';
@@ -35,31 +37,42 @@ export function prepareTools(routes: readonly RouteTool[]): PreparedTool[] {
   });
 }
 
-/** Everybody else allows changes, and the person said yes to them or can still be asked. */
-const mayWriteOrAsk = ({ assistant }: Principal): boolean =>
-  assistant?.mayWrite === true || assistant?.mayAsk === true;
+/** Reading needs no more. A new draft and a change to one that is there are allowed apart. */
+export const isAllowed = ({ writes }: McpFlag, may?: MayChange): boolean =>
+  !writes || (writes === 'edit' ? may?.mayEdit : may?.mayWrite) === true;
 
-/** The person alone is missing for this tool: they connected for reading. */
+/** What the person said yes to, or can still be asked for because everybody else allows it. */
+const orAsk = ({ assistant }: Principal): MayChange | undefined =>
+  assistant && {
+    mayWrite: assistant.mayWrite || assistant.mayAsk.mayWrite,
+    mayEdit: assistant.mayEdit || assistant.mayAsk.mayEdit,
+  };
+
+/** The person alone is missing for this tool: they did not agree to what it does. */
 export const needsConsent = ({ assistant }: Principal, { route }: PreparedTool): boolean =>
-  route.mcp.writes === true && assistant?.mayAsk === true;
+  route.mcp.writes !== undefined && isAllowed(route.mcp, assistant?.mayAsk);
 
 /**
  * Whether a tool is there for this person: by the route's own access rule, and its group is on.
- * One that writes also needs the assistant to be allowed to, or the person to be able to allow it.
+ * One that writes also needs the assistant to be allowed to.
  */
 export function isOffered(
   principal: Principal,
   { access, mcp }: RouteTool,
-  mayWrite = mayWriteOrAsk(principal),
+  may: MayChange | undefined = principal.assistant,
 ): boolean {
   const group = groupOf(mcp.name);
   const isOff = group !== undefined && principal.toolsOff?.includes(group) === true;
-  return !isOff && (!mcp.writes || mayWrite) && allows(access, principal);
+  return !isOff && isAllowed(mcp, may) && allows(access, principal);
 }
 
-/** The tools this person is offered. */
+/** The tools this person is offered: all that is in the list. */
 export const toolsFor = (principal: Principal, tools: readonly PreparedTool[]): PreparedTool[] =>
   tools.filter(({ route }) => isOffered(principal, route));
+
+/** Those, and the ones that answer a call by asking the person for their consent. */
+export const answering = (principal: Principal, tools: readonly PreparedTool[]): PreparedTool[] =>
+  tools.filter(({ route }) => isOffered(principal, route, orAsk(principal)));
 
 /**
  * The arguments of a read as a request would send them. The SDK has already read them with the

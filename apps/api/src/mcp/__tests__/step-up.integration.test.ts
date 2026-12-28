@@ -8,6 +8,8 @@ import { openDraftWorld, type Assistant, type DraftWorld } from './draft-world.j
 const READS = { scope: 'openid mcp:read' };
 const METADATA = 'https://learn.example.test/.well-known/oauth-protected-resource/mcp';
 const NEW = { title: 'Never' };
+// The SDK looks at the arguments before the tool can answer.
+const IDS = { courseId: crypto.randomUUID(), revision: 0 };
 
 let w: DraftWorld;
 let claude: Assistant;
@@ -23,10 +25,12 @@ const coursesNow = async () =>
   (await (await w.assistantOf()).call('list_courses_i_manage', {})).text;
 
 describe('a connection that was made for reading only', () => {
-  it('lists what it could change, so the assistant can ask for it', async () => {
-    const names = (await claude.tools()).map(({ name }) => name);
-    expect(names).toContain('create_draft_course');
-    expect(names).toContain('update_page_lesson');
+  it('lists only what it may use now', async () => {
+    for (const one of [claude, chatgpt]) {
+      const names = (await one.tools()).map(({ name }) => name);
+      expect(names).toContain('get_course_content');
+      expect(names.filter((name) => CATALOG[name]?.does === 'changes')).toEqual([]);
+    }
   });
 
   it('tells Claude with the answer of the MCP specification', async () => {
@@ -44,8 +48,34 @@ describe('a connection that was made for reading only', () => {
       resourceMetadataUrl: new URL(METADATA),
     });
     expect(res.body.error.message).toBe(
-      'This connection may only read. To allow changes to draft courses, connect again in Claude.',
+      'This connection may not make new draft courses. To allow it, connect again in Claude.',
     );
+  });
+
+  it.each([
+    ['reading', 'create_draft_course', 'mcp:read', 'mcp:read mcp:write'],
+    ['reading', 'add_module', 'mcp:read', 'mcp:read mcp:edit'],
+    ['new drafts', 'add_module', 'mcp:read mcp:write', 'mcp:read mcp:write mcp:edit'],
+    ['changes', 'create_draft_course', 'mcp:read mcp:edit', 'mcp:read mcp:write mcp:edit'],
+  ])('who agreed to %s is asked by %s for that alone', async (_to, tool, scope, wanted) => {
+    const one = await w.assistantOf(w.org, { scope });
+    const header = (await one.send(tool, NEW)).headers['www-authenticate'];
+    expect(header).toContain(` scope="${wanted}"`);
+    const other = await w.assistantOf(w.org, { scope, client: 'lms-chatgpt' });
+    const [asked] = (await other.send(tool, { ...NEW, ...IDS })).body.result._meta[
+      'mcp/www_authenticate'
+    ];
+    expect(asked).toContain(` scope="${wanted}"`);
+  });
+
+  it('asks nobody for changes where the installation allows new drafts only', async () => {
+    const world = await openDraftWorld({ writes: true, edits: false });
+    const one = await world.assistantOf(world.org, READS);
+    expect((await one.send('create_draft_course', NEW)).status).toBe(403);
+    const { status, body } = await one.send('add_module', { ...NEW, ...IDS });
+    expect(status).toBe(200);
+    expect(body.result.content[0].text).toContain('Tool add_module not found');
+    await world.close();
   });
 
   it('tells ChatGPT in the answer of the tool, where it looks', async () => {
@@ -55,7 +85,7 @@ describe('a connection that was made for reading only', () => {
     expect(body.result.content[0].text).toContain('connect again in ChatGPT');
     const [asked] = body.result._meta['mcp/www_authenticate'];
     expect(asked).toContain('error="insufficient_scope"');
-    expect(asked).toContain('error_description="This connection may only read.');
+    expect(asked).toContain('error_description="This connection may not make new draft courses.');
     expect(asked).toContain(`resource_metadata="${METADATA}"`);
   });
 
@@ -124,13 +154,14 @@ describe('someone whose own agreement is not all that is missing', () => {
 });
 
 describe('what each tool says it needs', () => {
-  it('names the reading scope for a read and both for a change', async () => {
+  it('names the reading scope, and the one for what the tool does', async () => {
     const tools = await (await w.assistantOf()).tools();
     const needs = (name: string) => tools.find((one) => one.name === name)?._meta;
     const scopes = (...list: string[]) => ({
       securitySchemes: [{ type: 'oauth2', scopes: list }],
     });
     expect(needs('list_my_courses')).toEqual(scopes('mcp:read'));
-    expect(needs('add_module')).toEqual(scopes('mcp:read', 'mcp:write'));
+    expect(needs('create_draft_course')).toEqual(scopes('mcp:read', 'mcp:write'));
+    expect(needs('add_module')).toEqual(scopes('mcp:read', 'mcp:edit'));
   });
 });

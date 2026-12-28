@@ -69,10 +69,13 @@ export function mountMcp(app: Pick<Express, 'route'>, options: McpOptions): void
         return;
       }
       const { answer } = await sdk;
-      await answer(tools, caller, body);
-      if (isToolList(body)) {
-        logToolList(caller, toolsFor(principal, tools).length);
+      if (!isToolList(body)) {
+        await answer(tools, caller, body);
+        return;
       }
+      const listed = toolsFor(principal, tools);
+      await answer(listed, caller, body);
+      logToolList(caller, listed.length);
     })
     .get(notAllowed)
     .delete(notAllowed);

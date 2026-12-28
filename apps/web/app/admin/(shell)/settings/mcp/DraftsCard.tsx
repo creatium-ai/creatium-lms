@@ -3,10 +3,11 @@
 import type { McpSettings } from '@open-lms/contracts';
 import { SectionCard } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
-import { LABELS, type Preferences } from './preferences';
+import { labelOf, type Preferences } from './preferences';
 import { Toggle } from './Toggle';
 
-const DRAFTS =
+const DRAFTS = 'For people who manage courses. Someone still checks and publishes each one.';
+const WITH_EDITS =
   'For people who manage courses. Includes drafts by other people who make courses. Someone still checks and publishes each one.';
 
 /** Why assistants cannot be allowed to work on drafts here, though they may read. */
@@ -24,9 +25,11 @@ export function DraftsCard(state: Preferences): JSX.Element | null {
   // An older API has no such switch.
   return state.current.serverWrites === undefined ? null : (
     <SectionCard
-      title={LABELS.write}
+      title={labelOf('write', state.current)}
       actions={<Toggle state={state} of="write" blocked={blocked !== null} reasonId={reasonId} />}
-      description={<span id={reasonId}>{blocked ?? DRAFTS}</span>}
+      description={
+        <span id={reasonId}>{blocked ?? (state.current.serverEdits ? WITH_EDITS : DRAFTS)}</span>
+      }
     />
   );
 }

@@ -43,14 +43,15 @@ export interface Answer {
   body: Record<string, unknown> & { error?: { code: string; message: string; details?: object[] } };
 }
 
-/** The app as it is started, with changes by assistants allowed, and people who have one. */
-export async function openDraftWorld({ writes = true } = {}) {
+/** The app as it is started, with drafts by assistants allowed, and people who have one. */
+export async function openDraftWorld({ writes = true, edits = writes } = {}) {
   const t = await openTestDb();
   const idp = await startIdentityProvider();
   const org = await seedOrganisation(t.db);
   const capture = captureLogs();
   const app = assistantApp(t.db, idp, {
     writes,
+    edits,
     invites: { webOrigin: WEB },
     logger: createLogger({ service: 'api', destination: capture.stream }),
   });
@@ -65,7 +66,7 @@ export async function openDraftWorld({ writes = true } = {}) {
   }
 
   async function assistantOf(organisationId = org, given: Agreed = {}) {
-    const { role = 'author', write = true, scope = 'mcp:read mcp:write' } = given;
+    const { role = 'author', write = true, scope = 'mcp:read mcp:write mcp:edit' } = given;
     const azp = given.client ?? 'lms-claude';
     await agree(organisationId, write, given.groupsOff);
     const sub = crypto.randomUUID();
