@@ -114,6 +114,13 @@ export const PersonLearning = z.object({
 });
 export type PersonLearning = z.infer<typeof PersonLearning>;
 
+/** The units a person is in that the caller may see, by name. `items` holds the first few. */
+export const PersonTeams = z.object({
+  items: z.array(z.object({ id: z.guid(), name: z.string() })),
+  total: z.number().int().min(0),
+});
+export type PersonTeams = z.infer<typeof PersonTeams>;
+
 export const Person = z.object({
   id: z.guid(),
   email: z.string(),
@@ -132,6 +139,8 @@ export const Person = z.object({
    * out of the answer to a change, and by an older API.
    */
   learning: PersonLearning.nullable().optional(),
+  /** Where one person is read. Left out of the answer to a change, and by an older API. */
+  teams: PersonTeams.optional(),
 });
 export type Person = z.infer<typeof Person>;
 
@@ -171,13 +180,6 @@ export const PersonUnitRoleList = z.object({
   more: z.boolean(),
 });
 export type PersonUnitRoleList = z.infer<typeof PersonUnitRoleList>;
-
-/** The units a person is in that the caller may see, by name. `items` holds the first few. */
-export const PersonTeams = z.object({
-  items: z.array(z.object({ id: z.guid(), name: z.string() })),
-  total: z.number().int().min(0),
-});
-export type PersonTeams = z.infer<typeof PersonTeams>;
 
 /** A role a person holds over units, with those units as `PersonTeams` gives them. */
 export const RoleOverTeams = PersonTeams.extend({ role: z.string() });
