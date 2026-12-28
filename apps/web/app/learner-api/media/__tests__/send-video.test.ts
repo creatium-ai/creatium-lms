@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sendPreview, sendVideo } from '../send-video';
+import { sendLesson, sendPreview, sendVideo } from '../send-video';
 
 const SITE = 'https://lms.example.org';
 const TOKEN = 'invented-address';
@@ -234,6 +234,19 @@ describe('the video a still picture is drawn from', () => {
     const { source, send } = api(new Response());
     expect((await sendPreview(ask(range), COURSE, { signIn: null }, source)).status).toBe(401);
     expect((await sendPreview(ask(range), '../me', THEM, source)).status).toBe(404);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('is the lesson of a course for its author, asked for in the same way', async () => {
+    const at = { courseId: COURSE, itemId: LMS };
+    const { source, sent, send } = api(new Response('bytes', { status: 206, headers: VIDEO }));
+    expect((await sendLesson(ask(range), at, THEM, source)).status).toBe(206);
+    expect(sent().url).toBe(`http://api.test/courses/${COURSE}/preview/items/${LMS}/video`);
+    expect(sent().headers.get('authorization')).toBe('Bearer their-token');
+    send.mockClear();
+    expect((await sendLesson(ask(range), at, { signIn: null }, source)).status).toBe(401);
+    const wrong = { ...at, itemId: '../me' };
+    expect((await sendLesson(ask(range), wrong, THEM, source)).status).toBe(404);
     expect(send).not.toHaveBeenCalled();
   });
 

@@ -42,6 +42,8 @@ describe('everything served in the learner area goes through the guard', () => {
       'courses/(list)/page.tsx',
       'courses/[courseId]/(course)/page.tsx',
       'courses/[courseId]/items/[itemId]/page.tsx',
+      'courses/[courseId]/preview/(course)/page.tsx',
+      'courses/[courseId]/preview/items/[itemId]/page.tsx',
       'courses/[courseId]/upskill/page.tsx',
       'learner/page.tsx',
       'play/page.tsx',
