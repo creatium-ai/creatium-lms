@@ -10,6 +10,19 @@ export const OWN_VALUE_LIMITS = {
   digits: { before: 11, after: 4 },
 } as const;
 
+/**
+ * Why a value was not saved: the `path` of the last detail of the 409. The places of the values come
+ * before it, except when two people saved at one moment: then it is not known which value it was.
+ */
+export const OWN_VALUE_PROBLEMS = {
+  /** Somebody else has the same in a field where nobody may. It is not said who. */
+  taken: 'own_value.taken',
+  /** Somebody else changed it since the sender looked. */
+  changedSince: 'own_value.changed_since',
+  fieldGone: 'own_value.field_gone',
+  choiceGone: 'own_value.choice_gone',
+} as const;
+
 const Id = z.guid().toLowerCase();
 
 // One line in one spelling. Nothing, or only white space, takes the value away.
