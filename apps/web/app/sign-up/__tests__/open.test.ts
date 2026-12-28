@@ -53,7 +53,8 @@ it('makes the company, opens it, and does so once', async () => {
   expect(body).toEqual({ name: 'Birch Bay', slug: 'birch-bay' });
   // Without the page's LMS the API refuses a change from someone in several.
   expect(context.company).toEqual({ [COMPANY_HEADERS.open]: PINE, [COMPANY_HEADERS.page]: PINE });
-  expect(target(response)).toBe('/admin');
+  // The same setup as after "New LMS", with the name done.
+  expect(target(response)).toBe(`/admin/setup?step=brand&new=${BIRCH}`);
   expect(cookiesOf(response)).toContain(`lms_company=${BIRCH}`);
   expect(cookiesOf(response)).toMatch(/lms_wanted=;.*Path=\/sign-up;.*Max-Age=0/i);
 });

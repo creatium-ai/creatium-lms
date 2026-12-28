@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { LEARNER_HOME } from '../../../(learner)/_ui/routes';
 import { homeOf } from '../../../_api/home';
 import { loadMe } from '../../../_api/me';
 import { readMyLms } from '../../../_api/my-lms';
@@ -24,7 +25,8 @@ export default async function ChooseLmsPage({ searchParams }: PageProps): Promis
   const mine = who.kind === 'ok' && who.me.manyLms ? await readMyLms() : null;
   const home = wantedHome(await searchParams);
   if (!mine?.ok || mine.data.items.length < 2) {
-    redirect(home ?? homeOf(who));
+    // Signing in at the admin area is no reason to end there: a learner would only be refused.
+    redirect(home === LEARNER_HOME ? home : homeOf(who));
   }
   const { items, canCreate } = mine.data;
   return (

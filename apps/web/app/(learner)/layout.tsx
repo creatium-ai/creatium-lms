@@ -5,7 +5,9 @@ import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
 import { companyFrame } from '../_brand/company-frame';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
+import { LmsGone } from '../_lms/LmsGone';
 import { LmsTab } from '../_lms/LmsTab';
+import { lostOpenLms } from '../_lms/open-lms';
 import { signInPage } from '../admin/_entry/state-screen';
 import { StateScreen } from '../admin/_ui/StateCard';
 import { nameOf } from '../admin/_guard/shell-data';
@@ -21,6 +23,8 @@ import { FrameTheme } from './_themes/same-theme';
 import type { LearnerPerson, LearnerTheme } from './_themes/types';
 import { LearnerStateScreen } from './_ui/LearnerMessage';
 import { NoConnection } from './_ui/NoConnection';
+
+const AUTH_PATHS = { signInPath: SIGN_IN_PATH, signOutPath: SIGN_OUT_PATH };
 
 /** Asks for the picture behind the page before the style sheet does. */
 function loadEarly(picture: string | null): void {
@@ -58,6 +62,16 @@ async function pageInstead(state: LearnerState): Promise<ReactNode> {
   ) : null;
 }
 
+/** What this tab holds, and a word when it is not the LMS that was open before. */
+async function aboutThisLms(id: string, name: string | null): Promise<ReactNode> {
+  return (
+    <>
+      <LmsTab id={id} />
+      {(await lostOpenLms(id)) ? <LmsGone name={name} /> : null}
+    </>
+  );
+}
+
 /** What comes with every page and has no place in it. The dialog is drawn only when it is needed. */
 const Unseen = ({ logo, id }: { logo: string | null } & Pick<LearnerTheme, 'id'>) => (
   <>
@@ -79,22 +93,22 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
   const decision = decideLearner(who);
   const frame = { account, brand: brandOf(ground), signOutPath: SIGN_OUT_PATH };
   if (decision.kind === 'state') {
-    const { state } = decision;
     return (
-      (await pageInstead(state)) ?? (
+      (await pageInstead(decision.state)) ?? (
         <Shell person={null} look={null} background={null} {...frame}>
-          <LearnerStateScreen {...state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />
+          <LearnerStateScreen {...decision.state} {...AUTH_PATHS} />
         </Shell>
       )
     );
   }
   const { me } = decision;
   const brand = brandOf(ground, name);
+  const thisLms = await aboutThisLms(me.organisationId, name);
   // Before the frame, so that it is there before anything in the page asks the server.
   return companyFrame(
     me.organisationId,
     <>
-      <LmsTab id={me.organisationId} />
+      {thisLms}
       <Shell
         {...frame}
         person={personOf(me)}

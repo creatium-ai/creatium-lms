@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { ApiFailure } from '../../../_api/call';
-import { problemOf } from '../copy';
+import { problemOf, whyNotMade } from '../copy';
 
 const failure = (code: ApiFailure['code'], paths?: string[]): ApiFailure => ({
   code,
@@ -21,4 +21,12 @@ it.each([
   [failure('not_found'), 'failed'],
 ])('reads %o as %s', (given, problem) => {
   expect(problemOf(given)).toBe(problem);
+});
+
+it.each([
+  ['not_admin', /^Only an admin/],
+  ['limit', /made as many LMSs as this site allows/],
+  [undefined, /^This site does not offer it/],
+] as const)('says why no LMS can be made: %s', (whyNot, words) => {
+  expect(whyNotMade({ whyNot })).toMatch(words);
 });

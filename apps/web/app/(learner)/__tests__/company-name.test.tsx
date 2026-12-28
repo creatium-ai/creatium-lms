@@ -1,7 +1,7 @@
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../test/me';
-import { resetRequest } from '../../../test/next-headers';
+import { request, resetRequest } from '../../../test/next-headers';
 import { resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
 import { loadBrand } from '../../_api/brand';
@@ -54,4 +54,14 @@ it('shows the logo of the company, read out as its name', async () => {
   renderInTheme(await LearnerLayout({ children: null }));
   const logo = screen.getByRole('img', { name: 'Maple Works' });
   expect(logo.getAttribute('src')).toBe('/learner-api/me/logo?v=1');
+});
+
+it.each([
+  ['another LMS', '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01', 1],
+  ['this one', '9b2f6c1e-1d7a-4a39-8a44-6f6f3a2b7c22', 0],
+])('says that the open LMS was lost after %s was open', async (_which, id, dialogs) => {
+  brand(null);
+  request.cookies.lms_company = id;
+  renderInTheme(await LearnerLayout({ children: null }));
+  expect(screen.queryAllByRole('dialog', { name: /not available/ })).toHaveLength(dialogs);
 });

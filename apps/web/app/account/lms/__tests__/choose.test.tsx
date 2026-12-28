@@ -102,12 +102,32 @@ it.each([
 
 it.each([
   [{}, '/learner'],
-  [{ to: '/admin' }, '/admin'],
+  [{ to: '/learner' }, '/learner'],
+  // A learner would only be refused there.
+  [{ to: '/admin' }, '/learner'],
   [{ to: 'https://evil.example' }, '/learner'],
   [{ to: '/account/lms/open?id=a' }, '/learner'],
 ])('leads someone with one LMS straight on: %j', async (query, home) => {
   answer([PINE]);
   await expect(page(query)).rejects.toThrow(`NEXT_REDIRECT ${home}`);
+});
+
+it.each([
+  [{ to: '/admin' }, '/admin'],
+  [{ to: '/learner' }, '/learner'],
+])('leads an admin with one LMS to the home they asked for: %j', async (query, home) => {
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: personWith('admin') });
+  await expect(page(query)).rejects.toThrow(`NEXT_REDIRECT ${home}`);
+});
+
+it('shows the address only of those with the same name', async () => {
+  const two = { ...CEDAR, id: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a03', slug: 'cedar-2' };
+  answer([{ ...CEDAR, slug: 'cedar' }, two, { ...PINE, slug: 'pine' }]);
+  render(await page());
+  const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
+  expect(rows[0]).toContain('/cedar');
+  expect(rows[1]).toContain('/cedar-2');
+  expect(rows[2]).toBe('PPine SchoolAdmin');
 });
 
 it('holds nobody up when the list does not come, or has nothing to show', async () => {

@@ -5,10 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resetRequest, request as asked } from '../../../test/next-headers';
 import { navigation, resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
-import AdminShellLayout from '../../admin/(shell)/layout';
 import { GET as finish } from '../../auth/callback/route';
 import { GET as start } from '../../auth/sign-in/route';
 import { GET as home } from '../../route';
+import SignInPage from '../../sign-in/page';
 import { ATTEMPT_COOKIE } from '../attempt';
 import { renewSession } from '../renew';
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from '../token-cookies';
@@ -122,9 +122,9 @@ it.each<[string, Cookies]>([
       : Response.json({ error: 'invalid_grant' }, { status: 400 }),
   );
   expect(target(await back(cookies))).toBe('/');
-  expect(await openHome(cookies)).toBe('/admin');
+  expect(await openHome(cookies)).toBe('/sign-in');
   navigation.redirect.mockClear();
-  renderInTheme(await AdminShellLayout({ children: null }));
+  renderInTheme(await SignInPage());
   expect(navigation.redirect).not.toHaveBeenCalled();
   expect(screen.getByRole('region', { name: 'Sign in' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
