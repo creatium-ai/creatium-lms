@@ -6,7 +6,7 @@ import {
   type Role,
   type SignInCode,
 } from '@open-lms/contracts';
-import { signInIdOf, type AddedPerson, type Database } from '@open-lms/db';
+import { clearPendingImportCodes, signInIdOf, type AddedPerson, type Database } from '@open-lms/db';
 import { adminMfaRequired } from '../../auth/settings.js';
 import { type Log } from '../../http/request-context.js';
 import { leftByHand, signInCodeFor, type CodeSetup } from '../sign-in-code.js';
@@ -22,6 +22,27 @@ export interface ImportDeps {
 
 type Holder = AddedPerson & { role: Role };
 type State = SignInCode['state'];
+
+export const importCodeProvider = ({ accounts }: CodeSetup) =>
+  adminMfaRequired(process.env) ? accounts.codeLater : undefined;
+
+/** A timeout can hide a successful change. Leave it for inspection, never replay it. */
+async function clearAnswered(
+  { db, log }: ImportDeps,
+  organisationId: string,
+  states: Map<string, State>,
+) {
+  const ids = [...states].flatMap(([id, state]) => (state === 'unconfirmed' ? [] : [id]));
+  if (!ids.length) {
+    return;
+  }
+  try {
+    await clearPendingImportCodes(db, organisationId, ids);
+  } catch {
+    // The people are committed and the provider has answered. Keep the original result.
+    log({ level: 'warn', msg: 'import sign-in checks could not be cleared', count: ids.length });
+  }
+}
 
 const holdsCodeRole = (person: AddedPerson): person is Holder =>
   person.role !== undefined && needsCode(person.role);
@@ -68,8 +89,9 @@ export async function codesForImport(
   organisationId: string,
   added: readonly AddedPerson[],
 ): Promise<ImportSignInCode | undefined> {
-  const { accounts, accountTimeoutMs, accountBatchTimeoutMs } = deps.setup;
-  if (!accounts.codeLater || !adminMfaRequired(process.env)) {
+  const { accountTimeoutMs, accountBatchTimeoutMs } = deps.setup;
+  const provider = importCodeProvider(deps.setup);
+  if (!provider) {
     return undefined;
   }
   const holders = added.filter(holdsCodeRole);
@@ -83,5 +105,6 @@ export async function codesForImport(
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
-  return answer(accounts.codeLater.serverRole, holders, states);
+  await clearAnswered(deps, organisationId, states);
+  return answer(provider.serverRole, holders, states);
 }

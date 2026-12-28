@@ -1,9 +1,8 @@
-import { IMPORT_CHANGED_SINCE, type ImportResponse } from '@open-lms/contracts';
+import { IMPORT_CHANGED_SINCE, needsCode, type ImportResponse } from '@open-lms/contracts';
 import {
   CompanyLimitError,
   importPeople,
   type AddedPerson,
-  type Database,
   type ImportedChange,
   type ImportRefusal,
   type PeopleActor,
@@ -14,7 +13,7 @@ import { type RawBody } from '../../http/raw-body.js';
 import { refusalOf } from '../answer.js';
 import { readUpload } from './body.js';
 import { changesKey } from './changes.js';
-import { codesForImport, type ImportDeps } from './codes.js';
+import { codesForImport, importCodeProvider, type ImportDeps } from './codes.js';
 import { readFile, type ImportLine } from './lines.js';
 import { capacityRefusals, howMany, RULES, weighLines } from './weigh.js';
 
@@ -57,7 +56,7 @@ function onlyWhatWasSeen(changes: ImportedChange[], seen: string | undefined): I
 }
 
 async function importLines(
-  db: Database,
+  { db, setup }: ImportDeps,
   { principal, actor, skipRefused, updateExisting, changes: seen }: Asked,
   lines: readonly ImportLine[],
 ): Promise<Imported | ImportRefusal> {
@@ -76,7 +75,13 @@ async function importLines(
   }
   const people = judged.flatMap(({ person }) => person ?? []);
   const known = howMany(judged, 'existing');
-  const batch = { people, changes, existing: known, skipRefused };
+  const batch = {
+    people,
+    changes,
+    existing: known,
+    skipRefused,
+    needsCode: importCodeProvider(setup) ? needsCode : undefined,
+  };
   const outcome = await importPeople(db, actor, RULES, batch);
   if (!outcome.ok) {
     return outcome.refused;
@@ -101,11 +106,10 @@ export async function importFile(
   asked: Asked,
   raw: RawBody,
 ): Promise<ImportResponse> {
-  const { db } = deps;
   const { lines } = readFile(await readUpload(raw));
-  let result = await importLines(db, asked, lines);
+  let result = await importLines(deps, asked, lines);
   for (let tries = 1; result === 'gone' && tries < TRIES; tries += 1) {
-    result = await importLines(db, asked, lines);
+    result = await importLines(deps, asked, lines);
   }
   if (typeof result === 'string') {
     throw REFUSALS[result]();

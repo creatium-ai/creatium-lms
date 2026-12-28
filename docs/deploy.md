@@ -2069,6 +2069,22 @@ The same goes for an `admin` or `auditor` role given by a CSV file. With
 local accounts it finds once the people are saved. It takes seven seconds at most, and its answer
 says who is left to do by hand. Without it, assign the role yourself.
 
+If the API stops after saving the people, importing the same file again skips them. To check for
+interrupted setup, use a read-only connection with the organisation ID as the first parameter.
+Allow time for the import to finish before investigating.
+
+```sql
+SELECT person_id, created_at
+FROM pending_import_codes
+WHERE organisation_id = $1 AND created_at < now() - interval '10 minutes'
+ORDER BY created_at, person_id
+LIMIT 100;
+```
+
+A row means the API did not record the end of the check. The sign-in server may already have
+applied the change. Verify the current organisation, role, linked account and sign-in policy
+before following the steps above. Never grant a role from this list alone.
+
 ### Stop requiring it
 
 Set `REQUIRE_ADMIN_MFA` to `false` in the same places, on Keycloak too, and restart both. From then on
