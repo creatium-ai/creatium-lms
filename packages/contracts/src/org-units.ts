@@ -41,7 +41,9 @@ export const OrgUnitParams = z.object({ id: Id });
 
 export const JobRole = z.object({ id: Id, name: z.string(), manual: z.boolean() });
 export type JobRole = z.infer<typeof JobRole>;
-export const JobRoleBody = z.strictObject({ name: OrgUnitName });
+export const JobRoleBody = z.strictObject({
+  name: OrgUnitName.refine(canBeSeen, NOT_SEEN),
+});
 // Compare exactly what was read, even for titles saved before name normalization.
 export const RenameJobRoleBody = JobRoleBody.extend({
   expectedName: z

@@ -38,6 +38,7 @@ it('saves a chosen picture and shows it at once', async () => {
       name: null,
       look: null,
       logo: null,
+      icon: null,
       background: null,
       signIn: null,
       theme: null,

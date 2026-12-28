@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { canBeSeen, NOT_SEEN } from '../seen-name.js';
 
 /** One 1–5 scale for both learner levels and role targets, so gaps compare like with like. */
 export const SkillLevel = z.number().int().min(1).max(5);
@@ -13,7 +14,9 @@ export const Skill = z.object({
 export type Skill = z.infer<typeof Skill>;
 
 export const SkillNameBody = z.strictObject({
-  name: Skill.shape.name.refine((name) => !/[\p{Cc}\u2028\u2029]/u.test(name)),
+  name: Skill.shape.name
+    .refine((name) => !/[\p{Cc}\u2028\u2029]/u.test(name))
+    .refine(canBeSeen, NOT_SEEN),
 });
 export const SkillList = z.object({ items: z.array(Skill), nextCursor: z.string().nullable() });
 export type SkillList = z.infer<typeof SkillList>;

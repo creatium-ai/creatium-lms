@@ -115,6 +115,7 @@
       "properties": {
         "name": { "type": "string" },
         "logo": { "type": "string" },
+        "icon": { "type": "string" },
         "logoOnLight": { "type": "string" },
         "frontPage": {
           "type": "object",
