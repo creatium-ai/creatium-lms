@@ -139,30 +139,34 @@ test.describe('the admin shell on a phone', () => {
   }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.setViewportSize(NARROWEST);
-    await signInAs('admin');
+    await signInAs('two-lms');
     const shell = new AdminShellPage(page);
     await shell.openShell();
+    const { host, origin } = new URL(page.url());
+    const link = `${origin}/north-school`;
     const strip = shell.main.getByRole('region', { name: 'Learners’ dashboard' });
     const open = strip.getByRole('link', { name: 'Open', exact: true });
-    const copy = strip.getByRole('button', { name: 'Copy link' });
-    const address = strip.getByRole('link').filter({ hasNotText: /^Open/ });
+    const copy = strip.getByRole('button');
+    const address = strip.getByRole('link', { name: `${host}/north-school`, exact: true });
     const box = address.locator('..');
     await expect(open).toHaveAttribute('href', '/learner');
     await expect(address).toHaveAttribute('href', '/learner');
-    await expect(address).toHaveAttribute('title', /^https?:\/\//);
-    await expect(copy).toHaveText('Copy');
-    await expect(box.getByRole('button')).toHaveAccessibleName('Copy link');
+    await expect(address).toHaveAttribute('title', link);
+    await expect(copy).toHaveAccessibleName('Copy link');
+    await expect(copy).toHaveText('', { useInnerText: true });
     await expect(address).toHaveCSS('text-overflow', 'ellipsis');
-    expect(await address.evaluate((a) => a.scrollWidth > a.clientWidth)).toBe(true);
+    await expect(address).toBeInViewport({ ratio: 1 });
+    await expect(copy).toBeInViewport({ ratio: 1 });
+    await expect(open).toBeInViewport({ ratio: 1 });
     const before = await box.boundingBox();
     expect(before?.y).toBe((await open.boundingBox())?.y);
     await expectNoHorizontalOverflow(page);
     await copy.click();
-    await expect(copy).toHaveText('Copied');
+    await expect(strip.getByRole('status')).toHaveText('Copied');
+    await expect(copy).toHaveAccessibleName('Copy link');
+    await expect(copy).toHaveText('', { useInnerText: true });
     expect((await box.boundingBox())?.width).toBe(before?.width);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      await address.getAttribute('title'),
-    );
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
     await expectNoHorizontalOverflow(page);
   });
 
