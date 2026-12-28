@@ -1,5 +1,7 @@
 import type { ImportCheckResponse, ImportRow } from '@open-lms/contracts';
+import { makerTokens } from '@open-lms/maker-ui';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import * as C from '../../_copy/import';
@@ -190,6 +192,30 @@ describe('what the check found', () => {
     await checked(aCheck({ rows: [row(2, { team: 'Support' }), HERE] }));
     expect(list(C.NEW_TITLE).getByText('Learner · Support')).toBeTruthy();
     expect(list(C.EXISTING_TITLE).queryByText(/Learner/)).toBeNull();
+  });
+
+  it('shows keyboard focus on the first refused line in each new batch', async () => {
+    const user = userEvent.setup();
+    const rows = Array.from({ length: 120 }, (_, at) => ({ ...BAD, line: at + 2 }));
+    await checked(aCheck({ rows }));
+    const refused = screen.getByRole('list', { name: C.REFUSED_TITLE });
+    const { borderWidth, border, ring } = makerTokens;
+
+    function expectFocus(index: number) {
+      const line = refused.children.item(index);
+      expect(document.activeElement).toBe(line);
+      const style = getComputedStyle(line!);
+      expect(style.outline).toBe(`${borderWidth.focused}px solid ${border.focused}`);
+      expect(style.boxShadow).toBe(ring.focused);
+    }
+
+    button('Show 100 more').focus();
+    await user.keyboard('{Enter}');
+    expectFocus(10);
+    await user.tab();
+    expect(document.activeElement).toBe(button('Show 10 more'));
+    await user.keyboard('{Enter}');
+    expectFocus(110);
   });
 
   it('shows ten lines, then more with focus on the first of them, and counts the rest', async () => {
