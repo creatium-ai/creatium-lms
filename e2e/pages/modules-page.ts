@@ -37,8 +37,8 @@ export class ModulesPage {
     return this.page.getByRole('button', { name: `Actions for ${title}`, exact: true });
   }
 
-  moduleMenu(place: number, title: string): Locator {
-    return this.courses.button(`Actions for module ${place}, ${title}`);
+  moduleMenu(place: number, title?: string): Locator {
+    return this.courses.button(`Actions for module ${place}${title ? `, ${title}` : ''}`);
   }
 
   /** Each module with its items, in the order they are in. */
@@ -71,7 +71,7 @@ export class ModulesPage {
   }
 
   /** Adds an item of the library to a module, and closes the dialog. */
-  async addFromLibrary(title: string, module = 'Untitled'): Promise<void> {
+  async addFromLibrary(title: string, module = 'Module 1'): Promise<void> {
     const { dialog } = this.courses;
     await this.courses.startItem(module, 'From the library');
     await dialog.getByRole('searchbox', { name: 'Search the library' }).fill(title);

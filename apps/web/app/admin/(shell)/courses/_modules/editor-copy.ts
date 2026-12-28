@@ -5,17 +5,24 @@ import {
   MAX_MODULE_ITEMS,
   REMOVED_ITEM_DAYS,
 } from '@open-lms/contracts';
+import { ownName, placeName } from '../../../../_api/module-name';
 import type { FieldErrors } from '../_form/course-form';
 import { REMOVED_TITLE } from '../_removed/copy';
 
 export const quoted = (name: string): string => `“${name}”`;
 
+/** A module by its place, with its name after it when it has one. */
+const withName = (place: string, title: string, between: string): string =>
+  [place, ownName(title)].filter(Boolean).join(between);
+
 export const EDITOR_COPY = {
   editor: 'Modules',
-  module: (place: number): string => `Module ${place}`,
+  module: placeName,
   moduleName: (place: number): string => `Name of module ${place}`,
-  moduleLabel: (place: number, title: string): string => `Module ${place}: ${title}`,
-  moduleActions: (place: number, title: string): string => `Actions for module ${place}, ${title}`,
+  noName: 'Module name (optional)',
+  moduleLabel: (place: number, title: string): string => withName(placeName(place), title, ': '),
+  moduleActions: (place: number, title: string): string =>
+    withName(`Actions for module ${place}`, title, ', '),
   itemActions: (title: string): string => `Actions for ${title}`,
   newModule: 'New module',
   addItem: 'Add lesson',

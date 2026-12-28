@@ -30,7 +30,13 @@ export const CourseWas = z
     title: Text,
     description: Text.nullable(),
     objectives: z.array(Text).transform((lines) => lines.filter((line) => line !== '')),
+    category: Text.nullable(),
     content: ContentWas,
+    /**
+     * Which uploaded picture it had, or null for none. Compared when another picture is chosen: it
+     * would delete an uploaded one for good.
+     */
+    coverVersion: z.guid().toLowerCase().nullable(),
   })
   .partial();
 export type CourseWas = z.infer<typeof CourseWas>;

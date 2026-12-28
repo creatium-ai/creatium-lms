@@ -1,0 +1,19 @@
+{
+  "name": "@open-lms/desktop",
+  "productName": "Your LMS",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Open your own LMS in a desktop window",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test __tests__/*.test.mjs",
+    "test:desktop": "node __tests__/smoke.mjs",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "electron": "45.8.2"
+  }
+}
