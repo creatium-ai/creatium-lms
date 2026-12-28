@@ -43,6 +43,11 @@ describe('where Creatium is called', () => {
     },
   );
 
+  it('is off where only AI providers may be called', () => {
+    const found = creatiumOf({}, { status: 'ready', noLearnerData: true }, vi.fn());
+    expect(found.status).toBe('internal_only');
+  });
+
   it('is not shown as broken where nobody set it up', () => {
     expect(notWorking({ creatium: NO_CREATIUM } as AppOptions)).toEqual([]);
   });

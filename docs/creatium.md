@@ -6,9 +6,10 @@ with it yet: this page is the base for that.
 
 ## Set up the server
 
-Creatium needs the same two settings as an [AI provider](ai-provider.md#set-up-the-server):
+Creatium needs two settings that an [AI provider](ai-provider.md#set-up-the-server) can use too:
 `CONNECTOR_SECRETS_KEY`, which encrypts the saved key, and `CONTEXT_INSTALL_MODE=connected`, which
-lets the server call services outside it.
+lets the server call services outside it. `AI_ENABLED=true` is not enough: it lets the server call
+only an AI provider.
 
 `CREATIUM_API_URL` changes where Creatium is called. Leave it out unless Creatium gives you another
 address. Only an https address at `creatium.com` is accepted: with any other, Creatium is off and

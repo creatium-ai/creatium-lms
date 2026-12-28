@@ -4,10 +4,23 @@ import { seedCmi5Package } from '../../../__tests__/cmi5-seeds.js';
 import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../../__tests__/course-seeds.js';
 import { SCORM_ITEM, seedItem, seedModule } from '../../../__tests__/module-seeds.js';
 import { newPackage } from '../../../__tests__/scorm-seeds.js';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
+import { PAGE_ITEM, seedPage } from '../../../__tests__/page-seeds.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../../__tests__/test-db.js';
+import { findMyItemPage, findPage, sweepPages } from '../../../lesson-pages/index.js';
 import * as schema from '../../../schema.js';
+import { deleteCourse } from '../../delete.js';
 import { addScormPackage } from '../../scorm/index.js';
-import { findCourseModules } from '../index.js';
+import {
+  findCourseModules,
+  type ItemContentValues,
+  saveCourseModules,
+  type SentItem,
+} from '../index.js';
 import { itemTitle, type PackageTarget } from '../packages.js';
 
 const { attempts, auditEvents, courseItems, courses, scormPackages } = schema;
@@ -108,6 +121,125 @@ describe('a package for a module', () => {
     const target = { moduleId: others[1].id };
     expect(await upload(courseId, target)).toMatchObject({ status: 'added' });
     expect(await upload(courseId, target)).toEqual({ status: 'course_full' });
+  });
+});
+
+describe('a package in a page', () => {
+  /** A lesson someone wrote, with a package uploaded to it. */
+  async function packed() {
+    const { courseId, module } = await aModule();
+    const { pageId } = await seedPage(t.db, org);
+    const itemId = await seedItem(t.db, module, 1, { ...PAGE_ITEM, pageId });
+    expect(await upload(courseId, { itemId })).toMatchObject({ status: 'added' });
+    const now = async () => (await read(courseId)).modules[0].items.find(({ id }) => id === itemId);
+    /** Saves the item again with this in it. */
+    const send = async (content: ItemContentValues) => {
+      const { revision, modules } = await read(courseId);
+      const items = modules[0].items.map(({ id, title, description }) => ({
+        ...{ id, title, description },
+        ...(id === itemId ? { content } : {}),
+      }));
+      return saveCourseModules(t.db, actor(), {
+        courseId,
+        revision,
+        modules: [{ id: module.id, title: 'M', items }],
+      });
+    };
+    return { courseId, itemId, pageId, now, send };
+  }
+  const packaged = (pageId: string): ItemContentValues => ({
+    kind: 'scorm',
+    contentUrl: null,
+    completionRule: 'content_reports',
+    pageId,
+  });
+
+  it('shows the page to an enrolled learner only while the course is available', async () => {
+    const { courseId, itemId, pageId } = await packed();
+    const userId = await seedPerson(t.db, org, { status: 'active' });
+    await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
+    await t.db.insert(schema.enrolments).values({ organisationId: org, userId, courseId });
+    const request = { organisationId: org, userId, courseId, itemId };
+    expect(await findMyItemPage(t.db, request)).toMatchObject({ id: pageId });
+    expect(await deleteCourse(t.db, actor(), courseId)).toBe('has_enrolments');
+    await t.db.update(courses).set({ published: false }).where(eq(courses.id, courseId));
+    expect(await findMyItemPage(t.db, request)).toBeUndefined();
+  });
+
+  it('keeps the package for restore but refuses to edit a deleted course', async () => {
+    const { courseId, itemId, pageId } = await packed();
+    const { revision, modules } = await read(courseId);
+    const item = { id: itemId, title: 'Edited', description: null, content: packaged(pageId) };
+    const saved = {
+      courseId,
+      revision,
+      modules: [{ id: modules[0].id, title: 'M', items: [item] }],
+    };
+    expect(await deleteCourse(t.db, actor(), courseId)).toBe('deleted');
+    expect(await packagesOf(courseId)).toMatchObject([{ itemId }]);
+    expect(await saveCourseModules(t.db, actor(), saved)).toEqual({ status: 'not_found' });
+  });
+
+  it('keeps what is written, also when the next package comes', async () => {
+    const { courseId, itemId, pageId, now } = await packed();
+    expect(await now()).toMatchObject({ kind: 'scorm', pageId, title: 'Read this page' });
+    await upload(courseId, { itemId });
+    expect(await now()).toMatchObject({ kind: 'scorm', pageId });
+  });
+
+  it('refuses a cmi5 replacement without losing the written page', async () => {
+    const { courseId, itemId, pageId, now } = await packed();
+    await expect(seedCmi5Package(t.db, org, courseId, { target: { itemId } })).rejects.toThrow(
+      'the package was refused: no_place',
+    );
+    expect(await now()).toMatchObject({ kind: 'scorm', pageId });
+  });
+
+  it('can get another page, and be a page alone and back again', async () => {
+    const { pageId, now, send } = await packed();
+    const next = await seedPage(t.db, org);
+    expect(await send(packaged(next.pageId))).toMatchObject({ status: 'saved' });
+    expect(await now()).toMatchObject({ kind: 'scorm', pageId: next.pageId });
+    const alone = { ...packaged(pageId), kind: 'page', completionRule: 'on_confirm' } as const;
+    expect(await send(alone)).toMatchObject({ status: 'saved' });
+    expect(await now()).toMatchObject({ kind: 'page', pageId });
+    expect(await send(packaged(pageId))).toMatchObject({ status: 'saved' });
+  });
+
+  it('is refused for a lesson that no package was uploaded to', async () => {
+    const { courseId, link } = await aModule();
+    const { pageId } = await seedPage(t.db, org);
+    const item = { id: link, title: 'Page', description: null, content: packaged(pageId) };
+    const { revision, modules } = await read(courseId);
+    const module = { id: modules[0].id, title: 'M', items: [item] };
+    const save = (items: SentItem[]) =>
+      saveCourseModules(t.db, actor(), { courseId, revision, modules: [{ ...module, items }] });
+    expect(await save([item])).toEqual({ status: 'no_package' });
+    const { id: _id, ...fresh } = item;
+    expect(await save([fresh])).toEqual({ status: 'no_package' });
+  });
+
+  it('gets a page of its own when the one named belongs to another lesson', async () => {
+    const { pageId, now, send } = await packed();
+    const other = await packed();
+    expect(await send(packaged(other.pageId))).toMatchObject({ status: 'saved' });
+    const own = (await now())?.pageId;
+    expect([pageId, other.pageId]).not.toContain(own);
+    expect((await findPage(t.db, org, own ?? ''))?.doc).toEqual(
+      (await findPage(t.db, org, other.pageId))?.doc,
+    );
+  });
+
+  it('is swept with its lesson: the page a month later, the files at once', async () => {
+    const { courseId, pageId } = await packed();
+    const course = eq(courses.id, courseId);
+    await t.db.update(schema.lessonPages).set({ updatedAt: new Date(0) });
+    await sweepPages(t.db);
+    expect(await findPage(t.db, org, pageId)).toBeDefined();
+    await t.db.delete(courses).where(course);
+    await sweepPages(t.db);
+    expect(await findPage(t.db, org, pageId)).toBeUndefined();
+    expect(await packagesOf(courseId)).toEqual([]);
   });
 });
 

@@ -36,6 +36,8 @@ function useSwitch(saved: boolean) {
   const [isOn, setIsOn] = useState(saved);
   const [isUnknown, setIsUnknown] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  // Guard a second activation even before React renders the saving state.
   const sending = useRef(false);
   const leaveStale = useFreshAfterLeaving();
 
@@ -44,6 +46,7 @@ function useSwitch(saved: boolean) {
       return;
     }
     sending.current = true;
+    setIsSaving(true);
     setFailure(null);
     setIsOn(enabled);
     const outcome = await outcomeOf(enabled);
@@ -54,12 +57,13 @@ function useSwitch(saved: boolean) {
     setIsOn(outcome.isOn ?? enabled);
     setFailure(outcome.said);
     sending.current = false;
+    setIsSaving(false);
   };
-  return { isOn, isUnknown, failure, turn };
+  return { isOn, isUnknown, isSaving, failure, turn };
 }
 
 function Card({ current }: { current: CourseEmails }): JSX.Element {
-  const { isOn, isUnknown, failure, turn } = useSwitch(current.enabled);
+  const { isOn, isUnknown, isSaving, failure, turn } = useSwitch(current.enabled);
   return (
     <EmailsCard
       title={TITLE}
@@ -67,6 +71,7 @@ function Card({ current }: { current: CourseEmails }): JSX.Element {
       current={current}
       isOn={isOn}
       isUnknown={isUnknown}
+      isSaving={isSaving}
       onTurn={(on) => void turn(on)}
       failure={failure}
     />

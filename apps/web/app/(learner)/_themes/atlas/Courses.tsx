@@ -9,6 +9,7 @@ import { CourseFilters } from './CourseFilters';
 import { CourseList, PathCourse } from './CourseList';
 import styles from './courses.module.css';
 import screen from './screen.module.css';
+import { Welcome } from './Welcome';
 
 const PARTS: ListParts = {
   styles,
@@ -22,5 +23,11 @@ const PARTS: ListParts = {
 
 /** The list of Paper, as the cards of the home. */
 export const Courses = (props: CoursesProps): JSX.Element => (
-  <CourseScreen {...props} title="Courses" className={screen.screen} parts={PARTS} />
+  <CourseScreen
+    {...props}
+    title="Courses"
+    className={screen.screen}
+    parts={PARTS}
+    Empty={Welcome}
+  />
 );

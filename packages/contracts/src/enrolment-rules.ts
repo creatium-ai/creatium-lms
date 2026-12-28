@@ -74,5 +74,10 @@ export const EnrolmentRuleDryRun = z.object({
   /** Of those, the ones who hold the course already. */
   alreadyEnrolled: Count,
   wouldEnrol: Count,
+  /**
+   * There when this very audience has the course by a rule already, with the due date of that rule.
+   * Saving the same again changes nothing, and saving another due date is refused.
+   */
+  assigned: z.object({ due: DueDate }).optional(),
 });
 export type EnrolmentRuleDryRun = z.infer<typeof EnrolmentRuleDryRun>;

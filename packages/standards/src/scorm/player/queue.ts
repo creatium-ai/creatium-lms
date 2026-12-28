@@ -60,6 +60,21 @@ export class CallQueue {
     return Math.min(this.calls.length, Math.max(0, this.sendable - this.confirmed));
   }
 
+  /** Whether some calls are left out because they were too much. Never so without a refusal. */
+  get isHolding(): boolean {
+    return this.calls.length > this.size;
+  }
+
+  /** Whether something the content committed still has to be sent. What is held back has not. */
+  get isBehind(): boolean {
+    return Math.min(this.committed, this.sendable) > this.confirmed;
+  }
+
+  /** Whether this chunk could be asked for again as it is. An answer to any other comes too late. */
+  isCurrent({ from, calls }: Chunk): boolean {
+    return from === this.confirmed && calls.length <= this.size;
+  }
+
   /** As many of the oldest calls as fit in `maxBytes`. */
   next(maxBytes: number): Chunk {
     let bytes = 0;

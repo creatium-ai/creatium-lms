@@ -7,6 +7,7 @@ import type { Course } from '../../../../_api/course-shape';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { BAR, useArrivalGuard } from '../../../_ui/useDoubleTapGuard';
 import { MARK_COPY, STATE_COPY } from '../_copy/courses';
+import { LOOK_AGAIN, UNREAD } from '../_copy/reasons';
 import type { ModulesView } from '../_modules/load';
 import { ExitLink } from '../_new/ExitLink';
 import { FinishButtons } from '../_new/FinishButtons';
@@ -14,7 +15,15 @@ import * as F from '../_new/frame-styles';
 import { NEW_COPY as C, STEP_NAME } from '../_new/new-copy';
 import { Steps } from '../_new/StepTrail';
 import type { Step } from '../_new/steps';
-import { contentPath, coursePath, editPath, mainStepOf, stateOf, type MainStep } from './model';
+import {
+  contentPath,
+  coursePath,
+  editPath,
+  mainStepOf,
+  stateOf,
+  type CourseState,
+  type MainStep,
+} from './model';
 import { PublishMessage } from './PublishControl';
 import { contentsOf, SavedOutline } from './SavedOutline';
 import { usePublish } from './usePublish';
@@ -24,6 +33,8 @@ export interface PublishScreenProps {
   content: ModulesView;
   /** Publishing it was just tried, and did not work. */
   failed: boolean;
+  /** It was not published because someone changed its lessons since they were looked at. */
+  isChanged?: boolean;
 }
 
 /** Where each step of a saved draft is. What a course from before opens is changed with its details. */
@@ -80,15 +91,34 @@ function PublishButtons({ id, publishing, main, toContent }: ButtonsProps): JSX.
   );
 }
 
+/** What came of publishing it on the page before this one. */
+function triedBefore({ failed, isChanged }: PublishScreenProps): string | null {
+  if (isChanged) {
+    return LOOK_AGAIN;
+  }
+  return failed ? MARK_COPY.kept : null;
+}
+
+/** Why it is not published from here now. Nobody publishes what could not be read. */
+function Blocked({ isUnread, state }: { isUnread: boolean; state: CourseState }): JSX.Element {
+  return isUnread ? (
+    <Notice tone="warning">{UNREAD}</Notice>
+  ) : (
+    <Notice tone="info">{STATE_COPY[state].meaning}</Notice>
+  );
+}
+
 /** The last step for a course that is saved as a draft: a look at it, and Publish. */
-export function PublishScreen({ course, content, failed }: PublishScreenProps): JSX.Element {
-  const publishing = usePublish(course.id);
+export function PublishScreen(props: PublishScreenProps): JSX.Element {
+  const { course, content } = props;
+  const seen = content.kind === 'modules' ? content.modules.revision : undefined;
+  const publishing = usePublish(course.id, seen);
   const guard = useArrivalGuard();
   const go = useSteps(course.id, content, publishing.busy);
   const state = stateOf(course, contentsOf(content));
-  // Nobody publishes what could not be read.
-  const main = content.kind === 'problem' ? 'draft' : mainStepOf(state);
-  const isStillFailed = failed && publishing.outcome === null;
+  const isUnread = content.kind === 'problem';
+  const main = isUnread ? 'draft' : mainStepOf(state);
+  const before = publishing.outcome === null ? triedBefore(props) : null;
   return (
     <F.Frame data-step="preview" onClickCapture={guard}>
       <ExitLink href={`${coursePath(course.id)}?added=1`} />
@@ -99,9 +129,9 @@ export function PublishScreen({ course, content, failed }: PublishScreenProps): 
         <VisuallyHidden>
           <h1>{STEP_NAME.preview}</h1>
         </VisuallyHidden>
-        {isStillFailed ? <Notice tone="warning">{MARK_COPY.kept}</Notice> : null}
+        {before ? <Notice tone="warning">{before}</Notice> : null}
         <PublishMessage outcome={publishing.outcome} state={state} />
-        {main === 'publish' ? null : <Notice tone="info">{STATE_COPY[state].meaning}</Notice>}
+        {main === 'publish' ? null : <Blocked isUnread={isUnread} state={state} />}
         <SavedOutline course={course} content={content} />
       </F.Body>
       <PublishButtons {...{ id: course.id, publishing, main }} toContent={() => go('content')} />

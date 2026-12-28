@@ -2,9 +2,7 @@ import express, { type NextFunction, type Request, type Response, type Router } 
 import {
   findLtiAccess,
   findLtiLineItem,
-  listLtiLineItems,
   recordLtiScore,
-  type LineItemRow,
   type ScoreRecord,
   type ScoreRecordResult,
   type ToolAccess,
@@ -14,10 +12,10 @@ import { requestLog } from '../http/request-context.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from './context.js';
 import { bearerOf, hashOf, UUID } from './http.js';
+import { lineItemOf, listItems } from './line-item-list.js';
 import { logScoreRefused, logScoreResult } from './log-lines.js';
 
 const readScoreBody = express.json({ limit: '64kb', type: lti.MEDIA_TYPES.score });
-const DEFAULT_LIMIT = 100;
 // Only a newer score replaces one, so a time far ahead would shut out every later score.
 const MAX_AHEAD_MS = 5 * 60_000;
 
@@ -48,36 +46,6 @@ const requireScope =
     }
     next();
   };
-
-function lineItemOf(ctx: LtiContext, row: LineItemRow) {
-  return {
-    id: `${ctx.settings.publicUrl}/lti/line-items/${row.id}`,
-    label: row.label,
-    scoreMaximum: row.scoreMaximum,
-    resourceLinkId: row.resourceLinkId,
-  };
-}
-
-async function listItems(ctx: LtiContext, req: Request, res: Response): Promise<void> {
-  const query = lti.LineItemQuery.safeParse(req.query);
-  if (!query.success) {
-    res.status(400).json({ error: 'invalid_request' });
-    return;
-  }
-  // The container is the context's: the course. This platform keeps one line item for each lesson
-  // that opens the tool, or one for a course that is the tool, and no resource ids or tags on them.
-  const contextId = req.params.contextId as string;
-  const { resource_link_id: resourceLinkId, resource_id: resourceId, tag, limit } = query.data;
-  const none = !UUID.test(contextId) || resourceId || tag;
-  const rows = none
-    ? []
-    : await listLtiLineItems(ctx.db(), accessOf(res), {
-        contextId,
-        resourceLinkId,
-        limit: limit ?? DEFAULT_LIMIT,
-      });
-  res.type(lti.MEDIA_TYPES.lineItems).send(JSON.stringify(rows.map((row) => lineItemOf(ctx, row))));
-}
 
 async function oneItem(ctx: LtiContext, req: Request, res: Response): Promise<void> {
   const id = req.params.lineItemId as string;
@@ -150,7 +118,9 @@ export function registerGradeEndpoints(router: Router, ctx: () => LtiContext): v
   const score = requireScope(ctx, [lti.AGS_SCOPES.score], (req, res, why) =>
     logScoreRefused(ctx(), req, res, why),
   );
-  router.get('/contexts/:contextId/line-items', read, (req, res) => listItems(ctx(), req, res));
+  router.get('/contexts/:contextId/line-items', read, (req, res) =>
+    listItems(ctx(), accessOf(res), req, res),
+  );
   router.get('/line-items/:lineItemId', read, (req, res) => oneItem(ctx(), req, res));
   router.post('/line-items/:lineItemId/scores', score, readScoreBody, (req, res) =>
     postScore(ctx(), req, res),

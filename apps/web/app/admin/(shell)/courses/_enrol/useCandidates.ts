@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { notYetIn } from '../../../../_ui/not-yet-in';
 import { searchPeopleAction } from '../_actions/actions';
 import type { Candidate, SearchResult } from '../_actions/enrol';
 import type { Failure } from '../_actions/outcome';
@@ -11,9 +12,8 @@ export interface Candidates {
   loading: boolean;
   failure: Failure | null;
   search: (q: string) => void;
-  more: () => void;
-  /** Asks the last search again, after it failed. */
-  retry: () => void;
+  /** The cursor advances only on success, so this also retries a failed page. */
+  loadPage: () => void;
 }
 
 interface Found {
@@ -21,7 +21,14 @@ interface Found {
   next: string | null;
 }
 
+const idOf = ({ id }: Candidate): string => id;
+
 const NOBODY: Found = { people: [], next: null };
+
+const withPage = ({ people }: Found, page: Found): Found => ({
+  people: [...people, ...notYetIn(people, page.people, idOf)],
+  next: page.next,
+});
 
 const questionOf = (q: string, after: string | null) => ({
   ...(q === '' ? {} : { q }),
@@ -50,16 +57,18 @@ export function useCandidates(): Candidates {
     setLoading(false);
     if (result.kind !== 'people') {
       setFailure(result);
-      if (after === null) {
-        // The people of the search before are not an answer to this one.
+      // Keep earlier pages only for the same search and while access still holds.
+      if (
+        after === null ||
+        result.restart ||
+        result.kind === 'signed_out' ||
+        result.kind === 'forbidden'
+      ) {
         setFound(NOBODY);
       }
       return;
     }
-    setFound((before) => ({
-      people: after === null ? result.people : [...before.people, ...result.people],
-      next: result.next,
-    }));
+    setFound((before) => withPage(after === null ? NOBODY : before, result));
   }, []);
 
   useEffect(() => {
@@ -71,7 +80,6 @@ export function useCandidates(): Candidates {
     loading,
     failure,
     search: (q) => void ask(q.trim(), null),
-    more: () => void ask(asked.current.q, found.next),
-    retry: () => void ask(asked.current.q, null),
+    loadPage: () => void ask(asked.current.q, found.next),
   };
 }

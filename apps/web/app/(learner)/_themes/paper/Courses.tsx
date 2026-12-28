@@ -73,19 +73,25 @@ function Listed(props: CoursesProps & { parts: ListParts }): JSX.Element {
 }
 
 interface CourseScreenProps extends CoursesProps {
+  Empty?: typeof NoCourses;
   title: string;
   className: string | undefined;
   parts: ListParts;
 }
 
 /** All the person's courses, or the welcome while there are none. */
-export function CourseScreen({ title, className, ...props }: CourseScreenProps): JSX.Element {
+export function CourseScreen({
+  title,
+  className,
+  Empty = NoCourses,
+  ...props
+}: CourseScreenProps): JSX.Element {
   const coach = useCoach();
   if (hasNoCourses(props.first)) {
     return (
       <>
         <VisuallyHidden as="h1">{title}</VisuallyHidden>
-        <NoCourses coach={coach} />
+        <Empty coach={coach} />
       </>
     );
   }

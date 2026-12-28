@@ -1,11 +1,9 @@
 import type { DaysKey } from './days';
 
 export const TITLE = 'Due date reminders';
-export const NOTE =
-  'Learners get an email when a course is due soon or late. One a day at most, with all of these courses.';
+export const NOTE = 'One email a day at most, with every course that is due soon or late.';
 export const CHANGED =
   'The reminders were changed since you opened this page, so your change was not saved. This is how they are now.';
-export const NOT_KEPT = 'No answer came back. This is how the reminders are saved now.';
 export const UNKNOWN =
   'No answer came back, so how the reminders are saved is not known. Reload to see.';
 export const LEGENDS: Readonly<Record<DaysKey, string>> = {
