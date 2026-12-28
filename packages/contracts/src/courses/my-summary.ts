@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MyCourseFigures } from './attempt.js';
+import { CompletedDay } from './completion-mark.js';
 
 const count = z.int().nonnegative();
 
@@ -20,6 +21,8 @@ export const MyRecentCourse = z.object({
   /** Once completed: how many lessons were added since that the person has not done. */
   added: count.optional(),
   lastActivityAt: z.iso.datetime(),
+  /** Show the marked day when the course was never opened. */
+  completedDay: CompletedDay,
 });
 export type MyRecentCourse = z.infer<typeof MyRecentCourse>;
 

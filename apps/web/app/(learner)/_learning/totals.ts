@@ -30,10 +30,10 @@ export function totalsOf({
       finished: completed,
     })),
     ...(lastUnfinishedCourseId ? { lastUnfinishedCourseId } : {}),
-    recent: recent.map(({ courseId, title, state, progress, added, lastActivityAt }) => ({
+    recent: recent.map(({ courseId, title, state, progress, added, ...activity }) => ({
       id: courseId,
       title,
-      at: lastActivityAt,
+      at: activity.completedDay ?? activity.lastActivityAt,
       percent: state === 'completed' ? null : percentSoFar(progress),
       ...(added ? { added } : {}),
     })),

@@ -26,7 +26,9 @@ const allDone = (outline: MyOutline): boolean => {
 function Finished({ outline, place }: AfterItemProps): JSX.Element {
   const { state, attempt } = place.item;
   const isCourse = allDone(outline);
-  const completedAt = isCourse ? outline.completedAt : (attempt?.completedAt ?? null);
+  const completedAt = isCourse
+    ? (outline.completedDay ?? outline.completedAt)
+    : (attempt?.completedAt ?? null);
   return (
     <div role="status">
       {state === 'completed' ? (

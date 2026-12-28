@@ -70,6 +70,17 @@ describe('a learner in the report', () => {
     });
   });
 
+  it('shows the marked day and keeps a real visit as the last activity', () => {
+    const day = '2027-01-11';
+    const completionMark = { day, byName: null, reason: 'Seen in class' };
+    const marked = { completedAt: '2027-01-10T22:00:00.000Z', completionMark };
+    expect(toRow(aLearner({ ...marked, attempt: null }))).toMatchObject({
+      completedAt: day,
+      lastActiveAt: day,
+    });
+    expect(toRow(aLearner(marked)).lastActiveAt).toBe(attempt.lastActivityAt);
+  });
+
   it('says when it is due, and offers only a date of their own to change', () => {
     const [own, dueAt] = ['2027-02-20T23:59:59.000Z', '2027-01-12T23:59:59.000Z'];
     expect(toRow(aLearner())).toMatchObject({ due: null, own: { due: { kind: 'none' } } });

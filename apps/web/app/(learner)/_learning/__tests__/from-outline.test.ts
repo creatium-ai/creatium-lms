@@ -51,6 +51,13 @@ describe('a course of the API on the course screen', () => {
     expect(toCourse(outline({ dueAt: null }), null).due).toBeNull();
   });
 
+  it('shows the marked day on a course with modules', () => {
+    const completedAt = '2027-01-10T22:00:00.000Z';
+    const completedDay = '2027-01-11';
+    const course = outline({ state: 'completed', completedAt, completedDay });
+    expect(toCourse(course, null).finishedOn).toBe(completedDay);
+  });
+
   it('locks nothing: items open in any order', () => {
     const waits = toCourse(outline(), null).modules.map(({ opensAfter }) => opensAfter);
     expect(waits).toEqual([null, null]);

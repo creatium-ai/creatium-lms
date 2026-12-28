@@ -63,7 +63,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     access: accessOf(outline),
     overdue: due?.overdue,
     certificateAt: null,
-    finishedOn: completedAt,
+    finishedOn: outline.completedDay ?? completedAt,
     percent: percentOf(outline),
     // Where there is an order it is the lessons that wait, never a whole module.
     modules: visibleModules(modules).map(({ id, title: name, items }) => ({

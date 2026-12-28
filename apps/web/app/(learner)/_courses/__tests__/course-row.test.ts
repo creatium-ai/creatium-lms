@@ -121,6 +121,13 @@ describe('a row of My courses', () => {
     expect(row).toMatchObject({ state: 'completed', completedAt: DONE, percent: null });
   });
 
+  it('shows the marked day even when the completion was a day earlier in UTC', () => {
+    const completedAt = '2027-01-10T22:00:00.000Z';
+    const completedDay = '2027-01-11';
+    const course = myCourse({ state: 'completed', completedAt, completedDay });
+    expect(toCourseRow(course).completedAt).toBe(completedDay);
+  });
+
   it('is to do again once lessons are added to a finished course, and keeps when it was done', () => {
     const finished = { state: 'completed' as const, completedAt: DONE, attempt: attemptProgress() };
     const withLessons = (total: number, available = true) =>

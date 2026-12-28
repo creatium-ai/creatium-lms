@@ -50,6 +50,15 @@ describe('what the courses add up to', () => {
     ]);
   });
 
+  it('shows the marked day for a recent course that was never opened', () => {
+    const lastActivityAt = '2026-12-10T22:00:00.000Z';
+    const completedDay = '2026-12-11';
+    const course = { courseId: COURSE_ID, title: 'Fire safety', state: 'completed' as const };
+    const recent = [{ ...course, progress: 1, lastActivityAt, completedDay }];
+    const summary = MyLearningSummary.parse(learningSummary({ recent }));
+    expect(totalsOf(summary).recent[0]?.at).toBe(completedDay);
+  });
+
   it('gives a course in progress its percent, never 100, and a completed one none', () => {
     const lastActivityAt = '2026-12-20T09:00:00.000Z';
     const course = { courseId: COURSE_ID, title: 'Fire safety at work', lastActivityAt };

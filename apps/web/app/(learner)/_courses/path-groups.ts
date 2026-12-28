@@ -45,6 +45,7 @@ function groupOf(path: LearnerPath, rows: ReadonlyMap<string, CourseRow>): PathG
   const isWhole = path.courses.length === totalCourses;
   const steps = path.courses.map((course, index) => ({
     ...course,
+    completedAt: course.completedDay ?? course.completedAt,
     place: isWhole ? index + 1 : null,
     href: coursePath(course.id),
     row: rows.get(course.id) ?? null,

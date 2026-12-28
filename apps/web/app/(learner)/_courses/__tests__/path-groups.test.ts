@@ -40,6 +40,16 @@ describe('courses by learning path', () => {
     expect(groups[0]?.steps[0]).toMatchObject({ row: null, href: `/courses/${id(1)}` });
   });
 
+  it('keeps the marked day of a finished step outside the loaded course list', () => {
+    const completedAt = '2027-01-10T22:00:00.000Z';
+    const completedDay = '2027-01-11';
+    const path = aLearnerPath('First month', [named(1)], {
+      done: 1,
+      courses: [{ ...named(1), completedAt, completedDay }],
+    });
+    expect(groupCourses([], [path]).groups[0]?.steps[0]?.completedAt).toBe(completedDay);
+  });
+
   it('gives the next course no number when the path was not read whole', () => {
     const path = aLearnerPath('First month', [named(3)], { completedCourses: 2, totalCourses: 6 });
     const [group] = groupCourses([item(3)], [path]).groups;

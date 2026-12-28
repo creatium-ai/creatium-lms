@@ -42,6 +42,7 @@ interface RecentlyIn {
   /** Lessons added since it was completed. Left out when there are none. */
   added?: number;
   lastActivityAt: Date;
+  completedDay?: string;
 }
 
 // One statement, so every figure is of the same moment. The course's own attempt already holds
@@ -111,6 +112,10 @@ function monthsOf(rows: readonly Row[], { asOf, months }: MySummaryRequest): MyS
   });
 }
 
+// Keep the instant for sorting even when a manual mark supplies the day to display.
+const dayOfMark = ({ lastActivityAt, completedDay }: Row) =>
+  lastActivityAt === null && completedDay ? { completedDay } : {};
+
 /**
  * Nothing for a course not started, nor for one left unfinished whose access ended: there is
  * nothing to carry on with. One completed without being opened was last seen then.
@@ -130,6 +135,7 @@ function recentlyIn(row: Row): RecentlyIn[] {
       progress: completedAt ? 1 : (row.progress ?? 0),
       ...(added > 0 ? { added } : {}),
       lastActivityAt,
+      ...dayOfMark(row),
     },
   ];
 }

@@ -296,6 +296,14 @@ describe('finishing an item', () => {
     const banner = screen.getByText('Lesson completed').closest('[role="status"]');
     expect(banner?.querySelector('time')?.dateTime).toBe('2026-12-05T10:00:00.000Z');
   });
+
+  it('shows the marked day in the course completion banner', () => {
+    const completedAt = '2027-01-10T22:00:00.000Z';
+    const completedDay = '2027-01-11';
+    show(ITEMS.welcome, { ...finished(), completedAt, completedDay });
+    const banner = screen.getByText('Course completed').closest('[role="status"]');
+    expect(banner?.querySelector('time')?.dateTime).toBe(completedDay);
+  });
 });
 
 describe('a course that changed', () => {

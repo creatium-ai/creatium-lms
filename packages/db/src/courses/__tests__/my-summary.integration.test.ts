@@ -29,6 +29,8 @@ interface Course {
   title: string;
   published?: boolean;
   completedAt?: Date;
+  completedDay?: string;
+  completedReason?: string;
   removedAt?: Date;
   dueAt?: Date;
   /** Left out: never opened. */
@@ -124,6 +126,23 @@ describe('what a person’s own courses add up to', () => {
       ['Retired', 'completed', 1],
       ['Long ago', 'completed', 1],
     ]);
+  });
+
+  it('uses the marked day only for recent courses without a visit, keeping their order', async () => {
+    const me = await seedPerson(t.db, organisationId);
+    const completedAt = new Date('2027-01-10T22:00:00Z');
+    const completedDay = '2027-01-11';
+    const mark = { completedAt, completedDay, completedReason: 'Seen in class' };
+    await enrol(me, { title: 'Unopened', ...mark });
+    const lastActivityAt = new Date('2027-01-10T23:00:00Z');
+    const attempt = { progress: 0.5, timeSpentSeconds: 10, lastActivityAt };
+    await enrol(me, { title: 'Visited', ...mark, attempt });
+    const { recent } = await summaryOf(me);
+    expect(recent).toMatchObject([
+      { title: 'Visited', lastActivityAt },
+      { title: 'Unopened', lastActivityAt: completedAt, completedDay },
+    ]);
+    expect(recent[0]).not.toHaveProperty('completedDay');
   });
 
   it('finds unfinished work older than the four recent completions', async () => {

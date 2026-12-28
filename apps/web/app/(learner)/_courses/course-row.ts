@@ -110,12 +110,15 @@ function kindOf({ course, itemCounts }: MyCourse, state: CourseState): string | 
 
 type Standing = Pick<CourseRow, 'state' | 'percent' | 'completedAt' | 'added'>;
 
+const completionOf = (item: MyCourse): string | null =>
+  item.completedDay ?? item.completedAt ?? item.attempt?.completedAt ?? null;
+
 // The state is the server's word; the page only adds how far, or when. The one exception is a
 // finished course with lessons added since: there is something to do in it again.
 function stateOf(item: MyCourse): Standing {
   const { state, itemCounts } = item;
   const started = state === 'in_progress';
-  const completedAt = started ? null : (item.completedAt ?? item.attempt?.completedAt ?? null);
+  const completedAt = started ? null : completionOf(item);
   const added = addedTo(item);
   if (itemCounts && added > 0) {
     const percent = percentOfAll(itemCounts.completed, itemCounts.total);
