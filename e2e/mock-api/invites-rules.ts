@@ -27,7 +27,7 @@ export const INVITE_LIMITS = {
   entry: 1000,
   expiryDays: 7,
   resendSeconds: 60,
-  answerSeconds: 45,
+  answerSeconds: 60,
   token: 200,
   passwordMin: 8,
   passwordMax: 128,

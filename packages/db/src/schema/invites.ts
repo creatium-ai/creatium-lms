@@ -30,6 +30,8 @@ export const personInvites = pgTable(
     createdAt: moment('created_at').notNull().defaultNow(),
     /** When the link the person holds now was made. Each resend moves it. */
     lastSentAt: moment('last_sent_at').notNull().defaultNow(),
+    /** When the mail for that link was begun. Empty until then, and in rows from before it was kept. */
+    mailBegunAt: moment('mail_begun_at'),
     /** How many links were made for this invite. */
     sendCount: integer('send_count').notNull().default(1),
     expiresAt: moment('expires_at').notNull(),

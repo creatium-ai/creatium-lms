@@ -1,6 +1,6 @@
 {
-  "id": "70105a7b-8ee7-4544-9989-b7882e07caec",
-  "prevId": "42f26801-cf62-462e-a53c-e5268d7842ab",
+  "id": "2f748beb-a1f1-4c01-befd-f24128e5cdd1",
+  "prevId": "aae59b72-7fbd-4eb5-a17a-5bd235dd383a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -786,6 +786,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "mail_begun_at": {
+          "name": "mail_begun_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "send_count": {
           "name": "send_count",
