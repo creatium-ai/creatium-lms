@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { aTool } from '../../../../../../../test/outside-tools';
+import { valuesOf } from '../form';
+import { keptOver } from '../meanwhile';
+
+const [A, B, C] = ['a', 'b', 'c'].map((name) => `https://tool.example.org/${name}`);
+const opened = aTool({ redirectUris: [A], custom: { level: 'one' }, allowedFields: ['name'] });
+const before = { opened, tried: [], mine: opened.allowedFields };
+
+describe('a form of a tool that someone else saved meanwhile', () => {
+  it('keeps what was typed, and says what they saved in the same box', () => {
+    const typed = { ...valuesOf(opened), redirectUris: `${A}\n${C}`, custom: 'level=three' };
+    const now = { ...opened, redirectUris: [A, B], custom: { level: 'two' } };
+    const { values, theirs } = keptOver(typed, now, before);
+    expect(values).toMatchObject({ redirectUris: `${A}\n${C}`, custom: 'level=three' });
+    expect(theirs.clashes).toEqual([
+      { label: 'The list of redirect addresses', theirs: `${A}, ${B}` },
+      { label: 'The list of custom parameters', theirs: 'level=two' },
+    ]);
+    expect(theirs.hasOthers).toBe(false);
+  });
+
+  it('takes their other changes, and says that they are there', () => {
+    const typed = { ...valuesOf(opened), redirectUris: C };
+    const now = { ...opened, name: 'Theirs', redirectUris: [] as string[], allowedFields: [] };
+    const { values, theirs } = keptOver(typed, now, before);
+    expect(values).toMatchObject({ name: 'Theirs', redirectUris: C, allowedFields: [] });
+    expect(theirs).toEqual({
+      clashes: [{ label: 'The list of redirect addresses', theirs: 'empty' }],
+      hasOthers: true,
+    });
+  });
+
+  it('has nothing to decide when they saved what was typed, in any order', () => {
+    const typed = { ...valuesOf(opened), redirectUris: `${B}\n${A}` };
+    const { theirs } = keptOver(typed, { ...opened, redirectUris: [A, B] }, before);
+    expect(theirs.clashes).toEqual([]);
+  });
+});

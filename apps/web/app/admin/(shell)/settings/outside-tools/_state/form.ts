@@ -66,7 +66,7 @@ export function valuesOf(tool: OutsideTool | null): ToolValues {
   };
 }
 
-const linesOf = (text: string): string[] => [
+export const linesOf = (text: string): string[] => [
   ...new Set(
     text
       .split('\n')
@@ -112,7 +112,15 @@ function changedOf(values: ToolValues, tool: OutsideTool, tried: readonly ToolVa
   const fields = fieldsToSend(body, bodyOf(valuesOf(tool)), tried.map(bodyOf)).filter(
     (field) => !(field === 'key' && keepsKey(values, tool)),
   );
-  return Object.fromEntries(fields.map((field) => [field, body[field]]));
+  const change = Object.fromEntries(fields.map((field) => [field, body[field]]));
+  const was = seenOf(tool, fields);
+  return was ? { ...change, was } : change;
+}
+
+/** These are sent whole, so the API is told what was seen: it saves over nothing else. */
+function seenOf(tool: OutsideTool, fields: readonly string[]) {
+  const sent = (['redirectUris', 'custom'] as const).filter((field) => fields.includes(field));
+  return sent.length > 0 ? Object.fromEntries(sent.map((field) => [field, tool[field]])) : null;
 }
 
 const KEY_FIELDS: Readonly<Record<string, PlainField>> = {

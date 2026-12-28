@@ -58,3 +58,44 @@ describe('a change of the personal fields of a tool, with the ones that were see
     expect(tool).toMatchObject({ name: 'Mine', allowedFields: [] });
   });
 });
+
+describe('a change of the redirect addresses and custom parameters, with the ones that were seen', () => {
+  const [A, B, C] = ['a', 'b', 'c'].map((name) => `https://tool.example.org/${name}`);
+  const SEEN = { redirectUris: [A], custom: { level: 'one' } };
+
+  async function saveLines(now: LtiToolEdit, edit: LtiToolEdit) {
+    const actor = await seedActor(t.db, org, 'it_admin');
+    const { id } = await seedLtiTool(t.db, org, now);
+    const result = await changeLtiTool(t.db, actor, ltiPolicy, id, { name: 'Mine', ...edit });
+    return { result, tool: await findLtiTool(t.db, org, id), audit: await auditAbout(t.db, id) };
+  }
+
+  it.each<[string, LtiToolEdit, string[]]>([
+    ['the addresses', { redirectUris: [A, B], custom: SEEN.custom }, ['redirectUris']],
+    ['the parameters', { redirectUris: [A], custom: { level: 'two' } }, ['custom']],
+    ['both', { redirectUris: [B], custom: {} }, ['redirectUris', 'custom']],
+  ])('writes nothing when %s are others now, and names them', async (_, now, fields) => {
+    const mine = { redirectUris: [A, C], custom: { level: 'three' }, was: SEEN };
+    const { result, tool, audit } = await saveLines(now, mine);
+    expect(result).toEqual({ status: 'changed_meanwhile', fields });
+    expect(tool).toMatchObject(now);
+    expect(tool?.name).not.toBe('Mine');
+    expect(audit).toEqual([]);
+  });
+
+  it.each<[string, LtiToolEdit, LtiToolEdit]>([
+    [
+      'they are the same, in any order',
+      { redirectUris: [B, A] },
+      { was: { redirectUris: [A, B] } },
+    ],
+    ['a save without an answer had stored them', { custom: { level: 'two' } }, { was: SEEN }],
+    ['it does not say which were seen', { redirectUris: [B], custom: {} }, {}],
+  ])('is made when %s', async (_, now, edit) => {
+    const mine = { redirectUris: [C], custom: { level: 'two' } };
+    const asked = now.custom && !now.redirectUris ? { custom: mine.custom } : mine;
+    const { result, tool } = await saveLines(now, { ...asked, ...edit });
+    expect(result.status).toBe('changed');
+    expect(tool).toMatchObject(asked);
+  });
+});

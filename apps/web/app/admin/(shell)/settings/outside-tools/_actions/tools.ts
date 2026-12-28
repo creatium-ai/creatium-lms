@@ -11,6 +11,7 @@ import { z } from 'zod';
 import {
   changeLtiTool,
   createLtiTool,
+  fetchLtiTools,
   removeLtiTool,
   testLtiTool,
 } from '../../../../../_api/lti-tools';
@@ -28,7 +29,9 @@ export type AddResult =
   | { kind: 'moved'; tool: OutsideTool; isOtherKey: boolean }
   | Invalid
   | Refused;
-export type ChangeResult = { kind: 'changed' } | Invalid | Refused;
+/** `now`: the tool as someone else has saved it, null when it could not be read. */
+export type Meanwhile = { kind: 'meanwhile'; now: OutsideTool | null };
+export type ChangeResult = { kind: 'changed' } | Meanwhile | Invalid | Refused;
 export type RemoveResult = { kind: 'removed' } | Refused;
 export type TestResult = { kind: 'tested'; check: LtiToolCheck } | Refused;
 
@@ -76,6 +79,20 @@ async function sendChange(
   return was.success ? changeWithMyTicks(toolId, { ...change, allowedFields }, was.data) : FAILED;
 }
 
+/** Lines that someone else saved first. My ticks are retried before this, so they are not here. */
+async function madeFromOlder(
+  toolId: string,
+  paths: readonly string[] = [],
+): Promise<Meanwhile | Refused> {
+  if (!paths.some((path) => path === 'redirectUris' || path === 'custom')) {
+    return FAILED;
+  }
+  const answer = await fetchLtiTools();
+  const now = answer.ok ? answer.data.items.find(({ id }) => id === toolId) : undefined;
+  changed('not changed, it was saved by someone else first', toolId);
+  return { kind: 'meanwhile', now: now ? toOutsideTool(now) : null };
+}
+
 /** `openedWith`: the personal fields the tool was allowed when the form opened. */
 export async function changeTool(
   id: unknown,
@@ -92,8 +109,8 @@ export async function changeTool(
     return answer;
   }
   if (!answer.ok) {
-    // A conflict here is about the personal fields, not about a course that opens the tool.
-    return answer.kind === 'conflict' ? FAILED : notSaved(answer);
+    // A conflict here is about what was seen, not about a course that opens the tool.
+    return answer.kind === 'conflict' ? madeFromOlder(toolId, answer.paths) : notSaved(answer);
   }
   changed('changed', toolId);
   return { kind: 'changed' };

@@ -1,29 +1,38 @@
+import { isDeepStrictEqual } from 'node:util';
 import { type LtiToolRow } from './tools.js';
 
-type AllowedFields = LtiToolRow['allowedFields'];
+/** The fields that are sent whole, so a save from an older page would take a colleague's lines. */
+const SEEN_FIELDS = ['allowedFields', 'redirectUris', 'custom'] as const;
+type SeenField = (typeof SEEN_FIELDS)[number];
 
 /** What an admin saw of a tool before changing it. */
-export interface LtiToolSeen {
-  allowedFields: AllowedFields;
-}
+export type LtiToolSeen = Partial<Pick<LtiToolRow, SeenField>>;
 
 export interface LtiToolChangedMeanwhile {
   status: 'changed_meanwhile';
-  fields: 'allowedFields'[];
+  fields: SeenField[];
 }
 
-const isSame = (one: AllowedFields, other: AllowedFields): boolean =>
-  one.length === other.length && one.every((field) => other.includes(field));
+// The order of a list says nothing; the order of a record's names is not compared as it is.
+const inOneOrder = (value: unknown): unknown => (Array.isArray(value) ? [...value].sort() : value);
+const isSame = (one: unknown, other: unknown): boolean =>
+  isDeepStrictEqual(inOneOrder(one), inOneOrder(other));
 
 /**
- * Null while the tool, locked by the caller, is told what the admin saw, or already what they ask
+ * Null while the tool, locked by the caller, has what the admin saw, or already what they ask
  * for: a save that is sent again after its answer was lost.
  */
 export function changedMeanwhile(
-  { allowedFields: now }: LtiToolRow,
-  asked: AllowedFields | undefined,
-  was: LtiToolSeen | undefined,
+  now: LtiToolRow,
+  asked: LtiToolSeen,
+  was: LtiToolSeen = {},
 ): LtiToolChangedMeanwhile | null {
-  const isKnown = !asked || !was || isSame(now, was.allowedFields) || isSame(now, asked);
-  return isKnown ? null : { status: 'changed_meanwhile', fields: ['allowedFields'] };
+  const fields = SEEN_FIELDS.filter(
+    (field) =>
+      asked[field] !== undefined &&
+      was[field] !== undefined &&
+      !isSame(now[field], was[field]) &&
+      !isSame(now[field], asked[field]),
+  );
+  return fields.length > 0 ? { status: 'changed_meanwhile', fields } : null;
 }

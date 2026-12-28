@@ -81,12 +81,18 @@ describe('a tool that is there', () => {
     [{ name: ' Sales coach ' }, { name: 'Sales coach' }],
     [{ loginUrl: 'https://b.example.org/in' }, { loginUrl: 'https://b.example.org/in' }],
     [{ targetLinkUri: 'https://b.example.org/x' }, { targetLinkUri: 'https://b.example.org/x' }],
-    [{ redirectUris: 'https://b.example.org/y' }, { redirectUris: ['https://b.example.org/y'] }],
+    [
+      { redirectUris: 'https://b.example.org/y' },
+      {
+        redirectUris: ['https://b.example.org/y'],
+        was: { redirectUris: ['https://tool.example.org/launch'] },
+      },
+    ],
     [
       { keyUrl: 'https://b.example.org/jwks' },
       { key: { kind: 'jwks_url', url: 'https://b.example.org/jwks' } },
     ],
-    [{ custom: 'level=two' }, { custom: { level: 'two' } }],
+    [{ custom: 'level=two' }, { custom: { level: 'two' }, was: { custom: {} } }],
     [{ allowedFields: ['name', 'roles'] }, { allowedFields: ['name', 'roles'] }],
   ])('sends only what was changed: %j', (typed, sent) => {
     const tool = aTool({ allowedFields: ['name'] });
@@ -98,7 +104,8 @@ describe('a tool that is there', () => {
     const opened = valuesOf(tool);
     const tried = { ...opened, name: 'Sales coach', custom: 'level=one', keyText: 'new' };
     const checked = checkTool(opened, tool, [tried]);
-    expect(checked).toEqual({ ok: true, body: { name: 'Practice coach', custom: {} } });
+    const body = { name: 'Practice coach', custom: {}, was: { custom: {} } };
+    expect(checked).toEqual({ ok: true, body });
     expect(checkTool({ ...opened, name: 'Sales coach' }, tool, [tried])).toMatchObject({
       body: { name: 'Sales coach' },
     });

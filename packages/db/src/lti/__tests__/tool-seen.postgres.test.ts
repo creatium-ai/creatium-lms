@@ -44,4 +44,26 @@ describe.skipIf(!url)('two admins with one tool open, at once', { timeout: 120_0
       expect((await findLtiTool(db, org, id))?.allowedFields).toEqual(saved.allowedFields);
     }
   });
+
+  const HOME = 'https://tool.example.org/launch';
+  const adding = (name: string): LtiToolEdit => ({
+    redirectUris: [HOME, `https://tool.example.org/${name}`],
+    custom: { [name]: 'on' },
+    was: { redirectUris: [HOME], custom: {} },
+  });
+
+  it('keeps the lines of the one who is first when both add an address and a parameter', async () => {
+    const actor = await seedActor(db, org, 'it_admin');
+    const edits = [adding('mine'), adding('theirs')];
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const { id } = await seedLtiTool(db, org, { redirectUris: [HOME], custom: {} });
+      const results = await Promise.all(
+        edits.map((edit) => changeLtiTool(db, actor, ltiPolicy, id, edit)),
+      );
+      const statuses = results.map(({ status }) => status);
+      expect([...statuses].sort()).toEqual(['changed', 'changed_meanwhile']);
+      const { redirectUris, custom } = edits[statuses.indexOf('changed')];
+      expect(await findLtiTool(db, org, id)).toMatchObject({ redirectUris, custom });
+    }
+  });
 });

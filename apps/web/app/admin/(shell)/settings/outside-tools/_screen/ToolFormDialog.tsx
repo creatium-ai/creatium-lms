@@ -3,6 +3,7 @@
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
 import { Form } from '../../sign-in/_screen/styles';
+import { SavedByOthers } from '../../../../_form/SavedByOthers';
 import type { Changes } from '../../sign-in/_screen/useChanges';
 import { addedTitle, ADDRESSES_LEAD } from '../_copy/connect';
 import * as C from '../_copy/form';
@@ -76,6 +77,7 @@ export function ToolFormDialog(props: ToolFormDialogProps): JSX.Element {
       ) : (
         <Form id={formId} noValidate aria-label={copy.title} onSubmit={form.submit}>
           <ToolFields form={form} tool={form.tool} sharesPersonData={sharesPersonData} />
+          <SavedByOthers what="tool" theirs={form.theirs} />
         </Form>
       )}
     </Dialog>

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { Changes } from '../../sign-in/_screen/useChanges';
-import { addToolAction, changeToolAction } from '../_actions/actions';
+import { addToolAction } from '../_actions/actions';
 import type { AddResult, ChangeResult } from '../_actions/tools';
 import { reasonText } from '../_copy/reasons';
 import { SAID } from '../_copy/screen';
@@ -11,12 +11,19 @@ import { movedTool } from '../_state/moved-tool';
 import type { OutsideTool } from '../_state/tool';
 import { useAddTries } from './useAddTries';
 import { useSeenTool } from './useSeenTool';
+import type { LtiToolChange } from '@open-lms/contracts';
+import type { Theirs } from '../../../../_form/save-seen';
 import type { Refused } from '../_actions/outcome';
+import type { Saved } from './save-change';
+
+type Answered = Omit<Saved, 'result'> & { result: AddResult | ChangeResult | null };
 
 interface FormState {
   wrong: readonly ToolField[];
   /** A problem that is not about one field. */
   problem: string | null;
+  /** What someone else saved first. Null: it could not be read. */
+  theirs?: Theirs | null;
 }
 const isEmpty = (body: object): boolean => Object.keys(body).length === 0;
 const CLEAN: FormState = { wrong: [], problem: null };
@@ -55,6 +62,7 @@ interface Heard {
   setState: (state: FormState) => void;
   onMoved: (tool: OutsideTool, isOtherKey: boolean) => void;
   onRefused: (refused: Refused) => void;
+  onMeanwhile: () => void;
 }
 
 /** What the form does with each answer. */
@@ -74,6 +82,8 @@ function answersOf(on: Heard) {
       on.setState({ wrong: result.fields, problem: null });
     } else if (result.kind === 'refused') {
       on.onRefused(result);
+    } else if (result.kind === 'meanwhile') {
+      on.onMeanwhile();
     }
   };
 }
@@ -83,6 +93,23 @@ function useThere(tool: OutsideTool | null) {
   const [met, meet] = useState<OutsideTool | null>(null);
   const tries = useAddTries();
   return { there: tool ?? met, seen: useSeenTool(tool, met), meet, tries };
+}
+
+interface Sent {
+  body: unknown;
+  values: ToolValues;
+  there: OutsideTool | null;
+  seen: ReturnType<typeof useSeenTool>;
+  tries: ReturnType<typeof useAddTries>;
+}
+
+/** Adds the tool, or saves the change of it. */
+async function sendTool({ body, values, there, seen, tries }: Sent): Promise<Answered> {
+  if (there) {
+    return seen.save(there.id, body as LtiToolChange, values);
+  }
+  const added = { ...(body as object), addKey: tries.addKey };
+  return { result: await addToolAction(added, tries.sending(values)), values };
 }
 
 /** The form that adds a tool, or changes one. */
@@ -99,19 +126,23 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
     setValues(moved.values);
     setState({ wrong: [], problem: moved.problem });
   };
-  const onRefused = (refused: Refused) => {
-    seen.hear(refused, values);
-    setState({ wrong: [], problem: reasonText(refused.reason, refused.requestId) });
-  };
-  const hear = answersOf({ changes, onChanged, setAdded, setState, onMoved, onRefused });
   const send = async (body: unknown): Promise<void> => {
-    hear(
-      await changes.run<AddResult | ChangeResult>(() =>
-        there
-          ? changeToolAction(there.id, body, seen.allowedBefore(values))
-          : addToolAction({ ...(body as object), addKey: tries.addKey }, tries.sending(values)),
-      ),
-    );
+    let saved: Answered = { result: null, values };
+    const result = await changes.run(async () => {
+      saved = await sendTool({ body, values, there, seen, tries });
+      return saved.result as AddResult | ChangeResult;
+    });
+    const { values: sent, theirs, now } = saved;
+    // Only then, so that nothing typed while it was on its way is taken back.
+    if (now) {
+      setValues(sent);
+    }
+    const onRefused = (refused: Refused) => {
+      seen.hear(refused, sent);
+      setState({ wrong: [], problem: reasonText(refused.reason, refused.requestId) });
+    };
+    const onMeanwhile = () => setState({ ...CLEAN, theirs });
+    answersOf({ changes, onChanged, setAdded, setState, onMoved, onRefused, onMeanwhile })(result);
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
