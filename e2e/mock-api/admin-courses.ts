@@ -331,6 +331,9 @@ function savePicture({ token, state, body }: Call, course: Course): Answer {
   return ok(counted(token, Object.assign(course, cover)));
 }
 
+const contentAfter = ({ content }: Course, sent: Pick<Call['body'], 'content'>) =>
+  sent.content === undefined ? content : stored(sent.content, content);
+
 function change(call: Call, course: Course): Answer {
   const refused =
     changedMeanwhile(course, call.body) ??
@@ -343,13 +346,11 @@ function change(call: Call, course: Course): Answer {
     wasPublished,
     ...body
   } = call.body as Call['body'] & SeenBefore & { wasPublished?: boolean };
-  const content =
-    body.content === undefined ? course.content : stored(body.content, course.content);
   const next = {
     ...course,
     ...body,
     ...onePicture(body),
-    content,
+    content: contentAfter(course, body),
     updatedAt: new Date().toISOString(),
   };
   const kindFixed = isStarted(call, course) && next.content?.kind !== course.content?.kind;
