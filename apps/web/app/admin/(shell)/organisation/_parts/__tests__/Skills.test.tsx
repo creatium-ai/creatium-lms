@@ -73,6 +73,9 @@ it('retries a failed page and focuses the first new skill when the last page arr
   await user.click(button('Skills'));
   await user.click(await screen.findByRole('button', { name: 'Try again' }));
   await user.click(await screen.findByRole('button', { name: 'Show more skills' }));
-  expect(client.askData).toHaveBeenLastCalledWith({ view: 'skills', cursor: 'next' }, expect.anything());
+  expect(client.askData).toHaveBeenLastCalledWith(
+    { view: 'skills', cursor: 'next' },
+    expect.anything(),
+  );
   await waitFor(() => expect(document.activeElement).toBe(button('Rename Yoga')));
 });
