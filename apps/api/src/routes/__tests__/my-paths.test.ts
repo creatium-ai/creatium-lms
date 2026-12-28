@@ -200,5 +200,7 @@ describe('the day my paths ask a course for', () => {
     expect(MyOutline.parse(outline.body)).toMatchObject(day);
     expect(list.items[0]?.course.id).toBe(course);
     expect(list.items[0]).not.toHaveProperty('pathDueAt');
+    const home = MyCourseList.parse((await learner.call('get', '/me/courses?pathDates=true')).body);
+    expect(home.items[0]).toMatchObject(day);
   });
 });
