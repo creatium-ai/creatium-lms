@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { publishCourseAction } from '../_actions/actions';
-import type { PublishResult } from '../_actions/change';
+import type { PublishResult } from '../_actions/publish';
 import { publishedPath } from './model';
 
 export interface Publishing {
@@ -14,8 +14,11 @@ export interface Publishing {
   change: (published: boolean) => Promise<void>;
 }
 
-/** Publishes or unpublishes one course, one change at a time. Publishing leads to its own page. */
-export function usePublish(id: string): Publishing {
+/**
+ * Publishes or unpublishes one course, one change at a time. Publishing leads to its own page.
+ * `seen` is the revision of the modules on this page: only that one is published from it.
+ */
+export function usePublish(id: string, seen?: number): Publishing {
   const router = useRouter();
   const leaveStale = useFreshAfterLeaving();
   const [busy, setBusy] = useState(false);
@@ -28,13 +31,16 @@ export function usePublish(id: string): Publishing {
     sending.current = true;
     setBusy(true);
     setOutcome(null);
-    const result = await publishCourseAction(id, published).catch((): PublishResult => ({
-      kind: 'unreachable',
-    }));
+    const sent = published ? publishCourseAction(id, true, seen) : publishCourseAction(id, false);
+    const result = await sent.catch((): PublishResult => ({ kind: 'unreachable' }));
     if (published && result.kind === 'done') {
       // Busy until the next page is there: this one already offers "Unpublish" underneath.
       router.push(publishedPath(id));
       return;
+    }
+    if (result.kind === 'modules_changed') {
+      // Shows the lessons as they are now, for another look.
+      router.refresh();
     }
     sending.current = false;
     setBusy(false);

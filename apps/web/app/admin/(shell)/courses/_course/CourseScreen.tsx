@@ -28,7 +28,7 @@ import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
-import { contentsOf, WHOLE } from './SavedOutline';
+import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
 import { useCopyLink } from './useCopyLink';
 import { usePublish } from './usePublish';
@@ -173,7 +173,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const { copying, refused } = useCopyLink(course.id, props.address);
   const hasModules = course.moduleCounts !== undefined;
   const state = stateOf(course, hasModules ? contentsOf(content) : undefined);
-  const shared = { course, state, content, publishing };
+  const shared = { course, state, content: knownOf(course, content), publishing };
   const enrolling = { enrol: abilities.enrol, enrolNow: mark === 'enrol' };
   return (
     <S.CoursePage>
