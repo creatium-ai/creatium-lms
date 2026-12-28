@@ -44,14 +44,23 @@ export const NOTICES = {
 export const FIGURES = 'Learning in numbers';
 export const WHAT_COUNTS_TITLE = 'What is counted';
 /** Why the two can differ: what happened in the period, beside what is there now. */
-export const WHAT_COUNTS = `Enrolled and Completed also count enrollments removed, people deactivated and courses unpublished since. Active learners include people deactivated since. Completion rate leaves out ${NOT_CURRENT}.`;
+const WHAT_COUNTS = `Enrolled and Completed also count enrollments removed, people deactivated and courses unpublished since. Active learners include people deactivated since. Completion rate leaves out ${NOT_CURRENT}.`;
+const TIME = new Intl.DateTimeFormat('en-US', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'UTC',
+});
+
+export const whatCounts = (lastDayEnd: string | undefined): string =>
+  lastDayEnd ? `${WHAT_COUNTS} Days end at ${TIME.format(new Date(lastDayEnd))} UTC.` : WHAT_COUNTS;
+
 /** Not the name of a color: the bars have the company's own. */
 export const LOW_NOTE = `Lighter bars are under ${LOW_PERCENT}%`;
 
 export const ACTIVITY = {
   title: 'Learning activity',
   day: 'Day',
-  daysEnd: (time: string) => `Days end at ${time} UTC`,
   series: [
     { key: 'completed', label: 'Completed' },
     { key: 'enrolled', label: 'Enrolled', muted: true },
