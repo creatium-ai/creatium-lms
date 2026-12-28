@@ -140,6 +140,8 @@ export const CourseListQuery = PageQuery.extend({
   kind: CourseKind.optional(),
   /** In any letter case. Empty asks for the courses that have none. */
   category: Category.optional(),
+  /** Include paths below the named category, such as "Sales / North" under "Sales". */
+  includeSubcategories: YesOrNo.optional(),
   /** True for the courses the caller made. One whose maker is not known is nobody's. */
   mine: YesOrNo.optional(),
   total: AskTotal,
