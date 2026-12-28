@@ -98,7 +98,12 @@ export function registerRemovedItems(api: Api, db: () => Database, lti: () => Lt
     response: CourseModules,
     errors: ['not_found', 'conflict', 'item_not_openable'],
     handler: async ({ principal, params, query, requestId, log }) => {
-      const place = { ...params, ...query };
+      const { removal, wasPublished } = query;
+      const place = {
+        ...params,
+        removal,
+        ...(wasPublished === undefined ? {} : { wasPublished }),
+      };
       const result = await restoreItem(db(), actorOf(principal, requestId), place, mayOpenAt(lti));
       const course = restored(result);
       log({ level: 'info', msg: 'removed lesson restored', ...params });

@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
+import { migrateOnlineIndex } from './online-index.js';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { outliveLostConnections, type OnLost } from './lost-connections.js';
@@ -89,6 +90,9 @@ export const migrationsFolder = fileURLToPath(new URL('../migrations', import.me
 
 /** Applies every migration that has not run yet. Safe to call on each start. */
 export async function runMigrations(db: Db): Promise<void> {
+  if (await migrateOnlineIndex(db.$client, migrationsFolder, 'drizzle')) {
+    return;
+  }
   await migrate(db, { migrationsFolder });
 }
 
@@ -97,6 +101,9 @@ export async function runMigrations(db: Db): Promise<void> {
  * runs CREATE SCHEMA, which Postgres then refuses even for a schema that exists.
  */
 export async function runMigrationsInPublic(db: Db): Promise<void> {
+  if (await migrateOnlineIndex(db.$client, migrationsFolder, 'public')) {
+    return;
+  }
   const history = sql`public.__drizzle_migrations`;
   await db.execute(
     sql`create table if not exists ${history} (id serial primary key, hash text not null, created_at bigint)`,
