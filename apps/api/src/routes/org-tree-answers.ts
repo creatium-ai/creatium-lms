@@ -8,6 +8,7 @@ import {
   type UnitRow,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { PERSON_DEACTIVATED } from '../people/answer.js';
 
 /** The database, asked for when a request needs it, so the routes exist even before it is wired. */
@@ -64,6 +65,7 @@ const UNIT_REFUSALS: Record<UnitRefusal['refused'], (refusal: UnitRefusal) => Ap
     ]),
   in_use: ({ inUse: counts }) =>
     inUse(counts ?? { children: 0, members: 0, roles: 0, mappings: 0, rules: 0, paths: 0 }),
+  changed_meanwhile: ({ fields = [] }) => changedMeanwhile('this unit', fields),
   busy: () => conflict('The tree is being changed by someone else right now. Try again.'),
 };
 

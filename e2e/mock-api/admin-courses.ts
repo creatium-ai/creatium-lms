@@ -29,6 +29,7 @@ import {
 } from './admin-modules.ts';
 import { hasOpenAiKey, wantsPictures } from './ai-provider.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
+import { categoriesToFill, categoryRefused } from './category-limit.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
 import {
   changeDates,
@@ -39,6 +40,7 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
+import { publishedUnseen } from './delete-seen.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -96,6 +98,8 @@ export type CoursesControl =
   | ({ op: 'deleted'; id: string } & DeletedChange)
   /** More people are in every course than one file holds. */
   | { op: 'too_many' }
+  /** There are as many course categories as there can be. */
+  | { op: 'fill_categories' }
   /** Someone else adds a module to a course. */
   | { op: 'add_module'; id: string; title: string }
   /** Someone else uploads another file in place of a course's video. */
@@ -106,6 +110,8 @@ export type CoursesControl =
   | { op: 'score' }
   /** The next enrolment asked for fails, once. */
   | { op: 'refuse_enrolment' }
+  /** The next time a course says what it is made of fails, once. */
+  | { op: 'refuse_modules' }
   /** The next import of a file is saved, and its answer never comes. */
   | { op: 'lose_import' }
   | { op: 'file' };
@@ -124,6 +130,7 @@ interface State {
   byRule: Set<string>;
   tooMany: boolean;
   refuseNext: boolean;
+  refuseModules: boolean;
   loseNext: boolean;
   /** The courses each import of a file made, by its key. */
   imports: Map<string, number>;
@@ -221,6 +228,7 @@ function stateFor(token: string): State {
     byRule: new Set(),
     failure: null,
     refuseNext: false,
+    refuseModules: false,
     tooMany: false,
     loseNext: false,
     imports: new Map(),
@@ -373,7 +381,9 @@ function startMaking({ token, state }: Call, course: Course): Answer {
 }
 
 function change(call: Call, course: Course): Answer {
-  const refused = changedMeanwhile(course, call.body);
+  const refused =
+    changedMeanwhile(course, call.body) ??
+    categoryRefused(call.state.courses, call.body.category, course);
   if (refused) {
     return refused;
   }
@@ -432,11 +442,11 @@ const rowOf = ({ state }: Call, course: Course, userId: string | undefined) =>
 const shown = (call: Call, row: Enrolled): Enrolled =>
   withDue(bookOf(call), call.state.courses, row);
 
-function refusedOnce(state: State): Answer | null {
-  if (!state.refuseNext) {
+function refusedOnce(state: State, what: 'refuseNext' | 'refuseModules'): Answer | null {
+  if (!state[what]) {
     return null;
   }
-  state.refuseNext = false;
+  state[what] = false;
   return failure(FAILED.broken);
 }
 
@@ -504,6 +514,10 @@ function newCourse(body: Call['body']): Course {
 }
 
 function create({ token, state, body }: Call): Answer {
+  const refused = categoryRefused(state.courses, body.category);
+  if (refused) {
+    return refused;
+  }
   const course = newCourse(body);
   state.courses.push(course);
   state.made.add(course.id);
@@ -760,7 +774,12 @@ const ROUTES: readonly Route[] = [
     method: 'DELETE',
     pattern: at(ONE),
     access: MANAGE,
-    run: (call, [id]) => withCourse(call, id, (course) => deleteCourse(call, course)),
+    run: (call, [id]) =>
+      withCourse(
+        call,
+        id,
+        (course) => publishedUnseen(course, call.query) ?? deleteCourse(call, course),
+      ),
   },
   {
     method: 'GET',
@@ -772,7 +791,7 @@ const ROUTES: readonly Route[] = [
     method: 'POST',
     pattern: at('/deleted-courses/([^/]+)/restore'),
     access: MANAGE,
-    run: ({ state }, [id]) => restoreDeleted(state, id),
+    run: ({ state, query }, [id]) => restoreDeleted(state, id, query.get('deletion')),
   },
   {
     method: 'DELETE',
@@ -809,8 +828,12 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${ONE}\\/modules`),
     access: MANAGE,
     run: (call, [id]) =>
-      withCourse(call, id, (course) =>
-        ok(readModules(call.token, course, isStarted(call, course))),
+      withCourse(
+        call,
+        id,
+        (course) =>
+          refusedOnce(call.state, 'refuseModules') ??
+          ok(readModules(call.token, course, isStarted(call, course))),
       ),
   },
   {
@@ -840,7 +863,8 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${ONE}\\/enrolments\\/([^/]+)`),
     access: ENROL,
     run: (call, [id, userId]) =>
-      refusedOnce(call.state) ?? withCourse(call, id, (course) => enrol(call, course, userId)),
+      refusedOnce(call.state, 'refuseNext') ??
+      withCourse(call, id, (course) => enrol(call, course, userId)),
   },
   {
     method: 'PATCH',
@@ -1032,12 +1056,26 @@ function takeAway(
 const SWITCHES = {
   too_many: 'tooMany',
   refuse_enrolment: 'refuseNext',
+  refuse_modules: 'refuseModules',
   lose_import: 'loseNext',
 } as const;
 
 const isSwitch = (
   command: CoursesControl,
 ): command is Extract<CoursesControl, { op: keyof typeof SWITCHES }> => command.op in SWITCHES;
+
+/** The commands that file courses under categories. */
+const FILINGS = {
+  file: fileCourses,
+  fill_categories: (courses: Course[]): void => {
+    const filling = categoriesToFill(courses);
+    courses.push(...filling.map((category) => newCourse({ title: category, category })));
+  },
+} as const;
+
+const isFiling = (
+  command: CoursesControl,
+): command is Extract<CoursesControl, { op: keyof typeof FILINGS }> => command.op in FILINGS;
 
 type CourseCommand = Extract<CoursesControl, { op: 'add_module' | 'replace_file' }>;
 
@@ -1067,8 +1105,8 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     state.failure = command.mode;
   } else if (isSwitch(command)) {
     state[SWITCHES[command.op]] = true;
-  } else if (command.op === 'file') {
-    fileCourses(state.courses);
+  } else if (isFiling(command)) {
+    FILINGS[command.op](state.courses);
   } else if (command.op === 'draft') {
     state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
   } else if (command.op === 'score') {

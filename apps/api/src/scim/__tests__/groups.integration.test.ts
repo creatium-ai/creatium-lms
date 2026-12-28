@@ -312,7 +312,12 @@ describe('SCIM Groups', () => {
     expect(
       events.filter((event) => event.targetId === groupId && event.requestId === 'withdraw-member'),
     ).toMatchObject([
-      { action: 'group.members_removed', actorType: 'scim_token', actorId: client.tokenId },
+      {
+        action: 'group.members_removed',
+        actorType: 'scim_token',
+        actorId: client.tokenId,
+        details: { people: '1' },
+      },
     ]);
 
     expect((await provision()).body.id).toBe(userId);

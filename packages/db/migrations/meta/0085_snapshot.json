@@ -1,5 +1,5 @@
 {
-  "id": "f4b57831-f177-401b-ae71-89a6f67701b4",
+  "id": "e781c9cf-cd3e-46e4-856b-5cd58ac0bf6f",
   "prevId": "cb64386d-71f8-4b48-9187-a01c4c3e5891",
   "version": "7",
   "dialect": "postgresql",
@@ -3873,215 +3873,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.course_picture_settings": {
-      "name": "course_picture_settings",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "for_new_courses": {
-          "name": "for_new_courses",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "course_picture_settings_organisation_id_organisations_id_fk": {
-          "name": "course_picture_settings_organisation_id_organisations_id_fk",
-          "tableFrom": "course_picture_settings",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.made_pictures": {
-      "name": "made_pictures",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "course_id": {
-          "name": "course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'making'"
-        },
-        "problem": {
-          "name": "problem",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "preview": {
-          "name": "preview",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "preview_owner": {
-          "name": "preview_owner",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "asked_at": {
-          "name": "asked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "made_pictures_org_asked": {
-          "name": "made_pictures_org_asked",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "asked_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "made_pictures_course_asked": {
-          "name": "made_pictures_course_asked",
-          "columns": [
-            {
-              "expression": "course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "asked_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "made_pictures_one_at_a_time": {
-          "name": "made_pictures_one_at_a_time",
-          "columns": [
-            {
-              "expression": "course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"made_pictures\".\"state\" = 'making'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "made_pictures_organisation_id_organisations_id_fk": {
-          "name": "made_pictures_organisation_id_organisations_id_fk",
-          "tableFrom": "made_pictures",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "made_pictures_course_id_courses_id_fk": {
-          "name": "made_pictures_course_id_courses_id_fk",
-          "tableFrom": "made_pictures",
-          "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "made_pictures_preview": {
-          "name": "made_pictures_preview",
-          "value": "(\"made_pictures\".\"preview\" is null and \"made_pictures\".\"preview_owner\" is null)\n      or (\"made_pictures\".\"preview\" is not null and \"made_pictures\".\"preview_owner\" is not null and \"made_pictures\".\"state\" = 'made'\n      and octet_length(\"made_pictures\".\"preview\") between 1 and 614400)"
-        },
-        "made_pictures_state_known": {
-          "name": "made_pictures_state_known",
-          "value": "\"made_pictures\".\"state\" in ('making', 'made', 'failed')"
-        },
-        "made_pictures_problem": {
-          "name": "made_pictures_problem",
-          "value": "(\"made_pictures\".\"state\" = 'failed') = (\"made_pictures\".\"problem\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.lesson_pages": {
       "name": "lesson_pages",
       "schema": "",
@@ -4597,7 +4388,7 @@
         },
         "library_items_page_fits_kind": {
           "name": "library_items_page_fits_kind",
-          "value": "(\"library_items\".\"page_id\" is not null) = (\"library_items\".\"kind\" = 'page')"
+          "value": "case \"library_items\".\"kind\" when 'page' then \"library_items\".\"page_id\" is not null\n      when 'scorm' then true else \"library_items\".\"page_id\" is null end"
         },
         "library_items_launch_target_fits_kind": {
           "name": "library_items_launch_target_fits_kind",
@@ -4988,7 +4779,7 @@
         },
         "course_items_page_fits_kind": {
           "name": "course_items_page_fits_kind",
-          "value": "(\"course_items\".\"page_id\" is not null) = (\"course_items\".\"kind\" = 'page')"
+          "value": "case \"course_items\".\"kind\" when 'page' then \"course_items\".\"page_id\" is not null\n      when 'scorm' then true else \"course_items\".\"page_id\" is null end"
         },
         "course_items_launch_target_fits_kind": {
           "name": "course_items_launch_target_fits_kind",

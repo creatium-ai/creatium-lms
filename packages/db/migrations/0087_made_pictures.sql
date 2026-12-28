@@ -1,3 +1,4 @@
+SET LOCAL lock_timeout = '5s';--> statement-breakpoint
 CREATE TABLE "course_picture_settings" (
 	"organisation_id" uuid PRIMARY KEY NOT NULL,
 	"for_new_courses" boolean DEFAULT false NOT NULL
@@ -25,4 +26,5 @@ ALTER TABLE "made_pictures" ADD CONSTRAINT "made_pictures_organisation_id_organi
 ALTER TABLE "made_pictures" ADD CONSTRAINT "made_pictures_course_id_courses_id_fk" FOREIGN KEY ("course_id") REFERENCES "public"."courses"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "made_pictures_org_asked" ON "made_pictures" USING btree ("organisation_id","asked_at");--> statement-breakpoint
 CREATE INDEX "made_pictures_course_asked" ON "made_pictures" USING btree ("course_id","asked_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "made_pictures_one_at_a_time" ON "made_pictures" USING btree ("course_id") WHERE "made_pictures"."state" = 'making';
+CREATE UNIQUE INDEX "made_pictures_one_at_a_time" ON "made_pictures" USING btree ("course_id") WHERE "made_pictures"."state" = 'making';--> statement-breakpoint
+SET LOCAL lock_timeout TO DEFAULT;

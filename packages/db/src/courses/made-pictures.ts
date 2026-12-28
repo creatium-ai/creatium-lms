@@ -7,6 +7,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type CourseRow } from './content-values.js';
 import { changeCover, putPicture, type NewCoursePicture } from './cover.js';
+import { notDeleted } from './not-deleted.js';
 
 const { brandLooks, courses, madePictures, coursePictureSettings } = schema;
 
@@ -139,7 +140,11 @@ export function orderCoursePicture(
   { perDay, giveUpAfterMs }: PictureLimits,
 ): Promise<OrderResult> {
   const { organisationId } = actor;
-  const mine = and(eq(courses.id, courseId), eq(courses.organisationId, organisationId));
+  const mine = and(
+    eq(courses.id, courseId),
+    eq(courses.organisationId, organisationId),
+    notDeleted,
+  );
   return db.transaction(async (tx): Promise<OrderResult> => {
     // Uploads lock the course before the company. Take the insert's foreign key lock in that
     // same order, then read the latest cover after waiting for other orders.

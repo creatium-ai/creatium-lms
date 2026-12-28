@@ -19,22 +19,14 @@ import {
 import { saveCoursePicture } from '../../../../_api/course-pictures';
 import { coursePath, stateOf, type CourseState } from '../_course/model';
 import { defaultPhotoOf, loadedPictureOf } from '../_cover/picture';
-import {
-  checkForm,
-  errorsOfPaths,
-  FORM_KINDS,
-  type FieldErrors,
-  type FormValues,
-} from '../_form/course-form';
+import { checkForm, FORM_KINDS, type FormValues } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
 import { categoryToSave } from './category-to-save';
 import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
 import { failureOf, type Failure } from './outcome';
+import { atFields, type AtFields } from './refused-save';
 
-export type SaveResult =
-  | { kind: 'saved'; id: string; updatedAt?: string }
-  | { kind: 'invalid'; errors: FieldErrors }
-  | Failure;
+export type SaveResult = { kind: 'saved'; id: string; updatedAt?: string } | AtFields | Failure;
 
 export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
 
@@ -72,10 +64,6 @@ const SaveInput = z.strictObject({
 });
 const BROKEN = { kind: 'failed', requestId: null } as const;
 
-/** The fields that were refused. An older API that does not know `was` refuses the body as a whole. */
-const refusedFor = (paths: readonly string[]): SaveResult =>
-  paths.includes('body') ? BROKEN : { kind: 'invalid', errors: errorsOfPaths(paths) };
-
 /**
  * The photo a new course starts with, also when nobody chose one: stored, so that a new name does
  * not change its picture later.
@@ -107,7 +95,7 @@ export async function addCourse(input: unknown): Promise<SaveResult> {
   if (answer.ok) {
     return done(answer.data.id);
   }
-  return answer.kind === 'invalid' ? refusedFor(answer.paths) : failureOf(answer);
+  return atFields(answer) ?? failureOf(answer);
 }
 
 /** Creates a course that opens an outside tool, as a draft. A tool that is gone is a `conflict`. */
@@ -133,12 +121,9 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   if (answer.kind === 'tools_off') {
     return { kind: answer.kind, title: null };
   }
-  if (answer.kind !== 'invalid') {
-    return failureOf(answer);
-  }
-  return answer.paths.some((path) => path.includes('content'))
+  return answer.kind === 'invalid' && answer.paths.some((path) => path.includes('content'))
     ? { kind: 'conflict' }
-    : refusedFor(answer.paths);
+    : (atFields(answer) ?? failureOf(answer));
 }
 
 /**
@@ -176,7 +161,7 @@ async function send(
   if (answer === null || answer.ok) {
     return done(courseId, answer?.data.updatedAt ?? asked.readAt ?? readAt);
   }
-  return answer.kind === 'invalid' ? refusedFor(answer.paths) : refusalOf(courseId, answer);
+  return atFields(answer) ?? refusalOf(courseId, answer);
 }
 
 /**

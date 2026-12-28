@@ -19,11 +19,12 @@ export interface NotRestored {
 
 /**
  * `lost` is left out when the audit log no longer says. `toolRemoved`: the course was an LTI tool
- * that is not there any more, so it has no content.
+ * that is not there any more, so it has no content. `deleted_again`: it came back since the deletion
+ * that was seen, and what is there now is newer.
  */
 export type CourseRestoreResult =
   | { status: 'restored'; course: CourseRow; lost?: NotRestored; toolRemoved: boolean }
-  | { status: 'not_found' };
+  | { status: 'not_found' | 'deleted_again' };
 
 /** `deletion` tells this deletion from an earlier one: its time as text, as a Date loses digits. */
 type DeletedCourse = CourseRow & { deletion: string };
@@ -57,16 +58,23 @@ async function withoutRemovedTool(tx: Transaction, course: CourseRow) {
   return isThere ? {} : { ...NO_CONTENT, modulesRevision: modulesRevision + 1 };
 }
 
-/** Brings a deleted course back as a draft: the same id, with all that was in it. */
+/**
+ * Brings a deleted course back as a draft: the same id, with all that was in it. `seen` is the
+ * deletion the caller saw in the list. Without it, it is the last one.
+ */
 export const restoreCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
+  seen?: string,
 ): Promise<CourseRestoreResult> =>
   db.transaction(async (tx) => {
     const held = await holdDeleted(tx, actor.organisationId, id);
     if (!held) {
       return { status: 'not_found' };
+    }
+    if (seen !== undefined && seen !== held.deletion) {
+      return { status: 'deleted_again' };
     }
     const content = await withoutRemovedTool(tx, held);
     const [course] = await tx
