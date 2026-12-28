@@ -23,8 +23,10 @@ export interface McpFlag {
    * organisation and the person have each allowed that. Never set it on a route that publishes,
    * assigns or deletes, or that changes what learners see: an assistant works on drafts only, and
    * a person decides about them.
+   * `edit`: it changes a draft that is there, maybe one of another author. A person agrees to that
+   * apart from new drafts.
    */
-  writes?: true;
+  writes?: true | 'edit';
   /** It writes over something that was there, so the assistant can ask the person first. */
   replaces?: true;
   /** Optional projection of the route's validated response. */
@@ -90,9 +92,17 @@ const hidesParam = ({ path, query, body }: Flagged): boolean =>
       ),
   );
 
-const mayTakeIds = (route: Flagged): boolean =>
+const routesWithIds = (route: Flagged, flags: readonly McpFlag[]): WithIds[] => {
+  if (route.method === 'get') {
+    return READS_WITH_IDS;
+  }
+  // Under the scope for new drafts, a tool would change one that nobody agreed to.
+  return flags.every(({ writes }) => writes === 'edit') ? CHANGES_WITH_IDS : [];
+};
+
+const mayTakeIds = (route: Flagged, flags: readonly McpFlag[]): boolean =>
   !hidesParam(route) &&
-  (route.method === 'get' ? READS_WITH_IDS : CHANGES_WITH_IDS).some(
+  routesWithIds(route, flags).some(
     ({ path, access, params }) =>
       route.path === path && isDeepStrictEqual(route.access, access) && route.params === params,
   );
@@ -126,7 +136,7 @@ export function checkMcpFlag(route: Flagged, declared: readonly Flagged[]): McpF
   if (route.access === 'public') {
     throw new Error(`${where}: an MCP tool needs sign-in, so it cannot be public`);
   }
-  if (PATH_PARAM.test(route.path) && !mayTakeIds(route)) {
+  if (PATH_PARAM.test(route.path) && !mayTakeIds(route, flags)) {
     throw new Error(`${where}: unsupported MCP path param`);
   }
   if (route.send) {

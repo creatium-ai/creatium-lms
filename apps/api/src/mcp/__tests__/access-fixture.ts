@@ -8,6 +8,7 @@ export function testAccess(authenticate: Authenticate): AssistantAccess {
     resource: 'https://learn.example.test/mcp',
     issuer: 'https://issuer.example.test',
     writes: false,
+    edits: false,
     authenticate,
   };
 }
