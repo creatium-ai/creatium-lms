@@ -16,6 +16,8 @@ export interface BrandAudit {
   'brand.look_changed': Record<string, never>;
   'brand.logo_changed': Record<string, never>;
   'brand.logo_removed': Record<string, never>;
+  'brand.icon_changed': Record<string, never>;
+  'brand.icon_removed': Record<string, never>;
   'brand.background_changed': Record<string, never>;
   'brand.background_removed': Record<string, never>;
   'brand.sign_in_picture_changed': Record<string, never>;
@@ -33,6 +35,8 @@ export const BRAND_DETAILS = {
   'brand.look_changed': none,
   'brand.logo_changed': none,
   'brand.logo_removed': none,
+  'brand.icon_changed': none,
+  'brand.icon_removed': none,
   'brand.background_changed': none,
   'brand.background_removed': none,
   'brand.sign_in_picture_changed': none,
@@ -48,6 +52,8 @@ export const BRAND_TARGETS = {
   'brand.look_changed': 'organisation',
   'brand.logo_changed': 'organisation',
   'brand.logo_removed': 'organisation',
+  'brand.icon_changed': 'organisation',
+  'brand.icon_removed': 'organisation',
   'brand.background_changed': 'organisation',
   'brand.background_removed': 'organisation',
   'brand.sign_in_picture_changed': 'organisation',
