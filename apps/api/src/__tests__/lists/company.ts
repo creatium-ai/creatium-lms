@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
 import { LINK_CONTENT } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
-import { ALIKE, idOf, KEPT, momentOf, nameOf, ROWS, uniqueNameOf } from './alike.js';
+import { ALIKE, idOf, KEPT, momentOf, nameOf, ROWS, skillNameOf, uniqueNameOf } from './alike.js';
 
 const s = schema;
 type Db = World['db'];
@@ -67,9 +67,10 @@ async function seedGroups(db: Db, organisationId: string, everyone: string[], le
 }
 
 async function seedJobTitlesAndSkills(db: Db, organisationId: string) {
-  const rows = each((i) => ({ organisationId, name: uniqueNameOf(i), createdAt: at(i) }));
-  await db.insert(s.jobRoles).values(rows);
-  await db.insert(s.skills).values(rows);
+  const rowsNamed = (name: (index: number) => string) =>
+    each((i) => ({ organisationId, name: name(i), createdAt: at(i) }));
+  await db.insert(s.jobRoles).values(rowsNamed(uniqueNameOf));
+  await db.insert(s.skills).values(rowsNamed(skillNameOf));
 }
 
 async function seedCourses(db: Db, organisationId: string) {
