@@ -194,13 +194,8 @@ function OneCourse(props: OneCourseProps): JSX.Element {
         </CourseNotices>
       </S.Top>
       <CourseHero
-        course={course}
-        state={state}
-        abilities={abilities}
+        {...{ course, state, abilities, copying, refused, publishing }}
         enrolNow={mark === 'enrol'}
-        copying={copying}
-        refused={refused}
-        publishing={publishing}
         tools={props.tools}
         learners={numberOf(props)}
         onLeaving={props.onLeaving}
