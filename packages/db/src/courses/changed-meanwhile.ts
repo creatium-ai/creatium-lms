@@ -49,7 +49,7 @@ const isSame = (one: Text, other: Text): boolean => plain(one) === plain(other);
 
 /** Letter case tells no two categories apart. */
 const isSameCategory = (one: string | null, other: string | null): boolean =>
-  one?.toLowerCase() === other?.toLowerCase();
+  (one ?? '').toLowerCase() === (other ?? '').toLowerCase();
 
 const isFile = ({ contentUrl }: ContentSeen): boolean => contentUrl === undefined;
 const hasFile = ({ videoId }: CourseRow, seen: string | undefined): boolean =>

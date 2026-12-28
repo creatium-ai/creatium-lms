@@ -70,10 +70,12 @@ interface SavedCoverProps {
   title: string;
   cover: ReturnType<typeof useSavedCover>;
   reading: Reading;
+  theirs: TheirChanges | null;
   form: Pick<CourseFormState, 'values' | 'busy' | 'set'>;
 }
 
-function SavedCover({ title, cover, reading, form }: SavedCoverProps): JSX.Element {
+function SavedCover({ title, cover, reading, theirs, form }: SavedCoverProps): JSX.Element {
+  const isTheirsNew = theirs?.clashes.some(({ label }) => label === C.picture) === true;
   const keep = () => {
     reading.drop();
     cover.keepSaved();
@@ -90,7 +92,7 @@ function SavedCover({ title, cover, reading, form }: SavedCoverProps): JSX.Eleme
         onPhoto={(coverPhoto) => form.set({ coverPhoto })}
         reading={reading}
       />
-      {cover.hasUpload && cover.saved ? (
+      {isTheirsNew && cover.hasUpload && cover.saved ? (
         <Button
           type="button"
           variant="secondary"
@@ -169,7 +171,7 @@ export function CourseForm(props: CourseFormProps): JSX.Element {
             silentTools={silentTools}
             rules={rules}
           />
-          <SavedCover title={course.title} {...{ cover, reading, form }} />
+          <SavedCover title={course.title} {...{ cover, reading, theirs, form }} />
           <Problem
             answer={form.problem}
             text={form.problem && <WhyNot problem={form.problem} theirs={theirs} />}

@@ -456,8 +456,10 @@ describe('a course somebody else changed while its form was open', () => {
       waitFor(() => expect(message()).toContain('Cover picture is now different.'));
 
     it('offers the saved picture separately and drops the pending file when it is kept', async () => {
-      open(aCourse({ title: 'Price talk' }));
+      open(aCourse({ title: 'Price talk', coverVersion: LATER }));
       await addPicture();
+      // It would be their own.
+      expect(screen.queryByRole('button', { name: 'Keep their picture' })).toBeNull();
       type('Course name', 'Mine');
       elsewhere({ title: 'Theirs', coverVersion: THEIRS });
       await save();
