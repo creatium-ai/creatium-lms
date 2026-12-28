@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inArray, sql } from 'drizzle-orm';
 import { InvitesResponse, Person } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { anAddress, as, openInviteWorld, type InviteWorld } from '../../__tests__/invites.js';
-import { type Mailer } from '../../mail/mailer.js';
+import { type Mailer, type MailResult } from '../../mail/mailer.js';
 
 const MINUTE = sql`interval '1 minute'`;
 /** Longer than any test, so that nothing of the list ends by itself. */
@@ -12,6 +12,9 @@ const NEVER_MS = 30 * 60_000;
 let w: InviteWorld;
 let tried: string[];
 let others: string[];
+let handedOver: string[];
+let finish: () => void;
+let request: Promise<unknown>;
 
 beforeAll(async () => {
   w = await openInviteWorld();
@@ -44,25 +47,48 @@ async function aMinutePasses(ids: readonly string[]): Promise<void> {
 
 /** A list of eight whose first mails get no answer, so the others are not reached. */
 beforeEach(async () => {
-  const handedOver: string[] = [];
+  handedOver = [];
+  const pending = new Promise<MailResult>((resolve) => {
+    finish = () => resolve({ outcome: 'sent' });
+  });
   const mailer: Mailer = {
     configured: true,
     send: ({ to }) => {
       handedOver.push(to);
-      return new Promise(() => undefined);
+      return pending;
     },
   };
   const emails = Array.from({ length: 8 }, anAddress);
-  as(w, w.admin, { mailer, sendTimeoutMs: NEVER_MS, batchTimeoutMs: NEVER_MS })
+  request = as(w, w.admin, { mailer, sendTimeoutMs: NEVER_MS, batchTimeoutMs: NEVER_MS })
     .post('/invites')
     .send({ emails })
-    .then(undefined, () => undefined);
+    .expect(200)
+    .then((response) => response);
   await vi.waitFor(() => expect(handedOver).toHaveLength(5), { timeout: 10_000 });
   tried = await Promise.all(handedOver.map(idOf));
   others = await Promise.all(emails.filter((email) => !handedOver.includes(email)).map(idOf));
 });
 
+afterEach(async () => {
+  finish();
+  try {
+    await request;
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 describe('while a list of invites is going out', () => {
+  it('never sends the rest once the list shows them as failed', async () => {
+    const card = await cardOf(others[0]);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse(card?.sentAt ?? '') + 60_000);
+    expect(await cardOf(others[0])).not.toHaveProperty('unsure');
+    finish();
+    await request;
+    expect(handedOver).toHaveLength(5);
+  });
+
   it('says of nobody that their email failed, and sends nobody a second one', async () => {
     for (const id of [...tried, ...others]) {
       expect(await cardOf(id)).toMatchObject({ mail: 'failed', unsure: true });
@@ -74,6 +100,15 @@ describe('while a list of invites is going out', () => {
 });
 
 describe('after the server stopped in the middle of a list', () => {
+  it('keeps an unknown outcome from before mail starts were recorded uncertain', async () => {
+    await w.t.db
+      .update(schema.personInvites)
+      .set({ mailBegunAt: null })
+      .where(inArray(schema.personInvites.userId, tried));
+    await aMinutePasses(tried);
+    expect(await cardOf(tried[0])).toMatchObject({ mail: 'failed', unsure: true });
+  });
+
   it('says only of those whose mail was begun that it may have arrived', async () => {
     await aMinutePasses([...tried, ...others]);
 
