@@ -32,6 +32,7 @@ const WITHOUT_THE_END: Record<string, [number, string]> = {
   'overview/learning.ts': [1, 'reports keep everyone'],
   'overview/units.ts': [1, 'reports keep everyone'],
   'people/summary.ts': [1, 'reports keep everyone'],
+  'practice-history.ts': [1, 'counts what a person finished themself, and opens no course'],
 };
 
 const sources = (folder: string): string[] =>
