@@ -50,7 +50,7 @@ test('a logo chosen while another is published stays, and is the next to go live
   letGo();
   await expect(brand.publish).toBeEnabled();
   await expect(brand.state).toHaveText(WAITS);
-  await expect(page.getByText('Not live yet', { exact: true })).toHaveCount(1);
+  await expect(brand.bar.getByText('Not live yet', { exact: true })).toBeVisible();
   expect(await shapeOf(page), 'the second is still shown').toBeCloseTo(1);
   await expectSound(page);
 
