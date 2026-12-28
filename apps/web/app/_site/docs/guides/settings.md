@@ -20,11 +20,12 @@ On your own server, every setting is a line in one file, `.env`. The full list, 
 
 ## Your look
 
-| Setting             | What it is                                          |
-| ------------------- | --------------------------------------------------- |
-| `LMS_NAME`          | The name beside the menu and in the browser tab     |
-| `LMS_LOGO`          | Your logo for dark backgrounds, as an https address |
-| `LMS_LOGO_ON_LIGHT` | The same logo for light pages                       |
+| Setting             | What it is                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `LMS_NAME`          | The name beside the menu and in the browser tab                                       |
+| `LMS_ICON`          | Browser tab icon for the LMS and Keycloak, as an https address or a path on this site |
+| `LMS_LOGO`          | Your logo for dark backgrounds, as an https address                                   |
+| `LMS_LOGO_ON_LIGHT` | The same logo for light pages                                                         |
 
 See [Name, logo and coach](brand.md) for where each one shows.
 

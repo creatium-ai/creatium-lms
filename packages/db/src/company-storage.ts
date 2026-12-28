@@ -15,6 +15,7 @@ const pictureBytes = (table: string) =>
 
 const pictures = {
   logo: pictureBytes('brand_logos'),
+  icon: pictureBytes('brand_icons'),
   background: pictureBytes('learner_backgrounds'),
   signIn: pictureBytes('sign_in_pictures'),
   adminHome: pictureBytes('admin_home_pictures'),
@@ -73,6 +74,7 @@ export const companyStorageBytes = sql<number>`(
     where t.organisation_id = organisations.id
       and ${isInUse(sql`t.video_id`)}), 0)
   + coalesce(${pictures.logo}, 0)
+  + coalesce(${pictures.icon}, 0)
   + coalesce(${pictures.background}, 0)
   + coalesce(${pictures.signIn}, 0)
   + coalesce(${pictures.adminHome}, 0)
