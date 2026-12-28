@@ -12,9 +12,8 @@ export interface Candidates {
   loading: boolean;
   failure: Failure | null;
   search: (q: string) => void;
-  more: () => void;
-  /** Asks the last search again, after it failed. */
-  retry: () => void;
+  /** The cursor advances only on success, so this also retries a failed page. */
+  loadPage: () => void;
 }
 
 interface Found {
@@ -58,8 +57,8 @@ export function useCandidates(): Candidates {
     setLoading(false);
     if (result.kind !== 'people') {
       setFailure(result);
-      if (after === null) {
-        // The people of the search before are not an answer to this one.
+      // Keep earlier pages only for the same search and while access still holds.
+      if (after === null || result.kind === 'signed_out' || result.kind === 'forbidden') {
         setFound(NOBODY);
       }
       return;
@@ -76,7 +75,6 @@ export function useCandidates(): Candidates {
     loading,
     failure,
     search: (q) => void ask(q.trim(), null),
-    more: () => void ask(asked.current.q, found.next),
-    retry: () => void ask(asked.current.q, null),
+    loadPage: () => void ask(asked.current.q, found.next),
   };
 }
