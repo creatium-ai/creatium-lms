@@ -22,6 +22,9 @@ the log says so, and `/ready` shows `"creatium": false`.
    It costs nothing and saves nothing.
 3. **Save**.
 
+When the key was changed or removed after the page was opened, saving and removing do nothing. The page
+then asks for a reload.
+
 To limit what a leaked key could do, use a Creatium user made only for the LMS, leave out the
 permission to delete, and give the key an end date.
 
