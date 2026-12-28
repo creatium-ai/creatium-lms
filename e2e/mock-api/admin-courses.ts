@@ -9,6 +9,7 @@ import type {
   CourseCover,
   Enrolment,
   EnrolmentRule,
+  LessonHistory,
   Permission,
   PictureBody,
   Person,
@@ -255,12 +256,24 @@ function listed({ token, state, query }: Call): Course[] {
   );
 }
 
+function matchesCategory(value: string | null, category: string | null, nested: boolean): boolean {
+  if (category === null) {
+    return true;
+  }
+  if (category === '') {
+    return value === null;
+  }
+  const name = value?.toLowerCase();
+  return name === category || (nested && name?.startsWith(category + ' / ') === true);
+}
+
 function found(call: Call): Course[] {
   const { query } = call;
   const search = query.get('search')?.toLowerCase() ?? '';
   const published = query.get('published');
   const kind = query.get('kind');
   const category = query.get('category')?.toLowerCase() ?? null;
+  const nested = query.get('includeSubcategories') === 'true';
   const isMine = query.get('mine') === 'true';
   return listed(call)
     .filter(({ id }) => !isMine || call.state.made.has(id))
@@ -269,7 +282,7 @@ function found(call: Call): Course[] {
         course.title.toLowerCase().includes(search) &&
         (published === null || String(course.published) === published) &&
         (kind === null || course.content?.kind === kind) &&
-        (category === null || (course.category ?? '').toLowerCase() === category),
+        matchesCategory(course.category, category, nested),
     )
     .sort((one, other) => one.title.localeCompare(other.title));
 }
@@ -618,6 +631,25 @@ function learnersOf(call: Call, course: Course, give: Give): Answer {
   return Array.isArray(left) ? give(left) : left;
 }
 
+/** Only whole courses have an attempt in these fixtures. Never copy one to every lesson. */
+function historyOf(call: Call, course: Course, userId: string | undefined): Answer {
+  const row = seen(call).find((one) => one.courseId === course.id && one.userId === userId);
+  if (!row) {
+    return failure('not_found');
+  }
+  const { modules } = readModules(call.token, course, isStarted(call, course));
+  const attempt = isDivided(call.token, course.id) ? null : row.attempt;
+  const dates = attempt && {
+    startedAt: attempt.startedAt,
+    lastActivityAt: attempt.lastActivityAt,
+    completedAt: attempt.completedAt,
+  };
+  const items = modules.flatMap((part) =>
+    part.items.map(({ id, title }) => ({ id, title, attempt: dates })),
+  );
+  return ok({ items } satisfies LessonHistory);
+}
+
 const onePage =
   (call: Call): Give =>
   (rows) =>
@@ -877,6 +909,13 @@ const ROUTES: readonly Route[] = [
     access: REPORT,
     overUnits: true,
     run: (call, [id]) => withCourse(call, id, (course) => learnersOf(call, course, onePage(call))),
+  },
+  {
+    method: 'GET',
+    pattern: at(`/progress${ONE}/learners/([^/]+)/lessons`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [id, userId]) => withCourse(call, id, (course) => historyOf(call, course, userId)),
   },
   {
     method: 'GET',

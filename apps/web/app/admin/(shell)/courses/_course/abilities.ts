@@ -8,6 +8,7 @@ export interface Abilities {
   remove: boolean;
   /** Find groups by name. A manager of some teams cannot. */
   readGroups: boolean;
+  readAudit: boolean;
 }
 
 export function abilitiesOf(permissions: readonly string[]): Abilities {
@@ -18,5 +19,6 @@ export function abilitiesOf(permissions: readonly string[]): Abilities {
     enrol: manage && readPeople,
     remove: manage,
     readGroups: readPeople,
+    readAudit: permissions.includes('audit.read'),
   };
 }
