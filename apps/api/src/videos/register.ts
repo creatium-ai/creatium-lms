@@ -1,5 +1,6 @@
-import { type Database, type UploadLimits } from '@open-lms/db';
+import { type Database, readOnly, type UploadLimits } from '@open-lms/db';
 import { type Api } from '../http/route.js';
+import { registerPreviewVideoRoutes } from '../routes/course-preview-video.js';
 import { registerPlaybackRoutes } from '../routes/playback.js';
 import { registerVideoCaptionRoutes } from '../routes/video-captions.js';
 import { registerVideoUploadRoutes } from '../routes/video-uploads.js';
@@ -28,4 +29,5 @@ export function registerVideoRoutes(
   registerVideoUploadRoutes(api, video);
   registerPlaybackRoutes(api, video);
   registerVideoCaptionRoutes(api, db);
+  registerPreviewVideoRoutes(api, { read: readOnly(db), store });
 }

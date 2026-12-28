@@ -15,11 +15,14 @@ import {
   previewItem,
   type PreviewOutline,
   previewOutline,
+  type PreviewVideo,
+  previewVideo,
   type ReadOnly,
   REPORT_EVERY_SECONDS,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { previewPlayback } from './course-preview-video.js';
 import { noSuchCourse, toContent } from './course-shapes.js';
 import { REFUSED } from './learning-refusals.js';
 
@@ -41,10 +44,21 @@ const OPENS: Record<CourseKind, boolean> = {
   roleplay: false,
 };
 
-/** Never half of a lesson: a page comes with its words, and anything else with its address. */
-const opensWhole = (content: CourseContent, page: PageDoc | undefined): boolean =>
-  OPENS[content.kind] &&
-  (content.kind === 'page' ? page !== undefined : 'url' in content && content.url !== null);
+/** What a lesson has besides its address. */
+interface Within {
+  page?: PageDoc;
+  video?: PreviewVideo;
+}
+
+/** Never half of a lesson: a page comes with its words, and anything else with an address or file. */
+function opensWhole(content: CourseContent, { page, video }: Within): boolean {
+  if (!OPENS[content.kind]) {
+    return false;
+  }
+  return content.kind === 'page'
+    ? page !== undefined
+    : video !== undefined || ('url' in content && content.url !== null);
+}
 
 type Found = Extract<PreviewItem, { status: 'found' }>;
 
@@ -82,13 +96,13 @@ function begun(isDone: boolean): ItemLaunchResponse['attempt'] {
   };
 }
 
-function toOpened({ course, item }: Found, page: PageDoc | undefined): ItemLaunchResponse {
+function toOpened({ course, item }: Found, { page, video }: Within): ItemLaunchResponse {
   const opened = item ?? course;
-  const content = toContent({ ...course, ...item });
+  const content = toContent({ ...course, ...item }, video?.file);
   if (content === null) {
     throw noSuchItem();
   }
-  if (!opensWhole(content, page)) {
+  if (!opensWhole(content, { page, video })) {
     throw notOpened();
   }
   return {
@@ -100,7 +114,7 @@ function toOpened({ course, item }: Found, page: PageDoc | undefined): ItemLaunc
     reportEverySeconds: REPORT_EVERY_SECONDS,
     launchId: randomUUID(),
     ...(page && { page }),
-    playback: null,
+    playback: video ? previewPlayback({ courseId: course.id, itemId: opened.id }, video) : null,
     scorm: null,
     cmi5: null,
   };
@@ -114,7 +128,8 @@ const openItem = (read: ReadOnly, asked: CourseToPreview & { itemId: string }) =
     }
     const pageId = found.item?.pageId;
     const page = pageId ? await findPage(tx, asked.organisationId, pageId) : undefined;
-    return toOpened(found, page && PageDoc.parse(page.doc));
+    const video = await previewVideo(tx, asked);
+    return toOpened(found, { video, ...(page && { page: PageDoc.parse(page.doc) }) });
   });
 
 /**
