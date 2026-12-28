@@ -1,4 +1,4 @@
-import { type Database, type UploadLimits } from '@open-lms/db';
+import { type Database, readOnly, type UploadLimits } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { type PictureMaker } from '../modules/course-picture/settings.js';
@@ -10,6 +10,7 @@ import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
+import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
@@ -62,6 +63,7 @@ export function registerContentRoutes(
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
+  registerCoursePreviewRoutes(api, readOnly(db));
   registerLessonPageRoutes(api, db);
   registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);

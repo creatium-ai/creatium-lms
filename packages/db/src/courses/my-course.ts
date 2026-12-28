@@ -156,9 +156,23 @@ function stateOf({ enrolment, attempt }: MyCourseRow): MyCourse['state'] {
   return attempt ? 'in_progress' : 'not_started';
 }
 
+/** What a course says of itself before it is opened. */
+export function toSeenCourse(
+  course: CourseRecord,
+  attempt: AttemptRecord | null,
+): MyCourse['course'] {
+  const { id, title, description, objectives, coverPhoto, coverVersion, kind } = course;
+  return {
+    ...{ id, title, description, objectives, coverPhoto, coverVersion, kind },
+    durationSeconds: course.durationSeconds,
+    linkHost: linkHostOf(course),
+    completion: kind === null ? null : completionOf({ ...course, kind }),
+    ...videoBeforeOf(course, attempt),
+  };
+}
+
 export function toMyCourse(row: MyCourseRow): MyCourse {
   const { enrolment, course, attempt, itemCounts: counts } = row;
-  const { kind } = course;
   const access = toAccess(row.access);
   return {
     enrolmentId: enrolment.id,
@@ -171,19 +185,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     state: stateOf(row),
     countedAs: row.countedAs,
     available: course.published && !access.ended,
-    course: {
-      id: course.id,
-      title: course.title,
-      description: course.description,
-      objectives: course.objectives,
-      coverPhoto: course.coverPhoto,
-      coverVersion: course.coverVersion,
-      kind,
-      durationSeconds: course.durationSeconds,
-      linkHost: linkHostOf(course),
-      completion: kind === null ? null : completionOf({ ...course, kind }),
-      ...videoBeforeOf(course, attempt),
-    },
+    course: toSeenCourse(course, attempt),
     attempt: attemptStateOf(attempt),
     ...(counts ? { itemCounts: counts } : {}),
   };
