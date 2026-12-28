@@ -1,4 +1,4 @@
-import { isPageOld, markOld } from './old-page';
+import { markOld, timesClosed } from './old-page';
 
 const NO_ACTION = 'x-nextjs-action-not-found';
 const OUR_FILES = '/_next/static/';
@@ -26,9 +26,10 @@ function isGone({ status, ok, redirected, headers }: Response): boolean {
 
 /** A failed script does not say why. Only a server that answers without the file was updated. */
 async function lookFor(file: string): Promise<void> {
+  const step = timesClosed();
   const answer = await fetch(file, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
-  // One step can miss several scripts. The first of them has said it.
-  if (answer !== null && isGone(answer) && !isPageOld()) {
+  // One step can miss several scripts. The first of them has said it. A later step says it again.
+  if (answer !== null && isGone(answer) && step === timesClosed()) {
     markOld();
   }
 }
@@ -36,7 +37,7 @@ async function lookFor(file: string): Promise<void> {
 /** Looks at every script and style sheet of our own that does not load. */
 export function watchFiles(): () => void {
   const failed = ({ target }: Event): void => {
-    const file = isPageOld() ? null : fileOf(target);
+    const file = fileOf(target);
     if (file !== null) {
       void lookFor(file);
     }

@@ -167,6 +167,26 @@ it('opens once for all the scripts of one step, also when an answer comes late',
   expect(notice()).toBeNull();
 });
 
+it('opens again for a script of a later step', async () => {
+  send.mockImplementation(() => file('text/html'));
+  open();
+  loseScript(CHUNK);
+  await waitFor(() => expect(notice()).toBeTruthy());
+  await closeNotice();
+  loseScript(CHUNK);
+  await waitFor(() => expect(notice()).toBeTruthy());
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+});
+
+it('opens for a script after a refused step was read', async () => {
+  open();
+  await press();
+  await closeNotice();
+  send.mockImplementation(() => file('text/html'));
+  loseScript(CHUNK);
+  await waitFor(() => expect(notice()).toBeTruthy());
+});
+
 it.each([
   ['the connection is gone', CHUNK, () => Promise.reject(new TypeError('Failed to fetch'))],
   ['the script is there after all', CHUNK, () => file('application/javascript')],

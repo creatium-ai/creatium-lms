@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import type * as OldPageModule from '../../../../../_update/old-page';
@@ -11,12 +11,15 @@ vi.mock('../load-screen', () => ({ loadScreen: () => script.load() }));
 const SCREEN = { default: ({ title }: { title: string }) => <p>Writing {title}</p> };
 const props = { title: 'Welcome', pageId: null, onWritten: vi.fn(), onLeave: vi.fn() };
 
+const updated = () => vi.importActual<typeof OldPageModule>('../../../../../_update/old-page');
+
 async function open({ isOld = false } = {}) {
   // What was loaded once stays for good, so every test has a page of its own.
   vi.resetModules();
   if (isOld) {
-    const page = await vi.importActual<typeof OldPageModule>('../../../../../_update/old-page');
+    const page = await updated();
     page.markOld();
+    page.closeNotice();
   }
   const { Writer } = await vi.importActual<typeof WriterModule>('../Writer');
   // The library's own way back reads the page again, so it hands back a promise.
@@ -47,10 +50,12 @@ it('asks again for a script that did not come, and stops there until the next pr
   expect(onClose).not.toHaveBeenCalled();
 });
 
-it('goes back to the course when the page is from before an update: the notice says why', async () => {
+it('goes back to the course when the page is from before an update, and the notice says why again', async () => {
   script.load.mockRejectedValue(new Error('Failed to load chunk'));
   const onClose = await open({ isOld: true });
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  const { useOldPage } = await updated();
+  expect(renderHook(() => useOldPage()).result.current.isAsked).toBe(true);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(script.load).toHaveBeenCalledTimes(1);
   expect(cleanup).not.toThrow();

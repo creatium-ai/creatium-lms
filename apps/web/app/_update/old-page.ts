@@ -37,7 +37,15 @@ export function markOld(): void {
 export const unlessOld = <T>(sent: Promise<T>, lost: T): Promise<T | null> =>
   sent.catch(() => (state.isAsked ? null : lost));
 
-export const closeNotice = (): void => set({ ...state, isAsked: false, isTold: true });
+let closings = 0;
+
+/** What failed before the notice was closed was told by it, however late that turns out. */
+export const timesClosed = (): number => closings;
+
+export function closeNotice(): void {
+  closings += 1;
+  set({ ...state, isAsked: false, isTold: true });
+}
 
 /** For tests: they share what a page keeps until it is loaded anew. */
 export const forgetOldPage = (): void => set(NEW);

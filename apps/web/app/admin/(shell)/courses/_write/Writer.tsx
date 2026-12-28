@@ -2,7 +2,7 @@
 
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useCallback, useEffect, useState, type ComponentType, type JSX } from 'react';
-import { useOldPage } from '../../../../_update/old-page';
+import { markOld, useOldPage } from '../../../../_update/old-page';
 import { loadScreen } from './load-screen';
 import type { PageWriterProps } from './PageWriter';
 import { WRITER_COPY as C } from './write-copy';
@@ -42,9 +42,10 @@ interface NotOpenedProps {
 
 function NotOpened({ onAgain, onClose }: NotOpenedProps) {
   const { isOld } = useOldPage();
-  // The notice of the update says why, and trying again would not help.
+  // Trying again would not help. The notice says why, also when an earlier step had opened it.
   useEffect(() => {
     if (isOld) {
+      markOld();
       void onClose();
     }
   }, [isOld, onClose]);
