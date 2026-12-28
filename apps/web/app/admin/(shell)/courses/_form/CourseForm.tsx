@@ -1,5 +1,6 @@
 'use client';
 
+import type { MadePicture, PictureBody } from '@open-lms/contracts';
 import { Breadcrumbs, Button, Notice, PageHeader } from '@open-lms/maker-ui';
 import type { FormEvent, JSX, ReactNode } from 'react';
 import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
@@ -8,14 +9,15 @@ import { CONFLICTS, failureText } from '../_copy/reasons';
 import type { SaveResult } from '../_actions/change';
 import { StorageText } from '../_deleted/StorageText';
 import { coursePath } from '../_course/model';
-import { CoverPicker } from '../_cover/CoverPicker';
-import { useReading, type Reading } from '../_cover/useReading';
+import { useMaking } from '../_cover/useMaking';
+import { useReading } from '../_cover/useReading';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { COURSES_PATH } from '../_list/list-state';
 import { ChangedMeanwhile } from './ChangedMeanwhile';
 import type { FormValues } from './course-form';
 import { CourseFields } from './CourseFields';
 import { MEANWHILE_COPY as C } from './form-copy';
+import { SavedCover, type SavedCoverProps } from './SavedCover';
 import type { SeenForm } from './seen-form';
 import * as S from './styles';
 import type { TheirChanges } from './their-changes';
@@ -25,6 +27,8 @@ import { useSeenForm } from './useSeenForm';
 
 export interface CourseFormProps extends SeenForm {
   categories?: readonly string[];
+  /** Whether a picture can be made for it. Null or left out: not known, so it is not offered. */
+  madePicture?: MadePicture | null;
   /** Tools in its lessons that never sent a result, by name. */
   silentTools?: readonly string[];
 }
@@ -65,51 +69,6 @@ export function Problem({ text, answer }: ProblemProps): JSX.Element {
   );
 }
 
-interface SavedCoverProps {
-  /** The name it has now: the default picture stays with it while another is typed. */
-  title: string;
-  cover: ReturnType<typeof useSavedCover>;
-  reading: Reading;
-  theirs: TheirChanges | null;
-  form: Pick<CourseFormState, 'values' | 'busy' | 'set'>;
-}
-
-function SavedCover({ title, cover, reading, theirs, form }: SavedCoverProps): JSX.Element {
-  const isTheirsNew = theirs?.clashes.some(({ label }) => label === C.picture) === true;
-  const keep = () => {
-    reading.drop();
-    cover.keepSaved();
-    form.set({ coverPhoto: '' });
-  };
-  return (
-    <>
-      <CoverPicker
-        wide
-        title={title}
-        photo={cover.photoOf(form.values)}
-        own={cover.own}
-        disabled={form.busy}
-        onPhoto={(coverPhoto) => form.set({ coverPhoto })}
-        reading={reading}
-      />
-      {isTheirsNew && cover.hasUpload && cover.saved ? (
-        <Button
-          type="button"
-          variant="secondary"
-          size="lg"
-          disabled={form.busy}
-          onClick={keep}
-          startIcon={
-            <img src={cover.saved} width={56} height={32} alt="" style={{ objectFit: 'cover' }} />
-          }
-        >
-          {C.keep}
-        </Button>
-      ) : null}
-    </>
-  );
-}
-
 interface WhyNotProps {
   problem: FormProblem;
   theirs: TheirChanges | null;
@@ -123,7 +82,7 @@ const WhyNot = ({ problem, theirs }: WhyNotProps): JSX.Element =>
   );
 
 /** The form, its picture, and a file on its way to being that picture. */
-function useFormWithCover(opened: SeenForm) {
+function useFormWithCover(opened: CourseFormProps) {
   const { seen, theirs, asked, hear } = useSeenForm(opened);
   const { rules, initial } = seen;
   const cover = useSavedCover(seen, asked);
@@ -132,31 +91,67 @@ function useFormWithCover(opened: SeenForm) {
     form.set(hear(values, result, cover) ?? {});
     return result;
   };
-  const form: CourseFormState = useCourseForm({
-    initial,
-    rules,
-    hasMore: cover.hasUpload,
-    save,
-  });
-  const reading = useReading((picture) => {
+  const hasMore = cover.hasUpload;
+  const form: CourseFormState = useCourseForm({ initial, rules, hasMore, save });
+  const preview = (picture: PictureBody) => {
     cover.setUpload(picture);
     form.set({ coverPhoto: '' });
+  };
+  const making = useMaking(
+    seen.course.id,
+    opened.madePicture ?? null,
+    (version) => {
+      cover.showMade(version);
+      form.set({ coverPhoto: '' });
+    },
+    preview,
+    seen.course.coverVersion,
+  );
+  const reading = useReading((picture) => {
+    preview(picture);
+    making?.drop();
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // Until then the course would be saved without the picture.
-    if (!reading.isReading) {
+    if (!reading.isReading && !making?.waitsForPreview) {
       void form.submit();
     }
   };
-  return { ...seen, theirs, cover, form, reading, submit };
+  return { ...seen, theirs, cover, form, reading, making, submit };
+}
+
+type SaveActionsProps = Pick<SavedCoverProps, 'form' | 'reading' | 'making'> & { courseId: string };
+
+function SaveActions({ courseId, form, reading, making }: SaveActionsProps): JSX.Element {
+  return (
+    <>
+      {making?.waitsForPreview ? (
+        <Notice tone="info">
+          Stay on this page until the picture is ready, then save your changes.
+        </Notice>
+      ) : null}
+      <S.Buttons>
+        <ActionLink href={coursePath(courseId)}>Cancel</ActionLink>
+        <Button
+          id={SUBMIT_ID}
+          type="submit"
+          size="lg"
+          loading={form.busy || reading.isReading}
+          disabled={making?.waitsForPreview}
+        >
+          Save changes
+        </Button>
+      </S.Buttons>
+    </>
+  );
 }
 
 /** The form that changes a course. */
 export function CourseForm(props: CourseFormProps): JSX.Element {
   const { categories, silentTools } = props;
-  const { course, rules, theirs, cover, form, reading, submit } = useFormWithCover(props);
-  const { isReading } = reading;
+  const { course, rules, theirs, cover, form, reading, making, submit } = useFormWithCover(props);
+  const waiting = reading.isReading || making?.waitsForPreview;
   return (
     <S.Page>
       <FormHeader course={course} />
@@ -171,22 +166,15 @@ export function CourseForm(props: CourseFormProps): JSX.Element {
             silentTools={silentTools}
             rules={rules}
           />
-          <SavedCover title={course.title} {...{ cover, reading, theirs, form }} />
+          <SavedCover title={course.title} {...{ cover, reading, making, theirs, form }} />
           <Problem
             answer={form.problem}
             text={form.problem && <WhyNot problem={form.problem} theirs={theirs} />}
           />
-          <S.Buttons>
-            <ActionLink href={coursePath(course.id)}>Cancel</ActionLink>
-            <Button id={SUBMIT_ID} type="submit" size="lg" loading={form.busy || isReading}>
-              Save changes
-            </Button>
-          </S.Buttons>
+          <SaveActions courseId={course.id} {...{ form, reading, making }} />
         </S.Form>
       </S.FormCard>
-      {form.isUnsaved || isReading ? (
-        <LeaveUnsaved isSaving={form.busy} leave={form.leave} />
-      ) : null}
+      {form.isUnsaved || waiting ? <LeaveUnsaved isSaving={form.busy} leave={form.leave} /> : null}
     </S.Page>
   );
 }
