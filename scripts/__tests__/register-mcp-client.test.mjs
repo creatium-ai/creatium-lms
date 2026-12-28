@@ -90,7 +90,7 @@ test('the consent screen says what an assistant reads, also for who can view oth
   );
 });
 // An admin pastes it by hand, and the script refuses a scope that says anything else.
-test('the guide gives the text of the consent screen word for word', async () => {
+test('the guide gives the texts of the consent screen word for word', async () => {
   const { scopes, send } = realm();
   await registerClient(env, { client: 'lms-claude', redirect: claude }, send);
   const guide = await readFile(
@@ -98,8 +98,13 @@ test('the guide gives the text of the consent screen word for word', async () =>
     'utf8',
   );
   const [, steps] = guide.split('### Update the consent text');
-  const [, pasted] = /```text\r?\n(.+?)\r?\n *```/s.exec(steps);
-  assert.equal(pasted.trim(), scopes[0].attributes['consent.screen.text']);
+  const pasted = [...steps.matchAll(/```text\r?\n(.+?)\r?\n *```/gs)].map(([, text]) =>
+    text.trim(),
+  );
+  assert.deepEqual(
+    pasted,
+    scopes.map((scope) => scope.attributes['consent.screen.text']),
+  );
 });
 test('refuses a scope whose consent screen still says less, and changes nothing', async () => {
   const { scopes, clients, send } = realm();
@@ -113,6 +118,15 @@ test('refuses a scope whose consent screen still says less, and changes nothing'
   );
   assert.equal(scopes[0].attributes['consent.screen.text'], old);
   assert.equal(clients.length, 0);
+});
+test('refuses a scope that people agreed to for new drafts only, and changes nothing', async () => {
+  const { scopes, send } = realm();
+  const register = () => registerClient(env, { client: 'lms-claude', redirect: claude }, send);
+  await register();
+  const old = 'Create draft courses for me, if I may manage courses';
+  scopes[1].attributes['consent.screen.text'] = old;
+  await assert.rejects(register(), /differs/);
+  assert.equal(scopes[1].attributes['consent.screen.text'], old);
 });
 // The API links an invited person on their first sign-in by the verified email in the token.
 test('puts the email in every assistant token so a first sign-in can be linked', async () => {
@@ -142,7 +156,7 @@ test('asks for writing on the consent screen apart from reading, and lets it ope
   await registerClient(env, { client: 'lms-claude', redirect: claude }, send);
   const write = scopes.find((scope) => scope.name === 'mcp:write');
   assert.equal(write.attributes['display.on.consent.screen'], 'true');
-  assert.match(write.attributes['consent.screen.text'], /draft courses/);
+  assert.match(write.attributes['consent.screen.text'], /^Create and change draft courses for me/);
   assert.equal(write.protocolMappers, undefined);
 });
 test('gives a client registered before assistants could write that one scope, and no more', async () => {

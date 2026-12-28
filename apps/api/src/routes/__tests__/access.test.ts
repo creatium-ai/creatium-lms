@@ -27,6 +27,13 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/:courseId/unpublish', 'courses.manage'],
   ['delete', '/courses/:courseId', 'courses.manage'],
   ['post', '/courses/drafts', 'courses.manage'],
+  ['post', '/courses/:courseId/draft/details', 'courses.manage'],
+  ['post', '/courses/:courseId/draft/modules', 'courses.manage'],
+  ['post', '/courses/:courseId/draft/modules/:moduleId', 'courses.manage'],
+  ['post', '/courses/:courseId/draft/page-lessons', 'courses.manage'],
+  ['post', '/courses/:courseId/draft/link-lessons', 'courses.manage'],
+  ['post', '/courses/:courseId/draft/lessons/:lessonId', 'courses.manage'],
+  ['post', '/courses/:courseId/draft/pages/:pageId', 'courses.manage'],
   // The covers are on the progress pages too.
   ['get', '/courses/:courseId/picture', { anyOf: ['courses.manage', OVER_UNITS] }],
   ['get', '/me/courses/:courseId/picture', 'signed-in'],

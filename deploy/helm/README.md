@@ -377,8 +377,8 @@ These are the chart's parts of them:
 
 `config.OIDC_ISSUER` must be the public address of sign-in.
 
-To let assistants create draft courses too, follow
-[these steps](../../docs/deploy.md#let-assistants-create-draft-courses), with
+To let assistants create and change draft courses too, follow
+[these steps](../../docs/deploy.md#let-assistants-work-on-draft-courses), with
 `MCP_WRITE_ENABLED: 'true'` under `config`.
 
 ## Other settings

@@ -10,6 +10,7 @@ import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCourseRoutes } from './courses.js';
+import { registerDraftChanges } from './draft-changes.js';
 import { registerDraftCourses } from './draft-courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerCompletionMark } from './completion-mark.js';
@@ -45,6 +46,7 @@ export function registerContentRoutes(
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin);
   registerDraftCourses(api, db);
+  registerDraftChanges(api, { db, lti, webOrigin: sample.webOrigin });
   registerCoursePictureRoutes(api, db);
   const { maxBytes: maxVideoBytes } = videoLimits;
   registerCourseFileRoutes(api, db, { packages: scorm?.store, videos: media, maxVideoBytes });

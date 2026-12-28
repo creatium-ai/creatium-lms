@@ -5,7 +5,7 @@ const Preferences = z.object({
   enabled: z.boolean(),
   chatgpt: z.boolean(),
   claude: z.boolean(),
-  /** Assistants may create drafts. Left out by an older API, and by an older page: it stays as it is. */
+  /** Assistants may create and change drafts. Left out by an older API, and by an older page: it stays as it is. */
   write: z.boolean().optional(),
   version: z.int().nonnegative(),
 });

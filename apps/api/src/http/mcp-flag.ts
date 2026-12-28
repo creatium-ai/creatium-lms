@@ -1,7 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
   CourseParams,
+  DraftLessonParams,
+  DraftPageParams,
   GroupParams,
+  ModuleParams,
   OrgUnitParams,
   PageParams,
   PersonParams,
@@ -16,11 +19,14 @@ export interface McpFlag {
   /** What the assistant reads to decide when to call it, written for the learner's benefit. */
   description: string;
   /**
-   * The tool adds something, so it is offered only where the installation, the organisation and
-   * the person have each allowed that. Never set it on a route that publishes, assigns, changes
-   * or deletes: what an assistant makes waits for a person.
+   * The tool adds or changes something, so it is offered only where the installation, the
+   * organisation and the person have each allowed that. Never set it on a route that publishes,
+   * assigns or deletes, or that changes what learners see: an assistant works on drafts only, and
+   * a person decides about them.
    */
   writes?: true;
+  /** It writes over something that was there, so the assistant can ask the person first. */
+  replaces?: true;
   /** Optional projection of the route's validated response. */
   select?: (body: unknown) => unknown;
 }
@@ -42,9 +48,11 @@ const PATH_PARAM = /:\w+/;
 const READ_PEOPLE = 'people.read';
 const READ_PROGRESS = overUnits('progress.read');
 
-// An assistant chooses the id it sends. So only these reads take one, each with the access and
+type WithIds = Pick<Flagged, 'path' | 'access' | 'params'>;
+
+// An assistant chooses the id it sends. So only these routes take one, each with the access and
 // the id shape it was allowed with.
-const PARAM_READS: Pick<Flagged, 'path' | 'access' | 'params'>[] = [
+const READS_WITH_IDS: WithIds[] = [
   { path: '/me/courses/:courseId', access: 'signed-in', params: CourseParams },
   { path: '/courses/:courseId/content', access: 'courses.manage', params: CourseParams },
   { path: '/lesson-pages/:pageId/markdown', access: 'courses.manage', params: PageParams },
@@ -55,17 +63,35 @@ const PARAM_READS: Pick<Flagged, 'path' | 'access' | 'params'>[] = [
   { path: '/progress/people/:id/courses', access: READ_PROGRESS, params: PersonParams },
 ];
 
-// The arguments of a tool are one list, so a query field with the id's name would hide it.
-const hidesParam = ({ path, query }: Flagged): boolean =>
-  query !== undefined &&
-  !(
-    query instanceof z.ZodObject &&
-    !Object.keys(query.shape).some((name) => path.includes(`:${name}`))
+const ofDrafts = (path: string, params: unknown): WithIds => ({
+  path: `/courses/:courseId/draft/${path}`,
+  access: 'courses.manage',
+  params,
+});
+const CHANGES_WITH_IDS: WithIds[] = [
+  ofDrafts('details', CourseParams),
+  ofDrafts('modules', CourseParams),
+  ofDrafts('modules/:moduleId', ModuleParams),
+  ofDrafts('page-lessons', CourseParams),
+  ofDrafts('link-lessons', CourseParams),
+  ofDrafts('lessons/:lessonId', DraftLessonParams),
+  ofDrafts('pages/:pageId', DraftPageParams),
+];
+
+// The arguments of a tool are one list, so a field with the id's name would hide it.
+const hidesParam = ({ path, query, body }: Flagged): boolean =>
+  [query, body].some(
+    (part) =>
+      part !== undefined &&
+      !(
+        part instanceof z.ZodObject &&
+        !Object.keys(part.shape).some((name) => path.split('/').includes(`:${name}`))
+      ),
   );
 
-const isParamRead = (route: Flagged): boolean =>
+const mayTakeIds = (route: Flagged): boolean =>
   !hidesParam(route) &&
-  PARAM_READS.some(
+  (route.method === 'get' ? READS_WITH_IDS : CHANGES_WITH_IDS).some(
     ({ path, access, params }) =>
       route.path === path && isDeepStrictEqual(route.access, access) && route.params === params,
   );
@@ -99,7 +125,7 @@ export function checkMcpFlag(route: Flagged, declared: readonly Flagged[]): McpF
   if (route.access === 'public') {
     throw new Error(`${where}: an MCP tool needs sign-in, so it cannot be public`);
   }
-  if (PATH_PARAM.test(route.path) && !isParamRead(route)) {
+  if (PATH_PARAM.test(route.path) && !mayTakeIds(route)) {
     throw new Error(`${where}: unsupported MCP path param`);
   }
   if (route.send) {

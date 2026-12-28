@@ -1,5 +1,6 @@
 export { toAccess, type CourseAccess } from './access.js';
 export { detailsRevision } from './details-revision.js';
+export { type ReadDraft, saveDraftModules, updateDraft, type UpdateDraftResult } from './drafts.js';
 export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
 export * from './authoring.js';

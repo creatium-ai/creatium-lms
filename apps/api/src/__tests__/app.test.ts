@@ -175,7 +175,7 @@ describe('the routes', () => {
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only these reads and the draft course as MCP tools', () => {
+  it('offer only these reads, the draft course and the changes to one as MCP tools', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
@@ -190,6 +190,13 @@ describe('the routes', () => {
       'list_team_members get /org-units/:id/members',
       'list_courses_i_manage get /courses',
       'create_draft_course post /courses/drafts',
+      'update_course_details post /courses/:courseId/draft/details',
+      'add_module post /courses/:courseId/draft/modules',
+      'rename_or_move_module post /courses/:courseId/draft/modules/:moduleId',
+      'add_page_lesson post /courses/:courseId/draft/page-lessons',
+      'add_link_lesson post /courses/:courseId/draft/link-lessons',
+      'rename_or_move_lesson post /courses/:courseId/draft/lessons/:lessonId',
+      'update_page_lesson post /courses/:courseId/draft/pages/:pageId',
       'get_course_content get /courses/:courseId/content',
       'get_lesson_page get /lesson-pages/:pageId/markdown',
       'list_my_courses get /me/courses',
@@ -355,6 +362,13 @@ describe('the routes', () => {
       'post /courses/spreadsheet/check': 'courses.manage',
       'post /courses/spreadsheet': 'courses.manage',
       'post /courses/drafts': 'courses.manage',
+      'post /courses/:courseId/draft/details': 'courses.manage',
+      'post /courses/:courseId/draft/modules': 'courses.manage',
+      'post /courses/:courseId/draft/modules/:moduleId': 'courses.manage',
+      'post /courses/:courseId/draft/page-lessons': 'courses.manage',
+      'post /courses/:courseId/draft/link-lessons': 'courses.manage',
+      'post /courses/:courseId/draft/lessons/:lessonId': 'courses.manage',
+      'post /courses/:courseId/draft/pages/:pageId': 'courses.manage',
       'get /courses': 'courses.manage',
       'get /course-categories': 'courses.manage',
       'patch /course-categories': 'courses.manage',
