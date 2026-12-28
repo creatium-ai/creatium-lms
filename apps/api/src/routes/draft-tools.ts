@@ -4,6 +4,8 @@ const RULES =
   'Works only on a course that is not published, and never publishes it. Show the person the link in the answer so they can check the change.';
 const FROM_REVISION =
   'Send the revision you last read or were given; if it is refused as changed, read the course again.';
+const ACTIVITIES =
+  'With activity, say what people do there: coach to talk with an AI coach, roleplay to practice a conversation, assessment to take a quiz or a test, simulation to try something out, video to watch. Leave it out for a page to read. It only says what is at the address already: nothing is authored here, so add a coach, a roleplay or an assessment only when it was made elsewhere and has an address.';
 
 const tool = (name: string, description: string, replaces?: true): McpFlag => ({
   name,
@@ -42,7 +44,7 @@ export const updatePageLessonTool = tool(
 
 export const addLinkLessonTool = tool(
   'add_link_lesson',
-  `Add a lesson that opens a web page to a module of a draft course. Use only an address the person gave you or agreed to. ${FROM_REVISION}`,
+  `Add a lesson that opens a web page to a module of a draft course. Use only an address the person gave you or agreed to. ${ACTIVITIES} ${FROM_REVISION}`,
 );
 
 export const changeLessonTool = tool(

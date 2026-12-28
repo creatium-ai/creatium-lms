@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ContentUrl } from './content.js';
+import { ContentUrl, LinkActivity } from './content.js';
 import { CourseParams, Title, UpdateCourseBody } from './course.js';
 import { CourseLink, PageMarkdown } from './for-assistants.js';
 import { CourseModules, ItemDescription, ModuleParams } from './modules.js';
@@ -67,6 +67,9 @@ const NewLesson = {
 export const DraftLinkBody = z.strictObject({
   ...NewLesson,
   url: ContentUrl.describe('The full address of the web page'),
+  activity: LinkActivity.optional().describe(
+    'What people do at the address. Left out, it is a web page to read',
+  ),
 });
 export type DraftLinkBody = z.infer<typeof DraftLinkBody>;
 

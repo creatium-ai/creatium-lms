@@ -32,6 +32,7 @@ function toLesson(item: CourseItem, revisions: ReadonlyMap<string, number>): Les
     id,
     title,
     kind: content.kind,
+    ...(content.kind === 'link' && content.activity && { activity: content.activity }),
     description,
     ...('url' in content && { url: content.url }),
     ...(pageId && { pageId, pageRevision: revisions.get(pageId) }),

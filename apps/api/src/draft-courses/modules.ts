@@ -71,8 +71,8 @@ export async function addLesson<Made extends object>(
 }
 
 export function addLinkLesson(by: By, { params, body }: ChangeOf<'new_link_lesson'>) {
-  const { title, description, url, ...to } = body;
-  const content = { kind: 'link', url, completionRule: 'on_confirm' } as const;
+  const { title, description, url, activity, ...to } = body;
+  const content = { kind: 'link', url, activity, completionRule: 'on_confirm' } as const;
   return addLesson(by, { ...params, ...to }, () => ({
     item: { title, description, content },
     made: {},

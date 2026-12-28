@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LINK_ACTIVITIES } from '../content.js';
 import { z } from 'zod';
 import {
   DraftChange,
@@ -37,6 +38,10 @@ describe('what an assistant can change in a draft', () => {
     ['a module without a name', DraftModuleBody, { revision: 0, title: ' ' }],
     ['a place before the first', DraftModuleBody, { revision: 0, title: 'A', position: 0 }],
     ['an address that runs something', DraftLinkBody, { ...lesson, url: 'javascript:alert(1)' }],
+    ['an activity it does not know', DraftLinkBody, { ...link, activity: 'game' }],
+    // How it is shown, and what it may use, is for a person to decide in the LMS.
+    ['a link inside the page', DraftLinkBody, { ...link, openIn: 'frame' }],
+    ['the microphone', DraftLinkBody, { ...link, activity: 'coach', mayRecord: true }],
     // How it is shown, and what it may use, is for a person to decide in the LMS.
     ['a link inside the page', DraftLinkBody, { ...link, openIn: 'frame' }],
     ['the microphone', DraftLinkBody, { ...link, mayRecord: true }],
@@ -47,6 +52,19 @@ describe('what an assistant can change in a draft', () => {
     ['no change of a lesson', DraftLessonBody, { revision: 3 }],
   ])('refuses %s', (_name, schema, body) => {
     expect(schema.safeParse(body).success).toBe(false);
+  });
+
+  it.each(LINK_ACTIVITIES)(
+    'takes a link with the activity %s, at any address a browser opens',
+    (activity) => {
+      expect(DraftLinkBody.parse({ ...link, activity })).toMatchObject({ activity });
+      const url = 'http://example.test/a';
+      expect(DraftLinkBody.safeParse({ ...link, url, activity }).success).toBe(true);
+    },
+  );
+
+  it('leaves out what a plain web page is not', () => {
+    expect(DraftLinkBody.parse(link)).not.toHaveProperty('activity');
   });
 
   it.each([
@@ -69,7 +87,7 @@ describe('one change, whole', () => {
     { kind: 'new_module', params: { courseId }, body: title },
     { kind: 'module', params: { courseId, moduleId }, body: title },
     { kind: 'new_page_lesson', params: { courseId }, body: { ...lesson, markdown: 'Walk' } },
-    { kind: 'new_link_lesson', params: { courseId }, body: link },
+    { kind: 'new_link_lesson', params: { courseId }, body: { ...link, activity: 'coach' } },
     { kind: 'lesson', params: { courseId, lessonId: crypto.randomUUID() }, body: title },
     { kind: 'page', params: { courseId, pageId: crypto.randomUUID() }, body: { ...text, from: 0 } },
   ])('is kept as it is and read back the same: $kind', (change) => {
