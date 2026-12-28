@@ -69,21 +69,36 @@ const toUpload = (video: VideoRow, receivedParts: number[]): VideoUpload => ({
   expiresAt: video.expiresAt.toISOString(),
 });
 
+/** Has storage begin the upload. False when it took so long that the upload was given up. */
+async function beginInStorage({ db, store }: UploadContext, video: VideoRow): Promise<boolean> {
+  const storageUploadId = await store.start(video.storageKey);
+  const kept = await setStorageUploadId(db, video.id, storageUploadId);
+  if (!kept) {
+    await store.abort(video.storageKey, storageUploadId);
+  }
+  return kept;
+}
+
 export async function startUpload(
-  { db, store, actor }: UploadContext,
+  context: UploadContext,
   upload: NewUpload,
   limits: UploadLimits,
 ): Promise<VideoUpload> {
+  const { db, actor } = context;
   const started = await startVideoUpload(db, actor, upload, limits);
   if (started.status !== 'started') {
     throw NOT_STARTED[started.status]();
   }
   const { video } = started;
+  let begun: boolean;
   try {
-    await setStorageUploadId(db, video.id, await store.start(video.storageKey));
+    begun = await beginInStorage(context, video);
   } catch (err) {
     await endVideoUpload(db, actor, video.id, { cancelled: true });
     throw storageUnavailable(err);
+  }
+  if (!begun) {
+    throw noSuchUpload();
   }
   // Keep the upload resumable if the company closed while storage was answering.
   await requireOpenCompany(db, actor.organisationId);

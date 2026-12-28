@@ -154,8 +154,9 @@ async function releaseMemberships({ tx, actor }: AccountScene, userId: string) {
         ),
       ),
     );
+  const details = { people: '1' };
   for (const { id } of removed) {
-    await recordAudit(tx, actor, { action: 'group.members_removed', targetId: id, details: {} });
+    await recordAudit(tx, actor, { action: 'group.members_removed', targetId: id, details });
   }
 }
 

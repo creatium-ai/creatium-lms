@@ -20,7 +20,14 @@ const BY_RULES = sql`(select min(case when r.due_at >= c.since then r.due_at
     and r.course_id = ${enrolments.courseId})`;
 
 /**
- * The earliest due date of what gives the person the course: by hand and each rule. Late only by
+ * The earliest due date of what gives the person the course: by hand and each rule. For a read of
+ * `enrolments` that stand: for a removed one it still says a day.
+ */
+export const dueAtOfEnrolment = sql`least(
+  case when ${enrolments.byHand} then ${enrolments.dueAt} end, ${BY_RULES})`;
+
+/**
+ * That due date, and whether it has passed. Late only by
  * the database's clock, while it is not completed and the person could still complete it. For a
  * read of `enrolments`; a removed one has none.
  */
@@ -30,7 +37,7 @@ export const dueOfEnrolment = sql<DueJson>`(
       and exists (select 1 from courses dc join users du on du.organisation_id = dc.organisation_id
         where dc.id = ${enrolments.courseId} and dc.published
           and du.id = ${enrolments.userId} and du.status <> 'deactivated'))
-  from (select least(case when ${enrolments.byHand} then ${enrolments.dueAt} end, ${BY_RULES}) as at) due
+  from (select ${dueAtOfEnrolment} as at) due
   where due.at is not null and ${enrolments.removedAt} is null)`;
 
 /** Whether it is late, for sorting. For a read of `enrolments`. */

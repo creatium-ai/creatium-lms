@@ -20,7 +20,7 @@ import { isSingle, itemsOf, placeOf, playableOf, type Place } from './outline-mo
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
-import { PLAYERS } from './players';
+import { playerOf } from './players';
 import { useItem, useOutline } from './use-item';
 import type { Live, Midway } from './use-live';
 import { PlayedContext } from './words';
@@ -101,7 +101,7 @@ function Stage({ live, place, paths }: StageProps): JSX.Element {
   if (item.opensAfter) {
     return <LockedLesson outline={outline} after={item.opensAfter.title} />;
   }
-  const Player = PLAYERS[item.kind];
+  const Player = playerOf(item);
   return <Player live={played} paths={paths} />;
 }
 
@@ -145,7 +145,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const single = isSingle(outline);
   const text = about ?? item.description;
   // What is played has its title under it. What is read, or still locked, begins with it.
-  const isRead = item.kind === 'page' || item.opensAfter !== undefined;
+  const isRead = item.kind === 'page' || item.hasPage === true || item.opensAfter !== undefined;
   const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column>

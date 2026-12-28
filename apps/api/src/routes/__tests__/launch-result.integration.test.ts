@@ -53,6 +53,15 @@ describe('POST /me/launches/:launchId/result', () => {
     expect(enrolment.completedAt?.toISOString()).toBe(answer.attempt.completedAt);
   });
 
+  it('takes the launch in capital letters too', async () => {
+    const { launchId } = await launched();
+
+    const { res, lines } = await send(launchId.toUpperCase(), { score: 0.5 }, w.learner.token);
+
+    expect(res.status).toBe(200);
+    expect(domainLines(lines)).toEqual([expect.objectContaining({ launchId })]);
+  });
+
   it('writes one line with ids and whether there was a score, never the score', async () => {
     const { launchId, courseId, enrolmentId } = await launched();
 

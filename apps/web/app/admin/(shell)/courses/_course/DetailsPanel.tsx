@@ -31,6 +31,8 @@ export interface DetailsPanelProps {
   onLeaving: (leaving: boolean) => void;
   /** What the course may read about a learner. */
   mayRead?: ReactNode;
+  /** Only present for authors with catalog settings access. */
+  catalog?: ReactNode;
   /** What a course that opens an outside tool can open instead. */
   tools?: ToolChoicesView;
   learners?: Learners;
@@ -64,9 +66,10 @@ function Facts({
 /** The facts about a course with the ways to change them, and who gets it. */
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   const { course, state, content, publishing, mayRead, assigned } = props;
-  const copying = useCopyCourse(course);
   const deleting = useDeleteCourse(course, props.onLeaving);
-  const changing = useChangeTool(course, props.learners);
+  const copying = useCopyCourse(course);
+  // Not for publishing: a copy is a draft either way.
+  const changing = useChangeTool(course, props.learners, copying.startAnew);
   const tool = toolNameOf(course, props.tools);
   return (
     <S.Columns data-both={Boolean(assigned) || undefined}>
@@ -91,10 +94,11 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
             <PublishMessage outcome={publishing.outcome} state={state} />
             {props.tools ? <ToolChanged isDone={changing.isDone} tool={tool} /> : null}
             <CopyMessage refused={copying.refused} />
-            <DeleteMessage refused={deleting.refused} />
+            <DeleteMessage refused={deleting.refused} state={state} />
           </Messages>
         </S.PanelCard>
         {mayRead}
+        {props.catalog}
       </S.Stack>
       {assigned}
     </S.Columns>

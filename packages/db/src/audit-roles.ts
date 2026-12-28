@@ -83,3 +83,9 @@ export function mappingUpdate(given: MappingUpdate): MappingUpdate {
     previousOrgUnitId: unit(given.previousOrgUnitId),
   };
 }
+
+export const fieldsOf =
+  <T extends string>(allowed: readonly T[]) =>
+  ({ changed }: { changed: T[] }) => ({
+    changed: changed.map((field) => oneOf(allowed, field, 'a changed field')),
+  });
