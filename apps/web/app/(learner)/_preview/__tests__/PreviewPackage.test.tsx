@@ -21,7 +21,8 @@ vi.mock('../../_player/takeover', async () => ({
 const PATHS = { signInPath: null, signOutPath: null };
 const ASKED = `/learner-api/courses/${COURSE_ID}/preview`;
 const START = 'Start the lesson';
-const CLOSING = 3000;
+// The lesson is read again a second after its package went, as for a learner.
+const CLOSING = 5000;
 const HOUR = 3_600_000;
 const FINISHED =
   'You have finished in the lesson. This is a preview, so nothing is saved. You can close it now.';
@@ -38,7 +39,16 @@ const source = (over: Partial<MyItem> = {}) => {
     const isIt = item.id === ITEMS.pricing;
     return { ...fresh, ...(isIt && { kind: 'scorm', linkHost: null, ...over }) } as MyItem;
   });
-  return { ...course, state: 'not_started' as const, attempt: null };
+  // Only these two: a lesson waits for each one before it.
+  const modules = course.modules.map((module) => ({
+    ...module,
+    items: module.items.filter(({ id }) => [ITEMS.pricing, ITEMS.game].includes(id)),
+  }));
+  return {
+    ...{ ...course, state: 'not_started' as const, attempt: null },
+    modules: modules.filter(({ items }) => items.length > 0),
+    itemCounts: { total: 2, completed: 0 },
+  };
 };
 
 const fetched = vi.fn<typeof fetch>();

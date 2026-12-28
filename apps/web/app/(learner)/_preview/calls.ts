@@ -35,12 +35,10 @@ async function readPreview(courseId: string): Promise<ClientResult<MyOutline>> {
 }
 
 /** With a lesson that is not there, the whole course may be gone: that is something else to say. */
-async function openLesson(
+async function orCourseGone<T>(
   courseId: string,
-  itemId: string,
-): Promise<ClientResult<ItemLaunchResponse>> {
-  const path = `${lessonAt(courseId, itemId)}/open`;
-  const result = await callLearnerApi({ method: 'POST', path, shape: ItemLaunchResponse });
+  result: ClientResult<T>,
+): Promise<ClientResult<T>> {
   if (!isGone(result)) {
     return result;
   }
@@ -48,15 +46,21 @@ async function openLesson(
   return course.ok ? NOT_FOUND : course;
 }
 
+async function openLesson(
+  courseId: string,
+  itemId: string,
+): Promise<ClientResult<ItemLaunchResponse>> {
+  const path = `${lessonAt(courseId, itemId)}/open`;
+  const result = await callLearnerApi({ method: 'POST', path, shape: ItemLaunchResponse });
+  return orCourseGone(courseId, result);
+}
+
 /** The words around a package. `lesson` is `<course>/items/<item>`. */
-const readWords = async (lesson: string): Promise<ClientResult<ItemPage>> =>
-  asGone(
-    await callLearnerApi({
-      method: 'GET',
-      path: `/courses/${lesson.replace('/items/', '/preview/items/')}/page`,
-      shape: ItemPage,
-    }),
-  );
+async function readWords(courseId: string, lesson: string): Promise<ClientResult<ItemPage>> {
+  const path = `/courses/${lesson.replace('/items/', '/preview/items/')}/page`;
+  const result = await callLearnerApi({ method: 'GET', path, shape: ItemPage });
+  return orCourseGone(courseId, result);
+}
 
 /** A file that is not there any more: the player opens the lesson again, as it is by now. */
 async function playbackOf(courseId: string, itemId: string): Promise<ClientResult<Playback>> {
@@ -83,7 +87,7 @@ export const previewCalls = (progress: PreviewProgress, courseId: string): Lesso
     const result = await openLesson(id, itemId);
     return result.ok ? { ok: true, data: progress.opened(result.data) } : result;
   },
-  readItemPage: readWords,
+  readItemPage: (lesson) => readWords(courseId, lesson),
   confirmFinished: async (attemptId) => known(progress.finish(attemptId)),
   sendProgress: async (attemptId, report) => known(progress.watched(attemptId, report)),
   renewPlayback: (attemptId) => playbackOf(courseId, attemptId),
