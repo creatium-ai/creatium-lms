@@ -1,5 +1,6 @@
 'use client';
 
+import { unstable_isUnrecognizedActionError } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -25,6 +26,13 @@ function set(next: OldPageState): void {
 
 export const isPageOld = (): boolean => state.isOld;
 
+/** Skip automatic reads that would discard a draft. Access checks and retries still use the router. */
+export function refreshAfterChange(router: { refresh: () => void }): void {
+  if (!isPageOld()) {
+    router.refresh();
+  }
+}
+
 /** The server does not have something of this page any more. Opens the notice, also once more. */
 export function markOld(): void {
   if (!state.isAsked) {
@@ -37,7 +45,7 @@ export function markOld(): void {
  * old page. Nothing was done then, so what was filled in has to stay in sight: the notice says so.
  */
 export const unlessOld = <T>(sent: Promise<T>, lost: T): Promise<T | null> =>
-  sent.catch(() => (state.isAsked ? null : lost));
+  sent.catch((error: unknown) => (unstable_isUnrecognizedActionError(error) ? null : lost));
 
 let closings = 0;
 

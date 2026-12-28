@@ -1,3 +1,4 @@
+import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +12,9 @@ import { LearnersSection } from '../LearnersSection';
 import { toRow } from '../model';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+
   useRouter: () => router,
   usePathname: () => '/admin/courses/c1',
 }));
@@ -151,7 +154,10 @@ describe('a save without an answer', () => {
 
   it('keeps the date that was typed when the page is from before an update', async () => {
     type();
-    await save(markOld);
+    await save(() => {
+      markOld();
+      throw new UnrecognizedActionError('no such action');
+    });
     await waitFor(() => expect(button('Save').getAttribute('aria-busy')).not.toBe('true'));
     expect(typed().value).toBe('2990-06-01');
     expect(screen.queryByText(/ saved$/)).toBeNull();
@@ -161,6 +167,7 @@ describe('a save without an answer', () => {
 
   it.each([
     ['on a page of today', () => undefined],
+    ['while an unrelated update notice is open', markOld],
     ['on an old page, when it is the connection this time', () => (markOld(), closeNotice())],
   ])('lists who is not known to be saved %s', async (_when, before) => {
     before();

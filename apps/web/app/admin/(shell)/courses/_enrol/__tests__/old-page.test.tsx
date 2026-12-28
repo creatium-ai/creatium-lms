@@ -1,3 +1,4 @@
+import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -6,7 +7,10 @@ import { enrolRoundAction, searchPeopleAction } from '../../_actions/actions';
 import { EnrolPeople } from '../EnrolPeople';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => router,
+}));
 vi.mock('../../_actions/actions', () => ({
   assignCourseAction: vi.fn(),
   countAssignmentAction: vi.fn(),
@@ -26,7 +30,7 @@ const DATE = '2999-01-12';
 /** As a page from before an update hears it: the notice opens, and no answer comes. */
 const refusedAsOld = async (): Promise<never> => {
   markOld();
-  throw new Error('no such action');
+  throw new UnrecognizedActionError('no such action');
 };
 
 /** Everyone ticked and a date typed, then sent. */
@@ -73,10 +77,12 @@ describe('enrolling from a page from before an update', () => {
     const dialog = await enrolEveryone();
     const told = '10 of 12 people enrolled. 2 not enrolled.';
     expect(await dialog.findByText(told)).toBeTruthy();
+    expect(dialog.getAllByText(/not enrolled because the LMS was updated/)).toHaveLength(2);
     fireEvent.click(dialog.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(enrolRoundAction).toHaveBeenCalledTimes(3));
     expect(await dialog.findByText(told)).toBeTruthy();
     expect(searchPeopleAction).toHaveBeenCalledTimes(1);
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 });
 

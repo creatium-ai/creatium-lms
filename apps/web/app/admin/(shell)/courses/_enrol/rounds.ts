@@ -12,6 +12,7 @@ export type EnrolOutcome =
   | 'gone'
   | 'forbidden'
   | 'signed_out'
+  | 'not_enrolled'
   | 'unreachable'
   | 'failed';
 
@@ -27,7 +28,12 @@ export type SendRound = (userIds: string[]) => Promise<Enrolled[]>;
 // After one of these every later round would get the same answer.
 const STOPS: ReadonlySet<EnrolOutcome> = new Set(['forbidden', 'signed_out']);
 // Trying these again can end differently.
-const WORTH_RETRYING: ReadonlySet<EnrolOutcome> = new Set(['unreachable', 'failed', 'deactivated']);
+const WORTH_RETRYING: ReadonlySet<EnrolOutcome> = new Set([
+  'unreachable',
+  'failed',
+  'deactivated',
+  'not_enrolled',
+]);
 
 export const canRetry = ({ outcome }: Enrolled): boolean => WORTH_RETRYING.has(outcome);
 
@@ -63,7 +69,7 @@ export async function enrolInRounds(
     const stopped = results.find(({ outcome }) => STOPS.has(outcome));
     const answers = stopped ? allWith(round, stopped.outcome) : await answersFor(round, send);
     if (answers === null) {
-      const left = allWith(userIds.slice(results.length), 'unreachable');
+      const left = allWith(userIds.slice(results.length), 'not_enrolled');
       return results.length === 0 ? null : [...results, ...left];
     }
     results.push(...answers);

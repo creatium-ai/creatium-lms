@@ -1,3 +1,4 @@
+import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
 import { GROUP_LIMITS } from '@open-lms/contracts';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,7 +10,10 @@ import type { Chosen } from '../choice';
 import { EnrollChosen } from '../EnrollChosen';
 
 const refresh = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ refresh }),
+}));
 const actions = vi.hoisted(() => ({
   enrol: vi.fn(),
   courses: vi.fn(),
@@ -31,7 +35,7 @@ const people = (count: number): Chosen =>
 /** As a page from before an update hears it: the notice opens, and no answer comes. */
 const refusedAsOld = async (): Promise<never> => {
   markOld();
-  throw new Error('no such action');
+  throw new UnrecognizedActionError('no such action');
 };
 const lost = async (): Promise<never> => {
   throw new Error('network');

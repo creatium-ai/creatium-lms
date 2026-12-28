@@ -1,12 +1,19 @@
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { Dialog } from '@open-lms/maker-ui';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { useRouter } from 'next/navigation';
 import { useState, type ContextType, type JSX } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
+import { useLive } from '../../(learner)/_course/use-live';
+import { RetryButton } from '../../admin/_ui/StateActions';
+import { reloadPage } from '../../_lms/leave';
 import { UPDATE_COPY as C } from '../copy';
-import { forgetOldPage } from '../old-page';
+import { forgetOldPage, markOld, refreshAfterChange } from '../old-page';
 import { OldPage } from '../OldPage';
+
+vi.mock('../../_lms/leave', () => ({ reloadPage: vi.fn() }));
 
 const send = vi.hoisted(() => vi.fn<() => Promise<Response>>());
 // Before the page is watched, which keeps the browser's own `fetch` for good.
@@ -22,13 +29,13 @@ const HOOKS_OWN_WORDS = 'This may not have been saved.';
 
 /** A form like those of the app: it catches a failure itself, and reads the page again. */
 function Form({ readsAgain = false }: { readsAgain?: boolean }): JSX.Element {
-  const { refresh: again } = useRouter();
+  const pageRouter = useRouter();
   const [said, setSaid] = useState('');
   const save = async (): Promise<void> => {
     const answer = await window.fetch('/admin/people', { method: 'POST' }).catch(() => null);
     setSaid(answer?.ok ? 'Saved.' : HOOKS_OWN_WORDS);
     if (readsAgain) {
-      again();
+      refreshAfterChange(pageRouter);
     }
   };
   return (
@@ -80,6 +87,54 @@ it('leaves a bar after it is closed, and the focus where it was', async () => {
   expect(screen.getByRole('status').textContent).toBe(C.bar);
   expect(screen.getByRole('button', { name: C.reload })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' }));
+});
+
+it('keeps Reload in the keyboard loop of the dialog under the notice', async () => {
+  const user = userEvent.setup();
+  open(
+    <Dialog open title="Editing" onClose={vi.fn()}>
+      <Form />
+    </Dialog>,
+  );
+  await press();
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(notice()).toBeNull());
+  const dialog = within(screen.getByRole('dialog', { name: 'Editing' }));
+  const reload = await dialog.findByRole('button', { name: C.reload });
+  dialog.getByLabelText('Name').focus();
+  await user.tab({ shift: true });
+  expect(document.activeElement).toBe(reload);
+  await user.keyboard('{Enter}');
+  expect(reloadPage).toHaveBeenCalledOnce();
+});
+
+function Course() {
+  const live = useLive(
+    'course',
+    async () => ({ ok: true, data: 'course' }),
+    (name) => name,
+  );
+  return (
+    <button onClick={() => live.fail({ code: 'deactivated', requestId: null })}>
+      Check access
+    </button>
+  );
+}
+
+it('lets the access guard replace the course on an old page', async () => {
+  open(<Course />);
+  act(markOld);
+  await closeNotice();
+  fireEvent.click(screen.getByText('Check access'));
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it('allows an explicit retry after the notice closes', async () => {
+  open(<RetryButton />);
+  act(markOld);
+  await closeNotice();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(refresh).toHaveBeenCalledOnce();
 });
 
 it('comes back at the next press, once, beside the same bar', async () => {

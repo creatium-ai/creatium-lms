@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { refreshAfterChange } from '../_update/old-page';
 import { disconnectGoogleAction } from './actions';
 
 export const GOOGLE_COPY = {
@@ -40,7 +41,7 @@ export function useGoogleLink() {
     sending.current = false;
     setState(isGone ? 'gone' : 'failed');
     if (isGone) {
-      router.refresh();
+      refreshAfterChange(router);
     }
   };
   return {

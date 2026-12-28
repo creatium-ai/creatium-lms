@@ -3,7 +3,7 @@
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
-import { unlessOld } from '../../../../_update/old-page';
+import { refreshAfterChange, unlessOld } from '../../../../_update/old-page';
 import * as Choice from '../../people/_choose/styles';
 import { useHeight } from '../../people/_choose/useHeight';
 import { changeBulkDueAction } from '../_actions/actions';
@@ -177,7 +177,7 @@ export function BulkDates({ courseId, listRef, ...list }: BulkProps): JSX.Elemen
     setEditing(null);
     if (finished) {
       setPicked([]);
-      router.refresh();
+      refreshAfterChange(router);
     }
   };
   const show = courseId && chosen.length > 0;

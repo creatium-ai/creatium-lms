@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { isFocusLost } from '../../../_ui/focus-lost';
 import { unassignCourseAction } from '../_actions/actions';
@@ -51,7 +52,7 @@ export function useUnassign(courseId: string, rows: readonly AssignedRow[]) {
     // After no answer it may still be removed later. Reading the page again while the LMS is down
     // would take this message away, and the message says to check.
     if (removed.current) {
-      router.refresh();
+      refreshAfterChange(router);
     } else if (result.kind === 'unreachable') {
       leaveStale();
     }

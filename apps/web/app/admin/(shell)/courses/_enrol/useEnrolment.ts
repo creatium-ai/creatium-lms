@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { enrolRoundAction } from '../_actions/actions';
 import type { Candidate } from '../_actions/enrol';
 import { useDue, type DueForm } from '../_due/useDue';
@@ -47,7 +48,7 @@ function useSending(courseId: string, due: DueForm) {
       return;
     }
     setStep({ kind: 'finished', results: [...settled, ...results] });
-    router.refresh();
+    refreshAfterChange(router);
   };
   return { step, enrol };
 }

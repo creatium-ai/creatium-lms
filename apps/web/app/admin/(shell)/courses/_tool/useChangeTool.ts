@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import type { Course } from '../../../../_api/course-shape';
 import { changeToolAction } from '../_actions/actions';
 import type { ChangeToolResult } from '../_actions/tool';
@@ -38,7 +39,7 @@ function useSend(courseId: string, onSend: () => void) {
       return false;
     }
     setIsDone(true);
-    router.refresh();
+    refreshAfterChange(router);
     return true;
   };
   const forget = () => {

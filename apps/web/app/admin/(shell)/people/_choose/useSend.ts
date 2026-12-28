@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { merged, retryIds, type Answer } from './results';
 
 export type Step =
@@ -32,7 +33,7 @@ export function useSend(send: Send) {
       return;
     }
     setStep({ kind: 'finished', answers: before ? merged(before, answers) : answers });
-    router.refresh();
+    refreshAfterChange(router);
   };
 
   return {

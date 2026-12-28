@@ -1,31 +1,14 @@
 'use client';
 
 import { Button, Dialog, WINDOW_HEIGHT } from '@open-lms/maker-ui';
-import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { reloadPage } from '../_lms/leave';
 import { watchOwnCalls } from '../_lms/page-lms';
 import { UPDATE_COPY as C } from './copy';
-import { closeNotice, isPageOld, useOldPage } from './old-page';
+import { DialogReload } from './DialogReload';
+import { closeNotice, useOldPage } from './old-page';
 import { Bar } from './OldPage.styles';
 import { watchFiles } from './watch';
-
-/**
- * Reading an old page again would load all of it anew, and what is typed there would be gone. Some
- * screens do so by themselves after a change. Nothing happens then: the bar offers the reload, and the
- * change itself may have worked, so there is nothing to say of it.
- */
-function useKeptRouter() {
-  const router = useContext(AppRouterContext);
-  return useMemo(
-    () =>
-      router && {
-        ...router,
-        refresh: () => (isPageOld() ? undefined : router.refresh()),
-      },
-    [router],
-  );
-}
 
 const ROOM = '--maker-window-top';
 const SHELL = '--maker-shell-height';
@@ -67,6 +50,7 @@ function Notice() {
           </Button>
         ) : null}
       </Bar>
+      {isTold && !isAsked ? <DialogReload /> : null}
       <Dialog
         open={isAsked}
         size="sm"
@@ -89,15 +73,14 @@ function Notice() {
 
 /** Says it, once for the whole page, when the page is from before an update of the LMS. */
 export function OldPage({ children }: { children: ReactNode }) {
-  const router = useKeptRouter();
   useEffect(() => {
     watchOwnCalls();
     return watchFiles();
   }, []);
   return (
-    <AppRouterContext value={router}>
+    <>
       <Notice />
       {children}
-    </AppRouterContext>
+    </>
   );
 }

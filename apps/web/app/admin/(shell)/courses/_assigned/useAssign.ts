@@ -3,6 +3,7 @@
 import type { DueDate } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { assignCourseAction, countAssignmentAction } from '../_actions/actions';
 import type { AssignResult, Audience, CountResult, Finishers } from '../_actions/assign';
 import { useDue } from '../_due/useDue';
@@ -90,7 +91,7 @@ export function useAssign(onAssigned: OnAssigned) {
     sending.current = false;
     setSaving(false);
     if (result.kind === 'assigned') {
-      router.refresh();
+      refreshAfterChange(router);
       onAssigned(choice, result.created);
     } else {
       unsure.current ||= result.kind === 'unreachable';
@@ -104,7 +105,7 @@ export function useAssign(onAssigned: OnAssigned) {
    */
   const leave = (): void => {
     if (unsure.current) {
-      router.refresh();
+      refreshAfterChange(router);
     }
   };
 

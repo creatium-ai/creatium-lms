@@ -1,5 +1,6 @@
+import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { forgetOldPage, markOld } from '../../../../../_update/old-page';
+import { closeNotice, forgetOldPage, markOld } from '../../../../../_update/old-page';
 import {
   canRetry,
   enrolInRounds,
@@ -19,7 +20,7 @@ const count = (results: Enrolled[] | null, outcome: EnrolOutcome) =>
 /** As a page from before an update hears it: the notice opens, and no answer comes. */
 const refusedAsOld: SendRound = async () => {
   markOld();
-  throw new Error('no such action');
+  throw new UnrecognizedActionError('no such action');
 };
 
 afterEach(forgetOldPage);
@@ -40,6 +41,24 @@ describe('enrolling many people', () => {
     expect([count(results, 'unreachable'), count(results, 'enrolled')]).toEqual([10, 5]);
   });
 
+  it('keeps a lost reply uncertain when another request opened the notice', async () => {
+    const send = vi.fn(all('enrolled')).mockImplementationOnce(async () => {
+      markOld();
+      throw new Error('network');
+    });
+    const results = await enrolInRounds(ids(15), send, () => undefined);
+    expect([count(results, 'unreachable'), count(results, 'enrolled')]).toEqual([10, 5]);
+  });
+
+  it('recognizes a refused round even if the notice has closed', async () => {
+    const send: SendRound = async () => {
+      markOld();
+      closeNotice();
+      throw new UnrecognizedActionError('no such action');
+    };
+    expect(await enrolInRounds(ids(2), send, () => undefined)).toBeNull();
+  });
+
   it('has nothing to tell when the page is old from the first round on', async () => {
     const send = vi.fn(refusedAsOld);
     expect(await enrolInRounds(ids(25), send, () => undefined)).toBeNull();
@@ -50,7 +69,8 @@ describe('enrolling many people', () => {
     const send = vi.fn(refusedAsOld).mockImplementationOnce(all('enrolled'));
     const results = await enrolInRounds(ids(35), send, () => undefined);
     expect(send).toHaveBeenCalledTimes(2);
-    expect([count(results, 'enrolled'), count(results, 'unreachable')]).toEqual([10, 25]);
+    expect([count(results, 'enrolled'), count(results, 'not_enrolled')]).toEqual([10, 25]);
+    expect(count(results, 'unreachable')).toBe(0);
     expect(results?.map(({ userId }) => userId)).toEqual(ids(35));
   });
 

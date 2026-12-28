@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { publishCourseAction } from '../_actions/actions';
 import type { PublishResult } from '../_actions/publish';
@@ -40,7 +41,7 @@ export function usePublish(id: string, seen?: number): Publishing {
     }
     if (result.kind === 'modules_changed') {
       // Shows the lessons as they are now, for another look.
-      router.refresh();
+      refreshAfterChange(router);
     }
     sending.current = false;
     setBusy(false);

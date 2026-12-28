@@ -21,6 +21,11 @@ describe('what a course was when a change to it was begun', () => {
     );
   });
 
+  it('keeps every space of a stored category', () => {
+    const was = { category: ' Sales  EU ' };
+    expect(UpdateCourseBody.parse({ category: 'Sales', was }).was).toEqual(was);
+  });
+
   it('is trimmed as the change is', () => {
     const was = {
       title: ' Old ',

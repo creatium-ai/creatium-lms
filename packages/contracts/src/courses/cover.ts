@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PictureBody } from '../brand.js';
 
 /**
  * The photos a course can be given, by the names they are stored under: a name never changes and
@@ -29,3 +30,9 @@ export const CourseCover = z.object({
   coverVersion: z.guid().nullable(),
 });
 export type CourseCover = z.infer<typeof CourseCover>;
+
+/** An upload can replace only the version the editor saw. A first upload has no version yet. */
+export const CoursePictureBody = PictureBody.extend({
+  coverVersion: z.guid().toLowerCase().nullable().optional(),
+});
+export type CoursePictureBody = z.infer<typeof CoursePictureBody>;

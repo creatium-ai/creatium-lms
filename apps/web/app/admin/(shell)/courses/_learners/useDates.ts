@@ -1,6 +1,7 @@
 import type { ChangeEnrolmentBody, DueDate, OwnDueDate } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import type { DatesResult } from '../_actions/dates';
 import { draftOf } from '../_due/model';
 import { datesFailed, datesMoved, type Days } from './dates-copy';
@@ -43,13 +44,13 @@ function useSeen({ due = { kind: 'none' }, endsAt, send, onSaved }: DatesAsked) 
     const result = await send(body).catch(() => ({ kind: 'unreachable' }) as const);
     setSaving(false);
     if (result.kind === 'done') {
-      router.refresh();
+      refreshAfterChange(router);
       onSaved();
       return;
     }
     setRefused(result);
     if (result.kind === 'moved') {
-      startRefresh(() => router.refresh());
+      startRefresh(() => refreshAfterChange(router));
     }
   };
   const start = () => {
