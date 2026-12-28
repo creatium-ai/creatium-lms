@@ -164,7 +164,7 @@ describe('a new lesson from an uploaded video', () => {
   it('saves a new module first, as it needs an id to send to', async () => {
     show();
     await press(E.newModule);
-    await startNew('Untitled');
+    await startNew('Module 3');
     choose();
     await isDone();
     expect(vi.mocked(startUpload).mock.calls[0]?.[0]).toEqual({

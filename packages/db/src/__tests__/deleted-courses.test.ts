@@ -63,7 +63,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-search/search.ts found',
   ],
   'only published courses, and the database lets no deleted one be published': [
-    'due-reminders/letter.ts readRows',
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
@@ -115,6 +114,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     // These read other tables, which have the same name in them.
     'audit-log/parties.ts namesOf',
     'audit-log/parties.ts providersOf',
+    'audit-log/parties.ts titlesOf',
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [

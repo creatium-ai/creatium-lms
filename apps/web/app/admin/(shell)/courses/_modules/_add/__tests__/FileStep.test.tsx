@@ -55,7 +55,7 @@ function held() {
 beforeEach(async () => {
   sendFile.mockReset();
   renderInTheme(<Held />);
-  await press(EDITOR_COPY.addItemTo('Untitled'));
+  await press(EDITOR_COPY.addItemTo('Module 1'));
   await userEvent.click(button(new RegExp(`^${TILE.file.name}`)));
 });
 afterEach(cleanup);
@@ -75,7 +75,7 @@ describe('a lesson that is a file', () => {
     expect(told()).toContain('PDF, 2.3 MB');
     expect(button(C.back)).toBeTruthy();
     expect(told()).toContain('How it will look');
-    expect(told()).toContain('Price list, in Untitled');
+    expect(told()).toContain('Price list, in Module 1');
 
     await press(C.addFile);
     expect(lessons()).toMatchObject([
@@ -86,7 +86,7 @@ describe('a lesson that is a file', () => {
       fileId: aLessonFile().fileId,
     });
     // Ready for the next one.
-    expect(told()).toContain('Price list added to Untitled.');
+    expect(told()).toContain('Price list added to Module 1.');
     expect(button(EDITOR_COPY.done)).toBeTruthy();
     expect(button(F.choose)).toBeTruthy();
     expect(nameField().value).toBe('');

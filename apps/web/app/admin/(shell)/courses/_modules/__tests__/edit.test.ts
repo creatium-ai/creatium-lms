@@ -126,7 +126,7 @@ describe('a save whose answer was lost', () => {
     expect(asSent(twice)).toBe(twice);
     const { edit, isMerged } = reconcile(twice, after);
     expect(isMerged).toBe(false);
-    expect(names(edit)).toEqual(['Untitled: a, b']);
+    expect(names(edit)).toEqual([': a, b']);
     expect(edit.log).toHaveLength(1);
   });
 
@@ -153,7 +153,7 @@ describe('a save whose answer was lost', () => {
     );
     const { edit, isMerged } = reconcile(sent, theirs);
     expect(isMerged).toBe(true);
-    expect(names(edit)).toEqual(['Untitled: a', 'Practice: ']);
+    expect(names(edit)).toEqual([': a', 'Practice: ']);
     expect(edit.draft[0]?.items[0]).toMatchObject({ key: 'x', id: 'x' });
   });
 
