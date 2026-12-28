@@ -83,6 +83,13 @@ describe('a page of a list', () => {
 });
 
 describe('the course list filters', () => {
+  it('accepts a request for subcategories with a category path', () => {
+    expect(
+      CourseListQuery.parse({ category: ' Sales / North ', includeSubcategories: 'true' }),
+    ).toMatchObject({ category: 'Sales / North', includeSubcategories: true });
+    expect(CourseListQuery.safeParse({ includeSubcategories: 'yes' }).success).toBe(false);
+  });
+
   it.each([
     ['true', true],
     ['false', false],

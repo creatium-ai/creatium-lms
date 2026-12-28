@@ -88,8 +88,8 @@ async function importAll(
   const { organisationId } = actor;
   // The order of the locks: the categories, who asks, the company, then the rows of courses. A
   // rename of a category waits for this, and finds the courses made here.
-  const categories = asked.map(({ category }) => category);
-  await holdCategories(tx, organisationId, categories);
+  const typed = asked.map(({ category }) => category);
+  const categories = await holdCategories(tx, organisationId, typed);
   if (!(await openScene(tx, actor, policy))) {
     return { status: 'not_allowed' };
   }
@@ -97,8 +97,9 @@ async function importAll(
   await holdOpenCompany(tx, organisationId, 'no key update');
 
   // The company is part of every id: whatever key is sent, it finds and makes nothing elsewhere.
-  const drafts = asked.map((course) => ({
+  const drafts = asked.map((course, at) => ({
     ...course,
+    category: categories[at] ?? null,
     id: sameId('course-import', organisationId, inSmallLetters(key), course.title),
   }));
   const ids = drafts.map(({ id }) => id);

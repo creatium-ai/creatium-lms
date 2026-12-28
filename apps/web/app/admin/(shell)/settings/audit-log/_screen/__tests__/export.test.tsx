@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anAuditEvent } from '../../../../../../../test/audit';
+import { COURSE_ID } from '../../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../../test/render';
 import { toAuditRow } from '../../_copy/sentence';
 import { NO_FILTERS, type AuditState } from '../../_state/address';
@@ -15,7 +16,7 @@ vi.mock('../../../../people/_pick/actions', () => ({ findPeopleAction: vi.fn() }
 const viewOf = (changes: Partial<AuditState> = {}, records = [anAuditEvent()]): AuditView => ({
   kind: 'records',
   state: { ...NO_FILTERS, ...changes },
-  names: { who: null, about: null },
+  names: { who: null, about: null, course: null },
   rows: records.map((record) => toAuditRow(record, { units: {}, connections: {} }, [])),
   next: null,
   total: records.length,
@@ -53,6 +54,13 @@ describe('Export CSV', () => {
     await waitFor(() => expect(saved).toEqual([expect.stringMatching(/^audit-log-[\d-]+\.csv$/)]));
     expect(send.mock.calls).toEqual([['/admin/settings/audit-log/export?group=roles']]);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the course when exporting from a later page', async () => {
+    send.mockResolvedValue(new Response('a'));
+    renderInTheme(<AuditScreen view={viewOf({ course: COURSE_ID, after: 'c2', page: 2 })} />);
+    await userEvent.click(button());
+    expect(send).toHaveBeenCalledWith(`/admin/settings/audit-log/export?course=${COURSE_ID}`);
   });
 
   it.each([

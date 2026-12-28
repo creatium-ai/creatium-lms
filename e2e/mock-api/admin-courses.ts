@@ -23,6 +23,7 @@ import {
   copyModules,
   counted,
   isDivided,
+  publishedUnseen,
   readModules,
   saveModules,
   stored,
@@ -40,7 +41,7 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
-import { publishedUnseen } from './delete-seen.ts';
+import { publishedUnseen as deletedUnseen } from './delete-seen.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -271,12 +272,24 @@ function listed({ token, state, query }: Call): Course[] {
   );
 }
 
+function matchesCategory(value: string | null, category: string | null, nested: boolean): boolean {
+  if (category === null) {
+    return true;
+  }
+  if (category === '') {
+    return value === null;
+  }
+  const name = value?.toLowerCase();
+  return name === category || (nested && name?.startsWith(category + ' / ') === true);
+}
+
 function found(call: Call): Course[] {
   const { query } = call;
   const search = query.get('search')?.toLowerCase() ?? '';
   const published = query.get('published');
   const kind = query.get('kind');
   const category = query.get('category')?.toLowerCase() ?? null;
+  const nested = query.get('includeSubcategories') === 'true';
   const isMine = query.get('mine') === 'true';
   return listed(call)
     .filter(({ id }) => !isMine || call.state.made.has(id))
@@ -285,7 +298,7 @@ function found(call: Call): Course[] {
         course.title.toLowerCase().includes(search) &&
         (published === null || String(course.published) === published) &&
         (kind === null || course.content?.kind === kind) &&
-        (category === null || (course.category ?? '').toLowerCase() === category),
+        matchesCategory(course.category, category, nested),
     )
     .sort((one, other) => one.title.localeCompare(other.title));
 }
@@ -417,7 +430,11 @@ function deleteCourse({ token, state }: Call, course: Course): Answer {
   return ok({ id });
 }
 
-function setPublished({ token }: Call, course: Course, published: boolean): Answer {
+function setPublished({ token, body }: Call, course: Course, published: boolean): Answer {
+  const unseen = published ? publishedUnseen(token, course, body) : null;
+  if (unseen) {
+    return unseen;
+  }
   return published && !canOpen(token, course)
     ? failure('conflict')
     : ok(counted(token, Object.assign(course, { published })));
@@ -778,7 +795,7 @@ const ROUTES: readonly Route[] = [
       withCourse(
         call,
         id,
-        (course) => publishedUnseen(course, call.query) ?? deleteCourse(call, course),
+        (course) => deletedUnseen(course, call.query) ?? deleteCourse(call, course),
       ),
   },
   {
