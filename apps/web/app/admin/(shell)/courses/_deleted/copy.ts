@@ -1,6 +1,7 @@
 import { DELETED_COURSE_DAYS, type RestoredCourse } from '@open-lms/contracts';
 import type { Failure } from '../_actions/outcome';
 import { failureText } from '../_copy/reasons';
+import { nameOf } from '../_modules/draft';
 
 export const DELETED_TITLE = 'Deleted courses';
 
@@ -63,11 +64,30 @@ function lostText(lost: RestoredCourse['lost']): string | null {
 
 const NO_TOOL = 'Its outside tool was removed, so it is empty: add content before you publish it.';
 
+/** The lessons that opened a tool that is gone, by name while there are few. */
+function lessonsText(lessons: RestoredCourse['lessonsWithoutTool']): string | null {
+  if (!lessons) {
+    return null;
+  }
+  const { titles, count } = lessons;
+  const more = count - titles.length;
+  const names = titles.map((title) => `“${nameOf({ title })}”`);
+  const parts = more > 0 ? [...names, counted(more, 'more lesson')] : names;
+  const all = [parts.slice(0, -1).join(', '), ...parts.slice(-1)].filter(Boolean).join(' and ');
+  const another = count === 1 ? 'another one' : 'another one for each';
+  return `The outside tool of ${all} was removed. Choose ${another} before you publish the course.`;
+}
+
 export const restoredText = (
   course: string,
-  { lost, toolRemoved }: Omit<RestoredCourse, 'course'>,
+  { lost, toolRemoved, lessonsWithoutTool }: Omit<RestoredCourse, 'course'>,
 ): string =>
-  [`“${course}” is back as a draft.`, toolRemoved ? NO_TOOL : null, lostText(lost)]
+  [
+    `“${course}” is back as a draft.`,
+    toolRemoved ? NO_TOOL : null,
+    lessonsText(lessonsWithoutTool),
+    lostText(lost),
+  ]
     .filter((part) => part !== null)
     .join(' ');
 
@@ -76,6 +96,10 @@ export const goneText = (course: string): string => `“${course}” is deleted 
 /** Nobody saw what is in it now, so it is not deleted for good before someone looked. */
 export const deletedAgainText = (course: string): string =>
   `“${course}” was restored and deleted again since you opened this list, so it was not deleted for good. It may have changed. Look at it again first.`;
+
+/** The list is read again with this answer, so it stands there as it is now. */
+export const notRestoredText = (course: string): string =>
+  `“${course}” was not restored. It was restored and deleted again since you opened this list, so it may have changed.`;
 
 const ENROLLED_SINCE =
   'Someone was enrolled in this course after it was deleted, so it cannot be deleted for good. Restore it instead.';

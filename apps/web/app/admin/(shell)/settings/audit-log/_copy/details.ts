@@ -34,6 +34,9 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   inOrder: 'lesson order',
   certificates: 'certificate settings',
   catalog: 'catalog visibility',
+  enabled: 'whether it asks for feedback',
+  withNames: 'whether answers show names',
+  questions: 'feedback questions',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
@@ -74,6 +77,7 @@ const learnerFields = (fields: string[]): string =>
     : fields.map((field) => LEARNER_FIELDS[field] ?? field).join(', ');
 // Only of use to a machine. A kept name is said already, as what the record is about.
 const UNSAID: readonly string[] = [
+  'fontVersion',
   'name',
   'ruleId',
   'afterCourseId',
@@ -138,6 +142,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   to: ([day = '']) => `Access ends: ${endDay(day)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
   version: ([version]) => `Package version ${version}`,
+  fontSlot: ([slot]) => `Font file ${slot}`,
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
@@ -145,6 +150,8 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...CATEGORY_DETAILS,
   ...EMAIL_DETAILS,
+  asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
+  pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
   ...MEMBERSHIP_DETAILS,
   ...TOOL_GROUP_DETAILS,
 };

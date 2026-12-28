@@ -135,7 +135,9 @@ describe('GET /courses/:courseId/modules', () => {
         {
           id,
           title: null,
-          items: [{ id, title: 'Safety', description: null, content, started: false }],
+          items: [
+            { id, title: 'Safety', description: null, content, started: false, package: null },
+          ],
         },
       ],
     });

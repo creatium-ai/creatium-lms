@@ -12,6 +12,8 @@ import { callApi, type ApiCallContext, type ApiResult } from './call';
 
 const Provider = z.string().regex(/^[a-z0-9_]{1,64}$/);
 const NOT_FOUND = 404;
+// The API gives the provider 25 seconds. Giving up before it would leave the person without its answer.
+const FINISH_TIMEOUT_MS = 30_000;
 
 const refused = <T>(code: 'not_found' | 'validation_failed', status: number): ApiResult<T> => ({
   ok: false,
@@ -81,7 +83,10 @@ export async function finishConnection(
     return refused('validation_failed', 400);
   }
   return callApi(
-    { method: 'POST', path: '/me/connectors/finish', body: body.data, shape: FinishedSignIn },
+    {
+      ...{ method: 'POST', path: '/me/connectors/finish' },
+      ...{ body: body.data, shape: FinishedSignIn, timeoutMs: FINISH_TIMEOUT_MS },
+    },
     context,
   );
 }

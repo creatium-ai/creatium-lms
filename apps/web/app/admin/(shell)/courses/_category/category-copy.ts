@@ -9,6 +9,7 @@ export const RENAME_COPY = {
   merging: 'Merging…',
   cancel: 'Cancel',
   name: 'Name',
+  scope: 'Subcategories keep their current names and paths.',
   needed: 'Give the category a name.',
 } as const;
 

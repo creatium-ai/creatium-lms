@@ -31,6 +31,7 @@ import { actorOf } from '../people/answer.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
+import { packageTeller } from './package-seen.js';
 import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
@@ -38,8 +39,14 @@ const PATH = '/courses/:courseId/modules';
 
 const conflict = (message: string) => () => new ApiError('conflict', message);
 
+const publishedMeanwhile = () =>
+  new ApiError('conflict', 'This course was published meanwhile, so nothing was saved', [
+    { path: 'wasPublished', message: 'Learners get what is saved now. Send true to save it' },
+  ]);
+
 const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   not_found: noSuchCourse,
+  published_meanwhile: publishedMeanwhile,
   modules_changed: () =>
     new ApiError('modules_changed', 'Someone else changed this course, so nothing was saved'),
   started: conflict('People have started this course, so it cannot be divided into modules'),
@@ -81,11 +88,12 @@ export async function toCourseModules(
   const items = modules.flatMap((module) => module.items);
   const ids = items.flatMap(({ videoId }) => videoId ?? []);
   const files = await videoFiles(db, organisationId, ids);
+  const packageOf = await packageTeller(db, organisationId, course.courseId, items);
   return {
     ...course,
     modules: modules.map((module) => ({
       ...module,
-      items: module.items.map((item) => toItem(item, files)),
+      items: module.items.map((item) => ({ ...toItem(item, files), package: packageOf(item) })),
     })),
   };
 }
@@ -180,6 +188,7 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
       const result = await saveCourseModules(db(), actorOf(principal, requestId), {
         courseId: params.courseId,
         revision: body.revision,
+        wasPublished: body.wasPublished,
         modules: body.modules.map(toSentModule),
         mayOpenAt: mayOpenAt(lti),
       });

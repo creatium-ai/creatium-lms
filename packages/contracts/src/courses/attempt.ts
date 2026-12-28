@@ -5,11 +5,18 @@ import { Cmi5Launch } from './cmi5.js';
 import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
+import { LearnerFileFields } from './learner-file-fields.js';
 import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
 import { ScormLaunch } from './scorm.js';
 import { Stretch } from './seen.js';
 import { Playback, VideoBefore } from './video.js';
+
+export {
+  DEFAULT_LEARNER_FIELDS,
+  LEARNER_FIELD_LABELS,
+  LearnerFileField,
+} from './learner-file-fields.js';
 
 const Timestamp = z.iso.datetime();
 
@@ -234,8 +241,13 @@ const NOT_BOTH = { path: ['groupId'], error: 'Choose a team or a group, not both
 export const CourseLearnersQuery = PageQuery.extend(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
 export type CourseLearnersQuery = z.infer<typeof CourseLearnersQuery>;
 
-/** What a CSV file of the people is narrowed by: the list's own filter, without its pages. */
-export const LearnersFileQuery = z.strictObject(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
+/** The list's filters without its pages, and optional columns in file order. */
+export const LearnersFileQuery = z
+  .strictObject({
+    ...LEARNER_FILTER,
+    fields: LearnerFileFields.optional(),
+  })
+  .refine(notBoth, NOT_BOTH);
 export type LearnersFileQuery = z.infer<typeof LearnersFileQuery>;
 
 /** The most people one CSV file holds, as in the audit log's. More are refused, never cut short. */

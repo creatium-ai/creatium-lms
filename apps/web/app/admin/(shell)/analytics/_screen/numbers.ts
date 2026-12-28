@@ -1,4 +1,5 @@
 import type { LearningSummary, ReportCourse, UnitProgress } from '@open-lms/contracts';
+import { percentDone } from '../../../_ui/percent';
 import type { PeriodDays } from './address';
 
 const WHOLE = 100;
@@ -8,16 +9,9 @@ export const LOW_PERCENT = 60;
 const COUNT = new Intl.NumberFormat('en-US');
 export const countText = (count: number): string => COUNT.format(count);
 
-/** A share in whole percent. Only nothing reads as 0% and only everything reads as 100%. */
-export function percentOf(part: number, all: number): number | null {
-  if (all === 0) {
-    return null;
-  }
-  if (part === 0 || part >= all) {
-    return part === 0 ? 0 : WHOLE;
-  }
-  return Math.min(WHOLE - 1, Math.max(1, Math.round((part / all) * WHOLE)));
-}
+/** A share in whole percent, as Home and the cards of the courses say it. Null of nothing. */
+export const percentOf = (part: number, all: number): number | null =>
+  all === 0 ? null : percentDone(part, all);
 
 export const UNKNOWN = '\u2014';
 export const percentText = (percent: number | null): string =>

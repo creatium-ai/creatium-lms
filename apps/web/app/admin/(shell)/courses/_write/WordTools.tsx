@@ -18,11 +18,11 @@ const read = ({ editor }: { editor: Editor }) => ({
 });
 
 /** Takes every look away, and leaves the words and where they lead to. */
-function plain(editor: Editor): void {
+export function plain(editor: Editor): void {
   MARKS.reduce((go, name) => go.unsetMark(name), editor.chain().focus()).run();
 }
 
-function SizeChoice({ editor, size }: { editor: Editor; size: string }): JSX.Element {
+export function SizeChoice({ editor, size }: { editor: Editor; size: string }): JSX.Element {
   const choose = (chosen: string) => {
     const go = editor.chain().focus();
     (chosen === '' ? go.unsetMark('size') : go.setMark('size', { size: chosen })).run();

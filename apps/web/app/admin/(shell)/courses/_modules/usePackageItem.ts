@@ -2,9 +2,10 @@
 
 import { useRef } from 'react';
 import type { CourseModules } from '../../../../_api/course-shape';
+import { foundIn, itemWith, shownId, type Found } from '../_package/found';
 import type { PackageUse } from '../_package/run';
 import type { StoredItem } from '../_package/send';
-import { usePackageUpload } from '../_package/usePackageUpload';
+import { useReplacing } from '../_package/useReplacing';
 import type { Draft, DraftItem, DraftModule } from './draft';
 
 /** Whether a file can go in now. A module or an item has to be stored before one can. */
@@ -33,17 +34,32 @@ interface Options {
   host: PackageHost;
   has: PackageUse['has'];
   place: Place;
+  /** The id of the package an item has, null for none. Left out when that is not known. */
+  shown?: string | null;
   only?: PackageUse['only'];
   /** The place has an id of its own from here on. */
   onPlaced?: (id: string, saved: CourseModules) => void;
+  /** Hears what a look found, to show it behind the dialog. Not called when the item is gone. */
+  onFound?: (stored: CourseModules) => void;
   onAdded: (stored: StoredItem) => void;
   onClose: () => void;
 }
 
+/** What the item has now. */
+async function lookAt({ host, place, onFound }: Options, courseId: string): Promise<Found> {
+  const stored = await host.read(courseId);
+  const found = foundIn(stored, 'item', place.idIn(stored) ?? '');
+  if (stored && found.kind === 'now') {
+    onFound?.(stored);
+  }
+  return found;
+}
+
 /** Uploads a package into a place of the course, after saving what was changed. */
-export function usePackageItem({ host, has, place, only, onPlaced, onAdded, onClose }: Options) {
+export function usePackageItem(options: Options) {
+  const { host, has, place, shown, only, onPlaced, onAdded, onClose } = options;
   const course = useRef('');
-  return usePackageUpload({
+  const use: PackageUse = {
     has,
     only,
     into: place.kind,
@@ -61,7 +77,8 @@ export function usePackageItem({ host, has, place, only, onPlaced, onAdded, onCl
         host.take(saved);
         onPlaced?.(id, saved);
       }
-      return { courseId, place: { kind: place.kind, id } };
+      // One that the save has just made is known from here on.
+      return { courseId, place: { kind: place.kind, id }, seen: shownId(itemWith(saved, id)) };
     },
     onStored: (stored) => {
       host.take(stored.course);
@@ -73,7 +90,9 @@ export function usePackageItem({ host, has, place, only, onPlaced, onAdded, onCl
         host.take(stored);
       }
     },
-  });
+  };
+  const look = () => lookAt(options, course.current);
+  return useReplacing(use, { shown, look });
 }
 
 /** A module has the same place in the list before and after a save. */
@@ -88,7 +107,7 @@ export const inPlaceOf = (draft: Draft, item: DraftItem): Place => {
   const index = draft[at]?.items.indexOf(item) ?? -1;
   return {
     kind: 'item',
-    idIn: (saved) => (saved ? saved.modules[at]?.items[index]?.id : item.id) ?? null,
+    idIn: (saved) => item.id ?? saved?.modules[at]?.items[index]?.id ?? null,
   };
 };
 

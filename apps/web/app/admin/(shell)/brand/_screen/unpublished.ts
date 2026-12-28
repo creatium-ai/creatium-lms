@@ -2,13 +2,14 @@ import type { PictureKind } from '../../../../_api/brand';
 import { COPY, PICTURE_NAMES } from './copy';
 
 /** What is published on its own: a picture, the colors, or the theme. */
-export type PartOf = PictureKind | 'look' | 'theme';
+export type PartOf = PictureKind | 'look' | 'theme' | 'font';
 
 /** What each part is called, in the order they have on the page. */
 const PART_NAMES: Readonly<Record<PartOf, string>> = {
   theme: COPY.theme,
   logo: COPY.logo,
   look: COPY.color,
+  font: 'Font',
   ...PICTURE_NAMES,
 };
 const ORDER = Object.keys(PART_NAMES) as PartOf[];

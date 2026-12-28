@@ -2,6 +2,7 @@ import { hexColour, hoverShade, readableOn, textOn } from './colour.js';
 import { oneLine, webUrl } from './escape.js';
 import { inviteHtml, type InviteColours, type InviteWords } from './invite-html.js';
 import { joiningLines, type Joining } from './invite-role.js';
+import { companyWords, plainName } from './names.js';
 import { sentenceText } from './sentence.js';
 import { MAIL_THEME } from './theme.js';
 
@@ -27,19 +28,9 @@ export interface MailContent {
 const expiryLine = (days: number): string =>
   `This link expires in ${days} ${days === 1 ? 'day' : 'days'}.`;
 
-// Some organisations already call themselves one.
-const platformOf = (organisationName: string): string =>
-  /\blearning platform$/i.test(organisationName) ? '' : ' learning platform';
-
-// Others have the word in their name.
-const articleOf = (organisationName: string): string =>
-  /^the\b/i.test(organisationName) ? '' : 'the ';
-
 function wordsOf(input: InviteMessageInput): InviteWords {
-  const organisationName = oneLine(input.organisationName);
-  const inviter = oneLine(input.inviterName ?? '');
-  const platform = platformOf(organisationName);
-  const the = articleOf(organisationName);
+  const { the, name: organisationName, platform } = companyWords(input.organisationName);
+  const inviter = plainName(input.inviterName ?? '');
   return {
     title: organisationName,
     preheader: `Accept your invitation to ${the}${organisationName}${platform}.`,
@@ -89,10 +80,10 @@ function inviteText(words: InviteWords, inviteUrl: string): string {
 /** The subject, the HTML and the plain text of an invite. Pure: the same input, the same mail. */
 export function inviteMessage(input: InviteMessageInput): MailContent {
   const words = wordsOf(input);
-  const { title } = words;
+  const { the, name, platform } = companyWords(input.organisationName);
   return {
     // Never a person's name: a subject is shown in places the mail itself is not.
-    subject: `You've been invited to join ${articleOf(title)}${title}${platformOf(title)}`,
+    subject: `You've been invited to join ${the}${name}${platform}`,
     html: inviteHtml(words, inviteColours(input.primaryColor), {
       url: input.inviteUrl,
       logoUrl: webUrl(input.logoUrl),

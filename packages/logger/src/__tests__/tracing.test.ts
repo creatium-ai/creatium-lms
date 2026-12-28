@@ -87,7 +87,7 @@ describe('initTracing', () => {
       expect(span.attributes).toEqual({
         ...rest,
         'url.path': kept,
-        'url.full': `http://api:4000${kept}?t=1`,
+        'url.full': `http://api:4000${kept}?[Redacted]`,
       });
       await provider.shutdown();
     },
@@ -105,10 +105,9 @@ describe('initTracing', () => {
     const span = trace.getTracer('test').startSpan('GET', { attributes }) as unknown as {
       attributes: Record<string, unknown>;
     };
-    const left = encodeURIComponent('https://content.example.test/cmi5/fetch/');
     expect(span.attributes).toEqual({
       'url.path': '/cmi5/fetch/[Redacted]',
-      'url.full': `http://content:4000/cmi5/play/[Redacted]/index.html?fetch=${left}[Redacted]&actor=a`,
+      'url.full': 'http://content:4000/cmi5/play/[Redacted]/index.html?[Redacted]',
     });
     await provider.shutdown();
   });
@@ -127,7 +126,7 @@ describe('initTracing', () => {
     };
     expect(span.attributes).toEqual({
       'url.path': '/invite/[Redacted]',
-      'url.full': 'http://api:4000/invites/open/[Redacted]?from=mail',
+      'url.full': 'http://api:4000/invites/open/[Redacted]?[Redacted]',
       'http.target': '/invite/[Redacted]/',
       'http.route': '/invites/open/:token',
     });
@@ -174,6 +173,33 @@ describe('initTracing', () => {
       attributes: { 'url.path': path },
     }) as unknown as { attributes: Record<string, unknown> };
     expect(span.attributes).toEqual({ 'url.path': path });
+    await provider.shutdown();
+  });
+
+  it('leaves out what somebody typed and where they are, as the request log does', async () => {
+    const provider = startTracing();
+    const kept = { 'url.path': '/people/7', 'server.address': 'api', 'http.route': '/people/:id' };
+    const attributes = {
+      ...kept,
+      'url.query': 'q=ada%40example.test',
+      'url.full': 'http://api:4000/people/7?q=ada%40example.test&page=2',
+      'http.target': '/people/7?q=ada%40example.test',
+      'client.address': '203.0.113.9',
+      'network.peer.address': '203.0.113.10',
+      'user_agent.original': 'Browser/1.0',
+    };
+    const span = trace.getTracer('test').startSpan('GET', { attributes }) as unknown as {
+      attributes: Record<string, unknown>;
+    };
+    expect(span.attributes).toEqual({
+      ...kept,
+      'url.query': '[Redacted]',
+      'url.full': 'http://api:4000/people/7?[Redacted]',
+      'http.target': '/people/7?[Redacted]',
+      'client.address': '[Redacted]',
+      'network.peer.address': '[Redacted]',
+      'user_agent.original': '[Redacted]',
+    });
     await provider.shutdown();
   });
 

@@ -102,7 +102,13 @@ describe('a role given after the invite', () => {
 
     expect(await findOpenInvite(w.db, tokenHash, NOW)).toBeUndefined();
     const system = (await auditAbout(w.db, personId)).filter((e) => e.actorId === null);
-    expect(system).toMatchObject([{ action: 'person.updated', details: { changed: ['invite'] } }]);
+    expect(system).toHaveLength(2);
+    expect(system).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'person.updated', details: { changed: ['invite'] } }),
+        expect.objectContaining({ action: 'role.given', details: { role: 'it_admin' } }),
+      ]),
+    );
   });
 
   it('keeps the link for a duplicate, a refused role and a removal', async () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import type { ConnectorChange } from '../_actions/change';
 import { problemText } from './copy';
 
@@ -25,6 +26,7 @@ export function useChange(onDone: () => void): Change {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const sending = useRef(false);
+  const leaveStale = useFreshAfterLeaving();
   const run: Change['run'] = async (send) => {
     if (sending.current) {
       return;
@@ -38,6 +40,8 @@ export function useChange(onDone: () => void): Change {
     setProblem(problemText(result));
     if (result.kind === 'done') {
       onDone();
+    } else if (result.kind === 'unreachable') {
+      leaveStale();
     }
   };
   return { busy, problem, run };

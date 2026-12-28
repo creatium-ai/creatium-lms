@@ -6,7 +6,7 @@ const KEYS = 'http://keycloak:8080/realms/lms/protocol/openid-connect/certs';
 const BASE = { OIDC_ISSUER: ISSUER, OIDC_AUDIENCE: 'lms-web' };
 const answering = (body: unknown, ok = true) =>
   vi.fn(() =>
-    Promise.resolve({ ok, status: ok ? 200 : 503, json: () => Promise.resolve(body) }),
+    Promise.resolve(new Response(JSON.stringify(body), { status: ok ? 200 : 503 })),
   ) as unknown as typeof fetch;
 
 describe('adminMfaLine', () => {

@@ -1,4 +1,4 @@
-import type { ItemContentInput, SavedItem, SavedModule } from '@open-lms/contracts';
+import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
 
 /** An item while the course is being put together. */
@@ -14,6 +14,8 @@ export interface DraftItem {
   started: boolean;
   /** Set while it is new and as it was picked from the library: a save has it copied from there. */
   libraryItemId?: string;
+  /** The package it plays as it is stored. Left out when that is not known. */
+  package?: ItemPackage | null;
 }
 
 export interface DraftModule {

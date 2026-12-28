@@ -7,7 +7,7 @@ import {
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { type LtiContext } from './context.js';
-import { reasonOf } from '../errors.js';
+import { codeOf } from '../errors.js';
 import { answerOAuthError, hashOf, newSecret, readForm, UUID } from './http.js';
 
 const NOT_GRANTED = {
@@ -46,7 +46,7 @@ function checked(ctx: LtiContext, tool: LtiToolRow, assertion: string) {
         level: 'error',
         msg: 'lti tool keys unavailable',
         toolId: tool.id,
-        error: reasonOf(err),
+        reason: codeOf(err),
       });
       return undefined;
     });

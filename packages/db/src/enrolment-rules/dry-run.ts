@@ -2,11 +2,18 @@ import { sql, type SQL } from 'drizzle-orm';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import { circleOf, type Circle } from './circle.js';
+import { existingRule } from './existing.js';
 import { missingOf, type Missing } from './target.js';
-import { type RuleOfCourse } from './types.js';
+import { type RuleOfCourse, type RuleRecord } from './types.js';
 
-export type RuleDryRun =
-  { status: 'counted'; people: number; alreadyEnrolled: number } | { status: Missing } | Circle;
+/** What saving the rule would do. `assigned`: this very audience has the course by a rule already. */
+export interface RuleCounts {
+  status: 'counted';
+  people: number;
+  alreadyEnrolled: number;
+  assigned?: Pick<RuleRecord, 'due'>;
+}
+export type RuleDryRun = RuleCounts | { status: Missing } | Circle;
 
 // The same people as the matching branch of the view "enrolment_rule_matches".
 function coveredBy({ organisationId, target }: RuleOfCourse): SQL {
@@ -48,5 +55,8 @@ export async function dryRunEnrolmentRule(db: Database, rule: RuleOfCourse): Pro
         where u.organisation_id = ${rule.organisationId} and u.status <> 'deactivated'
           and u.id in (${coveredBy(rule)})`,
   );
-  return { status: 'counted', people: counted.people, alreadyEnrolled: counted.enrolled };
+  const { people, enrolled: alreadyEnrolled } = counted;
+  const there = await existingRule(db, rule);
+  const assigned = there ? { assigned: { due: there.due } } : {};
+  return { status: 'counted', people, alreadyEnrolled, ...assigned };
 }

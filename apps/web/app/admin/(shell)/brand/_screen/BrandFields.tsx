@@ -6,7 +6,7 @@ import { useId, type JSX } from 'react';
 import adminHome from '../../../_ui/photos/home.webp';
 import { SIGN_IN_PHOTO } from '../../../_entry/photo';
 import { ColorDots } from '../../../_brand/ColorDots';
-import { FontPreview } from '../_font/FontPreview';
+import { CompanyFontCard } from '../_font/CompanyFontCard';
 import { ColorSample } from './ColorSample';
 import * as C from './color-styles';
 import { COPY, PICTURE_NAMES, PICTURE_PLACES } from './copy';
@@ -27,7 +27,7 @@ export interface BrandFieldsProps {
   logo: string;
   /** Companies have addresses of their own here, so a sign-in page can have its own picture. */
   ownAddress?: boolean;
-  /** Local design preview only. Fonts are separate from the published brand. */
+  /** With private storage off, allow only the local design preview. */
   previewFonts?: boolean;
 }
 
@@ -106,7 +106,7 @@ export function BrandFields({ logo, previewFonts, ...rest }: BrandFieldsProps): 
         onChange={brand.setTheme}
       />
       <LogoAndColor brand={brand} logo={logo} />
-      {previewFonts && <FontPreview />}
+      <CompanyFontCard preview={previewFonts} draft={brand.font} busy={brand.busy} />
       <Pictures {...rest} />
     </S.Groups>
   );
