@@ -1,13 +1,14 @@
 'use client';
 
+import { makerTokens } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
 
 // Keep the editor surround separate from the warm paper used elsewhere.
-const GROUND = '#f6f8f9';
-const TOOLS = '#e8eef1';
-const EDGE = '#ccd7dc';
-const MARGIN = '#dbe3e5';
-const PAGE = '#fff';
+const GROUND = makerTokens.teal['50'];
+const TOOLS = makerTokens.paper.white;
+const EDGE = makerTokens.border.default;
+const MARGIN = makerTokens.teal['100'];
+const PAGE = makerTokens.paper.white;
 
 const NARROW = '@media (max-width: 799.95px)';
 export const WIDE = '@media (min-width: 1280px)';
@@ -22,18 +23,18 @@ export const Header = styled('header')({
   position: 'sticky',
   top: 0,
   zIndex: 2,
-  padding: '6px 14px 0',
-  background: GROUND,
+  padding: '8px 16px 0',
+  background: PAGE,
   '& [role="toolbar"]': {
     justifySelf: 'stretch',
     background: TOOLS,
     borderColor: 'transparent',
-    padding: '3px 8px',
-    gap: 6,
+    padding: '4px 8px',
+    gap: 4,
     '& [data-palette]': { gap: 6 },
     '@media (pointer: fine) and (min-width: 1280px)': {
-      '& button': { width: 32, height: 34 },
-      '& select': { height: 34 },
+      '& button': { width: 32, height: 32 },
+      '& select': { height: 32 },
       '& svg': { width: 18, height: 18 },
     },
   },

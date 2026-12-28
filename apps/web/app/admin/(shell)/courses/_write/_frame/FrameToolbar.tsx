@@ -6,8 +6,9 @@ import type { JSX } from 'react';
 import type { useDesk } from '../Desk';
 import { LineTools } from '../LineTools';
 import { Tool } from '../Tool';
+import type { FrameView } from './EditorFrame';
 import type { Panel } from '../Toolbar';
-import { plain, SizeChoice } from '../WordTools';
+import { FontChoice, plain, SizeChoice } from '../WordTools';
 import { WRITE_COPY as C } from '../write-copy';
 import * as S from '../tool-styles';
 
@@ -18,6 +19,34 @@ function styleOf(editor: Editor) {
     return 'heading';
   }
   return editor.isActive('heading', { level: 3 }) ? 'small' : 'text';
+}
+
+const STEPS = ['small', '', 'large', 'huge'];
+
+function SizeStep({
+  editor,
+  size,
+  direction,
+}: {
+  editor: Editor;
+  size: string;
+  direction: 1 | -1;
+}): JSX.Element {
+  const next = STEPS[STEPS.indexOf(size) + direction];
+  const change = () => {
+    const go = editor.chain().focus();
+    (next ? go.setMark('size', { size: next }) : go.unsetMark('size')).run();
+  };
+  return (
+    <S.Tool
+      type="button"
+      aria-label={direction === 1 ? 'Increase text size' : 'Decrease text size'}
+      disabled={next === undefined}
+      onClick={change}
+    >
+      {direction === 1 ? '+' : '−'}
+    </S.Tool>
+  );
 }
 
 function Styles({ editor }: { editor: Editor }): JSX.Element {
@@ -43,7 +72,10 @@ function Styles({ editor }: { editor: Editor }): JSX.Element {
         <option value="heading">{C.heading}</option>
         <option value="small">{C.smallHeading}</option>
       </S.Style>
+      <FontChoice editor={editor} />
+      <SizeStep editor={editor} size={size} direction={-1} />
       <SizeChoice editor={editor} size={size} />
+      <SizeStep editor={editor} size={size} direction={1} />
     </S.Tools>
   );
 }
@@ -120,11 +152,22 @@ function History({ editor }: { editor: Editor }): JSX.Element {
 }
 
 /** On a wide screen, put the existing commands within reach without opening More. */
-export function FrameToolbar({ desk }: { desk: Desk }): JSX.Element {
+export function FrameToolbar({ desk, view }: { desk: Desk; view: FrameView }): JSX.Element {
   const { editor } = desk;
   return (
     <S.Toolbar role="toolbar" aria-label={C.tools}>
       <History editor={editor} />
+      <S.Style
+        aria-label="Zoom"
+        value={view.zoom}
+        onChange={(event) => view.setZoom(Number(event.target.value))}
+      >
+        {[80, 90, 100, 110, 120].map((percent) => (
+          <option key={percent} value={percent}>
+            {percent}%
+          </option>
+        ))}
+      </S.Style>
       <Styles editor={editor} />
       <Marks desk={desk} />
       <S.Tools>

@@ -32,30 +32,46 @@ describe('a share in whole percent', () => {
 
 describe('a count beside the period before', () => {
   it.each([
-    [112, 100, 'Up 12% on the 30 days before'],
-    [50, 100, 'Down 50% on the 30 days before'],
-    [1001, 1000, 'About the same as the 30 days before'],
-    [5, 0, 'None in the 30 days before'],
-    [0, 0, 'None in the 30 days before either'],
-  ])('%i after %i reads %s', (now, before, text) => {
-    expect(changeText(now, before, '30')).toBe(text);
+    [112, 100, '12 more', '12 more than in the 30 days before', true],
+    [50, 100, '50 fewer', '50 fewer than in the 30 days before', false],
+    [1001, 1000, '1 more', '1 more than in the 30 days before', true],
+    [12480, 480, '12,000 more', '12,000 more than in the 30 days before', true],
+    [0, 5, '5 fewer', '5 fewer than in the 30 days before', false],
+    [5, 5, 'Same', 'Same as in the 30 days before', undefined],
+    [5, 0, null, 'None in the 30 days before', undefined],
+    [0, 0, null, 'None in the 30 days before', undefined],
+  ] as const)('%i after %i reads %s', (now, before, note, spoken, more) => {
+    expect(changeText(now, before, '30')).toEqual({ note, spoken, more });
   });
 });
 
 describe('the figures', () => {
   it('are the ones the API gave, each beside the period before', () => {
     expect(figuresOf(aSummary(), '30')).toEqual([
-      { label: 'Completion rate', value: '49%', note: '60 of 122 enrollments' },
-      { label: 'Active learners', value: '118', note: 'In the last 30 days' },
-      { label: 'Completed', value: '97', note: 'Down 3% on the 30 days before' },
-      { label: 'Enrolled', value: '3,912', note: 'Up 30% on the 30 days before' },
+      { label: 'Completion rate', value: '49%', note: '60 of 122' },
+      { label: 'Active learners', value: '118', note: null },
+      {
+        label: 'Completed',
+        value: '97',
+        note: '3 fewer',
+        spoken: '3 fewer than in the 30 days before',
+        more: false,
+      },
+      {
+        label: 'Enrolled',
+        value: '3,912',
+        note: '912 more',
+        spoken: '912 more than in the 30 days before',
+        more: true,
+      },
     ]);
   });
 
   it.each([
-    ['7', '46', 'In the last 7 days'],
+    ['7', '46', null],
+    ['30', '118', null],
     // The API counts no further back.
-    ['90', '118', 'In the last 30 days'],
+    ['90', '118', 'in 30 days'],
   ] as const)('over %s days, active learners says which days it counts', (days, value, note) => {
     expect(figuresOf(aSummary(), days)[1]).toEqual({ label: 'Active learners', value, note });
   });
@@ -65,7 +81,7 @@ describe('the figures', () => {
     const figures = { ...FIGURES, completion };
     expect(figuresOf(aSummary({ figures }), '30')[0]).toMatchObject({
       value: '\u2014',
-      note: 'No one is enrolled in a published course',
+      note: 'No one enrolled',
     });
   });
 });

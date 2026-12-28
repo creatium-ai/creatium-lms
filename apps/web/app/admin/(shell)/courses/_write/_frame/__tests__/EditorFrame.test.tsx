@@ -120,6 +120,20 @@ describe('optional lesson editor frame', () => {
     expect(onWritten).toHaveBeenCalledWith({ title: 'After', pageId: ONE });
   });
 
+  it('zooms the lesson without changing its contents or saving', async () => {
+    const { body } = await show();
+    await choose('View', 'Zoom in');
+    expect(
+      body.closest<HTMLElement>('[style*="--sheet-zoom"]')?.style.getPropertyValue('--sheet-zoom'),
+    ).toBe('1.1');
+    await choose('View', 'Reset zoom');
+    expect(
+      body.closest<HTMLElement>('[style*="--sheet-zoom"]')?.style.getPropertyValue('--sheet-zoom'),
+    ).toBe('1');
+    expect(body.textContent).toContain('Keep these words.');
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
   it('opens and closes a live outline without writing content', async () => {
     await show();
     await choose('View', 'Show outline');
