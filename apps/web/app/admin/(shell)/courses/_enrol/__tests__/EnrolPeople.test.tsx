@@ -50,6 +50,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it('tries the same search from the beginning after a rejected cursor', async () => {
+  const dialog = await open();
+  vi.mocked(searchPeopleAction)
+    .mockResolvedValueOnce({ kind: 'people', people: [person('p4', 'Alex Lee')], next: 'old' })
+    .mockResolvedValueOnce({ kind: 'failed', requestId: null, restart: true });
+  fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'lee' } });
+  fireEvent.click(await dialog.findByRole('button', { name: 'Show more people' }));
+  fireEvent.click(await dialog.findByRole('button', { name: 'Try again' }));
+  await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
+  expect(searchPeopleAction).toHaveBeenNthCalledWith(3, { q: 'lee', after: 'old' });
+  expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'lee' });
+});
+
 describe('a dialog that opened with the page', () => {
   const button = () => screen.getByRole('button', { name: 'Enroll people' });
   const openWithPage = () =>
