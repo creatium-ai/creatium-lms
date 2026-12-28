@@ -5,6 +5,7 @@ import type { LessonReport as Report } from '@open-lms/contracts';
 import type { TableColumn } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { Suspense, use, type JSX } from 'react';
+import { ownName } from '../../../../_api/module-name';
 import { CalmTable } from '../../../_ui/calm-list';
 import { Fold, Folds, Lead } from '../../../_ui/Fold';
 import { Wrap } from '../_course/styles';
@@ -19,7 +20,8 @@ const columns: TableColumn<Lesson>[] = [
     header: 'Lesson',
     cell: ({ title, moduleTitle }) => (
       <Wrap>
-        {moduleTitle && (
+        {/* The report does not say at which place a module without a name is. */}
+        {ownName(moduleTitle) && (
           <Lead as="span">
             {moduleTitle}
             <br />

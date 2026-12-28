@@ -103,7 +103,9 @@ export const NameField = styled('input')(({ theme }) => ({
   borderRadius: 0,
   fontSize: 20,
   textOverflow: 'ellipsis',
-  '&:hover': { borderBottomColor: theme.maker.border.focused },
+  '&::placeholder': { color: theme.maker.text.secondary, fontWeight: 400, opacity: 1 },
+  // An empty name has to look like a field also where the pointer is elsewhere.
+  '&:hover, &:placeholder-shown': { borderBottomColor: theme.maker.border.focused },
   '&:focus-visible': { ...focusRing(theme), borderRadius: theme.maker.corner.controlSm },
 }));
 

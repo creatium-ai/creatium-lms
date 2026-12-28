@@ -1,5 +1,6 @@
 import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
+import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
@@ -21,14 +22,12 @@ export interface DraftItem {
 export interface DraftModule {
   key: string;
   id: string | null;
+  /** Empty while it has no name. */
   title: string;
   items: readonly DraftItem[];
 }
 
 export type Draft = readonly DraftModule[];
-
-/** What a module is called until it gets a name. */
-export const UNTITLED = 'Untitled';
 
 const NEW = /^new-(\d+)$/;
 
@@ -45,7 +44,7 @@ export function nextKey(draft: Draft): string {
 export const emptyModule = (key: string): DraftModule => ({
   key,
   id: null,
-  title: UNTITLED,
+  title: '',
   items: [],
 });
 
@@ -54,7 +53,7 @@ export const FIRST_DRAFT: Draft = [emptyModule('new-1')];
 
 /** Nothing was added, named or put in yet: only the empty module that is always there. */
 export const isUntouched = (draft: Draft): boolean =>
-  draft.length === 1 && draft.every(({ title, items }) => title === UNTITLED && items.length === 0);
+  draft.length === 1 && draft.every(({ title, items }) => title === '' && items.length === 0);
 
 export const isPackage = ({ kind }: ShownContent): boolean => kind === 'scorm' || kind === 'cmi5';
 
@@ -70,7 +69,7 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   return modules.map(({ id, title, items }) => ({
     key: id,
     id,
-    title: title ?? UNTITLED,
+    title: ownName(title),
     items: items.map((item) => ({ key: item.id, ...item })),
   }));
 }
@@ -94,8 +93,14 @@ export const oneLine = (text: string): string =>
     .replace(/\p{Cc}+/gu, ' ')
     .trim();
 
-/** A module's name as it is sent. One left empty is still untitled. */
-export const nameOf = ({ title }: Pick<DraftModule, 'title'>): string => oneLine(title) || UNTITLED;
+/** A module's name as it is sent: every module needs one. */
+export const nameOf = ({ title }: Pick<DraftModule, 'title'>): string => oneLine(title) || NO_NAME;
+
+/** What a module of the draft is called where it is spoken of. */
+export const calledIn = (
+  draft: Draft,
+  { key, title }: Pick<DraftModule, 'key' | 'title'>,
+): string => moduleName(title, draft.findIndex((module) => module.key === key) + 1);
 
 export const saysTheSame = (one: DraftItem, other: DraftItem | undefined): boolean =>
   one.title === other?.title &&
@@ -130,7 +135,8 @@ export const isWhatWasSent = (stored: Draft, sent: Draft): boolean =>
   sent.every((module, index) => {
     const other = stored[index];
     return (
-      other?.title === nameOf(module) &&
+      other !== undefined &&
+      nameOf(other) === nameOf(module) &&
       other.items.length === module.items.length &&
       module.items.every((item, at) => arrivedAs(item, other.items[at]))
     );

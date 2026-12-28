@@ -1,3 +1,4 @@
+import { ownName, placeName } from '../../../../_api/module-name';
 import { readableSize } from '../_upload/amounts';
 import type { AddedLessons } from './lessons';
 import type { AddedPackage } from './send';
@@ -98,13 +99,20 @@ const MOST_NAMED = 3;
 export const lessonsTitle = ({ count: lessons }: AddedLessons): string =>
   `${lessons} lessons are in the course`;
 
+const named = ({ title, place }: AddedLessons['modules'][number]): string =>
+  ownName(title) ? `“${title}”` : placeName(place);
+
 /** "In the modules Basics, Tools and Rules." */
 export function lessonsPlace({ modules }: AddedLessons): string {
   if (modules.length > MOST_NAMED) {
     return `In ${modules.length} modules, in the order of the package.`;
   }
-  const names = new Intl.ListFormat('en-US').format(modules.map((name) => `“${name}”`));
-  return modules.length === 1 ? `In the module ${names}.` : `In the modules ${names}.`;
+  const names = new Intl.ListFormat('en-US').format(modules.map(named));
+  const [first, ...others] = modules;
+  if (first && others.length === 0) {
+    return ownName(first.title) ? `In the module ${names}.` : `In ${names}.`;
+  }
+  return `In the modules ${names}.`;
 }
 
 export const versionText = (version: number): string =>

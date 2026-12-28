@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
 import { itemAt, placeOf } from './changes';
-import { isPackage, pageOf, type Draft, type DraftItem, type DraftModule } from './draft';
+import { calledIn, isPackage, pageOf, type Draft, type DraftItem, type DraftModule } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { MoveDialog } from './MoveDialog';
@@ -84,13 +84,13 @@ function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
 
 type ModuleProps = AskedProps & { module: DraftModule };
 
-function AskRemoveModule({ editor, module }: ModuleProps): JSX.Element {
-  const { title, items } = module;
+function AskRemoveModule({ draft, editor, module }: ModuleProps): JSX.Element {
+  const { items } = module;
   return (
     <ConfirmDialog
       open
       tone="danger"
-      title={C.removeModuleTitle(title)}
+      title={C.removeModuleTitle(calledIn(draft, module))}
       message={inOneLine([
         C.removeModule(items.length),
         items.some(({ started }) => started) && C.openedModule,

@@ -1,6 +1,6 @@
 import type { AttemptProgress } from '@open-lms/contracts';
 import type { MyItem, MyModule, MyOutline } from '../../_api/my-outline';
-import { UNTITLED } from '../../admin/(shell)/courses/_modules/draft';
+import { moduleName } from '../../_api/module-name';
 import { movedOn } from './moved-on';
 import type { Playable } from './use-course';
 
@@ -17,12 +17,12 @@ export interface Place {
 export const itemsOf = ({ modules }: MyOutline): MyItem[] =>
   modules.flatMap((module) => module.items);
 
-/** The editor saves a blank name as "Untitled". Number only the modules a learner sees. */
+/** One without a name is called by its place among the modules a learner sees. */
 export const visibleModules = (modules: MyModule[]): MyModule[] =>
   modules
     .filter(({ items }) => items.length > 0)
     .map((module, index) =>
-      module.title === UNTITLED ? { ...module, title: `Module ${index + 1}` } : module,
+      module.title === null ? module : { ...module, title: moduleName(module.title, index + 1) },
     );
 
 /** A course of one item is drawn as a course that was never divided: without a list of one line. */

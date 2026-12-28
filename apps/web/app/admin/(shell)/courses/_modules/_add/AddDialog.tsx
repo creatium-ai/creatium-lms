@@ -4,7 +4,8 @@ import { type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
-import type { Draft, DraftItem, DraftModule } from '../draft';
+import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft';
+import { EDITOR_COPY as C } from '../editor-copy';
 import { DirectLessons } from './DirectLessons';
 import type { DirectState } from './useDirectLessons';
 import { useAdding } from './useAdding';
@@ -36,8 +37,11 @@ export interface AddDialogProps {
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
   onInto: (moduleKey: string) => void;
-  /** A package was uploaded, and is stored as this item, or as so many of which this is the first. */
-  onUploaded: (item: DraftItem, module: DraftModule, count: number) => void;
+  /**
+   * A package was uploaded, and is stored as this item, or as so many of which this is the first.
+   * `into`: what its module is called.
+   */
+  onUploaded: (item: DraftItem, into: string, count: number) => void;
   /** A page is written on a screen of its own. */
   onWrite: () => void;
   onClose: () => void;
@@ -115,9 +119,11 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
   const { choice } = steps;
   const canGoBack = choice !== null && upload.stage.kind === 'choosing';
   const hasFoot = closing.isIdle;
-  const index = props.draft.findIndex((entry) => entry.key === props.module.key);
+  const { draft, module } = props;
   const into =
-    choice === null ? 'Module ' + (index + 1) + ': ' + props.module.title : props.module.title;
+    choice === null
+      ? C.moduleLabel(draft.indexOf(module) + 1, module.title)
+      : calledIn(draft, module);
   const goBack = direct.review ? direct.back : adding.toStart;
   return (
     <>
