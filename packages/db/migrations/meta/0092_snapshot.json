@@ -1,6 +1,6 @@
 {
-  "id": "afa19294-6b44-4a13-a487-307d649632d2",
-  "prevId": "42f26801-cf62-462e-a53c-e5268d7842ab",
+  "id": "b94ea185-ecfd-426c-bad5-d1b591c4408b",
+  "prevId": "399fd5e7-510e-4ca7-8c16-2367acbbfe7a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -206,6 +206,13 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
+        },
+        "write": {
+          "name": "write",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "groups_off": {
           "name": "groups_off",
@@ -786,6 +793,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "mail_begun_at": {
+          "name": "mail_begun_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "send_count": {
           "name": "send_count",
@@ -2443,6 +2456,12 @@
           "notNull": true,
           "default": "'person'"
         },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "action": {
           "name": "action",
           "type": "text",
@@ -2671,6 +2690,10 @@
         "audit_events_actor_type": {
           "name": "audit_events_actor_type",
           "value": "\"audit_events\".\"actor_type\" in ('person', 'scim_token')"
+        },
+        "audit_events_via": {
+          "name": "audit_events_via",
+          "value": "\"audit_events\".\"via\" in ('claude', 'chatgpt')"
         }
       },
       "isRLSEnabled": false

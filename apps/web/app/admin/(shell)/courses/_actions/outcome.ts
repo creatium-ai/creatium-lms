@@ -24,7 +24,7 @@ export type Failure =
    * `updatedAt` is that of the rest, when it was saved with it.
    */
   | { kind: 'no_picture'; why?: string; updatedAt?: string }
-  /** After a lost answer: the course has another category by now, and nothing was saved. */
+  /** The course has another category by now than the form showed, and nothing was saved. */
   | { kind: 'category_moved'; category: string }
   /** Someone else changed the same fields. `now`: the course as it is, null when it was not read. */
   | { kind: 'changed_meanwhile'; now: SeenForm | null }

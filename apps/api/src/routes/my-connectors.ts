@@ -104,8 +104,8 @@ function registerFinish(api: Api, db: () => Database, connectors: Connectors): v
       const token = await tokenOf(finished);
       const sealed = connectors.box.seal(token, { ...person, provider: id });
       const actor = actorOf(principal, requestId);
-      const agreed = finished.coachesMayUse ? coachSourcesOf(connectors, id) : [];
-      const { readyMadeClientId } = finished;
+      const { readyMadeClientId, coachesMayUse, beganAt: at } = finished;
+      const agreed = coachesMayUse ? { to: coachSourcesOf(connectors, id), at } : undefined;
       const connection = { provider: id, ...sealed, agreed, readyMadeClientId };
       const result = await saveOwnConnection(db(), actor, OWN, connection);
       if (result !== 'saved') {

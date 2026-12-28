@@ -72,6 +72,8 @@ const SWITCHES = { fields: ['inOrder'] } as const;
 export interface TheirChanges extends Kept<FormValues> {
   /** They changed something nobody typed over, and the form shows it now. */
   hasOthers: boolean;
+  /** The picture that is there now may be one sent from this form. */
+  mayBeMine?: boolean;
 }
 
 /** The switch as I left it, else theirs. A course without lessons any more has none. */
