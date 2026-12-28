@@ -76,7 +76,10 @@ describe('copying a course', () => {
 
   it('does not call a yes that cannot be read a failure: the copy may be there', async () => {
     vi.mocked(copyCourse).mockResolvedValue({ ok: false, kind: 'unreadable', requestId: 'req-3' });
-    expect(await makeCopy(COURSE_ID, undefined, COPY_ID)).toEqual({ kind: 'unreachable' });
+    expect(await makeCopy(COURSE_ID, undefined, COPY_ID)).toEqual({
+      kind: 'unreachable',
+      requestId: 'req-3',
+    });
   });
 
   it.each([
