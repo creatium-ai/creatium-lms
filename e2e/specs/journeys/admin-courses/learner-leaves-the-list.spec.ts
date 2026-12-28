@@ -18,17 +18,20 @@ test('the keyboard stays in the list when a removed learner leaves it', async ({
   await courses.open(`/admin/courses/${COURSES.crowded}?status=not_finished`);
   // The heading is there before the rows are.
   await expect(courses.learnerNames.nth(1)).toBeVisible();
-  const [first, second] = await courses.learnerNames.allTextContents();
+  const [gone, second] = await courses.learnerNames.allTextContents();
   await courses.learnerNames.first().press('Enter');
   await courses.dialogButton('Remove from course').press('Enter');
   await courses.confirm('Remove').press('Enter');
   await expect(courses.main.getByRole('status').filter({ hasText: 'was removed' })).toBeVisible();
   await expect(courses.learnerNames.first()).toHaveText(second!);
-  await expect(courses.learnerNames.first()).not.toHaveText(first!);
+  await expect(courses.learnerNames.first()).not.toHaveText(gone!);
   await expect(courses.learnerList).toBeFocused();
   await expectSound(page);
   await page.keyboard.press('Tab');
-  await expect(courses.learnerNames.first()).toBeFocused();
+  const { learnerList } = courses;
+  // A learner can be ticked, for changes to several at once.
+  const first = learnerList.getByRole('checkbox').or(learnerList.getByRole('button')).first();
+  await expect(first).toBeFocused();
 });
 
 test('so it does when the last one leaves with a new due date', async ({ page, signInAs }) => {
