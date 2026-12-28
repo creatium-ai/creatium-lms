@@ -195,8 +195,9 @@ export function detailLines(
     if (key === 'kind') {
       return coversText(list(value), subject);
     }
-    if (Object.hasOwn(PLACES, key)) {
-      const [words, type] = PLACES[key];
+    const place = Object.hasOwn(PLACES, key) ? PLACES[key] : undefined;
+    if (place) {
+      const [words, type] = place;
       return `${words}: ${placeName(type, within)}`;
     }
     // Somebody's own words, not one of the codes a video is refused with.

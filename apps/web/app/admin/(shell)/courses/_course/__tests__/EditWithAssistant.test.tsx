@@ -47,6 +47,14 @@ describe('editing a course with an assistant', () => {
     expect(open().getByRole('heading', { name })).toBeTruthy();
   });
 
+  it.each([
+    [false, /Publishing stays here/],
+    [true, /waits here until you press Apply/],
+  ])('says what becomes of a change, published: %s', (published, said) => {
+    show({ course: aCourse({ published, moduleCounts: COUNTS }) });
+    expect(open().getByText(said)).toBeTruthy();
+  });
+
   it.each<[string, Partial<CoursePanelProps>]>([
     [
       'who may not edit it',

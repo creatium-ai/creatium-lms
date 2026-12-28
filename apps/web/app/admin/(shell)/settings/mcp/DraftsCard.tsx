@@ -7,7 +7,7 @@ import { LABELS, type Preferences } from './preferences';
 import { Toggle } from './Toggle';
 
 const DRAFTS =
-  'For people who manage courses. Includes drafts by other people who make courses. Someone still checks and publishes each one.';
+  'For people who manage courses. Includes drafts by other people who make courses. Someone still checks and publishes each one. In a published course, a change waits until someone applies it.';
 
 /** Why assistants cannot be allowed to work on drafts here, though they may read. */
 function blockedBy({ enabled, serverWrites }: McpSettings): string | null {

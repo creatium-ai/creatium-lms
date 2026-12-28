@@ -89,7 +89,7 @@ it('lets assistants create and change drafts only after an admin confirms what t
   fireEvent.click(toggle(WRITE));
   const dialog = screen.getByRole('alertdialog');
   expect(dialog.textContent).toContain('Turn on creating and changing draft courses?');
-  expect(dialog.textContent).toContain('change one that is not published');
+  expect(dialog.textContent).toContain('waits until a person applies it');
   expect(dialog.textContent).toContain('A person still publishes it');
   expect(saveMcp).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));

@@ -4,6 +4,7 @@ import { aCoach, aCourse, aToolCourse, COURSE_ID } from '../../../../../../test/
 import { signedInAs } from '../../../../../../test/me';
 import { theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
+import { aWaitingChange } from '../../../../../../test/waiting-changes';
 import { fetchToolChoices } from '../../../../../_api/lti-tools';
 import { loadMe } from '../../../../../_api/me';
 import { loadAssigned } from '../../_assigned/load';
@@ -13,6 +14,7 @@ import { loadCourseView } from '../../_course/load';
 import { loadLearners } from '../../_learners/load';
 import { loadMayRead } from '../../_mayread/load';
 import { loadModules } from '../../_modules/load';
+import { loadWaiting } from '../../_waiting/load';
 import CoursePage from '../page';
 
 vi.mock('next/navigation', () => ({
@@ -28,6 +30,7 @@ vi.mock('../../_course/load', () => ({ loadCourseView: vi.fn() }));
 vi.mock('../../_learners/load', () => ({ loadLearners: vi.fn() }));
 vi.mock('../../_mayread/load', () => ({ loadMayRead: vi.fn() }));
 vi.mock('../../_modules/load', () => ({ loadModules: vi.fn() }));
+vi.mock('../../_waiting/load', () => ({ loadWaiting: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({}));
 
 const open = async (query?: Record<string, string>) =>
@@ -116,6 +119,14 @@ describe('the page of one course', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
     expect(screen.getByRole('button', { name: 'Change tool' })).toBeTruthy();
     expect(fetchToolChoices).toHaveBeenCalledTimes(1);
+  });
+
+  it('says what waits for a person, also when no assistant is on', async () => {
+    vi.mocked(loadCountsOf).mockResolvedValue(null);
+    vi.mocked(loadAssistants).mockResolvedValue(null);
+    vi.mocked(loadWaiting).mockResolvedValueOnce([aWaitingChange()]);
+    await open();
+    expect(screen.getByRole('heading', { name: '1 change is waiting' })).toBeTruthy();
   });
 
   it('offers the assistants that can change the course beside editing it by hand', async () => {

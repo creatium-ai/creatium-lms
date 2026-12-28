@@ -1,6 +1,8 @@
 export const EDIT_WITH = {
   title: (names: string): string => `Edit with ${names}`,
   lead: 'Connect once, then ask for changes. Publishing stays here.',
+  /** The same for a published course. */
+  leadLive: 'Connect once, then ask for changes. Each one waits here until you press Apply.',
   done: 'Done',
 } as const;
 
