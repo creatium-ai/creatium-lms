@@ -56,6 +56,14 @@ describe('why no course was made', () => {
     expect(text).toMatch(/limit of 500 MB/);
   });
 
+  it('says how many categories the company may have', () => {
+    const text = refusalText({
+      ...{ ok: false, code: 'company_categories_limit', problems: [] },
+      ...{ limit: 200, allSent: true },
+    });
+    expect(text).toMatch(/limit of 200 course categories/);
+  });
+
   it.each(ERROR_CODES)('has words for %s, and none about a package', (code) => {
     const text = said(code);
     expect(text.length).toBeGreaterThan(20);

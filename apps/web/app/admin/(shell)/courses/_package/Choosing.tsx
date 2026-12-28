@@ -2,6 +2,7 @@
 
 import { FileDrop, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
+import { StorageText } from '../_deleted/StorageText';
 import { percentOf } from '../_upload/amounts';
 import { PACKAGE_COPY as C } from './package-copy';
 import type { UploadState } from './follow';
@@ -23,11 +24,15 @@ export function Refused({
         {words}
       </S.RefusedTitle>
       {reasons.length === 1 ? (
-        <S.Reason>{reasons[0]}</S.Reason>
+        <S.Reason>
+          <StorageText>{reasons[0] ?? ''}</StorageText>
+        </S.Reason>
       ) : (
         <S.Reasons>
           {reasons.map((reason) => (
-            <li key={reason}>{reason}</li>
+            <li key={reason}>
+              <StorageText>{reason}</StorageText>
+            </li>
           ))}
         </S.Reasons>
       )}

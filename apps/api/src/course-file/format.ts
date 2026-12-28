@@ -26,7 +26,7 @@ import { MAX_IDENTIFIER } from './limits.js';
 export const COURSE_JSON = 'course.json';
 const FORMAT = 'creatium-lms-course';
 /** One more with each change that an older LMS could not read. */
-const VERSION = 1;
+export const WRAPPED_SCORM_VERSION = 2;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -47,6 +47,7 @@ const Scorm = z.strictObject({
   /** Its item in the manifest: two lessons can have one address. Without it, their order says it. */
   identifier: z.string().min(1).max(MAX_IDENTIFIER).optional(),
 });
+const ItemScorm = Scorm.extend({ page: PageFile.optional() });
 const Cmi5 = z.strictObject({ kind: z.literal('cmi5'), package: PackageFolder });
 const Page = z.strictObject({ kind: z.literal('page'), page: PageFile });
 
@@ -81,7 +82,7 @@ const CourseContent = z.discriminatedUnion('kind', [
 export type ContentInFile = z.infer<typeof CourseContent>;
 
 /** What a module can have. A coach or roleplay only opens as a whole course. */
-const ItemContent = z.discriminatedUnion('kind', [ItemLink, Video, Scorm, Cmi5, Page, Tool], {
+const ItemContent = z.discriminatedUnion('kind', [ItemLink, Video, ItemScorm, Cmi5, Page, Tool], {
   error: 'A module has no lessons of this kind',
 });
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -116,7 +117,7 @@ const Cover = z.union([
 export const CourseFile = z
   .strictObject({
     format: z.literal(FORMAT),
-    version: z.literal(VERSION),
+    version: z.literal([1, WRAPPED_SCORM_VERSION]),
     title: Title,
     description: Description,
     objectives: CreateCourseBody.shape.objectives.unwrap(),
@@ -135,7 +136,7 @@ export const CourseFile = z
   });
 export type CourseFile = z.infer<typeof CourseFile>;
 
-export const HEADER = { format: FORMAT, version: VERSION } as const;
+export const HEADER = { format: FORMAT, version: 1 } as const;
 
 /** Whether it says it is a course file, of whichever version. */
 export const Header = z.looseObject({ format: z.literal(FORMAT), version: z.int().min(1) });

@@ -68,6 +68,7 @@ export const FAILURES: Readonly<Record<AiProviderFailure['kind'], string>> = {
   refused: 'You were signed out, or may no longer change this.',
   stale: 'Something changed since you opened this page. Reload to see it.',
   unreachable: UNSURE_MESSAGE,
+  too_many: 'That is a lot of checks in a short time. Wait a minute, then try again.',
   failed: FAILED,
 };
 

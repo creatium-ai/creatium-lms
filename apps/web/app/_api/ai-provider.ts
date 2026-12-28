@@ -6,7 +6,7 @@ import {
   type AiProviderId,
   type SeenTime,
 } from '@open-lms/contracts';
-import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
+import { callAdminApi, telling, type ApiResult, type ApiSession, type Told } from './admin-call';
 
 const PATH = '/admin/ai-provider';
 const shape = AiProviderSettings;
@@ -35,13 +35,18 @@ export const removeAiProvider = (
 export const chooseAiProvider = (provider: AiProviderId, session?: ApiSession): Settings =>
   callAdminApi({ method: 'POST', path: `${PATH}/${provider}/use`, shape }, session);
 
-/** Has the API ask the provider for a word or two with this key and model. Saves nothing. */
+/**
+ * Has the API ask the provider for a word or two with this key and model. Saves nothing.
+ * `too_many`: it did so too often in the last minute.
+ */
 export const checkAiProvider = (
   provider: AiProviderId,
   body: AiProviderBody,
   session?: ApiSession,
-): Promise<ApiResult<AiCheckResult>> =>
-  callAdminApi(
+): Promise<Told<AiCheckResult, 'too_many'>> =>
+  telling(
     { method: 'POST', path: `${PATH}/${provider}/check`, body, shape: AiCheckResult },
+    'too_many_requests',
+    'too_many',
     session,
   );

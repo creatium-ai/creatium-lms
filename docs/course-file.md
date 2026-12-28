@@ -49,6 +49,8 @@ it, so has the file. Give the file only to people who may see that.
   captions, videos and packages. A video may be as large as one that is uploaded (`VIDEO_MAX_BYTES`).
 - When something is refused, the answer says in which lesson, folder or file it is.
 - It counts towards what the company may store.
+- A company can have up to 200 course categories. A file that would bring another one is refused with `409` and
+  `company_categories_limit`. The categories of deleted courses count until those are gone for good.
 
 ## Limits
 
@@ -80,6 +82,11 @@ other files:
 
 A SCORM lesson names the file its package opens (`launch`) and its item in the manifest (`identifier`).
 Without `identifier`, lessons with the same `launch` are taken in the order of the manifest.
+
+When an author puts a SCORM package inside a written lesson, the same lesson also names its
+`page` in `pages/`. This keeps the text and pictures around the activity. The LMS exports these
+courses as version 2 so older installations can ask for an update. Other courses still use
+version 1. Both versions can be imported.
 
 A file may be unpacked, changed and packed again, as long as `course.json` names every file that is in
 it.

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type Transaction } from '../../audit.js';
-import { copyPage } from '../../lesson-pages/copy.js';
+import { copyPages } from '../../lesson-pages/copy.js';
 import { courseItems, courseModules } from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
 import { itemsIn, modulesIn } from './contents.js';
@@ -37,11 +37,17 @@ async function addModules(
 
 /** Each page is copied, as writing on in one course must not change the other. */
 async function withOwnPages(tx: Transaction, items: readonly ItemRow[]): Promise<NewItem[]> {
-  const done: NewItem[] = [];
-  for (const { createdAt: _createdAt, updatedAt: _updatedAt, ...item } of items) {
-    done.push({ ...item, pageId: item.pageId && (await copyPage(tx, item.pageId)) });
-  }
-  return done;
+  const written = items.flatMap(({ id, pageId }) => (pageId ? [{ id, pageId }] : []));
+  const copies = await copyPages(
+    tx,
+    written.map(({ pageId }) => pageId),
+  );
+  // By item: two of them can have one page.
+  const copyFor = new Map(written.map(({ id }, at) => [id, copies[at]]));
+  return items.map(({ createdAt: _createdAt, updatedAt: _updatedAt, ...item }) => ({
+    ...item,
+    pageId: copyFor.get(item.id) ?? null,
+  }));
 }
 
 /** Copies the modules of a course and what is in them now, without what was taken out. */

@@ -112,6 +112,7 @@ export function toApiQuery(state: ListState, single?: boolean): string {
       ['published', publishedOf(state.status)],
       ['kind', state.type],
       ['category', state.category],
+      ['includeSubcategories', state.category ? 'true' : null],
       ['cursor', state.after],
       ['limit', String(state.size)],
     ]),

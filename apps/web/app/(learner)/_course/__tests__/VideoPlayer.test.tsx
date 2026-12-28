@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { AttemptProgress, LaunchResponse, MyCourse } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -119,6 +120,129 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe('reading a video transcript', () => {
+  async function captioned() {
+    launches({
+      ok: true,
+      data: uploadedLaunch({ playback: playback({ captions: ['de', 'en'] }) }),
+    });
+    show();
+    await begin();
+    const player = video();
+    vi.useRealTimers();
+    const changes = new EventTarget();
+    Object.defineProperty(player, 'textTracks', { value: changes });
+    vi.mocked(renewPlayback).mockClear();
+    const tracks = player.querySelectorAll('track');
+    function trackAt(index: number) {
+      const element = tracks.item(index);
+      const track = { mode: 'disabled', cues: [] as unknown[] };
+      Object.defineProperty(element, 'track', { value: track });
+      const load = (...lines: string[]) => {
+        track.cues = lines.map((text, i) => ({
+          startTime: i + 65.75,
+          getCueAsHTML: () => document.createTextNode(text),
+        }));
+        Object.defineProperty(element, 'readyState', { value: element.LOADED });
+        fireEvent.load(element);
+      };
+      return { element, track, load };
+    }
+    return { changes, german: trackAt(0), english: trackAt(1) };
+  }
+
+  async function toggleTranscript() {
+    await userEvent.click(screen.getByText('Transcript'));
+  }
+
+  it('follows the player and seeks to the exact cue by keyboard', async () => {
+    const { changes, german, english } = await captioned();
+    english.track.mode = 'showing';
+    english.load('One & two');
+    await toggleTranscript();
+    expect(screen.getByRole('button', { name: /One & two.*1:05/ })).toBeTruthy();
+    expect(german.track.mode).toBe('disabled');
+    english.track.mode = 'disabled';
+    german.track.mode = 'showing';
+    act(() => void changes.dispatchEvent(new Event('change')));
+    expect(screen.queryByText('One & two')).toBeNull();
+    expect(screen.getByText(/Loading transcript/)).toBeTruthy();
+    german.load('Eins', 'Zwei');
+    const user = userEvent.setup();
+    screen.getByRole('button', { name: /Eins/ }).focus();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Zwei.*1:06/ }));
+    await user.keyboard('{Enter}');
+    expect(video().currentTime).toBe(66.75);
+    expect(sendProgress).not.toHaveBeenCalled();
+  });
+
+  it('can change language with captions off and ignores late cues from the old track', async () => {
+    const { german, english } = await captioned();
+    expect(german.track.mode).toBe('disabled');
+    await toggleTranscript();
+    expect(german.track.mode).toBe('hidden');
+    const user = userEvent.setup();
+    screen.getByRole('combobox', { name: 'Transcript language' }).focus();
+    await user.keyboard('{Enter}{ArrowDown}{Enter}');
+    expect(english.track.mode).toBe('hidden');
+    expect(german.track.mode).toBe('disabled');
+    german.load('Late');
+    english.load('First line');
+    expect(screen.queryByText('Late')).toBeNull();
+    expect(screen.getByText('First line')).toBeTruthy();
+    await toggleTranscript();
+    expect(english.track.mode).toBe('disabled');
+  });
+
+  it('keeps a caption failure separate from playback and handles an empty track', async () => {
+    const { changes, german, english } = await captioned();
+    await toggleTranscript();
+    fireEvent.error(german.element);
+    expect(screen.getByText(/Transcript could not load/)).toBeTruthy();
+    expect(renewPlayback).not.toHaveBeenCalled();
+    english.track.mode = 'showing';
+    act(() => void changes.dispatchEvent(new Event('change')));
+    english.load();
+    expect(screen.getByText('No transcript lines available.')).toBeTruthy();
+  });
+
+  it('pages long transcripts and starts the new language on its first page', async () => {
+    const { changes, german, english } = await captioned();
+    await toggleTranscript();
+    german.load(...Array.from({ length: 21 }, (_, index) => `Line ${index + 1}`));
+    expect(screen.queryByText('Line 21')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Line 21')).toBeTruthy();
+    english.track.mode = 'showing';
+    act(() => void changes.dispatchEvent(new Event('change')));
+    english.load('First line');
+    expect(screen.getByText('First line')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Transcript pages' })).toBeNull();
+  });
+
+  it('drops the transcript when another file without captions replaces the video', async () => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load('Old line');
+    expect(screen.getByText('Old line')).toBeTruthy();
+    const replacement = playback({ videoId: 'new-file', url: '/media/videos/replacement' });
+    vi.mocked(renewPlayback).mockResolvedValueOnce({ ok: true, data: replacement });
+    await act(async () => {
+      fireEvent.error(video());
+    });
+    expect(screen.queryByText('Old line')).toBeNull();
+    expect(screen.queryByText('Transcript')).toBeNull();
+  });
+
+  it('has no transcript for a video without captions', async () => {
+    launches({ ok: true, data: uploadedLaunch() });
+    show();
+    await begin();
+    expect(screen.queryByText('Transcript')).toBeNull();
+  });
 });
 
 describe('a video course that plays an uploaded file', () => {
@@ -746,10 +870,11 @@ describe('two tabs and leaving', () => {
     expect(screen.getByRole('button', { name: 'Resume video' })).toBeTruthy();
   });
 
-  it('saves the last stretch on leaving the page, then asks for fresh pages', async () => {
+  it('saves the last stretch on leaving the page, then asks for fresh pages once', async () => {
     const view = show();
     await begin();
     await play(10);
+    navigation.refresh.mockClear();
     view.unmount();
     expect(sendProgress).toHaveBeenLastCalledWith(ATTEMPT_ID, {
       launchId: LAUNCH_ID,
@@ -758,7 +883,7 @@ describe('two tabs and leaving', () => {
       seen: [[0, 10]],
     });
     await pass(0);
-    expect(navigation.refresh).toHaveBeenCalled();
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
   });
 });
 

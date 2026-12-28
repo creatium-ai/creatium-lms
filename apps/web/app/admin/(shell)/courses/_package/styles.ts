@@ -28,6 +28,8 @@ export const Reason = styled('p')(({ theme }) => ({
   overflowWrap: 'anywhere',
 }));
 
+export const Next = styled('div')(({ theme }) => ({ marginTop: theme.maker.space.sm }));
+
 export const Waiting = styled('div')(({ theme }) => ({
   display: 'grid',
   gridTemplateColumns: 'auto minmax(0, 1fr)',
