@@ -87,6 +87,7 @@ export interface AddFormOptions {
 export function useAddForm({ draft, start, into, onSave }: AddFormOptions) {
   const { adding, startNext, ...typed } = useTyped(isLinked(start) ? start : 'link');
   const [errors, setErrors] = useState<FieldErrors>({});
+  const submitted = useRef<Adding | null>(null);
   const added = useAdded(into);
   const values = shownOf(adding);
   // After the fields are drawn: the one to fix can be in a part that opens for it.
@@ -94,13 +95,13 @@ export function useAddForm({ draft, start, into, onSave }: AddFormOptions) {
 
   const submit = () => {
     // A second press while it says "Added" is a double click, not a form sent empty.
-    if (added.isFresh && isBlank(values)) {
-      focusAddress();
-      return;
+    if (submitted.current === adding || (added.isFresh && isBlank(values))) {
+      return focusAddress();
     }
     const checked = checkItem(values, null, nextKey(draft));
     setErrors(checked.ok ? {} : errorsOf(adding, checked.errors));
     if (checked.ok) {
+      submitted.current = adding;
       onSave(checked.item);
       // Ready for the next one, as several usually go in at once.
       startNext();
