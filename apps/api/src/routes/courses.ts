@@ -25,7 +25,6 @@ import {
   hasDefaultPicture,
   logChanged,
   logCreated,
-  noSuchTool,
   seenOf,
   valuesOf,
 } from './course-content.js';

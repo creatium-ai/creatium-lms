@@ -24,13 +24,7 @@ import {
   type SearchResult,
 } from './enrol';
 import { findCourses, type CoursePick } from './find-courses';
-import {
-  findUnanswered,
-  readCourseModules,
-  saveCourseModules,
-  type FoundResult,
-  type ModulesAnswer,
-} from './modules';
+import { readCourseModules, saveCourseModules, type ModulesAnswer } from './modules';
 import { publishCourse, type PublishResult } from './publish';
 import { changeTool, type ChangeToolResult } from './tool';
 import type { Found } from '../../people/_pick/find';
