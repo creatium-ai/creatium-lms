@@ -16,13 +16,13 @@ interface SheetProps {
   editor: Editor;
   writing: Writing;
   menu: AddMenuState;
-  heading?: ReactNode;
-  zoom?: number;
+  heading: ReactNode;
+  zoom: number;
 }
 
-type TitleProps = Pick<SheetProps, 'editor' | 'writing'> & { inputRef?: Ref<HTMLTextAreaElement> };
+type TitleProps = Pick<SheetProps, 'editor' | 'writing'> & { inputRef: Ref<HTMLTextAreaElement> };
 
-/** Both layouts edit the same lesson title. Enter takes the writer into the page. */
+/** Enter takes the writer into the page. */
 export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Element {
   const toWords = (event: KeyboardEvent) => {
     if (event.key === 'Enter') {
@@ -46,7 +46,7 @@ export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Elem
 }
 
 /** The page as the learner sees it, with a single editable title. */
-export function Sheet({ editor, writing, menu, heading, zoom = 1 }: SheetProps): JSX.Element {
+export function Sheet({ editor, writing, menu, heading, zoom }: SheetProps): JSX.Element {
   const onTyping = (event: KeyboardEvent) => {
     if (event.target instanceof Element && event.target.closest('[data-page-draft]')) {
       return;
@@ -60,7 +60,7 @@ export function Sheet({ editor, writing, menu, heading, zoom = 1 }: SheetProps):
         event.target === event.currentTarget ? editor.commands.focus('end') : undefined
       }
     >
-      {heading ?? <WriterTitle editor={editor} writing={writing} />}
+      {heading}
       <Words onKeyDownCapture={onTyping}>
         <EditorContent editor={editor} />
         <StartFrom editor={editor} writing={writing} menuOpen={menu.way !== null} />
