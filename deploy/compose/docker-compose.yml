@@ -97,6 +97,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
       LMS_NAME: ${LMS_NAME:-}
+      LMS_ICON: ${LMS_ICON:-}
       # The heading and the line of the sign-in pages (docs/learner-themes.md). Empty: the usual ones.
       LMS_SIGN_IN_TITLE: ${LMS_SIGN_IN_TITLE:-}
       LMS_SIGN_IN_TEXT: ${LMS_SIGN_IN_TEXT:-}
@@ -281,6 +282,7 @@ services:
       COMPANY_ADDRESSES: ${COMPANY_ADDRESSES:-false}
       COMPANY_SIGN_UP: ${COMPANY_SIGN_UP:-false}
       LMS_LOGO: ${LMS_LOGO:-}
+      LMS_ICON: ${LMS_ICON:-}
       LMS_LOGO_ON_LIGHT: ${LMS_LOGO_ON_LIGHT:-}
       LMS_FRONT_PAGE: ${LMS_FRONT_PAGE:-false}
       LMS_FRONT_PAGE_MARK: ${LMS_FRONT_PAGE_MARK:-}

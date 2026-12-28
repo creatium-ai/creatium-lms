@@ -1,10 +1,10 @@
 /* global document, window */
 const form = document.querySelector('form');
-const input = document.querySelector('#address');
-const button = document.querySelector('#open');
+const input = document.querySelector('input');
+const button = /** @type {HTMLButtonElement} */ (document.getElementById('open'));
 const problem = document.querySelector('#problem');
 const help = document.querySelector('.help');
-const details = document.querySelector('#help-text');
+const details = document.getElementById('help-text');
 const list = document.querySelector('ul');
 
 function clearError() {
@@ -45,17 +45,27 @@ async function connect(address) {
 async function refresh() {
   const addresses = await window.desktop.addresses();
   list.replaceChildren();
-  for (const address of addresses) {
+  for (const { address, name, host } of addresses) {
     const item = document.createElement('li');
     const link = document.createElement('button');
     link.type = 'button';
-    link.textContent = address;
+    link.textContent = name;
+    if (name !== host) {
+      const detail = document.createElement('small');
+      detail.textContent = host;
+      link.append(detail);
+    }
     link.addEventListener('click', () => connect(address));
     item.append(link);
     list.append(item);
   }
   document.querySelector('aside').hidden = addresses.length === 0;
 }
+
+window.desktop.name().then((name) => {
+  document.title = name;
+  document.getElementById('app-name').textContent = name;
+});
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();

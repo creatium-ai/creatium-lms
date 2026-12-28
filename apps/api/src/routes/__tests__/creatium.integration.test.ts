@@ -75,13 +75,26 @@ it.each(['test-key-0001', 'sk-proj-another-service', `${KEY} ${KEY}`, 'sk_live_'
   async (key) => {
     for (const answer of [await save(key), await check({ key })]) {
       expect(answer.status).toBe(400);
-      expect(answer.body.error.details).toMatchObject([{ path: 'body.key' }]);
+      expect(answer.body.error.details).toMatchObject([
+        { path: 'body.key', message: expect.stringContaining('sk_live_ or ck_live_') },
+      ]);
     }
     expect(send).not.toHaveBeenCalled();
   },
 );
 
 describe('checking a key', () => {
+  it('checks only the saved key the admin saw', async () => {
+    const seenChangedAt = (await save().expect(200)).body.key.changedAt;
+    await check({ seenChangedAt }).expect(200);
+    expect(keySent()).toBe(KEY);
+    send.mockClear();
+    await save('ck_live_made-up-0002').expect(200);
+    const stale = await check({ seenChangedAt }).expect(409);
+    expect(stale.body.error.details).toMatchObject([{ path: 'seenChangedAt' }]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('asks Creatium with the one given, or the saved one', async () => {
     expect((await check({ key: 'sk_live_made-up-0009' }).expect(200)).body).toEqual({
       result: 'ok',
@@ -159,6 +172,7 @@ describe('who may use it', () => {
     await ask('delete', other).expect(404);
     // Even its row, moved by hand in the database, does not open for them.
     await t.db.update(schema.creatiumKeys).set({ organisationId: peer });
+    expect((await ask('get', other).expect(200)).body.key.changedBy).toBeNull();
     await check({}, other).expect(400);
     expect(send).not.toHaveBeenCalled();
   });

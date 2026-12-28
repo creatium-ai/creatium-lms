@@ -1,4 +1,4 @@
-// The organisation's theme, logo and pictures. Each test keeps its own.
+// The organization's theme, logo and pictures. Each test keeps its own.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BRAND_PICTURES, BRAND_PICTURE_KINDS, type BrandPictureKind } from '@open-lms/contracts';
@@ -17,18 +17,20 @@ type Kept = { look: object | null; theme: string | null } & Record<
 type Part = keyof Kept;
 
 const kept = new Map<string, Kept>();
+const brandPath = (path: string) => (path === '/admin/brand/v2/icon' ? '/admin/brand/icon' : path);
 const PATH =
-  /^\/(me|admin)\/brand(?:\/(look|logo|background|sign-in|admin-home|theme|website(?:\/pictures)?))?$/;
+  /^\/(me|admin)\/brand(?:\/(look|logo|icon|background|sign-in|admin-home|theme|website(?:\/pictures)?))?$/;
 const PLAIN: Kept = {
   look: null,
   theme: null,
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 
-export const isBrandPath = (path: string): boolean => PATH.test(path);
+export const isBrandPath = (path: string): boolean => PATH.test(brandPath(path));
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json', 'x-request-id': BROKEN_REQUEST_ID });
@@ -143,7 +145,7 @@ export async function answerBrand(
 ): Promise<void> {
   const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '';
   const person = personOf(token);
-  const [, who, part] = PATH.exec(url.pathname) ?? [];
+  const [, who, part] = PATH.exec(brandPath(url.pathname)) ?? [];
   if (!person) {
     refuse(res, 401, 'unauthenticated');
   } else if (part === undefined) {

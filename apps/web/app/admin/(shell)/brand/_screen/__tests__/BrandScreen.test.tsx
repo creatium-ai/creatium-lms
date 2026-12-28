@@ -22,7 +22,7 @@ vi.mock('../actions', () => ({
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
 vi.mock('../why-not', () => ({ whyNot: vi.fn() }));
 
-const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
+const PICTURELESS = { logo: null, background: null, signIn: null, icon: null, adminHome: null };
 const NONE: BrandView = { name: null, look: null, theme: null, ...PICTURELESS };
 const THEMES = [
   { id: 'atlas', name: 'Atlas', picture: '/standard.webp' },
@@ -156,11 +156,11 @@ describe('the Brand page', () => {
   });
 
   it('publishes a logo and every picture together', async () => {
-    const own = { logo: '/logo', background: '/b', signIn: '/s', adminHome: '/a' };
+    const own = { logo: '/logo', icon: '/icon', background: '/b', signIn: '/s', adminHome: '/a' };
     const brand: BrandView = { ...NONE, ...own };
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand });
     show();
-    for (const name of [COPY.yourLogo, signIn, background, adminHome]) {
+    for (const name of [COPY.yourLogo, COPY.icon, signIn, background, adminHome]) {
       await choose(name);
       await waitFor(() => expect(sourceOf(name)).toBe(PICKED));
     }
@@ -168,6 +168,7 @@ describe('the Brand page', () => {
     await waitFor(() => expect(sourceOf(adminHome)).toBe('/a'));
     expect(vi.mocked(changePictureAction).mock.calls).toEqual([
       ['logo', BODY],
+      ['icon', BODY, 'none'],
       ['background', BODY],
       ['signIn', BODY],
       ['adminHome', BODY],
@@ -175,6 +176,7 @@ describe('the Brand page', () => {
   });
 
   it.each([
+    ['icon', COPY.icon, '/maker-icon.svg'],
     ['background', background, '/standard.webp'],
     ['signIn', signIn, '/entry/team.webp'],
   ] as const)('goes back to the original %s picture', async (kind, name, original) => {
@@ -185,7 +187,9 @@ describe('the Brand page', () => {
     expect(screen.queryByText(COPY.reset)).toBeNull();
     expect(sourceOf(name)).toBe(original);
     await press(COPY.publish);
-    expect(changePictureAction).toHaveBeenCalledWith(kind, null);
+    // An icon also says which version it replaces.
+    const seen = kind === 'icon' ? ['none'] : [];
+    expect(changePictureAction).toHaveBeenCalledWith(kind, null, ...seen);
   });
 
   it('shows a logo of its own on the tile it has in the menu, and the original as it was', () => {
@@ -413,4 +417,18 @@ describe('what is not live yet', () => {
     expect(within(placeOf()).getAllByRole('button')).toHaveLength(1);
     expect(publish()?.disabled).toBe(true);
   });
+});
+
+it('keeps the icon in the Logo card and previews the draft logo again on reset', async () => {
+  show({ logo: '/wordmark', icon: '/own' });
+  expect(within(card('Logo')).getByText('Tab icon')).toBeTruthy();
+  expect(sourceOf(COPY.icon)).toBe('/own');
+  await goBack('icon');
+  expect(sourceOf(COPY.icon)).toBe('/wordmark');
+  expect(bar()).toBe('1 change is not live yet: Tab icon');
+  await choose(COPY.yourLogo);
+  await waitFor(() => expect(sourceOf(COPY.icon)).toBe(PICKED));
+  await press(COPY.undo);
+  expect(sourceOf(COPY.icon)).toBe('/own');
+  expect(changePictureAction).not.toHaveBeenCalled();
 });

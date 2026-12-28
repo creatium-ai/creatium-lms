@@ -12,7 +12,7 @@ const action = vi.mocked(creatiumAction);
 const KEY = 'sk_live_made-up-0001';
 const CHANGED_AT = '2026-12-19T20:00:00.000Z';
 const empty: CreatiumSettings = { status: 'ready', key: null };
-const saved: CreatiumSettings = {
+const saved = {
   status: 'ready',
   key: {
     lastFour: '0001',
@@ -20,7 +20,7 @@ const saved: CreatiumSettings = {
     changedBy: 'Asha Rao',
     unreadable: false,
   },
-};
+} satisfies CreatiumSettings;
 const show = (view: CreatiumSettings | null) => renderInTheme(<CreatiumScreen view={view} />);
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
@@ -49,9 +49,12 @@ it('saves a key and takes it off the page', async () => {
 it('marks a key that is not one of Creatium’s, and keeps what was typed', async () => {
   action.mockResolvedValue({ kind: 'invalid' });
   show(empty);
+  expect(screen.getByText(/starts with sk_live_ or ck_live_/)).toBeTruthy();
   await userEvent.type(screen.getByLabelText('API key'), 'other');
   await press('Save');
-  expect(await screen.findByText(/Paste the whole Creatium key/)).toBeTruthy();
+  expect(
+    await screen.findByText(/Paste the whole Creatium key.*sk_live_ or ck_live_/),
+  ).toBeTruthy();
   expect(screen.getByLabelText<HTMLInputElement>('API key').value).toBe('other');
 });
 
@@ -59,8 +62,20 @@ it('checks the saved key, and says when Creatium refuses it', async () => {
   action.mockResolvedValue({ kind: 'checked', result: 'key_refused' });
   show(saved);
   await press('Check key');
-  expect(action).toHaveBeenCalledWith({ do: 'check', body: {} });
+  expect(action).toHaveBeenCalledWith({ do: 'check', body: { seenChangedAt: CHANGED_AT } });
   expect((await screen.findByRole('alert')).textContent).toMatch(/plan includes API access/);
+});
+
+it('disables checks of an unreadable key until a replacement is entered', async () => {
+  action.mockResolvedValue({ kind: 'checked', result: 'ok' });
+  show({ ...saved, key: { ...saved.key, unreadable: true } });
+  const check = screen.getByRole<HTMLButtonElement>('button', { name: 'Check key' });
+  expect(check.disabled).toBe(true);
+  await press('Replace');
+  expect(check.disabled).toBe(true);
+  await userEvent.type(screen.getByLabelText('New API key'), KEY);
+  await press('Check key');
+  expect(action).toHaveBeenCalledWith({ do: 'check', body: { key: KEY } });
 });
 
 it('removes a key only after a question', async () => {

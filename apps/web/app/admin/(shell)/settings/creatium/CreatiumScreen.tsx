@@ -73,10 +73,16 @@ function KeyField({ form }: { form: CreatiumForm }): JSX.Element {
   );
 }
 
-function Buttons({ form: { doing, keyOpen, run } }: { form: CreatiumForm }): JSX.Element {
+function Buttons({
+  form: { doing, keyOpen, run, settings, typed },
+}: {
+  form: CreatiumForm;
+}): JSX.Element {
   const waiting = (what: typeof doing) => ({
     loading: doing === what,
-    disabled: doing !== null && doing !== what,
+    disabled:
+      (doing !== null && doing !== what) ||
+      (what === 'check' && settings.key?.unreadable && !typed.trim()),
   });
   return (
     <>

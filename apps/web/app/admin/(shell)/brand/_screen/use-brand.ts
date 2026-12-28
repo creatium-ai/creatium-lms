@@ -5,8 +5,10 @@ import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook } from '../../../../_brand/palette';
 import { useFontDraft, type FontDraft } from '../_font/use-font-draft';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import {
   changedPictures,
+  changesIn,
   choiceAfter,
   choiceOf,
   lookFor,
@@ -19,7 +21,7 @@ import {
   type Part,
   type Picked,
 } from './brand-parts';
-import type { PictureFailure } from './change';
+import type { BrandFailure } from './change';
 import { COPY, wordsFor } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
@@ -50,7 +52,8 @@ export interface BrandDraft {
   setColor: (mainColor: string) => void;
   suggestColor: (color: string) => void;
   setTheme: (theme: LearnerThemeId) => void;
-  pick: (kind: PictureKind, file: File, current?: () => boolean) => Promise<void>;
+  pick: ReturnType<typeof usePictures>['pick'];
+  prepare: ReturnType<typeof usePictures>['prepare'];
   /**
    * Watches the files that are read from now on. What it gives waits for them, also for those that
    * are chosen meanwhile, and says false when one could not be read.
@@ -88,21 +91,19 @@ function useChoice(first: Choice, say: Say) {
   return { choice, now, change, edit };
 }
 
+type SetMessage = Dispatch<SetStateAction<Message>>;
 type PartsNow = () => readonly Part[];
 
-const messageOf = (failure: PictureFailure, someSaved: boolean): NonNullable<Message> => ({
+const messageOf = (failure: BrandFailure, someSaved: boolean): NonNullable<Message> => ({
   tone: 'failed',
   text: wordsFor(failure, someSaved),
-  reload: failure.kind === 'company_changed',
+  reload: failure.kind === 'company_changed' || failure.kind === 'icon_changed',
   unsure: failure.kind === 'unreachable',
 });
 
 /** Sends the changes and tells what came of it. */
-function usePublish(
-  setMessage: Dispatch<SetStateAction<Message>>,
-  partsNow: PartsNow,
-  onSaved: OnSaved,
-) {
+function usePublish(setMessage: SetMessage, partsNow: PartsNow, onSaved: OnSaved) {
+  const leaveStale = useFreshAfterLeaving();
   const [busy, setBusy] = useState(false);
   /** Sent, and the answer is not here: not live yet, whatever was chosen since. */
   const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
@@ -130,17 +131,15 @@ function usePublish(
     if (result) {
       const failed = messageOf(result, someSaved);
       setMessage(failed);
-      setUnsure((before) => (failed.unsure ? failed : before));
+      if (failed.unsure) {
+        setUnsure(failed);
+        leaveStale();
+      }
     }
     return result === null;
   };
   return { busy, onWay, unsure, publish };
 }
-
-/** What was sent and has no answer yet, and what was changed here. */
-const changesIn = (onWay: readonly PartOf[], waiting: readonly Part[]): readonly PartOf[] => [
-  ...new Set([...onWay, ...waiting.map(({ of }) => of)]),
-];
 
 type State = Pick<BrandDraft, 'changes' | 'changed' | 'liveTheme' | 'unsaved'>;
 
@@ -167,7 +166,7 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
   const pictures = usePictures(say);
   const font = useFontDraft(live, () => say(null));
   const partsIn = (choice: Choice, picked: Picked, inUse: BrandView) =>
-    partsOf(choice, choiceOf(inUse, fallback), changedPictures(picked, inUse));
+    partsOf(choice, choiceOf(inUse, fallback), changedPictures(picked, inUse), inUse.iconVersion);
   const onSaved: OnSaved = ({ picture, of }, brand, sent) => {
     if (of === 'font') {
       return;
@@ -175,6 +174,10 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
     const [before, now] = [choiceOf(live.current, fallback), choiceOf(brand, fallback)];
     chosen.change(choiceAfter(chosen.now.current, before, now, sent));
     pictures.change(picturesAfter(pictures.now.current, live.current, sent));
+    // A different save must not silently rebase an unsaved icon, even on a retry.
+    if (of !== 'icon' && pictures.editingIcon()) {
+      brand = { ...brand, icon: live.current.icon, iconVersion: live.current.iconVersion };
+    }
     live.current = brand;
     setSaved(brand);
     if (picture) {
@@ -223,11 +226,9 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
       chosen.change({ ...chosen.now.current, look: lookFor(color, draft.live.current) }),
     setTheme: (theme) => chosen.edit({ theme }),
     pick: pictures.pick,
+    prepare: (kind, file) => pictures.prepare(kind, file, saved.iconVersion ?? 'none'),
     watchReads: pictures.watchReads,
-    remove: (kind) => {
-      setMessage(null);
-      pictures.remove(kind);
-    },
+    remove: pictures.remove,
     publish,
     isAllLive: () => partsNow().length === 0,
     reset: () => goBack(null),

@@ -5,10 +5,11 @@ export const TITLE = 'Creatium';
 export const FACT = 'Connect your company’s Creatium account, which makes courses with AI.';
 export const CARD_TITLE = 'Connection';
 export const HINT =
-  'From your Creatium account. It is encrypted, and never shown again. It starts with sk_live_.';
+  'From your Creatium account. It is encrypted, and never shown again. It starts with sk_live_ or ck_live_.';
 export const UNREADABLE = 'The Creatium settings could not be read. Reload to try again.';
 export const LOST_KEY = 'This key can no longer be read. Replace it to use Creatium.';
-export const KEY_ERROR = 'Paste the whole Creatium key, with no spaces. It starts with sk_live_.';
+export const KEY_ERROR =
+  'Paste the whole Creatium key, with no spaces. It starts with sk_live_ or ck_live_.';
 
 type NotReady = Exclude<CreatiumSettings['status'], 'ready'>;
 
