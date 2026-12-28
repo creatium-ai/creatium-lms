@@ -7,14 +7,12 @@ const isWritten = ({ outcome }: Judged): boolean => outcome !== 'existing' && ou
 
 /** What is left to assign, once the lines are held against the company. */
 export const assignmentsOf = (judged: readonly Judged[]): Assignment[] =>
-  judged.filter(isWritten).flatMap(({ person, course, due, ends }) =>
+  judged.filter(isWritten).flatMap(({ person, course, due, ends, keptEnd }) =>
     person && course
       ? [
           {
-            userId: person.id,
-            courseId: course.id,
-            dueAt: instantOf(due),
-            endsAt: instantOf(ends),
+            ...{ userId: person.id, courseId: course.id, dueAt: instantOf(due) },
+            ...{ endsAt: keptEnd ?? instantOf(ends), endIsNew: ends !== null },
           },
         ]
       : [],
@@ -22,11 +20,15 @@ export const assignmentsOf = (judged: readonly Judged[]): Assignment[] =>
 
 const sha256 = (what: string | Buffer): string => createHash('sha256').update(what).digest('hex');
 
-/** Stands for this file and for exactly what it would assign now, and how. */
-export const seenKey = (file: Buffer, judged: readonly Judged[]): string =>
+/**
+ * Stands for this file, for exactly what it would assign now and how, and for whether people are
+ * emailed about it: an email cannot be taken back.
+ */
+export const seenKey = (file: Buffer, judged: readonly Judged[], courseEmails: boolean): string =>
   sha256(
     JSON.stringify([
       sha256(file),
+      courseEmails,
       judged
         .filter(isWritten)
         .map(({ line, outcome, person, course, due, ends }) => [

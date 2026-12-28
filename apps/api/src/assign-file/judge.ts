@@ -23,6 +23,8 @@ export interface Placed {
 export interface Judged extends Placed, Days {
   outcome: AssignFileOutcome;
   otherLine?: number;
+  /** The end that a rule's course has, and that stays. */
+  keptEnd: Date | null;
   notes: AssignFileNote[];
 }
 
@@ -78,6 +80,7 @@ const refused = (placed: Placed, reason: AssignFileReason, otherLine?: number): 
   otherLine,
   due: null,
   ends: null,
+  keptEnd: null,
   notes: [],
 });
 
@@ -96,6 +99,7 @@ function judge(placed: Placed & Found, known: Known): Judged {
     outcome,
     due: outcome === 'existing' ? null : asked.due,
     ends: outcome === 'existing' || endKept(held) ? null : asked.ends,
+    keptEnd: endKept(held),
     notes: notesOf(placed, held, { asked, now: known.now }),
   };
 }

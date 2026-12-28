@@ -6,6 +6,7 @@ import {
 } from '@open-lms/contracts';
 import {
   assignByFile,
+  courseEmailsOn,
   type AssignByFileResult,
   type Database,
   type PeopleActor,
@@ -59,7 +60,11 @@ export async function saveAssignFile(
   const { status } = await assignByFile(db, actor, RULES, async (tx) => {
     judged = await weighLines(tx, actor.organisationId, lines);
     const given = assignmentsOf(judged);
-    return given.length === 0 || seenKey(bytes, judged) === seen ? given : 'changed_since';
+    if (given.length === 0) {
+      return given;
+    }
+    const emails = await courseEmailsOn(tx, actor.organisationId);
+    return seenKey(bytes, judged, emails) === seen ? given : 'changed_since';
   });
   if (status !== 'assigned') {
     throw REFUSALS[status]();
