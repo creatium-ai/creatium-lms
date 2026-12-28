@@ -140,6 +140,30 @@ describe('the dialog', () => {
     expect(rename).toHaveBeenCalledWith({ from: 'Sales', to: 'SALES' });
   });
 
+  it('says at once that it is one in use when only the spaces are others', async () => {
+    inUse.mockResolvedValue([
+      { name: 'Field  sales', count: 2 },
+      { name: 'Sales', count: 5 },
+    ]);
+    await open();
+    await type('Field sales');
+    expect(await dialog().findByRole('button', { name: 'Merge' })).toBeTruthy();
+  });
+
+  it('takes one space for two in the name it has, and asks nothing', async () => {
+    const both = [section('Field  sales', 1), section('Sales', 4)];
+    inUse.mockResolvedValue([
+      { name: 'Field  sales', count: 1 },
+      { name: 'Sales', count: 4 },
+    ]);
+    renderInTheme(<CoursesScreen view={view(both)} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Rename Field sales' }));
+    await type('Field sales');
+    expect(dialog().queryByText(/in use/)).toBeNull();
+    await press('Rename');
+    expect(rename).toHaveBeenCalledWith({ from: 'Field  sales', to: 'Field sales' });
+  });
+
   it('hears that the name was taken meanwhile, and asks before the two become one', async () => {
     rename.mockResolvedValueOnce({
       kind: 'in_use',
