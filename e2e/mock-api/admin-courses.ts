@@ -2,7 +2,7 @@
 // codes as the real one. Each access token has its own copy, so tests do not see each other.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { IMPORT_MEDIA_TYPE } from '@open-lms/contracts';
+import { endOfDay, IMPORT_MEDIA_TYPE } from '@open-lms/contracts';
 import type {
   BrandPicture,
   Course,
@@ -41,6 +41,7 @@ import {
   withDue,
 } from './course-due.ts';
 import { publishedUnseen as deletedUnseen } from './delete-seen.ts';
+import { checkAssignFile, saveAssignFile, type FileCall } from './assign-file.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -541,6 +542,38 @@ function importFile(call: Call): Answer | null {
   return isLost ? null : answer;
 }
 
+/** What a file of assignments is held against. */
+const fileCall = (call: Call): FileCall => ({
+  text: call.text ?? '',
+  courseEmails: false,
+  people: peopleNow(call.token),
+  courses: call.state.courses,
+  rowOf: (course, userId) => rowOf(call, course, userId),
+});
+
+/** Null when the answer is to be lost: the courses are assigned all the same. */
+function assignFile(call: Call): Answer | null {
+  const { state, query } = call;
+  const answer = saveAssignFile({
+    ...fileCall(call),
+    seen: query.get('seen'),
+    assign: ({ person, course, due, ends }) => {
+      const row = rowOf(call, course, person.id) ?? enrolled(course.id, person, randomUUID());
+      if (!state.enrolments.includes(row)) {
+        state.enrolments.push(row);
+      }
+      Object.assign(row, {
+        ...{ removedAt: null, byHand: true },
+        ...{ ownDueAt: due && endOfDay(due), endsAt: ends && endOfDay(ends) },
+      });
+      state.byRule.delete(row.enrolmentId);
+    },
+  });
+  const isLost = state.loseNext;
+  state.loseNext = false;
+  return isLost ? null : answer;
+}
+
 const SECTION = 4;
 
 /** Every category by name with its first courses; those without one last. */
@@ -722,6 +755,13 @@ const ROUTES: readonly Route[] = [
     run: (call) => checkSpreadsheet(call.text ?? '', titlesOf(call)),
   },
   { method: 'POST', pattern: at('/courses/spreadsheet'), access: MANAGE, run: importFile },
+  {
+    method: 'POST',
+    pattern: at('/enrolments/spreadsheet/check'),
+    access: ENROL,
+    run: (call) => checkAssignFile(fileCall(call)),
+  },
+  { method: 'POST', pattern: at('/enrolments/spreadsheet'), access: ENROL, run: assignFile },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
   {
     method: 'PATCH',
