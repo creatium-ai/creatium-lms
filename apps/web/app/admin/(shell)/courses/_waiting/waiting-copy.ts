@@ -4,9 +4,8 @@ import { namesOf } from '../../../../_mcp/assistants.data';
 type Fact = keyof ChangedFacts;
 
 export const WAITING_COPY = {
-  label: 'Changes that wait for you',
   see: 'See what changed',
-  lead: 'Learners see it only after you press Apply.',
+  lead: 'Learners see a change only after you press Apply.',
   before: 'Now',
   after: 'With this change',
   nothing: 'Nothing',

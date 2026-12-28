@@ -77,7 +77,7 @@ describe('one change', () => {
     show(aWaitingChange({ shown: null }));
     const dialog = see();
     expect(dialog.getByText(/no longer fits/)).toBeTruthy();
-    expect(dialog.queryByRole('button', { name: 'Apply' })).toBeNull();
+    expect(dialog.queryByText(/Apply/)).toBeNull();
     expect(dialog.getByRole('button', { name: 'Discard' })).toBeTruthy();
   });
 

@@ -55,7 +55,7 @@ export function ChangeDialog(props: ChangeDialogProps): JSX.Element {
       size="xl"
       dividers
       title={wantsOf(change)}
-      description={`${askedBy(change)}. ${C.lead}`}
+      description={shown ? `${askedBy(change)}. ${C.lead}` : `${askedBy(change)}.`}
       actions={<Answers change={change} deciding={deciding} />}
     >
       <S.Body>
