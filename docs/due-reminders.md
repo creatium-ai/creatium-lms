@@ -19,6 +19,9 @@ what is missing.
   that was due 2 days earlier has its next reminder when it is 7 days late.
 - **When a learning path asks for the course sooner** than its own due date, the reminders go by the
   day of the path. That is also the day on the course's page.
+- **Once the reminders of that day are over**, the next day counts: with 7 after, a path that was due 8
+  days ago no longer holds back the reminders of the course's own due date. The page still shows the
+  day of the path.
 - **When the LMS checks every day**, somebody who gets a course 3 days before it is due gets
   the 1-day reminder and misses the 7-day one, with the usual settings.
 - **Somebody who had their email of the day** and then gets a course due in 7 days hears of it the next
@@ -79,8 +82,9 @@ The API log says `reminders added to the queue` with the company's id and how ma
 ## For developers
 
 The first API server that comes by adds the reminders of a company, once an hour, right before the
-mail queue sends. `queueReminders` in `packages/db/src/due-reminders` does it in one statement for the
-whole company, with the soonest due date from `packages/db/src/courses/due.ts`. It locks no enrollment.
+mail queue sends. `queueReminders` in `packages/db/src/due-reminders` does it in one transaction, with
+one statement for each 1,000 people. The due date that counts comes from
+`packages/db/src/courses/due.ts`. It locks no enrollment.
 
 The `key` in the queue is the enrollment, the UTC due day and the number of days before or after it,
 so each reminder is added once.
