@@ -15,6 +15,19 @@ const each = <T>(make: (index: number) => T): T[] =>
 const at = (index: number) => sql`${momentOf(index)}::timestamptz`;
 const idsOf = (rows: Row[]): string[] => rows.map(({ id }) => id);
 
+/** The ids of the rows as they were made, each at its number. */
+export interface SeededRows {
+  people: string[];
+  groups: string[];
+  courses: string[];
+  deleted: string[];
+  /** The enrolments in the course that has everybody, without the learner's own. */
+  enrolled: string[];
+  paths: string[];
+  items: string[];
+  events: string[];
+}
+
 /** What the lists of the company are about: each has hundreds of rows with nothing to tell apart. */
 export interface ListedCompany {
   world: World;
@@ -29,6 +42,7 @@ export interface ListedCompany {
   path: string;
   group: string;
   unit: string;
+  rows: SeededRows;
 }
 
 async function seedPeople(db: Db, organisationId: string) {
@@ -82,13 +96,12 @@ async function seedCourses(db: Db, organisationId: string) {
     published: true,
     createdAt: at(i),
   });
-  const kept = await db
-    .insert(s.courses)
-    .values(each((i) => ({ id: idOf(i), ...row(i) })))
-    .returning({ id: s.courses.id });
-  const deleted = each((i) => ({ ...row(i), published: false, deletedAt: at(i) }));
-  await db.insert(s.courses).values(deleted);
-  return idsOf(kept);
+  const made = async (rows: ReturnType<typeof row>[]) =>
+    idsOf(await db.insert(s.courses).values(rows).returning({ id: s.courses.id }));
+  return {
+    courses: await made(each((i) => ({ id: idOf(i), ...row(i) }))),
+    deleted: await made(each((i) => ({ ...row(i), published: false, deletedAt: at(i) }))),
+  };
 }
 
 async function enrol(db: Db, organisationId: string, courses: string[], people: string[]) {
@@ -103,7 +116,8 @@ async function enrol(db: Db, organisationId: string, courses: string[], people: 
     completedAt: i % 4 === 0 ? sql`now()` : null,
   }));
   const rows = [...mine, ...others].map((row, i) => ({ ...row, organisationId, createdAt: at(i) }));
-  await db.insert(s.enrolments).values(rows);
+  const made = await db.insert(s.enrolments).values(rows).returning({ id: s.enrolments.id });
+  return idsOf(made).slice(mine.length);
 }
 
 async function seedPaths(db: Db, organisationId: string, courseId: string) {
@@ -178,7 +192,6 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
     completionRule,
     createdAt: at(i),
   }));
-  await db.insert(s.libraryItems).values(items);
   const events = each((i) => ({
     organisationId,
     actorType: 'person',
@@ -189,28 +202,39 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
     details: {},
     createdAt: at(i),
   }));
-  await db.insert(s.auditEvents).values(events);
+  return {
+    items: idsOf(
+      await db.insert(s.libraryItems).values(items).returning({ id: s.libraryItems.id }),
+    ),
+    events: idsOf(
+      await db.insert(s.auditEvents).values(events).returning({ id: s.auditEvents.id }),
+    ),
+  };
 }
 
-/** One company where every list has hundreds of rows, many with one name and one time. */
+/**
+ * One company where every list has hundreds of rows, many with one name and one time. Its people
+ * stay signed in for as long as all lists take on a slow machine.
+ */
 export async function openListedCompany(): Promise<ListedCompany> {
-  const world = await openWorld();
+  const world = await openWorld({ tokenLasts: '30m' });
   const { db, org: organisationId } = world;
   const [admin, learner] = [await world.actor(['admin']), await world.actor()];
   const people = await seedPeople(db, organisationId);
   const groups = await seedGroups(db, organisationId, people, learner.id);
-  const courses = await seedCourses(db, organisationId);
-  await enrol(db, organisationId, courses, [learner.id, ...people]);
+  const { courses, deleted } = await seedCourses(db, organisationId);
+  const enrolled = await enrol(db, organisationId, courses, [learner.id, ...people]);
   const paths = await seedPaths(db, organisationId, courses[KEPT]);
   const unit = await seedUnits(db, organisationId);
   await seedJobTitlesAndSkills(db, organisationId);
+  const { items, events } = await seedLibraryAndLog(db, organisationId);
+  const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
   const question = crypto.randomUUID();
   const about = { course: courses[KEPT], path: paths[KEPT], group: groups[KEPT], unit, question };
-  const company = { world, organisationId, admin, learner, ...about };
+  const company = { world, organisationId, admin, learner, rows, ...about };
   await seedSurvey(db, company, people);
   await seedUnitPeople(db, company, people);
   await givePaths(db, company, paths, groups);
   await giveCourse(db, company, groups);
-  await seedLibraryAndLog(db, organisationId);
   return company;
 }

@@ -17,8 +17,8 @@ export interface List {
   filters?: readonly string[];
   /** What tells its rows apart. `id` unless said. */
   key?: string;
-  /** Says how many rows it has when asked. */
-  counted?: true;
+  /** Says how many rows it has. */
+  counted?: 'when asked' | 'always';
   /** The largest page. 100 unless said. */
   largest?: number;
 }
@@ -33,13 +33,13 @@ const learner = ({ learner }: ListedCompany): string => learner.id;
 export const LISTS: readonly List[] = [
   {
     route: '/audit-events',
-    counted: true,
+    counted: 'when asked',
     who: 'admin',
     filters: ['action=person.created', 'actorType=person&to=2026-02-01T00:00:00Z'],
   },
   {
     route: '/courses',
-    counted: true,
+    counted: 'when asked',
     who: 'admin',
     filters: ['search=asha', 'search=आशा', 'published=true&kind=link', 'single=true&category='],
   },
@@ -53,13 +53,13 @@ export const LISTS: readonly List[] = [
   { route: '/deleted-courses', who: 'admin', filters: ['search=zoe'] },
   {
     route: '/groups',
-    counted: true,
+    counted: 'when asked',
     who: 'admin',
     filters: ['q=asha', 'q=अनिता', 'source=manual'],
   },
   {
     route: '/groups/:id/members',
-    counted: true,
+    counted: 'when asked',
     who: 'admin',
     of: group,
     filters: ['q=asha', 'q=someone'],
@@ -69,6 +69,7 @@ export const LISTS: readonly List[] = [
   { route: '/learning-paths/:pathId/assignments', who: 'admin', of: path },
   {
     route: '/library-items',
+    counted: 'always',
     who: 'admin',
     filters: ['search=asha', 'kind=link', 'archived=false&search=quoted'],
   },
