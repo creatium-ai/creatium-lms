@@ -112,6 +112,28 @@ async function sendTool({ body, values, there, seen, tries }: Sent): Promise<Ans
   return { result: await addToolAction(added, tries.sending(values)), values };
 }
 
+interface Submitting {
+  seen: Sent['seen'];
+  values: ToolValues;
+  setState: (state: FormState) => void;
+  onChanged: () => void;
+  send: (body: unknown) => Promise<void>;
+}
+
+/** Sends what there is to send, or names the fields that are wrong. */
+const submitterOf =
+  ({ seen, values, setState, onChanged, send }: Submitting) =>
+  (event: FormEvent): void => {
+    event.preventDefault();
+    const checked = seen.check(values);
+    setState(checked.ok ? CLEAN : { wrong: checked.fields, problem: null });
+    if (checked.ok && isEmpty(checked.body)) {
+      onChanged();
+    } else if (checked.ok) {
+      void send(checked.body);
+    }
+  };
+
 /** The form that adds a tool, or changes one. */
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
   const base = useId();
@@ -144,16 +166,7 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
     const onMeanwhile = () => setState({ ...CLEAN, theirs });
     answersOf({ changes, onChanged, setAdded, setState, onMoved, onRefused, onMeanwhile })(result);
   };
-  const submit = (event: FormEvent): void => {
-    event.preventDefault();
-    const checked = seen.check(values);
-    setState(checked.ok ? CLEAN : { wrong: checked.fields, problem: null });
-    if (checked.ok && isEmpty(checked.body)) {
-      onChanged();
-    } else if (checked.ok) {
-      void send(checked.body);
-    }
-  };
+  const submit = submitterOf({ seen, values, setState, onChanged, send });
   const set = (change: Partial<ToolValues>) => setValues((now) => ({ ...now, ...change }));
   return { values, set, idOf: (field) => `${base}-${field}`, ...state, submit, added, tool: there };
 }

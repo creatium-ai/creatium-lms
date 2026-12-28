@@ -134,7 +134,9 @@ describe('two admins who change what a tool is told', () => {
     );
     api.changeLtiTool.mockImplementation(
       (_id: string, { allowedFields: next, was }: Required<LtiToolChange>) => {
-        const isKnown = [was.allowedFields, next].map(plain).includes(plain(stored.allowedFields));
+        const isKnown = [was.allowedFields ?? [], next]
+          .map(plain)
+          .includes(plain(stored.allowedFields));
         if (!isKnown) {
           return Promise.resolve(no('conflict', { paths: ['allowedFields'] }));
         }

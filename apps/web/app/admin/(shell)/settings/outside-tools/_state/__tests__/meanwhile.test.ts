@@ -3,7 +3,8 @@ import { aTool } from '../../../../../../../test/outside-tools';
 import { valuesOf } from '../form';
 import { keptOver } from '../meanwhile';
 
-const [A, B, C] = ['a', 'b', 'c'].map((name) => `https://tool.example.org/${name}`);
+const URLS = 'https://tool.example.org';
+const [A, B, C] = [`${URLS}/a`, `${URLS}/b`, `${URLS}/c`] as const;
 const opened = aTool({ redirectUris: [A], custom: { level: 'one' }, allowedFields: ['name'] });
 const before = { opened, tried: [], mine: opened.allowedFields };
 
