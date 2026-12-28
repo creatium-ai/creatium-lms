@@ -389,6 +389,8 @@ describe('the routes', () => {
       'post /video-uploads/:uploadId/complete': 'courses.manage',
       'delete /video-uploads/:uploadId': 'courses.manage',
       'get /courses/:courseId/modules': 'courses.manage',
+      'get /courses/:courseId/preview/outline': 'courses.manage',
+      'post /courses/:courseId/preview/items/:itemId/open': 'courses.manage',
       'get /courses/:courseId/content': 'courses.manage',
       'put /courses/:courseId/modules': 'courses.manage',
       'get /courses/:courseId/survey': 'courses.manage',
