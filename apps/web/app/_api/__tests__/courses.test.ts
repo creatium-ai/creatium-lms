@@ -8,6 +8,7 @@ import {
   enrolPerson,
   fetchCourse,
   fetchCourseLearners,
+  fetchLessonHistory,
   deleteCourse,
   fetchCourses,
   fetchReportCourses,
@@ -71,6 +72,17 @@ describe('the courses API: reading', () => {
     const broken = { ...COURSE, content: { kind: 'link' } };
     const answer = await fetchCourse(COURSE_ID, session(answering(200, broken)));
     expect(answer).toMatchObject({ kind: 'unreadable' });
+  });
+
+  it('asks for the lesson history of just the selected learner and course', async () => {
+    const data = { items: [{ id: COURSE_ID, title: 'Tour', attempt: null }] };
+    const send = answering(200, data);
+    const result = await fetchLessonHistory(COURSE_ID, LEARNER_ID, session(send));
+    expect(request(send)).toEqual([
+      'GET',
+      `http://api.test/progress/courses/${COURSE_ID}/learners/${LEARNER_ID}/lessons`,
+    ]);
+    expect(result).toEqual({ ok: true, data });
   });
 
   it('asks the progress routes for the courses to report on and their learners', async () => {
