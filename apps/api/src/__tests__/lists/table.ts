@@ -9,8 +9,8 @@ export interface List {
   /** As the app names the route. */
   route: string;
   who: 'admin' | 'learner';
-  /** What its rows are in, for a list of a part of the company. */
-  of?: (company: ListedCompany) => string;
+  /** What its rows are in, for a list of a part of the company: an id for each one in the route. */
+  of?: (company: ListedCompany) => string | readonly string[];
   /** What the list is always asked with here. */
   query?: (company: ListedCompany) => object;
   /** Other ways to ask it, each with rows. */
@@ -44,6 +44,12 @@ export const LISTS: readonly List[] = [
     filters: ['search=asha', 'search=आशा', 'published=true&kind=link', 'single=true&category='],
   },
   { route: '/courses/:courseId/enrolment-rules', who: 'admin', of: course },
+  {
+    route: '/courses/:courseId/survey/questions/:questionId/texts',
+    who: 'admin',
+    of: ({ course, question }) => [course, question],
+    key: 'text',
+  },
   { route: '/deleted-courses', who: 'admin', filters: ['search=zoe'] },
   {
     route: '/groups',
@@ -58,6 +64,7 @@ export const LISTS: readonly List[] = [
     of: group,
     filters: ['q=asha', 'q=someone'],
   },
+  { route: '/job-roles', who: 'admin' },
   { route: '/learning-paths', who: 'admin', filters: ['search=emile'] },
   { route: '/learning-paths/:pathId/assignments', who: 'admin', of: path },
   {
@@ -122,8 +129,14 @@ export interface Page {
   total?: number;
 }
 
-const addressOf = (company: ListedCompany, { route, of }: List): string =>
-  route.replace(/:\w+/, () => of?.(company) ?? '');
+/** The ids of what a list is of. None for one of the whole company. */
+export const partsOf = (company: ListedCompany, { of }: List): string[] =>
+  [of?.(company) ?? []].flat();
+
+function addressOf(company: ListedCompany, list: List): string {
+  const ids = partsOf(company, list);
+  return list.route.replace(/:\w+/g, () => ids.shift() ?? '');
+}
 
 export async function answerOf(company: ListedCompany, list: List, asked: object, as?: Actor) {
   const query = new URLSearchParams();

@@ -4,7 +4,16 @@ import { type Actor } from '../world.js';
 import { ROWS } from './alike.js';
 import { CHANGES, type Changes } from './changes.js';
 import { openListedCompany, type ListedCompany } from './company.js';
-import { answerOf, LISTS, pagedRoutes, pageOf, restOf, rowsOf, type List } from './table.js';
+import {
+  answerOf,
+  LISTS,
+  pagedRoutes,
+  pageOf,
+  partsOf,
+  restOf,
+  rowsOf,
+  type List,
+} from './table.js';
 import { openCase } from './undo.js';
 
 const PAGE = { limit: 17 };
@@ -152,7 +161,7 @@ describe.each(LISTS)('$route, changed between two pages', (list) => {
 
   /** Without the person who asks, or what the list is of, there would be nothing to read on. */
   async function takeAway(ids: string[]) {
-    const needed = [company[list.who].id, list.of?.(company)];
+    const needed = [company[list.who].id, ...partsOf(company, list)];
     const wrong = ids.find((id) => needed.includes(id));
     if (wrong !== undefined) {
       throw new Error(`${list.route} cannot be read any more without ${wrong}`);

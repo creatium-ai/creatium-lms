@@ -48,11 +48,18 @@ interface FoldProps {
   line?: string;
   /** Open from the start, where what is inside is short. */
   startsOpen?: boolean;
+  lazy?: boolean;
   children: ReactNode;
 }
 
 /** What is seldom needed, behind an arrow: its name, and all of it once that is pressed. */
-export function Fold({ title, line = '', startsOpen = false, children }: FoldProps): JSX.Element {
+export function Fold({
+  title,
+  line = '',
+  startsOpen = false,
+  lazy,
+  children,
+}: FoldProps): JSX.Element {
   const [open, setOpen] = useState(startsOpen);
   const panel = useId();
   return (
@@ -68,7 +75,7 @@ export function Fold({ title, line = '', startsOpen = false, children }: FoldPro
         <ChevronDownIcon size={20} />
       </Toggle>
       <Panel id={panel} hidden={!open}>
-        {children}
+        {open || !lazy ? children : null}
       </Panel>
     </div>
   );

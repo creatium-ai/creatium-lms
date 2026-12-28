@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { notDeletedIn } from '../courses/not-deleted.js';
+import { timeText } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
 
@@ -36,29 +37,48 @@ export interface LineItemRow {
   scoreMaximum: number;
 }
 
+/** The last line item of a page. `at` is when it was made as text, to the microsecond. */
+export interface LineItemPosition {
+  at: string;
+  id: string;
+}
+
+export interface LineItemFilter {
+  contextId?: string;
+  resourceLinkId?: string;
+  after?: LineItemPosition;
+  limit: number;
+}
+
 const RESOURCE = sql`coalesce(li.item_id, li.course_id)`;
 const isWanted = (column: SQL, id: string | undefined): SQL =>
   id === undefined ? sql`true` : sql`${column}::text = ${id}`;
+
+const isAfter = (after: LineItemPosition | undefined): SQL =>
+  after ? sql`(li.created_at, li.id) > (${after.at}::timestamptz, ${after.id}::uuid)` : sql`true`;
 
 const LINE_ITEM_COLUMNS = sql`li.id::text as "id", li.course_id::text as "courseId",
   ${RESOURCE}::text as "resourceLinkId",
   li.label as "label", li.score_maximum::float8 as "scoreMaximum"`;
 
-const ownLineItems = (scope: ToolScope, where: SQL) => sql`
-  select ${LINE_ITEM_COLUMNS} from ${LIVE_LINE_ITEMS} li
+const LISTED_COLUMNS = sql`${LINE_ITEM_COLUMNS}, ${timeText(sql`li.created_at`)} as "at"`;
+
+const ownLineItems = (scope: ToolScope, where: SQL, columns = LINE_ITEM_COLUMNS) => sql`
+  select ${columns} from ${LIVE_LINE_ITEMS} li
   where li.tool_id = ${scope.toolId} and li.organisation_id = ${scope.organisationId} and ${where}`;
 
 /** The tool's line items: all, those of one course (the context), or of one thing it opens. */
 export function listLtiLineItems(
   db: Database,
   scope: ToolScope,
-  filter: { contextId?: string; resourceLinkId?: string; limit: number },
-): Promise<LineItemRow[]> {
-  const { contextId, resourceLinkId, limit } = filter;
-  const where = sql`${isWanted(sql`li.course_id`, contextId)} and ${isWanted(RESOURCE, resourceLinkId)}`;
-  return rowsIn<LineItemRow>(
+  filter: LineItemFilter,
+): Promise<(LineItemRow & LineItemPosition)[]> {
+  const { contextId, resourceLinkId, after, limit } = filter;
+  const where = sql`${isWanted(sql`li.course_id`, contextId)} and ${isWanted(RESOURCE, resourceLinkId)}
+    and ${isAfter(after)}`;
+  return rowsIn<LineItemRow & LineItemPosition>(
     db,
-    sql`${ownLineItems(scope, where)} order by li.created_at, li.id limit ${limit}`,
+    sql`${ownLineItems(scope, where, LISTED_COLUMNS)} order by li.created_at, li.id limit ${limit}`,
   );
 }
 
