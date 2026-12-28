@@ -82,6 +82,7 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
       [organisationId],
     );
     await pg.pool.query('vacuum analyze person_field_values');
+    await pg.pool.query('vacuum analyze users');
     person = { organisationId, userId: actor.id };
     console.info(`own fields: filled in ${(performance.now() - started).toFixed(0)} ms`);
   }, 240_000);
@@ -129,7 +130,7 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
 
   // The list and the file come later. These are the queries they will need, on the same indexes.
   it('finds and orders a page of 50, and reads everything for a file', async () => {
-    const [text, number] = fields;
+    const [text, number, day] = fields;
     const page = async (what: string, query: string, given: unknown[]) => {
       const { rows: plan } = await pg.pool.query<{ 'QUERY PLAN': string }>(
         `explain ${query}`,
@@ -147,6 +148,19 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
     expect(await page('a page filtered and ordered by a number', middle, [number.id])).toHaveLength(
       50,
     );
+    const since = `select v.user_id, u.email from person_field_values v join users u on u.id = v.user_id
+      where v.field_id = $1 and v.date_value < date '2023-01-01'
+      order by v.date_value, v.user_id limit 50`;
+    expect(await page('a page filtered and ordered by a date', since, [day.id])).toHaveLength(50);
+    const same = `select v.user_id, u.email from person_field_values v join users u on u.id = v.user_id
+      where v.field_id = $1 and lower(v.text_value) = lower($2)`;
+    const [{ text_value: known }] = (
+      await pg.pool.query<{ text_value: string }>(
+        'select text_value from person_field_values where field_id = $1 limit 1',
+        [text.id],
+      )
+    ).rows;
+    expect(await page('one number found', same, [text.id, known.toUpperCase()])).toHaveLength(1);
     const ordered = `select v.user_id, u.email from person_field_values v join users u on u.id = v.user_id
       where v.field_id = $1 and v.text_value is not null
       order by lower(v.text_value), v.user_id limit 50`;
@@ -154,9 +168,9 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
     const list = fields.find(({ kind }) => kind === 'choice') as OwnFieldRow;
     const chosen = `select u.id, u.email from users u
       where u.organisation_id = $1 and exists (select from person_field_values v
-        where v.user_id = u.id and v.option_id = $2)
+        where v.user_id = u.id and v.field_id = $3 and v.option_id = $2)
       order by lower(coalesce(u.display_name, u.email)), u.id limit 50`;
-    const given = [person.organisationId, list.options[0].id];
+    const given = [person.organisationId, list.options[0].id, list.id];
     expect(await page('a page with one choice, ordered by name', chosen, given)).toHaveLength(50);
     let read = 0;
     await timed('every value of everybody read, 1,000 people at a time', LIMIT_MS.all, async () => {
