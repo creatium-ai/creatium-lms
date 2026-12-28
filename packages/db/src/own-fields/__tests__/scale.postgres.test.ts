@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { policy, seedActor } from '../../__tests__/people.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
@@ -83,6 +83,7 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
     );
     await pg.pool.query('vacuum analyze person_field_values');
     await pg.pool.query('vacuum analyze users');
+    await pg.pool.query('select pg_stat_reset()');
     person = { organisationId, userId: actor.id };
     console.info(`own fields: filled in ${(performance.now() - started).toFixed(0)} ms`);
   }, 240_000);
@@ -230,5 +231,26 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
       deleteOwnField(db, actor, fields[0].id, seen),
     );
     expect(gone).toEqual({ ok: true });
+  });
+
+  // Every index costs room and time with each save, so one that nothing reads would have to go.
+  it('has no index that none of this used', async () => {
+    const unused = async () => {
+      const { rows } = await pg.pool.query<{ name: string; scans: string }>(
+        `select indexrelname as name, idx_scan as scans from pg_stat_user_indexes
+          where relname = 'person_field_values' order by 1`,
+      );
+      return { rows, names: rows.filter(({ scans }) => scans === '0').map(({ name }) => name) };
+    };
+    // Postgres counts a moment later. The unique one is there to refuse, whether it is read or not.
+    await vi.waitFor(
+      async () =>
+        expect((await unused()).names.filter((name) => !name.endsWith('unique_text'))).toEqual([]),
+      { timeout: 15_000, interval: 500 },
+    );
+    const { rows } = await unused();
+    console.info(
+      `own fields: ${rows.map(({ name, scans }) => `${name} read ${scans}`).join(', ')}`,
+    );
   });
 });
