@@ -1,4 +1,4 @@
-import { nameOf } from './alike.js';
+import { KEPT, nameOf, ROWS } from './alike.js';
 import { type SeededRows } from './company.js';
 
 /** A filter, and the rows it finds: by what they were made with, not by what the answer says. */
@@ -45,6 +45,19 @@ export const SELECTED: readonly Selected[] = [
     route: '/progress/courses/:courseId/learners',
     filter: 'status=finished',
     rows: 'enrolled',
-    finds: (index) => index % 4 === 0,
+    finds: (index) => index < ROWS && index % 4 === 0,
+  },
+  {
+    route: '/progress/courses/:courseId/learners',
+    filter: 'status=late',
+    rows: 'enrolled',
+    // The last enrollment belongs to the learner whose deadline follows the course index.
+    finds: (index) => (index === ROWS ? KEPT % 3 === 0 : index % 3 === 0 && index % 4 !== 0),
+  },
+  {
+    route: '/progress/learning-paths/:pathId/learners',
+    filter: 'status=overdue',
+    rows: 'people',
+    finds: (index) => index < ROWS / 2 && index % 4 !== 0,
   },
 ];

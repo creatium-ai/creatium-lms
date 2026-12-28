@@ -104,7 +104,7 @@ describe('the invite page', () => {
     beforeEach(() => {
       company.mockReset().mockImplementation(async (slug) => ({
         ok: true,
-        data: { name: slug.toUpperCase(), look: null, logo: null, signIn: null },
+        data: { name: slug.toUpperCase(), look: null, logo: null, icon: null, signIn: null },
       }));
     });
 

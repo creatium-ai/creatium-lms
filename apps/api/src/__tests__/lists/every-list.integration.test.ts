@@ -6,6 +6,7 @@ import { CHANGES, type Changes } from './changes.js';
 import { openListedCompany, type ListedCompany } from './company.js';
 import {
   answerOf,
+  cursorGuard,
   LISTS,
   pagedRoutes,
   pageOf,
@@ -115,10 +116,13 @@ describe('a number beside a list', () => {
   it('of a course is its learners, finished or not', async () => {
     const list = listAt('/progress/courses/:courseId/learners');
     const courses: ReportCourseList['items'] = [];
+    const report = listAt('/progress/courses');
+    const check = cursorGuard(report);
     let cursor: string | null = null;
     do {
+      check(cursor);
       const asked = { limit: 100, cursor };
-      const { body } = await answerOf(company, listAt('/progress/courses'), asked);
+      const { body } = await answerOf(company, report, asked);
       const page = body as ReportCourseList;
       courses.push(...page.items);
       cursor = page.nextCursor;
@@ -211,6 +215,10 @@ describe.each(changing)('$route, changed between two pages', (list) => {
       await expectTheOthersOnce(async (page) => {
         const last = page.slice(-1);
         await run(move!(last[0], to));
+        if (list.route === '/progress/learning-paths/:pathId/learners') {
+          const moved = await restOf(company, list, PAGE);
+          expect(moved.at(to === 'first' ? 0 : -1)).toBe(last[0]);
+        }
         return last;
       });
     },
@@ -240,10 +248,12 @@ describe.each(changing)('$route, changed between two pages', (list) => {
   });
 
   it.skipIf(!remove)('ends when every row after the page is gone', async () => {
+    const check = cursorGuard(list);
     let page = await pageOf(company, list, PAGE);
     let cursor = page.next;
     while (page.next !== null) {
       cursor = page.next;
+      check(cursor);
       page = await pageOf(company, list, { ...PAGE, cursor });
     }
     await takeAway(page.ids);

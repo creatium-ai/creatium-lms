@@ -33,3 +33,25 @@ it.each<ShrinkKind>(['background', 'cover', 'logo', 'coach'])(
     expect(edges).toEqual([...edges].sort((a, z) => z - a));
   },
 );
+
+it.each([
+  { width: 1024, height: 512, edge: 256, draw: [0, 64, 256, 128] },
+  { width: 32, height: 64, edge: 64, draw: [16, 0, 32, 64] },
+])(
+  'fits a $width by $height icon on a transparent square',
+  async ({ width, height, edge, draw }) => {
+    const picture = { width, height };
+    vi.stubGlobal('createImageBitmap', async () => picture);
+    const drawImage = vi.fn();
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+      drawImage,
+    } as unknown as CanvasRenderingContext2D);
+    const body = await shrink(new File(['x'], 'wide.jpg', { type: 'image/jpeg' }), 'icon');
+    expect(body?.contentType).toBe('image/png');
+    expect(edges).toEqual([edge]);
+    expect(drawImage).toHaveBeenCalledWith(picture, ...draw);
+    expect(vi.mocked(HTMLCanvasElement.prototype.toBlob).mock.instances[0]).toMatchObject({
+      height: edge,
+    });
+  },
+);

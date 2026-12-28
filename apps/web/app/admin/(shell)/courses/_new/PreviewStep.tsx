@@ -10,7 +10,7 @@ import { addressOf } from '../_cover/own-picture';
 import type { Reading } from '../_cover/useReading';
 import type { FormValues } from '../_form/course-form';
 import { linesOf } from '../_form/objectives';
-import { nameOf, type Draft } from '../_modules/draft';
+import type { Draft } from '../_modules/draft';
 import { curriculumOfModules } from '../_outline/course-modules';
 import { CourseOutline } from '../_outline/CourseOutline';
 import { EditButton } from '../_outline/details-styles';
@@ -42,7 +42,6 @@ export function PreviewStep(props: PreviewStepProps): JSX.Element {
   const { values, picture, reading, draft, failed, go } = props;
   const reason = MISSING[stateOfDraft(draft)];
   const isEmpty = draft.every(({ items }) => items.length === 0);
-  const modules = draft.map((module) => ({ ...module, title: nameOf(module) }));
   return (
     <>
       <SaveAlert failed={failed} />
@@ -55,7 +54,7 @@ export function PreviewStep(props: PreviewStepProps): JSX.Element {
         category={values.category.trim() || null}
         cover={{ thumbnailUrl: addressOf(picture), coverPhoto: values.coverPhoto }}
         status={STATE_COPY.ready.label}
-        modules={isEmpty && draft.length === 1 ? [] : curriculumOfModules(modules)}
+        modules={isEmpty && draft.length === 1 ? [] : curriculumOfModules(draft)}
         editContent={
           <EditButton type="button" onClick={() => go('content')}>
             {C.editContent}

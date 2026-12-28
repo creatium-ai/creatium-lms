@@ -4,6 +4,7 @@ import { holdCompanyStorage } from './company-storage.js';
 import { recordAudit, type AuditActor } from './audit.js';
 import {
   adminHomePictures,
+  brandIcons,
   brandLogos,
   brandLooks,
   learnerBackgrounds,
@@ -15,6 +16,7 @@ import { type Database } from './sign-in.js';
 /** The organisation's pictures. */
 const PICTURES = {
   logo: { table: brandLogos, changed: 'brand.logo_changed', removed: 'brand.logo_removed' },
+  icon: { table: brandIcons, changed: 'brand.icon_changed', removed: 'brand.icon_removed' },
   background: {
     table: learnerBackgrounds,
     changed: 'brand.background_changed',
@@ -49,7 +51,10 @@ export type BrandRow = {
   theme: LearnerThemeRow;
 } & Record<BrandPictureKind, { version: string } | null>;
 
-export interface OrganisationBySlug extends Pick<BrandRow, 'name' | 'look' | 'logo' | 'signIn'> {
+export interface OrganisationBySlug extends Pick<
+  BrandRow,
+  'name' | 'look' | 'logo' | 'icon' | 'signIn'
+> {
   id: string;
 }
 
@@ -64,10 +69,12 @@ export async function findOrganisationBySlug(
       name: organisations.name,
       look: { mainColor: brandLooks.mainColor, accentColor: brandLooks.accentColor },
       logo: { version: brandLogos.version },
+      icon: { version: brandIcons.version },
       signIn: { version: signInPictures.version },
     })
     .from(organisations)
     .leftJoin(brandLooks, eq(brandLooks.organisationId, organisations.id))
+    .leftJoin(brandIcons, eq(brandIcons.organisationId, organisations.id))
     .leftJoin(brandLogos, eq(brandLogos.organisationId, organisations.id))
     .leftJoin(signInPictures, eq(signInPictures.organisationId, organisations.id))
     .where(and(eq(organisations.slug, slug), isNull(organisations.closedAt)));
@@ -84,7 +91,7 @@ export async function findBrand(db: Database, organisationId: string): Promise<B
       .where(eq(table.organisationId, organisationId));
     return row ?? null;
   };
-  const [[look], [organisation], logo, background, signIn, adminHome] = await Promise.all([
+  const [[look], [organisation], logo, icon, background, signIn, adminHome] = await Promise.all([
     db
       .select({ mainColor: brandLooks.mainColor, accentColor: brandLooks.accentColor })
       .from(brandLooks)
@@ -94,12 +101,13 @@ export async function findBrand(db: Database, organisationId: string): Promise<B
       .from(organisations)
       .where(eq(organisations.id, organisationId)),
     versionOf('logo'),
+    versionOf('icon'),
     versionOf('background'),
     versionOf('signIn'),
     versionOf('adminHome'),
   ]);
   const { name, theme } = organisation;
-  return { name, look: look ?? null, theme, logo, background, signIn, adminHome };
+  return { name, look: look ?? null, theme, logo, icon, background, signIn, adminHome };
 }
 
 export async function findBrandPicture(

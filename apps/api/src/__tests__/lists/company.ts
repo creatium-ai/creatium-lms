@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
 import { LINK_CONTENT } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
@@ -21,7 +21,7 @@ export interface SeededRows {
   groups: string[];
   courses: string[];
   deleted: string[];
-  /** The enrolments in the course that has everybody, without the learner's own. */
+  /** Everyone in the shared course in people order, followed by the learner's own enrollment. */
   enrolled: string[];
   paths: string[];
   items: string[];
@@ -117,7 +117,7 @@ async function enrol(db: Db, organisationId: string, courses: string[], people: 
   }));
   const rows = [...mine, ...others].map((row, i) => ({ ...row, organisationId, createdAt: at(i) }));
   const made = await db.insert(s.enrolments).values(rows).returning({ id: s.enrolments.id });
-  return idsOf(made).slice(mine.length);
+  return [...idsOf(made).slice(mine.length), made[KEPT].id];
 }
 
 async function seedPaths(db: Db, organisationId: string, courseId: string) {
@@ -133,12 +133,15 @@ async function seedPaths(db: Db, organisationId: string, courseId: string) {
   return idsOf(paths);
 }
 
-const dueText = (i: number) => (i % 3 === 0 ? null : new Date(Date.UTC(2026, 0, 1 + (i % 3))));
-
 async function givePaths(db: Db, company: ListedCompany, paths: string[], groups: string[]) {
   const { organisationId, learner, path } = company;
   const kind = 'person' as const;
-  const mine = paths.map((pathId, i) => ({ pathId, kind, userId: learner.id, dueAt: dueText(i) }));
+  const mine = paths.map((pathId, i) => ({
+    pathId,
+    kind,
+    userId: learner.id,
+    dueDays: i % 3 || null,
+  }));
   const others = groups.map((groupId, i) => ({
     pathId: path,
     kind: 'group' as const,
@@ -147,6 +150,15 @@ async function givePaths(db: Db, company: ListedCompany, paths: string[], groups
   }));
   const rows = [...mine, ...others].map((row) => ({ ...row, organisationId }));
   await db.insert(s.learningPathAssignments).values(rows);
+  // An assignment ignores a deadline that already passed. Set the dates after it takes effect.
+  const learners = s.learningPathLearners;
+  const earlier = inArray(learners.userId, company.rows.people.slice(0, ROWS / 2));
+  await db
+    .update(learners)
+    .set({
+      dueAt: sql`case when ${earlier} then now() - interval '1 day' else now() + interval '3 days' end`,
+    })
+    .where(eq(learners.pathId, path));
 }
 
 async function giveCourse(db: Db, { organisationId, course }: ListedCompany, groups: string[]) {

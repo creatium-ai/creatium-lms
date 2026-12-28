@@ -22,7 +22,7 @@ export interface CurriculumItem {
 
 export interface CurriculumModule {
   key: string;
-  /** Null for the one part of a course that is not divided. */
+  /** Null for the one part of a course that is not divided, empty for a module without a name. */
   title: string | null;
   items: readonly CurriculumItem[];
 }
