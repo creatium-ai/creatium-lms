@@ -51,6 +51,36 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1195.0
         version: 3.1195.0
+      '@fontsource-variable/noto-sans-kr':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource-variable/noto-sans-sc':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/inter':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/noto-emoji':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/noto-sans-arabic':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/noto-sans-bengali':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/noto-sans-devanagari':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/noto-sans-hebrew':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/noto-sans-tamil':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/noto-sans-thai':
+        specifier: 6.0.0
+        version: 6.0.0
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.3
         version: 1.32.3(zod@4.6.7)
@@ -87,6 +117,15 @@ importers:
       parse5:
         specifier: ^8.1.1
         version: 8.1.1
+      pdfkit:
+        specifier: 0.21.0
+        version: 0.21.0
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@26.6.12)
+      woff2-encoder:
+        specifier: 2.0.0
+        version: 2.0.0
       yauzl:
         specifier: ^3.4.0
         version: 3.4.0
@@ -109,6 +148,9 @@ importers:
       '@types/nodemailer':
         specifier: ^8.0.2
         version: 8.0.2
+      '@types/pdfkit':
+        specifier: 0.17.7
+        version: 0.17.7
       '@types/smtp-server':
         specifier: ^3.5.13
         version: 3.5.13
@@ -130,6 +172,15 @@ importers:
       tsx:
         specifier: ^4.19.2
         version: 4.23.16
+
+  apps/desktop:
+    devDependencies:
+      '@playwright/test':
+        specifier: ^1.66.1
+        version: 1.66.1
+      electron:
+        specifier: 45.8.2
+        version: 45.8.2
 
   apps/web:
     dependencies:
@@ -205,6 +256,9 @@ importers:
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@26.6.12)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -759,6 +813,14 @@ packages:
   '@electric-sql/pglite@0.6.3':
     resolution: {integrity: sha512-iTCYXXUbH81ZxLZ2A79/pOSpVfPlP2lzxmWSCKTfvI6C6MoXuouHPl/PJwSPbvdq9YzJX+Vqp0SmsmykrUAYOQ==}
 
+  '@electron-internal/extract-zip@1.0.6':
+    resolution: {integrity: sha512-/aQLgFDdCSnwChfUwqekSmE1q2dCTzhUy5saIHBb5vyYn5LzWaKPaIz1wM0lDMCZYBoIG4svJNvAJb6vkI8BuA==}
+    engines: {node: '>=22.12.0'}
+
+  '@electron/get@5.1.0':
+    resolution: {integrity: sha512-3kSBtG8ObcTVfXanm5vVJ6UnBLEVmVsRk1M+vGqCuMBV+XLCbJYuWQful+yIy0GQDsSlK0kHEriEHn7SPk4EnA==}
+    engines: {node: '>=22.12.0'}
+
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
 
@@ -1186,6 +1248,36 @@ packages:
   '@fontsource-variable/inter@5.3.2':
     resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
 
+  '@fontsource-variable/noto-sans-kr@6.0.0':
+    resolution: {integrity: sha512-VSIR5HusAQnnUwDJNTP1ZwSo4D5Imot8/m5mp1hxnThLCuhVPgACty6VXLI6iaAPh+io2YZE7h6ayfE3aB4Nmg==}
+
+  '@fontsource-variable/noto-sans-sc@6.0.0':
+    resolution: {integrity: sha512-7ukq47X81+lp2uwxGYx6dETci1sVB0NifOSPudREu93I00wl4BWDehfxy9s3PKLniLbu/xQefFqWTbbMC8mZrg==}
+
+  '@fontsource/inter@6.0.0':
+    resolution: {integrity: sha512-Czbu4oqh7nsu/uczFIfuTZue8ErqDNBOeIAb88RxiXkmVIEI2SHxWH/aIMO0XXqKx8FNDvLBAoA6pEgJjMILDw==}
+
+  '@fontsource/noto-emoji@6.0.0':
+    resolution: {integrity: sha512-jzKJPrE8LPWgn1Vp3DwwnAJxPNhLSYak0PjhfY9Eo8PFghfaPxs3JrbrLd81TBYtwd62JbDZ7c7ZX0ohcIqrhA==}
+
+  '@fontsource/noto-sans-arabic@6.0.0':
+    resolution: {integrity: sha512-1o+7NXKsptntoqyLh6PJMirHBP34XoANYh5jA+kQyCRcX6BWHymXDnethsLy9NpE1maVvp9kPN7cjZHqGuYoKw==}
+
+  '@fontsource/noto-sans-bengali@6.0.0':
+    resolution: {integrity: sha512-Q/liNqH6dT9MJTYPT6OZauK2Buh6YIMUuaMJhGC5L89keCGsaLzjTXHjybsXcrArq4qyL36I53CH/Or567Pt9Q==}
+
+  '@fontsource/noto-sans-devanagari@6.0.0':
+    resolution: {integrity: sha512-gDOWkfmsrB/ohAcqm3tH8VHktFpp6mm/ykY3E563Qs4ytUBWx6kZHqZPlyUUo0PVzsQgjW8HOJOjyMxBF3o2Bg==}
+
+  '@fontsource/noto-sans-hebrew@6.0.0':
+    resolution: {integrity: sha512-/Y6KxwMXbEXwwMzE/xn3J+av17h37DiUnkobFO3g/vEoZiQROqNbF8sQRIpinQjHI6dSJkWffPYewu2wGjd7AA==}
+
+  '@fontsource/noto-sans-tamil@6.0.0':
+    resolution: {integrity: sha512-qCYuclkvRFlkHxMJBIxvN/2xzMLNmYgA1KC2C+fRU0GwxVhpQyaH9Ge8t2JcnUV7x33SgMyrZQXkoxKQLH1jkg==}
+
+  '@fontsource/noto-sans-thai@6.0.0':
+    resolution: {integrity: sha512-Ybh9NqnvneGnh85QeBsyDRXNpSJ5FEp7NvDPufaunLIS7GmEcb31jfZ66ywQCZrur1f2VL3m3oR3NCuWLajX8A==}
+
   '@hono/node-server@2.1.13':
     resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
     engines: {node: '>=20'}
@@ -1598,9 +1690,17 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@noble/ciphers@2.5.0':
+    resolution: {integrity: sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==}
+    engines: {node: '>= 20.19.0'}
+
   '@noble/hashes@1.8.2':
     resolution: {integrity: sha512-VikVyIydzTgljeRv24Tm3dC6OlUzV9maz6WNtXgNsXXqSWsLggZ5SiVRjnIOuPIscCxpV/8PszvRW2mpsVgKBA==}
     engines: {node: ^14.21.3 || >=16}
+
+  '@noble/hashes@2.5.1':
+    resolution: {integrity: sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g==}
+    engines: {node: '>= 20.19.0'}
 
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
@@ -2187,6 +2287,9 @@ packages:
   '@types/node@22.20.8':
     resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
 
+  '@types/node@24.19.5':
+    resolution: {integrity: sha512-ec/rFZqAUZi/EC7ULlCz+5PA1LhVyJRuKosNWxIwxqmTBl2s3HrNfHePxJboPKzzjPl4POoSp1b0bSyrjz2sRQ==}
+
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
@@ -2195,6 +2298,9 @@ packages:
 
   '@types/parse-json@4.0.2':
     resolution: {integrity: sha512-dISoDXWWQwUquiKsyZ4Ng+HX2KsPL7LyHKHQwgGFEA3IaKac4Obd+h2a/a6waisAoepJlBcx9paWqjA8/HVjCw==}
+
+  '@types/pdfkit@0.17.7':
+    resolution: {integrity: sha512-VMOZDWw7HtNtLbjIuHIhVArm9PlV0gxpz32jAl1IuXWlIgbr1lKFoTsrtvEzY8a9BIpQJEE5DwNPKD50otTs6g==}
 
   '@types/pg@8.23.1':
     resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
@@ -2609,6 +2715,9 @@ packages:
     resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
 
+  brotli@2.2.0:
+    resolution: {integrity: sha512-rgAdFn9g2B2bY1zSaojrjamA6aa7zrt8iFfGr4rziJv6aCg2CT5beDXo15vXv+tM3qRI6kiOPfZOUtfaLCK/8w==}
+
   browserslist@4.30.0:
     resolution: {integrity: sha512-t4ozzUM4hG9tl8A7aKwCVFmXBSbKDkYeduivsnuYQ50ZremInN4uYkxAq4AnwqLxOp03cC4cMf3Dl2VkCxOUEQ==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
@@ -2855,6 +2964,9 @@ packages:
   dezalgo@1.0.4:
     resolution: {integrity: sha512-rXSP0bf+5n0Qonsb+SVVfNfIsimO4HEtmnIpPHY8Q1UCzKlQrDMfdobr8nJOOsRgWCyMRqeSBQzmWUMq7zvVig==}
 
+  dfa@2.0.0:
+    resolution: {integrity: sha512-4Z/ig4JY/6CyXaPvkjuJu7q5+6SikugixA/1wf/52A9Z+WOJr8NFKd60pv6KCwsdVdDmCCE3JrGwPFYxNcw8xw==}
+
   doctrine@2.1.0:
     resolution: {integrity: sha512-35mSku4ZXK0vfCuHEDAwt55dg2jNajHZ1odvF+8SSr82EsZY4QmXfuWso8oEd8zRhVObSN18aM0CjSdoBX7zIw==}
     engines: {node: '>=0.10.0'}
@@ -2977,6 +3089,11 @@ packages:
   electron-to-chromium@1.5.513:
     resolution: {integrity: sha512-JVZ/CPo464h3W7kSoNzxEa4ddkBcHN+7g7Fb0TggXL/pWBDrAVqs01AH3eYrvUIsRxARl05Y2C42QYVVqFgYvA==}
 
+  electron@45.8.2:
+    resolution: {integrity: sha512-m8Nk0X0bvjDBzMiFaOAW55ZuL/Bd8E76RpWfKCLDnQSNck+pVjAVybLfSAd5ju6boPpZsetOKpTs/7/RND9mTQ==}
+    engines: {node: '>= 22.12.0'}
+    hasBin: true
+
   encodeurl@2.0.3:
     resolution: {integrity: sha512-mIteYONiEfc4xWf2F1WXovh1c8npzS00vNeiUPdwFF+QlVJni+gNvpQltLMQhob8rew/bWWc/bGTuUr0EUGt0w==}
     engines: {node: '>= 0.8'}
@@ -2984,6 +3101,10 @@ packages:
   entities@9.0.0:
     resolution: {integrity: sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==}
     engines: {node: '>=20.19.0'}
+
+  env-paths@3.0.0:
+    resolution: {integrity: sha512-dtJUTepzMW3Lm/NPxRf3wP4642UWhjL2sQxc+ym2YMj1m/H2zDNQOlezafzkHwn6sMstjHTwG6iQQsctDW/b1A==}
+    engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
   error-ex@1.3.4:
     resolution: {integrity: sha512-sqQamAnR14VgCr1A618A3sGrygcpK+HEbenA/HiEAkkUwcZIIB/tgWqHFxWgOyDh4nB4JCRimh79dR5Ywc9MDQ==}
@@ -3225,6 +3346,12 @@ packages:
       picomatch:
         optional: true
 
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
+
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
+
   file-entry-cache@8.0.0:
     resolution: {integrity: sha512-XXTUwCvisa5oacNGRP9SfNtYBNAMi+RPwBFmblZEF7N7swHYQS6/Zfk7SRwx4D5j3CH211YNRco1DEMNVfZCnQ==}
     engines: {node: '>=16.0.0'}
@@ -3246,6 +3373,9 @@ packages:
 
   flatted@3.6.1:
     resolution: {integrity: sha512-y+dSAAo8rcx1/R6Z3XbZkNN2bou7nx+EhemVqSpklBZdLCxJbtCG4WnuGXrDanpFht8umbN0+4BLlf8wtDoLhg==}
+
+  fontkit@3.1.1:
+    resolution: {integrity: sha512-ztxqBijRfmdAWqz2hNaPxQizUei5PiSBX/wuE9zbBpreOmyUMIyemE74PVjO7uxK5Dly4kTIpddC2fqIwqt+OA==}
 
   for-each@0.3.5:
     resolution: {integrity: sha512-dKx12eRCVIzqCxFGplyFKJMPvLEWgmNtUrpTiJIR5u97zEhRG8ySrtboPHZXx7daLxQVrl643cTzbab2tkQjxg==}
@@ -3334,6 +3464,9 @@ packages:
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
+
+  graceful-fs@4.2.12:
+    resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
   has-bigints@1.1.0:
     resolution: {integrity: sha512-R3pbpkcIqv2Pm3dUwgjclDRVmWpTJW2DcMzcIhEXEx1oh/CEMObMm3KLmRJOdvhM7o4uQBnwr8pzRK2sJWIqfg==}
@@ -3668,6 +3801,10 @@ packages:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
 
+  linebreak@2.2.0:
+    resolution: {integrity: sha512-9Unc1KSp/iHJ1coR/CXVTuu99AoEjsnYq3W1Yn1Vevlq+m3DETyvD2aBbZquzzAl5hzBhlUY1GG5z9bi6UiQBQ==}
+    engines: {node: '>=20.17.0'}
+
   lines-and-columns@1.2.4:
     resolution: {integrity: sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==}
 
@@ -3924,6 +4061,9 @@ packages:
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
+  pdfkit@0.21.0:
+    resolution: {integrity: sha512-AMqXGfsLVac+x/OwXY7cGcRMbztphIYm1MZ4kIerVUKU9fja6pA2pxOm2bwKisutu7Gg/4YT2thz2OrNNFYmzg==}
+
   pend@1.2.0:
     resolution: {integrity: sha512-F3asv42UuXchdzt+xXqfW1OGlVBe+mxa2mqI0pg5yAHZPvFmY3Y6drSf/GQ1A86WgWEN9Kzh/WrgKa6iGcHXLg==}
 
@@ -3995,6 +4135,10 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  png-js@3.2.0:
+    resolution: {integrity: sha512-lIzLljIegb24uAu6BSvetgOpkzCRCi7P80R7CYQpdywbjR3/PDxi7mCode4+e5gLx4Bw1RxycMHNVAVHe9NmHQ==}
+    engines: {node: '>=18'}
+
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
     engines: {node: '>= 0.4'}
@@ -4038,6 +4182,10 @@ packages:
 
   process-warning@5.1.1:
     resolution: {integrity: sha512-oCkNVj4OKnKEcocVBcDfiIugN1/cE6rgfT3nCtzeqZPA8+rIxMaQ0xXzIkGP8Gj2qUaP1UR7uhJ1VD8lUCpzCg==}
+
+  progress@2.0.3:
+    resolution: {integrity: sha512-7PiHtLll5LdnKIMw100I+8xJXR5gW2QwWYkT6iJva0bXitZKa/XMrSbdmg3r2Xnaidz9Qumd0VPaMrZlF9V9sA==}
+    engines: {node: '>=0.4.0'}
 
   prop-types@15.8.1:
     resolution: {integrity: sha512-oj87CgZICdulUohogVAR7AjlC0327U4el4L6eAvOqCeudMDVU0NThNaV+b9Df4dXgSP1gXMTnPdhfe/2qDH5cg==}
@@ -4207,6 +4355,9 @@ packages:
     resolution: {integrity: sha512-tqt+NBWwyaMgw3zDsnygx4CByWjQEJHOPMdslYhppaQSJUtL/D4JO9CcBBlhPoI8lz9oJIDXkwXfhF4aWqP8xQ==}
     engines: {node: '>= 0.4'}
     hasBin: true
+
+  restructure@3.0.2:
+    resolution: {integrity: sha512-gSfoiOEA0VPE6Tukkrr7I0RBdE0s7H1eFCDBk05l1KIQT1UIKNc5JZy6jdyW6eYH3aR3g5b3PuL77rq0hvwtAw==}
 
   rollup@4.71.1:
     resolution: {integrity: sha512-5Wu/klxqKQmw8Nm0fihfD8bLQjvHMxaqp1sfJlfWg1mMkKpHcvxeBte2r3Jl1H9Dedm+BheVRtF6Arfsy0+0AQ==}
@@ -4414,6 +4565,10 @@ packages:
   stylis@4.2.0:
     resolution: {integrity: sha512-Orov6g6BB1sDfYgzWfTHDOxamtX1bE/zo104Dh9e6fqJ3PooipYyfJ0pUmrZO2wAvO8YbEyeFrkV91XTsGMSrw==}
 
+  sumchecker@3.0.1:
+    resolution: {integrity: sha512-MvjXzkz/BOfyVDkG0oFOtBxHX2u3gKbMHIF/dXblZsgD3BWOFLmHovIpZY7BykJdAjcqRCBi1WYBNdEC9yI7vg==}
+    engines: {node: '>= 8.0'}
+
   superagent@10.4.2:
     resolution: {integrity: sha512-u+PFV+VKiAKKzJqnCvveNya3N+pR/8jUZs/ek6jRfE41fpSCNdFY61L7NYmSgB6I9TTFM50ywoPXRKgw2k3wKw==}
     engines: {node: '>=14.18.0'}
@@ -4538,8 +4693,22 @@ packages:
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
 
+  undici-types@7.24.6:
+    resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
+
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
+
+  undici@7.29.0:
+    resolution: {integrity: sha512-IDxfleLmmbSskfWSUATiN1nfn2rDuvnMOqb5CWR92iIfojA0Ud+ulOAAEQ57LPr9rWmsreUyf5lwyao+7GNNVw==}
+    engines: {node: '>=20.18.1'}
+
+  unicode-properties@2.0.2:
+    resolution: {integrity: sha512-7MWOxBC6aT/+xeMKjdnp3GEuAMLmu0uRGD3jAN3PrGnjKynnellVkvQ6OYdeSIBwSdo67+zvgs1//7Qenb9iSA==}
+
+  unicode-trie@3.0.0:
+    resolution: {integrity: sha512-Cy+7EIpopVQ7ZCVZ8dFo1fmTk1lHMNxY62SeEhxsVEmISZEryEGgKSLzz6z6pquJXXopamfpi2AzsDCJ7KmAOA==}
+    engines: {node: '>=20.17.0'}
 
   unpipe@1.0.0:
     resolution: {integrity: sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ==}
@@ -4703,6 +4872,10 @@ packages:
     resolution: {integrity: sha512-hUrmaWBdVDcxvYqnyh09zunKzROWjbZTiNy8dBEjkS7ehEDQibXJ7XvlmtbwuTclUiIyN+CyXQD4Vmko8fNm8w==}
     engines: {node: '>=8'}
     hasBin: true
+
+  woff2-encoder@2.0.0:
+    resolution: {integrity: sha512-wH1rcskczCP5+BJABM88aM3hoEX1VUW6U+Ksx/7bmXvctWGqF+O/YQdC6vWQ7lJS7ny21a0MkAqcZyOP2O8CAg==}
+    engines: {node: '>= 18.x'}
 
   word-wrap@1.2.5:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
@@ -5137,6 +5310,21 @@ snapshots:
 
   '@electric-sql/pglite@0.6.3': {}
 
+  '@electron-internal/extract-zip@1.0.6': {}
+
+  '@electron/get@5.1.0':
+    dependencies:
+      debug: 4.4.3
+      env-paths: 3.0.0
+      graceful-fs: 4.2.12
+      progress: 2.0.3
+      semver: 7.8.6
+      sumchecker: 3.0.1
+    optionalDependencies:
+      undici: 7.29.0
+    transitivePeerDependencies:
+      - supports-color
+
   '@emnapi/runtime@1.11.3':
     dependencies:
       tslib: 2.9.1
@@ -5453,6 +5641,26 @@ snapshots:
 
   '@fontsource-variable/inter@5.3.2': {}
 
+  '@fontsource-variable/noto-sans-kr@6.0.0': {}
+
+  '@fontsource-variable/noto-sans-sc@6.0.0': {}
+
+  '@fontsource/inter@6.0.0': {}
+
+  '@fontsource/noto-emoji@6.0.0': {}
+
+  '@fontsource/noto-sans-arabic@6.0.0': {}
+
+  '@fontsource/noto-sans-bengali@6.0.0': {}
+
+  '@fontsource/noto-sans-devanagari@6.0.0': {}
+
+  '@fontsource/noto-sans-hebrew@6.0.0': {}
+
+  '@fontsource/noto-sans-tamil@6.0.0': {}
+
+  '@fontsource/noto-sans-thai@6.0.0': {}
+
   '@hono/node-server@2.1.13(hono@4.13.28)':
     dependencies:
       hono: 4.13.28
@@ -5473,8 +5681,7 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@img/colour@1.1.0':
-    optional: true
+  '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.6':
     optionalDependencies:
@@ -5785,7 +5992,11 @@ snapshots:
   '@next/swc-win32-x64-msvc@16.5.3':
     optional: true
 
+  '@noble/ciphers@2.5.0': {}
+
   '@noble/hashes@1.8.2': {}
+
+  '@noble/hashes@2.5.1': {}
 
   '@nodable/entities@3.1.0': {}
 
@@ -6354,6 +6565,10 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
+  '@types/node@24.19.5':
+    dependencies:
+      undici-types: 7.24.6
+
   '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
@@ -6363,6 +6578,10 @@ snapshots:
       '@types/node': 22.20.8
 
   '@types/parse-json@4.0.2': {}
+
+  '@types/pdfkit@0.17.7':
+    dependencies:
+      '@types/node': 22.20.8
 
   '@types/pg@8.23.1':
     dependencies:
@@ -6821,6 +7040,8 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
+  brotli@2.2.0: {}
+
   browserslist@4.30.0:
     dependencies:
       baseline-browser-mapping: 2.11.46
@@ -7033,13 +7254,14 @@ snapshots:
 
   dequal@2.0.3: {}
 
-  detect-libc@2.1.2:
-    optional: true
+  detect-libc@2.1.2: {}
 
   dezalgo@1.0.4:
     dependencies:
       asap: 2.0.6
       wrappy: 1.0.2
+
+  dfa@2.0.0: {}
 
   doctrine@2.1.0:
     dependencies:
@@ -7079,9 +7301,19 @@ snapshots:
 
   electron-to-chromium@1.5.513: {}
 
+  electron@45.8.2:
+    dependencies:
+      '@electron-internal/extract-zip': 1.0.6
+      '@electron/get': 5.1.0
+      '@types/node': 24.19.5
+    transitivePeerDependencies:
+      - supports-color
+
   encodeurl@2.0.3: {}
 
   entities@9.0.0: {}
+
+  env-paths@3.0.0: {}
 
   error-ex@1.3.4:
     dependencies:
@@ -7493,6 +7725,10 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
+  fflate@0.8.3: {}
+
+  fflate@0.8.4: {}
+
   file-entry-cache@8.0.0:
     dependencies:
       flat-cache: 4.0.1
@@ -7521,6 +7757,15 @@ snapshots:
       keyv: 4.5.4
 
   flatted@3.6.1: {}
+
+  fontkit@3.1.1:
+    dependencies:
+      brotli: 2.2.0
+      dfa: 2.0.0
+      fflate: 0.8.4
+      restructure: 3.0.2
+      unicode-properties: 2.0.2
+      unicode-trie: 3.0.0
 
   for-each@0.3.5:
     dependencies:
@@ -7615,6 +7860,8 @@ snapshots:
       gopd: 1.2.0
 
   gopd@1.2.0: {}
+
+  graceful-fs@4.2.12: {}
 
   has-bigints@1.1.0: {}
 
@@ -7960,6 +8207,10 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
 
+  linebreak@2.2.0:
+    dependencies:
+      unicode-trie: 3.0.0
+
   lines-and-columns@1.2.4: {}
 
   linkifyjs@4.4.0: {}
@@ -8200,6 +8451,15 @@ snapshots:
 
   pathe@2.0.3: {}
 
+  pdfkit@0.21.0:
+    dependencies:
+      '@noble/ciphers': 2.5.0
+      '@noble/hashes': 2.5.1
+      fflate: 0.8.3
+      fontkit: 3.1.1
+      linebreak: 2.2.0
+      png-js: 3.2.0
+
   pend@1.2.0: {}
 
   pg-cloudflare@1.4.1:
@@ -8276,6 +8536,10 @@ snapshots:
     dependencies:
       playwright-core: 1.66.1
 
+  png-js@3.2.0:
+    dependencies:
+      fflate: 0.8.3
+
   possible-typed-array-names@1.1.0: {}
 
   postcss@8.5.23:
@@ -8311,6 +8575,8 @@ snapshots:
       react-is: 17.0.2
 
   process-warning@5.1.1: {}
+
+  progress@2.0.3: {}
 
   prop-types@15.8.1:
     dependencies:
@@ -8535,6 +8801,8 @@ snapshots:
       path-parse: 1.0.7
       supports-preserve-symlinks-flag: 1.0.0
 
+  restructure@3.0.2: {}
+
   rollup@4.71.1:
     dependencies:
       '@types/estree': 1.0.11
@@ -8705,7 +8973,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
       '@types/node': 26.6.12
-    optional: true
 
   shebang-command@2.0.0:
     dependencies:
@@ -8822,6 +9089,12 @@ snapshots:
       '@babel/core': 7.29.21
 
   stylis@4.2.0: {}
+
+  sumchecker@3.0.1:
+    dependencies:
+      debug: 4.4.3
+    transitivePeerDependencies:
+      - supports-color
 
   superagent@10.4.2:
     dependencies:
@@ -8980,7 +9253,20 @@ snapshots:
 
   undici-types@6.21.0: {}
 
+  undici-types@7.24.6: {}
+
   undici-types@8.9.0: {}
+
+  undici@7.29.0:
+    optional: true
+
+  unicode-properties@2.0.2:
+    dependencies:
+      unicode-trie: 3.0.0
+
+  unicode-trie@3.0.0:
+    dependencies:
+      fflate: 0.8.3
 
   unpipe@1.0.0: {}
 
@@ -9201,6 +9487,8 @@ snapshots:
     dependencies:
       siginfo: 2.0.0
       stackback: 0.0.2
+
+  woff2-encoder@2.0.0: {}
 
   word-wrap@1.2.5: {}
 

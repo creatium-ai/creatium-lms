@@ -1,31 +1,33 @@
 'use client';
 
 import type { Reminders, ReminderSettings } from '@open-lms/contracts';
-import { Checkbox } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EmailsCard, UnreadableCard } from '../_course-emails/EmailsCard';
 import { dayLabel, LEGENDS, NOTE, TITLE } from './copy';
 import { choicesOf, withDay, type DaysKey } from './days';
+import { ReminderPreview } from './ReminderPreview';
 import * as S from './styles';
 import { useReminders } from './useReminders';
 
 interface DaysProps {
   of: DaysKey;
   settings: ReminderSettings;
+  /** Every change is refused while no email can go out, but for turning them off. */
+  isRefused: boolean;
   onChange: (settings: ReminderSettings) => void;
 }
 
-function Days({ of, settings, onChange }: DaysProps): JSX.Element {
+function Days({ of, settings, isRefused, onChange }: DaysProps): JSX.Element {
   return (
     <S.DaysField>
       <S.Legend>{LEGENDS[of]}</S.Legend>
       <S.DayRow>
         {choicesOf(settings, of).map((choice) => (
-          <Checkbox
+          <S.Day
             key={choice.day}
             label={dayLabel(choice.day)}
             checked={choice.isChosen}
-            disabled={choice.isFixed}
+            disabled={isRefused || choice.isFixed}
             onChange={() => onChange(withDay(settings, of, choice))}
           />
         ))}
@@ -37,6 +39,7 @@ function Days({ of, settings, onChange }: DaysProps): JSX.Element {
 function Card({ current }: { current: Reminders }): JSX.Element {
   const { shown, isUnknown, failure, change } = useReminders(current);
   const onChange = (settings: ReminderSettings) => void change(settings);
+  const days = { settings: shown, isRefused: current.problem !== null, onChange };
   return (
     <EmailsCard
       title={TITLE}
@@ -48,9 +51,10 @@ function Card({ current }: { current: Reminders }): JSX.Element {
       failure={failure}
     >
       <S.Days>
-        <Days of="daysBefore" settings={shown} onChange={onChange} />
-        <Days of="daysAfter" settings={shown} onChange={onChange} />
+        <Days of="daysBefore" {...days} />
+        <Days of="daysAfter" {...days} />
       </S.Days>
+      <ReminderPreview />
     </EmailsCard>
   );
 }

@@ -2,6 +2,7 @@ import 'server-only';
 import {
   CreatiumCheckBody,
   CreatiumKeyBody,
+  SeenTime,
   type CreatiumCheckResult,
   type CreatiumSettings,
 } from '@open-lms/contracts';
@@ -26,7 +27,7 @@ export type CreatiumAnswer =
 const Input = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('save'), body: CreatiumKeyBody }),
   z.strictObject({ do: z.literal('check'), body: CreatiumCheckBody }),
-  z.strictObject({ do: z.literal('remove') }),
+  z.strictObject({ do: z.literal('remove'), seenChangedAt: SeenTime }),
 ]);
 export type CreatiumAction = z.input<typeof Input>;
 
@@ -50,7 +51,9 @@ export async function runCreatium(raw: unknown): Promise<CreatiumAnswer> {
     const checked = await checkCreatiumKey(input.body);
     return checked.ok ? { kind: 'checked', result: checked.data.result } : failureOf(checked);
   }
-  const saved = await (input.do === 'save' ? saveCreatiumKey(input.body) : removeCreatiumKey());
+  const saved = await (input.do === 'save'
+    ? saveCreatiumKey(input.body)
+    : removeCreatiumKey(input.seenChangedAt));
   if (!saved.ok) {
     return failureOf(saved);
   }

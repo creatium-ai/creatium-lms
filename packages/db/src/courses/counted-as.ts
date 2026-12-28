@@ -4,6 +4,9 @@ import { stillOpen } from './access.js';
 
 const { attempts, enrolments } = schema;
 
+export const hasCourseAttempt = sql<boolean>`exists (select 1 from ${attempts} mine
+  where mine.enrolment_id = ${enrolments.id} and mine.item_id is null)`;
+
 export type CountedAs = 'not_started' | 'in_progress' | 'completed' | 'ended';
 
 /**
@@ -15,8 +18,7 @@ export type CountedAs = 'not_started' | 'in_progress' | 'completed' | 'ended';
 export const countedAs = sql<CountedAs>`case
   when ${enrolments.completedAt} is not null then 'completed'
   when not ${stillOpen(sql`${enrolments}`)} then 'ended'
-  when exists (select 1 from ${attempts} mine
-    where mine.enrolment_id = ${enrolments.id} and mine.item_id is null) then 'in_progress'
+  when ${hasCourseAttempt} then 'in_progress'
   else 'not_started' end`;
 
 export interface CourseFigures {

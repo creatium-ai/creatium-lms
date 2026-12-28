@@ -141,6 +141,35 @@ describe('the install mail server', () => {
   });
 });
 
+describe('settings saved as they are', () => {
+  const again = (overrides: Partial<MailSettingsInput>, isSaved: boolean) =>
+    saveMailSettings(t.db, admin, access, { ...input, ...overrides }, { isSaved: () => isSaved });
+  const hosts = async () =>
+    (await auditAbout(t.db, admin.organisationId)).map(({ details }) => details);
+
+  it('are written once more, so that the mailer reads them, with no new record', async () => {
+    await save();
+    await t.db.update(mailSettings).set({ updatedAt: new Date(0) });
+
+    const saved = await again({ sealedPassword: 'sealed-twice' }, true);
+
+    expect(saved).toMatchObject({ sealedPassword: 'sealed-twice' });
+    expect((await findMailSettings(t.db))?.updatedAt.getTime()).toBeGreaterThan(0);
+    expect(await hosts()).toHaveLength(1);
+  });
+
+  it('leave a record at the next real change, and when it cannot be told', async () => {
+    await save();
+    await again({}, true);
+    await again({ host: 'other.example.test' }, false);
+    await again({ host: 'other.example.test' }, false);
+
+    const sender = input.fromAddress;
+    const other = { host: 'other.example.test', sender };
+    expect(await hosts()).toEqual([{ host: input.host, sender }, other, other]);
+  });
+});
+
 describe('settings that somebody else changed since they were seen', () => {
   const change = (seen: Date | null, overrides: Partial<MailSettingsInput> = {}, edit = {}) =>
     saveMailSettings(t.db, admin, access, { ...input, ...overrides }, { seen, ...edit });

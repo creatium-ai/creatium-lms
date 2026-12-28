@@ -21,7 +21,7 @@ code. For a tool that uses LTI, see [Coaches and tools](outside-tools.md).
 ## Use it in a course
 
 1. In the course's content, choose **Add lesson**.
-2. Choose **From the library**, search and choose **Add**. The window stays open, so you can add more.
+2. Choose **From the library**, choose one or more items, then **Add lesson**. The window stays open, so you can add more.
 3. Choose **Done**, then save the course.
 
 ## Good to know

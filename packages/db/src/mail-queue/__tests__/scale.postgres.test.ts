@@ -43,7 +43,7 @@ describe.skipIf(!url)('a long queue that Postgres knows nothing of', { timeout: 
           from generate_series(1, $2::int) returning id),
         invited as (insert into person_invites
           (organisation_id, user_id, token_hash, expires_at, last_mail_outcome)
-          select $1::uuid, id, encode(sha256(id::text::bytea), 'hex'), now(), 'sent' from added)
+          select $1::uuid, id, encode(sha256(id::text::bytea), 'hex'), now() + interval '7 days', 'sent' from added)
       insert into mail_queue
         (organisation_id, user_id, kind, course_id, key, state, ended_at, claim, send_at)
       select $1::uuid, added.id, 'course_assigned', $4::uuid, gen_random_uuid(),

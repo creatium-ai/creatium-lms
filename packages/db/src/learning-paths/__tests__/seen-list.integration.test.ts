@@ -84,6 +84,14 @@ describe('a list of courses sent by someone who read it before a change', () => 
     expect(await listed()).toEqual([second, third]);
   });
 
+  it('counts ids in capitals as the same courses', async () => {
+    const capitals = read.map((id) => id.toUpperCase());
+    expect(capitals).not.toEqual(read);
+
+    expect(await setTo(capitals, read)).toMatchObject({ status: 'set', unchanged: true });
+    expect((await setTo([second, third], capitals)).status).toBe('set');
+  });
+
   it('succeeds again after a lost answer, and writes nothing more', async () => {
     await setTo([second, third], read);
     const before = await records();

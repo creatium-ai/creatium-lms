@@ -1,15 +1,17 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, assert, beforeAll, describe, expect, it } from 'vitest';
 import {
   openTestDb,
   seedJobRole,
   seedOrganisation,
+  seedPerson,
   seedSkill,
   SQLSTATE,
   sqlStateOf,
   type OpenTestDb,
 } from './test-db.js';
 import * as schema from '../schema.js';
+import { listSkills, saveSkill } from '../skills.js';
 
 type NewTarget = typeof schema.roleSkillTargets.$inferInsert;
 
@@ -72,6 +74,57 @@ describe('a skill', () => {
     expect(skill).toMatchObject({ description: null, organisationId: orgA });
     expect(skill.createdAt).toBeInstanceOf(Date);
     expect(skill.updatedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe('managing company skills', () => {
+  it('renames in place, keeps the learner level and audits only real changes', async () => {
+    const organisationId = await seedOrganisation(t.db);
+    const userId = await seedPerson(t.db, organisationId);
+    const actor = { organisationId, id: userId, requestId: 'skill-change' };
+    const skill = await saveSkill(t.db, actor, 'Writing');
+    assert(typeof skill === 'object');
+    const level = {
+      organisationId,
+      userId,
+      skillId: skill.id,
+      level: 4,
+      source: 'manual',
+    } as const;
+    await t.db.insert(schema.learnerSkillLevels).values(level);
+    expect(await saveSkill(t.db, actor, 'WRITING')).toBe('name_taken');
+    expect(await saveSkill(t.db, actor, 'Editing', skill.id)).toEqual({
+      id: skill.id,
+      name: 'Editing',
+    });
+    await saveSkill(t.db, actor, 'Editing', skill.id);
+
+    const levels = await t.db
+      .select()
+      .from(schema.learnerSkillLevels)
+      .where(eq(schema.learnerSkillLevels.skillId, skill.id));
+    expect(levels).toMatchObject([level]);
+    const events = await t.db
+      .select()
+      .from(schema.auditEvents)
+      .where(eq(schema.auditEvents.targetId, skill.id));
+    expect(events.map((event) => event.action).sort()).toEqual(['skill.created', 'skill.renamed']);
+  });
+
+  it('pages by name and isolates duplicate checks and renames by company', async () => {
+    const organisationId = await seedOrganisation(t.db);
+    const actor = { organisationId, id: await seedPerson(t.db, organisationId), requestId: null };
+    const other = await seedSkill(t.db, orgB, 'Editing');
+    const writing = await seedSkill(t.db, organisationId, 'Writing');
+    const editing = await saveSkill(t.db, actor, 'Editing');
+    assert(typeof editing === 'object');
+    expect(await saveSkill(t.db, actor, 'editing', writing)).toBe('name_taken');
+    expect(await saveSkill(t.db, actor, 'Reading', other)).toBe('not_found');
+    expect(await listSkills(t.db, organisationId, 1)).toEqual({ items: [editing], next: editing });
+    expect(await listSkills(t.db, organisationId, 1, editing)).toEqual({
+      items: [{ id: writing, name: 'Writing' }],
+      next: null,
+    });
   });
 });
 

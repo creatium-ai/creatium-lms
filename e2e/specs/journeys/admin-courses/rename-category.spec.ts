@@ -64,6 +64,23 @@ test('two categories become one only after it was said', async ({ page, signInAs
   await expect(courses.section('Sales')).toBeVisible();
 });
 
+test('a name typed with two spaces is the category that looks the same', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const courses = new CoursesPage(page);
+  await controlCourses(request, await signInAs('admin'), { op: 'file' });
+  await courses.open();
+  await courses.button('Rename Leadership').click();
+  await courses.dialogField('Name').fill('Safety  and compliance');
+  await expect(courses.dialog.getByText(/^Safety and compliance is in use\./)).toBeVisible();
+  await courses.dialogButton('Merge').click();
+  await expect(
+    courses.main.getByText(/^Leadership is now part of Safety and compliance\./),
+  ).toBeVisible();
+});
+
 test('a name taken after the dialog opened is asked about, and a category that is gone is said', async ({
   page,
   signInAs,

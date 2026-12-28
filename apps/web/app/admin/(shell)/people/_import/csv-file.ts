@@ -1,14 +1,12 @@
-import type { ImportRow } from '@open-lms/contracts';
+import { spreadsheetText, type ImportRow } from '@open-lms/contracts';
 import { REASONS } from '../_copy/import';
 
 const NEEDS_QUOTES = /["\r\n,;\t]/;
-// A spreadsheet runs a cell that starts with one of these as a formula.
-const FORMULA = /^[=+\-@\t\r]/;
 /** Tells Excel that the file is UTF-8. */
 const BYTE_ORDER_MARK = '\uFEFF';
 
 function cellOf(text: string): string {
-  const plain = FORMULA.test(text) ? `'${text}` : text;
+  const plain = spreadsheetText(text);
   return NEEDS_QUOTES.test(plain) ? `"${plain.replaceAll('"', '""')}"` : plain;
 }
 
@@ -33,7 +31,7 @@ export const leftOutRows = (rows: readonly ImportRow[]): string[][] => [
 
 /** Whether a cell of these lines gets the mark that keeps a spreadsheet from running it. */
 export const hasMarks = (rows: readonly ImportRow[]): boolean =>
-  leftOutRows(rows).some((cells) => cells.some((cell) => FORMULA.test(cell)));
+  leftOutRows(rows).some((cells) => cells.some((cell) => spreadsheetText(cell) !== cell));
 
 /** Hands a file to the browser to save. */
 export function saveCsv(name: string, rows: readonly (readonly string[])[]): void {

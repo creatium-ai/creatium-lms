@@ -156,10 +156,16 @@ in `docs/sample-data.md`.
 
 ## CI
 
-- `ci.yml`: the checks for every pull request and every push to main, in one job. In order:
-  gitleaks secret scan, private-name check (customer names and internal hosts, from the
-  `PRIVATE_NAMES` secret), dependency licence check, format, lint, typecheck, script tests, build,
-  browser smoke tests, and the unit and integration tests. The first failure stops the run.
+- `ci.yml` starts seven jobs in parallel on pull requests and pushes to main. The quick job checks
+  for secrets and private names, verifies dependency licences, checks formatting and types, and
+  runs the script tests. Lint and build run separately. The build job includes browser smoke tests
+  when needed. Four jobs split the API, web and database tests. The first also runs the smaller
+  packages' tests. The final `check` requires all seven jobs to succeed, so a skipped or cancelled
+  job also blocks it.
+  On pull requests, CI uses the affected packages and Vitest's changed files to narrow the run.
+  It always includes access, sign-in and company isolation checks and tests that read source files.
+  Shared changes such as a database schema or lockfile update trigger a full test run, as does
+  every push to main. See `scripts/ci-test-plan.mjs` for the selection rules.
 - `smoke.yml`: builds the four images (api, web, keycloak, seaweedfs) and runs the clean-install smoke
   test. It runs on main, and on a pull request once it gets the label `ready-to-merge`.
 - `browser-tests.yml` runs every browser test once a day and on manual dispatch. Pull requests run

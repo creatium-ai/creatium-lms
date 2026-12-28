@@ -1,6 +1,7 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openTestDb, type OpenTestDb } from '../../__tests__/test-db.js';
-import { organisations } from '../../schema.js';
+import { auditEvents, organisations } from '../../schema.js';
 import { organisationOfService } from '../../sign-in-services.js';
 import { runCompanies } from '../cli.js';
 
@@ -38,6 +39,44 @@ it('gives a sign-in service one company, and never moves it by itself', async ()
   expect((await run('sign-in-remove', 'maple-sso')).code).toBe(0);
   expect((await run('sign-in', 'willow', 'maple-sso')).code).toBe(0);
   expect(await organisationOfService(t.db, 'maple-sso')).not.toBe(maple);
+});
+
+it('records each change with the company it was made for, without the name of the service', async () => {
+  await t.db.insert(organisations).values([
+    { name: 'Cedar School', slug: 'cedar' },
+    { name: 'Alder School', slug: 'alder' },
+  ]);
+  const recorded = async (slug: string) => {
+    const [{ id }] = await t.db.select().from(organisations).where(eq(organisations.slug, slug));
+    const rows = await t.db.select().from(auditEvents).where(eq(auditEvents.organisationId, id));
+    for (const row of rows) {
+      const nobody = { actorType: 'person', actorId: null, requestId: null };
+      expect(row).toMatchObject({
+        ...nobody,
+        targetType: 'organisation',
+        targetId: id,
+        details: {},
+      });
+    }
+    return rows.map(({ action }) => action).sort();
+  };
+  const SET = 'organisation.sign_in_service_set';
+  const REMOVED = 'organisation.sign_in_service_removed';
+
+  await run('sign-in', 'cedar', 'cedar-sso');
+  expect(await recorded('cedar')).toEqual([SET]);
+
+  // Said again, another company's, or nobody's: nothing changes.
+  await run('sign-in', 'cedar', 'cedar-sso');
+  await run('sign-in', 'alder', 'cedar-sso');
+  await run('sign-in', 'nowhere', 'new-sso');
+  await run('sign-in-remove', 'new-sso');
+  expect([await recorded('cedar'), await recorded('alder')]).toEqual([[SET], []]);
+
+  await run('sign-in-remove', 'cedar-sso');
+  await run('sign-in-remove', 'cedar-sso');
+  await run('sign-in', 'alder', 'cedar-sso');
+  expect([await recorded('cedar'), await recorded('alder')]).toEqual([[REMOVED, SET], [SET]]);
 });
 
 it('warns about each service without a company, and not about one trusted for all', async () => {

@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import { aiKeyMoved } from './ai-provider.js';
 import { recordAudit, type Transaction } from './audit.js';
 import { openOrganisation } from './company-access.js';
 import { type SealedKey } from './connectors/connections.js';
@@ -8,7 +9,11 @@ import { creatiumKeys, organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
 
 type Row = typeof creatiumKeys.$inferSelect;
-export type NewCreatiumKey = SealedKey & { lastFour: string };
+export interface NewCreatiumKey {
+  key: SealedKey & { lastFour: string };
+  /** When the key was last changed, as the sender saw it: null for no key. Undefined: not said. */
+  seenChangedAt?: Date | null;
+}
 
 const ofOrganisation = (organisationId: string) => eq(creatiumKeys.organisationId, organisationId);
 
@@ -50,13 +55,16 @@ export function saveCreatiumKey(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  key: NewCreatiumKey,
-): Promise<'saved' | 'not_allowed'> {
+  { key, seenChangedAt }: NewCreatiumKey,
+): Promise<'saved' | 'not_allowed' | 'moved'> {
   return db.transaction(async (tx) => {
     if (!(await begin(tx, actor, policy))) {
       return 'not_allowed';
     }
     const { organisationId } = actor;
+    if (aiKeyMoved(await findCreatiumKey(tx, organisationId), seenChangedAt)) {
+      return 'moved';
+    }
     const values = { ...key, changedAt: new Date(), changedBy: actor.id };
     await tx
       .insert(creatiumKeys)
@@ -75,19 +83,21 @@ export function removeCreatiumKey(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-): Promise<'done' | 'not_allowed' | 'not_found'> {
+  seenChangedAt?: Date | null,
+): Promise<'done' | 'not_allowed' | 'not_found' | 'moved'> {
   return db.transaction(async (tx) => {
     if (!(await begin(tx, actor, policy))) {
       return 'not_allowed';
     }
     const { organisationId } = actor;
-    const removed = await tx
-      .delete(creatiumKeys)
-      .where(ofOrganisation(organisationId))
-      .returning({ id: creatiumKeys.organisationId });
-    if (removed.length === 0) {
+    const row = await findCreatiumKey(tx, organisationId);
+    if (!row) {
       return 'not_found';
     }
+    if (aiKeyMoved(row, seenChangedAt)) {
+      return 'moved';
+    }
+    await tx.delete(creatiumKeys).where(ofOrganisation(organisationId));
     await recordAudit(tx, actor, {
       action: 'creatium.key_removed',
       targetId: organisationId,

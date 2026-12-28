@@ -56,23 +56,26 @@ export async function withLiveTools(
 }
 
 /**
- * The first lesson whose tool was removed. That can happen only while its course is deleted: any
- * other course keeps its tools from being removed.
+ * The lessons whose tool was removed, in their order. That can happen only while their course is
+ * deleted: any other course keeps its tools from being removed.
  */
-export async function lessonWithoutTool(
+export async function lessonsWithoutTool(
   tx: Transaction,
   organisationId: string,
   modules: readonly { items: readonly Pick<StoredItem, 'id' | 'title' | 'ltiToolId'>[] }[],
-): Promise<NamedItem | undefined> {
-  const live = new Set<string>();
+): Promise<NamedItem[]> {
+  const isLive = new Map<string, boolean>();
+  const without: NamedItem[] = [];
   for (const { id, title, ltiToolId } of modules.flatMap(({ items }) => items)) {
-    if (ltiToolId === null || live.has(ltiToolId)) {
+    if (ltiToolId === null) {
       continue;
     }
-    if (!(await holdLiveLtiTool(tx, organisationId, ltiToolId))) {
-      return { id, title };
+    const live =
+      isLive.get(ltiToolId) ?? Boolean(await holdLiveLtiTool(tx, organisationId, ltiToolId));
+    isLive.set(ltiToolId, live);
+    if (!live) {
+      without.push({ id, title });
     }
-    live.add(ltiToolId);
   }
-  return undefined;
+  return without;
 }

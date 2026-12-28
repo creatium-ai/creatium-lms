@@ -42,8 +42,15 @@ const forAssistants = (scope: unknown): boolean =>
   assistantScopes(true).some((one) => hasScope(scope, one));
 
 /** Whether the person agreed that the assistant may make changes for them. */
-export const agreedToWrites = ({ scope }: JWTPayload): boolean =>
-  hasScope(scope, ASSISTANT_WRITE_SCOPE);
+const agreedToWrites = ({ scope }: JWTPayload): boolean => hasScope(scope, ASSISTANT_WRITE_SCOPE);
+
+/** Which assistant this is, and whether the person agreed to more than reading. */
+export const assistantOf = (
+  payload: JWTPayload,
+): { assistantClient: ReturnType<typeof assistantClient>; assistantWrites?: true } => ({
+  assistantClient: assistantClient(payload.azp),
+  ...(agreedToWrites(payload) && { assistantWrites: true }),
+});
 
 /** Web tokens may use the historical azp fallback. Assistant tokens must target one resource. */
 export function acceptsGrant(payload: JWTPayload, audience: string, assistant = false): boolean {

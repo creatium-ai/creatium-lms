@@ -10,12 +10,13 @@ vi.mock('../actions', () => ({ creatiumAction: vi.fn() }));
 const action = vi.mocked(creatiumAction);
 
 const KEY = 'sk_live_made-up-0001';
+const CHANGED_AT = '2026-12-19T20:00:00.000Z';
 const empty: CreatiumSettings = { status: 'ready', key: null };
 const saved: CreatiumSettings = {
   status: 'ready',
   key: {
     lastFour: '0001',
-    changedAt: '2026-12-19T20:00:00.000Z',
+    changedAt: CHANGED_AT,
     changedBy: 'Asha Rao',
     unreadable: false,
   },
@@ -36,7 +37,10 @@ it('saves a key and takes it off the page', async () => {
   expect(field.getAttribute('autocomplete')).toBe('off');
   await userEvent.type(field, KEY);
   await press('Save');
-  expect(action).toHaveBeenCalledWith({ do: 'save', body: { key: KEY } });
+  expect(action).toHaveBeenCalledWith({
+    do: 'save',
+    body: { key: KEY, seenChangedAt: 'none' },
+  });
   expect(await screen.findByText('Saved, ends in 0001')).toBeTruthy();
   expect(screen.queryByLabelText(/API key/)).toBeNull();
   expect(document.body.innerHTML).not.toContain(KEY);
@@ -76,8 +80,20 @@ it('removes a key only after a question', async () => {
   expect(action).not.toHaveBeenCalled();
   const dialog = within(screen.getByRole('alertdialog'));
   await userEvent.click(dialog.getByRole('button', { name: 'Remove key' }));
-  expect(action).toHaveBeenCalledWith({ do: 'remove' });
+  expect(action).toHaveBeenCalledWith({ do: 'remove', seenChangedAt: CHANGED_AT });
   expect(await screen.findByLabelText('API key')).toBeTruthy();
+});
+
+it('says that the key was changed meanwhile, and keeps what was typed', async () => {
+  action.mockResolvedValue({ kind: 'stale' });
+  show(saved);
+  await press('Replace');
+  await userEvent.type(screen.getByLabelText('New API key'), KEY);
+  await press('Save');
+  const body = { key: KEY, seenChangedAt: CHANGED_AT };
+  expect(action).toHaveBeenCalledWith({ do: 'save', body });
+  expect((await screen.findByRole('alert')).textContent).toMatch(/Something changed since/);
+  expect(screen.getByLabelText<HTMLInputElement>('New API key').value).toBe(KEY);
 });
 
 it('says that an action did not work when the page got no answer', async () => {

@@ -55,8 +55,9 @@ export const NewRow = styled('div')({
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 320px) auto',
   justifyContent: 'start',
-  // The button stands beside the box, under the box's own label.
-  alignItems: 'end',
+  // The button stands beside the box: under the box's own label, and above what is said of it.
+  alignItems: 'start',
+  '& > :last-child': { marginTop: 28 },
   gap: 8,
 });
 

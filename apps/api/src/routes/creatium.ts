@@ -1,5 +1,6 @@
 import { registerCreatiumCourseRoutes } from './creatium-courses.js';
 import {
+  AiKeySeen,
   CreatiumCheckBody,
   CreatiumCheckResult,
   CreatiumKeyBody,
@@ -9,6 +10,8 @@ import { findCreatiumKey, removeCreatiumKey, saveCreatiumKey, type Database } fr
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
+import { seenOf } from '../http/seen.js';
+import { keyMoved } from '../modules/ai-provider/input.js';
 import { CreatiumError, readCreatium } from '../modules/creatium/call.js';
 import { creatiumOwner, creatiumSettings, type Creatium } from '../modules/creatium/settings.js';
 import { type SecretBox } from '../modules/secrets/secret-box.js';
@@ -29,6 +32,12 @@ function boxOf({ status, box }: Creatium): SecretBox {
   return box;
 }
 
+const REFUSALS = {
+  not_allowed: () => refusalOf('not_allowed'),
+  not_found: () => new ApiError('not_found', 'There is no Creatium key'),
+  moved: keyMoved,
+};
+
 function registerKey(api: Api, db: GetDb, creatium: Creatium): void {
   api.route({
     method: 'put',
@@ -37,13 +46,16 @@ function registerKey(api: Api, db: GetDb, creatium: Creatium): void {
     body: CreatiumKeyBody,
     response: CreatiumSettings,
     errors: ['conflict'],
-    handler: async ({ principal, requestId, body: { key } }) => {
+    handler: async ({ principal, requestId, body }) => {
+      const { key, seenChangedAt } = body;
       const { organisationId } = principal;
       const sealed = boxOf(creatium).seal(key, creatiumOwner(organisationId));
-      const saved = { ...sealed, lastFour: key.slice(-4) };
-      const result = await saveCreatiumKey(db(), actorOf(principal, requestId), policy, saved);
-      if (result === 'not_allowed') {
-        throw refusalOf('not_allowed');
+      const result = await saveCreatiumKey(db(), actorOf(principal, requestId), policy, {
+        key: { ...sealed, lastFour: key.slice(-4) },
+        seenChangedAt: seenOf({ savedAt: seenChangedAt }),
+      });
+      if (result !== 'saved') {
+        throw REFUSALS[result]();
       }
       return creatiumSettings(db(), creatium, organisationId);
     },
@@ -53,15 +65,14 @@ function registerKey(api: Api, db: GetDb, creatium: Creatium): void {
     method: 'delete',
     path: PATH,
     access: ACCESS,
+    query: AiKeySeen,
     response: CreatiumSettings,
-    errors: ['not_found'],
-    handler: async ({ principal, requestId }) => {
-      const result = await removeCreatiumKey(db(), actorOf(principal, requestId), policy);
-      if (result === 'not_allowed') {
-        throw refusalOf('not_allowed');
-      }
-      if (result === 'not_found') {
-        throw new ApiError('not_found', 'There is no Creatium key');
+    errors: ['not_found', 'conflict'],
+    handler: async ({ principal, requestId, query }) => {
+      const seen = seenOf({ savedAt: query.seenChangedAt });
+      const result = await removeCreatiumKey(db(), actorOf(principal, requestId), policy, seen);
+      if (result !== 'done') {
+        throw REFUSALS[result]();
       }
       return creatiumSettings(db(), creatium, principal.organisationId);
     },
