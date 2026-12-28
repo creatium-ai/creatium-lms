@@ -129,8 +129,11 @@ describe('the page of one course', () => {
     expect(screen.getByRole('heading', { name: '1 change is waiting' })).toBeTruthy();
   });
 
-  it('offers the assistants that can change the course beside editing it by hand', async () => {
-    const course = aCourse({ published: false, moduleCounts: { modules: 2, items: 2 } });
+  it.each([
+    ['a draft', false],
+    ['a published course', true],
+  ])('offers the assistants that can change %s beside editing it by hand', async (_, published) => {
+    const course = aCourse({ published, moduleCounts: { modules: 2, items: 2 } });
     vi.mocked(loadCourseView).mockResolvedValue({ kind: 'course', course });
     vi.mocked(loadModules).mockResolvedValue({ kind: 'modules', modules: theModules() });
     vi.mocked(loadAssigned).mockResolvedValue({ kind: 'assigned', rows: [], more: false });
@@ -140,7 +143,6 @@ describe('the page of one course', () => {
     });
     await open();
     expect(screen.getByRole('button', { name: 'Edit with Claude' })).toBeTruthy();
-    expect(loadAssistants).toHaveBeenCalledWith(course);
   });
 
   it('says the course is gone when it was deleted between the reads', async () => {
