@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type CourseContent,
   type CourseKind,
   CourseParams,
   ItemLaunchResponse,
@@ -39,6 +40,11 @@ const OPENS: Record<CourseKind, boolean> = {
   coach: false,
   roleplay: false,
 };
+
+/** Never half of a lesson: a page comes with its words, and anything else with its address. */
+const opensWhole = (content: CourseContent, page: PageDoc | undefined): boolean =>
+  OPENS[content.kind] &&
+  (content.kind === 'page' ? page !== undefined : 'url' in content && content.url !== null);
 
 type Found = Extract<PreviewItem, { status: 'found' }>;
 
@@ -82,7 +88,7 @@ function toOpened({ course, item }: Found, page: PageDoc | undefined): ItemLaunc
   if (content === null) {
     throw noSuchItem();
   }
-  if (!OPENS[content.kind] || course.videoId !== null) {
+  if (!opensWhole(content, page)) {
     throw notOpened();
   }
   return {
