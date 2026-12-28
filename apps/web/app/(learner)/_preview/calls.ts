@@ -1,0 +1,97 @@
+import { ItemLaunchResponse, type Playback } from '@open-lms/contracts';
+import { MyOutline } from '../../_api/my-outline';
+import { pageLms } from '../../_lms/page-lms';
+import { forLms } from '../../_lms/page-param';
+import { pictureOf } from '../../admin/(shell)/courses/_cover/picture';
+import { COURSES_PATH } from '../../admin/(shell)/courses/_list/list-state';
+import { callLearnerApi, mediaAddress, type ClientResult } from '../_client/learner-api';
+import type { LessonCalls } from '../_course/calls';
+import { previewItemPath, previewPath } from './paths';
+import type { PreviewProgress } from './progress';
+import { PREVIEW_WORDS, whyNotHere } from './words';
+
+/** On the API, and under this site's own handlers. */
+const at = (courseId: string): string => `/courses/${courseId}/preview`;
+const lessonAt = (courseId: string, itemId: string): string => `${at(courseId)}/items/${itemId}`;
+
+const refused = (code: string, status: number) =>
+  ({ ok: false, failure: { code, status, requestId: null } }) as const;
+const NOT_FOUND = refused('not_found', 404);
+
+const known = <T>(data: T | null): ClientResult<T> =>
+  data === null ? NOT_FOUND : { ok: true, data };
+
+/** Whoever may not change courses any more hears the same as for a course that is not there. */
+const asGone = <T>(result: ClientResult<T>): ClientResult<T> =>
+  !result.ok && result.failure.code === 'forbidden' ? NOT_FOUND : result;
+
+const readPreview = async (courseId: string): Promise<ClientResult<MyOutline>> =>
+  asGone(
+    await callLearnerApi({
+      method: 'GET',
+      path: `${at(courseId)}/outline`,
+      shape: MyOutline,
+    }),
+  );
+
+const openLesson = async (
+  courseId: string,
+  itemId: string,
+): Promise<ClientResult<ItemLaunchResponse>> =>
+  asGone(
+    await callLearnerApi({
+      method: 'POST',
+      path: `${lessonAt(courseId, itemId)}/open`,
+      shape: ItemLaunchResponse,
+    }),
+  );
+
+/** A file that is not there any more: the player opens the lesson again, as it is by now. */
+async function playbackOf(courseId: string, itemId: string): Promise<ClientResult<Playback>> {
+  const result = await openLesson(courseId, itemId);
+  if (!result.ok) {
+    return result;
+  }
+  const { playback } = result.data;
+  return playback === null ? refused('conflict', 409) : { ok: true, data: playback };
+}
+
+const ROOT = '/learner-api';
+
+/**
+ * What the lessons of a course ask for while its author looks at it. Only opening a lesson goes to
+ * the server, which saves nothing. What a learner's lesson would report stays in this tab.
+ */
+export const previewCalls = (progress: PreviewProgress, courseId: string): LessonCalls => ({
+  readOutline: async (id) => {
+    const result = await readPreview(id);
+    return result.ok ? { ok: true, data: progress.over(result.data) } : result;
+  },
+  launchItem: async (id, itemId) => {
+    const result = await openLesson(id, itemId);
+    return result.ok ? { ok: true, data: progress.opened(result.data) } : result;
+  },
+  // Only a package has words around it that are read by themselves, and none opens here yet.
+  readItemPage: async () => NOT_FOUND,
+  confirmFinished: async (attemptId) => known(progress.finish(attemptId)),
+  sendProgress: async (attemptId, report) => known(progress.watched(attemptId, report)),
+  renewPlayback: (attemptId) => playbackOf(courseId, attemptId),
+  mediaAddress,
+  captionsAddress: ({ url }, language) =>
+    forLms(`${ROOT}${url.replace(/video$/, 'captions')}/${language}`, pageLms()),
+  stillAddress: (itemId) => `${ROOT}${lessonAt(courseId, itemId)}/video`,
+  coverOf: (course) => pictureOf({ ...course, thumbnailUrl: null }),
+  pictureAddress: (_lesson, pictureId) => `/admin-api/lesson-pictures/${pictureId}`,
+  openAddress: (lesson) =>
+    `${ROOT}/courses/${lesson.replace('/items/', '/preview/items/')}/open-page`,
+  coursePath: previewPath,
+  itemPath: previewItemPath,
+  home: { title: 'Courses', href: COURSES_PATH },
+  sentTo: (lesson) => progress.sentTo(lesson),
+  openAnyway: (itemId) => {
+    progress.openAnyway(itemId);
+    return (outline) => progress.over(outline);
+  },
+  whyNotHere,
+  words: PREVIEW_WORDS,
+});

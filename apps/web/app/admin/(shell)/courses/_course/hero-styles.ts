@@ -133,3 +133,11 @@ export const WayLink = styled(ShellLink)(({ theme }) => ({
   '&:hover': { background: theme.maker.surface.actionHover },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
 }));
+
+/** The same size beside it, for a second thing to do. */
+export const LookLink = styled(WayLink)(({ theme }) => ({
+  background: theme.maker.surface.card,
+  border: `1px solid ${theme.maker.border.default}`,
+  color: theme.maker.text.primary,
+  '&:hover': { background: theme.maker.surface.tertiaryHover },
+}));

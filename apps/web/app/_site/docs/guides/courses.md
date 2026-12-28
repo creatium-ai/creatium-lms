@@ -9,6 +9,14 @@ Three steps: name it, add what is in it, then publish. You can stop at any point
 3. **Content.** Add modules, and choose **Add lesson** to fill them. Move them until the order is right.
 4. **Review and publish.** See it the way learners will, then choose **Publish** or **Save as draft**.
 
+## See it as a learner
+
+On the page of a course, and in the last step of a draft that is saved, choose **See it as a learner**. You go through the lessons in the look your learners get, also before the course is published. Nothing is saved: nobody is enrolled and no progress is counted. What you finish stays finished until you close or reload the tab.
+
+- In a course that goes in order, **Skip to** leads to the next lesson before its turn, and **Open it anyway** opens it. Learners have neither.
+- Coaches, roleplays and outside tools don't open in the preview, because they keep records of their own.
+- SCORM and cmi5 packages don't play in the preview yet.
+
 ## What can go in a module
 
 | Lesson                                  | What you give                                    |

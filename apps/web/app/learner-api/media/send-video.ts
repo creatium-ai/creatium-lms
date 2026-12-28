@@ -1,4 +1,5 @@
 import { COMPANY_HEADERS, ERROR_CODES, VideoType } from '@open-lms/contracts';
+import { previewItemAt } from '../../_api/preview-address';
 import { toSafeReference } from '../../_api/reference';
 import { apiBaseUrl } from '../../_auth/api-address';
 
@@ -148,17 +149,45 @@ export async function sendVideo(
     : refuse(FORBIDDEN, 'playback_expired');
 }
 
-/** The video of a course nobody started yet, to draw a still picture from. It counts for nothing. */
-export async function sendPreview(
+/** Who these cookies say is signed in, and the LMS they opened last. */
+export interface Viewer {
+  signIn: string | null;
+  lms?: string;
+}
+
+/** `path` is null where the address of the video names nothing. */
+async function sendTo(
   request: VideoRequest,
-  courseId: string,
-  { signIn, lms }: { signIn: string | null; lms?: string },
+  path: string | null,
+  { signIn, lms }: Viewer,
   source?: VideoSource,
 ): Promise<Response> {
-  if (!COURSE_ID.test(courseId)) {
+  if (path === null) {
     return refuse(NOT_FOUND, 'not_found');
   }
   return signIn === null
     ? refuse(UNAUTHENTICATED, 'unauthenticated')
-    : sendFrom(request, { path: `/me/courses/${courseId}/video-preview`, signIn, lms }, source);
+    : sendFrom(request, { path, signIn, lms }, source);
 }
+
+/** The video of a course nobody started yet, to draw a still picture from. It counts for nothing. */
+export const sendPreview = (
+  request: VideoRequest,
+  courseId: string,
+  viewer: Viewer,
+  source?: VideoSource,
+): Promise<Response> => {
+  const path = COURSE_ID.test(courseId) ? `/me/courses/${courseId}/video-preview` : null;
+  return sendTo(request, path, viewer, source);
+};
+
+/** The video of a lesson, for an author who looks at the course as its learners see it. */
+export const sendLesson = (
+  request: VideoRequest,
+  at: { courseId: string; itemId: string },
+  viewer: Viewer,
+  source?: VideoSource,
+): Promise<Response> => {
+  const lesson = previewItemAt(at);
+  return sendTo(request, lesson && `${lesson}/video`, viewer, source);
+};

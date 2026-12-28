@@ -4,7 +4,14 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
 import { accessTokenOf } from '../../_auth/access-cookie';
 import { openLmsIn } from '../../_lms/open-cookie';
-import { sendPreview, sendVideo, type VideoRequest, type VideoSource } from './send-video';
+import {
+  sendLesson,
+  sendPreview,
+  sendVideo,
+  type VideoRequest,
+  type VideoSource,
+  type Viewer,
+} from './send-video';
 
 const READS = new Set(['GET', 'HEAD']);
 const NOT_ALLOWED = 405;
@@ -61,17 +68,29 @@ export const answerVideo = (
   source?: VideoSource,
 ): Promise<void> => answerWith(req, res, (asked) => sendVideo(asked, token, source));
 
+type WithCookies = IncomingMessage & { cookies: Partial<Record<string, string>> };
+
+function viewerOf({ cookies }: WithCookies): Viewer {
+  const get = (name: string) => {
+    const value = cookies[name];
+    return value === undefined ? undefined : { value };
+  };
+  return { signIn: accessTokenOf({ get }), lms: openLmsIn({ get }) };
+}
+
 /** Answers the still picture of a video, for whoever these cookies say is signed in. */
-export function answerPreview(
-  req: IncomingMessage & { cookies: Partial<Record<string, string>> },
+export const answerPreview = (
+  req: WithCookies,
   res: ServerResponse,
   courseId: string,
   source?: VideoSource,
-): Promise<void> {
-  const get = (name: string) => {
-    const value = req.cookies[name];
-    return value === undefined ? undefined : { value };
-  };
-  const who = { signIn: accessTokenOf({ get }), lms: openLmsIn({ get }) };
-  return answerWith(req, res, (asked) => sendPreview(asked, courseId, who, source));
-}
+): Promise<void> =>
+  answerWith(req, res, (asked) => sendPreview(asked, courseId, viewerOf(req), source));
+
+/** Answers an author's player: the sign-in is asked for with every part, as no token is in it. */
+export const answerLesson = (
+  req: WithCookies,
+  res: ServerResponse,
+  at: { courseId: string; itemId: string },
+  source?: VideoSource,
+): Promise<void> => answerWith(req, res, (asked) => sendLesson(asked, at, viewerOf(req), source));
