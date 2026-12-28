@@ -83,9 +83,10 @@ function registerRestore(api: Api, db: () => Database): void {
       if (result.status !== 'restored') {
         throw REFUSED[result.status]();
       }
-      const { course, lost, toolRemoved } = result;
+      const { course, lost, toolRemoved, lessonsWithoutTool } = result;
       log({ level: 'info', msg: 'deleted course restored', courseId: course.id });
-      return { course: await describeCourse(db(), course), lost, toolRemoved };
+      const described = await describeCourse(db(), course);
+      return { course: described, lost, toolRemoved, lessonsWithoutTool };
     },
   });
 }

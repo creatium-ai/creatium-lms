@@ -23,7 +23,7 @@ export function companyLimits(env: Settings = process.env) {
 /** Throw inside the write transaction so a refused batch leaves nothing behind. */
 export class CompanyLimitError extends Error {
   constructor(
-    readonly kind: 'people' | 'storage',
+    readonly kind: 'people' | 'storage' | 'categories',
     readonly limit: number,
     readonly refused?: number,
   ) {

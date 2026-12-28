@@ -8,6 +8,8 @@ export type ModulesResult =
   | { ok: true; data: CourseModules }
   /** Someone else changed the modules since they were read. Nothing was saved. */
   | { ok: false; kind: 'modules_changed' }
+  /** The page showed a draft, and learners would get this at once by now. Nothing was saved. */
+  | { ok: false; kind: 'published_meanwhile' }
   /** The library no longer offers something that was picked from it. `path` says where it is sent. */
   | { ok: false; kind: 'not_in_library'; path: string }
   /** This server opens no outside tools. `path` says where the lesson that has one is sent. */
@@ -15,6 +17,8 @@ export type ModulesResult =
   | ({ ok: false } & ApiFailure);
 
 const CONFLICT = 409;
+/** Where the API says that a draft is published by now. */
+const WAS_PUBLISHED = 'wasPublished' satisfies keyof SaveModulesBody;
 const pathOf = (courseId: string): string => `/courses/${encodeURIComponent(courseId)}/modules`;
 
 type OwnRefusal = Exclude<ModulesResult, { ok: true } | ({ ok: false } & ApiFailure)>;
@@ -30,6 +34,9 @@ function ownRefusalOf({ status, code, paths }: CallFailure): OwnRefusal | null {
   }
   if (code === 'modules_changed') {
     return { ok: false, kind: 'modules_changed' };
+  }
+  if (code === 'conflict' && path === WAS_PUBLISHED) {
+    return { ok: false, kind: 'published_meanwhile' };
   }
   return code === 'library_item_unavailable' ? { ok: false, kind: 'not_in_library', path } : null;
 }

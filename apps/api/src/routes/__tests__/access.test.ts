@@ -27,6 +27,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/:courseId/unpublish', 'courses.manage'],
   ['delete', '/courses/:courseId', 'courses.manage'],
   // The covers are on the progress pages too.
+  ['get', '/courses/:courseId/picture/make', 'courses.manage'],
+  ['post', '/courses/:courseId/picture/make', 'courses.manage'],
   ['get', '/courses/:courseId/picture', { anyOf: ['courses.manage', OVER_UNITS] }],
   ['get', '/me/courses/:courseId/picture', 'signed-in'],
   ['put', '/courses/:courseId/picture', 'courses.manage'],
@@ -68,6 +70,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/me/attempts/:attemptId/complete', 'signed-in'],
   ['get', '/progress/courses', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/learners/:userId/lessons', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners/export', OVER_UNITS],
   ['get', '/progress/learners/export', OVER_UNITS],
   ['get', '/progress/people/:id/courses', OVER_UNITS],

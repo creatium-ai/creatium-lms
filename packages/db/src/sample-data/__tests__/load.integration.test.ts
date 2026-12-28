@@ -195,6 +195,8 @@ describe('loading', () => {
       course_surveys: 0,
       survey_asked: 0,
       survey_answers: 0,
+      course_picture_settings: 0,
+      made_pictures: 0,
       ai_coaches: 0,
       brand_looks: 0,
       learning_paths: 0,
