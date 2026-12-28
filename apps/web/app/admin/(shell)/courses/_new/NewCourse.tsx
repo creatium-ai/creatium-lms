@@ -131,7 +131,7 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
   const { step, values, picture, reading } = course;
   const { draft } = course.edit;
   const saved = useSaveCourse(course);
-  const { save, saving, failed } = saved;
+  const { save, saving, failed, isLive } = saved;
   const isFirst = step === 'content' && isUntouched(draft);
   const title = useFocusOnStep(step, isFirst);
   const guard = useDoubleTapGuard(step);
@@ -148,7 +148,11 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
       <F.StepsCell>
         <Steps current={step} onGo={go} isEmpty={main === 'content'} />
       </F.StepsCell>
-      <NoticedBody course={course} heading={title} saving={saving !== null}>
+      <NoticedBody
+        course={{ ...course, startAgain: saved.startAgain }}
+        heading={title}
+        saving={saving !== null}
+      >
         {step === 'details' ? (
           <DetailsStep at={title} course={course} categories={categories} />
         ) : (
@@ -156,10 +160,10 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
         )}
         {step === 'content' ? <ContentStep {...{ course, saved }} /> : null}
         {step === 'preview' ? (
-          <PreviewStep {...{ values, picture, reading, draft, failed, go }} />
+          <PreviewStep {...{ values, picture, reading, draft, failed, go, isLive }} />
         ) : null}
       </NoticedBody>
-      <StepButtons {...course} {...{ go, saving, save, main, isFirst }} />
+      <StepButtons {...course} {...{ go, saving, save, main, isFirst, isLive }} />
     </F.Frame>
   );
 }

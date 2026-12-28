@@ -1,4 +1,4 @@
-import { BrandPicture, Course, CourseParams, PictureBody } from '@open-lms/contracts';
+import { BrandPicture, Course, CourseParams, CoursePictureBody } from '@open-lms/contracts';
 import {
   findCoursePicture,
   findMyCourse,
@@ -12,6 +12,7 @@ import { ApiError } from '../errors.js';
 import { anyOf, overUnits, type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { describeCourse } from './course-answers.js';
+import { changedMeanwhile } from './course-content.js';
 import { noSuchCourse } from './course-shapes.js';
 import { pictureOf } from './picture.js';
 
@@ -73,22 +74,25 @@ function registerReads(api: Api, db: () => Database): void {
   });
 }
 
-export function registerCoursePictureRoutes(api: Api, db: () => Database): void {
-  registerReads(api, db);
-
+function registerUpload(api: Api, db: () => Database): void {
   /** Sets or replaces it. It takes the place of a chosen photo or an address. */
   api.route({
     method: 'put',
     path: PATH,
     access: CHANGE,
     params: CourseParams,
-    body: PictureBody,
+    body: CoursePictureBody,
     response: Course,
     errors: ['not_found', 'company_storage_limit'],
     handler: async ({ principal, requestId, params: { courseId }, body, log }) => {
       const picture = pictureOf(body);
       const actor = actorOf(principal, requestId);
-      const course = found(await saveCoursePicture(db(), actor, courseId, picture));
+      const expected = body.coverVersion ?? null;
+      const saved = await saveCoursePicture(db(), actor, courseId, picture, expected);
+      if (saved && 'fields' in saved) {
+        throw changedMeanwhile(saved.fields);
+      }
+      const course = found(saved);
       log({
         level: 'info',
         msg: 'course picture saved',
@@ -98,6 +102,11 @@ export function registerCoursePictureRoutes(api: Api, db: () => Database): void 
       return describeCourse(db(), course);
     },
   });
+}
+
+export function registerCoursePictureRoutes(api: Api, db: () => Database): void {
+  registerReads(api, db);
+  registerUpload(api, db);
 
   /** Goes back to the default picture. */
   api.route({

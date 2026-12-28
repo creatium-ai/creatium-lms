@@ -4,13 +4,27 @@ import MuiCard from '@mui/material/Card';
 import { styled } from '@mui/material/styles';
 import NextLink from 'next/link';
 import type { ComponentProps, JSX, ReactNode } from 'react';
+import { noteAdminNavigation } from './navigation-intent';
 
 /**
  * A link inside the admin area. It is not fetched ahead of a click: every fetch of an admin
  * page asks the API who is signed in, and a fetch that is cut short shows up as a failed request.
  */
-export function ShellLink(props: ComponentProps<typeof NextLink>): JSX.Element {
-  return <NextLink prefetch={false} {...props} />;
+export function ShellLink({ onNavigate, ...props }: ComponentProps<typeof NextLink>): JSX.Element {
+  const navigate: NonNullable<ComponentProps<typeof NextLink>['onNavigate']> = (event) => {
+    let prevented = false;
+    onNavigate?.({
+      preventDefault: () => {
+        prevented = true;
+        event.preventDefault();
+      },
+    });
+    if (!prevented) {
+      const href = props.as ?? props.href;
+      noteAdminNavigation(typeof href === 'string' ? href : undefined);
+    }
+  };
+  return <NextLink prefetch={false} {...props} onNavigate={navigate} />;
 }
 
 /** A page's blocks, stacked at the gap the shell sets for the screen's size. */

@@ -1,6 +1,7 @@
 // A course as a file: the same paths, statuses and error codes as the real API
 // (apps/api/src/course-file). The ZIP has the names of the real files, and nothing in them.
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { buffer } from 'node:stream/consumers';
 import type { ErrorBody, ErrorCode, ImportedCourse } from '@open-lms/contracts';
 import { zipOf } from '../helpers/zip-files.ts';
 import { courseNow, draftNow } from './admin-courses.ts';
@@ -34,6 +35,7 @@ const IMPORT = '/courses/import';
 const CONTROL = '/__course-file/control';
 const CREATED = 201;
 const LOOK_AGAIN_MS = 50;
+const COURSE_ZIP = zipOf(['course.json', 'pages/1.json'], 0);
 export const FROM_FILE = { title: 'Brände löschen', firstLesson: 'Find the exits' } as const;
 const states = new Map<string, CourseFileControl>();
 /** What each key made, as in the real API. */
@@ -54,7 +56,7 @@ function sendCourse(res: ServerResponse, title: string): void {
     'content-type': 'application/zip',
     'content-disposition': `attachment; filename="course.zip"; filename*=UTF-8''${encodeURIComponent(title)}.zip`,
   });
-  res.end(zipOf(['course.json', 'pages/1.json'], 0));
+  res.end(COURSE_ZIP);
 }
 
 /** The course every file holds, with one lesson. */
@@ -91,8 +93,8 @@ async function takeFile(
   token: string,
   key: string | null,
 ): Promise<Answer | null> {
-  for await (const _chunk of req) {
-    // Only that all of it came matters.
+  if (!(await buffer(req)).equals(COURSE_ZIP)) {
+    return no('package_refused', ['file']);
   }
   while (states.get(token)?.hold) {
     if (req.socket.destroyed) {

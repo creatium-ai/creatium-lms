@@ -35,7 +35,7 @@ export const notDownloaded = (code: string): string =>
 export const FILE_TITLE = 'Course from a file';
 export const FILE_COPY = {
   title: FILE_TITLE,
-  lead: 'Choose a file that was downloaded from a course, on this LMS or another one. It becomes a new draft.',
+  lead: 'Choose a downloaded course file to make a new draft. If you reloaded or returned after an upload, check Courses first to avoid a duplicate.',
   label: 'Course file',
   hint: 'A zip of up to 512 MB.',
   notZip: (fileName: string): string =>
@@ -56,7 +56,8 @@ export const FILE_COPY = {
     },
   },
   doneTitle: 'The course is saved as a draft',
-  nobody: 'Nobody is enrolled. Look it over, then publish it.',
+  publishedTitle: 'The course is published',
+  review: 'Look it over, then publish it.',
   toolGone:
     'This course opened an outside tool. Each LMS has tools of its own, so the course has no content yet. Edit it to choose a tool.',
   toolsGone:

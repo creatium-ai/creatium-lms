@@ -44,7 +44,9 @@ describe('why no course was made', () => {
   });
 
   it('says that the same file can be sent again without making the course twice', () => {
-    expect(said('unreachable')).toMatch(/same file again: you do not get the course twice/);
+    expect(said('unreachable')).toContain(
+      'Choose the same file again on this page so you do not get the course twice.',
+    );
     expect(said('conflict')).toMatch(/has been deleted since/);
   });
 

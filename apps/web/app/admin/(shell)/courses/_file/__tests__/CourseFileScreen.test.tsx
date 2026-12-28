@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../look', () => ({ lookAtFile: vi.fn() }));
 vi.mock('../send', () => ({ sendCourseFile: vi.fn() }));
 
-const COURSE = aCourse({ content: null, moduleCounts: { modules: 2, items: 3 } });
+const COURSE = aCourse({ published: false, content: null, moduleCounts: { modules: 2, items: 3 } });
 const FILE = zipFile(['course.json']);
 // Files can be read this way in every browser, and not in jsdom.
 Blob.prototype.arrayBuffer ??= function (this: Blob) {
@@ -72,6 +72,8 @@ describe('making a course from a file', () => {
     const done = screen.getByRole('heading', { name: 'The course is saved as a draft' });
     expect(document.activeElement).toBe(done);
     expect(screen.getByText('2 modules, 3 lessons')).toBeTruthy();
+    expect(screen.getByText('Look it over, then publish it.')).toBeTruthy();
+    expect(screen.queryByText(/Nobody is enrolled/)).toBeNull();
     const link = screen.getByRole('link', { name: 'Go to the course' });
     expect(link.getAttribute('href')).toBe(`/admin/courses/${COURSE_ID}`);
     expect(screen.queryByText(/outside tool/)).toBeNull();
@@ -125,6 +127,37 @@ describe('making a course from a file', () => {
     const title = 'It is not clear whether course.zip was added';
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: title }));
     expect(screen.queryByText('course.zip was not added')).toBeNull();
+  });
+
+  it('retries a server error with the same key and shows the current publication status', async () => {
+    const course = { ...COURSE, published: true };
+    vi.mocked(sendCourseFile)
+      .mockResolvedValueOnce({ ok: false, code: 'internal', problems: [] })
+      .mockResolvedValueOnce({ ok: true, made: { course, toolsLeftOut: [] } });
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await choose(container);
+    const title = 'It is not clear whether course.zip was added';
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: title }));
+    expect(screen.getByText(/Choose the same file again on this page/)).toBeTruthy();
+    await choose(container);
+    const keys = vi.mocked(sendCourseFile).mock.calls.map(([{ key }]) => key);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[\da-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(screen.getByRole('heading', { name: 'The course is published' })).toBeTruthy();
+    expect(screen.queryByText(/Nobody is enrolled|then publish it/)).toBeNull();
+  });
+
+  it('warns about duplicates both after a lost answer and on returning to the page', async () => {
+    const hold = sending();
+    const { container, unmount } = renderInTheme(<CourseFileScreen />);
+    await choose(container);
+    act(() => hold.sent(FILE.size));
+    await act(async () => hold.end({ ok: false, code: 'unreachable', problems: [] }));
+    expect(screen.getByText(/If you leave or reload, check Courses/)).toBeTruthy();
+    unmount();
+    renderInTheme(<CourseFileScreen />);
+    expect(screen.getByText(/check Courses first to avoid a duplicate/)).toBeTruthy();
   });
 
   it('sends a file again as the same try until its course is there', async () => {

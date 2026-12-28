@@ -40,11 +40,11 @@ export function Made({ course, toolsLeftOut }: ImportedCourse): JSX.Element {
   return (
     <U.Body>
       <U.Title ref={title} tabIndex={-1}>
-        {C.doneTitle}
+        {course.published ? C.publishedTitle : C.doneTitle}
       </U.Title>
       <U.FileName>{course.title}</U.FileName>
       {course.moduleCounts ? <U.Soft>{holdsText(course.moduleCounts)}</U.Soft> : null}
-      <U.Soft>{C.nobody}</U.Soft>
+      {course.published ? null : <U.Soft>{C.review}</U.Soft>}
       <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
       <div>
         <ActionLink href={coursePath(course.id)}>

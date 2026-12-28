@@ -30,7 +30,7 @@ const ANSWERS: Readonly<Record<string, string>> = {
     'It made a course before, and that has been deleted since. Choose the file again to make a new one.',
 };
 const LOST_AFTER =
-  'No clear answer came back, so the course may be in your list already. Choose the same file again: you do not get the course twice.';
+  'The course may be in your list already. Choose the same file again on this page so you do not get the course twice. If you leave or reload, check Courses before trying again.';
 
 const VIDEO_REFUSED =
   'The video in it is damaged, or larger than this LMS takes. Ask the person who runs the LMS how large a video may be.';
@@ -69,9 +69,9 @@ function refusedText([problem = '']: readonly string[]): string {
 
 type End = NotStored & { allSent: boolean };
 
-/** All of it was sent and no answer came, so the course may be there. */
+/** The server can fail after saving, even if the last progress event never arrived. */
 export const isUnclear = ({ code, allSent }: End): boolean =>
-  allSent && (code === 'unreachable' || code === 'unexpected');
+  code === 'internal' || (allSent && (code === 'unreachable' || code === 'unexpected'));
 
 /** Why no course was made, in words of our own. */
 export function refusalText(end: End): string {
