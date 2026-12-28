@@ -29,7 +29,7 @@ test('an author makes a course from a SCORM package and publishes it', async ({
   await test.step('the dialog asks for a file, and says that the draft is saved first', async () => {
     await courses.startCourse('Working safely at height');
     await expectSound(page);
-    await modules.startPackage('Untitled');
+    await modules.startPackage('Module 1');
     await expect(upload.text(/The course is saved as a draft first/)).toBeVisible();
     await expectSound(page);
   });
@@ -53,7 +53,7 @@ test('an author makes a course from a SCORM package and publishes it', async ({
 
   await test.step('the course says what it is, and can be published', async () => {
     await courses.dialogButton('Done').click();
-    await modules.expectOutline([['Untitled', LESSON]]);
+    await modules.expectOutline([['', LESSON]]);
     await courses.toPreview('Working safely at height');
     await expect(courses.main.getByText(LESSON)).toBeVisible();
     await expect(courses.details.getByText('SCORM package')).toBeVisible();

@@ -1,10 +1,10 @@
 import { applyChange, itemAt, type Change } from './changes';
 import {
   arrivedAs,
+  calledIn,
   isPackage,
   sameContent,
   sameItem,
-  UNTITLED,
   type Draft,
   type DraftItem,
   type DraftModule,
@@ -93,7 +93,7 @@ function changeAgain(sides: Sides, now: Draft, change: Change): Change | null {
 }
 
 const isBlank = ({ id, title, items }: DraftModule): boolean =>
-  id === null && title === UNTITLED && items.length === 0;
+  id === null && title === '' && items.length === 0;
 
 /**
  * The same changes done on what someone else saved in between. What they did stays, and so does
@@ -160,23 +160,28 @@ function isOverruled<T>(
   return aspects.some((same) => !(was && same(theirs, was)) && !same(theirs, mine));
 }
 
+const asCalled = (modules: Draft, among: Draft): { title: string }[] =>
+  modules.map((module) => ({ title: calledIn(among, module) }));
+
 /** `mine`: the list as this side left it. `draft`: as it is with both. */
 export function clashesOf({ base, stored }: Sides, mine: Draft, draft: Draft): Clashes {
+  const renamed = draft.filter((module) => {
+    const [was, theirs] = [base, stored].map((side) => moduleAt(side, module.key));
+    return isOverruled({ was, theirs, mine: module }, [sameTitle]);
+  });
+  const lost = mine.filter((module) => {
+    const was = moduleAt(base, module.key);
+    return was && !sameTitle(was, module) && !moduleAt(draft, module.key);
+  });
   const shown = [
-    ...draft.filter((module) => {
-      const [was, theirs] = [base, stored].map((side) => moduleAt(side, module.key));
-      return isOverruled({ was, theirs, mine: module }, [sameTitle]);
-    }),
+    ...asCalled(renamed, draft),
     ...placedIn(draft).filter((item) => {
       const [was, theirs] = [base, stored].map((side) => placedAt(side, item.key));
       return isOverruled({ was, theirs, mine: item }, ASPECTS);
     }),
   ];
   const gone = [
-    ...mine.filter((module) => {
-      const was = moduleAt(base, module.key);
-      return was && !sameTitle(was, module) && !moduleAt(draft, module.key);
-    }),
+    ...asCalled(lost, mine),
     ...placedIn(mine).filter((item) => {
       const was = placedAt(base, item.key);
       return was && !isSameItem(was, item) && !itemAt(draft, item.key);

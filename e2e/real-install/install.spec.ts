@@ -79,7 +79,7 @@ test('on a phone, the admin saves a video course as a draft, changes it and publ
   const courses = new CoursesPage(admin);
   await admin.setViewportSize(P.PHONE);
   await courses.startCourse('Product tour');
-  await courses.startItem('Untitled', 'Video');
+  await courses.startItem('Module 1', 'Video');
   await courses.dialogField('Link').fill(`${C.SITE}/tour.webm`);
   await courses.dialogField('Minutes').fill('0');
   await courses.dialogField('Seconds').fill('20');
