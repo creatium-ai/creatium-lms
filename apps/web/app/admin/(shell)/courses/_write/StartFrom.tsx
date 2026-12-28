@@ -27,10 +27,31 @@ interface StartProps {
   writing: Pick<Writing, 'title' | 'setTitle'>;
 }
 
-export function StartFrom(props: StartProps): JSX.Element | null {
+export function StartFrom(props: StartProps & { menuOpen: boolean }): JSX.Element | null {
   const { editor } = props;
   const isEmpty = useEditorState({ editor, selector: () => canStart(editor) });
-  return isEmpty ? <Choices {...props} /> : null;
+  const [drafting, setDrafting] = useState(false);
+  const closeDraft = () => {
+    setDrafting(false);
+    editor.commands.focus();
+  };
+  // Only an explicit insert changes the lesson. Recheck the document at the moment of insertion.
+  const insert = (doc: PageDoc) => {
+    const empty = canStart(editor);
+    const inserted = empty
+      ? editor.commands.setContent(doc, { emitUpdate: true })
+      : editor.commands.insertContentAt(editor.state.doc.content.size, doc.content);
+    if (inserted) {
+      setDrafting(false);
+      editor.commands.focus(empty ? 'start' : 'end');
+    }
+  };
+  if (drafting) {
+    return <DraftPage append={!isEmpty} onInsert={insert} onClose={closeDraft} />;
+  }
+  return isEmpty && !props.menuOpen ? (
+    <Choices {...props} onDraft={() => setDrafting(true)} />
+  ) : null;
 }
 
 function useStart({ editor, writing }: StartProps) {
@@ -52,16 +73,9 @@ function useStart({ editor, writing }: StartProps) {
   return { isGlossaryOpen, setGlossaryOpen, start };
 }
 
-function Choices(props: StartProps): JSX.Element {
-  const [drafting, setDrafting] = useState(false);
+function Choices(props: StartProps & { onDraft: () => void }): JSX.Element {
   const { isGlossaryOpen, setGlossaryOpen, start } = useStart(props);
-  const closeDraft = () => {
-    setDrafting(false);
-    props.editor.commands.focus();
-  };
-  return drafting ? (
-    <DraftPage onInsert={start} onClose={closeDraft} />
-  ) : (
+  return (
     <Starts
       role="group"
       aria-label={C.startFrom}
@@ -82,7 +96,7 @@ function Choices(props: StartProps): JSX.Element {
       <Quiet type="button" aria-haspopup="dialog" onClick={() => setGlossaryOpen(true)}>
         {C.glossary}
       </Quiet>
-      <Quiet type="button" onClick={() => setDrafting(true)}>
+      <Quiet type="button" onClick={props.onDraft}>
         {C.draft}
       </Quiet>
       {isGlossaryOpen && <Glossary onCreate={start} onCancel={() => setGlossaryOpen(false)} />}

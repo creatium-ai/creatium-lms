@@ -6,7 +6,9 @@ import { attemptCap } from '../invites/attempts.js';
 import { toolFetch, type Fetch } from '../lti/tool-fetch.js';
 import { websiteOf } from '../website-brand/address.js';
 import { readBrand } from '../website-brand/read-brand.js';
-import { readPictures } from '../website-brand/read-pictures.js';
+import { jobsUntil } from '../website-brand/in-child.js';
+import { type RunJob } from '../website-brand/jobs.js';
+import { readPictures, UnreadableWebsite } from '../website-brand/read-pictures.js';
 import { TookTooLong, TooBusy, turns } from '../website-brand/turns.js';
 import { deadline } from '../website-brand/website-files.js';
 
@@ -44,6 +46,9 @@ function requireWebsite(address: string): URL {
 }
 
 function askLater(error: unknown): never {
+  if (error instanceof UnreadableWebsite) {
+    throw new ApiError('not_found', 'We could not read this website.');
+  }
   if (error instanceof TooBusy) {
     throw new ApiError('too_many_requests', 'Too many websites are being read. Try again soon.');
   }
@@ -66,7 +71,7 @@ interface Asked {
   body: WebsiteBrandBody;
   gone: AbortSignal;
 }
-type Read<T> = (fetch: Fetch, website: URL, run: undefined, signal: AbortSignal) => Promise<T>;
+type Read<T> = (fetch: Fetch, website: URL, run: RunJob, signal: AbortSignal) => Promise<T>;
 
 /** Both read a website and save nothing. `fetch`: for tests. */
 export function registerWebsiteBrandRoutes(api: Api, fetch: Fetch = onTheInternet): void {
@@ -77,7 +82,7 @@ export function registerWebsiteBrandRoutes(api: Api, fetch: Fetch = onTheInterne
     const website = requireWebsite(body.address);
     const work = () => {
       limit(principal.organisationId);
-      return read(fetch, website, undefined, deadline(gone));
+      return read(fetch, website, jobsUntil(gone), deadline(gone));
     };
     return inTurn(principal.organisationId, work, gone).catch(askLater);
   };
@@ -99,6 +104,7 @@ export function registerWebsiteBrandRoutes(api: Api, fetch: Fetch = onTheInterne
     ...SHARED,
     path: '/admin/brand/website/pictures',
     response: WebsitePictures,
+    errors: [...SHARED.errors, 'not_found'],
     handler: async (asked) => {
       const found = await reading(asked, limitPictures, readPictures);
       const counts = { logos: found.logos.length, photos: found.photos.length };

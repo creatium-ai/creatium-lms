@@ -1,4 +1,5 @@
 import { type WebsiteBrand } from '@open-lms/contracts';
+import { logoColor } from './logo-color.js';
 import { colorsOf } from './colors.js';
 import { cornersOf } from './corners.js';
 import { MOST_RULES, rulesOf, variablesOf } from './css.js';
@@ -22,9 +23,9 @@ const OTHERS = new Set(['font', 'font-family', 'border-radius']);
 const isWanted = (name: string): boolean =>
   name.startsWith('--') || PAINTS.has(name) || OTHERS.has(name);
 
-/** A page without a color or a font of its own shows no brand, such as one that refuses us. */
-const isBrand = ({ colors, headingFont, bodyFont }: WebsiteBrand): boolean =>
-  colors.main !== null || headingFont !== null || bodyFont !== null;
+/** Keep colors offered as dots even when none is strong enough to apply. */
+const isBrand = ({ colors, strongest, headingFont, bodyFont }: WebsiteBrand): boolean =>
+  colors.main !== null || strongest.length > 0 || headingFont !== null || bodyFont !== null;
 
 function brandOf({ texts, themeColor }: Sheets): WebsiteBrand | null {
   let left = MOST_CSS;
@@ -47,6 +48,7 @@ function brandOf({ texts, themeColor }: Sheets): WebsiteBrand | null {
  */
 export const JOBS = {
   page: pageOf,
+  logoColor,
   brand: brandOf,
   places: picturePlacesOf,
   pictures: pickPictures,
@@ -55,6 +57,7 @@ export const JOBS = {
 /** The server takes no larger answer than this, in characters or bytes. */
 export const MOST_FOUND: Readonly<Record<keyof typeof JOBS, number>> = {
   page: 1_100_000,
+  logoColor: 16,
   brand: 10_000,
   places: 1_000_000,
   pictures: 6_000_000,

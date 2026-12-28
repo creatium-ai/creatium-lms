@@ -2,7 +2,7 @@
 
 import { useId, type FormEvent } from 'react';
 import { isCourseFull, isModuleFull, roomIn } from '../changes';
-import { draftOf, type Draft, type DraftItem, type DraftModule } from '../draft';
+import { calledIn, draftOf, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { LIMIT_COPY } from '../editor-copy';
 import { useClosing } from '../PackagePart';
 import { inModule, usePackageItem } from '../usePackageItem';
@@ -31,10 +31,11 @@ function useNewPackage(props: AddDialogProps): PackageUpload {
     place: inModule(draft, module),
     onPlaced: onInto,
     onAdded: ({ itemId, itemIds = [itemId], course: stored }) => {
-      const home = draftOf(stored).find(({ items }) => items.some(({ id }) => id === itemId));
+      const saved = draftOf(stored);
+      const home = saved.find(({ items }) => items.some(({ id }) => id === itemId));
       const item = home?.items.find(({ id }) => id === itemId);
       if (item && home) {
-        onUploaded(item, home, itemIds.length);
+        onUploaded(item, calledIn(saved, home), itemIds.length);
       }
     },
     onClose,
@@ -79,7 +80,7 @@ export function useAdding(props: AddDialogProps) {
   const upload = useNewPackage(props);
   const closing = useClosing(upload, props.onClose);
   const save = (item: DraftItem) => props.onSave(item, module);
-  const form = useAddForm({ draft, start, into: module.title, onSave: save });
+  const form = useAddForm({ draft, start, into: calledIn(draft, module), onSave: save });
   const picking = usePicking({ draft, room: roomIn(draft, module), form, onSave: save });
   const direct = useDirectLessons({ draft, room: picking.room, save, report: form.wentIn });
   const steps = useSteps(start);

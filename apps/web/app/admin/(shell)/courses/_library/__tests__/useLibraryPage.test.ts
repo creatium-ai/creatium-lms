@@ -49,7 +49,8 @@ const seen = () =>
   (api.changeLibraryItem.mock.lastCall?.[1] as UpdateLibraryItemBody).seenUpdatedAt;
 const FIRST_READ = pageItem('Our plan').updatedAt;
 
-const show = () => renderHook(() => useLibraryPage(vi.fn(), vi.fn())).result;
+const show = () =>
+  renderHook(() => useLibraryPage({ onAdded: vi.fn(), onChanged: vi.fn() })).result;
 type Shown = ReturnType<typeof show>;
 const write = (shown: Shown, title: string, pageId = PAGE) =>
   act(async () => shown.current.written({ title, pageId }));
@@ -254,7 +255,7 @@ describe('a new page that someone else changed after its first answer was lost',
       return { ok: true, data: stored };
     });
     const added = vi.fn();
-    const shown = renderHook(() => useLibraryPage(added, vi.fn())).result;
+    const shown = renderHook(() => useLibraryPage({ onAdded: added, onChanged: vi.fn() })).result;
     act(() => shown.current.write());
     await write(shown, 'Our plan');
     await write(shown, 'Our plan', NEW_PAGE);

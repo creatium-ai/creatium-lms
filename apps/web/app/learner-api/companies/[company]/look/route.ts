@@ -23,13 +23,14 @@ export async function GET(
     const status = result.failure.status === 404 ? 404 : 500;
     return Response.json({ error: { code: result.failure.code } }, { status, headers: HEADERS });
   }
-  const { name, picture, photo, look } = companyBrand(company, result.data);
+  const { name, picture, icon, photo, look } = companyBrand(company, result.data);
   const { action, accent, page } = look ? paletteOf(look) : {};
   return Response.json(
     {
       name,
       line: signInWords().lead ?? ENTRY_COPY.learnerLead,
       logo: picture,
+      icon,
       photo,
       colors: look ? { main: action, accent, page } : null,
     },
