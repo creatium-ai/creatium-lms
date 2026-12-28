@@ -372,7 +372,8 @@ asked for. That is why `MCP_EDIT_ENABLED` is a setting of its own: an installati
 
 ### A published course
 
-People may be learning from a published course, so no tool changes one. The same tools answer that the
+People may be learning from a published course, so no tool changes one. The tools that change a draft,
+with the same scope (`mcp:edit`) and the same switches, answer that the
 change waits (`waiting`, with its id), and the course stays as it is. In the web app the course page
 says that a change is waiting. A person sees old and new beside each other and applies or discards it.
 
