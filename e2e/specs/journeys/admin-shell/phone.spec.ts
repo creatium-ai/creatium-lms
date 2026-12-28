@@ -132,6 +132,40 @@ test.describe('the admin shell on a phone', () => {
     }
   });
 
+  test('the learner address fits beside Copy and Open at 320px', async ({
+    page,
+    signInAs,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize(NARROWEST);
+    await signInAs('admin');
+    const shell = new AdminShellPage(page);
+    await shell.openShell();
+    const strip = shell.main.getByRole('region', { name: 'Learners’ dashboard' });
+    const open = strip.getByRole('link', { name: 'Open', exact: true });
+    const copy = strip.getByRole('button', { name: 'Copy link' });
+    const address = strip.getByRole('link').filter({ hasNotText: /^Open/ });
+    const box = address.locator('..');
+    await expect(open).toHaveAttribute('href', '/learner');
+    await expect(address).toHaveAttribute('href', '/learner');
+    await expect(address).toHaveAttribute('title', /^https?:\/\//);
+    await expect(copy).toHaveText('Copy');
+    await expect(box.getByRole('button')).toHaveAccessibleName('Copy link');
+    await expect(address).toHaveCSS('text-overflow', 'ellipsis');
+    expect(await address.evaluate((a) => a.scrollWidth > a.clientWidth)).toBe(true);
+    const before = await box.boundingBox();
+    expect(before?.y).toBe((await open.boundingBox())?.y);
+    await expectNoHorizontalOverflow(page);
+    await copy.click();
+    await expect(copy).toHaveText('Copied');
+    expect((await box.boundingBox())?.width).toBe(before?.width);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      await address.getAttribute('title'),
+    );
+    await expectNoHorizontalOverflow(page);
+  });
+
   test('nothing scrolls sideways on the narrowest phone', async ({ page, signInAs }) => {
     const shell = new AdminShellPage(page);
     await page.setViewportSize(NARROWEST);

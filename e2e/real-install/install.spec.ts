@@ -93,7 +93,7 @@ test('on a phone, the admin saves a video course as a draft, changes it and publ
   await expect(courses.main.getByText(/Course saved as a draft/)).toBeVisible();
   await picture(admin, 'draft-phone');
   await courses.openTab('Details');
-  await courses.link(/^(Change|Edit details)$/).click();
+  await courses.editCourseDetails();
   await courses.field('Course name').fill(VIDEO);
   await courses.button('Save changes').click();
   await expect(courses.heading(VIDEO)).toBeVisible();

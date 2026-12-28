@@ -117,7 +117,7 @@ test('a course with a package is changed by name and description only', async ({
   await signInAs('author');
   await courses.openCourse(COURSES.packaged);
   await courses.openTab('Details');
-  await courses.link('Edit details').click();
+  await courses.editCourseDetails();
   await expect(courses.field('Course name')).toBeVisible();
   await expect(courses.field('Address')).toHaveCount(0);
   await expectSound(page);

@@ -12,6 +12,7 @@ interface ChangeDialogProps {
   submitLabel: string;
   /** True while there is nothing to send yet. */
   notReady?: boolean;
+  hideClose?: boolean;
   change: Pick<UnitChange, 'busy' | 'error'>;
   onSubmit: () => void;
   onClose: () => void;
@@ -33,6 +34,7 @@ export function ChangeDialog(props: ChangeDialogProps): JSX.Element {
       open
       onClose={onClose}
       busy={change.busy}
+      hideClose={props.hideClose}
       title={title}
       description={description}
       actions={

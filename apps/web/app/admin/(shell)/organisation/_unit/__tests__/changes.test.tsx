@@ -375,42 +375,44 @@ describe('adding a unit', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('already has this name');
   });
 
-  it('adds a division for whoever opens the kinds and chooses it', async () => {
-    answer({ kind: 'refused', refusal: { reason: 'name_taken' } });
+  it('adds a team at the top with just its name and keeps it fixed while saving', async () => {
+    vi.mocked(changeUnitAction).mockReturnValue(Promise.withResolvers<UnitChangeResult>().promise);
     const { user } = show(UNITS);
     await user.click(button('Add team'));
-    expect(screen.queryByRole('radio')).toBeNull();
-    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'West');
-    await user.click(screen.getByRole('button', { name: /^Kind/ }));
-    await user.click(screen.getByRole('radio', { name: 'Division' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Cancel',
+      'Add',
+    ]);
+    expect(dialog.queryByRole('radio')).toBeNull();
+    expect(dialog.queryByRole('button', { name: /^Kind/ })).toBeNull();
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await user.type(field, 'West');
     await user.click(button('Add'));
+    expect(field).toHaveProperty('readOnly', true);
+    expect(changeUnitAction).toHaveBeenCalledTimes(1);
     expect(changeUnitAction).toHaveBeenCalledWith({
       kind: 'create',
       name: 'West',
-      unitKind: 'division',
+      unitKind: 'team',
       parentId: null,
     });
   });
 
-  it('closes the choice of kind while the team is being saved, as it was sent', async () => {
-    vi.mocked(changeUnitAction).mockReturnValue(Promise.withResolvers<UnitChangeResult>().promise);
-    const { user } = show(UNITS);
-    await user.click(button('Add team'));
-    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'West');
-    await user.click(screen.getByRole('button', { name: /^Kind/ }));
-    await user.click(button('Add'));
-    const division = screen.getByRole('radio', { name: 'Division' });
-    await user.click(division);
-    expect(isOff(division)).toBe(true);
-    expect(division.getAttribute('aria-checked')).toBe('false');
-  });
-
   it('offers no kinds under a team, which can hold only teams', async () => {
+    refuse('name_taken');
     const team = aUnit({ name: 'Quay team', kind: 'team' });
     const { user } = show([team], { unit: team });
     await choose(user, 'Add a team inside');
-    expect(screen.getByRole('textbox', { name: 'Name' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Kind/ })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Dock');
+    await user.click(button('Add'));
+    expect(changeUnitAction).toHaveBeenCalledWith({
+      kind: 'create',
+      name: 'Dock',
+      unitKind: 'team',
+      parentId: team.id,
+    });
   });
 });
 
