@@ -186,7 +186,9 @@ void resealAiKeys(db, aiProviders, logTo(logger));
 void resealCreatiumKeys(db, creatium, logTo(logger));
 
 if (scorm && creatium.status === 'ready') {
-  startCreatiumCourses(db, { creatium, store: scorm.store, log: logTo(logger) });
+  const work = { creatium, store: scorm.store, log: logTo(logger) };
+  const stopCreatiumCourses = startCreatiumCourses(db, work);
+  process.once('SIGTERM', () => void stopCreatiumCourses());
 }
 
 if (storage && media) {

@@ -154,40 +154,49 @@ async function workOn(db: Database, course: CreatiumCourseRow, work: CourseWork)
   }
 }
 
-/** Sends, follows and brings in every course that is due, one after the other. */
-export async function workOnCreatiumCourses(db: Database, work: CourseWork): Promise<void> {
-  for (
-    let course = await claimCreatiumCourse(db);
-    course !== undefined;
-    course = await claimCreatiumCourse(db)
-  ) {
+/** Sends, follows and brings in every course that is due, one after the other, until stopped. */
+export async function workOnCreatiumCourses(
+  db: Database,
+  work: CourseWork,
+  isStopped = () => false,
+): Promise<void> {
+  while (!isStopped()) {
+    const course = await claimCreatiumCourse(db);
+    if (!course) {
+      return;
+    }
     await workOn(db, course, work);
   }
 }
 
-/** Looks for courses that are due. Any number of servers may run it at once. */
+/**
+ * Looks for courses that are due, a few side by side. A lane that is free looks again without
+ * waiting for the others. Any number of servers may run it at once. Stopping it starts no other
+ * course, and waits for those in hand.
+ */
 export function startCreatiumCourses(
   db: Database,
   work: CourseWork,
   everyMs = LOOK_EVERY_MS,
-): () => void {
-  let running = false;
-  const look = async () => {
-    if (running) {
-      return;
-    }
-    running = true;
-    try {
-      const lanes = Array.from({ length: AT_ONCE }, () => workOnCreatiumCourses(db, work));
-      await Promise.all(lanes);
-    } catch (err) {
-      const msg = 'creatium courses could not be looked at';
-      work.log({ level: 'error', msg, reason: reasonOf(err) });
-    } finally {
-      running = false;
+): () => Promise<void> {
+  const lanes = new Set<Promise<void>>();
+  let stopped = false;
+  const look = () => {
+    while (lanes.size < AT_ONCE) {
+      const lane = workOnCreatiumCourses(db, work, () => stopped)
+        .catch((err: unknown) => {
+          const msg = 'creatium courses could not be looked at';
+          work.log({ level: 'error', msg, reason: reasonOf(err) });
+        })
+        .finally(() => lanes.delete(lane));
+      lanes.add(lane);
     }
   };
-  const timer = setInterval(() => void look(), everyMs);
+  const timer = setInterval(look, everyMs);
   timer.unref();
-  return () => clearInterval(timer);
+  return async () => {
+    clearInterval(timer);
+    stopped = true;
+    await Promise.all(lanes);
+  };
 }
