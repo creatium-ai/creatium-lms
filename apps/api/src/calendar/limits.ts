@@ -1,6 +1,6 @@
 import { ApiError } from '../errors.js';
 import { networkOf } from '../http/network-of.js';
-import { attemptCap } from '../invites/attempts.js';
+import { attemptCap, MOST_STRANGERS } from '../invites/attempts.js';
 
 const MINUTE_MS = 60_000;
 /** A calendar app asks a few times a day, and a person may have several. */
@@ -9,7 +9,7 @@ const READS = { most: 60, windowMs: 60 * MINUTE_MS };
  * Only links that open nothing are counted, and generously: a calendar service asks for many
  * people from one address, and goes on asking for links that were turned off.
  */
-const MISSES = { most: 300, windowMs: 15 * MINUTE_MS, keys: 10_000 };
+const MISSES = { most: 300, windowMs: 15 * MINUTE_MS, keys: MOST_STRANGERS };
 
 const slowDown = (retryAfterMs: number) =>
   new ApiError('too_many_requests', 'Too many requests. Please try again later.', undefined, {

@@ -76,10 +76,11 @@ describe('inviting people', () => {
     const results = [
       { ...invited, mail: 'not_configured', link: LINK },
       { email: 'ben@example.com', outcome: 'already_member', personId: PERSON_ID },
+      { email: 'cy@example.com', outcome: 'just_invited', personId: PERSON_ID },
     ];
     api.sendInvites.mockResolvedValue(ok({ results }));
     await invitePeople(asked({ emails: [ANA, 'ben@example.com'] }));
-    expect(logged()).toContain('invited 1, already members 1, not valid 0');
+    expect(logged()).toContain('invited 1, invited a moment ago 1, already members 1, not valid 0');
     expect(logged()).not.toContain(ANA);
     expect(logged()).not.toContain('ben@');
     expect(logged()).not.toContain(LINK);
@@ -174,6 +175,13 @@ describe('sending an invite again', () => {
     expect(await resendInvite(PERSON_ID)).toMatchObject({ mail: 'not_configured', link: LINK });
     expect(logged()).toContain(PERSON_ID);
     expect(logged()).not.toContain(LINK);
+  });
+
+  it('passes on that the mail may have arrived, and only then', async () => {
+    api.resendInvite.mockResolvedValue(ok({ ...answer, mail: 'failed', unsure: true }));
+    expect(await resendInvite(PERSON_ID)).toMatchObject({ mail: 'failed', unsure: true });
+    api.resendInvite.mockResolvedValue(ok({ ...answer, mail: 'failed' }));
+    expect(await resendInvite(PERSON_ID)).not.toHaveProperty('unsure');
   });
 
   it('says until when to wait, worked out from the invite as it is now', async () => {

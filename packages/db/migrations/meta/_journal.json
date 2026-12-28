@@ -605,10 +605,24 @@
       "breakpoints": true
     },
     {
-      "idx": 93,
+      "idx": 86,
       "version": "7",
-      "when": 1798404229219,
-      "tag": "0093_desktop_app",
+      "when": 1798411061482,
+      "tag": "0086_course_surveys",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798411087091,
+      "tag": "0087_made_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798428827472,
+      "tag": "0088_desktop_app",
       "breakpoints": true
     }
   ]

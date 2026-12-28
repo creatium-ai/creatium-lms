@@ -17,6 +17,7 @@ import {
   type UnitRefusal,
   type UsedBy,
 } from './org-tree-change.ts';
+import { unlessMoved } from './changed-meanwhile.ts';
 import type { Tree } from './org-tree-data.ts';
 import {
   covers,
@@ -146,7 +147,9 @@ const ROUTES: readonly Route[] = [
     pattern: ONE,
     access: 'org.manage',
     run: ({ tree, body }, id) =>
-      answerTo(updateUnit(tree, id, body as UpdateOrgUnitBody, now()), 200),
+      unlessMoved(tree.units.get(id), body, (sent) =>
+        answerTo(updateUnit(tree, id, sent as UpdateOrgUnitBody, now()), 200),
+      ),
   },
   {
     method: 'DELETE',

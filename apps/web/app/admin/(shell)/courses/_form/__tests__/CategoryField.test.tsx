@@ -8,7 +8,14 @@ import { CategoryField } from '../CategoryField';
 const sent = vi.fn();
 const chosen = vi.fn();
 
-function Form({ start = '', error }: { start?: string; error?: string }): JSX.Element {
+interface FormProps {
+  start?: string;
+  error?: string;
+  categories?: readonly string[];
+}
+const IN_USE = ['Compliance', 'Sales'];
+
+function Form({ start = '', error, categories = IN_USE }: FormProps): JSX.Element {
   const [value, setValue] = useState(start);
   chosen(value);
   return (
@@ -21,7 +28,7 @@ function Form({ start = '', error }: { start?: string; error?: string }): JSX.El
       <CategoryField
         value={value}
         error={error}
-        categories={['Compliance', 'Sales']}
+        categories={categories}
         disabled={false}
         onChange={setValue}
       />
@@ -74,6 +81,23 @@ describe('the category of a course', () => {
     await userEvent.click(chip('Add'));
     expect(pressed()).toBe('Sales');
     expect(screen.queryByRole('button', { name: 'sales' })).toBeNull();
+  });
+
+  it('is the one in use when only its spaces are others, else has one space', async () => {
+    renderInTheme(<Form categories={['Sales  EU']} />);
+    await typeNew('sales eu{Enter}');
+    expect(chosen).toHaveBeenLastCalledWith('Sales  EU');
+    await typeNew('Sales   US{Enter}');
+    expect(chosen).toHaveBeenLastCalledWith('Sales US');
+  });
+
+  it('can be either of two from before that look the same', async () => {
+    const both = ['Sales  EU', 'Sales EU'];
+    renderInTheme(<Form start="Sales EU" categories={both} />);
+    const chips = screen.getAllByRole('button', { name: 'Sales EU' });
+    expect(chips.map((one) => one.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    await userEvent.click(chips[0]!);
+    expect(chosen).toHaveBeenLastCalledWith('Sales  EU');
   });
 
   it('is not lost when people move on without pressing Add', async () => {

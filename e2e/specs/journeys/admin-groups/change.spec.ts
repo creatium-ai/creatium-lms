@@ -1,5 +1,6 @@
 import { expect, test } from '../../../fixtures/test';
 import { expectInSight } from '../../../helpers/in-sight';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -83,6 +84,23 @@ test.describe('making and changing a group', () => {
     await groups.field('Name').fill('Night shift');
     await groups.button('Make group').click();
     await expect(groups.heading('Night shift')).toBeVisible();
+  });
+
+  test('a group whose answer was lost is not said to have its own name taken', async ({
+    page,
+    signInAs,
+  }) => {
+    const groups = new GroupsPage(page);
+    await signInAs('it-admin');
+    await groups.openNew();
+    await groups.field('Name').fill('Night shift');
+    const answerAgain = await loseAnswers(page, new URL(page.url()).pathname);
+    await groups.button('Make group').click();
+    await expect(groups.main.getByText(/could not reach the server/)).toBeVisible();
+    await answerAgain();
+    await groups.button('Make group').click();
+    await expect(groups.heading('Night shift')).toBeVisible();
+    await expect(groups.main.getByText(/The group was made/)).toBeVisible();
   });
 
   test('a group deleted by someone else says so when it is changed', async ({

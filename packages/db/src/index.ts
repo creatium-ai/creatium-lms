@@ -18,6 +18,7 @@ export * from './audit-log/index.js';
 export * from './ai-coach.js';
 export * from './desktop-app.js';
 export * from './brand.js';
+export * from './brand-fonts/index.js';
 export * from './calendar-links.js';
 export * from './connectors/index.js';
 export * from './consents.js';
@@ -33,7 +34,7 @@ export { nextCompanySlug } from './company-slug.js';
 export * from './company-sign-up.js';
 export * from './company-count.js';
 export * from './company-limits.js';
-export { companyStorageBytes, checkCompanyStorage } from './company-storage.js';
+export { companyStorageBytes, checkCompanyStorage, localCompanyFonts } from './company-storage.js';
 export * from './company-access.js';
 export * from './people/index.js';
 export * from './person-data/index.js';
@@ -53,6 +54,7 @@ export * from './group-role-mappings.js';
 export * from './scim-tokens.js';
 export * from './setup.js';
 export * from './org-tree-change.js';
+export * from './job-roles.js';
 // A role over a unit is changed from outside only through people/unit-role-changes, which first
 // asks whether the actor may change the person. The unchecked functions stay in the package.
 export {
@@ -69,6 +71,7 @@ export * from './org-unit-people.js';
 export * from './org-units-change.js';
 export * from './org-units-delete.js';
 export * from './org-units-read.js';
+export * from './skills.js';
 export * from './unit-scope.js';
 
 export type Db = ReturnType<typeof createDb>;
