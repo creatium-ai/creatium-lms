@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import type { BrandView, PictureKind } from '../../../../../_api/brand';
 import { STANDARD_LOOK } from '../../../../../_brand/palette';
+import { SIGN_IN_PHOTO } from '../../../../_entry/photo';
+import home from '../../../../_ui/photos/home.webp';
 import { changeLookAction, changePictureAction, changeThemeAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
 import { COPY, failureOf, PICTURE_NAMES, resetNameOf } from '../copy';
@@ -19,6 +21,7 @@ vi.mock('../actions', () => ({
   changePictureAction: vi.fn(),
   changeThemeAction: vi.fn(),
 }));
+vi.mock('../../../../_ui/photos/home.webp', () => ({ default: { src: '/home.webp' } }));
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
 vi.mock('../why-not', () => ({ whyNot: vi.fn() }));
 
@@ -108,18 +111,34 @@ describe('the Brand page', () => {
       'Second color#D9A73E',
       'FontInter',
     ]);
-    for (const name of [signIn, background, adminHome]) {
+    for (const name of [signIn, adminHome]) {
       expect(button(changeName(name))?.textContent).toBe(name);
       expect(button(changeName(name))?.querySelector('img')).toBeTruthy();
     }
     expect(screen.queryByText(COPY.reset)).toBeNull();
     expect(radio('Teal and gold').checked).toBe(true);
     expect(sourceOf(COPY.yourLogo)).toBe('/original.svg');
-    expect(sourceOf(background)).toBe('/standard.webp');
     expect(publish()?.disabled).toBe(true);
     // What a file may be is said only once one is refused.
     expect(screen.queryByText(/PNG|SVG|px/)).toBeNull();
   });
+
+  it.each(['paper', 'atlas', 'studio'] as const)(
+    'matches EntryPage, HomeBanner and the %s home without company pictures',
+    (theme) => {
+      show({ theme });
+      expect(sourceOf(signIn)).toBe(SIGN_IN_PHOTO);
+      expect(sourceOf(adminHome)).toBe(home.src);
+      if (theme === 'studio') {
+        expect(sourceOf(background)).toBe('/room.webp');
+      } else {
+        expect(sourceOf(background)).toBeUndefined();
+        expect(button('Change standard learner home picture')?.textContent).toBe(
+          'Standard Learner home',
+        );
+      }
+    },
+  );
 
   it('keeps only the theme hint and named color controls, without a sample', async () => {
     show();
@@ -194,19 +213,17 @@ describe('the Brand page', () => {
 
   it.each([
     ['icon', COPY.icon, '/maker-icon.svg'],
-    ['background', background, '/standard.webp'],
-    ['adminHome', adminHome, undefined],
+    ['background', background, undefined],
+    ['signIn', signIn, SIGN_IN_PHOTO],
+    ['adminHome', adminHome, home.src],
   ] as const)('goes back to the original %s picture', async (kind, name, original) => {
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: NONE });
     show({ [kind]: '/own' });
     await goBack(kind);
-    expect(button(changeName(name))).toBe(document.activeElement);
+    const label = kind === 'background' ? 'Change standard learner home picture' : changeName(name);
+    expect(button(label)).toBe(document.activeElement);
     expect(screen.queryByText(COPY.reset)).toBeNull();
-    if (original) {
-      expect(sourceOf(name)).toBe(original);
-    } else {
-      expect(sourceOf(name)).not.toBe('/own');
-    }
+    expect(sourceOf(name)).toBe(original);
     await press(COPY.publish);
     expect(changePictureAction).toHaveBeenCalledWith(kind, null);
   });
@@ -236,7 +253,7 @@ describe('the Brand page', () => {
       <BrandScreen current={NONE} themes={THEMES} fallback="atlas" logo="/original.svg" />,
     );
     expect(button(changeName(signIn))).toBeNull();
-    expect(button(changeName(background))).toBeTruthy();
+    expect(button('Change standard learner home picture')).toBeTruthy();
   });
 
   it.each(['unreadable', 'tooLarge'] as const)(
@@ -368,7 +385,9 @@ describe('what is not live yet', () => {
     expect(document.querySelector('[data-live-state] [aria-hidden="true"]')?.textContent).toBe(
       COPY.notLive,
     );
-    expect(within(card(COPY.pictures)).getByText(COPY.notLive)).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: changeName(background), description: COPY.notLive }),
+    ).toBeTruthy();
     expect(screen.queryByText('Everything here is live.')).toBeNull();
   });
 

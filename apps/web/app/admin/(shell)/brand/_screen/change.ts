@@ -5,6 +5,7 @@ import {
   LearnerThemeChoice,
   PictureBody,
   type Brand,
+  type BrandLook,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type {
@@ -14,6 +15,7 @@ import type {
   CompanyLimit,
 } from '../../../../_api/admin-call';
 import {
+  readBrandToEdit,
   removePicture,
   saveLook,
   savePicture,
@@ -22,6 +24,7 @@ import {
   type BrandView,
   type PictureKind,
 } from '../../../../_api/brand';
+import { STANDARD_LOOK } from '../../../../_brand/palette';
 import { mayBeDone } from '../../../../_api/may-be-done';
 
 export type ChangeFailure =
@@ -87,9 +90,39 @@ const isKind = (kind: unknown): kind is PictureKind =>
 
 // The inputs are read as untrusted, like any server action's.
 
-export async function changeLook(input: unknown): Promise<BrandResult> {
+export async function changeLook(input: unknown, expectedOther?: string): Promise<BrandResult> {
   const look = BrandLookChange.safeParse(input);
-  return look.success ? outcomeOf(await saveLook(look.data)) : INVALID;
+  if (!look.success) {
+    return INVALID;
+  }
+  const { mainColor, accentColor } = look.data;
+  const answer = await saveLook(look.data);
+  if (answer.ok || answer.kind !== 'invalid' || (mainColor && accentColor) || !expectedOther) {
+    return outcomeOf(answer);
+  }
+  return retryLook(look.data, expectedOther);
+}
+
+// Older APIs require both colors. Check the untouched one again before sending a pair.
+async function retryLook(
+  { mainColor, accentColor }: Partial<BrandLook>,
+  expectedOther: string,
+): Promise<BrandResult> {
+  const latest = await readBrandToEdit();
+  if (!latest.ok) {
+    return INVALID;
+  }
+  const current = latest.data.look ?? STANDARD_LOOK;
+  const other = mainColor ? current.accentColor : current.mainColor;
+  if (other !== expectedOther) {
+    return INVALID;
+  }
+  return outcomeOf(
+    await saveLook({
+      mainColor: mainColor ?? current.mainColor,
+      accentColor: accentColor ?? current.accentColor,
+    }),
+  );
 }
 
 export async function changeTheme(theme: unknown): Promise<BrandResult> {

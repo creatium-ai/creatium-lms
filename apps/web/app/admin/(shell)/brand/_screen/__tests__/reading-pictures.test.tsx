@@ -86,8 +86,11 @@ it('shows nothing of the first file while the second is still being read', async
   show();
   const [first, second] = [await drop(LOGO), await drop(LOGO)];
   await first('AAAA');
+  expect(rowOf(LOGO).querySelector('[data-spinner-ring]')).toBeTruthy();
+  expect(rowOf(HOME).querySelector('[data-spinner-ring]')).toBeNull();
   expect([sourceOf(LOGO), waits()]).toEqual(['/original.svg', '']);
   await second('BBBB');
+  expect(rowOf(LOGO).querySelector('[data-spinner-ring]')).toBeNull();
   expect(sourceOf(LOGO)).toBe(shown('BBBB'));
 });
 
@@ -129,5 +132,5 @@ it('reads the logo and another picture apart from each other', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await logo('AAAA');
   await home('HHHH');
-  expect([sourceOf(LOGO), sourceOf(HOME)]).toEqual([shown('AAAA'), '/standard.webp']);
+  expect([sourceOf(LOGO), sourceOf(HOME)]).toEqual([shown('AAAA'), undefined]);
 });

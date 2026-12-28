@@ -104,7 +104,10 @@ it('saves what was put back, and keeps none of it then', async () => {
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
   const body = { contentType: 'image/webp', data: LOGO };
   expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('logo', body);
-  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith({ mainColor: INK.mainColor });
+  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(
+    { mainColor: INK.mainColor },
+    INK.accentColor,
+  );
   expect(inTab()).toBe('');
   press('Back');
   expect(radio('Black').checked).toBe(true);

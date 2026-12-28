@@ -2,9 +2,8 @@
 
 import type { StaticImageData } from 'next/image';
 import { useState, type JSX } from 'react';
-import adminHome from '../../courses/_cover/photos/laptop-window.webp';
-import signIn from '../../courses/_cover/photos/team-table.webp';
-import learnerHome from '../../courses/_cover/photos/two-people-plans.webp';
+import { SIGN_IN_PHOTO } from '../../../_entry/photo';
+import adminHome from '../../../_ui/photos/home.webp';
 import { previewLook, type ColorEdits } from './palettes';
 import { Colors } from './Colors';
 import { CompanyFontCard } from '../_font/CompanyFontCard';
@@ -19,11 +18,6 @@ import type { Website } from './use-website';
 import { WebsitePreview } from './WebsitePreview';
 
 const PICTURES = ['background', 'adminHome'] as const;
-const examples = {
-  signIn: (signIn as StaticImageData).src,
-  background: (learnerHome as StaticImageData).src,
-  adminHome: (adminHome as StaticImageData).src,
-};
 
 export interface BrandFieldsProps {
   brand: BrandDraft;
@@ -51,10 +45,14 @@ function Logo({ brand, site, logo }: Pick<BrandFieldsProps, 'brand' | 'site' | '
 }
 
 function Pictures({ themes, brand, site, ownAddress }: BrandFieldsProps) {
-  const standard = themes.find(({ id }) => id === brand.theme)?.picture;
   const originals = {
-    ...examples,
-    background: brand.theme === 'paper' ? examples.background : (standard ?? examples.background),
+    signIn: SIGN_IN_PHOTO,
+    adminHome: (adminHome as StaticImageData).src,
+    // Paper and Atlas share a texture, not a home photo.
+    background:
+      brand.theme === 'studio'
+        ? (themes.find(({ id }) => id === brand.theme)?.picture ?? null)
+        : null,
   };
   const kinds = ownAddress ? (['signIn', ...PICTURES] as const) : PICTURES;
   return (

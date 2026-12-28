@@ -42,6 +42,7 @@ export interface BrandDraft {
   theme: LearnerThemeId;
   /** What the page shows: the picture just chosen, else the one in use. */
   pictures: Record<PictureKind, string | null>;
+  reading: readonly PictureKind[];
   changed: boolean;
   /** What was changed here and not published. */
   changes: readonly PartOf[];
@@ -213,14 +214,14 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     font.clear();
     setMessage(next);
   };
-  const state = stateOf(chosen.choice, inUse, pictures.picked, changesIn(onWay, waiting));
   return {
     ...chosen.choice,
     font,
     busy,
-    ...state,
+    ...stateOf(chosen.choice, inUse, pictures.picked, changesIn(onWay, waiting)),
     message: message ?? unsure,
     pictures: picturesOf(pictures.picked, saved),
+    reading: pictures.reading,
     setLook: chosen.setLook,
     suggestLook: chosen.suggestLook,
     setColor: (color) => chosen.edit({ look: lookFor(color, saved) }),

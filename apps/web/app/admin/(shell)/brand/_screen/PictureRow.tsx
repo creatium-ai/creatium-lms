@@ -1,9 +1,9 @@
 'use client';
 
-import { PencilIcon } from '@open-lms/maker-ui';
+import { PencilIcon, Spinner } from '@open-lms/maker-ui';
 import { FieldRow } from './FieldRow';
 import { Photo } from './theme-styles';
-import { useRef, useState, type JSX } from 'react';
+import { useId, useRef, useState, type JSX } from 'react';
 import type { PictureKind } from '../../../../_api/brand';
 import { COPY, resetNameOf } from './copy';
 import { NotLiveYet } from './LiveState';
@@ -39,45 +39,43 @@ function Thumb({ kind, own, original }: ThumbProps): JSX.Element {
   );
 }
 
+const photoLabel = (name: string, source: string | null) =>
+  (source ? 'Change ' : 'Change standard ') + name.toLowerCase() + ' picture';
+
 interface TriggerProps extends PictureRowProps {
   trigger: React.RefObject<HTMLButtonElement | null>;
-  reading: boolean;
   dialog: boolean;
   activate: () => void;
 }
-function Trigger({
-  kind,
-  original,
-  brand,
-  name,
-  trigger,
-  reading,
-  dialog,
-  activate,
-}: TriggerProps) {
+function Trigger({ kind, original, brand, name, trigger, dialog, activate }: TriggerProps) {
   const own = brand.pictures[kind];
+  const source = own ?? original;
+  const reading = brand.reading.includes(kind);
+  const description = useId();
   const drop = useDrop((file) => brand.pick(kind, file));
   const marked = brand.changes.includes(kind);
   const control = {
     ...drop,
     ref: trigger,
     'aria-label': 'Change ' + name,
+    'aria-describedby': marked ? description : undefined,
     'aria-busy': reading || undefined,
     'aria-haspopup': dialog ? ('dialog' as const) : undefined,
     onClick: activate,
   };
-  const state = <NotLiveYet unless={!marked} />;
+  const state = <NotLiveYet id={description} unless={!marked} />;
   return kind === 'logo' || kind === 'icon' ? (
     <FieldRow {...control} title={name}>
       <Thumb {...{ kind, own, original }} />
+      {reading && <Spinner />}
       {state}
     </FieldRow>
   ) : (
-    <Photo {...control} type="button" aria-label={'Change ' + name.toLowerCase() + ' picture'}>
-      <img data-kind={kind} alt="" src={own ?? original ?? undefined} />
+    <Photo {...control} type="button" aria-label={photoLabel(name, source)}>
+      {source ? <img data-kind={kind} alt="" src={source} /> : <i data-kind={kind}>Standard </i>}
       <span>
         {name}
-        <PencilIcon size={16} />
+        {reading ? <Spinner /> : <PencilIcon size={16} />}
       </span>
       {state}
     </Photo>
@@ -99,12 +97,12 @@ export function PictureRow(props: PictureRowProps): JSX.Element {
       label={COPY.change}
       of={name}
       onFile={take}
-      render={(choose, reading) => {
+      render={(choose) => {
         return (
           <>
             <Trigger
               {...props}
-              {...{ trigger, reading, dialog }}
+              {...{ trigger, dialog }}
               activate={() => (dialog ? setOpen(true) : choose())}
             />
             {open && (

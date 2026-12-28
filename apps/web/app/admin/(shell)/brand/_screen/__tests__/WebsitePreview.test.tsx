@@ -19,6 +19,7 @@ vi.mock('../actions', () => ({
   changePictureAction: vi.fn(),
   changeThemeAction: vi.fn(),
 }));
+vi.mock('../../../../_ui/photos/home.webp', () => ({ default: { src: '/home.webp' } }));
 vi.mock('../website', () => ({ suggestBrand: vi.fn(), suggestPictures: vi.fn() }));
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
 
@@ -254,7 +255,7 @@ describe('a website on the Brand page', () => {
     await start();
     await found();
     expect(screen.queryByRole('button', { name: 'Change sign-in page picture' })).toBeNull();
-    await click('Change learner home picture');
+    await click('Change standard learner home picture');
     await screen.findByText(/Pick only pictures your company may use/);
     expect(shrinkFor).not.toHaveBeenCalled();
     await click('Use picture');

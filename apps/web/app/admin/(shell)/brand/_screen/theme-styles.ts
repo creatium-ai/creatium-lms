@@ -94,13 +94,19 @@ export const Photo = styled('button')(({ theme }) => ({
     gap: theme.maker.space.xs,
     '& svg': { color: theme.maker.rail.bg, '@media (max-width: 700px)': { display: 'none' } },
   },
-  '& img': {
+  '& img, & > i': {
     width: '100%',
     aspectRatio: '16 / 10',
     objectFit: 'cover',
     borderRadius: theme.maker.corner.controlLg,
     boxShadow: '0 0 0 1px #EFE7D8',
   },
-  '&:hover img': { boxShadow: '0 0 0 1px ' + theme.maker.border.input },
+  '& > i': {
+    display: 'grid',
+    placeItems: 'center',
+    fontStyle: 'normal',
+    background: theme.maker.surface.card,
+  },
+  '&:hover img, &:hover > i': { boxShadow: '0 0 0 1px ' + theme.maker.border.input },
   '&:focus-visible': { outline: '2px solid ' + theme.maker.border.focused, outlineOffset: 4 },
 }));

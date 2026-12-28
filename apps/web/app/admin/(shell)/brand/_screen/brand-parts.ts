@@ -38,7 +38,7 @@ export interface Part {
   colors?: Partial<BrandLook>;
   /** What is sent, for a part that is a picture. */
   picture?: { kind: PictureKind; body: PictureBody | null };
-  send: () => Promise<BrandResult>;
+  send: (previous?: BrandView) => Promise<BrandResult>;
 }
 
 /** What is chosen, and not a picture. */
@@ -104,7 +104,18 @@ export function partsOf(choice: Choice, inUse: Choice, picked: Picked): Part[] {
       ...(look.mainColor !== inUse.look.mainColor && { mainColor: look.mainColor }),
       ...(look.accentColor !== inUse.look.accentColor && { accentColor: look.accentColor }),
     };
-    parts.push({ of: 'look', colors, send: () => changeLookAction(colors) });
+    parts.push({
+      of: 'look',
+      colors,
+      send: (previous) => {
+        if (colors.mainColor && colors.accentColor) {
+          return changeLookAction(colors);
+        }
+        // Publishing the theme first may have revealed a newer color.
+        const latest = previous ? (previous.look ?? STANDARD_LOOK) : inUse.look;
+        return changeLookAction(colors, colors.mainColor ? latest.accentColor : latest.mainColor);
+      },
+    });
   }
   return [...parts, ...pictures];
 }
@@ -148,14 +159,15 @@ export async function sendAll(
   parts: readonly Part[],
   onSaved: OnSaved,
 ): Promise<BrandResult | null> {
-  let last: BrandResult | null = null;
+  let previous: BrandView | undefined;
   for (const [at, part] of parts.entries()) {
     // A call that never left throws; the person needs the same words as for no answer.
-    last = await part.send().catch((): BrandResult => ({ kind: 'unreachable' }));
+    const last = await part.send(previous).catch((): BrandResult => ({ kind: 'unreachable' }));
     if (last.kind !== 'done') {
       return last;
     }
+    previous = last.brand;
     onSaved(part, last.brand, parts.slice(at));
   }
-  return last;
+  return previous ? { kind: 'done', brand: previous } : null;
 }

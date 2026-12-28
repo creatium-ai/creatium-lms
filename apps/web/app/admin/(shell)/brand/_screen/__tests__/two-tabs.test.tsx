@@ -100,7 +100,10 @@ it.each([true, false])('keeps a newer Second when saving Main (theme first: %s)'
   await userEvent.type(input, NAVY.mainColor);
   await press('Done');
   await publishAll();
-  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith({ mainColor: NAVY.mainColor });
+  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(
+    { mainColor: NAVY.mainColor },
+    theme ? NAVY.accentColor : PLUM.accentColor,
+  );
   expect(radio('Navy and orange').checked).toBe(true);
   expect(canPublish()).toBe(false);
 });

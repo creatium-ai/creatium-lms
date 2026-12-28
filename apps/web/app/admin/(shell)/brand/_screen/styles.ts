@@ -90,6 +90,7 @@ export const Row = styled('button')(({ theme }) => ({
   '&&': { minHeight: 84, [PHONE]: { minHeight: 76 } },
   '&&[data-color]': { minHeight: 56 },
   '& > span:first-of-type': { flex: 1 },
+  '&[aria-busy] > i': { marginRight: 10 },
   '& > svg': { marginLeft: 14, color: '#948B78' },
   '&:hover > span:first-of-type': {
     color: theme.maker.text.link,

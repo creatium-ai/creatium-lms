@@ -38,20 +38,27 @@ function usePicked() {
 /** Which files are being read, for each picture only the one chosen last. */
 function useReading() {
   const newest = useRef(new Map<PictureKind, Promise<void>>());
+  const [reading, setReading] = useState<PictureKind[]>([]);
+  const forget = (kind: PictureKind) => {
+    if (newest.current.delete(kind)) {
+      setReading([...newest.current.keys()]);
+    }
+  };
   const failures = useRef(0);
   /** Moved on whenever a picture is chosen or taken away, so an older read knows it is late. */
   const turns = useRef<Partial<Record<PictureKind, number>>>({});
   const moveOn = (kind: PictureKind): (() => boolean) => {
     const turn = (turns.current[kind] ?? 0) + 1;
     turns.current[kind] = turn;
-    newest.current.delete(kind);
+    forget(kind);
     return () => turns.current[kind] === turn;
   };
   const keep = async (kind: PictureKind, isNewest: () => boolean, job: Promise<void>) => {
     newest.current.set(kind, job);
+    setReading([...newest.current.keys()]);
     await job;
     if (isNewest()) {
-      newest.current.delete(kind);
+      forget(kind);
     }
   };
   const fail = () => {
@@ -67,13 +74,13 @@ function useReading() {
       return failures.current === before;
     };
   };
-  return { moveOn, keep, fail, watchReads };
+  return { reading, moveOn, keep, fail, watchReads };
 }
 
 /** The same with files. Reading a large one takes seconds, and more can happen meanwhile. */
 export function usePictures(say: Say) {
-  const { change, put, ...chosen } = usePicked();
-  const { moveOn, keep, fail, watchReads } = useReading();
+  const { put, ...chosen } = usePicked();
+  const { moveOn, keep, fail, ...reads } = useReading();
   const read = async (kind: PictureKind, file: File, isNewest: () => boolean) => {
     const { body, problem } = await readFile(kind, file);
     if (!isNewest()) {
@@ -105,7 +112,7 @@ export function usePictures(say: Say) {
   /** Other pictures in place of all that was chosen. */
   const putBack = (pictures: Picked) => {
     BRAND_PICTURE_KINDS.forEach(moveOn);
-    change(pictures);
+    chosen.change(pictures);
   };
-  return { ...chosen, change, pick, watchReads, remove, putBack, clear: () => putBack({}) };
+  return { ...chosen, ...reads, pick, remove, putBack, clear: () => putBack({}) };
 }

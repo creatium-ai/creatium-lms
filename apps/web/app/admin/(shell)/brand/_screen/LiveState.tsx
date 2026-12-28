@@ -10,8 +10,8 @@ import { sentenceOf } from './unpublished';
 import type { BrandDraft } from './use-brand';
 
 /** Keep each part's state available without adding badges to the cards. */
-export const NotLiveYet = ({ unless }: { unless: boolean }): JSX.Element | null =>
-  unless ? null : <VisuallyHidden>{COPY.notLive}</VisuallyHidden>;
+export const NotLiveYet = ({ unless, id }: { unless: boolean; id?: string }): JSX.Element | null =>
+  unless ? null : <VisuallyHidden id={id}>{COPY.notLive}</VisuallyHidden>;
 
 function Header({ brand, undo }: { brand: BrandDraft; undo: () => void }) {
   return (

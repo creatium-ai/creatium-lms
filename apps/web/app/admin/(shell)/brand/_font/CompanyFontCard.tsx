@@ -2,7 +2,7 @@
 
 import { Button, Checkbox } from '@open-lms/maker-ui';
 import { versionOf } from '../../../../_brand/font-files';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { FieldRow } from '../_screen/FieldRow';
 import { NotLiveYet } from '../_screen/LiveState';
 import { FontPreview, Picker, Sample } from './FontPreview';
@@ -110,6 +110,7 @@ export function CompanyFontCard({ draft, busy, preview }: Props) {
 }
 type EditorProps = { draft: FontDraft; scope: Scope; pending: boolean };
 function CompanyEditor({ draft, scope, pending }: EditorProps) {
+  const state = useId();
   const [open, setOpen] = useState(false);
   const own =
     draft.preview.fonts.Regular || (scope.fonts.Regular && draft.removal?.style !== 'Regular');
@@ -118,11 +119,12 @@ function CompanyEditor({ draft, scope, pending }: EditorProps) {
       <FieldRow
         title="Font"
         aria-label={open ? 'Done editing font' : 'Change font'}
+        aria-describedby={draft.part ? state : undefined}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
         {own ? 'Company font' : 'Inter'}
-        <NotLiveYet unless={!draft.part} />
+        <NotLiveYet id={state} unless={!draft.part} />
       </FieldRow>
       {(open || scope.failed) && (
         <S.Stack>

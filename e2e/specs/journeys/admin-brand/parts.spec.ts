@@ -9,14 +9,18 @@ import { BrandPage } from '../../../pages/brand-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
-const PICTURES = ['Tab icon', 'Learner home', 'Admin home'];
+const PICTURES = [
+  ['Tab icon', 'Change Tab icon'],
+  ['Learner home', 'Change standard learner home picture'],
+  ['Admin home', 'Change admin home picture'],
+] as const;
 /** Does the name stand under the picture, or beside it? */
 const isNameBelow = (page: Page, name: string) =>
   page
     .getByRole('main')
     .getByText(name, { exact: true })
     .evaluate((words) => {
-      const picture = words.closest('[data-over]')?.querySelector('img');
+      const picture = words.closest('[data-over]')?.querySelector('img, i[data-kind]');
       return (
         words.getBoundingClientRect().top >= (picture?.getBoundingClientRect().bottom ?? Infinity)
       );
@@ -57,15 +61,9 @@ test('one settings card, named palettes and thumbnails fit at every size', async
     } else {
       await expect(pencil).toBeVisible();
     }
-    for (const name of PICTURES) {
+    for (const [name, label] of PICTURES) {
       expect(await isNameBelow(page, name), name + ' caption').toBe(name !== 'Tab icon');
-      await expectTouchTarget(
-        page.getByRole('button', {
-          name:
-            name === 'Tab icon' ? 'Change Tab icon' : 'Change ' + name.toLowerCase() + ' picture',
-        }),
-        name,
-      );
+      await expectTouchTarget(page.getByRole('button', { name: label }), name);
     }
   });
 });

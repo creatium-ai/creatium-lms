@@ -1,18 +1,27 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { removePicture, saveLook, savePicture, saveTheme } from '../../../../../_api/brand';
+import { STANDARD_LOOK } from '../../../../../_brand/palette';
+import {
+  readBrandToEdit,
+  removePicture,
+  saveLook,
+  savePicture,
+  saveTheme,
+} from '../../../../../_api/brand';
 import { changeLook, changePicture, changeTheme } from '../change';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/brand', async (load) => ({
   ...(await load<object>()),
+  readBrandToEdit: vi.fn(),
   removePicture: vi.fn(),
   saveLook: vi.fn(),
   savePicture: vi.fn(),
   saveTheme: vi.fn(),
 }));
 
+const INVALID = { ok: false as const, kind: 'invalid' as const, paths: [] };
 const BODY = { contentType: 'image/webp', data: 'UklGRg==' } as const;
 const LOOK = {
   mainColor: '#7A1F2B',
@@ -51,6 +60,51 @@ describe('changing the brand', () => {
     const change = { accentColor: LOOK.accentColor };
     expect(await changeLook(change)).toEqual({ kind: 'done', brand: { ...NONE, look: LOOK } });
     expect(saveLook).toHaveBeenCalledExactlyOnceWith(change);
+  });
+
+  it.each([
+    [{ mainColor: '#123456' }, LOOK.accentColor, LOOK],
+    [{ accentColor: '#654321' }, LOOK.mainColor, LOOK],
+    [{ mainColor: LOOK.mainColor }, STANDARD_LOOK.accentColor, null],
+  ] as const)(
+    'retries %o once with the unchanged color on an older API',
+    async (change, other, look) => {
+      const pair = { ...(look ?? STANDARD_LOOK), ...change };
+      vi.mocked(saveLook)
+        .mockResolvedValueOnce(INVALID)
+        .mockResolvedValueOnce({ ok: true, data: { ...NONE, look: pair } });
+      vi.mocked(readBrandToEdit).mockResolvedValue({ ok: true, data: { ...NONE, look } });
+      expect(await changeLook(change, other)).toEqual({
+        kind: 'done',
+        brand: { ...NONE, look: pair },
+      });
+      expect(vi.mocked(saveLook).mock.calls).toEqual([[change], [pair]]);
+    },
+  );
+
+  it('keeps the original error when the other color changed or cannot be checked', async () => {
+    vi.mocked(saveLook).mockResolvedValue(INVALID);
+    vi.mocked(readBrandToEdit)
+      .mockResolvedValueOnce({ ok: true, data: { ...NONE, look: LOOK } })
+      .mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
+    const change = { mainColor: '#123456' };
+    for (const other of [STANDARD_LOOK.accentColor, LOOK.accentColor]) {
+      expect(await changeLook(change, other)).toEqual({ kind: 'invalid' });
+    }
+    expect(vi.mocked(saveLook).mock.calls).toEqual([[change], [change]]);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('does not retry a pair, an unverified change or a different failure', async () => {
+    vi.mocked(saveLook)
+      .mockResolvedValueOnce(INVALID)
+      .mockResolvedValueOnce(INVALID)
+      .mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
+    const change = { accentColor: '#123456' };
+    expect(await changeLook(LOOK, LOOK.mainColor)).toEqual({ kind: 'invalid' });
+    expect(await changeLook(change)).toEqual({ kind: 'invalid' });
+    expect(await changeLook(change, LOOK.mainColor)).toEqual({ kind: 'refused' });
+    expect(readBrandToEdit).not.toHaveBeenCalled();
   });
 
   it('saves the colors', async () => {
