@@ -142,6 +142,15 @@ describe('what is refused', () => {
     expect((await admin.read()).ownFields).toEqual([]);
   });
 
+  it('is a choice that is no longer in the list, as a conflict and not a mistake', async () => {
+    const field = await admin.create({ name: 'Site', kind: 'choice', options: ['Berlin', 'Oslo'] });
+    const [berlin, oslo] = field.options;
+    await admin.change(field.id, { revision: 0, options: [oslo] }).expect(200);
+    const gone = await admin.save({ ownFields: [{ id: field.id, value: berlin.id }] }).expect(409);
+    const message = 'This choice is no longer in the list';
+    expect(gone.body.error.details).toEqual([{ path: 'body.ownFields.0.value', message }]);
+  });
+
   it('is a deletion that does not say whom it takes something from', async () => {
     const field = await admin.create({ name: 'Site', kind: 'choice', options: ['Berlin'] });
     const [berlin] = field.options;
