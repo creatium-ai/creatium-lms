@@ -60,7 +60,7 @@ describe.skipIf(!REAL_URL)('invites on real Postgres', { timeout: 120_000 }, () 
       );
 
       const told = outcomes.map((outcome) => outcome.ok && outcome.rows[0].outcome).sort();
-      expect(told).toEqual(['already_member', 'invited']);
+      expect(told).toEqual(['invited', 'just_invited']);
       const people = await w.db.select().from(users).where(eq(users.email, email));
       expect(people).toHaveLength(1);
       expect(await inviteRows(w.db, people[0].id)).toHaveLength(1);
@@ -153,7 +153,7 @@ describe.skipIf(!REAL_URL)('invites on real Postgres', { timeout: 120_000 }, () 
       expect(outcomes.map((outcome) => outcome.ok || outcome.refused)).toEqual([true, true]);
       for (const email of emails) {
         const mine = told.filter((row) => row.email === email).map((row) => row.outcome);
-        expect(mine.sort()).toEqual(['already_member', 'invited']);
+        expect(mine.sort()).toEqual(['invited', 'just_invited']);
       }
     }
   });

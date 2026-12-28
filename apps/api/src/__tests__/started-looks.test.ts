@@ -7,6 +7,7 @@ const source = readFileSync(new URL('../index.ts', import.meta.url), 'utf8');
 
 describe('the server', () => {
   it.each([
+    'logMistypedSettings',
     'startMovingIn',
     'startMailQueue',
     'startPageSweep',

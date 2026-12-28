@@ -1,5 +1,6 @@
 import {
   createRemoteJWKSet,
+  customFetch,
   errors,
   jwtVerify,
   type JWTHeaderParameters,
@@ -9,6 +10,7 @@ import { NewPersonBody } from '@open-lms/contracts';
 import { groupClaims } from './group-claims.js';
 import { acceptsGrant, assistantClient } from './assistant-grant.js';
 import { ApiError } from '../errors.js';
+import { limitedFetch, SIGN_IN_ANSWER_BYTES } from '../http/limited-fetch.js';
 import { type VerifierSettings } from './settings.js';
 
 export interface TokenClaims {
@@ -179,6 +181,7 @@ export function createTokenVerifier(
   const keys = createRemoteJWKSet(settings.jwksUrl, {
     timeoutDuration: 5000,
     cooldownDuration: options.cooldownMs ?? 30_000,
+    [customFetch]: limitedFetch(fetch, SIGN_IN_ANSWER_BYTES),
   });
   const gate = retryGate(options.retryAfterMs ?? RETRY_AFTER_MS);
   const check = async (token: string): Promise<TokenClaims> => {

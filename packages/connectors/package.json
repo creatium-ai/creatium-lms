@@ -15,6 +15,10 @@
       "types": "./dist/providers.d.ts",
       "default": "./dist/providers.js"
     },
+    "./read-answer": {
+      "types": "./dist/read-answer.d.ts",
+      "default": "./dist/read-answer.js"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"

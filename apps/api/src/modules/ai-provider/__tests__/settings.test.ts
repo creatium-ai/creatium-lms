@@ -24,14 +24,24 @@ describe('the AI provider settings of an install', () => {
     expect({ status, box }).toEqual({ status: 'no_install_key', box: undefined });
   });
 
-  it.each([{}, { CONTEXT_INSTALL_MODE: 'internal-only' }, { CONTEXT_INSTALL_MODE: 'Connected' }])(
-    'keep an install internal for %o',
-    async (env) => {
-      expect(await load({ ...env, CONNECTOR_SECRETS_KEY: KEY })).toMatchObject({
-        status: 'internal_only',
-      });
-    },
-  );
+  const internalModes: Record<string, string>[] = [
+    {},
+    { CONTEXT_INSTALL_MODE: 'internal-only' },
+    { CONTEXT_INSTALL_MODE: 'Connected' },
+  ];
+  it.each(internalModes)('keep an install internal for %o', async (env) => {
+    expect(await load({ ...env, CONNECTOR_SECRETS_KEY: KEY })).toMatchObject({
+      status: 'internal_only',
+    });
+  });
+
+  it('let providers be called without letting learner data out', async () => {
+    const env = { CONNECTOR_SECRETS_KEY: KEY, AI_ENABLED: 'true' };
+    expect(await load(env)).toMatchObject({ status: 'ready', noLearnerData: true });
+    const connected = await load({ ...env, CONTEXT_INSTALL_MODE: 'connected' });
+    expect(connected.noLearnerData).toBeUndefined();
+    expect(await load({ ...env, AI_ENABLED: 'yes' })).toMatchObject({ status: 'internal_only' });
+  });
 
   it('name the setting to fix, never its value', async () => {
     const { status, lines } = await load({ CONNECTOR_SECRETS_KEY: 'too-short-value' });
