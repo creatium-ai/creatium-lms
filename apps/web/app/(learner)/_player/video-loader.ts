@@ -1,5 +1,6 @@
 import type { LaunchResponse, Playback } from '@open-lms/contracts';
 import { mediaAddress, renewPlayback } from '../_client/learner-api';
+import type { PlayerReading } from './report-figures';
 import { resumeAt } from './resume-at';
 import type { SessionFlags } from './session-types';
 import { keepUploadedVideo, type UploadedVideo } from './uploaded-video';
@@ -61,6 +62,15 @@ export class VideoLoader {
 
   playing(): boolean {
     return !this.video.paused && !this.video.ended;
+  }
+
+  /** What a report says of the file in the player. */
+  reading(): Pick<PlayerReading, 'positionSeconds' | 'videoId' | 'playing'> {
+    return {
+      positionSeconds: this.positionSeconds(),
+      videoId: this.videoId,
+      playing: this.playing(),
+    };
   }
 
   /** The browser knows the video now: go to the place, and play if it was playing. */

@@ -93,11 +93,9 @@ class Session implements VideoSession {
     // Counted up to this instant, so the report and the position belong together.
     this.count();
     return {
-      positionSeconds: this.loader.positionSeconds(),
+      ...this.loader.reading(),
       watchedSeconds: this.meter.total(),
       seen: this.meter.seen(),
-      videoId: this.loader.videoId,
-      playing: this.loader.playing(),
       visible: document.visibilityState === 'visible',
     };
   }

@@ -24,20 +24,13 @@ interface ReceiptProps {
   limit: string | null;
 }
 
-/** What is about to be added, and where. */
-function about({ choice, form, tool, picking, direct, into }: ReceiptProps): {
+interface About {
   what: string;
   where: string;
-} {
-  if (choice === null) {
-    return { what: into, where: direct.review ? '' : 'What you add belongs to this course only' };
-  }
-  if (choice === 'library') {
-    const { chosen } = picking;
-    return chosen.length > 0
-      ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
-      : { what: R.choose, where: R.place('', into) };
-  }
+}
+
+/** Of a step that adds one lesson. */
+function aboutLesson({ choice, form, tool, into }: ReceiptProps): About {
   if (choice === 'package') {
     return { what: R.package, where: R.place(R.allLessons, into) };
   }
@@ -51,6 +44,21 @@ function about({ choice, form, tool, picking, direct, into }: ReceiptProps): {
     return { what: R.of(choice, form.format), where: R.place(nameOfNew(form.values), into) };
   }
   return { what: '', where: '' };
+}
+
+/** What is about to be added, and where. */
+function about(props: ReceiptProps): About {
+  const { choice, picking, direct, into } = props;
+  if (choice === null) {
+    return { what: into, where: direct.review ? '' : 'What you add belongs to this course only' };
+  }
+  if (choice === 'library') {
+    const { chosen } = picking;
+    return chosen.length > 0
+      ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
+      : { what: R.choose, where: R.place('', into) };
+  }
+  return aboutLesson(props);
 }
 
 const isTiled = (choice: Choice | null): choice is Tiled =>
