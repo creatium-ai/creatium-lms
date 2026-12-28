@@ -107,7 +107,7 @@ function registerList(api: Api, db: () => Database): void {
 }
 
 function registerDryRun(api: Api, db: () => Database): void {
-  /** How many people a rule would enrol now, without saving it. Nothing is written. */
+  /** How many people a rule would enrol now, and whether it is there already. Nothing is written. */
   api.route({
     method: 'post',
     path: `${RULES}/dry-run`,
@@ -125,8 +125,8 @@ function registerDryRun(api: Api, db: () => Database): void {
       if (result.status !== 'counted') {
         throw missing(result.status, body.target);
       }
-      const { people, alreadyEnrolled } = result;
-      return { people, alreadyEnrolled, wouldEnrol: people - alreadyEnrolled };
+      const { status: _, ...counts } = result;
+      return { ...counts, wouldEnrol: counts.people - counts.alreadyEnrolled };
     },
   });
 }

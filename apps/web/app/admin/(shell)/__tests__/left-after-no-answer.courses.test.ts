@@ -58,7 +58,7 @@ describeBackAfterNoAnswer([
   ),
   screenOf(
     'the tool a course opens',
-    () => useChangeTool(aToolCourse(), 0),
+    () => useChangeTool(aToolCourse(), 0, () => undefined),
     (now) => now.submit(),
     { ...FORBIDDEN, first: (now) => now.link('https://tool.example.com/another') },
   ),

@@ -14,7 +14,9 @@ const result = (changes: Partial<InviteResult>): InviteResult => ({
 const SENT = result({ mail: 'sent' });
 const TO_COPY = result({ mail: 'not_configured', link: LINK });
 const FAILED = result({ mail: 'failed', link: LINK });
+const UNSURE = result({ mail: 'failed', unsure: true, link: LINK });
 const MEMBER = result({ outcome: 'already_member' });
+const JUST_INVITED = result({ outcome: 'just_invited' });
 const DEACTIVATED = result({ outcome: 'already_member', deactivated: true });
 const INVALID = result({ outcome: 'invalid', email: 'ana@', personId: undefined });
 
@@ -23,7 +25,9 @@ describe('one line per address', () => {
     ['mail went out', SENT, { status: 'sent', link: null, personId: null }],
     ['mail is not set up', TO_COPY, { status: 'link', link: LINK, personId: null }],
     ['the mail failed', FAILED, { status: 'failed', link: LINK, personId: PERSON_ID }],
+    ['it may have arrived', UNSURE, { status: 'unsure', link: LINK, personId: PERSON_ID }],
     ['they are a member already', MEMBER, { status: 'member', link: null, personId: null }],
+    ['they got one a moment ago', JUST_INVITED, { status: 'recent', link: null, personId: null }],
     ['they are deactivated', DEACTIVATED, { status: 'deactivated', link: null, personId: null }],
     // Not deactivated: an API that says no is the same as one that says nothing.
     [
@@ -105,6 +109,10 @@ describe('the line about sign-in accounts', () => {
 });
 
 describe('links to pass on by hand', () => {
+  it('counts one that may have arrived as invited, and says of nobody that nothing was sent', () => {
+    expect(summaryOf([SENT, UNSURE, MEMBER])).toBe('2 invited, 1 already a member');
+  });
+
   it.each([
     [[SENT, MEMBER, INVALID], false],
     [[SENT, TO_COPY], true],
@@ -133,6 +141,14 @@ describe('a line after its invite was sent again', () => {
     const row = afterResend(failed, { kind: 'link', link: NEW_LINK, because: 'failed' });
     expect(row).toMatchObject({ status: 'failed', link: NEW_LINK, personId: PERSON_ID });
     expect(row.note).toBe(FAILED_AGAIN);
+  });
+
+  it.each([
+    ['with the new link', { kind: 'link', link: NEW_LINK, because: 'unsure' }, NEW_LINK],
+    ['with no link', { kind: 'said', text: 'x', reload: false, because: 'unsure' }, null],
+  ] as const)('may have arrived, %s, and can be sent again', (_what, outcome, link) => {
+    const row = afterResend(rowOf(result({ mail: 'failed' })), outcome);
+    expect(row).toMatchObject({ status: 'unsure', link, personId: PERSON_ID, note: null });
   });
 
   it('is a link to copy when mail is not set up', () => {

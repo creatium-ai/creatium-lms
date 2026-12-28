@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { newId } from '../../../../_ui/new-id';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
@@ -18,6 +18,8 @@ export interface Copying {
   /** Why there is no copy. */
   refused: string | null;
   start: () => Promise<void>;
+  /** The course may be another from now on, so the next press asks for a new copy. */
+  startAnew: () => void;
 }
 
 function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
@@ -27,12 +29,24 @@ function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
   return result.kind === 'no_room' ? result.why : failureText(result, C.refused);
 }
 
-type Copied = Pick<Course, 'id' | 'title'>;
+type Copied = Pick<Course, 'id' | 'title' | 'updatedAt'>;
 
-function useAskForCopy({ id, title }: Copied): () => Promise<CopyResult> {
-  // Kept until a copy answers: a press after a lost answer then makes no second one.
+/**
+ * Kept until a copy answers: a press after a lost answer then makes no second one. Not once the
+ * course is another: the API would answer with the copy made before that change.
+ */
+function useKey({ updatedAt }: Copied) {
   const key = useRef<string | null>(null);
-  return async () => {
+  useEffect(() => {
+    key.current = null;
+  }, [updatedAt]);
+  return key;
+}
+
+function useAskForCopy(course: Copied) {
+  const { id, title } = course;
+  const key = useKey(course);
+  const ask = async (): Promise<CopyResult> => {
     try {
       key.current ??= newId();
       const result = await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
@@ -45,6 +59,10 @@ function useAskForCopy({ id, title }: Copied): () => Promise<CopyResult> {
       return { kind: 'unreachable' };
     }
   };
+  const startAnew = () => {
+    key.current = null;
+  };
+  return { ask, startAnew };
 }
 
 /** Copies one course, then opens the copy, which is a draft. */
@@ -55,7 +73,7 @@ export function useCopyCourse(course: Copied): Copying {
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const sending = useRef(false);
-  const askForCopy = useAskForCopy(course);
+  const { ask, startAnew } = useAskForCopy(course);
   const start = async () => {
     if (sending.current) {
       return;
@@ -63,7 +81,7 @@ export function useCopyCourse(course: Copied): Copying {
     sending.current = true;
     setBusy(true);
     setRefused(null);
-    const result = await askForCopy();
+    const result = await ask();
     if (result.kind === 'copied') {
       // Busy until the copy is there: pressed again, it would make another one.
       if (!hasLeft.current) {
@@ -78,5 +96,5 @@ export function useCopyCourse(course: Copied): Copying {
       leaveStale();
     }
   };
-  return { busy, refused, start };
+  return { busy, refused, start, startAnew };
 }

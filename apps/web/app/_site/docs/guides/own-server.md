@@ -77,5 +77,5 @@ Some guides send you to Keycloak, the sign-in service. With HTTPS on, its consol
 KEYCLOAK_ADMIN_FROM=203.0.113.7
 ```
 
-2. Run the start command again, then open `https://auth.example.org/admin`.
-3. When you are done, remove the line and run the start command once more.
+2. [Restart the LMS](settings.md#after-a-change), then open `https://auth.example.org/admin`.
+3. When you are done, remove the line and restart it once more.

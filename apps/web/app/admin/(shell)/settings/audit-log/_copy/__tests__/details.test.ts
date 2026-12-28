@@ -36,6 +36,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.two_step_off': ['person', {}],
   'person.google_linked': ['person', {}],
   'person.google_unlinked': ['person', {}],
+  'person.account_disconnected': ['person', { provider: 'google_drive' }],
   'person.calendar_link_made': ['person', {}],
   'person.calendar_link_renewed': ['person', {}],
   'person.calendar_link_ended': ['person', {}],
@@ -50,6 +51,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.deactivated': ['person', {}],
   'person.data_exported': ['person', {}],
   'person.reactivated': ['person', { status: 'invited' }],
+  'role.exported': ['organisation', { lines: '4' }],
   'role.given': ['person', ROLE],
   'role.removed': ['person', ROLE],
   'lti_tool.registered': ['lti_tool', {}],
@@ -84,11 +86,14 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.role_given': ['person', { ...ROLE, unitId: ID }],
   'unit.role_removed': ['person', { ...ROLE, unitId: ID }],
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
+  'reminders.changed': ['organisation', { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [] }],
   'ai_coach.changed': [
     'organisation',
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
   ],
   'brand.look_changed': ['organisation', {}],
+  'brand.font_licensed': ['organisation', { fontSlot: '1', fontVersion: ID }],
+  'brand.font_removed': ['organisation', { fontSlot: '1', fontVersion: ID }],
   'brand.logo_changed': ['organisation', {}],
   'brand.logo_removed': ['organisation', {}],
   'brand.background_changed': ['organisation', {}],
@@ -110,6 +115,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
+  'course.survey_changed': ['course', { changed: ['enabled', 'withNames', 'questions'] }],
   'course.modules_changed': [
     'course',
     {
@@ -127,6 +133,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     'organisation',
     { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
   ],
+  'course.picture_ordered': ['course', { asked: 'new_course' }],
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
@@ -161,13 +168,14 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'connector.own_connected': ['connector', { provider: 'google_drive' }],
   'connector.own_disconnected': ['connector', { provider: 'google_drive' }],
   'connector_app.saved': ['connector_app', { provider: 'google_drive' }],
-  'connector_app.removed': ['connector_app', { provider: 'google_drive' }],
+  'connector_app.removed': ['connector_app', { provider: 'google_drive', disconnected: '3' }],
   'ai_provider.saved': [
     'ai_provider',
     { provider: 'azure_openai', changed: ['key', 'model', 'endpoint'] },
   ],
   'ai_provider.removed': ['ai_provider', { provider: 'openai' }],
   'ai_provider.chosen': ['ai_provider', { provider: 'openai' }],
+  'ai_provider.new_course_pictures_set': ['organisation', { pictures: 'on' }],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
     'organisation',
@@ -188,6 +196,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       previousAllowedFields: [],
     },
   ],
+  'organisation.created': ['organisation', {}],
   'organisation.closed': ['organisation', {}],
   'organisation.reopened': ['organisation', {}],
   'organisation.renamed': ['organisation', {}],
@@ -197,6 +206,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.move_finished': ['organisation', {}],
   'organisation.move_canceled': ['organisation', {}],
   'organisation.moved_here': ['organisation', {}],
+  'organisation.sign_in_service_set': ['organisation', {}],
+  'organisation.sign_in_service_removed': ['organisation', {}],
   'organisation.account_released': ['organisation', { account: ID }],
   'organisation.setup_completed': [
     'organisation',
@@ -372,6 +383,7 @@ describe('the details of a record', () => {
     ['finished', '12', ['Only people who are done', '12 people in the file']],
     ['late', '0', ['Only people who are overdue', '0 people in the file']],
     ['not_finished', '2', ['Only people who are not done', '2 people in the file']],
+    ['not_started', '1', ['Only people who have not started', '1 person in the file']],
     ['newer', '2', ['Only: newer', '2 people in the file']],
   ])('says which learners were saved as a file (%s)', (filter, rows, lines) => {
     expect(linesOf({ filter, rows }, {}, 'course')).toEqual(lines);

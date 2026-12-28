@@ -101,7 +101,7 @@ The response includes the mapping's `id`. For a unit grant, get the unit ID from
 
 | Request                                  | Result                                                                                    |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `GET /admin/group-role-mappings`         | Lists the organisation's mappings in `items`.                                             |
+| `GET /admin/group-role-mappings`         | Lists the organisation's mappings in `items`, each with its unit's `orgUnitName`.         |
 | `POST /admin/group-role-mappings`        | Creates one mapping and returns it with status 201.                                       |
 | `GET /admin/group-role-mappings/{id}`    | Returns one mapping.                                                                      |
 | `PATCH /admin/group-role-mappings/{id}`  | Changes one or more of `groupPath`, `role` and `orgUnitId`. Use `null` to clear the unit. |

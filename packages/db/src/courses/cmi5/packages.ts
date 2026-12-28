@@ -4,6 +4,7 @@ import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
+import { type PackageSeen } from '../modules/package-seen.js';
 import { type PackageTarget, placePackage, type PlaceRefusal } from '../modules/packages.js';
 import { addPackageFiles, type PackageFileRow } from '../package-files.js';
 import { packagesOf } from '../played.js';
@@ -17,6 +18,7 @@ export interface NewCmi5Package {
   courseId: string;
   /** What `lastDeletionOf` gave before the upload was read. */
   deletionSeen?: string | null;
+  packageSeen?: PackageSeen['packageSeen'];
   /** Its place in a course made of modules. */
   target?: PackageTarget;
   title: string;
@@ -46,7 +48,7 @@ export async function addCmi5Package(
   actor: AuditActor,
   added: NewCmi5Package,
 ): Promise<AddCmi5PackageResult> {
-  const { files, target: _target, deletionSeen: _seen, ...values } = added;
+  const { files, target: _target, deletionSeen: _deletion, packageSeen: _seen, ...values } = added;
   return db.transaction(async (tx) => {
     const { organisationId } = actor;
     const placed = await placePackage(tx, { ...added, organisationId, actor, kind: 'cmi5' });
