@@ -2,7 +2,8 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-const read = (path) => readFileSync(path, 'utf8');
+// A checkout on Windows can have other line ends.
+const read = (path) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 const CHART = 'deploy/helm/open-lms';
 const SETTINGS = [
   'MCP_ENABLED',
