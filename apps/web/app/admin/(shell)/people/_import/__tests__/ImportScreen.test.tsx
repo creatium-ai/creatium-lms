@@ -198,6 +198,9 @@ describe('what the check found', () => {
     const user = userEvent.setup();
     const rows = Array.from({ length: 120 }, (_, at) => ({ ...BAD, line: at + 2 }));
     await checked(aCheck({ rows }));
+    // The page moves the focus to its title first. A key pressed before that would land there.
+    const title = await heading('team.csv');
+    await waitFor(() => expect(document.activeElement).toBe(title));
     const refused = screen.getByRole('list', { name: C.REFUSED_TITLE });
     const { borderWidth, border, ring } = makerTokens;
 
