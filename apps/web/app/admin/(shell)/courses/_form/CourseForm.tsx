@@ -15,6 +15,7 @@ import { COURSES_PATH } from '../_list/list-state';
 import { ChangedMeanwhile } from './ChangedMeanwhile';
 import type { FormValues } from './course-form';
 import { CourseFields } from './CourseFields';
+import { MEANWHILE_COPY as C } from './form-copy';
 import type { SeenForm } from './seen-form';
 import * as S from './styles';
 import type { TheirChanges } from './their-changes';
@@ -73,16 +74,37 @@ interface SavedCoverProps {
 }
 
 function SavedCover({ title, cover, reading, form }: SavedCoverProps): JSX.Element {
+  const keep = () => {
+    reading.drop();
+    cover.keepSaved();
+    form.set({ coverPhoto: '' });
+  };
   return (
-    <CoverPicker
-      wide
-      title={title}
-      photo={cover.photoOf(form.values)}
-      own={cover.own}
-      disabled={form.busy}
-      onPhoto={(coverPhoto) => form.set({ coverPhoto })}
-      reading={reading}
-    />
+    <>
+      <CoverPicker
+        wide
+        title={title}
+        photo={cover.photoOf(form.values)}
+        own={cover.own}
+        disabled={form.busy}
+        onPhoto={(coverPhoto) => form.set({ coverPhoto })}
+        reading={reading}
+      />
+      {cover.hasUpload && cover.saved ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          disabled={form.busy}
+          onClick={keep}
+          startIcon={
+            <img src={cover.saved} width={56} height={32} alt="" style={{ objectFit: 'cover' }} />
+          }
+        >
+          {C.keep}
+        </Button>
+      ) : null}
+    </>
   );
 }
 
@@ -93,7 +115,7 @@ interface WhyNotProps {
 
 const WhyNot = ({ problem, theirs }: WhyNotProps): JSX.Element =>
   problem.kind === 'changed_meanwhile' ? (
-    <ChangedMeanwhile theirs={theirs} />
+    <ChangedMeanwhile theirs={theirs} lead={problem.detailsSaved ? C.detailsSaved : undefined} />
   ) : (
     <StorageText>{failureText(problem, CONFLICTS.change)}</StorageText>
   );
