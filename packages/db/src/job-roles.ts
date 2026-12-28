@@ -39,21 +39,21 @@ async function createTitle(tx: Transaction, actor: AuditActor, title: string): P
   return created;
 }
 
-type Saved = Title | { refused: 'not_found' | 'synced' | 'name_taken' };
+type Saved = Title | { refused: 'not_found' | 'synced' | 'name_taken' | 'changed' };
 
 export async function saveJobRole(
   db: Database,
   actor: AuditActor,
   title: string,
-  jobId?: string,
+  previous?: Position,
 ): Promise<Saved> {
   const { organisationId } = actor;
   try {
     return await db.transaction<Saved>(async (tx) => {
-      if (!jobId) {
+      if (!previous) {
         return createTitle(tx, actor, title);
       }
-      const own = and(eq(owner, organisationId), eq(id, jobId));
+      const own = and(eq(owner, organisationId), eq(id, previous.id));
       const [current] = await tx.select(fields).from(jobRoles).where(own).for('update');
       if (!current) {
         return { refused: 'not_found' };
@@ -61,11 +61,19 @@ export async function saveJobRole(
       if (!current.manual) {
         return { refused: 'synced' };
       }
+      // Check the name the editor saw only after taking the row lock.
+      if (current.name !== previous.name) {
+        return { refused: 'changed' };
+      }
       if (current.name === title) {
         return current;
       }
       const [renamed] = await tx.update(jobRoles).set({ name: title }).where(own).returning(fields);
-      await recordAudit(tx, actor, { action: 'job_role.renamed', targetId: jobId, details: {} });
+      await recordAudit(tx, actor, {
+        action: 'job_role.renamed',
+        targetId: previous.id,
+        details: {},
+      });
       return renamed;
     });
   } catch (error) {
