@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SeenTime } from '../seen-time.js';
 
 /** The largest .vtt or .srt file that is taken. A film of three hours has about a tenth of it. */
 export const CAPTIONS_MAX_BYTES = 1024 * 1024;
@@ -75,8 +76,19 @@ export type VideoParams = z.infer<typeof VideoParams>;
 export const CaptionsParams = VideoParams.extend({ language: CaptionLanguage });
 export type CaptionsParams = z.infer<typeof CaptionsParams>;
 
-/** The languages an uploaded video has captions in, in the order of their English names. */
-export const CaptionsList = z.object({ languages: z.array(CaptionLanguage) });
+/**
+ * What the sender saw in that language before the change: its `savedAt`, or `none`. The change is
+ * refused when that is no longer so. Left out, nothing is compared.
+ */
+export const CaptionsSeen = z.strictObject({ savedAt: SeenTime.optional() });
+export type CaptionsSeen = z.infer<typeof CaptionsSeen>;
+
+export const CaptionsList = z.object({
+  /** Those an uploaded video has captions in, in the order of their English names. */
+  languages: z.array(CaptionLanguage),
+  /** When the captions in each of them were last saved. */
+  savedAt: z.partialRecord(CaptionLanguage, z.iso.datetime()),
+});
 export type CaptionsList = z.infer<typeof CaptionsList>;
 
 /** One file of captions: WebVTT, written anew by the LMS from the cues of what was uploaded. */
@@ -93,3 +105,10 @@ export function captionsLineOf(path: string): number | undefined {
   const line = path.startsWith(LINE) ? Number(path.slice(LINE.length)) : 0;
   return Number.isSafeInteger(line) && line > 0 ? line : undefined;
 }
+
+const END = '.end';
+
+/** Sent next to that of its line, when a caption there does not end after it starts. */
+export const captionsEndPath = (line: number): string => `${captionsLinePath(line)}${END}`;
+export const isCaptionsEnd = (path: string): boolean =>
+  path.endsWith(END) && captionsLineOf(path.slice(0, -END.length)) !== undefined;

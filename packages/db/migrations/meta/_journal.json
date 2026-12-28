@@ -575,6 +575,48 @@
       "when": 1798313165992,
       "tag": "0081_page_of_gone_course",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798316325419,
+      "tag": "0082_course_after_a_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798316541594,
+      "tag": "0083_completion_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798326968410,
+      "tag": "0084_due_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798333032816,
+      "tag": "0085_page_around_a_package",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798411061482,
+      "tag": "0086_course_surveys",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798411087091,
+      "tag": "0087_made_pictures",
+      "breakpoints": true
     }
   ]
 }

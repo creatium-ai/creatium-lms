@@ -9,15 +9,19 @@ import { useCoursePages } from './useCoursePages';
 export interface CoursePickerProps {
   picked: { id: string; title: string } | null;
   disabled: boolean;
+  label?: string;
+  /** The id of a course that makes no sense here. */
+  not?: string;
   onPick: (course: CoursePick) => void;
 }
 
 /** Find one course by part of its name. */
-export function CoursePicker({ picked, disabled, onPick }: CoursePickerProps): JSX.Element {
-  const search = useCoursePages();
+export function CoursePicker(props: CoursePickerProps): JSX.Element {
+  const { picked, disabled, label = C.courseField, not, onPick } = props;
+  const search = useCoursePages(not);
   return (
     <RemoteSearchSelect
-      label={C.courseField}
+      label={label}
       hint={C.hint}
       placeholder={C.chooseCourse}
       searchLabel={C.searchCourses}

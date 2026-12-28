@@ -4,6 +4,7 @@ export {
   cancelMoveIn,
   checkMoveIn,
   finishMoveIn,
+  onlyAnEmptyCompanyGoes,
   startMoveIn,
   type MoveInChecked,
   type MoveInEnd,

@@ -2,13 +2,21 @@ import { z } from 'zod';
 import { AUDIT_LIMITS } from '../audit.js';
 import { PersonStatus } from '../people.js';
 import { Cmi5Launch } from './cmi5.js';
+import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
+import { LearnerFileFields } from './learner-file-fields.js';
 import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
 import { ScormLaunch } from './scorm.js';
 import { Stretch } from './seen.js';
 import { Playback, VideoBefore } from './video.js';
+
+export {
+  DEFAULT_LEARNER_FIELDS,
+  LEARNER_FIELD_LABELS,
+  LearnerFileField,
+} from './learner-file-fields.js';
 
 const Timestamp = z.iso.datetime();
 
@@ -84,11 +92,19 @@ export type LearnerCompletion = z.infer<typeof LearnerCompletion>;
 export const ItemCounts = z.object({ total: z.int().min(0), completed: z.int().min(0) });
 export type ItemCounts = z.infer<typeof ItemCounts>;
 
+/**
+ * True while the course is completed only because somebody marked it so by hand: then lessons not
+ * done are not new ones. Left out otherwise.
+ */
+export const CompletedByHand = z.boolean().optional();
+
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
 export const MyCourse = z.object({
   enrolmentId: z.guid(),
   enrolledAt: Timestamp,
   completedAt: Timestamp.nullable(),
+  completedByHand: CompletedByHand,
+  completedDay: CompletedDay,
   /** The earliest due date of what gives them the course. Kept once completed; then never late. */
   dueAt: Timestamp.nullable(),
   /**
@@ -155,9 +171,14 @@ export type MyCourseFigures = z.infer<typeof MyCourseFigures>;
 
 export const MyProgress = z.union([
   MyCourseFigures,
-  MyCourse.pick({ state: true, completedAt: true, attempt: true, itemCounts: true }).extend({
-    courseId: z.guid(),
-  }),
+  MyCourse.pick({
+    state: true,
+    completedAt: true,
+    completedByHand: true,
+    completedDay: true,
+    attempt: true,
+    itemCounts: true,
+  }).extend({ courseId: z.guid() }),
 ]);
 export type MyProgress = z.infer<typeof MyProgress>;
 
@@ -194,9 +215,10 @@ export type CourseProgressQuery = z.infer<typeof CourseProgressQuery>;
 
 /**
  * Which people of a course. `late`: past their due date now. `not_finished`: every other than the
- * finished, the late ones too. Only `all` has the people who were removed from the course.
+ * finished, the late ones too. `not_started`: unfinished with no course attempt.
+ * Only `all` includes people removed from the course.
  */
-export const LearnerStatus = z.enum(['all', 'finished', 'late', 'not_finished']);
+export const LearnerStatus = z.enum(['all', 'finished', 'late', 'not_finished', 'not_started']);
 export type LearnerStatus = z.infer<typeof LearnerStatus>;
 
 /**
@@ -219,8 +241,13 @@ const NOT_BOTH = { path: ['groupId'], error: 'Choose a team or a group, not both
 export const CourseLearnersQuery = PageQuery.extend(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
 export type CourseLearnersQuery = z.infer<typeof CourseLearnersQuery>;
 
-/** What a CSV file of the people is narrowed by: the list's own filter, without its pages. */
-export const LearnersFileQuery = z.strictObject(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
+/** The list's filters without its pages, and optional columns in file order. */
+export const LearnersFileQuery = z
+  .strictObject({
+    ...LEARNER_FILTER,
+    fields: LearnerFileFields.optional(),
+  })
+  .refine(notBoth, NOT_BOTH);
 export type LearnersFileQuery = z.infer<typeof LearnersFileQuery>;
 
 /** The most people one CSV file holds, as in the audit log's. More are refused, never cut short. */
@@ -261,6 +288,8 @@ export const LearnerProgress = z.object({
   enrolledAt: Timestamp,
   removedAt: Timestamp.nullable(),
   completedAt: Timestamp.nullable(),
+  /** Left out unless somebody marked them as completed by hand. */
+  completionMark: CompletionMark.optional(),
   /** The earliest due date of what gives them the course. Null for a removed enrolment. */
   dueAt: Timestamp.nullable(),
   /** Past `dueAt` and not completed, in a published course. */

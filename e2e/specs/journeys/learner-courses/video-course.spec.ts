@@ -3,6 +3,7 @@ import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { change, stored } from '../../../helpers/learning';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { expectPlayCounted, followReports, RESUMED_AT } from '../../../helpers/play-counted';
+import { watchCompletion } from '../../../helpers/watch-completion';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSE_IDS } from '../../../mock-api/courses';
 import { LearnerPage } from '../../../pages/learner-page';
@@ -19,6 +20,12 @@ const SMALL_ON_ITS_SIDE = [
 const ENDED = /has ended, but not enough of it has played/;
 
 const seconds = (ms: number): number => ms / 1000;
+
+/** By the picture and not by the clock: on a busy machine a clip starts to move seconds late. */
+const hasPlayedTo = (learner: LearnerPage, position: number) =>
+  expect
+    .poll(() => learner.position(), { intervals: [100], timeout: 20_000 })
+    .toBeGreaterThan(position);
 
 test.describe('a video course', () => {
   test('nothing starts until the learner presses start; then the browser plays it', async ({
@@ -56,9 +63,11 @@ test.describe('a video course', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.lifting);
+    // The video ends a few seconds later, so it is looked at in the moment it is said, not after.
+    const playback = await watchCompletion(page);
     await learner.button('Play video').click();
     await expect(learner.completed).toBeVisible({ timeout: 10_000 });
-    expect(await learner.isPaused()).toBe(false);
+    expect(await playback()).toEqual({ playingWhenSaid: true, stops: 0 });
     await expect(learner.video).toBeVisible();
     await expect(learner.backToCourses).toBeVisible();
     expect((await stored(request, token, COURSE_IDS.lifting)).completedAt).not.toBeNull();
@@ -202,8 +211,7 @@ test.describe('a video course', () => {
     await change(request, token, { action: 'slow-reports' });
     await learner.openCourse(COURSE_IDS.fire);
     await learner.button('Resume video').click();
-    await expect.poll(() => learner.isPaused()).toBe(false);
-    await page.waitForTimeout(3500);
+    await hasPlayedTo(learner, 22.5);
     expect((await stored(request, token, COURSE_IDS.fire)).calls.progress).toBe(0);
     await learner.link('My courses').click();
     await expect(learner.heading('My courses')).toBeVisible();
@@ -222,8 +230,7 @@ test.describe('a video course', () => {
     await change(request, token, { action: 'slow-reports' });
     await learner.openCourse(COURSE_IDS.fire);
     await learner.button('Resume video').click();
-    await expect.poll(() => learner.isPaused()).toBe(false);
-    await page.waitForTimeout(3500);
+    await hasPlayedTo(learner, 22.5);
     await page.goto('about:blank');
     await expect
       .poll(async () => (await stored(request, token, COURSE_IDS.fire)).attempt?.timeSpentSeconds)

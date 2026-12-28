@@ -54,6 +54,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     atATime: LARGE,
   },
   {
+    table: schema.courseSurveys,
+    moves: columns('course_id organisation_id enabled with_names questions updated_at'),
+  },
+  {
     table: schema.courseModules,
     moves: columns('id organisation_id course_id title position created_at updated_at'),
   },
@@ -118,15 +122,16 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.enrolments,
     moves: columns(
-      `id user_id course_id organisation_id completed_at removed_at by_hand due_at ends_at created_at`,
+      `id user_id course_id organisation_id completed_at completed_reason completed_day
+       completed_by removed_at by_hand due_at ends_at created_at`,
     ),
   },
   { table: schema.activeCourses, moves: columns('user_id organisation_id course_id updated_at') },
   {
     table: schema.enrolmentRules,
     moves: columns(
-      `id organisation_id course_id kind group_id org_unit_id include_descendants due_at due_days
-       created_at`,
+      `id organisation_id course_id kind group_id org_unit_id after_course_id include_descendants
+       due_at due_days created_at`,
     ),
   },
   {

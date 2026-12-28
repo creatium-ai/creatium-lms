@@ -1,6 +1,7 @@
 import {
   CaptionLanguage,
   CAPTIONS_MAX_BYTES,
+  captionsEndPath,
   captionsLinePath,
   MAX_CAPTION_LANGUAGES,
   type Captions,
@@ -9,11 +10,13 @@ import {
 } from '@open-lms/contracts';
 import {
   captionsFor,
+  captionsSavedAt,
   listCaptions,
   MAX_STORED_CAPTIONS,
   removeCaptions,
   saveCaptions,
   type AuditActor,
+  type CaptionsAsked,
   type Database,
 } from '@open-lms/db';
 import { ApiError } from '../../errors.js';
@@ -25,17 +28,40 @@ const noSuchVideo = () => new ApiError('not_found', 'There is no such video');
 const tooLarge = () =>
   new ApiError('payload_too_large', `A captions file can be at most ${CAPTIONS_MAX_BYTES} bytes`);
 
+const changedMeanwhile = () =>
+  new ApiError('conflict', 'The captions in this language were changed since they were seen', [
+    { path: 'savedAt', message: 'They were saved or removed at another time' },
+  ]);
+
+/** What an author asks for, and what they saw before. */
+type Asked = CaptionsParams & Pick<CaptionsAsked, 'seen'>;
+
 /** In the order of their names, as the page lists them. */
 export async function captionsOf(
   db: Database,
   organisationId: string,
   videoId: string,
 ): Promise<CaptionsList> {
-  const languages = await listCaptions(db, { organisationId, videoId });
-  if (!languages) {
+  if (!(await listCaptions(db, { organisationId, videoId }))) {
     throw noSuchVideo();
   }
-  return { languages: CaptionLanguage.options.filter((code) => languages.includes(code)) };
+  const savedAt = await captionsSavedAt(db, videoId);
+  const languages = CaptionLanguage.options.filter((code) => savedAt[code]);
+  const times = languages.map((code) => [code, savedAt[code]?.toISOString()]);
+  return { languages, savedAt: Object.fromEntries(times) };
+}
+
+/** Times that run backwards get a path of their own, so that a page can say so in its words. */
+function notCaptions({ line, isBackwards }: NotCaptions): ApiError {
+  const message = isBackwards
+    ? 'A caption has to end after it starts'
+    : 'This is not a WebVTT or SubRip file in UTF-8';
+  const paths = line === undefined ? ['body'] : [captionsLinePath(line)];
+  if (line !== undefined && isBackwards) {
+    paths.push(captionsEndPath(line));
+  }
+  const details = paths.map((path) => ({ path, message }));
+  return new ApiError('validation_failed', message, details);
 }
 
 function checked(bytes: Uint8Array): string {
@@ -49,9 +75,7 @@ function checked(bytes: Uint8Array): string {
     if (!(err instanceof NotCaptions)) {
       throw err;
     }
-    const path = err.line === undefined ? 'body' : captionsLinePath(err.line);
-    const message = 'This is not a WebVTT or SubRip file in UTF-8';
-    throw new ApiError('validation_failed', message, [{ path, message }]);
+    throw notCaptions(err);
   }
 }
 
@@ -59,30 +83,37 @@ function checked(bytes: Uint8Array): string {
 export async function putCaptions(
   db: Database,
   actor: AuditActor,
-  { videoId, language }: CaptionsParams,
+  asked: Asked,
   raw: RawBody,
 ): Promise<CaptionsList> {
   const vtt = checked(await readBytes(raw, CAPTIONS_MAX_BYTES, tooLarge));
-  const saved = await saveCaptions(db, actor, { videoId, language, vtt }, MAX_CAPTION_LANGUAGES);
+  const saved = await saveCaptions(db, actor, { ...asked, vtt }, MAX_CAPTION_LANGUAGES);
   if (saved === 'too_many') {
     const most = `A video can have captions in ${MAX_CAPTION_LANGUAGES} languages`;
     throw new ApiError('conflict', most);
   }
+  if (saved === 'moved') {
+    throw changedMeanwhile();
+  }
   if (saved === 'not_found') {
     throw noSuchVideo();
   }
-  return captionsOf(db, actor.organisationId, videoId);
+  return captionsOf(db, actor.organisationId, asked.videoId);
 }
 
 export async function dropCaptions(
   db: Database,
   actor: AuditActor,
-  { videoId, language }: CaptionsParams,
+  asked: Asked,
 ): Promise<CaptionsList> {
-  if (!(await removeCaptions(db, actor, { videoId, language }))) {
+  const removed = await removeCaptions(db, actor, asked);
+  if (removed === 'moved') {
+    throw changedMeanwhile();
+  }
+  if (!removed) {
     throw new ApiError('not_found', 'This video has no captions in that language');
   }
-  return captionsOf(db, actor.organisationId, videoId);
+  return captionsOf(db, actor.organisationId, asked.videoId);
 }
 
 /** For the player of whoever may watch the video now. */

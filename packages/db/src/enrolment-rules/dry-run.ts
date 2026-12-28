@@ -1,11 +1,19 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
+import { circleOf, type Circle } from './circle.js';
+import { existingRule } from './existing.js';
 import { missingOf, type Missing } from './target.js';
-import { type RuleOfCourse } from './types.js';
+import { type RuleOfCourse, type RuleRecord } from './types.js';
 
-export type RuleDryRun =
-  { status: 'counted'; people: number; alreadyEnrolled: number } | { status: Missing };
+/** What saving the rule would do. `assigned`: this very audience has the course by a rule already. */
+export interface RuleCounts {
+  status: 'counted';
+  people: number;
+  alreadyEnrolled: number;
+  assigned?: Pick<RuleRecord, 'due'>;
+}
+export type RuleDryRun = RuleCounts | { status: Missing } | Circle;
 
 // The same people as the matching branch of the view "enrolment_rule_matches".
 function coveredBy({ organisationId, target }: RuleOfCourse): SQL {
@@ -16,6 +24,11 @@ function coveredBy({ organisationId, target }: RuleOfCourse): SQL {
     return sql`select m.user_id from org_unit_ancestors a
       join org_unit_members m on m.org_unit_id = a.descendant_id
       where a.ancestor_id = ${target.orgUnitId} and (${target.includeDescendants} or a.depth = 0)`;
+  }
+  if (target.kind === 'course') {
+    return sql`select a.user_id from enrolments a
+      where a.course_id = ${target.afterCourseId} and a.completed_at is not null
+        and (a.removed_at is null or a.completed_at <= a.removed_at)`;
   }
   return sql`select u.id as user_id from users u where u.organisation_id = ${organisationId}`;
 }
@@ -29,6 +42,10 @@ export async function dryRunEnrolmentRule(db: Database, rule: RuleOfCourse): Pro
   if (missing) {
     return { status: missing };
   }
+  const circle = await circleOf(db, rule);
+  if (circle) {
+    return circle;
+  }
   const [counted] = await rowsOf<{ people: number; enrolled: number }>(
     db,
     sql`select count(*)::int as people, count(e.id)::int as enrolled
@@ -38,5 +55,8 @@ export async function dryRunEnrolmentRule(db: Database, rule: RuleOfCourse): Pro
         where u.organisation_id = ${rule.organisationId} and u.status <> 'deactivated'
           and u.id in (${coveredBy(rule)})`,
   );
-  return { status: 'counted', people: counted.people, alreadyEnrolled: counted.enrolled };
+  const { people, enrolled: alreadyEnrolled } = counted;
+  const there = await existingRule(db, rule);
+  const assigned = there ? { assigned: { due: there.due } } : {};
+  return { status: 'counted', people, alreadyEnrolled, ...assigned };
 }

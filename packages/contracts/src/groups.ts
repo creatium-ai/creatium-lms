@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AskTotal, ListTotal } from './list-total.js';
+import { oneSpelling } from './one-spelling.js';
 import { searchText } from './search-text.js';
 
 export const GROUP_LIMITS = {
@@ -22,18 +23,19 @@ export const NO_INVISIBLE_CHARACTERS =
   /^[^\u00AD\u061C\u200B\u200E\u200F\u2060\u202A-\u202E\u2066-\u2069]*$/u;
 const CONTROL_MESSAGE = 'Control characters are not allowed';
 
-// A name is told apart by eye in a picker, so it is stored one way: composed letters, single
-// spaces, none at the ends. Only white space is then nothing, and refused.
+// A name is told apart by eye in a picker, so it is stored one way. Only white space is then
+// nothing, and refused.
 const GroupName = z
   .string()
-  .transform((name) => name.normalize('NFC').replace(/\s+/gu, ' ').trim())
+  .transform(oneSpelling)
   .pipe(
     z
       .string()
       .min(1, 'Give the group a name')
       .max(GROUP_LIMITS.name)
       .regex(NO_CONTROL_CHARACTERS, CONTROL_MESSAGE)
-      .regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed'),
+      .regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed')
+      .regex(/\P{Default_Ignorable_Code_Point}/u, 'Use at least one character that can be seen'),
   );
 
 // Line breaks are kept. Nothing, or only white space, means no description.
@@ -74,11 +76,21 @@ export type GroupSeen = z.infer<typeof GroupSeen>;
 export const NewGroupBody = z.strictObject({
   name: GroupName,
   description: GroupDescription.optional(),
+  /** Send the same one again after a lost answer, and the answer is the group already made. */
+  key: z.guid().optional(),
 });
 export type NewGroupBody = z.infer<typeof NewGroupBody>;
 
 export const GroupChangesBody = z
-  .strictObject({ name: GroupName.optional(), description: GroupDescription.optional() })
+  .strictObject({
+    name: GroupName.optional(),
+    description: GroupDescription.optional(),
+    /** What the sender saw. A field sent with it is refused (409) when someone else changed it. */
+    was: z
+      .strictObject({ name: z.string(), description: z.string().nullable() })
+      .partial()
+      .optional(),
+  })
   .refine((changes) => changes.name !== undefined || changes.description !== undefined, {
     message: 'Give a name or a description to change',
   });

@@ -2,7 +2,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { aCourse, aLearner, anEnrolment, COURSE_ID, LEARNER_ID } from '../../../test/courses';
 import {
+  changeCourseTool,
   createCourse,
+  createToolCourse,
   enrolPerson,
   fetchCourse,
   fetchCourseLearners,
@@ -13,6 +15,7 @@ import {
   setCoursePublished,
   updateCourse,
 } from '../courses';
+import { fetchLessonHistory } from '../lesson-history';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 
@@ -71,6 +74,17 @@ describe('the courses API: reading', () => {
     expect(answer).toMatchObject({ kind: 'unreadable' });
   });
 
+  it('asks for the lesson history of just the selected learner and course', async () => {
+    const data = { items: [{ id: COURSE_ID, title: 'Tour', attempt: null }] };
+    const send = answering(200, data);
+    const result = await fetchLessonHistory(COURSE_ID, LEARNER_ID, session(send));
+    expect(request(send)).toEqual([
+      'GET',
+      `http://api.test/progress/courses/${COURSE_ID}/learners/${LEARNER_ID}/lessons`,
+    ]);
+    expect(result).toEqual({ ok: true, data });
+  });
+
   it('asks the progress routes for the courses to report on and their learners', async () => {
     const cover = { coverPhoto: 'team-table', coverVersion: null };
     const course = { id: COURSE_ID, title: 'A', published: true, ...cover };
@@ -114,27 +128,29 @@ describe('the courses API: changes', () => {
 
   it('publishes and unpublishes', async () => {
     const on = answering(200, COURSE);
-    await setCoursePublished(COURSE_ID, true, session(on));
+    await setCoursePublished(COURSE_ID, true, 4, session(on));
     expect(request(on)).toEqual(['POST', `${ONE}/publish`]);
+    expect(sent(on)[1].body).toBe('{"revision":4}');
     const off = answering(200, aCourse({ published: false }));
-    await setCoursePublished(COURSE_ID, false, session(off));
+    await setCoursePublished(COURSE_ID, false, undefined, session(off));
     expect(request(off)).toEqual(['POST', `${ONE}/unpublish`]);
+    expect(sent(off)[1].body).toBeUndefined();
   });
 
-  it('says a refused publish is a conflict', async () => {
-    const send = answering(409, { error: { code: 'conflict', message: 'x', requestId: 'r' } });
-    expect(await setCoursePublished(COURSE_ID, true, session(send))).toMatchObject({
+  it.each(['conflict', 'modules_changed'])('says why a publish was refused: %s', async (code) => {
+    const send = answering(409, { error: { code, message: 'x', requestId: 'r' } });
+    expect(await setCoursePublished(COURSE_ID, true, 4, session(send))).toMatchObject({
       ok: false,
-      kind: 'conflict',
+      kind: code,
     });
   });
 
   it('deletes a course, and says a refused delete is a conflict', async () => {
     const gone = answering(200, { id: COURSE_ID });
-    expect(await deleteCourse(COURSE_ID, session(gone))).toMatchObject({ ok: true });
-    expect(request(gone)).toEqual(['DELETE', ONE]);
+    expect(await deleteCourse(COURSE_ID, false, session(gone))).toMatchObject({ ok: true });
+    expect(request(gone)).toEqual(['DELETE', `${ONE}?wasPublished=false`]);
     const kept = answering(409, { error: { code: 'conflict', message: 'x', requestId: 'r' } });
-    expect(await deleteCourse(COURSE_ID, session(kept))).toMatchObject({ kind: 'conflict' });
+    expect(await deleteCourse(COURSE_ID, true, session(kept))).toMatchObject({ kind: 'conflict' });
   });
 
   it('enrols and removes one person', async () => {
@@ -144,5 +160,26 @@ describe('the courses API: changes', () => {
     const del = answering(200, anEnrolment({ removedAt: '2026-11-04T00:00:00.000Z' }));
     await removeEnrolment(COURSE_ID, LEARNER_ID, session(del));
     expect(request(del)).toEqual(['DELETE', `${ONE}/enrolments/${LEARNER_ID}`]);
+  });
+});
+
+describe('the courses API: a course that is an outside tool', () => {
+  const content = { kind: 'lti' as const, toolId: COURSE_ID };
+
+  it('is added, and gets another tool', async () => {
+    const add = answering(201, COURSE);
+    expect((await createToolCourse({ title: 'Call', content }, session(add))).ok).toBe(true);
+    expect(request(add)).toEqual(['POST', 'http://api.test/courses']);
+    const change = answering(200, COURSE);
+    expect((await changeCourseTool(COURSE_ID, content, session(change))).ok).toBe(true);
+    expect(request(change)).toEqual(['PATCH', ONE]);
+    expect(JSON.parse(String(sent(change)[1].body))).toEqual({ content });
+  });
+
+  it('tells a server that opens no tools from one that fails', async () => {
+    const off = answering(503, { error: { code: 'lti_unavailable', message: 'x' } });
+    const refused = { ok: false, kind: 'tools_off' };
+    expect(await createToolCourse({ title: 'Call', content }, session(off))).toEqual(refused);
+    expect(await changeCourseTool(COURSE_ID, content, session(off))).toEqual(refused);
   });
 });

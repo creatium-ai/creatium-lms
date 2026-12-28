@@ -86,6 +86,26 @@ describe('one person', () => {
     expect(email.innerHTML).toBe('grace.mbeki@<wbr>example.org');
   });
 
+  it('has a heading as small as a long email needs, which goes on after a dot at most', () => {
+    const headed = (email: string) => {
+      show(aPerson({ email, displayName: null }));
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading.textContent).toBe(email);
+      const shown = [heading.dataset.size, heading.innerHTML];
+      cleanup();
+      return shown;
+    };
+    expect(headed('grace.mbeki@example.org')).toEqual([undefined, 'grace.mbeki@<wbr>example.org']);
+    expect(headed('sam@northwindtraders.example')).toEqual([
+      'long',
+      'sam@<wbr>northwindtraders.example',
+    ]);
+    expect(headed('sam@learning.northwindtraders.example')).toEqual([
+      'long',
+      'sam@<wbr>learning.<wbr>northwindtraders.<wbr>example',
+    ]);
+  });
+
   it('is headed by their email when they have no name', () => {
     show(aPerson({ displayName: null }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('farid.haddad@example.org');
@@ -201,13 +221,15 @@ describe('editing the details', () => {
     ['spaces around the name', { displayName: ' Farid Haddad\u00a0' }, 'Email', 'new@example.com'],
     ['capitals in the email', { email: 'Farid@Example.com' }, 'Name', 'Farid New'],
   ])('sends only what was changed of a person stored with %s', async (_, stored, label, typed) => {
-    show(aPerson({ hasSignedIn: false, ...stored }));
+    const person = aPerson({ hasSignedIn: false, ...stored });
+    show(person);
     answer(done(aPerson()));
     await edit();
     await retype(label, typed);
     await save();
-    const field = label === 'Name' ? 'displayName' : 'email';
-    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'edit', changes: { [field]: typed } });
+    const changes =
+      label === 'Name' ? { displayName: typed } : { email: typed, was: { email: person.email } };
+    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'edit', changes });
   });
 
   it('sends nothing after a save that was refused, when all is as it was again', async () => {
@@ -231,7 +253,7 @@ describe('editing the details', () => {
     await save();
     expect(action).toHaveBeenCalledWith(PERSON_ID, {
       kind: 'edit',
-      changes: { email: 'new@example.org' },
+      changes: { email: 'new@example.org', was: { email: invited.email } },
     });
   });
 
@@ -346,7 +368,7 @@ describe('editing the details', () => {
     await save();
     expect(action).toHaveBeenCalledWith(PERSON_ID, {
       kind: 'edit',
-      changes: { email: 'new@example.org' },
+      changes: { email: 'new@example.org', was: { email: invited.email } },
     });
   });
 

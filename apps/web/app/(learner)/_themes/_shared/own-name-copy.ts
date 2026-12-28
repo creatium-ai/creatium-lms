@@ -1,5 +1,7 @@
 import { NO_INVISIBLE_CHARACTERS, PEOPLE_LIMITS } from '@open-lms/contracts';
+import { UNSURE_MESSAGE } from '../../../_ui/lost-answer';
 import { isTransient, type ClientFailure } from '../../_client/learner-api';
+import { mayBeSaved } from '../../_client/may-be-saved';
 
 export const NAME_COPY = {
   change: (name: string) => `${name}, change your name`,
@@ -11,6 +13,7 @@ export const NAME_COPY = {
   invalid: `Enter a name of up to ${PEOPLE_LIMITS.displayName} characters.`,
   hidden: 'This name has hidden characters in it. Type it instead of pasting it.',
   saved: (name: string) => `Your name is now ${name}.`,
+  maybe: (name: string) => `No answer came, so your name may be ${name} by now.`,
 } as const;
 
 const WHY: Readonly<Record<string, string>> = {
@@ -30,6 +33,9 @@ export const whyInvalid = (name: string): string =>
 export function whyNotSaved(failure: ClientFailure): string {
   if (Object.hasOwn(WHY, failure.code)) {
     return WHY[failure.code] ?? NOT_SAVED;
+  }
+  if (mayBeSaved(failure)) {
+    return UNSURE_MESSAGE;
   }
   return isTransient(failure) ? TRY_AGAIN : NOT_SAVED;
 }

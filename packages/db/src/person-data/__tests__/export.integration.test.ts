@@ -57,6 +57,19 @@ describe("one person's data", () => {
     expect(Object.keys(data).filter((as) => data[as].length === 0)).toEqual([]);
   });
 
+  it('keeps anonymous feedback separate and gives only the named answers of this learner', async () => {
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.survey_outcomes).toEqual([{ enrolment_id: expect.any(String), outcome: 'sent' }]);
+    expect(data.named_survey_answers).toEqual([
+      {
+        answered_at: expect.any(String),
+        course: expect.any(String),
+        answers: { note: { text: seeded.person.name } },
+      },
+    ]);
+    expect(JSON.stringify(data)).not.toContain('Anonymous feedback');
+  });
+
   it('names nobody else, and has no secret', async () => {
     const text = JSON.stringify((await readAs(admin, seeded.person.id)).data);
     const everybody = await t.db.select().from(schema.users);
@@ -99,6 +112,35 @@ describe("one person's data", () => {
     );
     expect(added).toHaveLength(5);
     expect(data.consent_history.map(({ by }) => by).sort()).toEqual(['an admin', 'the person']);
+  });
+
+  it('says for which day a course was marked as completed, and not why or by whom', async () => {
+    const day = '2026-12-01';
+    const reason = 'Took the course at another site';
+    const [marked] = await t.db
+      .update(schema.enrolments)
+      .set({
+        completedAt: new Date(`${day}T12:00:00Z`),
+        completedDay: day,
+        completedReason: reason,
+        completedBy: seeded.others[1].id,
+      })
+      .where(eq(schema.enrolments.userId, seeded.person.id))
+      .returning();
+    await t.db.transaction((tx) =>
+      recordAudit(tx, admin, {
+        action: 'enrolment.marked_complete',
+        targetId: seeded.person.id,
+        details: { courseId: marked.courseId, day, reason },
+      }),
+    );
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.enrollments).toContainEqual(expect.objectContaining({ completed_day: day }));
+    expect(data.log).toContainEqual(
+      expect.objectContaining({ action: 'enrolment.marked_complete', details: { day } }),
+    );
+    expect(JSON.stringify(data)).not.toContain(reason);
+    expect(JSON.stringify(data)).not.toContain(seeded.others[1].id);
   });
 
   it('keeps what lessons saved, without launch addresses', async () => {

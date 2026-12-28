@@ -66,7 +66,7 @@ export function ConnectScreen(props: ConnectScreenProps): JSX.Element {
           </Back>
         }
         title={offer ? namesOf(offer.assistants, 'and') : entry.label}
-        description={offer ? <Fact>{CONNECT.lead}</Fact> : undefined}
+        description={offer ? <Fact>{CONNECT.lead(offer.assistants)}</Fact> : undefined}
       />
       <Content {...props} />
     </SettingsStack>

@@ -1,14 +1,23 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
-import { enrolRoundAction, searchPeopleAction } from '../../_actions/actions';
+import {
+  assignCourseAction,
+  countAssignmentAction,
+  enrolRoundAction,
+  findCoursesAction,
+  searchPeopleAction,
+} from '../../_actions/actions';
 import { EnrolPeople } from '../EnrolPeople';
 
 const said = vi.fn();
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../_actions/actions', () => ({
+  assignCourseAction: vi.fn(),
+  countAssignmentAction: vi.fn(),
   enrolRoundAction: vi.fn(),
+  findCoursesAction: vi.fn(),
   searchPeopleAction: vi.fn(),
 }));
 
@@ -63,7 +72,7 @@ describe('a dialog that opened with the page', () => {
   it('gives it there from the dialog of groups too', async () => {
     openWithPage();
     fireEvent.click(screen.getByRole('button', { name: 'Assign to a group or team' }));
-    const groups = await screen.findByRole('dialog', { name: 'Assign to a group or team' });
+    const groups = await screen.findByRole('dialog', { name: 'Assign this course' });
     fireEvent.click(within(groups).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(button());
@@ -136,6 +145,20 @@ describe('enrolling people', () => {
     expect(searchPeopleAction).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'sales' }));
   });
 
+  it('shows a person once who comes again after they were renamed between two pages', async () => {
+    vi.mocked(searchPeopleAction)
+      .mockResolvedValueOnce({ kind: 'people', people: FIRST, next: 'p2' })
+      .mockResolvedValueOnce({
+        kind: 'people',
+        people: [person('p9', 'Zoe Park'), person('p1', 'Grace Zulu')],
+        next: null,
+      });
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Show more people' }));
+    await dialog.findByRole('checkbox', { name: /Zoe Park/ });
+    expect(dialog.getAllByRole('checkbox', { name: /Grace/ })).toHaveLength(1);
+  });
+
   it('keeps who was chosen while the search changes', async () => {
     const dialog = await open();
     fireEvent.click(dialog.getByRole('checkbox', { name: /Grace Mbeki/ }));
@@ -154,9 +177,44 @@ describe('leaving for a group or team', () => {
   it('closes the enrol dialog and opens the one that assigns', async () => {
     const dialog = await open();
     fireEvent.click(dialog.getByRole('button', { name: 'Assign to a group or team' }));
-    const assign = within(screen.getByRole('dialog', { name: 'Assign to a group or team' }));
+    const assign = within(screen.getByRole('dialog', { name: 'Assign this course' }));
     expect(assign.getByRole('button', { name: /Group or team/ })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Enroll people in Price talk' })).toBeNull();
     expect(enrolRoundAction).not.toHaveBeenCalled();
+  });
+
+  it('says there too that it is given already, before the press', async () => {
+    const first = { id: 'c2', title: 'Sales basics', published: true };
+    vi.mocked(findCoursesAction).mockResolvedValue({ kind: 'found', items: [first], next: null });
+    const assigned = { due: { kind: 'relative', days: 14 } } as const;
+    const counts = { people: 3, alreadyEnrolled: 3, wouldEnrol: 0, assigned };
+    vi.mocked(countAssignmentAction).mockResolvedValue({ kind: 'counted', ...counts });
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Assign to a group or team' }));
+    const assign = within(screen.getByRole('dialog', { name: 'Assign this course' }));
+    fireEvent.click(assign.getByRole('radio', { name: 'People who finish a course' }));
+    fireEvent.click(assign.getByRole('button', { name: /^The course to finish first/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Sales basics/ }));
+    await assign.findByText(/already, due 14 days after each person gets it\./);
+    expect(assign.getByText(/open the Details tab/)).toBeTruthy();
+  });
+
+  it('says on the page what came of giving it to whoever finishes another course', async () => {
+    const first = { id: 'c2', title: 'Sales basics', published: true };
+    vi.mocked(findCoursesAction).mockResolvedValue({ kind: 'found', items: [first], next: null });
+    const counts = { people: 3, alreadyEnrolled: 0, wouldEnrol: 3 };
+    vi.mocked(countAssignmentAction).mockResolvedValue({ kind: 'counted', ...counts });
+    vi.mocked(assignCourseAction).mockResolvedValue({ kind: 'assigned', created: true });
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Assign to a group or team' }));
+    const assign = within(screen.getByRole('dialog', { name: 'Assign this course' }));
+    fireEvent.click(assign.getByRole('radio', { name: 'People who finish a course' }));
+    fireEvent.click(assign.getByRole('button', { name: /^The course to finish first/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Sales basics/ }));
+    await assign.findByText(/3 people have finished Sales basics/);
+    fireEvent.click(assign.getByRole('button', { name: 'Assign' }));
+    const text = 'Everyone who finishes Sales basics now gets this course.';
+    await waitFor(() => expect(said).toHaveBeenCalledWith(text));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

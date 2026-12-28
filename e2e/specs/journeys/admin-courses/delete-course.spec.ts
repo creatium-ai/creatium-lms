@@ -11,7 +11,7 @@ import { CoursesPage, COURSES_PATH, OWN_PATH } from '../../../pages/courses-page
 test.skip(noMockApi, 'signs in through the mock API');
 
 const DELETE = 'Delete course';
-const DELETED = 'The course was deleted.';
+const DELETED = 'The course was deleted. You can restore it for 30 days.';
 
 test('a course nobody was enrolled in is deleted after a question', async ({
   page,
@@ -28,7 +28,7 @@ test('a course nobody was enrolled in is deleted after a question', async ({
   }
   await courses.button(DELETE).click();
   const question = page.getByRole('alertdialog', { name: 'Delete Renewal call practice?' });
-  await expect(question).toContainText('nobody was ever enrolled in');
+  await expect(question).toContainText('You can restore it for 30 days');
   await expect(courses.confirm('Cancel')).toBeFocused();
   await expectSound(page);
 
@@ -39,7 +39,8 @@ test('a course nobody was enrolled in is deleted after a question', async ({
   await expect(page).toHaveURL(new RegExp(`${OWN_PATH}$`));
   await expect(courses.course('Renewal call practice')).toHaveCount(0);
   await expectSound(page);
-  expect(await courseRequests(request, token)).toContain(`DELETE /courses/${COURSES.draft}`);
+  const sent = `DELETE /courses/${COURSES.draft}?wasPublished=false`;
+  expect(await courseRequests(request, token)).toContain(sent);
 
   await page.reload();
   await expect(courses.button('On their own')).toHaveAttribute('aria-pressed', 'true');
