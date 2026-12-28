@@ -160,6 +160,7 @@ describe('what is refused', () => {
     expect(use).toEqual({ people: 1, peopleHash, options: [{ id: berlin.id, people: 1 }] });
     const seen = { revision: 0 };
     const { body } = await admin.remove(field.id, seen).expect(409);
+    expect(body.error.message).toBe('People have a value in this field, so it was not deleted');
     expect(body.error.details).toEqual([
       { path: 'people', message: '1 person has "Site"' },
       { path: 'seenPeopleHash', message: peopleHash },

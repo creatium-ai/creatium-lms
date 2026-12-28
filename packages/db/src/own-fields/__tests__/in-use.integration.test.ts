@@ -51,11 +51,14 @@ const hashNow = async () =>
   (await useOfField(t.db, actor.organisationId, field.id))?.peopleHash ?? undefined;
 const HASH = expect.stringMatching(/^[0-9a-f]{64}$/);
 
-/** As many people as before, but others: one of `from` gives it up, and somebody new gets it. */
+const give = (who: string, value: string | null) =>
+  updatePerson(t.db, actor, policy('people'), who, { ownFields: [{ id: field.id, value }] });
+const having = async (option: string) =>
+  (await rows()).filter(({ optionId }) => optionId === option);
+
+/** As many people as before, but others: one of them gives it up, and somebody new gets it. */
 async function swapOne(option: string): Promise<void> {
-  const [{ userId }] = (await rows()).filter(({ optionId }) => optionId === option);
-  const give = (who: string, value: string | null) =>
-    updatePerson(t.db, actor, policy('people'), who, { ownFields: [{ id: field.id, value }] });
+  const [{ userId }] = await having(option);
   await give(userId, null);
   await give(await seedPerson(t.db, actor.organisationId), option);
 }
@@ -98,6 +101,13 @@ describe('deleting a field that people have', () => {
     expect(await rows()).toHaveLength(3);
     expect(await remove(seen)).toEqual(refused);
     expect(await rows()).toHaveLength(3);
+  });
+
+  it('goes through when nobody has a value any more', async () => {
+    const seen = await hashNow();
+    await Promise.all((await rows()).map(({ userId }) => give(userId, null)));
+    expect(await remove(seen)).toEqual({ ok: true });
+    expect((await auditAbout(t.db, field.id)).at(-1)?.details).toEqual({ name: 'Cost center' });
   });
 
   it('takes the values along of exactly those who were seen', async () => {
@@ -151,6 +161,15 @@ describe('a choice that people have', () => {
     });
     expect(await rows()).toHaveLength(3);
     expect(await said()).toEqual([]);
+  });
+
+  it('goes when nobody has it any more, and whoever has another keeps it', async () => {
+    const [sales, it] = field.options;
+    const seen = await hashFor([it]);
+    await Promise.all((await having(sales.id)).map(({ userId }) => give(userId, null)));
+    expect(await change([it], seen)).toMatchObject({ ok: true, field: { options: [it] } });
+    expect(await rows()).toMatchObject([{ optionId: it.id }]);
+    expect(await said()).toEqual([['own_field.updated', { changed: ['options'] }]]);
   });
 
   it('goes with the values of exactly those who were seen, and nobody is named', async () => {

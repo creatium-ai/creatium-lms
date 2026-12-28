@@ -88,9 +88,9 @@ export async function holdLostChoices(
   return { ...(await holdersOf(tx, id, ids)), inUse };
 }
 
-/** Whether these are the people the sender saw. Nobody, when the sender names none. */
-export const areAsSeen = ({ peopleHash }: Pick<Holders, 'peopleHash'>, seen?: string): boolean =>
-  peopleHash === (seen ?? null);
+/** Whether the sender saw exactly these people. When there are none, nobody loses anything. */
+export const areAsSeen = ({ people, peopleHash }: Holders, seen?: string): boolean =>
+  people === 0 || peopleHash === seen;
 
 /** For the record: how many people lost something, if anybody did. */
 export const counted = ({ people }: { people: number }) =>
