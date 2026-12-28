@@ -109,7 +109,7 @@ async function website(req: IncomingMessage, res: ServerResponse, part: string, 
   if (part === 'website') {
     const colors = {
       main: '#B84B21',
-      second: null,
+      second: '#145A67',
       accent: null,
       page: null,
       card: null,

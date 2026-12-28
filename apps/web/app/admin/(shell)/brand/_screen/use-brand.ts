@@ -3,13 +3,14 @@
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
-import { sameLook } from '../../../../_brand/palette';
 import { useFontDraft, type FontDraft } from '../_font/use-font-draft';
 import {
   changedPictures,
+  changesIn,
+  stateOf,
+  lookFor,
   choiceAfter,
   choiceOf,
-  lookFor,
   partsOf,
   picturesAfter,
   picturesOf,
@@ -46,9 +47,10 @@ export interface BrandDraft {
   unsaved: Unsaved;
   busy: boolean;
   message: Message;
-  /** Going back to the color in use brings back the accent in use with it. */
+  /** Setup still offers one color. */
   setColor: (mainColor: string) => void;
-  suggestColor: (color: string) => void;
+  setLook: (look: BrandLook, field?: keyof BrandLook) => void;
+  suggestLook: (colors: Partial<BrandLook>) => void;
   setTheme: (theme: LearnerThemeId) => void;
   pick: (kind: PictureKind, file: File, current?: () => boolean) => Promise<void>;
   /**
@@ -85,7 +87,11 @@ function useChoice(first: Choice, say: Say) {
     say(null);
     change({ ...now.current, ...part });
   };
-  return { choice, now, change, edit };
+  const suggestLook = (colors: Partial<BrandLook>) => {
+    const current = now.current;
+    change({ ...current, look: { ...current.look, ...colors } });
+  };
+  return { choice, now, change, edit, suggestLook };
 }
 
 type PartsNow = () => readonly Part[];
@@ -137,28 +143,6 @@ function usePublish(
   return { busy, onWay, unsure, publish };
 }
 
-/** What was sent and has no answer yet, and what was changed here. */
-const changesIn = (onWay: readonly PartOf[], waiting: readonly Part[]): readonly PartOf[] => [
-  ...new Set([...onWay, ...waiting.map(({ of }) => of)]),
-];
-
-type State = Pick<BrandDraft, 'changes' | 'changed' | 'liveTheme' | 'unsaved'>;
-
-/** What was changed here and is not live, beside what is. */
-function stateOf(
-  { look }: Choice,
-  inUse: Choice,
-  pictures: Picked,
-  changes: readonly PartOf[],
-): State {
-  return {
-    changes,
-    changed: changes.length > 0,
-    liveTheme: inUse.theme,
-    unsaved: { look: sameLook(look, inUse.look) ? null : look, pictures },
-  };
-}
-
 /** The brand in use, and what was chosen here since. */
 function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
   const [saved, setSaved] = useState(current);
@@ -204,6 +188,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
   const { busy, onWay, unsure, publish } = usePublish(setMessage, partsNow, onSaved);
 
   const inUse = choiceOf(saved, fallback);
+
   const goBack = (next: Message) => {
     chosen.change(inUse);
     pictures.clear();
@@ -218,16 +203,13 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     ...state,
     message: message ?? (state.changed ? null : unsure),
     pictures: picturesOf(pictures.picked, saved),
-    setColor: (mainColor) => chosen.edit({ look: lookFor(mainColor, saved) }),
-    suggestColor: (color) =>
-      chosen.change({ ...chosen.now.current, look: lookFor(color, draft.live.current) }),
+    setLook: (look) => chosen.edit({ look }),
+    suggestLook: chosen.suggestLook,
+    setColor: (color) => chosen.edit({ look: lookFor(color, saved) }),
     setTheme: (theme) => chosen.edit({ theme }),
     pick: pictures.pick,
     watchReads: pictures.watchReads,
-    remove: (kind) => {
-      setMessage(null);
-      pictures.remove(kind);
-    },
+    remove: pictures.remove,
     publish,
     isAllLive: () => partsNow().length === 0,
     reset: () => goBack(null),

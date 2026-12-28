@@ -63,6 +63,27 @@ export function changedPictures(picked: Picked, saved: BrandView): Picked {
   );
 }
 
+/** What was sent and has no answer yet, and what was changed here. */
+export const changesIn = (
+  onWay: readonly PartOf[],
+  waiting: readonly Part[],
+): readonly PartOf[] => [...new Set([...onWay, ...waiting.map(({ of }) => of)])];
+
+/** What was changed here and is not live, beside what is. */
+export function stateOf(
+  { look }: Choice,
+  inUse: Choice,
+  pictures: Picked,
+  changes: readonly PartOf[],
+) {
+  return {
+    changes,
+    changed: changes.length > 0,
+    liveTheme: inUse.theme,
+    unsaved: { look: sameLook(look, inUse.look) ? null : look, pictures },
+  };
+}
+
 /** Only what changed is sent, one part at a time. */
 export function partsOf(choice: Choice, inUse: Choice, picked: Picked): Part[] {
   const { look, theme } = choice;

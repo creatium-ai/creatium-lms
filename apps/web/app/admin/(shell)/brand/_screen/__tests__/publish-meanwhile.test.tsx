@@ -134,7 +134,9 @@ it.each([
   ['another was in use', { ...NONE, logo: '/logo?v=0' }],
 ])('goes back to no logo when Reset was pressed meanwhile and %s', async (_when, current) => {
   const answer = await publishingA(current);
+  await press('Change Logo');
   await press(resetNameOf('logo'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect([logo(), waits()]).toEqual(['/original.svg', LOGO_WAITS]);
   await answer.give({ kind: 'done', brand: WITH_A });
   expect([logo(), waits(), marks()]).toEqual(['/original.svg', LOGO_WAITS, 1]);
@@ -144,7 +146,9 @@ it.each([
 
 it('has nothing left to publish when Reset was pressed and the logo was not saved', async () => {
   const answer = await publishingA();
+  await press('Change Logo');
   await press(resetNameOf('logo'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await answer.give({ kind: 'failed' });
   expect([logo(), waits(), marks()]).toEqual(['/original.svg', '', 0]);
   expect(canPublish()).toBe(false);
@@ -160,28 +164,31 @@ it('has the later logo when the first could not be published', async () => {
   await publishesNext(B, { ...NONE, logo: '/logo?v=b' });
 });
 
-const BLACK = { ...STANDARD_LOOK, mainColor: '#1D2424' };
+const NAVY = { mainColor: '#1F3A68', accentColor: '#E07A3F' };
 
 it.each([
-  ['another color', 'Gold', '#E0A63A'],
-  ['the color that was in use', 'Teal', STANDARD_LOOK.mainColor],
+  ['another color', 'Plum and coral', '#6B2D5C'],
+  ['the color that was in use', 'Teal and gold', STANDARD_LOOK.mainColor],
 ])('keeps %s that was chosen while one was published', async (_which, name, mainColor) => {
   const answer = later<BrandResult>();
   vi.mocked(changeLookAction).mockReturnValueOnce(answer.answer);
   show();
-  await userEvent.click(radio('Black'));
+  await userEvent.click(radio('Navy and orange'));
   await press(COPY.publish);
   await userEvent.click(radio(name));
   const words = `1 change is not live yet: ${COPY.color}`;
   expect(waits()).toBe(words);
-  await answer.give({ kind: 'done', brand: { ...NONE, look: BLACK } });
+  await answer.give({ kind: 'done', brand: { ...NONE, look: NAVY } });
   expect([radio(name).checked, waits(), marks()]).toEqual([true, words, 1]);
 
-  const look = { ...STANDARD_LOOK, mainColor };
+  const look = {
+    mainColor,
+    accentColor: mainColor === STANDARD_LOOK.mainColor ? STANDARD_LOOK.accentColor : '#E88D7D',
+  };
   vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand: { ...NONE, look } });
   await press(COPY.publish);
   expect(vi.mocked(changeLookAction).mock.calls).toEqual([
-    [BLACK],
+    [NAVY],
     [expect.objectContaining({ mainColor })],
   ]);
   await waitFor(() => expect(canPublish()).toBe(false));

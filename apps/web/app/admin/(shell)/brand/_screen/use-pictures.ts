@@ -98,6 +98,7 @@ export function usePictures(say: Say) {
     );
   };
   const remove = (kind: PictureKind) => {
+    say(null);
     moveOn(kind);
     put(kind, null);
   };

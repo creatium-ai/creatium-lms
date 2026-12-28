@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import type { BrandView } from '../../../../../_api/brand';
-import { STANDARD_LOOK } from '../../../../../_brand/palette';
 import { changeLookAction, changePictureAction, changeThemeAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
 import { COPY, resetNameOf } from '../copy';
@@ -37,8 +36,8 @@ const THEMES = [
   { id: 'studio', name: 'Room', picture: null },
 ] as const;
 const BODY = { contentType: 'image/webp', data: 'AAAA' } as const;
-const BLACK = { ...STANDARD_LOOK, mainColor: '#1D2424' };
-const GOLD = { ...STANDARD_LOOK, mainColor: '#E0A63A' };
+const NAVY = { mainColor: '#1F3A68', accentColor: '#E07A3F' };
+const PLUM = { mainColor: '#6B2D5C', accentColor: '#E88D7D' };
 
 const screenOf = (current: BrandView) => (
   <BrandScreen current={current} themes={THEMES} fallback="paper" logo="/original.svg" />
@@ -75,47 +74,49 @@ it('goes along with a theme another tab published, when only a logo was changed 
 });
 
 it('goes along with a color another tab published, when only the theme was changed here', async () => {
-  const brand: BrandView = { ...OPENED, theme: 'studio', look: BLACK };
+  const brand: BrandView = { ...OPENED, theme: 'studio', look: NAVY };
   vi.mocked(changeThemeAction).mockResolvedValueOnce({ kind: 'done', brand });
   renderInTheme(screenOf(OPENED));
   await userEvent.click(radio('Room'));
   await publishAll();
-  expect([radio('Black').checked, waits(), canPublish()]).toEqual([true, '', false]);
+  expect([radio('Navy and orange').checked, waits(), canPublish()]).toEqual([true, '', false]);
   expect(changeLookAction).not.toHaveBeenCalled();
 });
 
 it('shows a logo another tab published, when only a color was changed here', async () => {
-  const brand: BrandView = { ...OPENED, look: BLACK, logo: '/logo?v=1' };
+  const brand: BrandView = { ...OPENED, look: NAVY, logo: '/logo?v=1' };
   vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand });
   renderInTheme(screenOf(OPENED));
-  await userEvent.click(radio('Black'));
+  await userEvent.click(radio('Navy and orange'));
   await publishAll();
   expect([logo(), waits(), canPublish()]).toEqual(['/logo?v=1', '', false]);
 });
 
 it('does not take away a logo of another tab because one was dropped here and taken back', async () => {
-  const brand: BrandView = { ...OPENED, look: BLACK, logo: '/logo?v=1' };
+  const brand: BrandView = { ...OPENED, look: NAVY, logo: '/logo?v=1' };
   vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand });
   renderInTheme(screenOf(OPENED));
   await chooseLogo();
+  await press('Change Logo');
   await press(resetNameOf('logo'));
-  await userEvent.click(radio('Black'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await userEvent.click(radio('Navy and orange'));
   await publishAll();
   expect([logo(), waits(), canPublish()]).toEqual(['/logo?v=1', '', false]);
   expect(changePictureAction).not.toHaveBeenCalled();
 });
 
 it('keeps what was changed here, also where another tab published something else', async () => {
-  const brand: BrandView = { ...OPENED, theme: 'studio', look: BLACK };
+  const brand: BrandView = { ...OPENED, theme: 'studio', look: NAVY };
   vi.mocked(changeThemeAction).mockResolvedValueOnce({ kind: 'done', brand });
   vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'failed' });
   renderInTheme(screenOf(OPENED));
   await userEvent.click(radio('Room'));
-  await userEvent.click(radio('Gold'));
+  await userEvent.click(radio('Plum and coral'));
   await press(COPY.publish);
   await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
-  expect(vi.mocked(changeLookAction).mock.calls).toEqual([[GOLD]]);
-  expect(radio('Gold').checked).toBe(true);
+  expect(vi.mocked(changeLookAction).mock.calls).toEqual([[PLUM]]);
+  expect(radio('Plum and coral').checked).toBe(true);
   expect(waits()).toBe(`1 change is not live yet: ${COPY.color}`);
 });
 

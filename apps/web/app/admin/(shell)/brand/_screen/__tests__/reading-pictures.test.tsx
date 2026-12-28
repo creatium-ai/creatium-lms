@@ -94,7 +94,9 @@ it('shows nothing of the first file while the second is still being read', async
 it('stays reset when a file was still being read', async () => {
   show({ logo: '/logo?v=1' });
   const end = await drop(LOGO);
+  await userEvent.click(screen.getByRole('button', { name: 'Change Logo' }));
   await userEvent.click(screen.getByRole('button', { name: resetNameOf('logo') }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await end('AAAA');
   expect([sourceOf(LOGO), waits()]).toEqual([
     '/original.svg',
@@ -122,7 +124,9 @@ it('still says why the file chosen last could not be read', async () => {
 it('reads the logo and another picture apart from each other', async () => {
   show({ background: '/home?v=1' });
   const [logo, home] = [await drop(LOGO), await drop(HOME)];
+  await userEvent.click(screen.getByRole('button', { name: 'Change learner home picture' }));
   await userEvent.click(screen.getByRole('button', { name: resetNameOf('background') }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await logo('AAAA');
   await home('HHHH');
   expect([sourceOf(LOGO), sourceOf(HOME)]).toEqual([shown('AAAA'), '/standard.webp']);

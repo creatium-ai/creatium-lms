@@ -1,15 +1,16 @@
 'use client';
 
-import { SectionCard } from '@open-lms/maker-ui';
 import type { StaticImageData } from 'next/image';
-import { useId, type JSX } from 'react';
-import adminHome from '../../../_ui/photos/home.webp';
-import { SIGN_IN_PHOTO } from '../../../_entry/photo';
-import { ColorDots } from '../../../_brand/ColorDots';
+import { useState, type JSX } from 'react';
+import adminHome from '../../courses/_cover/photos/laptop-window.webp';
+import signIn from '../../courses/_cover/photos/team-table.webp';
+import learnerHome from '../../courses/_cover/photos/two-people-plans.webp';
+import { previewLook, type ColorEdits } from './palettes';
+import { Colors } from './Colors';
 import { CompanyFontCard } from '../_font/CompanyFontCard';
 import { useInstallIcon } from '../../../../_brand/TabIcon';
 import { COPY, PICTURE_NAMES } from './copy';
-import { NotLiveYet } from './LiveState';
+import { Group, Tiles } from './theme-styles';
 import { PictureRow } from './PictureRow';
 import * as S from './styles';
 import { ThemeField, type ThemeChoice } from './ThemeField';
@@ -18,7 +19,11 @@ import type { Website } from './use-website';
 import { WebsitePreview } from './WebsitePreview';
 
 const PICTURES = ['background', 'adminHome'] as const;
-const ADMIN_HOME_PHOTO = (adminHome as StaticImageData).src;
+const examples = {
+  signIn: (signIn as StaticImageData).src,
+  background: (learnerHome as StaticImageData).src,
+  adminHome: (adminHome as StaticImageData).src,
+};
 
 export interface BrandFieldsProps {
   brand: BrandDraft;
@@ -29,32 +34,10 @@ export interface BrandFieldsProps {
   previewFonts?: boolean;
 }
 
-function Color({ brand, site }: Pick<BrandFieldsProps, 'brand' | 'site'>) {
-  const id = useId();
-  return (
-    <SectionCard
-      title={
-        <>
-          <span id={id}>{COPY.color}</span>
-          <NotLiveYet unless={!brand.changes.includes('look')} />
-        </>
-      }
-    >
-      <ColorDots
-        labelledBy={id}
-        value={brand.look.mainColor}
-        logo={brand.pictures.logo}
-        suggestions={site.found?.colors ?? []}
-        onChange={brand.setColor}
-      />
-    </SectionCard>
-  );
-}
-
 function Logo({ brand, site, logo }: Pick<BrandFieldsProps, 'brand' | 'site' | 'logo'>) {
   const installIcon = useInstallIcon();
   return (
-    <SectionCard title={COPY.logo}>
+    <>
       <PictureRow brand={brand} site={site} kind="logo" name={COPY.yourLogo} original={logo} />
       <PictureRow
         brand={brand}
@@ -63,44 +46,58 @@ function Logo({ brand, site, logo }: Pick<BrandFieldsProps, 'brand' | 'site' | '
         name={COPY.icon}
         original={brand.pictures.logo ?? installIcon}
       />
-    </SectionCard>
+    </>
   );
 }
 
-export function BrandFields(props: BrandFieldsProps): JSX.Element {
-  const { brand, site, themes, logo, ownAddress, previewFonts } = props;
-  const standard = themes.find(({ id }) => id === brand.theme)?.picture ?? null;
-  const originals = { signIn: SIGN_IN_PHOTO, background: standard, adminHome: ADMIN_HOME_PHOTO };
+function Pictures({ themes, brand, site, ownAddress }: BrandFieldsProps) {
+  const standard = themes.find(({ id }) => id === brand.theme)?.picture;
+  const originals = {
+    ...examples,
+    background: brand.theme === 'paper' ? examples.background : (standard ?? examples.background),
+  };
   const kinds = ownAddress ? (['signIn', ...PICTURES] as const) : PICTURES;
   return (
-    <S.Groups>
+    <Group aria-label={COPY.pictures}>
+      <h2>{COPY.pictures}</h2>
+      <Tiles>
+        {kinds.map((kind) => (
+          <PictureRow
+            key={kind}
+            {...{ brand, site, kind }}
+            name={PICTURE_NAMES[kind]}
+            original={originals[kind]}
+          />
+        ))}
+      </Tiles>
+    </Group>
+  );
+}
+export function BrandFields(props: BrandFieldsProps): JSX.Element {
+  const { brand, site, themes, logo, previewFonts } = props;
+  const [preview, setPreview] = useState<ColorEdits>({});
+  const look = previewLook(brand.look, preview);
+  const themeProps = {
+    themes,
+    look,
+    value: brand.theme,
+    live: brand.liveTheme,
+    onChange: brand.setTheme,
+  };
+  return (
+    <>
       <WebsitePreview site={site} />
       <S.Columns>
-        <S.Groups>
+        <S.Card aria-label="Brand settings">
           <Logo brand={brand} site={site} logo={logo} />
-          <Color brand={brand} site={site} />
+          <Colors {...{ brand, site, look, preview, setPreview }} />
           <CompanyFontCard preview={previewFonts} draft={brand.font} busy={brand.busy} />
-        </S.Groups>
+        </S.Card>
         <S.Groups>
-          <ThemeField
-            themes={themes}
-            look={brand.look}
-            value={brand.theme}
-            live={brand.liveTheme}
-            onChange={brand.setTheme}
-          />
-          <SectionCard title={COPY.pictures}>
-            {kinds.map((kind) => (
-              <PictureRow
-                key={kind}
-                {...{ brand, site, kind }}
-                name={PICTURE_NAMES[kind]}
-                original={originals[kind]}
-              />
-            ))}
-          </SectionCard>
+          <ThemeField {...themeProps} />
+          <Pictures {...props} />
         </S.Groups>
       </S.Columns>
-    </S.Groups>
+    </>
   );
 }

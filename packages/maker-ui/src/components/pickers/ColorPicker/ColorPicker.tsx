@@ -75,7 +75,7 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
       <PickerBody role="group" aria-labelledby={`${id}-label`}>
         <ShadeArea {...slider} label={labels.shade} />
         <HueSlider {...slider} label={labels.hue} />
-        <HexField {...hexProps} />
+        <HexField {...hexProps} action={props.hexAction} />
         <SwatchGroups {...groups} onPick={pick} />
         <ContrastNote
           colour={value}

@@ -16,7 +16,7 @@ export const NotLiveYet = ({ unless }: { unless: boolean }): JSX.Element | null 
 function Header({ brand, undo }: { brand: BrandDraft; undo: () => void }) {
   return (
     <S.Place data-live-state>
-      <PageHeader title={COPY.title} description={COPY.about} />
+      <PageHeader title={COPY.title} />
       <S.Waiting aria-hidden="true">{brand.changed ? COPY.notLive : null}</S.Waiting>
       <S.Actions>
         {brand.changed && (

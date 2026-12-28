@@ -30,7 +30,7 @@ export const COPY = {
   themeHint: 'What learners see. Only this one opens.',
   logo: 'Logo',
   website: 'Start from your website',
-  yourLogo: 'Your logo',
+  yourLogo: 'Logo',
   icon: 'Tab icon',
   color: 'Color',
   pictures: 'Pictures',

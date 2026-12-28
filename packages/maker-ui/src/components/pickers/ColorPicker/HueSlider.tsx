@@ -15,6 +15,7 @@ export function HueSlider({ id, hsv, label, disabled, onChange }: ColourSliderPr
       aria-valuemin={0}
       aria-valuemax={360}
       aria-valuenow={Math.round(hsv.h)}
+      aria-valuetext={Math.round(hsv.h) + ' degrees'}
       data-hue-slider
       {...slider}
     >
