@@ -3,12 +3,12 @@ import { type Transaction } from '../audit.js';
 import { changeByHand, isBusy } from '../change-by-hand.js';
 import { faultOf } from '../db-fault.js';
 import { type Database } from '../sign-in.js';
-import { type Lost, type OwnFieldRefusal, type OwnFieldRefused } from './types.js';
+import { type InUse, type OwnFieldRefusal, type OwnFieldRefused } from './types.js';
 
-export const refused = (reason: OwnFieldRefusal, lost?: Lost): OwnFieldRefused => ({
+export const refused = (reason: OwnFieldRefusal, inUse?: InUse[]): OwnFieldRefused => ({
   ok: false,
   refused: reason,
-  ...(lost && { lost }),
+  ...(inUse && { inUse }),
 });
 
 const TAKEN: ReadonlyMap<string | undefined, OwnFieldRefusal> = new Map([

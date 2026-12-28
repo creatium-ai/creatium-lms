@@ -10,7 +10,6 @@ import {
   OwnFieldOrderBody,
   OwnFieldParams,
   OwnFieldSeen,
-  OwnFieldUse,
   OwnFieldsQuery,
 } from '@open-lms/contracts';
 import {
@@ -19,7 +18,6 @@ import {
   deleteOwnField,
   listOwnFields,
   orderOwnFields,
-  useOfField,
   type Database,
   type OwnFieldOutcome,
   type OwnFieldRefusal,
@@ -59,24 +57,23 @@ const REFUSALS: Record<OwnFieldRefusal, () => ApiError> = {
   not_a_list: invalid(OPTIONS, 'Only a list has choices'),
   no_such_option: conflict('One of these choices is no longer there', OPTIONS),
   option_taken: conflict('A choice is in the list twice', OPTIONS),
-  in_use: conflict('These are not the people who have a value in the field, so it was not deleted'),
-  option_in_use: conflict('These are not the people who have a choice that is left out'),
+  in_use: conflict('People have a value in this field, so it was not deleted'),
+  option_in_use: conflict('People have a choice that is left out, so nothing was saved'),
   busy: conflict('Someone else is changing the fields right now. Try again.'),
 };
 const people = (count: number): string => `${count} ${count === 1 ? 'person has' : 'people have'}`;
 
-function refusalOf({ refused, lost }: OwnFieldRefused): ApiError {
+function refusalOf({ refused, inUse }: OwnFieldRefused): ApiError {
   const error = REFUSALS[refused]();
-  if (!lost) {
+  if (!inUse) {
     return error;
   }
-  // How many people it is about, so a page can ask, and what to send back when the answer is yes.
-  const said = lost.inUse.map((one) => ({
+  // How many people it is about, so a page can say so.
+  const details = inUse.map((one) => ({
     path: 'people',
     message: `${people(one.people)} "${one.name}"`,
   }));
-  const hash = lost.peopleHash ? [{ path: 'seenPeopleHash', message: lost.peopleHash }] : [];
-  return new ApiError(error.code, error.message, [...said, ...hash]);
+  return new ApiError(error.code, error.message, details);
 }
 
 const toField = ({ about, ...field }: OwnFieldRow): OwnField => ({
@@ -124,8 +121,7 @@ function registerChanging(api: Api, db: () => Database): void {
     status: 204,
     handler: async ({ principal, requestId, params, query }) => {
       const actor = actorOf(principal, requestId);
-      const { revision, seenPeopleHash: peopleHash } = query;
-      const outcome = await deleteOwnField(db(), actor, params.id, { revision, peopleHash });
+      const outcome = await deleteOwnField(db(), actor, params.id, query.revision);
       if (!outcome.ok) {
         throw refusalOf(outcome);
       }
@@ -147,22 +143,6 @@ function registerReading(api: Api, db: () => Database): void {
       const seesAll = permissions.includes(access) || permissions.includes(MANAGE_PEOPLE);
       // One that is hidden from the caller is left out, so nothing says that it is there.
       return { items: fields.filter((field) => seesAll || field.managersSee).map(toField) };
-    },
-  });
-
-  /** For the question before a deletion: how many people would lose something. */
-  api.route({
-    method: 'get',
-    path: '/own-fields/:id/use',
-    access,
-    params: OwnFieldParams,
-    response: OwnFieldUse,
-    handler: async ({ principal, params }) => {
-      const use = await useOfField(db(), principal.organisationId, params.id);
-      if (!use) {
-        throw refusalOf({ ok: false, refused: 'not_found' });
-      }
-      return use;
     },
   });
 }

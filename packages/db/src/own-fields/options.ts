@@ -1,6 +1,6 @@
 import { and, eq, notInArray, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
-import { ownFieldOptions, personFieldValues as values } from '../schema.js';
+import { ownFieldOptions } from '../schema.js';
 import { type GivenOption, type OwnFieldOption } from './types.js';
 
 const { id, fieldId, organisationId: owner } = ownFieldOptions;
@@ -33,10 +33,7 @@ export async function addOptions(
   }
 }
 
-/**
- * Makes the list this one. A choice that stays keeps its id, and with it whoever has it. One that is
- * left out is taken from whoever has it: the caller has asked for that.
- */
+/** Makes the list this one. A choice that stays keeps its id, and with it whoever has it. */
 export async function replaceOptions(
   tx: Transaction,
   list: ListKey,
@@ -45,15 +42,6 @@ export async function replaceOptions(
   const placed = given.map((option, position) => ({ ...option, position }));
   const kept = placed.filter((option) => option.id !== undefined);
   const keptIds = kept.map((option) => option.id as string);
-  await tx
-    .delete(values)
-    .where(
-      and(
-        eq(values.organisationId, list.organisationId),
-        eq(values.fieldId, list.fieldId),
-        keptIds.length > 0 ? notInArray(values.optionId, keptIds) : undefined,
-      ),
-    );
   await tx
     .delete(ownFieldOptions)
     .where(and(ofList(list), keptIds.length > 0 ? notInArray(id, keptIds) : undefined));

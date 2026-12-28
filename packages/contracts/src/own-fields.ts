@@ -85,12 +85,6 @@ export const NewOwnFieldBody = z
   });
 export type NewOwnFieldBody = z.infer<typeof NewOwnFieldBody>;
 
-/**
- * Stands for exactly the people who would lose something: it is another one as soon as one of them
- * is, also when they are as many as before.
- */
-export const PeopleHash = z.string().regex(/^[0-9a-f]{64}$/);
-
 export const OwnFieldChangesBody = z
   .strictObject({
     /** The `revision` that was seen. The change is refused (409) when the field is another by now. */
@@ -99,14 +93,9 @@ export const OwnFieldChangesBody = z
     options: Options.optional(),
     isUnique: z.literal(false).optional(),
     managersSee: z.boolean().optional(),
-    /**
-     * For choices that are left out of `options` and that people have: takes them from those people
-     * too. The answer that refuses it without this says for whom it stands and how many they are.
-     */
-    seenPeopleHash: PeopleHash.optional(),
   })
   .refine(
-    ({ revision: _revision, seenPeopleHash: _people, ...changes }) =>
+    ({ revision: _revision, ...changes }) =>
       Object.values(changes).some((value) => value !== undefined),
     'Nothing to change',
   );
@@ -140,8 +129,6 @@ export const OwnFieldSeen = z.strictObject({
     .string()
     .regex(/^\d{1,9}$/, 'A whole number')
     .transform(Number),
-  /** The `peopleHash` of `GET /own-fields/:id/use`. Left out when nobody has a value in it. */
-  seenPeopleHash: PeopleHash.optional(),
 });
 
 export const OwnField = z.object({

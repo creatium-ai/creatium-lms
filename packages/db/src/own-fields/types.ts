@@ -39,8 +39,6 @@ export interface OwnFieldChanges {
   options?: readonly GivenOption[];
   isUnique?: false;
   managersSee?: boolean;
-  /** Stands for the people the sender knows to lose a choice that is left out. */
-  seenPeopleHash?: string;
 }
 
 /** Passed in, so this package keeps no list of what the pages call things. */
@@ -63,9 +61,9 @@ export type OwnFieldRefusal =
   | 'not_a_list'
   | 'no_such_option'
   | 'option_taken'
-  /** People have a value in it, and not those the sender saw. */
+  /** People have a value in it. */
   | 'in_use'
-  /** The same for the choices that are left out. */
+  /** People have one of the choices that are left out. */
   | 'option_in_use'
   | 'busy';
 
@@ -75,27 +73,12 @@ export interface InUse {
   people: number;
 }
 
-/** Who would lose what they have. */
-export interface Lost {
-  people: number;
-  /** Stands for exactly these people, and what each has of the choices. Null for nobody. */
-  peopleHash: string | null;
-  /** The same by what it is, the most used first. */
-  inUse: InUse[];
-}
-
 export interface OwnFieldRefused {
   ok: false;
   refused: OwnFieldRefusal;
-  /** For the two that are in use. Left out when that began at this very moment. */
-  lost?: Lost;
+  /** For the two that are in use, the most used first. */
+  inUse?: InUse[];
 }
 export type OwnFieldOutcome = { ok: true; field: OwnFieldRow } | OwnFieldRefused;
 export type OwnFieldDeletion = { ok: true } | OwnFieldRefused;
-/** What the sender saw of a field they delete. */
-export interface OwnFieldSeenBefore {
-  revision: number;
-  /** Stands for the people the sender knows to lose their value. */
-  peopleHash?: string;
-}
 export type OwnFieldOrderOutcome = { ok: true; fields: OwnFieldRow[] } | OwnFieldRefused;

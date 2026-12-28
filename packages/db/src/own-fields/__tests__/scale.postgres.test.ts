@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { policy, seedActor } from '../../__tests__/people.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
@@ -8,7 +8,6 @@ import { type PersonKey } from '../../person-data/types.js';
 import { readPersonData } from '../../person-data/read.js';
 import { changeOwnField, createOwnField, deleteOwnField } from '../change.js';
 import { type OwnFieldRow, type OwnFieldRules } from '../types.js';
-import { holdersOf, useOfField } from '../use.js';
 import { ownValuesOf } from '../values-read.js';
 import { newField } from './seeds.js';
 
@@ -83,6 +82,7 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
     );
     await pg.pool.query('vacuum analyze person_field_values');
     await pg.pool.query('vacuum analyze users');
+    await pg.pool.query('select pg_stat_reset()');
     person = { organisationId, userId: actor.id };
     console.info(`own fields: filled in ${(performance.now() - started).toFixed(0)} ms`);
   }, 240_000);
@@ -192,43 +192,43 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
     expect(read).toBe(PEOPLE * RULES.limit);
   });
 
-  it('counts, renames a choice and deletes for everybody', async () => {
-    const { organisationId } = person;
+  it('changes a field that everybody has', async () => {
     const list = fields.find(({ kind }) => kind === 'choice') as OwnFieldRow;
-    const use = await timed('people with a value counted, by choice', LIMIT_MS.all, () =>
-      useOfField(db, organisationId, list.id),
-    );
-    expect(use?.people).toBe(PEOPLE);
-    expect(use?.options.map(({ people }) => people)).toEqual(Array(5).fill(PEOPLE / 5));
     const [first, ...rest] = list.options;
     const options = [{ ...first, name: 'Field sales' }, ...rest];
     const renamed = await timed('a choice renamed', LIMIT_MS.one, () =>
       changeOwnField(db, actor, list.id, { revision: 0, options }, RULES),
     );
     expect(renamed).toMatchObject({ ok: true });
-    const asked = { revision: 1, options: options.slice(1) };
-    const refused = await timed(`asked who has a choice, ${PEOPLE / 5} people`, LIMIT_MS.all, () =>
-      changeOwnField(db, actor, list.id, asked, RULES),
+    const kept = await timed('a deletion refused', LIMIT_MS.one, () =>
+      deleteOwnField(db, actor, list.id, 1),
     );
-    const seenPeopleHash = refused.ok ? undefined : (refused.lost?.peopleHash ?? undefined);
-    const without = { ...asked, seenPeopleHash };
-    const taken = await timed(`a choice taken from ${PEOPLE / 5} people`, LIMIT_MS.all, () =>
-      changeOwnField(db, actor, list.id, without, RULES),
-    );
-    expect(taken).toMatchObject({ ok: true });
+    expect(kept).toMatchObject({ refused: 'in_use', inUse: [{ people: PEOPLE }] });
     const off = { revision: 0, isUnique: false } as const;
     const open = await timed('a field no longer unique', LIMIT_MS.all, () =>
       changeOwnField(db, actor, fields[0].id, off, RULES),
     );
     expect(open).toMatchObject({ ok: true });
-    const held = await timed(`what stands for ${PEOPLE} people`, LIMIT_MS.all, () =>
-      holdersOf(db, fields[0].id),
+  });
+
+  // Every index costs room and time with each save, so one that nothing reads would have to go.
+  it('has no index that none of this used', async () => {
+    const unused = async () => {
+      const { rows } = await pg.pool.query<{ name: string; scans: string }>(
+        `select indexrelname as name, idx_scan as scans from pg_stat_user_indexes
+          where relname = 'person_field_values' order by 1`,
+      );
+      return { rows, names: rows.filter(({ scans }) => scans === '0').map(({ name }) => name) };
+    };
+    // Postgres counts a moment later. The unique one is there to refuse, whether it is read or not.
+    await vi.waitFor(
+      async () =>
+        expect((await unused()).names.filter((name) => !name.endsWith('unique_text'))).toEqual([]),
+      { timeout: 15_000, interval: 500 },
     );
-    expect(held.people).toBe(PEOPLE);
-    const seen = { revision: 1, peopleHash: held.peopleHash ?? undefined };
-    const gone = await timed('a field deleted with its values', LIMIT_MS.all, () =>
-      deleteOwnField(db, actor, fields[0].id, seen),
+    const { rows } = await unused();
+    console.info(
+      `own fields: ${rows.map(({ name, scans }) => `${name} read ${scans}`).join(', ')}`,
     );
-    expect(gone).toEqual({ ok: true });
   });
 });
