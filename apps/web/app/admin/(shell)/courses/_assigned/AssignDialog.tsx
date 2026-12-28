@@ -114,21 +114,17 @@ export type AssignDialogProps = AssignSubject & {
 export function AssignDialog(props: AssignDialogProps): JSX.Element {
   const { group, onAssigned, onClose, returnFocus } = props;
   const assign = useAssign(onAssigned);
-  const { choice, saving, save, leave } = assign;
-  const close = (): void => {
-    leave();
-    onClose();
-  };
+  const { choice, saving, save } = assign;
   return (
     <Dialog
       open
       title={group === undefined ? C.heading : giveHeading(group.name)}
       busy={saving}
-      onClose={close}
+      onClose={onClose}
       returnFocus={returnFocus}
       actions={
         <>
-          <Button variant="tertiary" disabled={saving} onClick={close}>
+          <Button variant="tertiary" disabled={saving} onClick={onClose}>
             {C.cancel}
           </Button>
           <Button
