@@ -23,6 +23,7 @@ export const WRITE_COPY = {
   review: 'Review your draft',
   discard: 'Discard',
   insertDraft: 'Insert draft',
+  appendDraft: 'Add to end of lesson',
   tools: 'Text tools',
   more: 'More tools',
   plus: 'Add to the page',
