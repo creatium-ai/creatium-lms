@@ -21,7 +21,7 @@ const onPhoto = vi.fn();
 
 function Picker({ initial }: { initial: MadePicture | null }) {
   const reading = useReading(vi.fn());
-  const making = useMaking(ID, initial, onMade, onPreview);
+  const making = useMaking(ID, initial, onMade, onPreview, 'v1');
   return (
     <CoverPicker
       title="Price talk"
@@ -160,6 +160,23 @@ describe('having a picture made', () => {
     await wait();
     expect(askPictureAction).not.toHaveBeenCalled();
     expect(tile()?.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('does not announce an unchanged cover after reopening a pending order', async () => {
+    vi.mocked(askPictureAction).mockResolvedValueOnce({ kind: 'made', coverVersion: 'v1' });
+    show({ ...READY, state: 'making' });
+    await wait();
+    expect(screen.getByText(C.noPreview)).toBeTruthy();
+    expect(onMade).not.toHaveBeenCalled();
+    expect(onPreview).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes another pending order from a lost response', async () => {
+    vi.mocked(makePictureAction).mockResolvedValueOnce({ kind: 'busy' });
+    show();
+    await press();
+    expect(screen.getByText(C.busy)).toBeTruthy();
+    expect(askPictureAction).not.toHaveBeenCalled();
   });
 
   it('goes on with one that is on its way when the page opens', async () => {

@@ -22,7 +22,7 @@ beforeEach(() => {
 
 it('orders a picture only when told to', async () => {
   vi.mocked(orderMadePicture).mockResolvedValue(asked('making'));
-  expect(await madePicture(COURSE_ID, true)).toEqual({ kind: 'making' });
+  expect(await madePicture(COURSE_ID, true)).toEqual({ kind: 'busy' });
   vi.mocked(fetchMadePicture).mockResolvedValue(asked('making'));
   expect(await madePicture(COURSE_ID, false)).toEqual({ kind: 'making' });
   expect(orderMadePicture).toHaveBeenCalledOnce();
@@ -73,4 +73,19 @@ it('takes a lost answer as still on its way, and a no as a no', async () => {
   expect(await madePicture(COURSE_ID, true)).toEqual({ kind: 'making' });
   vi.mocked(orderMadePicture).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
   expect(await madePicture(COURSE_ID, true)).toEqual({ kind: 'failed', problem: 'failed' });
+});
+
+it('keeps polling through a temporary server failure', async () => {
+  vi.mocked(fetchMadePicture).mockResolvedValueOnce({ ok: false, kind: 'error', requestId: null });
+  expect(await madePicture(COURSE_ID, false)).toEqual({ kind: 'making' });
+  expect(orderMadePicture).not.toHaveBeenCalled();
+});
+
+it('never calls a completed order with no preview or saved cover a failure', async () => {
+  vi.mocked(fetchMadePicture).mockResolvedValueOnce(asked('made'));
+  vi.mocked(fetchCourse).mockResolvedValueOnce({
+    ok: true,
+    data: { ...aCourse(), coverVersion: null },
+  });
+  expect(await madePicture(COURSE_ID, false)).toEqual({ kind: 'noPreview' });
 });

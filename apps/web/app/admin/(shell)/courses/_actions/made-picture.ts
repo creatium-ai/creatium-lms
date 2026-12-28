@@ -16,6 +16,7 @@ import { COURSES_PATH } from '../_list/list-state';
 
 export type MakingAnswer =
   | { kind: 'making'; orderId?: string }
+  | { kind: 'busy' | 'noPreview' }
   | { kind: 'preview'; picture: PictureBody }
   /** It is the course's picture now, under this version. */
   | { kind: 'made'; coverVersion: string }
@@ -34,16 +35,30 @@ async function answerOf(
   if (state === 'making') {
     return orderId ? { kind: 'making', orderId } : { kind: 'making' };
   }
-  if (state === 'made' && preview) {
+  if (state !== 'made') {
+    return { kind: 'failed', problem: problem ?? 'failed' };
+  }
+  if (preview) {
     return { kind: 'preview', picture: preview };
   }
-  const course = state === 'made' ? await fetchCourse(courseId) : null;
-  if (!course?.ok || !course.data.coverVersion) {
-    return { kind: 'failed', problem: problem ?? 'failed' };
+  const course = await fetchCourse(courseId);
+  if (!course.ok || !course.data.coverVersion) {
+    return { kind: 'noPreview' };
   }
   revalidatePath(COURSES_PATH);
   revalidatePath(coursePath(courseId));
   return { kind: 'made', coverVersion: course.data.coverVersion };
+}
+
+async function startPicture(courseId: string): Promise<MakingAnswer> {
+  const order = await orderMadePicture(courseId);
+  if (!order.ok) {
+    return unanswered(order);
+  }
+  if (order.data.state === 'making' && !order.data.orderId) {
+    return { kind: 'busy' };
+  }
+  return answerOf(courseId, order.data);
 }
 
 /** Starts a picture for a course (`make`), or asks how it is going. */
@@ -59,11 +74,13 @@ export async function madePicture(
   }
   const { courseId } = params.data;
   if (make) {
-    const order = await orderMadePicture(courseId);
-    return order.ok ? answerOf(courseId, order.data) : unanswered(order);
+    return startPicture(courseId);
   }
   const answer = query.data.orderId
     ? await fetchMadePicture(courseId, undefined, query.data.orderId)
     : await fetchMadePicture(courseId);
+  if (!answer.ok && answer.kind === 'error') {
+    return { kind: 'making' };
+  }
   return answer.ok ? answerOf(courseId, answer.data) : unanswered(answer);
 }

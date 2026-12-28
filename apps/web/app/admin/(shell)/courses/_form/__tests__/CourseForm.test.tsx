@@ -61,6 +61,22 @@ describe('changing a course', () => {
     expect(changeCourseAction).not.toHaveBeenCalled();
   });
 
+  it('keeps edits on the page while a picture is being made, even on form submission', () => {
+    renderInTheme(
+      <CourseForm
+        {...seenFormOf(anUploadedVideo())}
+        madePicture={{ available: true, state: 'making', problem: null }}
+      />,
+    );
+    fill(field('Course name'), 'Updated title');
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' });
+    expect(save.disabled).toBe(true);
+    expect(screen.getByText(/Stay on this page until the picture is ready/)).toBeTruthy();
+    fireEvent.submit(screen.getByRole('form'));
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('sends the name alone when only that changed, and goes back to the course', async () => {
     vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
     change(false);

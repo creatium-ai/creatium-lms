@@ -31,6 +31,9 @@ export const COVER_COPY = {
   making: 'Making it',
   makingNote: 'This can take two minutes.',
   made: 'The new picture is there.',
+  busy: 'A picture is already being made. Wait a few minutes before trying again.',
+  noPreview:
+    'No preview is available here. Check the original tab before requesting another picture.',
   missingOrder:
     'We lost the connection before the preview was confirmed. Your saved picture is unchanged.',
   preview: 'Preview only. Choose Save changes to use this picture.',

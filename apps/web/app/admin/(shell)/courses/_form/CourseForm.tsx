@@ -1,6 +1,6 @@
 'use client';
 
-import type { MadePicture } from '@open-lms/contracts';
+import type { MadePicture, PictureBody } from '@open-lms/contracts';
 import { Breadcrumbs, Button, Notice, PageHeader } from '@open-lms/maker-ui';
 import type { FormEvent, JSX, ReactNode } from 'react';
 import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
@@ -114,12 +114,12 @@ function useFormWithCover(opened: CourseFormProps) {
     form.set(hear(values, result) ?? {});
     return result;
   };
-  const form: CourseFormState = useCourseForm({
-    initial,
-    rules,
-    hasMore: cover.hasUpload,
-    save,
-  });
+  const hasMore = cover.hasUpload;
+  const form: CourseFormState = useCourseForm({ initial, rules, hasMore, save });
+  const preview = (picture: PictureBody) => {
+    cover.setUpload(picture);
+    form.set({ coverPhoto: '' });
+  };
   const making = useMaking(
     seen.course.id,
     opened.madePicture ?? null,
@@ -127,31 +127,54 @@ function useFormWithCover(opened: CourseFormProps) {
       cover.showMade(version);
       form.set({ coverPhoto: '' });
     },
-    (picture) => {
-      cover.setUpload(picture);
-      form.set({ coverPhoto: '' });
-    },
+    preview,
+    seen.course.coverVersion,
   );
   const reading = useReading((picture) => {
-    cover.setUpload(picture);
-    form.set({ coverPhoto: '' });
+    preview(picture);
     making?.drop();
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // Until then the course would be saved without the picture.
-    if (!reading.isReading) {
+    if (!reading.isReading && !making?.isMaking) {
       void form.submit();
     }
   };
   return { ...seen, theirs, cover, form, reading, making, submit };
 }
 
+type SaveActionsProps = Pick<SavedCoverProps, 'form' | 'reading' | 'making'> & { courseId: string };
+
+function SaveActions({ courseId, form, reading, making }: SaveActionsProps): JSX.Element {
+  return (
+    <>
+      {making?.isMaking ? (
+        <Notice tone="info">
+          Stay on this page until the picture is ready, then save your changes.
+        </Notice>
+      ) : null}
+      <S.Buttons>
+        <ActionLink href={coursePath(courseId)}>Cancel</ActionLink>
+        <Button
+          id={SUBMIT_ID}
+          type="submit"
+          size="lg"
+          loading={form.busy || reading.isReading}
+          disabled={making?.isMaking}
+        >
+          Save changes
+        </Button>
+      </S.Buttons>
+    </>
+  );
+}
+
 /** The form that changes a course. */
 export function CourseForm(props: CourseFormProps): JSX.Element {
   const { categories, silentTools } = props;
   const { course, rules, theirs, cover, form, reading, making, submit } = useFormWithCover(props);
-  const { isReading } = reading;
+  const waiting = reading.isReading || making?.isMaking;
   return (
     <S.Page>
       <FormHeader course={course} />
@@ -171,17 +194,10 @@ export function CourseForm(props: CourseFormProps): JSX.Element {
             answer={form.problem}
             text={form.problem && <WhyNot problem={form.problem} theirs={theirs} />}
           />
-          <S.Buttons>
-            <ActionLink href={coursePath(course.id)}>Cancel</ActionLink>
-            <Button id={SUBMIT_ID} type="submit" size="lg" loading={form.busy || isReading}>
-              Save changes
-            </Button>
-          </S.Buttons>
+          <SaveActions courseId={course.id} {...{ form, reading, making }} />
         </S.Form>
       </S.FormCard>
-      {form.isUnsaved || isReading ? (
-        <LeaveUnsaved isSaving={form.busy} leave={form.leave} />
-      ) : null}
+      {form.isUnsaved || waiting ? <LeaveUnsaved isSaving={form.busy} leave={form.leave} /> : null}
     </S.Page>
   );
 }

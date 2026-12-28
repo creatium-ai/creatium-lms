@@ -12,7 +12,7 @@ const MOST_ASKS = 60;
 export interface Making {
   isMaking: boolean;
   /** What came of the last one. Null: there was none here, or it is on its way. */
-  answer: 'made' | 'preview' | 'missingOrder' | MadePictureProblem | null;
+  answer: 'made' | 'preview' | 'missingOrder' | 'busy' | 'noPreview' | MadePictureProblem | null;
   start: () => void;
   /** The person chose another picture, so this one is no longer waited for. */
   drop: () => void;
@@ -49,7 +49,7 @@ function useAsking(
       if (answer.kind !== 'making') {
         end.current(answer);
       } else if (asks >= MOST_ASKS) {
-        end.current({ kind: 'failed', problem: 'unreachable' });
+        end.current({ kind: 'noPreview' });
       } else {
         timer = setTimeout(() => void ask(), ASK_EVERY_MS);
       }
@@ -64,6 +64,7 @@ function useAsking(
 
 function handleAnswer(
   setState: (state: State) => void,
+  previous: string | null | undefined,
   onMade: (coverVersion: string) => void,
   onPreview?: (picture: PictureBody) => void,
 ): (answer: MakingAnswer) => void {
@@ -77,11 +78,14 @@ function handleAnswer(
     } else if (answer.kind === 'preview') {
       setState({ isMaking: false, answer: 'preview' });
       onPreview?.(answer.picture);
+    } else if (answer.kind === 'made' && answer.coverVersion === previous) {
+      setState({ isMaking: false, answer: 'noPreview' });
     } else if (answer.kind === 'made') {
       setState({ isMaking: false, answer: 'made' });
       onMade(answer.coverVersion);
-    } else if (answer.kind === 'failed') {
-      setState({ isMaking: false, answer: answer.problem });
+    } else {
+      const message = answer.kind === 'failed' ? answer.problem : answer.kind;
+      setState({ isMaking: false, answer: message });
     }
   };
 }
@@ -92,13 +96,15 @@ export function useMaking(
   initial: MadePicture | null,
   onMade: (coverVersion: string) => void,
   onPreview?: (picture: PictureBody) => void,
+  previous?: string | null,
 ): Making | null {
   const [state, setState] = useState<State>({
     isMaking: initial?.state === 'making',
+    orderId: initial?.orderId,
     answer: null,
   });
   const turn = useRef(0);
-  const end = handleAnswer(setState, onMade, onPreview);
+  const end = handleAnswer(setState, previous, onMade, onPreview);
   useAsking(courseId, state, end);
   const start = async () => {
     turn.current += 1;
