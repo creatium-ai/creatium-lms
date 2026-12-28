@@ -63,7 +63,8 @@ describe('the pages of a preview', () => {
   it('show the course, with what it is about and lessons that stay in the preview', async () => {
     await draw(CoursePage(course));
     expect(heading()).toBe('Sales onboarding');
-    expect(screen.getByText(aCourse().description!)).toBeTruthy();
+    // A look can have it once for a phone and once for a wider page. Its CSS shows one of them.
+    expect(screen.getAllByText(aCourse().description!)).not.toHaveLength(0);
     expect(screen.getByText('Preview. Nothing is saved.')).toBeTruthy();
     const go = screen.getByRole('link', { name: /^(Start|Continue)/ });
     expect(go.getAttribute('href')).toMatch(`/courses/${COURSE_ID}/preview/items/`);

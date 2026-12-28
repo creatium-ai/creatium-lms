@@ -1,7 +1,7 @@
 import type { ItemLaunchResponse, Stretch } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { attemptProgress, LAUNCH_ID } from '../../../../test/learning';
-import { changed, inOrder, itemAnswer, ITEMS, outline } from '../../../../test/outline';
+import { changed, inOrder, itemAnswer, ITEMS } from '../../../../test/outline';
 import type { MyOutline } from '../../../_api/my-outline';
 import { itemsOf } from '../../_course/outline-model';
 import { PreviewProgress } from '../progress';
