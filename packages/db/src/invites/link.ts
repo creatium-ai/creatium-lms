@@ -6,6 +6,10 @@ import { personInvites } from '../schema.js';
 import { isLive } from './end.js';
 import { type InviteMailOutcome, type NewLink, type RelinkTried } from './types.js';
 
+// NULL belongs to links from before 0090, whose mail may already have arrived. Reserve the
+// Unix epoch for a link we know is still queued. Only beginInviteMail writes an actual start.
+export const QUEUED_MAIL = new Date(0);
+
 /** Invited, never signed in, not deactivated: the only people a link is made for. */
 export const isWaiting = ({ row }: Pick<Held, 'row'>): boolean =>
   row.status === 'invited' && row.externalId === null;
@@ -33,6 +37,7 @@ async function firstLink(tx: Transaction, actor: PeopleActor, userId: string, li
       tokenHash: link.tokenHash,
       invitedBy: actor.id,
       createdAt: link.now,
+      mailBegunAt: QUEUED_MAIL,
       lastSentAt: link.now,
       expiresAt: link.expiresAt,
     })
@@ -49,7 +54,7 @@ async function nextLink(tx: Transaction, inviteId: string, link: NewLink) {
       expiresAt: link.expiresAt,
       sendCount: sql`${personInvites.sendCount} + 1`,
       lastMailOutcome: null,
-      mailBegunAt: null,
+      mailBegunAt: QUEUED_MAIL,
     })
     .where(eq(personInvites.id, inviteId))
     .returning({ id: personInvites.id, sendCount: personInvites.sendCount });
