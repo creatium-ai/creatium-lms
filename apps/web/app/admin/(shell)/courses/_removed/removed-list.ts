@@ -3,7 +3,7 @@ import type { RemovedView } from './load';
 
 /** The list goes from the lesson that was removed last to the first one, as the API sorts it. */
 const isBelow = (lesson: RemovedItem, other: RemovedItem): boolean =>
-  lesson.removedAt === other.removedAt ? lesson.id < other.id : lesson.removedAt < other.removedAt;
+  lesson.removal === other.removal ? lesson.id < other.id : lesson.removal < other.removal;
 
 const notIn = (lessons: readonly RemovedItem[]) => {
   const ids = new Set(lessons.map(({ id }) => id));
@@ -17,6 +17,13 @@ const notIn = (lessons: readonly RemovedItem[]) => {
 export function withFirstPage(shown: RemovedView, first: RemovedView): RemovedView {
   const last = first.lessons.at(-1);
   if (first.next === null || !last) {
+    return first;
+  }
+  // Without a shared removal there may be a gap before the old list starts.
+  const overlaps = first.lessons.some(({ id, removal }) =>
+    shown.lessons.some((old) => old.id === id && old.removal === removal),
+  );
+  if (!overlaps) {
     return first;
   }
   const below = shown.lessons

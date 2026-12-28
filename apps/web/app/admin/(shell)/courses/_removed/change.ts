@@ -3,6 +3,7 @@ import { ItemParams, RestoreItemQuery } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { ApiFailure } from '../../../../_api/admin-call';
+import { moduleName } from '../../../../_api/module-name';
 import { restoreRemovedItem } from '../../../../_api/removed-items';
 import { failureOf, type Failure } from '../_actions/outcome';
 import { contentPath, coursePath } from '../_course/model';
@@ -73,7 +74,10 @@ export async function restoreLesson(
     const paths = [coursePath(courseId), contentPath(courseId), COURSES_PATH];
     paths.forEach((path) => revalidatePath(path));
   }
-  return answer.ok
-    ? { kind: 'restored', module: answer.data.modules.at(-1)?.title ?? '' }
-    : refusalOf(answer, question.data);
+  if (!answer.ok) {
+    return refusalOf(answer, question.data);
+  }
+  const { modules } = answer.data;
+  const last = modules.at(-1);
+  return { kind: 'restored', module: last ? moduleName(last.title, modules.length) : '' };
 }

@@ -41,6 +41,16 @@ describe('a lesson that is restored', () => {
     expect(drawnAgain()).toEqual(PAGES);
   });
 
+  it('names an unnamed last module by its position', async () => {
+    const data = theModules();
+    data.modules[1]!.title = 'Untitled';
+    vi.mocked(restoreRemovedItem).mockResolvedValue({ ok: true, data });
+    expect(await restoreLesson(COURSE_ID, LESSON, REMOVAL)).toEqual({
+      kind: 'restored',
+      module: 'Module 2',
+    });
+  });
+
   it.each([
     ['moduleId', 'module_full', /last module already has 100 lessons/],
     ['courseId', 'course_full', /already has 200 lessons/],

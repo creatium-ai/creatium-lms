@@ -30,6 +30,8 @@ describe('the removed lessons on screen', () => {
   });
 
   it.each([
+    ['a gap after the new page', page(null, 5, 4), page('z', 9, 8), page('z', 9, 8)],
+    ['a gap before another cursor', page('a', 5, 4), page('z', 9, 8), page('z', 9, 8)],
     ['the older ones stay below it', page('b', 9, 8, 7, 6), page('a', 9, 8), page('b', 9, 8, 7, 6)],
     ['one that someone restored goes', page('b', 9, 8, 7, 6), page('a', 9, 7), page('b', 9, 7, 6)],
     ['one that slid out of it stays', page('a', 7, 6), page('z', 9, 7), page('a', 9, 7, 6)],
