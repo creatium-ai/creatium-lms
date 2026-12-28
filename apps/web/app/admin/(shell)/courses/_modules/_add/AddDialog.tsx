@@ -112,6 +112,9 @@ function Body(props: BodyProps): JSX.Element {
   );
 }
 
+const labelOf = ({ draft, module }: AddDialogProps): string =>
+  C.moduleLabel(draft.indexOf(module) + 1, module.title);
+
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
@@ -119,11 +122,7 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
   const { choice } = steps;
   const canGoBack = choice !== null && upload.stage.kind === 'choosing';
   const hasFoot = closing.isIdle;
-  const { draft, module } = props;
-  const into =
-    choice === null
-      ? C.moduleLabel(draft.indexOf(module) + 1, module.title)
-      : calledIn(draft, module);
+  const into = choice === null ? labelOf(props) : calledIn(props.draft, props.module);
   const goBack = direct.review ? direct.back : adding.toStart;
   return (
     <>
