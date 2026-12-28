@@ -11,6 +11,7 @@ import { anItem, savedModules, theModules, moduleId } from '../../../../../../te
 import {
   addCourseAction,
   changeCourseAction,
+  findUnansweredAction,
   publishCourseAction,
   readModulesAction,
   saveModulesAction,
@@ -20,13 +21,16 @@ import type { SaveResult } from '../../_actions/change';
 import { shrink } from '../../../brand/_screen/shrink';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { choicesOf, defaultPictureOf } from '../../_cover/picture';
+import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
 import { ADD_COPY, ADD_LABEL, TITLE } from '../../_modules/_add/add-copy';
+import { NEW_EDIT } from '../../_modules/edit';
 import { EDITOR_COPY } from '../../_modules/editor-copy';
 import { lookAt } from '../../_package/look';
 import { PACKAGE_COPY } from '../../_package/package-copy';
 import { sendPackage } from '../../_package/send';
 import { WRITE_COPY } from '../../_write/write-copy';
+import { keepCourse } from '../kept-course';
 import { FIRST_COPY, NEW_COPY, STEP_NAME } from '../new-copy';
 import { NewCourse } from '../NewCourse';
 
@@ -60,6 +64,7 @@ vi.mock('../../_package/send', () => ({ sendPackage: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({
   addCourseAction: vi.fn(),
   changeCourseAction: vi.fn(),
+  findUnansweredAction: vi.fn(),
   publishCourseAction: vi.fn(),
   readModulesAction: vi.fn(),
   saveModulesAction: vi.fn(),
@@ -524,6 +529,47 @@ describe('saving a new course', () => {
 
   const keys = () => vi.mocked(addCourseAction).mock.calls.map(([, key]) => key);
 
+  function restoreUnanswered() {
+    keepCourse(ADMIN, {
+      step: 'preview',
+      values: { ...EMPTY_FORM, title: 'Revised title' },
+      edit: NEW_EDIT,
+      sent: { title: 'Price talk', at: Date.now() - 1000 },
+    });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+  }
+
+  it('finds the draft sent before retry keys were available and makes no second one', async () => {
+    vi.mocked(findUnansweredAction).mockResolvedValue({ kind: 'found', id: ID });
+    restoreUnanswered();
+    await press(/^Save/);
+    expect(findUnansweredAction).toHaveBeenCalledExactlyOnceWith('Price talk', expect.any(Number));
+    expect(addCourseAction).not.toHaveBeenCalled();
+    expect(changeCourseAction).toHaveBeenCalledWith(
+      ID,
+      expect.objectContaining({
+        values: expect.objectContaining({ title: 'Revised title' }) as unknown,
+      }),
+    );
+    expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('waits for a successful lookup before switching an old save to keyed retries', async () => {
+    vi.mocked(findUnansweredAction)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ kind: 'found', id: null });
+    vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'unreachable' });
+    restoreUnanswered();
+    await press(/^Save/);
+    expect(addCourseAction).not.toHaveBeenCalled();
+    await press(/^Save/);
+    await press(/^Save/);
+    expect(findUnansweredAction).toHaveBeenCalledTimes(2);
+    expect(keys()).toHaveLength(2);
+    expect(keys()[0]).toMatch(/^[\da-f-]{36}$/);
+    expect(keys()[1]).toBe(keys()[0]);
+  });
+
   it('gives each try what the ones before it sent, after a reload too', async () => {
     vi.mocked(addCourseAction)
       .mockResolvedValueOnce({ kind: 'unreachable' })
@@ -553,6 +599,7 @@ describe('saving a new course', () => {
     const [first, again] = keys();
     expect(first).toMatch(/^[\da-f-]{36}$/);
     expect(again).toBe(first);
+    expect(findUnansweredAction).not.toHaveBeenCalled();
     expect(changeCourseAction).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
   });

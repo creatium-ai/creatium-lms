@@ -8,6 +8,7 @@ import { NEW_EDIT, type Edit } from '../_modules/edit';
 import {
   forgetKeptCourse,
   keepCourse,
+  keyedTry,
   readKeptCourse,
   type KeptCourse,
   type SentCourse,
@@ -86,7 +87,7 @@ function useSending(typed: Typed, setEdit: Form['setEdit'], over: { current: boo
   const marks: SaveMarks = {
     markSent: (values) => {
       // An earlier try of the same course may be the one that arrives.
-      const { key = newId(), tries = [] } = latest.current.sent ?? {};
+      const { key = newId(), tries = [] } = keyedTry(latest.current.sent) ?? {};
       const next = { key, tries: [...tries, values].slice(-MOST_TRIES) };
       keepNow({ sent: next });
       setSending((now) => ({ ...now, sent: next }));
@@ -99,7 +100,7 @@ function useSending(typed: Typed, setEdit: Form['setEdit'], over: { current: boo
     },
     markMade: (id) => {
       // The tries stay with a course that is there: a later one asks for it again and compares.
-      const next = id === null ? undefined : latest.current.sent;
+      const next = id === null ? undefined : keyedTry(latest.current.sent);
       keepNow({ sent: next, courseId: id ?? undefined });
       setSending({ sent: next ?? null, courseId: id });
     },

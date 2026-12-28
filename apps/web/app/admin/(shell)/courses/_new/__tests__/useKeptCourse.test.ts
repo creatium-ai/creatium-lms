@@ -180,7 +180,7 @@ describe('a course while it is being saved', () => {
       expect(readKeptCourse(ADMIN)).toMatchObject({ courseId: 'a-course' });
     });
     // Kept, so a later try asks for this course again and compares what it has.
-    expect(readKeptCourse(ADMIN)?.sent?.tries).toHaveLength(1);
+    expect(readKeptCourse(ADMIN)?.sent).toMatchObject({ tries: [WITH_PAGE] });
     const sent = { ...NEW_EDIT, sent: [{ draft: FIRST_DRAFT, since: [] }] };
     act(() => {
       result.current.markEdit(sent);

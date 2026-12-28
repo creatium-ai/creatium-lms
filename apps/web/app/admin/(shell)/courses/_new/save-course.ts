@@ -3,11 +3,13 @@ import type { CourseModules } from '../../../../_api/course-shape';
 import {
   addCourseAction,
   changeCourseAction,
+  findUnansweredAction,
   readModulesAction,
   saveModulesAction,
   sendPictureAction,
 } from '../_actions/actions';
 import type { SaveResult } from '../_actions/change';
+import type { FoundResult } from '../_actions/modules';
 import type { Failure } from '../_actions/outcome';
 import { withPhoto } from '../_cover/picture';
 import { changeOfMet, shownOfMet } from '../_form/course-met';
@@ -17,6 +19,7 @@ import type { TheirChanges } from '../_form/their-changes';
 import { asNew, editOf, isStored, type Edit } from '../_modules/edit';
 import type { Clashes } from '../_modules/merge';
 import { saveEdit } from '../_modules/save-edit';
+import { keyedTry } from './kept-course';
 import type { KeptCourseState } from './useKeptCourse';
 import type { NewCourseState } from './useNewCourse';
 
@@ -87,9 +90,25 @@ async function makeCourse(course: CourseToSave): Promise<Made> {
   const { courseId, sent, met } = course;
   // A course that was met is changed from what was shown of it. Any other is asked for again under
   // its key, so it is compared with what was sent before anything is saved on it.
-  if (courseId !== null && (met.current !== null || sent === null)) {
+  if (courseId !== null && (met.current !== null || !keyedTry(sent))) {
     return { id: courseId, isSaved: false };
   }
+  if (sent && 'at' in sent) {
+    const found = await findUnansweredAction(sent.title, Date.now() - sent.at).catch(
+      (): FoundResult => LOST,
+    );
+    if (found.kind !== 'found') {
+      return found;
+    }
+    if (found.id !== null) {
+      course.markMade(found.id);
+      return { id: found.id, isSaved: false };
+    }
+  }
+  return createOrRetry(course);
+}
+
+async function createOrRetry(course: CourseToSave): Promise<Made> {
   const result = await sendTry(course);
   if (result.kind === 'saved') {
     course.markMade(result.id);
@@ -113,7 +132,7 @@ function keepSeen(course: CourseToSave, met: SeenForm, updatedAt = met.course.up
 /** The details of a course that was met, or made before there was a key, as the form says now. */
 async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd | null> {
   const met = course.met.current;
-  if (course.sent !== null) {
+  if (keyedTry(course.sent)) {
     course.markSent(course.values);
   }
   const input = met

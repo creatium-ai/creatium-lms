@@ -10,12 +10,18 @@ import { STEPS, type Step } from './steps';
 export const KEPT_COURSE_KEY = 'open-lms.new-course.v3';
 
 /** A try to make the course whose answer never came. */
-export interface SentCourse {
-  /** The same for every try, so the course is made once. */
-  key: string;
-  /** What each try sent. Any of them may be what the course has. */
-  tries: FormValues[];
-}
+export type SentCourse =
+  | { title: string; at: number }
+  | {
+      /** The same for every try, so the course is made once. */
+      key: string;
+      /** What each try sent. Any of them may be what the course has. */
+      tries: FormValues[];
+    };
+
+/** Only keyed saves can be replayed directly. Older tabs need a draft lookup first. */
+export const keyedTry = (sent: SentCourse | null | undefined) =>
+  sent && 'key' in sent ? sent : undefined;
 
 /** A new course as far as it was typed, and the step it was left on. */
 export interface KeptCourse {
@@ -60,6 +66,7 @@ const Shape = z.object({
   owner: Typed,
   sent: z
     .object({ key: z.guid(), tries: z.array(Values).default([]) })
+    .or(z.object({ title: Typed, at: z.number() }))
     .optional()
     .catch(undefined),
   courseId: Typed.optional(),

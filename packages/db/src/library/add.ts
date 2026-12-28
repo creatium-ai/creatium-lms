@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { withLiveTool } from '../courses/content-values.js';
-import { holdPages } from '../lesson-pages/hold.js';
+import { holdPageKey } from '../lesson-pages/read.js';
 import { idOfTry } from '../made-by-try.js';
 import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -48,7 +48,8 @@ export const addLibraryItem = (
     if (!content) {
       return 'no_such_tool';
     }
-    if (content.pageId && !(await holdPages(tx, [content.pageId]))) {
+    // Only after the insert wins does withOwnPage take a write lock.
+    if (content.pageId && !(await holdPageKey(tx, actor.organisationId, content.pageId))) {
       return 'no_such_page';
     }
     const [item] = await tx

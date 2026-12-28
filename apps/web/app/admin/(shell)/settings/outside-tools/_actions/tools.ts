@@ -15,7 +15,7 @@ import {
   testLtiTool,
 } from '../../../../../_api/lti-tools';
 import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
-import { isAsSent } from '../_state/as-sent';
+import { comparedWithSent } from '../_state/as-sent';
 import { fieldsOf, type ToolField } from '../_state/form';
 import { toOutsideTool, type OutsideTool } from '../_state/tool';
 import { changed, reasonOf, refused, type Refused } from './outcome';
@@ -45,22 +45,19 @@ function notSaved(failure: ApiFailure): Invalid | Refused {
   return fields.length > 0 ? { kind: 'invalid', fields } : reasonOf(failure);
 }
 
-/** `otherKey`: an earlier try pasted another key, and two keys cannot be compared. */
-export async function addTool(input: unknown, otherKey?: unknown): Promise<AddResult> {
+export async function addTool(input: unknown): Promise<AddResult> {
   const body = AddLtiToolBody.safeParse(input);
   if (!body.success) {
     return FAILED;
   }
   const answer = await createLtiTool(body.data);
   if (!answer.ok) {
-    return notSaved(answer);
+    return answer.kind === 'conflict' ? refused('gone') : notSaved(answer);
   }
   changed('added', answer.data.id);
   const tool = toOutsideTool(answer.data);
-  const isOtherKey = otherKey === true;
-  return isAsSent(answer.data, body.data) && !isOtherKey
-    ? { kind: 'added', tool }
-    : { kind: 'moved', tool, isOtherKey };
+  const { isAsSent, isOtherKey } = comparedWithSent(answer.data, body.data);
+  return isAsSent ? { kind: 'added', tool } : { kind: 'moved', tool, isOtherKey };
 }
 
 /** Sends the change, with my ticks on the personal fields as they are now. */

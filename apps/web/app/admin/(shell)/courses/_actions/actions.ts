@@ -25,7 +25,13 @@ import {
 } from './enrol';
 import { findCourses, type CoursePick } from './find-courses';
 import { madePicture, type MakingAnswer } from './made-picture';
-import { readCourseModules, saveCourseModules, type ModulesAnswer } from './modules';
+import {
+  findUnanswered,
+  readCourseModules,
+  saveCourseModules,
+  type FoundResult,
+  type ModulesAnswer,
+} from './modules';
 import { publishCourse, type PublishResult } from './publish';
 import { changeTool, type ChangeToolResult } from './tool';
 import type { Found } from '../../people/_pick/find';
@@ -91,6 +97,10 @@ export async function readModulesAction(id: string): Promise<ModulesAnswer> {
 
 export async function saveModulesAction(id: string, body: unknown): Promise<ModulesAnswer> {
   return saveCourseModules(id, body);
+}
+
+export async function findUnansweredAction(title: string, age: number): Promise<FoundResult> {
+  return findUnanswered(title, age);
 }
 
 export async function searchPeopleAction(input: {

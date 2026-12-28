@@ -1,17 +1,20 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COURSE_ID } from '../../../../../../test/courses';
+import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { theModules } from '../../../../../../test/modules';
+import type { Course } from '../../../../../_api/course-shape';
 import { saveModules } from '../../../../../_api/course-modules';
+import { fetchCourses } from '../../../../../_api/courses';
 import { notInLibrary, toolRefused, toolsOff } from '../../_copy/reasons';
-import { saveCourseModules } from '../modules';
+import { findUnanswered, saveCourseModules } from '../modules';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/course-modules', () => ({
   fetchModules: vi.fn(),
   saveModules: vi.fn(),
 }));
+vi.mock('../../../../../_api/courses', () => ({ fetchCourses: vi.fn() }));
 
 const NOW = '2026-11-02T10:20:00.000Z';
 beforeEach(() => {
@@ -84,4 +87,37 @@ describe('saving the modules', () => {
       expect(revalidatePath).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('the course a lost answer was about', () => {
+  const find = async (changes: Partial<Course>) => {
+    const fresh = aCourse({ title: 'Price talk', published: false, content: null, ...changes });
+    vi.mocked(fetchCourses).mockResolvedValue({
+      ok: true,
+      data: { items: [fresh], nextCursor: null },
+    });
+    return findUnanswered(' Price talk ', 25 * 60 * 1000);
+  };
+
+  it('is an untouched draft of that name, made since it was sent', async () => {
+    expect(await find({})).toEqual({ kind: 'found', id: COURSE_ID });
+    const query = new URLSearchParams(vi.mocked(fetchCourses).mock.calls[0]?.[0]);
+    expect(query.get('search')).toBe('Price talk');
+    // A colleague may have made a draft of the same name at that time.
+    expect(query.get('mine')).toBe('true');
+  });
+
+  it.each<[string, Partial<Course>]>([
+    ['of another name', { title: 'Price talk two' }],
+    ['published', { published: true }],
+    ['with something in it', { content: { kind: 'scorm' } }],
+    ['made of modules', { moduleCounts: { modules: 1, items: 0 } }],
+    ['changed since', { updatedAt: '2026-11-02T10:05:00.000Z' }],
+    [
+      'from before it was sent',
+      { createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z' },
+    ],
+  ])('is not one %s', async (_what, changes) => {
+    expect(await find(changes)).toEqual({ kind: 'found', id: null });
+  });
 });

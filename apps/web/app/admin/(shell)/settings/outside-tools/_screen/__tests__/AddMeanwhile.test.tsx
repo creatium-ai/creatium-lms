@@ -1,5 +1,5 @@
 import type { LtiTool, LtiToolChange } from '@open-lms/contracts';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anLtiTool } from '../../../../../../../test/outside-tools';
@@ -145,10 +145,12 @@ describe('a pasted key that was changed here between two tries', () => {
     key: { kind: 'public_key', key: { kty: 'RSA', n: 'first', e: 'AQAB' } },
   });
 
-  async function pasted(second: string): Promise<void> {
-    api.createLtiTool
-      .mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' })
-      .mockResolvedValue({ ok: true, data: stored });
+  const first = JSON.stringify({ kty: 'RSA', n: 'first', e: 'AQAB' });
+  async function pasted(second: string, rejected = false): Promise<void> {
+    const answer = rejected
+      ? { ok: false, kind: 'invalid', paths: ['key.key'] }
+      : { ok: false, kind: 'unavailable', reason: 'network' };
+    api.createLtiTool.mockResolvedValueOnce(answer).mockResolvedValue({ ok: true, data: stored });
     renderInTheme(
       <ToolFormDialog open tool={null} sharesPersonData changes={changes} onClose={vi.fn()} />,
     );
@@ -156,10 +158,10 @@ describe('a pasted key that was changed here between two tries', () => {
     await userEvent.type(field('Login address'), typed.loginUrl);
     await userEvent.type(field('Launch address'), typed.targetLinkUri);
     await userEvent.click(dialog().getByRole('radio', { name: /^Pasted here/ }));
-    await userEvent.type(field('Public key'), 'the first key');
+    fireEvent.change(field('Public key'), { target: { value: rejected ? 'bad' : first } });
     await press('Add tool');
     await userEvent.clear(field('Public key'));
-    await userEvent.type(field('Public key'), second);
+    fireEvent.change(field('Public key'), { target: { value: second } });
     await press('Add tool');
   }
 
@@ -171,8 +173,14 @@ describe('a pasted key that was changed here between two tries', () => {
   });
 
   it('says it is added when the same key was sent both times', async () => {
-    await pasted('the first key');
+    await pasted(first);
 
     expect(dialog().queryByText(/pasted key cannot be compared/)).toBeNull();
+    expect(dialog().getByRole('group', { name: /Our addresses/ })).toBeTruthy();
+  });
+
+  it('shows the connection details after a rejected key is corrected', async () => {
+    await pasted(first, true);
+    expect(dialog().getByRole('group', { name: /Our addresses/ })).toBeTruthy();
   });
 });
