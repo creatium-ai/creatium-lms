@@ -1,5 +1,5 @@
 import type { LearnerProgress } from '@open-lms/contracts';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -79,6 +79,17 @@ describe('the focus, once a change is saved', () => {
     await press('Save');
     expect(await screen.findByText('Nobody is overdue')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(list()));
+  });
+
+  it('stays in a dialog that was opened before the list was read again', async () => {
+    vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });
+    await remove();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await press('CSV columns');
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    act(() => cancel.focus());
+    act(() => show([{ ...grace, userId: 'u2' }]));
+    expect(document.activeElement).toBe(cancel);
   });
 
   it('stays on the learner who is still in the list', async () => {
