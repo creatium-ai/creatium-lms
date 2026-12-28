@@ -60,13 +60,24 @@ describe('marking somebody as complete', () => {
     expect(screen.queryByText('Say why, in one line.')).toBeNull();
     await save();
     expect(screen.getByText('Say why, in one line.')).toBeTruthy();
-    expect(screen.getByText('Choose today or an earlier day.')).toBeTruthy();
+    expect(screen.getByText('Choose a date from January 1, 2000 through today.')).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('sets and explains the earliest allowed completion date', async () => {
+    const send = show({ kind: 'done', completedAt: null });
+    const day = screen.getByLabelText<HTMLInputElement>('Completed on');
+    type('Completed on', '1999-12-31');
+    type('Reason', REASON);
+    await save();
+    expect(day.min).toBe('2000-01-01');
+    expect(screen.getByText('Choose a date from January 1, 2000 through today.')).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
   });
 
   it.each<[MarkResult | Error, RegExp]>([
     [{ kind: 'conflict' }, /Grace Mbeki has completed the course by themselves/],
-    [{ kind: 'to_come' }, /Choose today or an earlier day/],
+    [{ kind: 'to_come' }, /Choose a date from January 1, 2000 through today\./],
     [{ kind: 'gone' }, /no longer have this course/],
     [new Error('offline'), /./],
   ])('keeps what was typed when it was not saved, and says why', async (answer, words) => {

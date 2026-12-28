@@ -140,6 +140,19 @@ describe('the lessons found', () => {
     expect(screen.queryByRole('button', { name: 'Show more lessons' })).toBeNull();
   });
 
+  it('start again when the list cannot go on, as after a save of the last lesson shown', async () => {
+    const failure = { code: 'validation_failed', status: 400, requestId: null } as const;
+    const now = lesson({ itemId: COURSE, title: 'Box cutters' });
+    answers(page([lesson()], 'gone'), { ok: false, failure }, page([now, lesson()]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    expect(vi.mocked(findLessons).mock.lastCall).toEqual(['box', null]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('2 lessons found.')).toBeTruthy();
+  });
+
   it('come once when a new course moved them on to the next page too', async () => {
     const next = lesson({ itemId: COURSE, title: 'Box cutters' });
     answers(page([lesson()], 'next'), page([lesson(), next]));
@@ -150,6 +163,21 @@ describe('the lessons found', () => {
     expect(screen.getAllByRole('link', { name: 'Lifting a box' })).toHaveLength(1);
     expect(document.activeElement?.textContent).toBe('Box cutters');
     expect(screen.getByText('2 lessons found.')).toBeTruthy();
+  });
+
+  it('come once when one shown earlier is found by its description now', async () => {
+    const last = lesson({ itemId: COURSE, title: 'Box cutters' });
+    const next = lesson({ itemId: crypto.randomUUID(), title: 'Boxes' });
+    const words = { text: 'About a box', marks: [[8, 11]] as [number, number][] };
+    const again = lesson({ title: 'Lifting', piece: words });
+    answers(page([lesson(), last], 'next'), page([next, again]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(links.filter((href) => href?.endsWith(ITEM))).toHaveLength(1);
+    expect(screen.getByText('3 lessons found.')).toBeTruthy();
   });
 
   it('can be looked for again after it failed', async () => {

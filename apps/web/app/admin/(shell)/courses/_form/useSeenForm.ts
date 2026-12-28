@@ -16,7 +16,7 @@ function mergedForm(
   unanswered: FormValues[],
 ) {
   const kept = withTheirs(seen, typed, now, unanswered);
-  const picture = pictureClash(seen.course, typed, now.course, own);
+  const picture = pictureClash(typed, now.course, own);
   const initial = { ...now.initial, category: seen.initial.category };
   return {
     form: { ...now, initial },
