@@ -483,6 +483,8 @@ describe('the routes', () => {
       'patch /library-items/:libraryItemId': 'courses.manage',
       'post /library-items/:libraryItemId/archive': 'courses.manage',
       'post /library-items/:libraryItemId/restore': 'courses.manage',
+      'get /page-draft': 'courses.manage',
+      'post /page-draft': 'courses.manage',
       'post /lesson-pages': 'courses.manage',
       'get /lesson-pages/:pageId': 'courses.manage',
       'get /lesson-pages/:pageId/markdown': 'courses.manage',

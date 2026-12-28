@@ -61,7 +61,7 @@ const fromMenu = async (menu: string, entry: string) => {
 /** The dialog for a new item, at what it is. */
 const openNew = async (module: string, choice: keyof typeof TILE | 'library') => {
   await press(C.addItemTo(module));
-  await press(choice === 'library' ? TITLE.library : new RegExp(`^${TILE[choice].name}`));
+  await press(new RegExp(`^${choice === 'library' ? TITLE.library : TILE[choice].name}`));
 };
 /** "The basics: Why price comes up, Data safety", for each module. */
 const outline = () =>

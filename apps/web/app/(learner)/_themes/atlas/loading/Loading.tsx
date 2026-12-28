@@ -6,6 +6,7 @@ import { Loading as PaperLoading } from '../../paper/loading/Loading';
 import { LoadingPage } from '../../paper/parts';
 import type { LoadingProps, LoadingScreen } from '../../types';
 import { AnalyticsLoading } from '../parts';
+import { Welcome } from '../Welcome';
 import { CoursesLoading } from './CoursesLoading';
 import { HomeLoading } from './HomeLoading';
 
@@ -15,9 +16,17 @@ const OWN: Readonly<Partial<Record<LoadingScreen, ComponentType>>> = {
   analytics: AnalyticsLoading,
 };
 
-/** Three screens have a shape of their own. The others, and a page known to be empty, are Paper's. */
+/** Home and Courses share the welcome, including its loading layout. */
 export function Loading(props: LoadingProps): JSX.Element {
-  const Screen = isKnownEmpty(props.screen) ? undefined : OWN[props.screen];
+  const empty = isKnownEmpty(props.screen);
+  if (empty && (props.screen === 'home' || props.screen === 'courses')) {
+    return (
+      <LoadingPage>
+        <Welcome loading />
+      </LoadingPage>
+    );
+  }
+  const Screen = empty ? undefined : OWN[props.screen];
   return Screen === undefined ? (
     <PaperLoading {...props} />
   ) : (

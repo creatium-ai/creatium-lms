@@ -2,7 +2,7 @@
 
 AI features use the organization's own account at a provider. An admin picks the provider and
 saves its key in **Settings > AI > AI provider**. An OpenAI key also makes [course pictures](#course-pictures).
-No feature writes text with it yet.
+On a connected server, authors can use the selected provider to draft a written lesson.
 
 | Provider     | Where requests go                                                      |
 | ------------ | ---------------------------------------------------------------------- |
@@ -64,6 +64,13 @@ is removed, no other one takes its place until someone chooses it.
 
 When the key was changed or removed after the page was opened, saving, checking and removing do nothing.
 The page then says so and shows what is saved now. A typed key is not sent to a provider in that case.
+
+## Written lessons
+
+On an empty page, choose **Draft with AI**, enter a topic and select **Generate draft**.
+The provider receives the topic and writing instructions. It may charge the company's account.
+Review the text, then choose **Discard** to try again or **Insert draft** to edit and save it
+like any other text. The title and existing page content stay private.
 
 ## Course pictures
 

@@ -33,7 +33,7 @@ describe('job titles', () => {
       .insert(learnerProfiles)
       .values({ organisationId, userId: learner, jobRoleId: first.id });
     const second = await saveJobRole(t.db, actor, 'Editor');
-    const renamed = await saveJobRole(t.db, actor, 'Artist', first.id);
+    const renamed = await saveJobRole(t.db, actor, 'Artist', first);
     expect(renamed).toEqual({ ...first, name: 'Artist' });
     expect(await listJobRoles(t.db, organisationId, 25)).toEqual({
       items: [renamed, second],
@@ -43,7 +43,7 @@ describe('job titles', () => {
     expect(await t.db.select().from(learnerProfiles)).toMatchObject([
       { userId: learner, jobRoleId: first.id },
     ]);
-    await saveJobRole(t.db, actor, 'Artist', first.id);
+    await saveJobRole(t.db, actor, 'Artist', { id: first.id, name: 'Artist' });
     const logs = await t.db.select().from(auditEvents);
     expect(
       logs
@@ -51,6 +51,39 @@ describe('job titles', () => {
         .map((event) => event.action)
         .sort(),
     ).toEqual(['job_role.created', 'job_role.created', 'job_role.renamed']);
+  });
+
+  it('returns the saved title on a retry after a lost response and audits the rename once', async () => {
+    const actor = await company();
+    const job = await saveJobRole(t.db, actor, 'Writer');
+    if ('refused' in job) {
+      throw new Error(job.refused);
+    }
+    const renamed = await saveJobRole(t.db, actor, 'Editor', job);
+    expect(renamed).toEqual({ ...job, name: 'Editor' });
+    expect(await saveJobRole(t.db, actor, 'Editor', job)).toEqual(renamed);
+    const logs = await t.db.select().from(auditEvents);
+    expect(
+      logs.filter((event) => event.targetId === job.id && event.action === 'job_role.renamed'),
+    ).toHaveLength(1);
+  });
+
+  it('rejects a second admin’s stale edit without overwriting or recording another rename', async () => {
+    const actor = await company();
+    const other = { ...actor, id: await seedPerson(t.db, actor.organisationId) };
+    const job = await saveJobRole(t.db, actor, 'Writer');
+    if ('refused' in job) {
+      throw new Error(job.refused);
+    }
+    await saveJobRole(t.db, actor, 'Editor', job);
+    expect(await saveJobRole(t.db, other, 'Designer', job)).toEqual({ refused: 'changed' });
+    expect((await listJobRoles(t.db, actor.organisationId, 25)).items).toEqual([
+      { ...job, name: 'Editor' },
+    ]);
+    const logs = await t.db.select().from(auditEvents);
+    expect(
+      logs.filter((event) => event.targetId === job.id && event.action === 'job_role.renamed'),
+    ).toHaveLength(1);
   });
 
   it('pages only this company and refuses renames across companies or of synced titles', async () => {
@@ -70,8 +103,10 @@ describe('job titles', () => {
       items: [{ name: 'Writer' }],
       next: null,
     });
-    expect(await saveJobRole(t.db, other, 'New', synced.id)).toEqual({ refused: 'not_found' });
-    expect(await saveJobRole(t.db, actor, 'New', synced.id)).toEqual({ refused: 'synced' });
+    expect(await saveJobRole(t.db, other, synced.name, synced)).toEqual({ refused: 'not_found' });
+    expect(await saveJobRole(t.db, actor, synced.name, synced)).toEqual({ refused: 'synced' });
+    expect(await saveJobRole(t.db, other, 'New', synced)).toEqual({ refused: 'not_found' });
+    expect(await saveJobRole(t.db, actor, 'New', synced)).toEqual({ refused: 'synced' });
     expect((await listJobRoles(t.db, other.organisationId, 25)).items).toMatchObject([
       { name: 'Writer' },
     ]);
@@ -84,8 +119,10 @@ describe('job titles', () => {
     if ('refused' in job) {
       throw new Error(job.refused);
     }
-    for (const id of [undefined, job.id]) {
-      expect(await saveJobRole(t.db, actor, 'ANALYST', id)).toEqual({ refused: 'name_taken' });
+    for (const previous of [undefined, job]) {
+      expect(await saveJobRole(t.db, actor, 'ANALYST', previous)).toEqual({
+        refused: 'name_taken',
+      });
     }
     expect(
       (await listJobRoles(t.db, actor.organisationId, 25)).items.map((item) => item.name),

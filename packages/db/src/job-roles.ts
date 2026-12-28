@@ -39,35 +39,44 @@ async function createTitle(tx: Transaction, actor: AuditActor, title: string): P
   return created;
 }
 
-type Saved = Title | { refused: 'not_found' | 'synced' | 'name_taken' };
+type Saved = Title | { refused: 'not_found' | 'synced' | 'name_taken' | 'changed' };
+
+async function renameTitle(
+  tx: Transaction,
+  actor: AuditActor,
+  title: string,
+  previous: Position,
+): Promise<Saved> {
+  const own = and(eq(owner, actor.organisationId), eq(id, previous.id));
+  const [current] = await tx.select(fields).from(jobRoles).where(own).for('update');
+  if (!current) {
+    return { refused: 'not_found' };
+  }
+  if (!current.manual) {
+    return { refused: 'synced' };
+  }
+  // A retry after a lost response has the old name, but the locked row is already up to date.
+  if (current.name === title) {
+    return current;
+  }
+  if (current.name !== previous.name) {
+    return { refused: 'changed' };
+  }
+  const [renamed] = await tx.update(jobRoles).set({ name: title }).where(own).returning(fields);
+  await recordAudit(tx, actor, { action: 'job_role.renamed', targetId: previous.id, details: {} });
+  return renamed;
+}
 
 export async function saveJobRole(
   db: Database,
   actor: AuditActor,
   title: string,
-  jobId?: string,
+  previous?: Position,
 ): Promise<Saved> {
-  const { organisationId } = actor;
   try {
-    return await db.transaction<Saved>(async (tx) => {
-      if (!jobId) {
-        return createTitle(tx, actor, title);
-      }
-      const own = and(eq(owner, organisationId), eq(id, jobId));
-      const [current] = await tx.select(fields).from(jobRoles).where(own).for('update');
-      if (!current) {
-        return { refused: 'not_found' };
-      }
-      if (!current.manual) {
-        return { refused: 'synced' };
-      }
-      if (current.name === title) {
-        return current;
-      }
-      const [renamed] = await tx.update(jobRoles).set({ name: title }).where(own).returning(fields);
-      await recordAudit(tx, actor, { action: 'job_role.renamed', targetId: jobId, details: {} });
-      return renamed;
-    });
+    return await db.transaction<Saved>((tx) =>
+      previous ? renameTitle(tx, actor, title, previous) : createTitle(tx, actor, title),
+    );
   } catch (error) {
     if (
       sqlStateOf(error) === SQLSTATE.unique &&
