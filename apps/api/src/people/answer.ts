@@ -45,6 +45,7 @@ const REFUSALS: Record<Refusal, () => ApiError> = {
   own_field_gone: conflict('This field is no longer there'),
   own_value_wrong: () =>
     new ApiError('validation_failed', 'This is not something the field can hold'),
+  own_choice_gone: conflict('This choice is no longer in the list'),
   own_value_moved: conflict('Someone else changed this, so nothing was saved'),
   // Not who: the caller may not be allowed to see them.
   own_value_taken: conflict('Somebody already has this, and no two people can have the same'),

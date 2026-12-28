@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditAbout, personRow, policy, seedActor } from '../../__tests__/people.js';
@@ -106,7 +107,19 @@ describe('a value is refused', () => {
 
   it('that is a choice of another list', async () => {
     const [field, other] = [await lists(), await lists()];
-    expect(await set(field.id, other.options[0].id)).toEqual(refusal('own_value_wrong', field.id));
+    expect(await set(field.id, other.options[0].id)).toEqual(refusal('own_choice_gone', field.id));
+  });
+
+  it('that is a choice somebody deleted since, also when a new one has its name', async () => {
+    const { id, options } = await lists();
+    const [sales, it] = options;
+    const again = [{ key: randomUUID(), name: sales.name }, it];
+    for (const [revision, given] of [[it], again].entries()) {
+      const changed = await changeOwnField(t.db, actor, id, { revision, options: given }, RULES);
+      expect(changed).toMatchObject({ ok: true });
+      expect(await set(id, sales.id)).toEqual(refusal('own_choice_gone', id));
+    }
+    expect(await values()).toEqual([]);
   });
 
   it('for a field that is gone, or of another company, with all that came with it', async () => {
@@ -179,5 +192,13 @@ describe('two admins at one person', () => {
       { id: one.id, value: 'first' },
       { id: two.id, value: 'second' },
     ]);
+  });
+
+  it('the choice that was seen is the same one however its id is typed', async () => {
+    const { id, options } = await lists();
+    const [sales, it] = options;
+    await set(id, sales.id);
+    const was = { ownFields: [{ id, value: sales.id.toUpperCase() }] };
+    expect(await save({ ownFields: [{ id, value: it.id }], was })).toMatchObject({ ok: true });
   });
 });

@@ -9,8 +9,10 @@ import { valueColumns, valueOf } from './values-read.js';
 export type OwnValueRefusal =
   /** There is no such field, or no longer. */
   | 'own_field_gone'
-  /** The field holds something of another kind, or the choice is not in its list. */
+  /** The field holds something of another kind. */
   | 'own_value_wrong'
+  /** The choice is not in the list of the field, or no longer. */
+  | 'own_choice_gone'
   /** Someone else changed it since the sender looked. */
   | 'own_value_moved'
   /** The field is unique, and somebody has this already. */
@@ -144,8 +146,8 @@ async function write(tx: Transaction, of: Of, changes: readonly Change[]): Promi
 
 const isSame = (one: Value | null, other: Value | null): boolean => one === other;
 // The id of a choice is the same id however it was typed.
-const asStored = ({ kind }: Field, value: Value | null): Value | null =>
-  kind === 'choice' && isUuid(value) ? value.toLowerCase() : value;
+const asStored = (field: Field | undefined, value: Value | null): Value | null =>
+  field?.kind === 'choice' && isUuid(value) ? value.toLowerCase() : value;
 
 /**
  * Saves what a person has in some fields, and answers with those that are something else by now.
@@ -161,7 +163,7 @@ export async function writeOwnValues(
   const ids = given.map(({ id }) => id);
   const fields = await holdFields(tx, of, ids);
   const stored = await storedOf(tx, of, ids);
-  const seen = new Map(was.map(({ id, value }) => [id, value]));
+  const seen = new Map(was.map(({ id, value }) => [id, asStored(fields.get(id), value)]));
   const asked = given.map(({ id, value }): Change => {
     const field = fields.get(id) as Field;
     return { field, value: asStored(field, value) };
@@ -175,7 +177,7 @@ export async function writeOwnValues(
     ({ field, value }) => value !== null && !fitsKind(field.kind, value),
   );
   refuse('own_value_wrong', idsOf(wrong));
-  refuse('own_value_wrong', idsOf(await notInList(tx, changes)));
+  refuse('own_choice_gone', idsOf(await notInList(tx, changes)));
   refuse('own_value_taken', await takenIn(tx, of, changes));
   await write(tx, of, changes);
   return idsOf(changes);
@@ -184,7 +186,7 @@ export async function writeOwnValues(
 const RACES: ReadonlyMap<string | undefined, OwnValueRefusal> = new Map([
   // Two people were given the same at one moment, or a choice was deleted at that moment.
   ['person_field_values_unique_text', 'own_value_taken'],
-  ['person_field_values_option_field_fk', 'own_value_wrong'],
+  ['person_field_values_option_field_fk', 'own_choice_gone'],
 ] as const);
 
 /** Why nothing was saved, also when only the database noticed. Then it is not known in which field. */
