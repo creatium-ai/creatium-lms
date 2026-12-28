@@ -44,6 +44,8 @@ export const Heading = styled('h3')(({ theme }) => ({
   '& + dl': { paddingTop: 0, borderTop: 0 },
 }));
 
+export const LessonTitle = styled(Heading)({ overflowWrap: 'anywhere' });
+
 export const More = styled(Button)({ '&&': { height: 44, paddingInline: 0 } });
 
 /** What can be changed, and under it, in words only, the way to take someone out. */

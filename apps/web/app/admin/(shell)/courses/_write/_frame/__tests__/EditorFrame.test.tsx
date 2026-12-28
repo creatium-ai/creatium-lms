@@ -65,6 +65,16 @@ afterEach(() => {
 });
 
 describe('optional lesson editor frame', () => {
+  it('checks a page from Tools and returns to writing with Escape', async () => {
+    const { body } = await show();
+    await choose('Tools', 'Check accessibility');
+    expect(screen.getByText('No issues found.')).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByText('No issues found.')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(body));
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
   it('shows Saved on a loaded page without writing it again', async () => {
     await show();
     expect(screen.getByRole('status').textContent).toBe('Saved');
