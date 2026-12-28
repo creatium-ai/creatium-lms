@@ -1,9 +1,10 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { changePerson } from '../people/change.js';
 import { deactivate } from '../people/status.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { personInvites } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { isLive } from './end.js';
 import { issueLink, isWaiting, liveInviteOf, recordInviteChange } from './link.js';
 import {
   type CancelOutcome,
@@ -52,6 +53,23 @@ export async function cancelInvite(
     return found ? deactivate(scene, target) : undefined;
   });
   return outcome.ok && !found ? NO_INVITE : outcome;
+}
+
+/**
+ * Notes that the mail for a link is begun, right before it is. Without it a mail that was never
+ * begun, as after a stop of the server, could not be told from one that got no answer. False when
+ * the link was replaced or its invite is over.
+ */
+export async function beginInviteMail(
+  db: Database,
+  { inviteId, tokenHash }: { inviteId: string; tokenHash: string },
+): Promise<boolean> {
+  const begun = await db
+    .update(personInvites)
+    .set({ mailBegunAt: sql`now()` })
+    .where(and(eq(personInvites.id, inviteId), eq(personInvites.tokenHash, tokenHash), isLive))
+    .returning({ id: personInvites.id });
+  return begun.length > 0;
 }
 
 /** How the mail for a link went. A link replaced in the meantime keeps its own outcome. */
