@@ -1,17 +1,27 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState, type JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../../test/render';
+import type { PageWriterProps } from '../../../_write/PageWriter';
 import { LibraryScreen } from '../../LibraryScreen';
 import type { LibraryCard, LibraryView } from '../../load';
 
 const actions = vi.hoisted(() => ({ changeItemAction: vi.fn(), archiveItemAction: vi.fn() }));
 vi.mock('../actions', () => actions);
-vi.mock('../../actions', () => ({ addItemAction: vi.fn() }));
+const pages = vi.hoisted(() => ({ keepPageAction: vi.fn() }));
+vi.mock('../../actions', () => ({ addItemAction: vi.fn(), ...pages }));
 vi.mock('../../../_write/Writer', () => ({
-  Writer: ({ title, pageId }: { title: string; pageId: string }) => (
-    <p data-testid="writer">{`${title} ${pageId}`}</p>
+  Writer: ({ title, pageId, onWritten, onClose }: PageWriterProps) => (
+    <>
+      <p data-testid="writer">{`${title} ${pageId}`}</p>
+      <input
+        aria-label="Page title"
+        onChange={({ target: { value } }) => onWritten({ title: value, pageId: pageId ?? '' })}
+      />
+      <button onClick={() => void onClose()}>Done</button>
+    </>
   ),
 }));
 vi.mock(
@@ -42,7 +52,7 @@ const UPLOAD: LibraryCard = {
   updatedAt: '2026-12-02T10:00:00.000Z',
   courseId: 'c1',
 };
-const view = (rows: LibraryCard[], state = NOW, more = {}): LibraryView => ({
+const view = (rows: LibraryCard[], state: LibraryView['state'] = NOW, more = {}): LibraryView => ({
   ...{ kind: 'rows', state, rows, next: null, recovered: false, total: rows.length },
   ...more,
 });
@@ -83,9 +93,10 @@ describe('the actions of an item', () => {
   });
 });
 
+const { content: _, ...rest } = PAGE;
+const written: LibraryCard = { ...rest, kind: 'page', pageId: 'page-1' };
+
 describe('a page that was written here', () => {
-  const { content: _, ...rest } = PAGE;
-  const written: LibraryCard = { ...rest, kind: 'page', pageId: 'page-1' };
   const writer = () => screen.getByTestId('writer').textContent;
 
   it('opens to be written from its card', async () => {
@@ -99,6 +110,54 @@ describe('a page that was written here', () => {
     await choose('Edit');
     expect(writer()).toBe('Our pricing page page-1');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+type Renamed = Pick<LibraryCard, 'title'>;
+
+/** The library with a search for "pricing" on: it shows what matches, each time it is read. */
+function searched(items: LibraryCard[]) {
+  let stored = items;
+  let readAgain = (): void => undefined;
+  const found = () => stored.filter((item) => /pricing/i.test(item.title));
+  function Page(): JSX.Element {
+    const [rows, setRows] = useState(found);
+    readAgain = () => setRows(found());
+    return <LibraryScreen view={view(rows, { ...NOW, q: 'pricing' })} />;
+  }
+  renderInTheme(<Page />);
+  return {
+    rename: (id: string, change: Renamed) => {
+      stored = stored.map((item) => (item.id === id ? { ...item, ...change } : item));
+    },
+    readAgain: () => readAgain(),
+  };
+}
+
+/** The renamed one is gone, the other one is still there, and the list around it has the focus. */
+async function focusOnItems(): Promise<void> {
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Actions for Our pricing page' })).toBeNull(),
+  );
+  expect(menu('Pricing in brief')).toBeTruthy();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Library items' })),
+  );
+}
+
+describe('writing a new title over a page that a search found', () => {
+  it('moves focus to the items when it takes the page out of the search', async () => {
+    const library = searched([written, { ...PAGE, id: '2', title: 'Pricing in brief' }]);
+    pages.keepPageAction.mockImplementation(async ({ id, title }: Renamed & { id: string }) => {
+      library.rename(id, { title });
+      return { kind: 'kept', id };
+    });
+    navigation.refresh.mockImplementationOnce(library.readAgain);
+    await choose('Edit');
+    await userEvent.click(screen.getByRole('textbox', { name: 'Page title' }));
+    await userEvent.paste('Our fees');
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await focusOnItems();
   });
 });
 
@@ -128,16 +187,18 @@ describe('editing an item', () => {
   });
 
   it('moves focus to the items when its new title takes it out of the search', async () => {
-    actions.changeItemAction.mockResolvedValue({ kind: 'changed', title: 'Our pricing page!' });
-    const { rerender } = renderInTheme(<LibraryScreen view={view([PAGE])} />);
+    const library = searched([PAGE, { ...PAGE, id: '2', title: 'Pricing in brief' }]);
+    actions.changeItemAction.mockImplementation(async (id: string, change: Renamed) => {
+      library.rename(id, change);
+      library.readAgain();
+      return { kind: 'changed', title: change.title };
+    });
     await choose('Edit');
-    await userEvent.type(title(), '!');
+    await userEvent.clear(title());
+    await userEvent.type(title(), 'Our fees');
     await save();
-    expect(await screen.findByText('Our pricing page! is saved.')).toBeTruthy();
-    rerender(<LibraryScreen view={view([UPLOAD])} />);
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Library items' })),
-    );
+    expect(await screen.findByText('Our fees is saved.')).toBeTruthy();
+    await focusOnItems();
   });
 
   it('sends nothing when nothing changed', async () => {

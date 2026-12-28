@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import { useFocusKept } from '../../../../_ui/useFocusKept';
 import type { SectionMessage } from '../../_course/section-parts';
-import { LIBRARY_LIST_ID } from '../library-state';
+import { libraryList } from '../library-list';
 import type { LibraryCard, LibraryView } from '../load';
 import { archiveItemAction } from './actions';
 import { archivedText, notArchived, restoredText, savedText } from './change-copy';
@@ -17,8 +17,6 @@ interface Asked {
   kind: 'edit' | 'archive';
   item: LibraryCard;
 }
-
-const libraryList = () => document.getElementById(LIBRARY_LIST_ID);
 
 /** What is open for an item. Once it is done its card may leave the list. */
 function useAsked(view: LibraryView, say: (said: SectionMessage) => void) {

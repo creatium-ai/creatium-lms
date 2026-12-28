@@ -30,7 +30,8 @@ const rename = (title: string) => {
 };
 const sent = () => api.changeLibraryItem.mock.calls.map(([, body]) => body as unknown);
 
-const show = () => renderHook(() => useLibraryPage(vi.fn(), vi.fn())).result;
+const show = () =>
+  renderHook(() => useLibraryPage({ onAdded: vi.fn(), onChanged: vi.fn() })).result;
 type Shown = ReturnType<typeof show>;
 const write = (shown: Shown, title: string, pageId = PAGE) =>
   act(async () => shown.current.written({ title, pageId }));

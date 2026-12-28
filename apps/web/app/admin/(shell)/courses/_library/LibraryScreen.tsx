@@ -36,7 +36,7 @@ function useScreen(view: LibraryView) {
     }
   };
   const onStart = () => setSaid(null);
-  const adding = useAdding({ onStart, onAdded, onChanged: router.refresh });
+  const adding = useAdding({ shown: view, onStart, onAdded, onChanged: router.refresh });
   // A page has no form: changing it is writing it.
   const ask: AskItem = (kind, item) => {
     setSaid(null);

@@ -6,13 +6,28 @@ import { MOCK_API_PORT } from '../mock-api/personas';
 const MODULES_OF = (courseId: string) =>
   `http://localhost:${MOCK_API_PORT}/courses/${courseId}/modules`;
 
-/** The mock API keeps no written pages, so the test answers for the one of a lesson itself. */
+/** The mock API keeps no written pages, so the test answers for the one of a lesson or an item itself. */
 async function answerPage(page: Page, pageId: string): Promise<void> {
   await page.route('**/admin-api/lesson-pages/**', async (route) => {
     const isSave = route.request().method() === 'PUT';
     const doc = { type: 'doc', content: [] };
     await route.fulfill({ json: { id: pageId, revision: 1, ...(isSave ? {} : { doc }) } });
   });
+}
+
+/** Adds a page that was written here to the library. */
+export async function addWrittenItem(
+  page: Page,
+  request: APIRequestContext,
+  { token, title }: { token: string; title: string },
+): Promise<void> {
+  const pageId = randomUUID();
+  await answerPage(page, pageId);
+  const answer = await request.post(`http://localhost:${MOCK_API_PORT}/library-items`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: { title, description: null, content: { kind: 'page', pageId }, thumbnailUrl: null },
+  });
+  expect(answer.ok(), 'mock API took the page').toBe(true);
 }
 
 export interface WrittenLesson {
