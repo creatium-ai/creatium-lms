@@ -24,7 +24,8 @@ describe('lessons that open in order', () => {
   it('keeps the whole condition for themes and skips a locked first choice', () => {
     const opensAfter = {
       id: ITEMS.game,
-      title: 'you pass Pricing game',
+      title: 'Pricing game',
+      condition: 'you pass Pricing game',
       alternatives: [ITEMS.game],
     };
     const data = changed(outline(), (item) =>

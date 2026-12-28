@@ -22,6 +22,42 @@ function shownPhoto(course: SavedCourse, values: FormValues): string | undefined
   return hasOne || values.title === course.title ? undefined : defaultPhotoOf(course.title)?.name;
 }
 
+/** Which picture the form knows of. One of its own may be stored since, when that got no answer. */
+const pictureSeen = ({ coverVersion = null }: SavedCourse, isPictureLost: boolean) => ({
+  coverVersion,
+  ...(isPictureLost ? { coverBefore: coverVersion } : {}),
+});
+
+/** The first request succeeded even if the separate upload was refused. */
+function afterUpload(result: Extract<SaveResult, { kind: 'saved' }>, sent: SaveResult): SaveResult {
+  if (sent.kind === 'changed_meanwhile') {
+    return { ...sent, detailsSaved: true };
+  }
+  if (sent.kind === 'saved') {
+    return result;
+  }
+  return {
+    kind: 'no_picture',
+    ...(sent.kind === 'no_picture' ? sent : {}),
+    updatedAt: result.updatedAt,
+  };
+}
+
+function usePictureChoice(course: SavedCourse) {
+  const [upload, setUpload] = useState<PictureBody | null>(null);
+  const [isPictureLost, setIsPictureLost] = useState(false);
+  const saved = loadedPictureOf(course);
+  const own = addressOf(upload) ?? saved;
+  const keepSaved = () => {
+    setUpload(null);
+    setIsPictureLost(false);
+  };
+  /** What is chosen now: here, or before. */
+  const photoOf = ({ coverPhoto }: FormValues): string =>
+    coverPhoto || (own === null ? (course.coverPhoto ?? '') : '');
+  return { upload, isPictureLost, setIsPictureLost, own, saved, keepSaved, photoOf, setUpload };
+}
+
 /** The picture of a saved course while it is changed, and saving it with the rest. */
 export function useSavedCover(
   { course, rules, initial }: SeenForm,
@@ -29,13 +65,8 @@ export function useSavedCover(
 ) {
   const [knownAt, setKnownAt] = useState(course.updatedAt);
   const category = useShownCategory(initial.category, knownAt);
-  const [upload, setUpload] = useState<PictureBody | null>(null);
-  const [isPictureLost, setIsPictureLost] = useState(false);
-  const asked = isPictureLost ? { ...opened, coverBefore: course.coverVersion ?? null } : opened;
-  const own = addressOf(upload) ?? loadedPictureOf(course);
-  /** What is chosen now: here, or before. */
-  const photoOf = ({ coverPhoto }: FormValues): string =>
-    coverPhoto || (own === null ? (course.coverPhoto ?? '') : '');
+  const { upload, isPictureLost, setIsPictureLost, ...choice } = usePictureChoice(course);
+  const asked = { ...opened, ...pictureSeen(course, isPictureLost) };
 
   const save = async (values: FormValues): Promise<SaveResult> => {
     const result = await changeCourseAction(course.id, {
@@ -56,14 +87,11 @@ export function useSavedCover(
     if (result.kind !== 'saved' || upload === null || values.coverPhoto !== '') {
       return result;
     }
-    const sent = await sendPictureAction(course.id, upload).catch(() => UNANSWERED);
+    const picture = { ...upload, coverVersion: asked.coverVersion };
+    const sent = await sendPictureAction(course.id, picture).catch(() => UNANSWERED);
     // Refused the next time, the one before may be stored all the same.
     setIsPictureLost((before) => before || isUncertain(sent));
-    if (sent.kind === 'saved') {
-      return result;
-    }
-    const { updatedAt } = result;
-    return { kind: 'no_picture', ...(sent.kind === 'no_picture' ? sent : {}), updatedAt };
+    return afterUpload(result, sent);
   };
-  return { own, photoOf, setUpload, hasUpload: upload !== null, save };
+  return { ...choice, hasUpload: upload !== null, save };
 }

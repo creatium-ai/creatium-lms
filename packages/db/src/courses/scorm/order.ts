@@ -28,6 +28,7 @@ export const orderColumns = {
   order: scormPackages.lessonOrder,
   upload: scormPackages.storagePrefix,
   status: sql<string | null>`coalesce(nullif(${scormAttempts.success},'unknown'),
+ case when ${attempts.completedAt} is not null then 'completed' end,
  ${scormAttempts.live}->>'lessonStatus',${scormAttempts.base}->>'lessonStatus')`,
 };
 
@@ -40,6 +41,7 @@ interface Answer {
   met: boolean;
   words: string;
   ids: string[];
+  closed?: string;
 }
 type Members = Map<string, OrderedLesson>;
 
@@ -66,7 +68,8 @@ function leaf(
   const title = '"' + lesson.title + '"';
   const met = rule.status ? status === rule.status : ['passed', 'completed'].includes(status);
   const words = description(title, rule.status, negative);
-  return { met: negative ? !met : met, words, ids: [lesson.id] };
+  const closed = negative && !rule.status && met ? 'You already completed ' + title : undefined;
+  return { met: negative ? !met : met, words, ids: [lesson.id], closed };
 }
 
 function wording(answers: Answer[], minimum: number) {
@@ -84,34 +87,35 @@ function wording(answers: Answer[], minimum: number) {
 }
 
 // A removed or replaced member is waived, even under negation.
-function evaluate(rule: Rule, members: Members): Answer | undefined {
+function evaluate(rule: Rule, members: Members, negative = false): Answer | undefined {
   if ('id' in rule) {
-    return leaf(rule, members);
+    return leaf(rule, members, negative);
   }
   if ('not' in rule) {
-    if ('id' in rule.not) {
-      return leaf(rule.not, members, true);
-    }
-    const answer = evaluate(rule.not, members);
-    return (
-      answer && {
-        ...answer,
-        met: !answer.met,
-        words: 'the following is false (' + answer.words + ')',
-      }
-    );
+    return evaluate(rule.not, members, !negative);
   }
-  const answers = rule.of.flatMap((child) => evaluate(child, members) ?? []);
+  const answers = rule.of.flatMap((child) => evaluate(child, members, negative) ?? []);
   const minimum = rule.minimum - (rule.of.length - answers.length);
   if (minimum < 1) {
     return;
   }
-  const met = answers.filter((a) => a.met).length >= minimum;
-  const ids = answers.filter((a) => a.met === met).flatMap((a) => a.ids);
-  return { met, words: wording(answers, minimum), ids };
+  // Fewer than n matches means at least length - n + 1 non-matches.
+  return threshold(answers, negative ? answers.length - minimum + 1 : minimum);
+}
+
+function threshold(answers: Answer[], minimum: number): Answer {
+  const possible = answers.filter((a) => !a.closed);
+  const closed = answers.find((a) => a.closed);
+  if (possible.length < minimum && closed) {
+    return closed;
+  }
+  const met = possible.filter((a) => a.met).length >= minimum;
+  const ids = possible.filter((a) => a.met === met).flatMap((a) => a.ids);
+  return { met, words: wording(possible, minimum), ids };
 }
 
 function check(members: Members, waiting: Map<string, LessonBefore>) {
+  const titles = new Map([...members.values()].map((item) => [item.id, item.title]));
   for (const { id, state, order } of members.values()) {
     if (state !== 'not_started' || !order?.rule) {
       continue;
@@ -120,10 +124,16 @@ function check(members: Members, waiting: Map<string, LessonBefore>) {
     if (!answer || answer.met) {
       continue;
     }
-    const before = waiting.get(id);
-    const title = before ? 'you finish "' + before.title + '" and ' + answer.words : answer.words;
-    const alternatives = before ? [before.id, ...answer.ids] : answer.ids;
-    waiting.set(id, { id: alternatives[0], title, alternatives });
+    const first = answer.ids[0];
+    const title = titles.get(first);
+    if (title !== undefined) {
+      waiting.set(id, {
+        id: first,
+        title,
+        condition: answer.closed ?? answer.words,
+        alternatives: answer.closed ? [] : answer.ids,
+      });
+    }
   }
 }
 

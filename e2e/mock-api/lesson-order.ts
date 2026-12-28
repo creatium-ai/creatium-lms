@@ -5,12 +5,32 @@ import { itemsOf, type MockEnrolment } from './courses.ts';
 export interface LessonBefore {
   id: string;
   title: string;
+  condition?: string;
   alternatives?: string[];
 }
 
 /** The lesson that one of a course has to wait for, if it has to. */
 export function opensAfter(course: MockEnrolment, itemId: string): LessonBefore | undefined {
-  return packageRule(course, itemId) ?? inOrder(course, itemId);
+  const rule = packageRule(course, itemId);
+  const before = inOrder(course, itemId);
+  if (!before) {
+    return rule;
+  }
+  const canContinue = itemsOf(course).some(
+    ({ course: item, completedAt }) =>
+      !completedAt && !packageRule(course, item.id) && !inOrder(course, item.id),
+  );
+  if (!canContinue) {
+    return rule;
+  }
+  if (rule) {
+    return {
+      ...before,
+      condition: 'you finish "' + before.title + '" and ' + rule.condition,
+      alternatives: [before.id, rule.id],
+    };
+  }
+  return before;
 }
 function packageRule(course: MockEnrolment, itemId: string): LessonBefore | undefined {
   if (course.course.prerequisite) {
@@ -19,7 +39,7 @@ function packageRule(course: MockEnrolment, itemId: string): LessonBefore | unde
     const target = items[4];
     if (target?.course.id === itemId && !target.attempt && prior && !prior.completedAt) {
       const { id, title } = prior.course;
-      return { id, title: 'you pass or complete "' + title + '"', alternatives: [id] };
+      return { id, title, condition: 'you pass or complete "' + title + '"', alternatives: [id] };
     }
   }
   return undefined;

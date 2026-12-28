@@ -1,7 +1,8 @@
-import { and, eq, isNull, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import {
   attempts,
   courseItems,
+  courseModules,
   courses,
   enrolments,
   scormPackages,
@@ -9,25 +10,17 @@ import {
 } from '../schema.js';
 import type { Database } from '../sign-in.js';
 import {
-  applyOrders,
   currentPackage,
   orderColumns,
   ownRun,
   type OrderedLesson,
 } from '../courses/scorm/order.js';
-import { stateOf } from '../courses/items/in-order.js';
+import { stateOf, waitingIn } from '../courses/items/in-order.js';
 import { stillOpen } from '../courses/access.js';
 import { type Learner, visibleTo } from '../courses/my-course.js';
 
 const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and courses.published
   and ${stillOpen(sql`enrolments`)}`;
-
-/**
- * Whether the lesson waits for another: the rule of `opensAfterIn`, held to the same table of
- * cases. What was started or completed stays open; else no lesson before it may be left to do.
- */
-const LOCKED = sql`courses.in_order and a.id is null
-  and coalesce(bool_or(a.completed_at is null) over before_it, false)`;
 
 /**
  * The lessons a search looks in, and the only place that says which: every lesson of every course
@@ -42,16 +35,13 @@ const LOCKED = sql`courses.in_order and a.id is null
  */
 export const lessonsSearched = (learner: Learner, blocked: string[] = []): SQL => sql`
   select courses.id as course_id, courses.title as course_title, i.id as item_id, i.kind,
-    i.title, i.description, case when ${LOCKED} or i.id = any(${sql.param(blocked)}::uuid[]) then null else i.page_id end as page_id,
+    i.title, i.description, case when i.id = any(${sql.param(blocked)}::uuid[]) then null else i.page_id end as page_id,
     enrolments.created_at as enrolled_at, m.position as module_position, i.position as item_position
   from enrolments
   join courses on courses.id = enrolments.course_id
   join course_items i on i.course_id = courses.id and i.removed_at is null
   join course_modules m on m.id = i.module_id
-  left join attempts a on a.enrolment_id = enrolments.id and a.item_id = i.id
   where ${openTo(learner)} and courses.has_modules
-  window before_it as (partition by enrolments.id order by m.position, i.position
-    rows between unbounded preceding and 1 preceding)
   union all
   select courses.id, courses.title, null, courses.kind, null, courses.description, null,
     enrolments.created_at, 0, 0
@@ -60,11 +50,12 @@ export const lessonsSearched = (learner: Learner, blocked: string[] = []): SQL =
   where ${openTo(learner)} and not courses.has_modules
     and courses.kind is not null`;
 
-// Only package lessons can have these rules. Scope the upload map to one course at a time.
+// Evaluate each course in display order, including lessons without packages.
 export async function lockedPackages(db: Database, learner: Learner) {
   const rows = await db
     .select({
       courseId: courses.id,
+      inOrder: courses.inOrder,
       id: courseItems.id,
       title: courseItems.title,
       completedAt: attempts.completedAt,
@@ -74,20 +65,20 @@ export async function lockedPackages(db: Database, learner: Learner) {
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .innerJoin(courseItems, eq(courseItems.courseId, courses.id))
-    .innerJoin(scormPackages, currentPackage)
+    .innerJoin(courseModules, eq(courseModules.id, courseItems.moduleId))
+    .leftJoin(scormPackages, currentPackage)
     .leftJoin(
       attempts,
       and(eq(attempts.enrolmentId, enrolments.id), eq(attempts.itemId, courseItems.id)),
     )
     .leftJoin(scormAttempts, ownRun)
-    .where(
-      and(openTo(learner), isNull(courseItems.removedAt), isNotNull(scormPackages.lessonOrder)),
-    );
-  const grouped = new Map<string, OrderedLesson[]>();
+    .where(and(openTo(learner), isNull(courseItems.removedAt)))
+    .orderBy(courseModules.position, courseItems.position);
+  const grouped = new Map<string, (OrderedLesson & { inOrder: boolean })[]>();
   for (const row of rows) {
     const group = grouped.get(row.courseId) ?? [];
     group.push({ ...row, state: stateOf(row.attemptId ? row : null) });
     grouped.set(row.courseId, group);
   }
-  return [...grouped.values()].flatMap((group) => [...applyOrders(group, new Map()).keys()]);
+  return [...grouped.values()].flatMap((group) => [...waitingIn(group, group[0].inOrder).keys()]);
 }

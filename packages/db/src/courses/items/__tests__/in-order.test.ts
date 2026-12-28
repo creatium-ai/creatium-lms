@@ -63,20 +63,22 @@ describe('package conditions in a learner outline', () => {
   }
   it('offers both options for either, and counts the members of a set', () => {
     expect(answer({ minimum: 1, of: choices.slice(0, 2) })).toMatchObject({
-      title: expect.stringContaining(' or '),
+      condition: expect.stringContaining(' or '),
       alternatives: ['A', 'B'],
     });
     expect(answer({ minimum: 1, of: choices }, 'passed')).toBeUndefined();
     expect(answer({ minimum: 2, of: choices }, 'completed')).toMatchObject({
-      title: expect.stringContaining('at least 2'),
+      condition: expect.stringContaining('at least 2'),
       alternatives: ['B', 'C'],
     });
   });
+  it('only offers a possible alternative after completion excludes one branch', () => {
+    const rule = { minimum: 1, of: [{ not: { id: 'A' } }, { id: 'B' }] };
+    expect(answer(rule, 'completed')).toMatchObject({ id: 'B', title: 'B', alternatives: ['B'] });
+  });
   it('distinguishes a pass from completion and never recommends finishing a negated lesson', () => {
-    expect(answer({ id: 'A', status: 'passed' }, 'completed')?.title).toBe('you pass "A"');
-    expect(answer({ not: { id: 'A' } }, 'passed')?.title).toBe(
-      'you have yet to pass or complete "A"',
-    );
+    expect(answer({ id: 'A', status: 'passed' }, 'completed')?.condition).toBe('you pass "A"');
+    expect(answer({ not: { id: 'A' } }, 'passed')?.condition).toBe('You already completed "A"');
     expect(answer({ not: { id: 'A' } }, 'failed')).toBeUndefined();
   });
 });

@@ -1,5 +1,9 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { newPackage } from '../../__tests__/scorm-seeds.js';
+import { addScormLessons } from '../../courses/scorm/lessons.js';
+import { launchItem } from '../../courses/items/launch.js';
+import { findMyOutline } from '../../courses/items/outline.js';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { applyAll, joinGroup } from '../../__tests__/enrolment-rules.js';
 import { seedLibraryItem } from '../../__tests__/library-seeds.js';
@@ -33,6 +37,26 @@ let mover: string;
 let toolId: string;
 let toolLesson: string;
 let rules: Awaited<ReturnType<typeof addRules>>;
+let moved: Awaited<ReturnType<typeof seedPackage>>;
+async function seedPackage() {
+  const who = await seedInModules(old.db, oak, []);
+  const upload = newPackage(who.courseId);
+  const lessons = ['A', 'B'].map((title) => ({
+    title,
+    settings: upload.settings,
+    launchHref: upload.launchHref,
+    lessonOrder: { identifier: title, ...(title === 'B' && { rule: { id: 'A' } }) },
+  }));
+  const added = await addScormLessons(
+    old.db,
+    { organisationId: oak, id: null, requestId: null },
+    { ...upload, moduleId: who.module.id, groups: [{ title: null, lessons }] },
+  );
+  if (added.status !== 'added') {
+    throw Error(added.status);
+  }
+  return { ...who, itemId: added.itemIds[1] };
+}
 let copy: Copy;
 let counts: MovedCounts;
 let adminId: string;
@@ -63,6 +87,7 @@ beforeAll(async () => {
   await seedLibraryItem(old.db, oak, { title: 'First call', ...FRAMED });
   await seedToolLesson();
   rules = await addRules(old.db, oak);
+  moved = await seedPackage();
   copy = await copyOf(old.db, oak);
   counts = await countMovedRows(old.db, oak);
 });
@@ -92,6 +117,16 @@ const companies = async () =>
   (await t.db.select({ id: organisations.id }).from(organisations)).map(({ id }) => id);
 
 describe('writing a company into a new LMS', () => {
+  it('checks package rules on the receiving server', async () => {
+    await arrive(t.db, adminId, copy);
+    await finish();
+    const result = await findMyOutline(t.db, moved);
+    expect(result).toMatchObject({
+      status: 'found',
+      outline: { modules: [{ items: [{}, { opensAfter: { title: 'A' } }] }] },
+    });
+    expect((await launchItem(t.db, moved)).status).toBe('opens_after');
+  });
   // The database enrolls people by itself. This is what fails when it does so during a move.
   it('gives back exactly what was read: no second enrollment and no new due date', async () => {
     await arrive(t.db, adminId, copy);

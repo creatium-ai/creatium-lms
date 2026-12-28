@@ -104,6 +104,7 @@ function Stage({ live, place, paths }: StageProps): JSX.Element {
       <LockedLesson
         outline={outline}
         after={item.opensAfter.title}
+        condition={item.opensAfter.condition}
         alternatives={item.opensAfter.alternatives}
       />
     );

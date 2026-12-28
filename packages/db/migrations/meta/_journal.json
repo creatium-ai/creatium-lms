@@ -619,10 +619,24 @@
       "breakpoints": true
     },
     {
-      "idx": 88,
+      "idx": 90,
       "version": "7",
-      "when": 1798448966974,
-      "tag": "0088_scorm_lesson_order",
+      "when": 1798425865674,
+      "tag": "0090_invite_mail_begun",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798457098925,
+      "tag": "0091_brand_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798471475927,
+      "tag": "0093_scorm_lesson_order",
       "breakpoints": true
     }
   ]

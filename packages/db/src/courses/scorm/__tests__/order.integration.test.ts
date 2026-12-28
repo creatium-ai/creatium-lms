@@ -12,7 +12,16 @@ import {
 import { seedPage } from '../../../__tests__/page-seeds.js';
 import { searchMyLessons } from '../../../lesson-search/search.js';
 import { findMyItemPage } from '../../../lesson-pages/mine.js';
-import { courses, courseItems, auditEvents } from '../../../schema.js';
+import {
+  courses,
+  enrolments,
+  courseItems,
+  auditEvents,
+  scormAttempts,
+  scormPackages,
+} from '../../../schema.js';
+import { copyCourse } from '../../copy/index.js';
+import { unnamed } from '../../../__tests__/course-seeds.js';
 import { launchItem } from '../../items/launch.js';
 import { findMyOutline } from '../../items/outline.js';
 import { addScormLessons } from '../lessons.js';
@@ -26,18 +35,33 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
-async function add(who: InModules, rule: ScormOrder['rule'] = { id: 'A' }) {
+async function add(
+  who: InModules,
+  rule: ScormOrder['rule'] = { id: 'A' },
+  names = ['A', 'B'],
+  target = 'B',
+  chain = false,
+) {
   const upload = newPackage(who.courseId);
-  const lessons = ['A', 'B'].map((title) => ({
+  const lessons = names.map((title) => ({
     title,
     launchHref: title + '.html',
     settings: upload.settings,
-    lessonOrder: { identifier: title, ...(title === 'B' && { rule, note: 'A lesson rule' }) },
+    lessonOrder: {
+      identifier: title,
+      ...(chain && title === 'B' && { rule: { id: 'C' } }),
+      ...(title === target && { rule, note: 'A lesson rule' }),
+    },
   }));
   const result = await addScormLessons(
     t.db,
     { organisationId, id: null, requestId: null },
-    { ...upload, moduleId: who.module.id, groups: [{ title: null, lessons }] },
+    {
+      ...upload,
+      warnings: ['shared', 'prerequisite:A lesson rule'],
+      moduleId: who.module.id,
+      groups: [{ title: null, lessons }],
+    },
   );
   if (result.status !== 'added') {
     throw Error(result.status);
@@ -109,7 +133,7 @@ it('follows moves and renames, then waives a removed lesson', async () => {
     .update(courseItems)
     .set({ moduleId: later.id, title: 'Moved', position: 3 })
     .where(eq(courseItems.id, a));
-  expect((await waits(who, b))?.title).toContain('Moved');
+  expect((await waits(who, b))?.title).toBe('Moved');
   expect(await launch(who, b)).toBe('opens_after');
   await hideItem(t.db, a);
   expect(await launch(who, b)).toBe('launched');
@@ -141,4 +165,110 @@ it('requires the course order too', async () => {
   await t.db.update(courses).set({ inOrder: true }).where(eq(courses.id, who.courseId));
   expect(await waits(who, b)).toEqual({ id: a, title: 'A' });
   expect(await launch(who, b)).toBe('opens_after');
+});
+
+async function ordered() {
+  const who = await start();
+  await t.db.update(courses).set({ inOrder: true }).where(eq(courses.id, who.courseId));
+  return who;
+}
+it('opens the later prerequisite when all lessons wait', async () => {
+  const who = await ordered();
+  const [a, b] = await add(who, { id: 'B' }, ['A', 'B'], 'A');
+  expect(await waits(who, a)).toMatchObject({ title: 'B', condition: 'you pass or complete "B"' });
+  expect(await waits(who, b)).toBeUndefined();
+  expect(await launch(who, a)).toBe('opens_after');
+  expect(await launch(who, b)).toBe('launched');
+});
+it('lets a third lesson open past a permanently closed one', async () => {
+  const who = await ordered();
+  const [a, b, last] = await add(who, { not: { id: 'A' } }, ['A', 'B', 'C']);
+  await finish(who, a);
+  expect(await waits(who, b)).toMatchObject({
+    title: 'A',
+    condition: 'You already completed "A"',
+    alternatives: [],
+  });
+  expect(await launch(who, b)).toBe('opens_after');
+  expect(await waits(who, last)).toBeUndefined();
+  expect(await launch(who, last)).toBe('launched');
+});
+async function finish(who: InModules, itemId: string, success: 'unknown' | 'passed' = 'unknown') {
+  const run = await launchScorm(t.db, who, { itemId });
+  await commitCounting(t.db, run.tokenHash, {}, { completed: true, settled: true, success });
+}
+it.each(['completed', 'passed'] as const)('keeps %s during review', async (status) => {
+  const who = await start();
+  const [a, b] = await add(who, { minimum: 2, of: [{ id: 'A' }, { id: 'A', status }] });
+  await finish(who, a, status === 'passed' ? 'passed' : 'unknown');
+  await launchScorm(t.db, who, { itemId: a });
+  await t.db
+    .update(scormAttempts)
+    .set({ live: { lessonStatus: 'incomplete' } })
+    .where(eq(scormAttempts.organisationId, organisationId));
+  expect(await waits(who, b)).toBeUndefined();
+  expect(await launch(who, b)).toBe('launched');
+});
+it('stores shared warnings without duplicating rule notes', async () => {
+  const who = await start();
+  await add(who);
+  const rows = await t.db
+    .select()
+    .from(scormPackages)
+    .where(eq(scormPackages.courseId, who.courseId));
+  expect(rows.map((row) => row.warnings)).toEqual([['shared'], ['shared']]);
+});
+it.each([
+  [1, 'either'],
+  [2, 'two'],
+  [3, 'folder'],
+] as const)('requires %i members for %s', async (minimum) => {
+  const who = await start();
+  const names = ['A', 'B', 'C', 'D'];
+  const of = names.slice(0, minimum === 1 ? 2 : 3).map((id) => ({ id }));
+  const ids = await add(who, { minimum, of }, names, 'D');
+  for (const id of ids.slice(0, minimum)) {
+    expect(await waits(who, ids[3])).toBeDefined();
+    expect(await launch(who, ids[3])).toBe('opens_after');
+    await finish(who, id);
+  }
+  expect(await waits(who, ids[3])).toBeUndefined();
+  expect(await launch(who, ids[3])).toBe('launched');
+});
+
+it('follows a reverse chain across three lessons, including page reads and search', async () => {
+  const who = await ordered();
+  const [a, b, last] = await add(who, { id: 'B' }, ['A', 'B', 'C'], 'A', true);
+  const { pageId } = await seedPage(t.db, organisationId, 'Chain garden');
+  await t.db.update(courseItems).set({ pageId }).where(eq(courseItems.id, last));
+  expect(await findMyItemPage(t.db, { ...who, itemId: last })).toBeDefined();
+  expect(
+    (await searchMyLessons(t.db, { ...who, typed: 'Chain', skip: 0, limit: 5 })).items.map(
+      (i) => i.itemId,
+    ),
+  ).toContain(last);
+  for (const id of [last, b, a]) {
+    expect(await waits(who, id)).toBeUndefined();
+    await finish(who, id);
+  }
+});
+it('enforces the copied rule with the new item ids', async () => {
+  const who = await start();
+  await add(who);
+  const result = await copyCourse(t.db, unnamed(organisationId), who.courseId);
+  if (!result || result === 'copy_deleted') {
+    throw Error('copy failed');
+  }
+  const courseId = result.course.id;
+  await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
+  const { userId } = who;
+  await t.db.insert(enrolments).values({ organisationId, userId, courseId });
+  const request = { organisationId, userId, courseId };
+  const outline = await findMyOutline(t.db, request);
+  if (outline.status !== 'found') {
+    throw Error(outline.status);
+  }
+  const [first, second] = outline.outline.modules[0].items;
+  expect(second.opensAfter?.id).toBe(first.id);
+  expect((await launchItem(t.db, { ...request, itemId: second.id })).status).toBe('opens_after');
 });

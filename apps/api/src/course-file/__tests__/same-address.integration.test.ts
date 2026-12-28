@@ -1,5 +1,5 @@
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
+import { schema, findMyOutline, launchItem } from '@open-lms/db';
 import { seedCourse, seedModule } from '@open-lms/db/testing';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -61,6 +61,22 @@ describe('two lessons of one package with the same address', () => {
     expect(assistant.body.modules[0].lessons[1].prerequisiteNote).toContain('We follow');
     const { course: made } = await w.bringIn(author, await w.download(author, id));
     const rows = await w.db.select().from(scormPackages).where(eq(scormPackages.courseId, made.id));
+    expect(
+      rows.every((row) => !row.warnings.some((note) => note.startsWith('prerequisite:'))),
+    ).toBe(true);
+    const request = { organisationId: w.org, userId: author.id, courseId: made.id };
+    await w.db
+      .update(schema.courses)
+      .set({ published: true })
+      .where(eq(schema.courses.id, made.id));
+    await w.db.insert(schema.enrolments).values(request);
+    const outline = await findMyOutline(w.db, request);
+    if (outline.status !== 'found') {
+      throw Error(outline.status);
+    }
+    const [first, second] = outline.outline.modules[0].items;
+    expect(second.opensAfter?.id).toBe(first.id);
+    expect((await launchItem(w.db, { ...request, itemId: second.id })).status).toBe('opens_after');
     expect(rows.map((row) => row.lessonOrder)).toEqual(
       expect.arrayContaining([
         { identifier: 'item1' },

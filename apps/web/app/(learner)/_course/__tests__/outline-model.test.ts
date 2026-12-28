@@ -106,13 +106,20 @@ describe('the lessons that waited for the one just finished', () => {
   it('keeps a package condition until the server confirms the reported status', () => {
     const opensAfter = {
       id: ITEMS.pricing,
-      title: 'you pass the quiz',
+      title: 'Pricing',
+      condition: 'you pass the quiz',
       alternatives: [ITEMS.pricing],
     };
     const source = changed(outline(), (item) =>
       item.id === ITEMS.game ? { ...item, opensAfter } : item,
     );
     expect(waitsFor(finish(source, ITEMS.pricing), ITEMS.game)).toBe(ITEMS.pricing);
+  });
+  it('does not guess which course waits to lift when a package can change the order', () => {
+    const source = changed(beganAhead(), (item) =>
+      item.id === ITEMS.game ? { ...item, hasPrerequisites: true } : item,
+    );
+    expect(waitsFor(finish(source, ITEMS.welcome), ITEMS.objections)).toBe(ITEMS.welcome);
   });
   it('wait for the nearest earlier one still unfinished', () => {
     const now = finish(beganAhead(), ITEMS.pricing);

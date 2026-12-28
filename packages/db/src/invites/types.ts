@@ -97,6 +97,10 @@ export interface InviteSummary {
   sendCount: number;
   /** Empty when the mail server was never heard back from. */
   mail: InviteMailOutcome | null;
+  /** Empty if sending has not started or the start was never tracked. */
+  mailBegunAt: Date | null;
+  /** Only links issued with tracking can be known to have never started. */
+  queued: boolean;
 }
 
 export interface RoleHeldAnywhere {

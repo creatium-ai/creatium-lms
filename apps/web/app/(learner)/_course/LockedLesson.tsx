@@ -18,15 +18,19 @@ const GoLink = styled(ActionLink)({ lineHeight: 1.35 });
 export function LockedLesson({
   outline,
   after,
+  condition,
   alternatives,
 }: {
   outline: MyOutline;
   after: string;
+  condition?: string;
   alternatives?: string[];
 }): JSX.Element {
-  const next =
-    itemsOf(outline).find((item) => !item.opensAfter && alternatives?.includes(item.id)) ??
-    openNext(outline);
+  const closed = alternatives?.length === 0;
+  const next = closed
+    ? undefined
+    : (itemsOf(outline).find((item) => !item.opensAfter && alternatives?.includes(item.id)) ??
+      openNext(outline));
   return (
     <Message
       tone="neutral"
@@ -39,9 +43,13 @@ export function LockedLesson({
         ) : undefined
       }
     >
-      <b>This lesson is not open yet</b>
+      <b>{closed ? 'This lesson is closed' : 'This lesson is not open yet'}</b>
       <br />
-      {alternatives ? 'Opens when' : 'Opens after'} {after}.
+      {closed ? condition : message(after, condition)}.
     </Message>
   );
+}
+
+function message(title: string, condition?: string) {
+  return condition ? 'Opens when ' + condition : 'Opens after ' + title;
 }

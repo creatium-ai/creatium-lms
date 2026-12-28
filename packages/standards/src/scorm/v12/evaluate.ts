@@ -54,19 +54,21 @@ export function meetsPrerequisite(rule: Prerequisite, states: RecordOfLessons): 
 // Find a witness before accepting a rule. Stop on a decided branch and cap the work even
 // for adversarial combinations of contradictory clauses.
 const BUDGET = 100000;
-export function impossibleRule(rule: Prerequisite): RuleProblem | undefined {
+export function impossibleRule(
+  rule: Prerequisite,
+  budget = { remaining: BUDGET },
+): RuleProblem | undefined {
   const ids = identifiersIn(rule);
   const unique = [...new Set(ids)];
   const states = new Map<string, LessonStatus>();
-  for (const status of LESSON_STATUSES) {
-    if (meetsPrerequisite(rule, new Map(unique.map((id) => [id, status])))) {
-      return;
-    }
+  if (LESSON_STATUSES.some((status) => test(rule, new Map(unique.map((id) => [id, status]))))) {
+    return;
   }
   let left = BUDGET;
   function possible(at: number): boolean {
+    budget.remaining -= ids.length;
     left -= ids.length;
-    if (left < 0 || at > 100) {
+    if (left < 0 || budget.remaining < 0 || at > 100) {
       left = -1;
       return false;
     }

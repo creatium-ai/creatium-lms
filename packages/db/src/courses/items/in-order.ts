@@ -32,7 +32,10 @@ export interface LessonInOrder {
   state: LearnerState;
 }
 
-export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'> & { alternatives?: string[] };
+export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'> & {
+  condition?: string;
+  alternatives?: string[];
+};
 
 /**
  * What each lesson that cannot be opened yet opens after: the last one before it that is still to
@@ -97,5 +100,29 @@ export async function opensLater(
   return waitingIn(lessons, inOrder).has(request.itemId);
 }
 export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
-  return applyOrders(lessons, inOrder ? opensAfterIn(lessons) : new Map());
+  const waiting = applyOrders(lessons, new Map());
+  if (!inOrder) {
+    return waiting;
+  }
+  const course = opensAfterIn(lessons);
+  // A reverse prerequisite must not leave the learner with no way to start.
+  const canContinue = lessons.some(
+    ({ id, state }) => state !== 'completed' && !course.has(id) && !waiting.has(id),
+  );
+  if (!canContinue) {
+    return waiting;
+  }
+  for (const [id, before] of course) {
+    const rule = waiting.get(id);
+    if (!rule) {
+      waiting.set(id, before);
+    } else if (rule.alternatives?.length) {
+      waiting.set(id, {
+        ...before,
+        condition: 'you finish "' + before.title + '" and ' + rule.condition,
+        alternatives: [before.id, ...rule.alternatives],
+      });
+    }
+  }
+  return waiting;
 }

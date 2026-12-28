@@ -6,7 +6,7 @@ import type { MyItem, MyOutline } from '../../_api/my-outline';
 import { launchItem, readOutline, type ClientResult } from '../_client/learner-api';
 import { coverOf } from '../_courses/cover';
 import type { Refusal } from './midway';
-import { itemsOf, placeOf, playableOf, withAttemptAt } from './outline-model';
+import { itemsOf, needsOrderCheck, placeOf, playableOf, withAttemptAt } from './outline-model';
 import type { LivePlayable, Playable } from './use-course';
 import { useLive, type Live } from './use-live';
 
@@ -17,7 +17,7 @@ const LOCKED = 'opens_after';
 const stateOf = (outline: MyOutline): string =>
   [outline, ...itemsOf(outline)]
     .map((lesson) =>
-      'opensAfter' in lesson ? [lesson.state, lesson.opensAfter?.title] : lesson.state,
+      'opensAfter' in lesson ? [lesson.state, JSON.stringify(lesson.opensAfter)] : lesson.state,
     )
     .join();
 
@@ -43,6 +43,7 @@ export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
   const { now, change, launched, refresh, fail } = live;
   const { courseId } = now;
   const itemId = item.id;
+  const checkOrder = needsOrderCheck(now);
   const launch = useCallback(
     async (openIn?: LinkOpening) => launched(await launchItem(courseId, itemId, openIn)),
     [courseId, itemId, launched],
@@ -52,9 +53,13 @@ export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
     [courseId, itemId],
   );
   const took = useCallback(
-    (attempt: AttemptProgress, answer?: MyOutline) =>
-      change((outline) => answer ?? withAttemptAt(outline, itemId, attempt)),
-    [change, itemId],
+    (attempt: AttemptProgress, answer?: MyOutline) => {
+      change((outline) => answer ?? withAttemptAt(outline, itemId, attempt));
+      if (!answer && attempt.completedAt && checkOrder) {
+        void refresh();
+      }
+    },
+    [change, itemId, checkOrder, refresh],
   );
   const failed = useCallback(
     (failure: Refusal) => {

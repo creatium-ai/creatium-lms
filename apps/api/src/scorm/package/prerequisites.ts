@@ -1,6 +1,6 @@
 import { MAX_COURSE_ITEMS } from '@open-lms/contracts';
 import { scorm } from '@open-lms/standards';
-import { allScos, withAllBelow } from './lessons.js';
+import { withAllBelow } from './lessons.js';
 import type { Lesson } from './manifest.js';
 import { shortTitle } from './title.js';
 
@@ -47,6 +47,7 @@ function folderStatus(rule: Rule, folders: Members): boolean {
 }
 
 interface Context {
+  budget: { remaining: number; references: number; characters: number };
   folders: Members;
   visible: Set<string>;
   known: Set<string>;
@@ -56,22 +57,28 @@ function check(source: scorm.Scorm12Prerequisites, id: string, context: Context)
   if (source.type !== 'aicc_script') {
     return { reason: 'type' };
   }
+  // A package full of individually valid rules can still exhaust the request.
+  if (source.script.length > context.budget.characters) {
+    return { reason: 'complex' };
+  }
+  context.budget.characters -= source.script.length;
   const parsed = scorm.parsePrerequisite(source.script);
   if (!parsed.ok) {
     return parsed;
   }
   return resolved(parsed.rule, id, context);
 }
-function resolved(parsed: Rule, id: string, { folders, known, visible }: Context): Outcome {
+function resolved(parsed: Rule, id: string, { folders, known, visible, budget }: Context): Outcome {
   if (folderStatus(parsed, folders)) {
     return { reason: 'folder' };
   }
   const size = scorm
     .identifiersIn(parsed)
     .reduce((sum, key) => sum + (folders.get(key)?.length ?? 1), 0);
-  if (size > 512) {
+  if (size > 512 || size > budget.references) {
     return { reason: 'complex' };
   }
+  budget.references -= size;
   const rule = expand(parsed, folders);
   for (const key of scorm.identifiersIn(rule)) {
     if (key === id) {
@@ -84,7 +91,7 @@ function resolved(parsed: Rule, id: string, { folders, known, visible }: Context
       return { reason: 'hidden' };
     }
   }
-  const reason = scorm.impossibleRule(rule);
+  const reason = scorm.impossibleRule(rule, budget);
   return reason ? { reason } : { rule };
 }
 
@@ -114,17 +121,23 @@ const warning = (title: string, reason: Problem) =>
 function contextOf(items: Item[], lessons: Lesson[]): Context {
   const folders: Members = new Map();
   const known = new Set<string>();
-  for (const item of items) {
+  const below: Members = new Map();
+  for (const item of items.slice().reverse()) {
+    const children = item.children.flatMap((child) => below.get(child.identifier) ?? []);
     if (item.scormType === 'sco') {
       known.add(item.identifier);
-    } else if (item.children.length) {
-      const ids = allScos(item.children).map((child) => child.identifier);
-      if (ids.length) {
-        folders.set(item.identifier, ids);
-      }
+      below.set(item.identifier, [item.identifier, ...children]);
+    } else if (children.length) {
+      folders.set(item.identifier, children);
+      below.set(item.identifier, children);
     }
   }
-  return { folders, known, visible: new Set(lessons.map((l) => l.itemIdentifier)) };
+  return {
+    budget: { remaining: 200000, references: 16384, characters: 65536 },
+    folders,
+    known,
+    visible: new Set(lessons.map((l) => l.itemIdentifier)),
+  };
 }
 
 /** Validate the whole graph before attaching any rule. A broken edge cannot create a cycle. */
@@ -181,7 +194,7 @@ function collect(items: Item[], context: Context) {
     const result = check(prerequisites, id, context);
     rules.set(id, result);
     if ('rule' in result) {
-      edges.set(id, scorm.identifiersIn(result.rule));
+      edges.set(id, [...new Set(scorm.identifiersIn(result.rule))]);
     }
   }
   return { rules, edges, notes };

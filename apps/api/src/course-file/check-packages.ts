@@ -90,7 +90,7 @@ function scormRow(
   notes: string[],
   follow: boolean,
 ) {
-  const warnings = follow ? notes : notes.filter((note) => !note.startsWith('prerequisite:'));
+  const warnings = notes.filter((note) => !note.startsWith('prerequisite:'));
   if (!follow && warnings.length !== notes.length) {
     warnings.push('prerequisites-not-enforced');
   }

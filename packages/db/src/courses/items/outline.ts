@@ -37,7 +37,7 @@ export interface MyItem {
   hasPage?: boolean;
   video?: VideoBefore;
   state: LearnerState;
-  /** For a package rule, title describes the condition and alternatives names the lessons. */
+  hasPrerequisites?: boolean;
   opensAfter?: LessonBefore;
   attempt: AttemptState | null;
 }
@@ -122,7 +122,7 @@ function grouped(rows: Awaited<ReturnType<typeof modulesOf>>) {
     modules.set(moduleId, module);
     if (item) {
       const lesson = toMyItem(item, attempt);
-      module.items.push(lesson);
+      module.items.push(order?.rule ? { ...lesson, hasPrerequisites: true } : lesson);
       lessons.push({ ...lesson, order, upload, status });
     }
   }

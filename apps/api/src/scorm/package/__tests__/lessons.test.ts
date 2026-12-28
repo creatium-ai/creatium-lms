@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { SCORM_MANIFEST } from '../manifest.js';
+import { DEFAULT_LIMITS } from '../limits.js';
 import { imported, withManifest } from './importing.js';
 import { manifest12, manifest2004, refusalOf, SECOND_SCO } from './packages.js';
 
@@ -120,4 +122,26 @@ describe('a package with several lessons', () => {
     const work = imported(withManifest(manifest12('index.html', SECOND_SCO)));
     expect(await refusalOf(work)).toBe('launch_file_missing');
   });
+});
+
+it('bounds the total work for a deep package of adversarial rules', () => {
+  const expression =
+    'L0="p" &amp; L1="f" &amp; L2="b" &amp; L3="i" &amp; L4="c" &amp; (' +
+    Array(505).fill('Z').join('|') +
+    ') &amp; item1 &amp; ~item1';
+  const rule = '<adlcp:prerequisites type="aicc_script">' + expression + '</adlcp:prerequisites>';
+  let tree =
+    lesson('Z') +
+    Array.from({ length: 198 }, (_, i) =>
+      lesson('L' + i, rule.replace('L0=', 'L' + ((i + 1) % 198) + '=')),
+    ).join('');
+  for (let i = 0; i < 16; i++) {
+    tree = folder('F' + i, tree);
+  }
+  const xml = manifest12('index.html', tree);
+  const start = performance.now();
+  const result = SCORM_MANIFEST.read(xml, DEFAULT_LIMITS);
+  expect(performance.now() - start).toBeLessThan(800);
+  expect(result.warnings).toHaveLength(198);
+  expect(result.warnings.some((note) => note.includes('too complex'))).toBe(true);
 });

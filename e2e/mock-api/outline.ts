@@ -36,6 +36,7 @@ function toItem(course: MockEnrolment, enrolment: MockEnrolment): MyItem {
   }
   const after = opensAfter(course, id);
   return {
+    ...(course.course.prerequisite && { hasPrerequisites: true }),
     ...(after && { opensAfter: after }),
     id,
     title,

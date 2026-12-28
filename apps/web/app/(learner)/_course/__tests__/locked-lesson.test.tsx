@@ -39,9 +39,28 @@ afterEach(() => {
 });
 
 describe('a locked lesson opened by its address', () => {
+  it('offers no next step for an exclusion', () => {
+    const opensAfter = {
+      id: ITEMS.pricing,
+      title: 'Pricing',
+      condition: 'You already completed "Pricing"',
+      alternatives: [],
+    };
+    show(
+      ITEMS.game,
+      changed(outline(), (item) => (item.id === ITEMS.game ? { ...item, opensAfter } : item)),
+    );
+    expect(screen.getByText('You already completed "Pricing".')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Go to/ })).toBeNull();
+  });
   it('names alternatives and links to a relevant open lesson even if another comes first', () => {
     const title = 'you pass Our pricing page or complete Welcome';
-    const opensAfter = { id: ITEMS.pricing, title, alternatives: [ITEMS.pricing] };
+    const opensAfter = {
+      id: ITEMS.pricing,
+      title: 'Our pricing page',
+      condition: title,
+      alternatives: [ITEMS.pricing],
+    };
     show(
       ITEMS.game,
       changed(outline(), (item) => (item.id === ITEMS.game ? { ...item, opensAfter } : item)),

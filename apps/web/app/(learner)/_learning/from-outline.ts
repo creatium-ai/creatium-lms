@@ -33,7 +33,12 @@ const toItem = ({ courseId, ended }: MyOutline, item: MyItem): CourseItem => ({
   ...(item.opensAfter &&
     !ended && {
       opensAfter: item.opensAfter.title,
-      ...(item.opensAfter.alternatives && { condition: 'Opens when ' + item.opensAfter.title }),
+      ...(item.opensAfter.condition && {
+        condition:
+          item.opensAfter.alternatives?.length === 0
+            ? item.opensAfter.condition
+            : 'Opens when ' + item.opensAfter.condition,
+      }),
     }),
 });
 
