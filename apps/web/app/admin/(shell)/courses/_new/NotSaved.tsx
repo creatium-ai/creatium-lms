@@ -18,7 +18,11 @@ function NotSaved({ failed }: { failed: SaveProblem }): JSX.Element {
   if (failed.kind === 'met') {
     return (
       <Notice tone="warning">
-        <ChangedMeanwhile theirs={failed.theirs} isNew />
+        <ChangedMeanwhile
+          theirs={failed.theirs}
+          isNew
+          lead={failed.published ? C.publishedSinceAdded : undefined}
+        />
       </Notice>
     );
   }

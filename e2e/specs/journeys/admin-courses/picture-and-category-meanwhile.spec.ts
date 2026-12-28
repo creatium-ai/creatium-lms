@@ -28,9 +28,9 @@ test('a picture someone else uploaded stays until a photo is saved over it on pu
   await uploadCoverElsewhere(request, token, ID, await courses.covers.screenshot());
   await courses.button('Save changes').click();
 
-  const message = courses.main.getByRole('alert').filter({ hasText: 'Someone else' });
-  await expect(message).toContainText('Cover picture is now one that someone else uploaded.');
-  await expect(message).toContainText('Save again to replace theirs.');
+  const message = courses.main.getByRole('alert').filter({ hasText: 'This course was changed' });
+  await expect(message).toContainText('Cover picture is now different.');
+  await expect(message).toContainText('Save again to replace what is there now.');
   await expectClearOfTabs(message);
   await expect.poll(() => courses.pictureIn(courses.covers)).toBe(mine);
   // A press outside of the pictures closes them.

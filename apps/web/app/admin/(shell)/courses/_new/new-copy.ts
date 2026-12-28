@@ -28,6 +28,7 @@ export const NEW_COPY = {
   editDetails: 'Edit details',
   editContent: 'Edit content',
   draft: { full: 'Save as draft', short: 'Save draft' },
+  saveLive: 'Save live changes',
   publish: 'Publish',
   close: 'Leave this course',
   leaveTitle: 'Leave without saving?',
@@ -39,6 +40,8 @@ export const NEW_COPY = {
   possiblySaved:
     'This course may already be in your list as a draft. Saving again goes on with that one.',
   halfSaved: 'This course is in your list as a draft. Saving again goes on with that one.',
+  publishedSinceAdded:
+    'This course was published since it was added. Learners will see your changes when you save.',
   viewCourses: 'View courses',
   restored: 'Your unfinished course is back as you left it.',
   pictureLost: 'The picture you uploaded could not be kept. Upload it again under Details.',

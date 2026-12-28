@@ -71,7 +71,8 @@ function useSaving(course: NewCourseState) {
   const [failed, setFailed] = useState<{ why: SaveProblem; at: number } | null>(null);
   const sending = useRef(false);
   const met = useRef<SeenForm | null>(null);
-  const { isLive, learn } = useLive(false);
+  const { isLive: wasLive, learn, reset } = useLive(false);
+  const isLive = wasLive || met.current?.published === true;
   const over = () => {
     sending.current = false;
     setSaving(null);
@@ -101,7 +102,13 @@ function useSaving(course: NewCourseState) {
   // What went wrong is about what was sent: once that changes, it no longer holds.
   // What is taken over from somebody else changes it too, so that is said until the next save.
   const holds = ['merged', 'met'].includes(failed?.why.kind ?? '') || failed?.at === course.changes;
-  return { run, over, saving, isLive, failed: holds ? (failed?.why ?? null) : null };
+  const startAgain = () => {
+    met.current = null;
+    reset();
+    setFailed(null);
+    course.startAgain();
+  };
+  return { run, over, saving, isLive, startAgain, failed: holds ? (failed?.why ?? null) : null };
 }
 
 const noteOf = ({ courseId, edit }: NewCourseState, isLive: boolean): string | null =>
@@ -150,6 +157,6 @@ export function useSaveCourse(course: NewCourseState) {
       router.push(place);
     }
   };
-  const { saving, failed } = saver;
-  return { save, saving, failed, packages: packagesOf(course, saver) };
+  const { saving, failed, isLive, startAgain } = saver;
+  return { save, saving, failed, isLive, startAgain, packages: packagesOf(course, saver) };
 }

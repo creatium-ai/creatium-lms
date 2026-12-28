@@ -1,4 +1,5 @@
 import type { FormValues } from './course-form';
+import { MEANWHILE_COPY } from './form-copy';
 import { metCourse } from './met-course';
 import type { SeenForm } from './seen-form';
 import type { TheirChanges } from './their-changes';
@@ -12,11 +13,18 @@ export function changeOfMet(values: FormValues, met: SeenForm) {
       values: met.initial,
       videoId: met.file?.videoId ?? null,
       updatedAt: met.course.updatedAt,
+      ...(values.coverPhoto ? { coverVersion: met.course.coverVersion ?? null } : {}),
       unanswered: [],
     },
   };
 }
 
 /** What to show of a course found changed. Its picture and the like may be all that differs. */
-export const shownOfMet = (typed: FormValues, now: SeenForm): TheirChanges =>
-  metCourse(typed, now) ?? { values: typed, clashes: [], hasOthers: false };
+export function shownOfMet(typed: FormValues, now: SeenForm): TheirChanges {
+  const shown = metCourse(typed, now) ?? { values: typed, clashes: [], hasOthers: false };
+  if (!typed.coverPhoto || !now.course.coverVersion) {
+    return shown;
+  }
+  const cover = { label: MEANWHILE_COPY.picture, theirs: 'an uploaded picture' };
+  return { ...shown, clashes: [...shown.clashes, cover] };
+}

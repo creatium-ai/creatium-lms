@@ -44,10 +44,14 @@ async function addedAs(
   if (isAsForm(values as FormValues, course)) {
     return done(course.id);
   }
+  const changed = { kind: 'changed_meanwhile', now: seenFormOf(course) } as const;
+  if (course.published || (values.coverPhoto && course.coverVersion)) {
+    return changed;
+  }
   // As this page sent it before: only the words here were changed since.
   return earlier.some((said) => isAsSent(said as FormValues, course))
     ? saveOver(course, values)
-    : { kind: 'changed_meanwhile', now: seenFormOf(course) };
+    : changed;
 }
 
 /** Creates a course from the form, as a draft. It may have nothing to open yet. */

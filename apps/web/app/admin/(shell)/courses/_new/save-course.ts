@@ -38,7 +38,7 @@ export type CourseEnd =
   /** Someone else changed the course in between. Nothing of this side is lost, or saved yet. */
   | { kind: 'merged'; clashes: Clashes }
   /** The course of an earlier try was changed by somebody else: it is shown, and not saved. */
-  | { kind: 'met'; theirs: TheirChanges }
+  | { kind: 'met'; theirs: TheirChanges; published?: true }
   /** `made`: the course is there, and only what is in it is not saved. */
   | { kind: 'refused'; failure: Failure; made: boolean };
 
@@ -58,7 +58,7 @@ function meet(course: CourseToSave, now: SeenForm): CourseEnd {
   course.met.current = now;
   course.markMade(now.course.id);
   course.set(theirs.values);
-  return { kind: 'met', theirs };
+  return { kind: 'met', theirs, published: now.published };
 }
 
 /** The try is kept before it is sent: without an answer it may have arrived all the same. */
@@ -102,7 +102,8 @@ async function makeCourse(course: CourseToSave): Promise<Made> {
 
 /** What the page now takes as shown of a met course: what it has just saved. */
 function keepSeen(course: CourseToSave, met: SeenForm, updatedAt = met.course.updatedAt): void {
-  const seen = { ...met.course, updatedAt };
+  const coverVersion = course.values.coverPhoto ? null : met.course.coverVersion;
+  const seen = { ...met.course, updatedAt, coverVersion };
   course.met.current = { ...met, course: seen, initial: course.values };
 }
 

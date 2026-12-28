@@ -68,8 +68,9 @@ export const FORM_COPY = {
 export const MEANWHILE_COPY = {
   isNow: (label: string, theirs: string): string => `${label} is now ${theirs}.`,
   picture: 'Cover picture',
-  uploaded: 'one that someone else uploaded',
-  uploadedSince: 'one that was uploaded after you opened this page',
+  different: 'different',
+  keep: 'Keep their picture',
+  detailsSaved: 'Your other changes are saved, but not the picture.',
   decide: 'Yours is still in the form. Save again to replace theirs.',
   changedSince: 'This course was changed after you opened it, so nothing was saved.',
   decideSince: 'What you chose is still in the form. Save again to replace what is there now.',

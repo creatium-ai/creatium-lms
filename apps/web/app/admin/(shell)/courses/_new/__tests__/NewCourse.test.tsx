@@ -462,10 +462,16 @@ describe('saving a new course', () => {
     await toContent();
     await addPage();
     await press(NEW_COPY.toPreview);
+    expect(screen.getByText('Draft', { exact: true })).toBeTruthy();
     await press(/^Save/);
     expect(screen.getByRole('alert').textContent).toMatch(/published this course in the meantime/);
+    expect(screen.getByText('Published', { exact: true })).toBeTruthy();
+    expect(screen.queryByText('Draft', { exact: true })).toBeNull();
     expect(router.push).not.toHaveBeenCalled();
-    await press(/^Save/);
+    expect(screen.queryByRole('button', { name: /^Publish/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Save as draft/ })).toBeNull();
+    await press('Save live changes');
+    expect(publishCourseAction).not.toHaveBeenCalled();
     expect(saved()).toMatchObject([{ wasPublished: false }, { wasPublished: true }]);
     expect(router.push).toHaveBeenCalledTimes(1);
   });
@@ -593,6 +599,22 @@ describe('saving a new course', () => {
       }),
     );
     expect(addCourseAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the recovered publication before saving the changed details', async () => {
+    const theirs = aCourse({ id: ID, title: 'Their title', content: null, published: true });
+    vi.mocked(addCourseAction).mockResolvedValue({
+      kind: 'changed_meanwhile',
+      now: seenFormOf(theirs),
+    });
+    await toContent();
+    await press(STEP_NAME.preview);
+    await press(/^Save/);
+
+    expect(screen.getByRole('alert').textContent).toContain(NEW_COPY.publishedSinceAdded);
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    await press(NEW_COPY.saveLive);
+    expect(changeCourseAction).toHaveBeenCalledOnce();
   });
 
   it('stays where it is while it is being saved', async () => {
@@ -793,6 +815,22 @@ describe('a new course that was left unfinished', () => {
     },
   );
 
+  it('starts a fresh draft after a restored course was published elsewhere', async () => {
+    await toContent();
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    leaveAndReturn();
+    vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
+    await press(/^Save/);
+    expect(screen.getByText('Published')).toBeTruthy();
+    await press(NEW_COPY.startAgain);
+    fill('Course name', 'Another course');
+    await press(NEW_COPY.toContent);
+    await press(STEP_NAME.preview);
+    expect(screen.getByText('Draft')).toBeTruthy();
+    expect(screen.queryByText('Published')).toBeNull();
+  });
+
   it('cannot be started again while it is being saved', async () => {
     let answer: (result: SaveResult) => void = () => undefined;
     vi.mocked(addCourseAction).mockReturnValueOnce(
@@ -923,6 +961,29 @@ describe('the cover picture of a new course', () => {
   };
   const reviewed = (container: HTMLElement) =>
     container.querySelector('[aria-label="Course details"] img')?.getAttribute('src');
+
+  it('shows the uploaded cover and sends its version only on the confirmed stock photo save', async () => {
+    const coverVersion = crypto.randomUUID();
+    const theirs = aCourse({ id: ID, title: 'Price talk', coverPhoto: null, coverVersion });
+    vi.mocked(addCourseAction).mockResolvedValue({
+      kind: 'changed_meanwhile',
+      now: seenFormOf(theirs),
+    });
+    start();
+    const [, second] = choicesOf('', '');
+    await userEvent.click(screen.getByRole('radio', { name: second?.shows }));
+    await saveDraft();
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Cover picture is now an uploaded picture',
+    );
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    await press(/^Save/);
+    expect(changeCourseAction).toHaveBeenCalledWith(
+      ID,
+      expect.objectContaining({ opened: expect.objectContaining({ coverVersion }) }),
+    );
+  });
 
   it('goes with the course as the photo that was chosen, and shows in the review', async () => {
     const { container } = start();

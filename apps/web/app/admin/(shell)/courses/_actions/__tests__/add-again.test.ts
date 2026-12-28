@@ -4,7 +4,10 @@ import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { createCourse, fetchCourse, updateCourse } from '../../../../../_api/courses';
 import { defaultPhotoOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
+import { changeOfMet } from '../../_form/course-met';
+import { seenFormOf } from '../../_form/seen-form';
 import { addCourse } from '../add-course';
+import { changeCourse } from '../change';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({
@@ -39,9 +42,7 @@ beforeEach(() => {
 });
 
 describe('a new course that an earlier try made, with other words in the form by now', () => {
-  it.each([true, false])('saves them as a checked change (published: %s)', async (published) => {
-    there(made({ published }));
-
+  it('saves them as a checked change while the recovered course is a draft', async () => {
     expect(await addCourse(LATER, KEY, [FIRST])).toMatchObject({ kind: 'saved', id: COURSE_ID });
 
     expect(changed()).toMatchObject({
@@ -50,6 +51,35 @@ describe('a new course that an earlier try made, with other words in the form by
       was: { title: FIRST.title },
     });
     expect(changed()).not.toHaveProperty('content');
+  });
+
+  it('returns the recovered live course for review before writing the changed form', async () => {
+    there(made({ published: true }));
+    expect(await addCourse(LATER, KEY, [FIRST])).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { course: { id: COURSE_ID } },
+    });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+
+  it('returns an unseen uploaded cover for review before replacing it with a stock photo', async () => {
+    const coverVersion = crypto.randomUUID();
+    there(made({ coverPhoto: null, coverVersion }));
+    expect(await addCourse({ ...FIRST, coverPhoto: 'desk-sunset' }, KEY, [FIRST])).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { course: { coverVersion } },
+    });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+
+  it('sends the reviewed version with the confirmed stock photo replacement', async () => {
+    const coverVersion = crypto.randomUUID();
+    const now = seenFormOf(made({ coverPhoto: null, coverVersion }));
+    const chosen = { ...FIRST, coverPhoto: 'desk-sunset' as const };
+    const input = { ...changeOfMet(chosen, now), rules: { contentOptional: true } };
+
+    expect(await changeCourse(COURSE_ID, input)).toMatchObject({ kind: 'saved' });
+    expect(changed()).toMatchObject({ coverPhoto: chosen.coverPhoto, was: { coverVersion } });
   });
 
   it('saves a photo chosen only now, and writes nothing once the course has it', async () => {
