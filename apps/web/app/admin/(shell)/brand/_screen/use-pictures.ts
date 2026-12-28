@@ -67,37 +67,40 @@ function useReading() {
       return failures.current === before;
     };
   };
-  return { moveOn, keep, fail, watchReads };
+  const reading = (kind: PictureKind) => newest.current.has(kind);
+  return { moveOn, keep, fail, watchReads, reading };
 }
 
 /** The same with files. Reading a large one takes seconds, and more can happen meanwhile. */
 export function usePictures(say: Say) {
   const { change, put, ...chosen } = usePicked();
-  const { moveOn, keep, fail, watchReads } = useReading();
-  const read = async (kind: PictureKind, file: File, isNewest: () => boolean) => {
+  const { moveOn, keep, fail, watchReads, reading } = useReading();
+  // A canceled website lookup must not displace a manual file that is still being read.
+  const prepare = async (kind: PictureKind, file: File) => {
     const { body, problem } = await readFile(kind, file);
-    if (!isNewest()) {
-      return;
-    }
-    if (problem) {
-      fail();
-      say({ tone: 'failed', text: COPY[problem] });
-    } else {
+    return () => {
+      if (problem) {
+        fail();
+        say({ tone: 'failed', text: COPY[problem] });
+        return false;
+      }
+      moveOn(kind);
       put(kind, body);
-    }
+      return true;
+    };
   };
-  const pick = (kind: PictureKind, file: File, current?: () => boolean): Promise<void> => {
-    if (!current) {
-      say(null);
-    }
+  const pick = (kind: PictureKind, file: File): Promise<void> => {
+    say(null);
     const isNewest = moveOn(kind);
-    return keep(
-      kind,
-      isNewest,
-      read(kind, file, () => isNewest() && (!current || current())),
-    );
+    const job = prepare(kind, file).then((apply) => {
+      if (isNewest()) {
+        apply();
+      }
+    });
+    return keep(kind, isNewest, job);
   };
   const remove = (kind: PictureKind) => {
+    say(null);
     moveOn(kind);
     put(kind, null);
   };
@@ -106,5 +109,7 @@ export function usePictures(say: Say) {
     BRAND_PICTURE_KINDS.forEach(moveOn);
     change(pictures);
   };
-  return { ...chosen, change, pick, watchReads, remove, putBack, clear: () => putBack({}) };
+  const editingIcon = () => reading('icon') || chosen.now.current.icon !== undefined;
+  const actions = { pick, prepare, remove, putBack, clear: () => putBack({}) };
+  return { ...chosen, ...actions, change, editingIcon, watchReads };
 }

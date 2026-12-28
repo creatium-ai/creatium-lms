@@ -367,6 +367,53 @@ it('names only the website changes still in the draft', async () => {
   expect(changePictureAction).not.toHaveBeenCalled();
 });
 
+it('discards the decoded icon and color if the address changes while the logo is pending', async () => {
+  const logoRead = Promise.withResolvers<typeof saved>();
+  vi.mocked(suggestBrand).mockResolvedValue(look);
+  vi.mocked(suggestPictures).mockResolvedValue({
+    kind: 'ready',
+    value: { ...logos.value, icon: saved },
+  });
+  vi.mocked(shrinkFor).mockImplementation(async (kind) =>
+    kind === 'logo' ? logoRead.promise : saved,
+  );
+  await show();
+  await start();
+  await waitFor(() => expect(shrinkFor).toHaveBeenCalledWith('icon', expect.any(File)));
+  fireEvent.change(screen.getByLabelText('Company website'), {
+    target: { value: 'other.example' },
+  });
+  await act(async () => logoRead.resolve(saved));
+  expect(document.querySelector('[data-kind="icon"] img')?.getAttribute('src')).toBe(
+    '/maker-icon.svg',
+  );
+  expect(logo()).toBe('/original.svg');
+  expect(radio('Teal').checked).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(true);
+});
+
+it('keeps a pending manual upload when a website suggestion is canceled', async () => {
+  const manual = Promise.withResolvers<typeof saved>();
+  const logoRead = Promise.withResolvers<typeof saved>();
+  vi.mocked(suggestPictures).mockResolvedValue({
+    kind: 'ready',
+    value: { ...logos.value, icon: saved },
+  });
+  vi.mocked(shrinkFor).mockReturnValueOnce(manual.promise).mockReturnValueOnce(logoRead.promise);
+  await show();
+  const file = new File(['x'], 'icon.png', { type: 'image/png' });
+  await userEvent.upload(screen.getByLabelText('Change Tab icon', { selector: 'input' }), file);
+  await start();
+  await waitFor(() => expect(shrinkFor).toHaveBeenCalledTimes(3));
+  fireEvent.change(screen.getByLabelText('Company website'), {
+    target: { value: 'other.example' },
+  });
+  await act(async () => logoRead.resolve(saved));
+  await act(async () => manual.resolve(saved));
+  await click(COPY.publish);
+  await waitFor(() => expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('icon', saved));
+});
+
 it('discards an icon still being decoded when the search is canceled', async () => {
   const pending = Promise.withResolvers<typeof saved>();
   vi.mocked(suggestPictures).mockResolvedValue({

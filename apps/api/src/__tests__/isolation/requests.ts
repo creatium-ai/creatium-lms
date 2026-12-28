@@ -1,4 +1,3 @@
-import { png } from '../../website-brand/__tests__/pictures.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
 import { DELETION, type Things } from './things.js';
@@ -11,6 +10,11 @@ const at =
 
 const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
 const NEW_ITEM = { title: 'New', content: { ...LINK } };
+const iconPath = ({ iconVersion }: Things) => '/admin/brand/icon?version=' + iconVersion;
+const ICON = {
+  contentType: 'image/png',
+  data: 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAO0lEQVRIiWMQCIyiKWIYtSBwNIiiRlORwGhGixotKgRGS9PA0QpHYLTKDBxtVUSNNrwCR5uOUYO6dQ0ArcrsHzo3N5EAAAAASUVORK5CYII=',
+};
 const PICTURE = { contentType: 'image/png', data: 'iVBORw0KGgo=' };
 const pageWith = (pictureId: string) => ({
   type: 'doc',
@@ -205,11 +209,8 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /admin/brand/sign-in': at(() => '/admin/brand/sign-in'),
   'GET /me/brand/icon': at(() => '/me/brand/icon'),
-  'PUT /admin/brand/icon': at(
-    () => '/admin/brand/icon',
-    () => ({ contentType: 'image/png', data: png(32, 32).toString('base64') }),
-  ),
-  'DELETE /admin/brand/icon': at(() => '/admin/brand/icon'),
+  'PUT /admin/brand/icon': at(iconPath, () => ICON),
+  'DELETE /admin/brand/icon': at(iconPath),
   'GET /me/brand/admin-home': at(() => '/me/brand/admin-home'),
   'PUT /admin/brand/admin-home': at(
     () => '/admin/brand/admin-home',

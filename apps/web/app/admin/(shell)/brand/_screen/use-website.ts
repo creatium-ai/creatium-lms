@@ -81,34 +81,33 @@ async function lookup(
   signal: AbortSignal,
 ): Promise<Found | undefined> {
   const before = { ...edits };
-  const current = () => !signal.aborted;
   const result = await search(address.trim(), signal);
-  if (!current()) {
+  if (signal.aborted) {
+    return;
+  }
+  async function suggest(kind: 'logo' | 'icon', picture: WebsiteLogo | undefined) {
+    if (!picture || before[kind] !== edits[kind]) {
+      return;
+    }
+    const apply = await draft.prepare(kind, websiteFile(picture));
+    return () => before[kind] === edits[kind] && apply();
+  }
+  const [logo, icon] = await Promise.all([
+    suggest('logo', result.logos[0]),
+    suggest('icon', result.icon),
+  ]);
+  if (signal.aborted) {
     return;
   }
   const main = before.color === edits.color ? result.main : null;
   if (main) {
     draft.suggestColor(main);
   }
-  async function suggest(kind: 'logo' | 'icon', picture: WebsiteLogo | undefined) {
-    if (!picture || before[kind] !== edits[kind]) {
-      return false;
-    }
-    await draft.pick(kind, websiteFile(picture), () => current() && before[kind] === edits[kind]);
-    return true;
-  }
-  const [addedLogo, addedIcon] = await Promise.all([
-    suggest('logo', result.logos[0]),
-    suggest('icon', result.icon),
-  ]);
-  if (!current()) {
-    return;
-  }
   return {
     ...result,
-    main: before.color === edits.color ? main : null,
-    addedLogo: addedLogo && before.logo === edits.logo,
-    addedIcon: addedIcon && before.icon === edits.icon,
+    main,
+    addedLogo: logo?.() ?? false,
+    addedIcon: icon?.() ?? false,
     previousIcon: draft.unsaved.pictures.icon,
     previousLogo: draft.unsaved.pictures.logo,
   };

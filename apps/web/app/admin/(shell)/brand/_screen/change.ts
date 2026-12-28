@@ -7,6 +7,7 @@ import {
   type Brand,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import type {
   AccountState,
   ApiFailure,
@@ -38,7 +39,9 @@ export type ChangeFailure =
 
 export type BrandResult =
   /** `brand` is how the organisation looks now. */
-  { kind: 'done'; brand: BrandView } | PictureFailure;
+  { kind: 'done'; brand: BrandView } | BrandFailure;
+
+export type BrandFailure = PictureFailure | { kind: 'icon_changed' };
 
 export type PictureFailure = { kind: ChangeFailure } | CompanyLimit;
 
@@ -73,8 +76,11 @@ export function pictureFailure(answer: ApiFailure): PictureFailure {
   return { kind: mayBeDone(answer) ? 'unreachable' : WHY[answer.kind] };
 }
 
-function outcomeOf(answer: ApiResult<Brand>): BrandResult {
+function outcomeOf(answer: ApiResult<Brand>, kind?: PictureKind): BrandResult {
   if (!answer.ok) {
+    if (kind === 'icon' && answer.kind === 'conflict' && !answer.companyLimit) {
+      return { kind: 'icon_changed' };
+    }
     return pictureFailure(answer);
   }
   // Every page the browser keeps was drawn in the old look.
@@ -98,13 +104,22 @@ export async function changeTheme(theme: unknown): Promise<BrandResult> {
 }
 
 /** Sets a picture; null goes back to having none. */
-export async function changePicture(kind: unknown, input: unknown): Promise<BrandResult> {
+export async function changePicture(
+  kind: unknown,
+  input: unknown,
+  version?: unknown,
+): Promise<BrandResult> {
   if (!isKind(kind)) {
     return INVALID;
   }
-  if (input === null) {
-    return outcomeOf(await removePicture(kind));
+  const body = PictureBody.nullable().safeParse(input);
+  const expected = z.uuid().optional().safeParse(version);
+  if (!body.success || !expected.success) {
+    return INVALID;
   }
-  const body = PictureBody.safeParse(input);
-  return body.success ? outcomeOf(await savePicture(kind, body.data)) : INVALID;
+  const answer =
+    body.data === null
+      ? await removePicture(kind, undefined, expected.data)
+      : await savePicture(kind, body.data, undefined, expected.data);
+  return outcomeOf(answer, kind);
 }

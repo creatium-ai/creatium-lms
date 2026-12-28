@@ -40,6 +40,12 @@ export interface Part {
   send: () => Promise<BrandResult>;
 }
 
+/** Parts awaiting an answer and changes still in the draft. */
+export const changesIn = (
+  onWay: readonly PartOf[],
+  waiting: readonly Part[],
+): readonly PartOf[] => [...new Set([...onWay, ...waiting.map(({ of }) => of)])];
+
 /** What is chosen, and not a picture. */
 export interface Choice {
   look: BrandLook;
@@ -64,13 +70,23 @@ export function changedPictures(picked: Picked, saved: BrandView): Picked {
 }
 
 /** Only what changed is sent, one part at a time. */
-export function partsOf(choice: Choice, inUse: Choice, picked: Picked): Part[] {
+export function partsOf(
+  choice: Choice,
+  inUse: Choice,
+  picked: Picked,
+  iconVersion?: string,
+): Part[] {
   const { look, theme } = choice;
   const pictures = BRAND_PICTURE_KINDS.flatMap((kind): Part[] => {
     const body = picked[kind];
-    return body === undefined
-      ? []
-      : [{ of: kind, picture: { kind, body }, send: () => changePictureAction(kind, body) }];
+    if (body === undefined) {
+      return [];
+    }
+    const send = () =>
+      kind === 'icon' && iconVersion
+        ? changePictureAction(kind, body, iconVersion)
+        : changePictureAction(kind, body);
+    return [{ of: kind, picture: { kind, body }, send }];
   });
   const parts: Part[] = [];
   if (theme !== inUse.theme) {
