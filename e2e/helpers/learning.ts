@@ -17,7 +17,9 @@ export type Control =
         | 'paths-down'
         | 'no-skills'
         | 'no-choices'
-        | 'no-connectors';
+        | 'no-connectors'
+        | 'reading-connector'
+        | 'connector-read';
     }
   | {
       action:
@@ -29,6 +31,7 @@ export type Control =
         | 'lose-answers'
         | 'fail-saves'
         | 'fail-names'
+        | 'fail-connectors'
         | 'fail-calendar'
         | 'fail-choices'
         | 'short-launches'

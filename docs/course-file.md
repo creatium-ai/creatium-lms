@@ -45,6 +45,8 @@ it, so has the file. Give the file only to people who may see that.
   captions, videos and packages. A video may be as large as one that is uploaded (`VIDEO_MAX_BYTES`).
 - When something is refused, the answer says in which lesson, folder or file it is.
 - It counts towards what the company may store.
+- A company can have up to 200 course categories. A file that would bring another one is refused with `409` and
+  `company_categories_limit`. The categories of deleted courses count until those are gone for good.
 
 ## Limits
 
