@@ -3,12 +3,12 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import type { JSX } from 'react';
-import type { useDesk } from '../Desk';
+import type { Panel, useDesk } from '../Desk';
 import { Alignment, Indentation, Spacing } from '../LineTools';
 import { Tool } from '../Tool';
 import type { FrameView } from './EditorFrame';
 import { EditTools } from '../EditTools';
-import { ToolRow } from './ToolRow';
+import { ToolRow, useMore } from './ToolRow';
 import { FontChoice, MoreWordTools, plain, Size } from '../WordTools';
 import { WRITE_COPY as C } from '../write-copy';
 import * as S from '../tool-styles';
@@ -66,11 +66,13 @@ function Marks({ editor }: { editor: Editor }): JSX.Element {
 function Panels({
   desk,
   names,
+  onPanel,
 }: {
   desk: Desk;
   names: typeof PALETTE | typeof LINKS;
+  onPanel: (next: Panel) => void;
 }): JSX.Element {
-  const { editor, panel, setPanel } = desk;
+  const { editor, panel } = desk;
   const active = useEditorState({
     editor,
     selector: () => names.filter((name) => editor.isActive(name)),
@@ -82,7 +84,7 @@ function Panels({
           key={name}
           name={name}
           isOn={panel === name || active.includes(name)}
-          onClick={() => setPanel(panel === name ? null : name)}
+          onClick={() => onPanel(name)}
         />
       ))}
     </>
@@ -137,26 +139,29 @@ function Zoom({ view }: { view: FrameView }): JSX.Element {
   );
 }
 
-function Extra({ desk }: { desk: Desk }): JSX.Element {
-  const { editor, panel, setPanel } = desk;
-  return (
-    <>
-      <S.Tools>
-        <MoreWordTools editor={editor} />
-      </S.Tools>
-      <EditTools
-        editor={editor}
-        panel={panel}
-        onPanel={(next) => setPanel(panel === next ? null : next)}
-      />
-    </>
-  );
+function useToolActions({ panel, setPanel, put }: Desk) {
+  const more = useMore();
+  const togglePanel = (next: Panel) => {
+    if (panel === next) {
+      setPanel(null);
+    } else {
+      more.close();
+      setPanel(next);
+    }
+  };
+  const picture = () => {
+    more.close();
+    put('picture');
+  };
+  return { more, togglePanel, picture };
 }
 
 export function FrameToolbar({ desk, view }: { desk: Desk; view: FrameView }): JSX.Element {
-  const { editor } = desk;
+  const { editor, panel } = desk;
+  const { more, togglePanel, picture } = useToolActions(desk);
   return (
     <ToolRow
+      more={more}
       groups={{
         history: <History editor={editor} />,
         zoom: <Zoom view={view} />,
@@ -164,11 +169,9 @@ export function FrameToolbar({ desk, view }: { desk: Desk; view: FrameView }): J
         font: <FontChoice editor={editor} />,
         size: <Size editor={editor} />,
         marks: <Marks editor={editor} />,
-        palette: <Panels desk={desk} names={PALETTE} />,
-        links: <Panels desk={desk} names={LINKS} />,
-        picture: (
-          <Tool name="picture" disabled={desk.isAdding} onClick={() => desk.put('picture')} />
-        ),
+        palette: <Panels desk={desk} names={PALETTE} onPanel={togglePanel} />,
+        links: <Panels desk={desk} names={LINKS} onPanel={togglePanel} />,
+        picture: <Tool name="picture" disabled={desk.isAdding} onClick={picture} />,
         align: <Alignment editor={editor} />,
         spacing: <Spacing editor={editor} />,
         lists: <Lists editor={editor} />,
@@ -184,7 +187,10 @@ export function FrameToolbar({ desk, view }: { desk: Desk; view: FrameView }): J
         ),
       }}
     >
-      <Extra desk={desk} />
+      <S.Tools>
+        <MoreWordTools editor={editor} />
+      </S.Tools>
+      <EditTools editor={editor} panel={panel} onPanel={togglePanel} />
     </ToolRow>
   );
 }

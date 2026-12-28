@@ -85,7 +85,9 @@ export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
             : undefined,
         }}
       >
-        {view.outline && <Outline editor={editor} onClose={() => view.setOutline(false)} />}
+        {view.outline && (
+          <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
+        )}
         <S.Paper style={{ zoom: 'var(--sheet-zoom)' }}>
           <Sheet
             editor={editor}

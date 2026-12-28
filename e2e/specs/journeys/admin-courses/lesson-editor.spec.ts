@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { noMockApi } from '../../../helpers/mock-api';
 import { addWrittenLesson } from '../../../helpers/written-page';
@@ -40,6 +41,39 @@ const commands = [
   'More tools',
 ];
 
+async function checkNarrowLayout(writer: Locator, bar: Locator, width: number) {
+  if (width === 360 || width === 320) {
+    await expect(bar.getByRole('combobox', { name: 'Text style' })).toBeVisible();
+    for (const name of ['Bold', 'Italic', 'Underline']) {
+      await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+    expect(await writer.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
+  }
+  if (width === 768) {
+    const linePlus = writer.locator('button[aria-hidden="true"][aria-expanded][tabindex="-1"]');
+    await expect(linePlus).toBeInViewport({ ratio: 1 });
+  }
+}
+
+async function undoFiveTimes(page: Page, bar: Locator, body: Locator) {
+  // Type outside the editor's 500 ms window for grouping adjacent changes.
+  await page.keyboard.type('abcde', { delay: 600 });
+  await expect(body).toHaveText('abcde');
+  const more = bar.getByRole('button', { name: 'More tools' });
+  await more.tap();
+  const extra = bar.getByRole('group', { name: 'More tools' });
+  const undo = extra.getByRole('button', { name: 'Undo', exact: true });
+  for (const text of ['abcd', 'abc', 'ab', 'a', '']) {
+    await undo.tap();
+    await expect(body).toHaveText(text);
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(extra.getByText(text ? '1 word' : '0 words', { exact: true })).toBeVisible();
+  }
+  await expect(undo).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+}
+
 test('the writing toolbar fits one row and More formats the selection', async ({
   page,
   request,
@@ -63,7 +97,9 @@ test('the writing toolbar fits one row and More formats the selection', async ({
   const plus = tool('Add to the page');
   await expect(plus).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  for (const width of isMobile ? [390] : [1440, 1280, 1024, 1440]) {
+  for (const width of isMobile ? [360, 320, 390] : [1440, 1280, 1024, 768, 1440]) {
+    // A resize can put Add under the pointer left on More. Check its resting color.
+    await page.mouse.move(0, 0);
     await page.setViewportSize({ width, height: isMobile ? 844 : 900 });
     await expect
       .poll(() =>
@@ -85,6 +121,7 @@ test('the writing toolbar fits one row and More formats the selection', async ({
         }),
       )
       .toBe(true);
+    await checkNarrowLayout(writer, bar, width);
     await expect(plus).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(plus).toHaveAttribute('aria-expanded', 'false');
     await more.click();
@@ -102,6 +139,10 @@ test('the writing toolbar fits one row and More formats the selection', async ({
   const body = writer.getByRole('textbox', { name: 'Page', exact: true });
   await writer.getByRole('textbox', { name: 'Title', exact: true }).press('Enter');
   await expect(body).toBeFocused();
+  if (isMobile) {
+    await undoFiveTimes(page, bar, body);
+    await body.focus();
+  }
   await page.keyboard.type('Pick a route');
   await page.keyboard.press('Control+a');
   await tool('Bold').click();
@@ -110,8 +151,10 @@ test('the writing toolbar fits one row and More formats the selection', async ({
   await expect(bar.getByText('3 of 3 words')).toBeVisible();
   await tool('Strikethrough').click();
   await expect(body.locator('s')).toHaveText('Pick a route');
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await expect(bar.getByText('3 of 3 words')).toBeVisible();
   await plus.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
   await expect(plus).toHaveAttribute('aria-expanded', 'true');
   for (const name of [
     'Picture',

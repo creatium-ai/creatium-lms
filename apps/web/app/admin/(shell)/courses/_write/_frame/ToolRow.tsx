@@ -78,7 +78,7 @@ function useOverflow() {
   return { row, moved };
 }
 
-function useMore() {
+export function useMore() {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -102,22 +102,29 @@ function useMore() {
       }
     };
     document.addEventListener('pointerdown', outside);
-    document.addEventListener('focusin', outside);
     document.addEventListener('keydown', escape);
     return () => {
       document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('focusin', outside);
       document.removeEventListener('keydown', escape);
     };
   }, [open]);
-  return { open, setOpen, button, panel };
+  const close = () => {
+    // Give keyboard users a starting point if the new panel does not take focus.
+    if (open && panel.current?.contains(document.activeElement)) {
+      button.current?.focus();
+    }
+    setOpen(false);
+  };
+  return { open, setOpen, button, panel, close };
 }
 
 export function ToolRow({
   groups,
+  more,
   children,
 }: {
   groups: Groups;
+  more: ReturnType<typeof useMore>;
   children: ReactNode;
 }): JSX.Element {
   const { row, moved } = useOverflow();
@@ -132,13 +139,23 @@ export function ToolRow({
   return (
     <S.Toolbar ref={row} role="toolbar" aria-label={C.tools}>
       {tools(false)}
-      <More extra={children}>{tools(true)}</More>
+      <More more={more} extra={children}>
+        {tools(true)}
+      </More>
     </S.Toolbar>
   );
 }
 
-function More({ children, extra }: { children: ReactNode; extra: ReactNode }): JSX.Element {
-  const { button, panel, open, setOpen } = useMore();
+function More({
+  children,
+  extra,
+  more,
+}: {
+  children: ReactNode;
+  extra: ReactNode;
+  more: ReturnType<typeof useMore>;
+}): JSX.Element {
+  const { button, panel, open, setOpen } = more;
   const id = useId();
   return (
     <>
@@ -155,19 +172,7 @@ function More({ children, extra }: { children: ReactNode; extra: ReactNode }): J
           <ToolIcon name="more" />
         </S.Tool>
       </S.Tools>
-      <S.Overflow
-        ref={panel}
-        id={id}
-        role="group"
-        aria-label={C.more}
-        aria-hidden={!open}
-        onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest('button')) {
-            setOpen(false);
-          }
-        }}
-        onChange={() => setOpen(false)}
-      >
+      <S.Overflow ref={panel} id={id} role="group" aria-label={C.more} aria-hidden={!open}>
         {children}
         {open && extra}
       </S.Overflow>

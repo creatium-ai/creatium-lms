@@ -2,7 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { makerTokens as t } from '@open-lms/maker-ui';
-import { COARSE, ring, TARGET, TOUCH } from './write-styles';
+import { COARSE, NARROW, ring, TARGET, TOUCH } from './write-styles';
 
 const on = { background: t.teal['50'], color: t.teal['700'] };
 
@@ -36,8 +36,10 @@ export const Tools = styled('div')({
     background: t.border.default,
   },
   '&[data-group="style"] select': {
-    '@media (max-width: 799.95px)': { width: 'min(24vw, 12ch)' },
+    [NARROW]: { width: 'min(22vw, 12ch)' },
   },
+  // Keep the touch targets full size on the smallest phones.
+  '@media (max-width: 359.95px)': { paddingInline: 1, gap: 1 },
   '&[data-group="more"]': { marginInlineStart: 'auto' },
 });
 

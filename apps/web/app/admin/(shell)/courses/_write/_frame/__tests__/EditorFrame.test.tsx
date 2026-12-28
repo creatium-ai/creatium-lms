@@ -56,9 +56,99 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
+// Give the toolbar room for just Add and More in jsdom.
+function narrowToolbar() {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.getAttribute('role') === 'toolbar') {
+      return new DOMRect(0, 0, 100, 44);
+    }
+    return this.dataset.group ? new DOMRect(0, 0, 50, 44) : new DOMRect();
+  });
+}
+
 describe('lesson editor frame', () => {
+  it('keeps More usable across formatting and editor focus until an outside press', async () => {
+    narrowToolbar();
+    const { body } = await show();
+    body.focus();
+    await userEvent.keyboard('{Control>}a{/Control}');
+    const more = button(C.more);
+    await userEvent.click(more);
+    const extra = within(screen.getByRole('group', { name: C.more }));
+    const size = extra.getByRole('combobox', { name: C.wordSize });
+    await userEvent.selectOptions(size, 'large');
+    await waitFor(() => expect(document.activeElement).toBe(body));
+    expect(size).toHaveProperty('value', 'large');
+    await userEvent.click(extra.getByRole('button', { name: 'Increase text size' }));
+    expect(size).toHaveProperty('value', 'huge');
+    for (const level of ['1', '2']) {
+      await userEvent.click(extra.getByRole('button', { name: C.indent }));
+      expect(body.querySelector('h2')?.dataset.indent).toBe(level);
+      expect(extra.getByText('9 of 9 words')).toBeTruthy();
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+    }
+    await userEvent.click(screen.getByRole('textbox', { name: C.title }));
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes More for the picture picker', async () => {
+    narrowToolbar();
+    await show();
+    const picker = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    const pick = vi.spyOn(picker, 'click');
+    const more = button(C.more);
+    await userEvent.click(more);
+    await userEvent.click(button(C.picture));
+    expect(pick).toHaveBeenCalledOnce();
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it.each([C.symbol, C.color, C.highlight])(
+    'tabs from More into %s after opening it by keyboard',
+    async (name) => {
+      narrowToolbar();
+      await show();
+      const more = button(C.more);
+      await userEvent.click(more);
+      const extra = within(screen.getByRole('group', { name: C.more }));
+      extra.getByRole('button', { name }).focus();
+      await userEvent.keyboard('{Enter}');
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(more);
+      const panel = screen.getByRole('group', { name });
+      await userEvent.tab();
+      expect(document.activeElement).toBe(within(panel).getAllByRole('button')[0]);
+    },
+  );
+
+  it.each([false, true])(
+    'reveals and focuses the narrow outline with reduced motion set to %s',
+    async (reduced) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)' && reduced,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      await show();
+      const dialog = screen.getByRole('dialog', { name: C.screen });
+      dialog.scrollTo = vi.fn();
+      await choose('View', 'Show outline');
+      const outline = screen.getByRole('navigation', { name: 'Lesson outline' });
+      expect(document.activeElement).toBe(outline);
+      expect(dialog.scrollTo).toHaveBeenCalledWith({
+        top: 0,
+        behavior: reduced ? 'instant' : 'smooth',
+      });
+      expect(calls.save).not.toHaveBeenCalled();
+    },
+  );
+
   it('checks a page from Tools and returns to writing with Escape', async () => {
     const { body } = await show();
     await choose('Tools', 'Check accessibility');

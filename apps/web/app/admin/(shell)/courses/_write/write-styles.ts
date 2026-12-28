@@ -2,6 +2,7 @@
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { makerTokens as t } from '@open-lms/maker-ui';
+export const NARROW = '@media (max-width: 799.95px)';
 export const TARGET = 36;
 export const TOUCH = 44;
 export const COARSE = '@media (pointer: coarse)';
@@ -107,7 +108,7 @@ export const Sheet = styled('div')(({ theme }) => ({
   paddingBlock: 5 * t.space.md,
   paddingInline: 3 * t.space.xl,
   cursor: 'text',
-  '@media (max-width: 799.95px)': {
+  [NARROW]: {
     padding: theme.spacing(7, 5, 15),
     marginBottom: t.space.lg,
   },

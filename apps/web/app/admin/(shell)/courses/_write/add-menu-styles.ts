@@ -2,15 +2,15 @@
 
 import { styled } from '@mui/material/styles';
 import { Tool } from './tool-styles';
-import { glass, ring, TARGET, TOUCH } from './write-styles';
+import { glass, NARROW, ring, TARGET, TOUCH } from './write-styles';
 
-/** Beside the line where there is room, and at its start on a phone. */
-export const Plus = styled(Tool)(({ theme }) => ({
+/** Beside the line where there is room, and at its start on a narrow sheet. */
+export const Plus = styled(Tool)({
   position: 'absolute',
   insetInlineStart: -(TARGET + 12),
   marginTop: -TARGET / 2,
-  [theme.breakpoints.down('sm')]: { insetInlineStart: 0 },
-}));
+  [NARROW]: { insetInlineStart: 0 },
+});
 
 export const Menu = styled('div')(({ theme }) => ({
   ...glass(theme),

@@ -2,6 +2,7 @@
 
 import { makerTokens } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
+import { NARROW } from '../write-styles';
 
 // Keep the editor surround separate from the warm paper used elsewhere.
 const GROUND = makerTokens.teal['50'];
@@ -9,7 +10,6 @@ const EDGE = makerTokens.border.default;
 const MARGIN = makerTokens.teal['100'];
 const PAGE = makerTokens.paper.white;
 
-const NARROW = '@media (max-width: 799.95px)';
 export const WIDE = '@media (min-width: 1280px)';
 
 export const Frame = styled('div')(({ theme }) => ({
