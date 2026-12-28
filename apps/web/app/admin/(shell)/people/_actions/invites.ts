@@ -26,7 +26,14 @@ export interface SentInvites {
 export type SendResult = SentInvites | Invalid | Refused | CompanyLimit;
 export type ResendResult =
   /** `link` is there only when no mail went out. It is in this answer and nowhere else. */
-  | { kind: 'resent'; mail: MailOutcome; link: string | null; nextResendAt: string }
+  | {
+      kind: 'resent';
+      mail: MailOutcome;
+      /** Beside a failed mail: it may have arrived all the same. */
+      unsure?: true;
+      link: string | null;
+      nextResendAt: string;
+    }
   /** Asked too soon after the last one. `until` is null when the time could not be read. */
   | { kind: 'wait'; until: string | null }
   | Refused;
@@ -73,6 +80,14 @@ function bodyOf(input: unknown): InvitesBody | Invalid | Refused {
 const count = (results: readonly InviteResult[], outcome: InviteResult['outcome']): number =>
   results.filter((result) => result.outcome === outcome).length;
 
+const countsOf = (results: readonly InviteResult[]): string =>
+  [
+    `invited ${count(results, 'invited')}`,
+    `invited a moment ago ${count(results, 'just_invited')}`,
+    `already members ${count(results, 'already_member')}`,
+    `not valid ${count(results, 'invalid')}`,
+  ].join(', ');
+
 /** Invites every address. A link comes back only where no mail went out; none is kept or logged. */
 export async function invitePeople(input: unknown): Promise<SendResult> {
   const body = bodyOf(input);
@@ -87,8 +102,7 @@ export async function invitePeople(input: unknown): Promise<SendResult> {
     return answer.kind === 'invalid' ? invalidOf(answer.paths) : reasonOf(answer, SENDING);
   }
   const { results, makesAccounts } = answer.data;
-  const counts = `invited ${count(results, 'invited')}, already members ${count(results, 'already_member')}, not valid ${count(results, 'invalid')}`;
-  changed('invites sent', counts);
+  changed('invites sent', countsOf(results));
   return { kind: 'sent', results, ...(makesAccounts === true ? { makesAccounts } : {}) };
 }
 
@@ -109,9 +123,10 @@ export async function resendInvite(id: unknown): Promise<ResendResult> {
   }
   const answer = await api.resendInvite(params.data.id);
   if (answer.ok) {
-    const { mail, link, nextResendAt } = answer.data;
+    const { mail, unsure, link, nextResendAt } = answer.data;
     changed('invite resent', params.data.id);
-    return { kind: 'resent', mail, link: link ?? null, nextResendAt };
+    const doubt = unsure ? ({ unsure } as const) : {};
+    return { kind: 'resent', mail, ...doubt, link: link ?? null, nextResendAt };
   }
   if (answer.kind === 'too_soon') {
     return { kind: 'wait', until: await waitUntil(params.data.id) };

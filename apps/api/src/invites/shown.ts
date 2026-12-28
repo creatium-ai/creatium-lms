@@ -8,12 +8,12 @@ import {
 } from '@open-lms/db';
 import { refusalOf, toPerson } from '../people/answer.js';
 
-/** An outcome that was never written down is not known to have gone out: the screen offers a resend. */
+/** An outcome that was never written down is not known: the mail may be on its way or have arrived. */
 export const toInvite = (held: InviteSummary): PersonInvite => ({
   sentAt: held.sentAt.toISOString(),
   expiresAt: held.expiresAt.toISOString(),
   sendCount: held.sendCount,
-  mail: held.mail ?? 'failed',
+  ...(held.mail ? { mail: held.mail } : { mail: 'failed', unsure: true }),
 });
 
 const mayHoldInvite = (record: PersonRecord): boolean =>

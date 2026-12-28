@@ -1,4 +1,9 @@
-import type { DueDate, EnrolmentRulesPage, UpdateCourseBody } from '@open-lms/contracts';
+import type {
+  DueDate,
+  EnrolmentRulesPage,
+  EnrolmentRuleTarget,
+  UpdateCourseBody,
+} from '@open-lms/contracts';
 import { expect, type APIRequestContext } from '@playwright/test';
 import type { CoursesControl } from '../mock-api/admin-courses';
 import { MOCK_API_PORT } from '../mock-api/personas';
@@ -45,6 +50,18 @@ export async function changeElsewhere(
   expect(response.ok(), 'mock API changed it').toBe(true);
 }
 
+/** Someone else publishes a course. */
+export async function publishElsewhere(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+): Promise<void> {
+  const response = await request.post(`${MOCK_API_URL}/courses/${id}/publish`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  expect(response.ok(), 'mock API published it').toBe(true);
+}
+
 /** Someone else gives a person another due date in a course, or takes it away. */
 export async function redateElsewhere(
   request: APIRequestContext,
@@ -73,6 +90,19 @@ export async function redateRuleElsewhere(
     data: { due },
   });
   expect(response.ok(), 'mock API saved the due date').toBe(true);
+}
+
+/** Someone else gives a course to an audience, with a due date. */
+export async function assignElsewhere(
+  request: APIRequestContext,
+  token: string,
+  { course, ...rule }: { course: string; target: EnrolmentRuleTarget; due: DueDate },
+): Promise<void> {
+  const response = await request.post(`${MOCK_API_URL}/courses/${course}/enrolment-rules`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: rule,
+  });
+  expect(response.status(), 'mock API saved the rule').toBe(201);
 }
 
 /** Every course request the web app has made for one token, as "METHOD path?query". */

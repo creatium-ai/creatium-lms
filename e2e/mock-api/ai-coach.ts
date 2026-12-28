@@ -28,8 +28,16 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-const refuse = (res: ServerResponse, status: number, code: string): void =>
-  send(res, status, { error: { code, message: `mock ${code}`, requestId: BROKEN_REQUEST_ID } });
+const refuse = (
+  res: ServerResponse,
+  status: number,
+  code: string,
+  paths: readonly string[] = [],
+): void => {
+  const details = paths.map((path) => ({ path, message: `mock ${code}` }));
+  const error = { code, message: `mock ${code}`, requestId: BROKEN_REQUEST_ID };
+  send(res, status, { error: paths.length > 0 ? { ...error, details } : error });
+};
 
 async function bodyOf(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
@@ -50,10 +58,21 @@ function sendCoach(res: ServerResponse, token: string): void {
 const isSame = (one: AiCoachBody, other: AiCoachBody): boolean =>
   one.isOn === other.isOn && one.name === other.name && one.url === other.url;
 
-async function changePicture(req: IncomingMessage, token: string): Promise<void> {
+/** Answers whether it was saved: as the API, not when the page showed another picture. */
+async function changePicture(
+  req: IncomingMessage,
+  token: string,
+  seen: string | null,
+): Promise<boolean> {
   const body = (await bodyOf(req)) as PictureBody | null;
+  const now = coachOf(token);
+  const isThere = (body?.data ?? null) === (now.picture?.data ?? null);
+  if (seen !== null && seen !== (now.picture?.version ?? 'none')) {
+    return isThere;
+  }
   const picture = body && { ...body, version: randomUUID() };
-  kept.set(keyOf(token), { ...coachOf(token), picture });
+  kept.set(keyOf(token), { ...now, picture });
+  return true;
 }
 
 /** Answers whether it was saved: as the API, not when someone else saved since `was` was read. */
@@ -71,15 +90,16 @@ async function sendChange(
   req: IncomingMessage,
   res: ServerResponse,
   token: string,
-  isPicture: boolean,
+  { pathname, searchParams }: URL,
 ): Promise<void> {
+  const isPicture = pathname.endsWith('/picture');
   const isSaved = isPicture
-    ? await changePicture(req, token).then(() => true)
+    ? await changePicture(req, token, searchParams.get('seenPicture'))
     : await changeValues(req, token);
   if (isSaved) {
     sendCoach(res, token);
   } else {
-    refuse(res, 409, 'conflict');
+    refuse(res, 409, 'conflict', isPicture ? ['picture'] : []);
   }
 }
 
@@ -103,7 +123,7 @@ export async function answerAiCoach(
       refuse(res, 403, 'forbidden');
       return;
     }
-    await sendChange(req, res, token, part !== undefined);
+    await sendChange(req, res, token, url);
   } else if (part === undefined) {
     sendCoach(res, token);
   } else {
