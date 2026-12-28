@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { withLiveTool } from '../courses/content-values.js';
+import { holdPageKey } from '../lesson-pages/read.js';
 import { idOfTry } from '../made-by-try.js';
-import { lessonPages, libraryItems } from '../schema.js';
+import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { columnsOf, held } from './change.js';
 import { withOwnPage } from './own-page.js';
@@ -37,17 +38,6 @@ async function onItsOwnPage(tx: Transaction, item: LibraryItemRow, content: Libr
   return stored;
 }
 
-/** Keep the sweep out, but let an editor holding the item take the page for no key update.
- * Only after the insert wins does withOwnPage take that same write lock. */
-async function keepPage(tx: Transaction, pageId: string): Promise<boolean> {
-  const [page] = await tx
-    .select({ id: lessonPages.id })
-    .from(lessonPages)
-    .where(eq(lessonPages.id, pageId))
-    .for('key share');
-  return page !== undefined;
-}
-
 /**
  * `no_such_tool`: it opens a tool that is not registered, or was removed. `no_such_page`: the page
  * it names is gone. With a `key`, sending it again adds nothing.
@@ -62,7 +52,8 @@ export const addLibraryItem = (
     if (!content) {
       return 'no_such_tool';
     }
-    if (content.pageId && !(await keepPage(tx, content.pageId))) {
+    // Only after the insert wins does withOwnPage take a write lock.
+    if (content.pageId && !(await holdPageKey(tx, actor.organisationId, content.pageId))) {
       return 'no_such_page';
     }
     const [item] = await tx
