@@ -39,7 +39,9 @@ test('one of fifty modules is found by typing its name', async ({ page, signInAs
   await modules.choose(modules.itemMenu('Page 2'), 'Move to another module');
   await courses.dialog.getByRole('button', { name: /^Module/ }).click();
   await page.getByRole('combobox', { name: 'Search' }).fill('Part 50');
-  await courses.option('Module 50: Part 50').click();
+  // Playwright scrolls the page behind the dialog on a second try, which nobody using it can. The
+  // list then moves between the press and the release, and nothing is chosen.
+  await courses.option('Module 50: Part 50').click({ scroll: 'none' });
   await courses.dialogButton('Move').click();
   await expect(modules.moduleRow(MANY_MODULES)).toContainText('Page 2');
 });

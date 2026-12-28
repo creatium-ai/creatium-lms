@@ -1,3 +1,4 @@
+import { jsonWithin } from './read-answer.js';
 import { ConnectorError, type BeforeRequest, type ConnectorFailure } from './types.js';
 
 export const REQUEST_MS = 15_000;
@@ -22,30 +23,18 @@ const FAILURES = new Map<number, ConnectorFailure>([
   [403, 'missing_access'],
 ]);
 
-export async function bodyOf(res: Response): Promise<unknown> {
-  const decoder = new TextDecoder();
-  let text = '';
-  let bytes = 0;
-  const reader = (res.body as ReadableStream<Uint8Array>).getReader();
-  for (let part = await reader.read(); !part.done; part = await reader.read()) {
-    bytes += part.value.byteLength;
-    if (bytes > MAX_BYTES) {
-      await reader.cancel();
-      throw new ConnectorError('unavailable');
-    }
-    text += decoder.decode(part.value, { stream: true });
-  }
-  return JSON.parse(text + decoder.decode());
-}
+/** What a provider says, read up to a size and only as long as `signal` lasts. */
+export const bodyOf = (res: Response, signal: AbortSignal): Promise<unknown> =>
+  jsonWithin(res, { most: MAX_BYTES, signal });
 
 // Some providers answer 403 when too much was asked of them, which passes by itself.
-async function failureOf(res: Response): Promise<ConnectorFailure> {
+async function failureOf(res: Response, signal: AbortSignal): Promise<ConnectorFailure> {
   const failure = FAILURES.get(res.status) ?? 'unavailable';
   if (failure !== 'missing_access') {
     await res.body?.cancel();
     return failure;
   }
-  const said = JSON.stringify(await bodyOf(res).catch(() => null));
+  const said = JSON.stringify(await bodyOf(res, signal).catch(() => null));
   return /limit_?exceeded/i.test(said) ? 'unavailable' : failure;
 }
 
@@ -54,7 +43,8 @@ function waitOf(res: Response): number | undefined {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
 }
 
-async function askOnce(url: URL, { key, signal, search }: ReadOptions): Promise<Answer> {
+async function askOnce(url: URL, { key, search, ...options }: ReadOptions): Promise<Answer> {
+  const signal = AbortSignal.any([options.signal, AbortSignal.timeout(REQUEST_MS)]);
   try {
     const res = await fetch(url, {
       ...(search && { method: 'POST', body: JSON.stringify(search) }),
@@ -65,12 +55,12 @@ async function askOnce(url: URL, { key, signal, search }: ReadOptions): Promise<
       },
       // The key goes to the provider's own address only, never to one it points at.
       redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_MS)]),
+      signal,
     });
     if (res.ok) {
-      return { json: await bodyOf(res) };
+      return { json: await bodyOf(res, signal) };
     }
-    return { failure: await failureOf(res), retryAfterMs: waitOf(res) };
+    return { failure: await failureOf(res, signal), retryAfterMs: waitOf(res) };
   } catch {
     return { failure: 'unavailable' };
   }

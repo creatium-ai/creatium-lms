@@ -10,6 +10,7 @@ import {
   type ActivityMark,
 } from './activity-view';
 import { BRAND_DID } from './brand-words';
+import { COURSE_DID } from './course-words';
 import {
   countedPeople,
   MEMBERSHIP_AFTER,
@@ -70,19 +71,9 @@ const DID: Readonly<Record<string, string>> = {
   'scim_token.created': 'created',
   'scim_token.revoked': 'turned off',
   ...ORGANISATION_DID,
-  'course.created': 'created',
-  'course.updated': 'changed',
-  'course.published': 'published',
-  'course.unpublished': 'unpublished',
-  'course.deleted': 'deleted',
-  'course.restored': 'restored',
-  'course.deleted_for_good': 'deleted',
-  'course.scorm_package_added': 'added a SCORM package to',
-  'course.cmi5_package_added': 'added a cmi5 package to',
-  'course.modules_changed': 'changed the modules of',
-  'course.exported': 'exported',
-  'course.learners_exported': 'exported the learners of',
-  'course.category_renamed': 'renamed a course category of',
+  'course.survey_changed': 'changed the feedback asked for in',
+  ...COURSE_DID,
+  'course.picture_ordered': 'had a picture made for',
   'library_item.created': 'added',
   'library_item.updated': 'changed',
   'library_item.archived': 'archived',
@@ -110,6 +101,7 @@ const DID: Readonly<Record<string, string>> = {
   'ai_provider.saved': 'changed the AI settings for',
   'ai_provider.removed': 'removed the key for',
   'ai_provider.chosen': 'chose the AI provider',
+  'ai_provider.new_course_pictures_set': 'changed the pictures for new courses of',
   'learning_path.created': 'created',
   'learning_path.updated': 'changed',
   'learning_path.deleted': 'deleted',
@@ -136,9 +128,9 @@ const ENDS = new Set([
   'video_upload.refused',
 ]);
 
-/** The provider a record is about. The record keeps it after the connector or the key is gone. */
-const providerName = ({ provider }: AuditEvent['details']): string | undefined =>
-  typeof provider === 'string' ? providerLabel(provider) : undefined;
+/** The provider a record is about, unless it is a person. Kept after the connector or key is gone. */
+const providerName = ({ subject, details: { provider } }: AuditEvent): string | undefined =>
+  typeof provider === 'string' && subject.type !== 'person' ? providerLabel(provider) : undefined;
 
 function roleName(details: AuditEvent['details']): string {
   const role = ROLES.find((known) => known === details.role);
@@ -174,11 +166,11 @@ function afterName({ action, details, within }: AuditEvent): string {
 }
 
 // A sign-in group rule that is gone has no name, but its record keeps the group's path.
-function knownName({ subject, details }: AuditEvent): string | undefined {
-  const { groupPath } = details;
+function knownName(event: AuditEvent): string | undefined {
+  const { groupPath } = event.details;
   const path = typeof groupPath === 'string' ? groupPath : groupPath?.join(', ');
-  const kept = subject.type === 'group_role_mapping' && path ? path : undefined;
-  return providerName(details) ?? subject.name ?? kept;
+  const kept = event.subject.type === 'group_role_mapping' && path ? path : undefined;
+  return providerName(event) ?? event.subject.name ?? kept;
 }
 
 const joined = (...parts: (string | undefined)[]): string => parts.filter(Boolean).join(' ');

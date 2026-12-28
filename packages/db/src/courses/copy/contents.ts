@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { cmi5Packages, courseItems, courseModules, scormPackages } from '../../schema.js';
+import { type Database } from '../../sign-in.js';
 import { packagesOf } from '../played.js';
 
 // What belongs to a course, whether it is copied or put in a file.
@@ -29,7 +30,7 @@ export const itemsIn = (tx: Transaction, courseId: string) =>
 
 /** The package that a course, or an item of it, plays now. Older versions are for open attempts. */
 export async function packageNow(
-  tx: Transaction,
+  tx: Database | Transaction,
   kind: PackageKind,
   courseId: string,
   itemId: string | null,
