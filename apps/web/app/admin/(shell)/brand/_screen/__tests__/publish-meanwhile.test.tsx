@@ -7,7 +7,7 @@ import { STANDARD_LOOK } from '../../../../../_brand/palette';
 import { changeLookAction, changePictureAction, changeThemeAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
 import type { BrandResult } from '../change';
-import { COPY, resetNameOf } from '../copy';
+import { COPY, PICTURE_NAMES, resetNameOf } from '../copy';
 import { shrinkFor } from '../shrink';
 import { whyNot } from '../why-not';
 
@@ -188,6 +188,35 @@ it('waits for the replacement logo when retrying a failed publish', async () => 
   ]);
   expect(logo()).toBe('/logo?v=b');
   expect([waits(), marks(), canPublish()]).toEqual(['', 0, false]);
+});
+
+it('keeps an unrelated picture as a draft when its read finishes during a retry', async () => {
+  const answer = await publishingA();
+  const logoRead = later<typeof B>();
+  const homeRead = later<typeof A>();
+  vi.mocked(shrinkFor).mockReturnValueOnce(logoRead.answer).mockReturnValueOnce(homeRead.answer);
+  await choose();
+  await userEvent.upload(
+    screen.getByLabelText('Change ' + PICTURE_NAMES.background, { selector: 'input' }),
+    new File(['home'], 'home.png', { type: 'image/png' }),
+  );
+  await answer.give({ kind: 'failed' });
+
+  const withB = { ...NONE, logo: '/logo?v=b' };
+  vi.mocked(changePictureAction)
+    .mockResolvedValueOnce({ kind: 'done', brand: withB })
+    .mockResolvedValueOnce({ kind: 'done', brand: { ...withB, background: '/home?v=a' } });
+  await press(COPY.publish);
+  await homeRead.give(A);
+  await logoRead.give(B);
+
+  expect(sent()).toEqual([
+    ['logo', A],
+    ['logo', B],
+  ]);
+  expect(logo()).toBe('/logo?v=b');
+  expect(canPublish()).toBe(true);
+  expect(waits()).toContain(PICTURE_NAMES.background);
 });
 
 it('does not retry with a stale logo when the replacement cannot be read', async () => {

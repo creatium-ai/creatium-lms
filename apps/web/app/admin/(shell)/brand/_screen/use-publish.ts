@@ -85,7 +85,11 @@ function useSubmission(
       if (!ready) {
         return await send(parts);
       }
-      return (await ready) && (await send(partsNow()));
+      if (!(await ready)) {
+        return false;
+      }
+      const requested = new Set(parts.map(({ of }) => of));
+      return await send(partsNow().filter(({ of }) => requested.has(of)));
     } finally {
       publishing.current = false;
       setBusy(false);
