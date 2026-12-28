@@ -464,7 +464,10 @@ describe('saving a new course', () => {
     expect(screen.getByText('Published', { exact: true })).toBeTruthy();
     expect(screen.queryByText('Draft', { exact: true })).toBeNull();
     expect(router.push).not.toHaveBeenCalled();
-    await press(/^Save/);
+    expect(screen.queryByRole('button', { name: /^Publish/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Save as draft/ })).toBeNull();
+    await press('Save live changes');
+    expect(publishCourseAction).not.toHaveBeenCalled();
     expect(saved()).toMatchObject([{ wasPublished: false }, { wasPublished: true }]);
     expect(router.push).toHaveBeenCalledTimes(1);
   });
@@ -723,6 +726,22 @@ describe('a new course that was left unfinished', () => {
       expect(notice()).not.toBeNull();
     },
   );
+
+  it('starts a fresh draft after a restored course was published elsewhere', async () => {
+    await toContent();
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    leaveAndReturn();
+    vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
+    await press(/^Save/);
+    expect(screen.getByText('Published')).toBeTruthy();
+    await press(NEW_COPY.startAgain);
+    fill('Course name', 'Another course');
+    await press(NEW_COPY.toContent);
+    await press(STEP_NAME.preview);
+    expect(screen.getByText('Draft')).toBeTruthy();
+    expect(screen.queryByText('Published')).toBeNull();
+  });
 
   it('cannot be started again while it is being saved', async () => {
     let answer: (result: SaveResult) => void = () => undefined;

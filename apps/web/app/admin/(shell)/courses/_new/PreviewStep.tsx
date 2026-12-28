@@ -47,7 +47,7 @@ export function PreviewStep(props: PreviewStepProps): JSX.Element {
     <>
       <SaveAlert failed={failed} />
       <CoverAnswer answer={reading.answer} />
-      {reason ? <Notice tone="info">{reason}</Notice> : null}
+      {reason && !isLive ? <Notice tone="info">{reason}</Notice> : null}
       <CourseOutline
         title={values.title.trim()}
         description={values.description}
