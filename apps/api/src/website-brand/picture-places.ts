@@ -1,6 +1,7 @@
 import { cleanSvg } from './clean-svg.js';
 import { LONGEST_ADDRESS } from './address.js';
-import { attributeOf, elementsOf, isWithin, treeOf, wordsOf, type Element } from './elements.js';
+import { attributeOf, elementsOf, treeOf, wordsOf, type Element } from './elements.js';
+import { logoRank } from './logo-context.js';
 
 export interface PicturePlaces {
   /** The likeliest logo first: an address, or a clean drawing that is in the page itself. */
@@ -20,21 +21,6 @@ const MOST_ABOUT = 4;
 const LONGEST_SET = 20_000;
 /** As wide as a large screen needs. */
 const WANTED_WIDTH = 1600;
-
-const NAMED = ['id', 'class', 'alt', 'src', 'aria-label', 'title'];
-const saysLogo = (element: Element): boolean =>
-  NAMED.some((name) => /logo|brand/i.test(attributeOf(element, name) ?? ''));
-const isTop = (element: Element): boolean =>
-  element.tagName === 'header' ||
-  element.tagName === 'nav' ||
-  /(^|[\s_-])(header|navbar|masthead|topbar)/i.test(attributeOf(element, 'class') ?? '');
-
-/** The home link at the top of a page has the logo in it, whatever it is called. */
-function isHomeLink(element: Element, base: URL): boolean {
-  const href = element.tagName === 'a' ? attributeOf(element, 'href') : undefined;
-  const url = href === undefined ? null : URL.parse(href, base);
-  return url?.origin === base.origin && /^\/([a-z]{2}(-[a-z]{2})?\/?)?$/i.test(url.pathname);
-}
 
 interface Offer {
   url: string;
@@ -131,14 +117,8 @@ class Places {
 
   /** Where a picture belongs when it may be the logo. */
   private logosFor(element: Element): PicturePlaces['logos'] | undefined {
-    if (!isWithin(element, isTop)) {
-      return undefined;
-    }
-    const isNamed = isWithin(element, saysLogo);
-    if (isWithin(element, (one) => isHomeLink(one, this.base))) {
-      return this.ranks[isNamed ? 0 : 1];
-    }
-    return isNamed ? this.ranks[2] : undefined;
+    const rank = logoRank(element, this.base);
+    return rank === undefined ? undefined : this.ranks[rank];
   }
 
   get logos(): PicturePlaces['logos'] {
@@ -172,7 +152,13 @@ class Places {
   }
 
   link(element: Element): void {
-    if (attributeOf(element, 'rel')?.toLowerCase().startsWith('apple-touch-icon')) {
+    const rel = attributeOf(element, 'rel')?.toLowerCase().split(/\s+/);
+    if (
+      rel?.some(
+        (token) =>
+          token.startsWith('apple-touch-icon') || token === 'icon' || token === 'mask-icon',
+      )
+    ) {
       this.keep(this.icons, MOST_LOGOS, attributeOf(element, 'href'));
     }
   }

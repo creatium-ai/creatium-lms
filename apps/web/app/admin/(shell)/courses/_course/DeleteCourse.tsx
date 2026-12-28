@@ -1,51 +1,45 @@
 'use client';
 
 import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import type { JSX } from 'react';
 import { DELETE_COPY as C } from '../_copy/delete';
-import * as S from './panel-styles';
 import type { CourseState } from './model';
+import { useLast } from './section-parts';
 import { useAnswerInView } from './use-answer-in-view';
 import type { Deleting } from './useDeleteCourse';
 
-/**
- * Deletes the course for good, after asking. It is offered for every course: not everyone who may
- * delete one may see who is enrolled, so only the API can say whether it may go.
- */
-export function DeleteCourse({
-  title,
-  deleting,
-}: {
+export interface DeleteRequest {
   title: string;
+  published: boolean;
+}
+
+export function DeleteCourse({
+  asked,
+  deleting,
+  close,
+}: {
+  asked: DeleteRequest | null;
   deleting: Deleting;
+  close: () => void;
 }): JSX.Element {
-  // As it was when the question opened: the page can read the course again behind it.
-  const [asked, setAsked] = useState<{ title: string; published: boolean } | null>(null);
+  const title = useLast(asked?.title);
   const confirm = async () => {
     if (asked !== null) {
       await deleting.confirm(asked.published);
-      setAsked(null);
+      close();
     }
   };
   return (
-    <>
-      <S.DeleteButton
-        variant="tertiary"
-        onClick={() => setAsked({ title, published: deleting.published })}
-      >
-        {C.action}
-      </S.DeleteButton>
-      <ConfirmDialog
-        open={asked !== null}
-        tone="danger"
-        onClose={() => setAsked(null)}
-        onConfirm={() => void confirm()}
-        title={C.title(asked?.title ?? title)}
-        message={C.body}
-        confirmLabel={C.action}
-        loading={deleting.busy}
-      />
-    </>
+    <ConfirmDialog
+      open={asked !== null}
+      tone="danger"
+      onClose={close}
+      onConfirm={() => void confirm()}
+      title={C.title(title)}
+      message={C.body}
+      confirmLabel={C.action}
+      loading={deleting.busy}
+    />
   );
 }
 
