@@ -423,9 +423,9 @@ try {
   await launch(JSON.stringify({ sites: [home] }), async (app) => {
     requests.length = 0;
     await followLink(app, home.address, '/courses');
-    await expect.poll(() => app.evaluate(({ dialog }) => dialog.messages)).toEqual([
-      'Sign in to your LMS first.',
-    ]);
+    await expect
+      .poll(() => app.evaluate(({ dialog }) => dialog.messages))
+      .toEqual(['Sign in to your LMS first.']);
     assert.deepEqual(requests, []);
   });
   await launch('{"sites":[]}', (app, launcher) => checkCourseLists(app, launcher, origin));

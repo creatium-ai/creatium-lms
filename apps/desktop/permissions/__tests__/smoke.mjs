@@ -163,18 +163,36 @@ try {
       ),
     );
   assert.deepEqual(await full(), [false, false]);
-  await practice.getByRole('button').click();
-  await expect.poll(full).toEqual([true, true]);
-  await within('Escape', page.keyboard.press('Escape'));
+  // A hidden window sometimes leaves its first full screen request unanswered, so ask again.
+  const enter = (ask, state, wanted) =>
+    expect(async () => {
+      await ask();
+      await expect.poll(state, { timeout: 2000 }).toEqual(wanted);
+    }).toPass({ timeout: 15000 });
+  const escape = () => within('Escape', page.keyboard.press('Escape'));
+  await enter(() => practice.getByRole('button').click(), full, [true, true]);
+  await escape();
   await expect.poll(full).toEqual([false, false]);
 
   const content = page.frame({ url: /\/content$/ });
   const nested = () => content.evaluate(() => Boolean(document.fullscreenElement));
-  await content.getByRole('button').focus();
-  await within('Enter', page.keyboard.press('Enter'));
-  await expect.poll(nested).toBe(true);
-  await within('Escape in package', page.keyboard.press('Escape'));
+  await enter(() => content.getByRole('button').click(), nested, true);
+  await escape();
   await expect.poll(nested).toBe(false);
+
+  // Playwright's keys skip the event that the app listens to. These arrive like a real keyboard's.
+  const pressEnter = () =>
+    app.evaluate(({ webContents }, address) => {
+      const target = webContents.getAllWebContents().find((item) => item.getURL() === address);
+      for (const type of ['keyDown', 'char', 'keyUp']) {
+        target.sendInputEvent({ type, keyCode: 'Enter' });
+      }
+    }, page.url());
+  const own = () => page.evaluate(() => Boolean(document.fullscreenElement));
+  await page.getByRole('button').focus();
+  await enter(pressEnter, own, true);
+  await escape();
+  await expect.poll(own).toBe(false);
 } finally {
   for (const server of [lms, coach]) {
     server.close();

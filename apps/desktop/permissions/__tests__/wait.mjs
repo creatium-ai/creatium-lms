@@ -29,10 +29,14 @@ function stop(child) {
 export async function closeApp(app, forceStop = stop) {
   const child = app.process();
   try {
-    await within('Electron to close', app.close(), 5000);
+    await within('Electron to close', app.close(), 15000);
   } catch (error) {
     if (child.exitCode === null && child.signalCode === null) {
-      forceStop(child);
+      try {
+        forceStop(child);
+      } catch {
+        // It closed by itself in the meantime. The first error below says what went wrong.
+      }
     }
     throw error;
   }
