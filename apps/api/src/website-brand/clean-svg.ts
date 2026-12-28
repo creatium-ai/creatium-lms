@@ -104,12 +104,15 @@ const MOST_SIDE = 2000;
 const PAINTED = /<(path|rect|circle|ellipse|line|polyline|polygon)\b/;
 
 /** A size of its own, which a browser asks of a drawing before it can turn it into pixels. */
-function sizeOf(svg: Element): string | undefined {
+function sizeOf(svg: Element, forIcon: boolean): string | undefined {
   const box = (attributeOf(svg, 'viewBox') ?? '').split(/[\s,]+/).map(Number);
   const [width, height] = [attributeOf(svg, 'width'), attributeOf(svg, 'height')].map((size) =>
     /^[\d.]+(px)?$/.test(size ?? '') ? Number.parseFloat(size ?? '') : 0,
   );
   const [w, h] = width > 0 && height > 0 ? [width, height] : [box[2], box[3]];
+  if (forIcon && (w !== h || w < 32)) {
+    return undefined;
+  }
   const scale = Math.min(1, MOST_SIDE / Math.max(w, h));
   // One that is all but a line, or has no size at all, is no logo.
   const isShown = w * scale >= 1 && h * scale >= 1;
@@ -120,8 +123,8 @@ function sizeOf(svg: Element): string | undefined {
  * A drawing made anew from its shapes and colors only. What is not on the lists above is left
  * out: scripts, handlers, links, text, pictures inside it and everything loaded from elsewhere.
  */
-export function cleanSvg(svg: Element): string | undefined {
-  const size = sizeOf(svg);
+export function cleanSvg(svg: Element, forIcon = false): string | undefined {
+  const size = sizeOf(svg, forIcon);
   const shapes = [...elementsOf(svg)];
   const uses = shapes.filter(({ tagName }) => tagName === 'use');
   if (size === undefined || shapes.length > MOST_SHAPES || uses.length > MOST_USES) {
@@ -137,13 +140,13 @@ export function cleanSvg(svg: Element): string | undefined {
 }
 
 /** The same for a file. */
-export function cleanSvgFile(text: string): string | undefined {
+export function cleanSvgFile(text: string, forIcon = false): string | undefined {
   if (text.length > MOST_CHARACTERS) {
     return undefined;
   }
   for (const element of elementsOf(treeOf(text))) {
     if (element.tagName === 'svg') {
-      return cleanSvg(element);
+      return cleanSvg(element, forIcon);
     }
   }
   return undefined;

@@ -11,7 +11,7 @@ import { organisations } from '../../schema/organisations.js';
 afterAll(removeMigrationFolders);
 
 it('adds a server table during upgrade without changing existing organizations', async () => {
-  const { db, close } = await openTestDb(migrationsUpTo('0090_invite_mail_begun'));
+  const { db, close } = await openTestDb(migrationsUpTo('0091_brand_icons'));
   try {
     const org = await seedOrganisation(db);
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });

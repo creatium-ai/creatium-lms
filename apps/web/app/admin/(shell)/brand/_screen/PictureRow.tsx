@@ -29,7 +29,7 @@ function Thumb({ kind, own, original }: ThumbProps): JSX.Element {
   return (
     <S.Thumb
       data-kind={kind}
-      data-on-light={isOnLight || undefined}
+      data-on-light={kind === 'icon' || isOnLight || undefined}
       data-original={(kind === 'logo' && !own) || undefined}
     >
       {source === null ? null : <img src={source} alt="" />}
@@ -40,7 +40,8 @@ function Thumb({ kind, own, original }: ThumbProps): JSX.Element {
 /** One picture: how it looks now, its name and a way to change it. */
 export function PictureRow(props: PictureRowProps): JSX.Element {
   const { brand, kind, name, original, site } = props;
-  const items = kind === 'logo' ? site.found?.logos : site.found?.photos;
+  const choices = kind === 'logo' ? site.found?.logos : site.found?.photos;
+  const items = kind === 'icon' ? undefined : choices;
   const own = brand.pictures[kind];
   const options = { address: site.address, logo: kind === 'logo', name };
   const take = (file: File) => brand.pick(kind, file);

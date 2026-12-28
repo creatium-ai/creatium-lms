@@ -39,6 +39,7 @@ export class Sender {
   private finishing = false;
   private finished = false;
   private failures = 0;
+  private resumeRetry?: () => void;
   /** The page knows that work waits. It holds until all that was committed is saved. */
   private toldWaiting = false;
   private leavingBytes = 0;
@@ -132,7 +133,12 @@ export class Sender {
     if (this.failures === OFFLINE_AFTER) {
       this.options.notify({ event: 'stopped', reason: 'offline' });
     }
-    await this.options.wait(waitAfter(this.failures));
+    // A hidden tab can save the queue while the regular sender is backing off.
+    const saved = new Promise<void>((resolve) => {
+      this.resumeRetry = resolve;
+    });
+    await Promise.race([this.options.wait(waitAfter(this.failures)), saved]);
+    this.resumeRetry = undefined;
   }
 
   private sendLeaving(): void {
@@ -181,6 +187,9 @@ export class Sender {
     this.failures = 0;
     this.queue.confirm(applied);
     this.finished = finished === true;
+    if (!this.hasWork()) {
+      this.resumeRetry?.();
+    }
     this.tellSaved();
   }
 
