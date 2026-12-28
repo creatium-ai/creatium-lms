@@ -27,6 +27,7 @@ export interface PreviewStepProps {
   reading: Pick<Reading, 'answer'>;
   draft: Draft;
   failed: SaveProblem | null;
+  isLive: boolean;
   go: (step: Step) => void;
 }
 
@@ -39,7 +40,7 @@ const MISSING = { no_content: C.needsContent, needs_length: C.needsLength, ready
 
 /** The last step: the course as it will be saved. */
 export function PreviewStep(props: PreviewStepProps): JSX.Element {
-  const { values, picture, reading, draft, failed, go } = props;
+  const { values, picture, reading, draft, failed, go, isLive } = props;
   const reason = MISSING[stateOfDraft(draft)];
   const isEmpty = draft.every(({ items }) => items.length === 0);
   return (
@@ -53,7 +54,7 @@ export function PreviewStep(props: PreviewStepProps): JSX.Element {
         objectives={linesOf(values.objectives).filter(Boolean)}
         category={values.category.trim() || null}
         cover={{ thumbnailUrl: addressOf(picture), coverPhoto: values.coverPhoto }}
-        status={STATE_COPY.ready.label}
+        status={STATE_COPY[isLive ? 'published' : 'ready'].label}
         modules={isEmpty && draft.length === 1 ? [] : curriculumOfModules(draft)}
         editContent={
           <EditButton type="button" onClick={() => go('content')}>

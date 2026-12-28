@@ -458,8 +458,11 @@ describe('saving a new course', () => {
     await toContent();
     await addPage();
     await press(NEW_COPY.toPreview);
+    expect(screen.getByText('Draft', { exact: true })).toBeTruthy();
     await press(/^Save/);
     expect(screen.getByRole('alert').textContent).toMatch(/published this course in the meantime/);
+    expect(screen.getByText('Published', { exact: true })).toBeTruthy();
+    expect(screen.queryByText('Draft', { exact: true })).toBeNull();
     expect(router.push).not.toHaveBeenCalled();
     await press(/^Save/);
     expect(saved()).toMatchObject([{ wasPublished: false }, { wasPublished: true }]);

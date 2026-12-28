@@ -127,7 +127,7 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
   const { step, values, picture, reading } = course;
   const { draft } = course.edit;
   const saved = useSaveCourse(course);
-  const { save, saving, failed } = saved;
+  const { save, saving, failed, isLive } = saved;
   const isFirst = step === 'content' && isUntouched(draft);
   const title = useFocusOnStep(step, isFirst);
   const guard = useDoubleTapGuard(step);
@@ -152,7 +152,7 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
         )}
         {step === 'content' ? <ContentStep {...{ course, saved }} /> : null}
         {step === 'preview' ? (
-          <PreviewStep {...{ values, picture, reading, draft, failed, go }} />
+          <PreviewStep {...{ values, picture, reading, draft, failed, go, isLive }} />
         ) : null}
       </NoticedBody>
       <StepButtons {...course} {...{ go, saving, save, main, isFirst }} />

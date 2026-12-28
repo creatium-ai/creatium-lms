@@ -147,6 +147,6 @@ export function useSaveCourse(course: NewCourseState) {
       router.push(place);
     }
   };
-  const { saving, failed } = saver;
-  return { save, saving, failed, packages: packagesOf(course, saver) };
+  const { saving, failed, isLive } = saver;
+  return { save, saving, failed, isLive, packages: packagesOf(course, saver) };
 }
