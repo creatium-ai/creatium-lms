@@ -1,6 +1,10 @@
 'use client';
 
-import type { SpreadsheetCheckResponse, SpreadsheetImportResponse } from '@open-lms/contracts';
+import {
+  IMPORT_CHANGED_SINCE,
+  type SpreadsheetCheckResponse,
+  type SpreadsheetImportResponse,
+} from '@open-lms/contracts';
 import { saveAgain } from '../../people/_import/save-again';
 import {
   useFileRun,
@@ -24,7 +28,7 @@ const FLOW: FileFlow<SpreadsheetCheckResponse, SpreadsheetImportResponse> = {
     return saveAgain({
       ...saving,
       send: () => sendImport(bytes, checked),
-      settledBy: [C.TOO_MANY_CATEGORIES],
+      settledBy: [C.TOO_MANY_CATEGORIES, IMPORT_CHANGED_SINCE],
     });
   },
   words: {

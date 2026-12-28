@@ -18,7 +18,7 @@ export interface Saving<Answer> {
   /** Ends the asking, not what the API is doing. */
   signal: AbortSignal;
   onLost: () => void;
-  /** Codes of refusals that the API gives only after it looked for an earlier save. */
+  /** The refusals that the API gives only after it looked for an earlier save. */
   settledBy?: readonly string[];
 }
 
@@ -62,7 +62,6 @@ export async function saveAgain<Answer>(saving: Saving<Answer>): Promise<Saved<A
     onLost();
   }
   const end = await askAgain(saving, first);
-  const settled =
-    end.ok || end.problems.includes(IMPORT_CHANGED_SINCE) || settledBy.includes(end.code);
+  const settled = end.ok || [end.code, ...end.problems].some((why) => settledBy.includes(why));
   return { end, unsure: !settled };
 }

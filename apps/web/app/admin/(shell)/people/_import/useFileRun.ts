@@ -1,5 +1,6 @@
 'use client';
 
+import { IMPORT_CHANGED_SINCE } from '@open-lms/contracts';
 import { useEffect, useRef, useState } from 'react';
 import type { FileProblemProps } from './FileParts';
 import { mayBeSaved, type Saved, type Saving } from './save-again';
@@ -68,12 +69,15 @@ function problemsOf<Check, Answer>({ words }: FileFlow<Check, Answer>) {
       again: !FOR_GOOD.has(why.code),
     },
   });
+  // "Nothing was saved" is about the last try only, and the first one may have been.
+  const saysNothing = (why: Refused): boolean =>
+    mayBeSaved(why) || why.problems.includes(IMPORT_CHANGED_SINCE);
   // A new check can lead to a second save, so where to look is said first.
   const unsureOf = (why: Refused): Shown<Check, Answer> => ({
     stage: START,
     problem: {
       title: words.unsureTitle,
-      text: mayBeSaved(why) ? words.unsure : `${words.refusalText(why)} ${words.unsure}`,
+      text: saysNothing(why) ? words.unsure : `${words.refusalText(why)} ${words.unsure}`,
       again: true,
     },
   });
