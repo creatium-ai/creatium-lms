@@ -7,6 +7,7 @@ import { PERSON, signedInAs } from '../../__tests__/test-app.js';
 import { createApp } from '../../app.js';
 import { type Changes } from '../../auth/assistant-grant.js';
 import { testAccess } from './access-fixture.js';
+import { EDIT_TOOLS } from './draft-calls.js';
 
 interface Allowed {
   server: Changes;
@@ -60,5 +61,24 @@ describe('whether a person can change drafts through an assistant', () => {
   it('is denied when the company has assistants off, so that nothing is offered', async () => {
     const off = { ...ALL_ON, company: { write: true, enabled: false } };
     expect(await connection(off)).toMatchObject({ enabled: false, writes: false, groups: [] });
+  });
+});
+
+describe('the tools a person is told of before they connect', () => {
+  const CREATE = 'create_draft_course';
+  const changing = async (allowed: Allowed): Promise<string[]> =>
+    ((await connection(allowed)).groups ?? [])
+      .flatMap(({ tools }) => tools)
+      .filter(({ does }) => does === 'changes')
+      .map(({ name }) => name)
+      .sort();
+
+  it('has those that change drafts once the server allows it', async () => {
+    expect(await changing(ALL_ON)).toEqual([CREATE, ...EDIT_TOOLS].sort());
+  });
+
+  it('has only the one for a new draft where the server allows no changes', async () => {
+    const server = { writes: true, edits: false };
+    expect(await changing({ ...ALL_ON, server })).toEqual([CREATE]);
   });
 });
