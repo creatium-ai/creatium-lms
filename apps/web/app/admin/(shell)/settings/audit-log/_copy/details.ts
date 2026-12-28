@@ -8,6 +8,7 @@ import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
+import { OWN_FIELD_PARTS } from './own-field-parts';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 
@@ -53,12 +54,6 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   coachName: 'name',
   coachLink: 'link',
   coachPicture: 'picture',
-};
-const OWN_FIELD_PARTS: Readonly<Record<string, string>> = {
-  name: 'name',
-  options: 'choices',
-  managersSee: 'whether team managers see it',
-  isUnique: 'whether two people can have the same',
 };
 const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   unit: UNIT_FIELDS,
