@@ -321,6 +321,8 @@ describe('the routes', () => {
       'put /admin/mail': 'platform.manage',
       'delete /admin/mail': 'platform.manage',
       'post /admin/mail/test': 'platform.manage',
+      'get /admin/course-picture-settings': 'platform.manage',
+      'put /admin/course-picture-settings': 'platform.manage',
       'get /admin/ai-provider': 'platform.manage',
       'put /admin/ai-provider/:provider': 'platform.manage',
       'delete /admin/ai-provider/:provider': 'platform.manage',
@@ -364,6 +366,8 @@ describe('the routes', () => {
       'get /deleted-courses': 'courses.manage',
       'post /deleted-courses/:courseId/restore': 'courses.manage',
       'delete /deleted-courses/:courseId': 'courses.manage',
+      'get /courses/:courseId/picture/make': 'courses.manage',
+      'post /courses/:courseId/picture/make': 'courses.manage',
       'get /courses/:courseId/picture': {
         anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit' }],
       },
