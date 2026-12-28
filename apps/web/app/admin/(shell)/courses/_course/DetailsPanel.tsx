@@ -66,6 +66,16 @@ function Facts({
   );
 }
 
+function DetailsHeading({ course, abilities }: Pick<DetailsPanelProps, 'course' | 'abilities'>) {
+  const audit = abilities.readAudit ? auditHref({ ...NO_FILTERS, course: course.id }) : null;
+  return (
+    <S.Head>
+      <S.CardTitle>{DETAILS_COPY.label}</S.CardTitle>
+      {audit ? <EditLink href={audit}>Audit log</EditLink> : null}
+    </S.Head>
+  );
+}
+
 /** The facts about a course with the ways to change them, and who gets it. */
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   const { course, state, content, publishing, mayRead, assigned } = props;
@@ -74,15 +84,11 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   // Not for publishing: a copy is a draft either way.
   const changing = useChangeTool(course, props.learners, copying.startAnew);
   const tool = toolNameOf(course, props.tools);
-  const audit = props.abilities.readAudit ? auditHref({ ...NO_FILTERS, course: course.id }) : null;
   return (
     <S.Columns data-both={Boolean(assigned) || undefined}>
       <S.Stack>
         <S.PanelCard role="group" aria-label={DETAILS_COPY.label}>
-          <S.Head>
-            <S.CardTitle>{DETAILS_COPY.label}</S.CardTitle>
-            {audit ? <EditLink href={audit}>Audit log</EditLink> : null}
-          </S.Head>
+          <DetailsHeading course={course} abilities={props.abilities} />
           <S.About>{course.description?.trim() || DETAILS_COPY.none}</S.About>
           <Facts {...{ course, state, content, tool }} />
           <S.Changes>
