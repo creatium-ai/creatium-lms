@@ -55,9 +55,9 @@ export function BackLink({
   href = MY_COURSES_PATH,
 }: BackLinkProps): JSX.Element {
   return (
-    <Back href={href}>
+    <Back href={href} title={title}>
       <ChevronLeftIcon />
-      <OneLine title={title}>{title}</OneLine>
+      <OneLine>{title}</OneLine>
     </Back>
   );
 }

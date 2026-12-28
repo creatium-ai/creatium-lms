@@ -200,11 +200,27 @@ describe('a course that changed while its preview was open', () => {
   it.each([
     ['not_found', 404],
     ['forbidden', 403],
-  ])('says so without a word of saved progress (%s)', async (code, status) => {
+  ])('says that the course is gone, and leads to the others (%s)', async (code, status) => {
     refuses(code, status);
     await show(page());
+    expect(screen.getByRole('heading').textContent).toBe('This course does not exist');
+    expect(document.body.textContent).not.toMatch(/saved/);
+    const back = screen.getByRole('link', { name: 'Back to Courses' });
+    expect(back.getAttribute('href')).toBe('/admin/courses');
+  });
+
+  it('says that a lesson was taken out, and leads to the course, which is still there', async () => {
+    const source = page();
+    fetched.mockImplementation(async (to) =>
+      String(to).endsWith('/outline')
+        ? Response.json(source)
+        : Response.json({ error: { code: 'not_found', requestId: null } }, { status: 404 }),
+    );
+    await show(source);
     expect(screen.getByRole('heading').textContent).toBe('This lesson is not in the course');
     expect(document.body.textContent).not.toMatch(/saved/);
+    const back = screen.getByRole('link', { name: 'Back to Sales onboarding' });
+    expect(back.getAttribute('href')).toBe(PREVIEW);
   });
 
   it('offers another try when the lesson became one that does not open', async () => {
