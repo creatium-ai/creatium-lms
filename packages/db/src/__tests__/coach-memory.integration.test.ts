@@ -174,16 +174,18 @@ describe('forgetting', () => {
 
   it('starts empty when memory is turned on again', async () => {
     const e = await enrolled();
-    await practice(e);
+    const launchId = await practice(e);
     await setOwnCoachMemory(t.db, personOf(e), false);
     await setOwnCoachMemory(t.db, personOf(e), true);
+    await recordLaunchResult(t.db, { ...personOf(e), launchId, note: NOTE, mayNote: () => true });
+    expect(await rowOf(launchId)).toMatchObject({ score: 0.4, coachNote: null });
     expect(await findPastSessions(t.db, personOf(e))).toEqual([]);
     expect(await findCoachMemory(t.db, personOf(e))).toMatchObject({ learner: true });
   });
 
   it('comes by itself after 180 days', async () => {
     const e = await enrolled();
-    const [old, recent] = [await practice(e), await practice(e)];
+    const [recent, old] = [await practice(e), await practice(e)];
     const age = (launchId: string, days: number) =>
       t.db.execute(sql`update launch_results
         set recorded_at = now() - make_interval(days => ${days}) where launch_id = ${launchId}`);
@@ -191,6 +193,12 @@ describe('forgetting', () => {
     await age(recent, 179);
     expect(await findPastSessions(t.db, personOf(e))).toHaveLength(1);
     expect(await forgetOldCoachNotes(t.db)).toBe(1);
+    await recordLaunchResult(t.db, {
+      ...personOf(e),
+      launchId: old,
+      note: NOTE,
+      mayNote: () => true,
+    });
     expect(await rowOf(old)).toMatchObject({ score: 0.4, coachNote: null });
     expect((await rowOf(recent)).coachNote).toEqual(NOTE);
   });

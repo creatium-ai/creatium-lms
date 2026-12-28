@@ -53,9 +53,9 @@ export async function forgetCoachNotes(
   db: Database,
   { organisationId, userId }: Remembered,
 ): Promise<void> {
-  await db.execute(sql`update launch_results r set coach_note = null
+  await db.execute(sql`update launch_results r set coach_note = null, note_forgotten = true
     from attempts a join enrolments e on e.id = a.enrolment_id
-    where a.id = r.attempt_id and r.coach_note is not null
+    where a.id = r.attempt_id and not r.note_forgotten
       and e.user_id = ${userId} and e.organisation_id = ${organisationId}`);
 }
 
@@ -80,7 +80,7 @@ export async function setOwnCoachMemory(
 export async function forgetOldCoachNotes(db: Database): Promise<number> {
   const old = await rowsOf(
     db,
-    sql`update launch_results set coach_note = null
+    sql`update launch_results set coach_note = null, note_forgotten = true
         where coach_note is not null
           and recorded_at < now() - make_interval(days => ${NOTES_KEPT_DAYS})
         returning launch_id`,
@@ -98,16 +98,23 @@ export interface PastSession {
   note: CoachNote;
   /** Remembered sessions in this course, this one included. */
   times: number;
+  /** Visits to the opening course, including sessions before the recent history. */
+  timesHere?: number;
 }
 
 /** The learner's own remembered sessions in this company, newest first. */
-export function findPastSessions(db: Database, person: Remembered): Promise<PastSession[]> {
+export function findPastSessions(
+  db: Database,
+  person: Remembered,
+  courseId?: string,
+): Promise<PastSession[]> {
   return rowsOf<PastSession>(
     db,
     sql`select c.id::text as "courseId", c.title as "title", c.kind as "kind",
           to_char(r.recorded_at at time zone 'UTC', 'YYYY-MM-DD') as "on",
           floor(extract(epoch from now() - r.recorded_at) / 86400)::int as "daysAgo",
-          r.coach_note as "note", (count(*) over (partition by c.id))::int as "times"
+          r.coach_note as "note", (count(*) over (partition by c.id))::int as "times",
+          (count(*) filter (where c.id = ${courseId ?? null}) over ())::int as "timesHere"
         from launch_results r
         join attempts a on a.id = r.attempt_id
         join enrolments e on e.id = a.enrolment_id

@@ -21,7 +21,7 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.launchResults,
-    moves: columns('launch_id organisation_id attempt_id score recorded_at'),
+    moves: columns('launch_id organisation_id attempt_id score recorded_at note_forgotten'),
     leaves: columns('coach_note'),
   },
   {

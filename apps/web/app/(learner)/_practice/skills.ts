@@ -1,4 +1,8 @@
-import { MAX_PRACTICE_SKILLS, type PracticeSkill } from '@open-lms/contracts';
+import {
+  MAX_PRACTICE_SKILLS,
+  type LaunchResultBody,
+  type PracticeSkill,
+} from '@open-lms/contracts';
 
 export type Fields = Record<string, unknown>;
 
@@ -29,6 +33,20 @@ function skillOf(name: unknown, score: number | undefined, improve?: unknown): P
 
 const listOf = (value: unknown): Fields[] =>
   Array.isArray(value) ? value.filter(isFields).slice(0, MAX_PRACTICE_SKILLS) : [];
+
+// Keep the score and as much feedback as fits the browser's keepalive limit.
+export function keepaliveResult(body: LaunchResultBody): LaunchResultBody {
+  if (!body.skills?.length) {
+    return body;
+  }
+  const encoder = new TextEncoder();
+  const skills = [...body.skills];
+  const result = { ...body, skills };
+  while (skills.length && encoder.encode(JSON.stringify(result)).byteLength > 64 * 1024) {
+    skills.pop();
+  }
+  return result;
+}
 
 /** The objectives of a coach's skill report. */
 export const coachSkills = (report: Fields, top: number): PracticeSkill[] =>

@@ -1,5 +1,5 @@
 {
-  "id": "05565dfb-131b-4de7-83a5-2193ff172657",
+  "id": "b0487827-3502-4339-8a73-e9a2fd393051",
   "prevId": "aae59b72-7fbd-4eb5-a17a-5bd235dd383a",
   "version": "7",
   "dialect": "postgresql",
@@ -469,13 +469,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'invited'"
-        },
-        "coach_memory_off": {
-          "name": "coach_memory_off",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "deactivated_at": {
           "name": "deactivated_at",
@@ -6182,34 +6175,6 @@
         }
       },
       "indexes": {
-        "attempts_enrolment_finished": {
-          "name": "attempts_enrolment_finished",
-          "columns": [
-            {
-              "expression": "enrolment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "completed_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"attempts\".\"completed_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "attempts_enrolment_item": {
           "name": "attempts_enrolment_item",
           "columns": [
@@ -6359,12 +6324,6 @@
         "score": {
           "name": "score",
           "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coach_note": {
-          "name": "coach_note",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -10156,13 +10115,6 @@
           "notNull": true,
           "default": true
         },
-        "remembers": {
-          "name": "remembers",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
         "name": {
           "name": "name",
           "type": "text",
@@ -10308,6 +10260,74 @@
         "admin_home_pictures_size": {
           "name": "admin_home_pictures_size",
           "value": "octet_length(\"admin_home_pictures\".\"bytes\") between 1 and 614400"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.brand_icons": {
+      "name": "brand_icons",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "brand_icons_organisation_id_organisations_id_fk": {
+          "name": "brand_icons_organisation_id_organisations_id_fk",
+          "tableFrom": "brand_icons",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "brand_icons_content_type_known": {
+          "name": "brand_icons_content_type_known",
+          "value": "\"brand_icons\".\"content_type\" in ('image/webp', 'image/jpeg', 'image/png')"
+        },
+        "brand_icons_size": {
+          "name": "brand_icons_size",
+          "value": "octet_length(\"brand_icons\".\"bytes\") between 1 and 614400"
         }
       },
       "isRLSEnabled": false

@@ -15,7 +15,7 @@ export interface LaunchResultReport {
   /** What the coach's page said, for the next session. Dropped where memory is off. */
   note?: CoachNote;
   /** Whether the site of this address may leave a note. Without it, none may. */
-  mayNote?: (contentUrl: string) => boolean;
+  mayNote?: (origin: string) => boolean;
 }
 
 /**
@@ -37,7 +37,7 @@ export type LaunchResultOutcome =
 interface Launched {
   attemptId: string;
   courseId: string;
-  contentUrl: string;
+  launchOrigin: string | null;
   removed: boolean;
   published: boolean;
   open: boolean;
@@ -51,7 +51,7 @@ async function attemptAt(
   const [found] = await rowsOf<Launched>(
     db,
     sql`select attempts.id::text as "attemptId", c.id::text as "courseId",
-               c.content_url as "contentUrl",
+               attempts.state->>'launchOrigin' as "launchOrigin",
                e.removed_at is not null as "removed", c.published as "published",
                ${stillOpen()} as "open"
         from enrolments e
@@ -65,9 +65,9 @@ async function attemptAt(
 }
 
 // Asked inside the transaction, so a learner who turns memory off meanwhile is left with no note.
-async function noteOf(db: Database, report: LaunchResultReport, contentUrl: string) {
+async function noteOf(db: Database, report: LaunchResultReport, origin: string | null) {
   const { note, mayNote } = report;
-  if (!note || !mayNote?.(contentUrl)) {
+  if (!note || !origin || !mayNote?.(origin)) {
     return undefined;
   }
   const { company, learner } = await findCoachMemory(db, report, { hold: true });
@@ -75,16 +75,23 @@ async function noteOf(db: Database, report: LaunchResultReport, contentUrl: stri
 }
 
 // The end of a session and its score arrive apart, in either order; the first score stays.
-// The note is what the page knows by then, so a later one replaces it.
+// A retry without skills keeps the feedback that already arrived.
 async function store(db: Database, report: LaunchResultReport, launched: Launched) {
-  const note = await noteOf(db, report, launched.contentUrl);
+  const note = await noteOf(db, report, launched.launchOrigin);
   const [row] = await rowsOf<{ score: number | null; recordedAt: string }>(
     db,
     sql`insert into launch_results as r (launch_id, organisation_id, attempt_id, score, coach_note)
         values (${report.launchId}, ${report.organisationId}, ${launched.attemptId},
                 ${report.score ?? null}, ${note ? JSON.stringify(note) : null}::jsonb)
         on conflict (launch_id) do update set score = coalesce(r.score, excluded.score),
-          coach_note = coalesce(excluded.coach_note, r.coach_note)
+          coach_note = case
+            when r.note_forgotten then null
+            when excluded.coach_note is null then r.coach_note
+            else jsonb_build_object(
+              'score', coalesce(r.score, excluded.score),
+              'skills', coalesce(nullif(excluded.coach_note->'skills', '[]'::jsonb),
+                                 r.coach_note->'skills', '[]'::jsonb))
+          end
         returning r.score::float8 as "score", ${timeText(sql`r.recorded_at`)} as "recordedAt"`,
   );
   return { score: row.score, recordedAt: new Date(row.recordedAt) };

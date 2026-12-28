@@ -131,6 +131,16 @@ describe('a change made from what the admin saw', () => {
     expect(await coachOf(learner)).toMatchObject({ ...COACH, name: 'Bea' });
   });
 
+  it('preserves memory settings when an older client saves other fields', async () => {
+    const first = await seedPrincipal(t, await seedOrganisation(t.db), 'admin');
+    const was = { isOn: true, name: null, url: null };
+    await save(first, { ...was, remembers: false });
+    const answer = await save(first, { ...was, name: 'Ada', was });
+    expect(answer.status).toBe(200);
+    expect(answer.body).toMatchObject({ name: 'Ada', remembers: false });
+    expect(AiCoach.parse({ ...was, picture: null }).remembers).toBe(true);
+  });
+
   it('is of the first coach too, which nobody changed yet', async () => {
     const first = await seedPrincipal(t, await seedOrganisation(t.db), 'admin');
     const { picture: _, ...was } = UNCHANGED;

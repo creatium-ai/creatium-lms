@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   doublePrecision,
   foreignKey,
@@ -38,6 +39,8 @@ export const launchResults = pgTable(
      * skill level may read it: a browser reported it, and learners are told that admins never see it.
      */
     coachNote: jsonb('coach_note').$type<CoachNote>(),
+    /** A delayed report may still add a score, but cannot restore a deleted note. */
+    noteForgotten: boolean('note_forgotten').notNull().default(false),
     recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

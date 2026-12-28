@@ -17,8 +17,12 @@ import { sampleSummary } from './sample-summary';
 import { skillsOf, totalsOf, upskillOf } from './totals';
 
 /** The first page of the person's courses. */
-export const loadCourses = async (): Promise<ApiResult<MyCourseList>> =>
-  usesSample() ? { ok: true, data: SAMPLE_COURSE_LIST } : listMyCourses(undefined);
+export const loadCourses = async (includePathDates = false): Promise<ApiResult<MyCourseList>> => {
+  if (usesSample()) {
+    return { ok: true, data: SAMPLE_COURSE_LIST };
+  }
+  return includePathDates ? listMyCourses(undefined, undefined, true) : listMyCourses(undefined);
+};
 
 /** The sample courses' due dates. The API's courses carry their own. */
 export const loadDueDates = (): Readonly<Record<string, string>> | undefined =>

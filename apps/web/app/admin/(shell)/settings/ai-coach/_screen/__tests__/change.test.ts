@@ -146,7 +146,7 @@ describe('the picture that the page showed', () => {
 describe('two admins who change the coach', () => {
   /** An API that, as the real one, compares what was seen. The first two reads end together. */
   function anApi() {
-    const stored = { coach: COACH as AiCoachBody };
+    const stored: { coach: Required<AiCoachBody> } = { coach: COACH };
     const waiting: (() => void)[] = [];
     let reads = 0;
     vi.mocked(readAiCoachToEdit).mockImplementation(async () => {
@@ -163,8 +163,8 @@ describe('two admins who change the coach', () => {
       if (was && ![was, next].some((one) => JSON.stringify(one) === now)) {
         return { ok: false, kind: 'conflict', paths: ['isOn'] };
       }
-      stored.coach = next;
-      return { ok: true, data: { ...next, picture: null } };
+      stored.coach = { ...stored.coach, ...next };
+      return { ok: true, data: { ...stored.coach, picture: null } };
     });
     return stored;
   }

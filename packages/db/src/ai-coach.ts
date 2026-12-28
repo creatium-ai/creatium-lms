@@ -105,8 +105,11 @@ const FIELDS = [
   ['url', 'coachLink'],
 ] as const;
 
-const differing = (one: AiCoachValues, other: AiCoachValues) =>
-  FIELDS.filter(([field]) => one[field] !== other[field]);
+// Older clients neither saw nor edited the memory switch.
+type CoachEdit = Omit<AiCoachValues, 'remembers'> & { remembers?: boolean };
+
+const differing = (one: AiCoachValues, other: CoachEdit) =>
+  FIELDS.filter(([field]) => other[field] !== undefined && one[field] !== other[field]);
 
 export type AiCoachSaved =
   | { status: 'saved' }
@@ -120,8 +123,8 @@ export type AiCoachSaved =
 export function saveAiCoach(
   db: Database,
   actor: AuditActor,
-  values: AiCoachValues,
-  was?: AiCoachValues,
+  values: CoachEdit,
+  was?: CoachEdit,
 ): Promise<AiCoachSaved> {
   return db.transaction(async (tx) => {
     const now = await holdCoach(tx, actor.organisationId);

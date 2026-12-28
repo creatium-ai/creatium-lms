@@ -18,6 +18,7 @@ import {
   readCourse,
   saveActiveCourse,
   saveMyName,
+  sendLaunchResult,
   sendProgress,
   startSignIn,
 } from '../learner-api';
@@ -84,6 +85,21 @@ describe('what the browser sends to its own web server', () => {
     expect(url).toBe(`/learner-api/me/attempts/${ATTEMPT_ID}/progress`);
     expect(init.body).toBe(`{"launchId":"${LAUNCH_ID}","positionSeconds":12,"watchedSeconds":10}`);
     expect(init.headers?.['content-type']).toBe('application/json');
+  });
+
+  it('fits multibyte skill feedback into a keepalive request without losing the score', async () => {
+    const fetcher = answerWith(json(200, {}));
+    const skill = { name: '界'.repeat(200), score: 0, improve: '界'.repeat(1000) };
+    const skills = Array.from({ length: 20 }, () => skill);
+    await sendLaunchResult(LAUNCH_ID, { score: 0.8, skills });
+    const { body, keepalive } = sent(fetcher)[1];
+    expect(keepalive).toBe(true);
+    expect(new TextEncoder().encode(String(body)).length).toBeLessThanOrEqual(64 * 1024);
+    expect(JSON.parse(String(body))).toMatchObject({
+      score: 0.8,
+      skills: expect.arrayContaining([skill]),
+    });
+    expect(skills).toHaveLength(20);
   });
 
   it('lets every progress report outlive the page', async () => {

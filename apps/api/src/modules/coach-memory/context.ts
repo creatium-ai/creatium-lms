@@ -126,6 +126,14 @@ export interface OpeningItem {
   kind: 'coach' | 'roleplay';
 }
 
+function visitsTo(courseId: string, sessions: readonly PastSession[]): number {
+  return (
+    sessions.find((session) => session.courseId === courseId)?.times ??
+    sessions.at(0)?.timesHere ??
+    0
+  );
+}
+
 /**
  * What came before, as the text a coach is handed when it starts, or nothing for someone new.
  * A roleplay gets only facts here. Its lessons travel in the signed packet.
@@ -142,7 +150,7 @@ export function contextText(
   }
   return JSON.stringify({
     note: NOTE,
-    times_here: sessions.find((session) => session.courseId === courseId)?.times ?? 0,
+    times_here: visitsTo(courseId, sessions),
     days_since_last_session: sessions.at(0)?.daysAgo,
     courses_done: done.map(({ title, on }) => ({ name: nameOf(title), date: on })),
     ...(kind === 'coach' && howItWent(sessions)),
@@ -165,7 +173,7 @@ export async function findCoachContext(
   if (!company || !learner) {
     return {};
   }
-  const sessions = await findPastSessions(db, person);
+  const sessions = await findPastSessions(db, person, item.courseId);
   const done = await findCoursesDone(db, person);
   const lessons = (await findRecentLessons(db, person)).map(recentLesson);
   return {

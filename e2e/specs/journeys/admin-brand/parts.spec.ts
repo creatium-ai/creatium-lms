@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
-import { setColor } from '../../../helpers/brand';
+import { pickFile } from '../../../helpers/files';
+import { publishBrand, setColor } from '../../../helpers/brand';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -8,7 +9,7 @@ import { BrandPage } from '../../../pages/brand-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
-const PICTURES = ['Learner home', 'Admin home'];
+const PICTURES = ['Tab icon', 'Learner home', 'Admin home'];
 /** Does the name stand under the picture, or beside it? */
 const isNameBelow = (page: Page, name: string) =>
   page
@@ -64,4 +65,51 @@ test('a color can be taken by its name, including in forced colors', async ({ pa
   await expect(dot).toHaveCSS('background-color', 'rgb(122, 31, 43)');
   await page.emulateMedia({ forcedColors: 'active' });
   await expect(dot).toHaveCSS('background-color', 'rgb(122, 31, 43)');
+});
+
+test('a tab icon stays in the draft until published, then follows the company', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('it-admin');
+  const brand = new BrandPage(page);
+  await brand.open();
+  const card = page.getByRole('region', { name: 'Logo', exact: true });
+  const thumb = card.locator('[data-kind="icon"] img');
+  const tab = page.locator('link[rel="icon"]');
+  const initial = await tab.getAttribute('href');
+  await expect(thumb).toHaveCSS('width', '32px');
+  await expect(thumb).toHaveCSS('height', '32px');
+  await pickFile(
+    card.locator('input[aria-label="Change Tab icon"]'),
+    {
+      name: 'icon.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="250"><rect width="500" height="250" fill="blue"/></svg>',
+      ),
+    },
+    card.locator('[data-kind="icon"] img[src^="data:"]'),
+  );
+  await expect(brand.state).toHaveText('1 change is not live yet: Tab icon');
+  await expect(tab).toHaveAttribute('href', initial!);
+  expect(
+    await thumb.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const alpha = (y: number) => context.getImageData(128, y, 1, 1).data[3];
+      return [image.naturalWidth, image.naturalHeight, alpha(0), alpha(128), alpha(255)];
+    }),
+  ).toEqual([256, 256, 0, 255, 0]);
+  await publishBrand(page);
+  await page.reload();
+  await expect(tab).toHaveAttribute('href', /^\/learner-api\/me\/icon\?v=/);
+  const saved = await tab.getAttribute('href');
+  await expect(thumb).toHaveAttribute('src', saved!);
+  await signInAs('learner');
+  await page.goto('/courses');
+  await expect(tab).toHaveAttribute('href', saved!);
 });

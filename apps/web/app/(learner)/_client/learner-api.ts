@@ -22,6 +22,7 @@ import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { MyCourse, MyCourseList } from '../../_api/my-course';
 import { MyOutline } from '../../_api/my-outline';
+import { keepaliveResult } from '../_practice/skills';
 
 /**
  * The browser's calls for a learner. Each goes to this site's own `/learner-api` handlers, which
@@ -185,14 +186,11 @@ export const launchPractice = (courseId: string): Promise<ClientResult<ContextLa
   });
 
 /** The session of that launch is over. It still arrives when the page is being left. */
-export const sendLaunchResult = (
-  launchId: string,
-  body: LaunchResultBody,
-): Promise<ClientResult<LaunchResultResponse>> =>
+export const sendLaunchResult = (launchId: string, body: LaunchResultBody) =>
   callLearnerApi({
     method: 'POST',
     path: `/me/launches/${launchId}/result`,
-    body,
+    body: keepaliveResult(body),
     shape: LaunchResultResponse,
     keepalive: true,
   });

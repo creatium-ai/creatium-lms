@@ -133,7 +133,7 @@ export async function launchCourse(
     if (course && (course.hasModules || !fitsKinds(course, request.kinds))) {
       return 'wrong_kind' as const;
     }
-    const attempt = course && (await writeAttempt(tx, request, launchId));
+    const attempt = course && (await writeAttempt(tx, request, launchId, course));
     if (!attempt) {
       return undefined;
     }
@@ -170,8 +170,13 @@ function writeAttempt(
   db: Database,
   request: LaunchRequest,
   launchId: string,
+  { kind, contentUrl }: CourseRow,
 ): Promise<AttemptState | undefined> {
-  const launch = sql`jsonb_strip_nulls(jsonb_build_object('launchId', ${launchId}::text, 'videoId', c.video_id::text))`;
+  // The course address can change while the player is open.
+  const origin =
+    (kind === 'coach' || kind === 'roleplay') && contentUrl ? new URL(contentUrl).origin : null;
+  const launch = sql`jsonb_strip_nulls(jsonb_build_object(
+    'launchId', ${launchId}::text, 'videoId', c.video_id::text, 'launchOrigin', ${origin}::text))`;
   return changeAttempt(
     db,
     sql`insert into attempts (organisation_id, enrolment_id, number, state, progress, completed_at)

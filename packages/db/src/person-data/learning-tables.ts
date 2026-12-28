@@ -141,7 +141,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     why: 'their scores with coaches and roleplays',
     gives: columns('attempt_id score coach_note recorded_at'),
     ownOnly: ['coach_note'],
-    leaves: columns('launch_id organisation_id'),
+    leaves: columns('launch_id organisation_id note_forgotten'),
     whose: ofAttempt,
   },
   {
