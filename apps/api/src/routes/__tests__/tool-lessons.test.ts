@@ -1,6 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Course, CourseModules, ErrorBody, LibraryItem, LibraryList } from '@open-lms/contracts';
+import {
+  Course,
+  CourseModules,
+  ErrorBody,
+  LibraryItem,
+  LibraryList,
+  RestoredCourse,
+} from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { seedLibraryItem, seedLtiTool, toolItem } from '@open-lms/db/testing';
 import { ltiOptions } from '../../__tests__/lti-tool.js';
@@ -108,14 +115,18 @@ describe('a lesson that opens an outside tool', () => {
 });
 
 describe('a course that was deleted while a tool of it was removed', () => {
-  it('comes back, and says which lesson is in the way of publishing it', async () => {
+  it('says at once which lesson lost its tool, and again when it is published', async () => {
     const [id, tool] = [await newCourse(), await aTool()];
     const saved = CourseModules.parse((await save(author, id, page, lesson(tool))).body);
     const inUse = await remove(tool);
     expect(inUse.status).toBe(409);
     await author.call('delete', `/courses/${id}`);
     expect((await remove(tool)).status).toBe(204);
-    expect((await author.call('post', `/deleted-courses/${id}/restore`)).status).toBe(200);
+    const back = await author.call('post', `/deleted-courses/${id}/restore`);
+    expect(RestoredCourse.parse(back.body)).toMatchObject({
+      toolRemoved: false,
+      lessonsWithoutTool: { titles: ['Practice'], count: 1 },
+    });
 
     const res = await author.call('post', `/courses/${id}/publish`);
     expect(res.status).toBe(409);

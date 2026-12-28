@@ -2,7 +2,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { holdCategories } from './category-lock.js';
+import { holdCategories, requireRoom } from './category-limit.js';
 import { recordChange, recordDetached } from './change-records.js';
 import { contentRefused, type ContentRefusal } from './content-refused.js';
 import {
@@ -24,6 +24,7 @@ import {
 import { dropPicture, inPlaceOfOthers } from './cover.js';
 import { publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
+import { endUploadsFor } from './opens-another.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
 export { type CourseChanges };
@@ -53,7 +54,8 @@ export function createCourse(
   const { content, ...rest } = values;
   const { organisationId } = actor;
   return db.transaction(async (tx) => {
-    await holdCategories(tx, organisationId, rest);
+    await holdCategories(tx, organisationId, [rest.category]);
+    await requireRoom(tx, organisationId, [rest.category]);
     const held = content && (await withLiveTool(tx, organisationId, content));
     if (content && !held) {
       return undefined;
@@ -99,8 +101,9 @@ export const updateCourse = (
   was: CourseSeen = {},
 ): Promise<CourseUpdateResult> =>
   db.transaction(async (tx) => {
-    await holdCategories(tx, actor.organisationId, changes);
-    const mine = inOrganisation(actor.organisationId, id);
+    const { organisationId } = actor;
+    await holdCategories(tx, organisationId, [changes.category]);
+    const mine = inOrganisation(organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
     // `changeCourse` looks again, and would find a course that was restored since.
     if (!before) {
@@ -110,7 +113,8 @@ export const updateCourse = (
     if (refused) {
       return refused;
     }
-    const result = await changeCourse(tx, actor.organisationId, id, changes, actor);
+    await requireRoom(tx, organisationId, [changes.category], id);
+    const result = await changeCourse(tx, organisationId, id, changes, actor);
     if (result.status === 'updated') {
       await recordChange(tx, actor, before, result.course);
     }
@@ -138,9 +142,8 @@ export async function changeCourse(
   const { content } = changes;
   // Held to the end, and a launch asks for a share of the same row: the kind cannot change
   // between this look at the attempts and the write.
-  const { kind, published, hasModules, videoId } = courses;
   const [current] = await tx
-    .select({ kind, published, hasModules, videoId })
+    .select()
     .from(courses)
     .where(inOrganisation(organisationId, id))
     .for('update');
@@ -161,6 +164,7 @@ export async function changeCourse(
     .where(inOrganisation(organisationId, id))
     .returning();
   await dropPicture(tx, course);
+  await endUploadsFor(tx, current, course, held);
   if (actor && course.videoId === null) {
     await recordDetached(tx, actor, id, current.videoId);
   }

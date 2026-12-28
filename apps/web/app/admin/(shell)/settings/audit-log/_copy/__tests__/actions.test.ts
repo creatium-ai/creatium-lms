@@ -18,9 +18,11 @@ describe('what the log calls each change', () => {
       'course.exported',
       'course.learners_exported',
       'course.modules_changed',
+      'course.picture_ordered',
       'course.published',
       'course.restored',
       'course.scorm_package_added',
+      'course.survey_changed',
       'course.unpublished',
       'course.updated',
       'course.video_attached',
@@ -84,6 +86,7 @@ describe('what the log calls each change', () => {
       'ai_provider.saved',
       'ai_provider.removed',
       'ai_provider.chosen',
+      'ai_provider.new_course_pictures_set',
     ]);
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });
@@ -93,6 +96,7 @@ describe('what the log calls each change', () => {
       'mail_settings.saved',
       'mail_settings.removed',
       'course_emails.changed',
+      'reminders.changed',
     ]);
     expect(GROUP_LABELS.email).toBe('Email');
   });
