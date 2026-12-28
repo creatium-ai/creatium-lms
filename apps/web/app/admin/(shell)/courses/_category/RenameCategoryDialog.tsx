@@ -80,6 +80,7 @@ export function RenameCategoryDialog(props: RenameCategoryDialogProps): JSX.Elem
           readOnly={form.busy}
           onChange={(event) => form.type(event.target.value)}
         />
+        <p>{C.scope}</p>
         <Effect effect={form.effect} />
         <Problem text={form.problem} />
         <VisuallyHidden role="status">{form.busy ? busyText : ''}</VisuallyHidden>

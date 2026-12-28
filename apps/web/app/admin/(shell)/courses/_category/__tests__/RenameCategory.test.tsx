@@ -85,6 +85,7 @@ describe('the dialog', () => {
     await open();
     expect(name().value).toBe('Sales');
     expect(document.activeElement).toBe(name());
+    expect(dialog().getByText('Subcategories keep their current names and paths.')).toBeTruthy();
     expect(await dialog().findByText(/^This changes 5 courses/)).toBeTruthy();
   });
 
