@@ -16,7 +16,7 @@ function useWordsAround({ at, fail, refresh }: LivePlayable, hasPage: boolean) {
     setFailed(false);
     const result = await readItemPage(at);
     if (result.ok) {
-      setDoc(result.data.page);
+      setDoc((current) => current ?? result.data.page);
     } else if (result.failure.code === 'not_found' && result.failure.status === 404) {
       // The page, course access, or lesson order may have changed since the outline was read.
       await refresh();
@@ -28,10 +28,11 @@ function useWordsAround({ at, fail, refresh }: LivePlayable, hasPage: boolean) {
     }
   }, [at, fail, refresh]);
   useEffect(() => {
-    if (hasPage) {
+    // A different package position would remount the live frame and discard its state.
+    if (hasPage && doc === null) {
       void again();
     }
-  }, [again, hasPage]);
+  }, [again, doc, hasPage]);
   return { doc, failed, again: () => void again() };
 }
 

@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { scormAnswer } from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { changed, inOrder, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
@@ -38,6 +39,7 @@ const follows = (one: Element, other: Element) =>
   one.compareDocumentPosition(other) === Node.DOCUMENT_POSITION_FOLLOWING;
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal('matchMedia', () => new EventTarget());
   resetNavigation('/');
   [launchItem, readItemPage].forEach((call) => vi.mocked(call).mockReset());
@@ -93,6 +95,29 @@ it('keeps the mounted package when the outline loses its words', async () => {
   const start = await screen.findByRole('button', { name: START });
   page.rerender(<ItemView outline={packaged(false)} itemId={ITEMS.game} paths={paths} />);
   expect(screen.getByRole('button', { name: START })).toBe(start);
+});
+
+it('keeps the launched frame if removed words return with a new package position', async () => {
+  answers(says('Original words'), { type: 'package' });
+  const item = { id: ITEMS.game, title: 'Pricing game' };
+  vi.mocked(launchItem).mockResolvedValue({ ok: true, data: { ...scormAnswer(), item } });
+  const page = renderInTheme(
+    <ItemView outline={packaged(true)} itemId={ITEMS.game} paths={paths} />,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: START }));
+  await waitFor(() => expect(document.querySelector('iframe')).not.toBeNull(), { timeout: 5000 });
+  const frame = document.querySelector('iframe');
+
+  page.rerender(<ItemView outline={packaged(false)} itemId={ITEMS.game} paths={paths} />);
+  answers({ type: 'package' }, says('New words after the package'));
+  await act(async () => {
+    page.rerender(<ItemView outline={packaged(true)} itemId={ITEMS.game} paths={paths} />);
+  });
+
+  expect(document.querySelector('iframe')).toBe(frame);
+  expect(screen.getByText('Original words')).toBeTruthy();
+  expect(readItemPage).toHaveBeenCalledOnce();
+  expect(launchItem).toHaveBeenCalledOnce();
 });
 
 it('refreshes the outline after a stale page 404 before showing a package without words', async () => {
