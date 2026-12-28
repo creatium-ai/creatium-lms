@@ -8,7 +8,7 @@ import {
   unknownText,
 } from './category-copy';
 import type { CategoryInUse } from './rename';
-import { sameCategory } from './same-category';
+import { inUseAs } from './same-category';
 
 /** A rename that was sent and got no answer. */
 export interface Tried {
@@ -20,10 +20,11 @@ export interface Tried {
 /** The names that were sent and are in use now, each with whether it was in use before too. */
 function thereNow(tried: readonly Tried[], inUse: readonly CategoryInUse[]) {
   const found = new Map<string, boolean>();
+  const names = inUse.map(({ name }) => name);
   for (const { to, merge } of tried) {
-    const now = inUse.find(({ name }) => sameCategory(name, to));
-    if (now) {
-      found.set(now.name, merge || found.get(now.name) === true);
+    const now = inUseAs(names, to);
+    if (now !== undefined) {
+      found.set(now, merge || found.get(now) === true);
     }
   }
   return [...found].map(([name, wasThere]) => ({ name, wasThere }));

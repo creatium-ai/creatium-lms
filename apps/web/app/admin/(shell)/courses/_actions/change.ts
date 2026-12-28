@@ -5,16 +5,14 @@ import { fetchCourse, setCoursePublished, updateCourse } from '../../../../_api/
 import { saveCoursePicture } from '../../../../_api/course-pictures';
 import { stateOf, type CourseState } from '../_course/model';
 import { loadedPictureOf } from '../_cover/picture';
-import { checkForm, type FieldErrors, type FormValues } from '../_form/course-form';
+import { checkForm, type FormValues } from '../_form/course-form';
 import { categoryToSave } from './category-to-save';
 import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
-import { BROKEN, done, refusedFor, Text, Values } from './form-input';
+import { BROKEN, done, Text, Values } from './form-input';
 import { failureOf, type Failure } from './outcome';
+import { atFields, type AtFields } from './refused-save';
 
-export type SaveResult =
-  | { kind: 'saved'; id: string; updatedAt?: string }
-  | { kind: 'invalid'; errors: FieldErrors }
-  | Failure;
+export type SaveResult = { kind: 'saved'; id: string; updatedAt?: string } | AtFields | Failure;
 
 export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
 
@@ -69,7 +67,7 @@ async function send(
   if (answer === null || answer.ok) {
     return done(courseId, answer?.data.updatedAt ?? asked.readAt ?? readAt);
   }
-  return answer.kind === 'invalid' ? refusedFor(answer.paths) : refusalOf(courseId, answer);
+  return atFields(answer) ?? refusalOf(courseId, answer);
 }
 
 /**

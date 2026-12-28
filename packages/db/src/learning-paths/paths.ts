@@ -131,22 +131,31 @@ export function createPath(
   });
 }
 
-const changedFields = (changes: PathChanges) =>
-  (['title', 'description'] as const).filter((field) => changes[field] !== undefined);
+const changedFields = (changes: PathChanges, before: PathChanges) =>
+  (['title', 'description'] as const).filter(
+    (field) => changes[field] !== undefined && changes[field] !== before[field],
+  );
 
 export function updatePath(db: Database, actor: PathActor, id: string, changes: PathChanges) {
   return db.transaction(async (tx) => {
-    const changed = changedFields(changes);
-    const [updated] = await tx
-      .update(learningPaths)
-      .set({ ...changes, updatedAt: sql`now()` })
-      .where(pathIn(actor.organisationId, id))
-      .returning({ id: learningPaths.id });
-    if (!updated) {
+    const mine = pathIn(actor.organisationId, id);
+    const [before] = await tx
+      .select({ title: learningPaths.title, description: learningPaths.description })
+      .from(learningPaths)
+      .where(mine)
+      .for('no key update');
+    if (!before) {
       return undefined;
     }
-    const details = { changed };
-    await recordAudit(tx, actor, { action: 'learning_path.updated', targetId: id, details });
+    const changed = changedFields(changes, before);
+    if (changed.length > 0) {
+      await tx
+        .update(learningPaths)
+        .set({ ...changes, updatedAt: sql`now()` })
+        .where(mine);
+      const details = { changed };
+      await recordAudit(tx, actor, { action: 'learning_path.updated', targetId: id, details });
+    }
     return findPath(tx, actor.organisationId, id);
   });
 }

@@ -2,6 +2,7 @@ import {
   Course,
   CourseParams,
   CreateCourseBody,
+  DeleteCourseQuery,
   DeletedCourse,
   UpdateCourseBody,
 } from '@open-lms/contracts';
@@ -25,6 +26,7 @@ import { describeCourse } from './course-answers.js';
 import {
   changedMeanwhile,
   changesOf,
+  hasDefaultPicture,
   logChanged,
   logCreated,
   noSuchTool,
@@ -33,10 +35,14 @@ import {
 } from './course-content.js';
 import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
+import { notDeleted } from './course-not-deleted.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
 import { courseOfRequest } from './course-try.js';
 import { noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
 import { registerDeletedCourses } from './deleted-courses.js';
+import { type OnNewCourse } from './made-pictures.js';
+
+type GetDb = () => Database;
 
 const ACCESS = 'courses.manage';
 const ONE = '/courses/:courseId';
@@ -73,7 +79,7 @@ function changed(result: PublishResult | CourseUpdateResult): CourseRow {
   throw refusedChange(result.status);
 }
 
-function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): void {
+function registerCreate(api: Api, db: GetDb, lti: () => LtiContext, onNew?: OnNewCourse): void {
   api.route({
     method: 'post',
     path: '/courses',
@@ -81,7 +87,7 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
     body: CreateCourseBody,
     response: Course,
     status: 201,
-    errors: ['conflict', 'lti_unavailable'],
+    errors: ['conflict', 'lti_unavailable', 'company_categories_limit'],
     handler: async ({ principal, requestId, body, log }) => {
       if (body.content?.kind === 'video' && body.content.url === undefined) {
         throw new ApiError('conflict', REFUSED.no_file);
@@ -103,13 +109,14 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
       );
       if (isNew) {
         logCreated(log, course);
+        onNew?.(course, { principal, requestId, log, isDefault: hasDefaultPicture(body) });
       }
       return describeCourse(db(), course);
     },
   });
 }
 
-function registerRead(api: Api, db: () => Database): void {
+function registerRead(api: Api, db: GetDb): void {
   api.route({
     method: 'get',
     path: ONE,
@@ -126,7 +133,7 @@ function registerRead(api: Api, db: () => Database): void {
   });
 }
 
-function registerChange(api: Api, db: () => Database, lti: () => LtiContext): void {
+function registerChange(api: Api, db: GetDb, lti: () => LtiContext): void {
   api.route({
     method: 'patch',
     path: ONE,
@@ -134,7 +141,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
     params: CourseParams,
     body: UpdateCourseBody,
     response: Course,
-    errors: ['lti_unavailable'],
+    errors: ['lti_unavailable', 'company_categories_limit'],
     handler: async ({ principal, requestId, params, body, log }) => {
       const { content, was } = body;
       const changes = {
@@ -151,7 +158,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
   });
 }
 
-function registerPublishAndDelete(api: Api, db: () => Database): void {
+function registerPublishAndDelete(api: Api, db: GetDb): void {
   for (const [action, published] of [
     ['publish', true],
     ['unpublish', false],
@@ -178,14 +185,13 @@ function registerPublishAndDelete(api: Api, db: () => Database): void {
     path: ONE,
     access: ACCESS,
     params: CourseParams,
+    query: DeleteCourseQuery,
     response: DeletedCourse,
-    handler: async ({ principal, params, requestId }) => {
-      const result = await deleteCourse(db(), actorOf(principal, requestId), params.courseId);
-      if (result === 'not_found') {
-        throw noSuchCourse();
-      }
-      if (result === 'has_enrolments') {
-        throw new ApiError('conflict', 'People are enrolled in this course. Unpublish it instead.');
+    handler: async ({ principal, params, query, requestId }) => {
+      const actor = actorOf(principal, requestId);
+      const result = await deleteCourse(db(), actor, params.courseId, query);
+      if (result !== 'deleted') {
+        throw notDeleted(result);
       }
       return { id: params.courseId };
     },
@@ -194,11 +200,12 @@ function registerPublishAndDelete(api: Api, db: () => Database): void {
 
 export function registerCourseRoutes(
   api: Api,
-  db: () => Database,
+  db: GetDb,
   lti: () => LtiContext,
   webOrigin: string | undefined,
+  onNew?: OnNewCourse,
 ): void {
-  registerCreate(api, db, lti);
+  registerCreate(api, db, lti, onNew);
   registerCourseSpreadsheet(api, db);
   registerCourseLists(api, db, webOrigin);
   registerCourseCopyRoute(api, db);

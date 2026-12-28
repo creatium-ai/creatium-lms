@@ -130,14 +130,21 @@ const holds = ({ enrolments }: RuleBook, courseId: string, userId: string): bool
     (row) => row.courseId === courseId && row.userId === userId && row.removedAt === null,
   );
 
+const sameRule = (book: RuleBook, courseId: string, target: Named): EnrolmentRule | undefined =>
+  book.rules.find(
+    (rule) => rule.courseId === courseId && JSON.stringify(rule.target) === JSON.stringify(target),
+  );
+
 export function dryRun(book: RuleBook, courseId: string, body: unknown): Answer {
   return withTarget(book, courseId, body, (target) => {
     const people = coveredBy(book, target);
     const already = people.filter(({ id }) => holds(book, courseId, id)).length;
+    const same = sameRule(book, courseId, target);
     const counts: EnrolmentRuleDryRun = {
       people: people.length,
       alreadyEnrolled: already,
       wouldEnrol: people.length - already,
+      ...(same && { assigned: { due: same.due } }),
     };
     return { status: 200, body: counts };
   });
@@ -162,10 +169,7 @@ export function createRule(book: RuleBook, courseId: string, body: unknown): Ans
   const { due } = body as { due?: DueDate };
   const problem = due && dueProblem(due, true);
   return withTarget(book, courseId, body, (target) => {
-    const same = book.rules.find(
-      (rule) =>
-        rule.courseId === courseId && JSON.stringify(rule.target) === JSON.stringify(target),
-    );
+    const same = sameRule(book, courseId, target);
     if (same && due && JSON.stringify(same.due) !== JSON.stringify(due)) {
       return failure('conflict');
     }

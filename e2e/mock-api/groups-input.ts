@@ -57,15 +57,16 @@ export function readGroupChanges(body: unknown): Read<GroupFields> {
   return details.length > 0 ? failed(...details) : { ok: true, value };
 }
 
-export function readNewGroup(body: unknown): Read<GroupFields & { name: string }> {
-  const read = readGroupChanges(body);
+export function readNewGroup(body: unknown): Read<GroupFields & { name: string; key?: string }> {
+  const { key, ...fields } = fieldsOf(body, ['name', 'description', 'key']) ?? {};
+  const read = readGroupChanges(fields);
   if (!read.ok) {
     return read;
   }
   const { name } = read.value;
   return name === undefined
     ? failed(bad('body.name'))
-    : { ok: true, value: { ...read.value, name } };
+    : { ok: true, value: { ...read.value, name, ...(typeof key === 'string' && { key }) } };
 }
 
 export function readPersonIds(body: unknown): Read<string[]> {

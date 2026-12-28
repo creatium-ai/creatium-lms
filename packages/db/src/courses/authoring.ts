@@ -2,7 +2,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { holdCategories } from './category-lock.js';
+import { holdCategories, requireRoom } from './category-limit.js';
 import { recordChange, recordDetached } from './change-records.js';
 import { contentRefused, type ContentRefusal } from './content-refused.js';
 import {
@@ -41,8 +41,9 @@ export function createCourse(
   values: NewCourse,
 ): Promise<CourseRow | undefined> {
   return db.transaction(async (tx) => {
-    await holdCategories(tx, actor.organisationId, values);
-    const course = await insertCourse(tx, actor, values);
+    const [category] = await holdCategories(tx, actor.organisationId, [values.category]);
+    await requireRoom(tx, actor.organisationId, [category]);
+    const course = await insertCourse(tx, actor, { ...values, category });
     // With no id given, none can be there already.
     return typeof course === 'string' ? undefined : course;
   });
@@ -76,12 +77,14 @@ export const updateCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
-  changes: CourseChanges,
+  sent: CourseChanges,
   was: CourseSeen = {},
 ): Promise<CourseUpdateResult> =>
   db.transaction(async (tx) => {
-    await holdCategories(tx, actor.organisationId, changes);
-    const mine = inOrganisation(actor.organisationId, id);
+    const { organisationId } = actor;
+    const [category] = await holdCategories(tx, organisationId, [sent.category]);
+    const changes = { ...sent, category };
+    const mine = inOrganisation(organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
     // `changeCourse` looks again, and would find a course that was restored since.
     if (!before) {
@@ -91,7 +94,8 @@ export const updateCourse = (
     if (refused) {
       return refused;
     }
-    const result = await changeCourse(tx, actor.organisationId, id, changes, actor);
+    await requireRoom(tx, organisationId, [category], id);
+    const result = await changeCourse(tx, organisationId, id, changes, actor);
     if (result.status === 'updated') {
       await recordChange(tx, actor, before, result.course);
     }

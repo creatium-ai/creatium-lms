@@ -191,6 +191,22 @@ describe('the courses list', () => {
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses?status=draft', { scroll: false });
   });
 
+  it.each(['library', 'own'] as const)(
+    'leads to the deleted ones, with the search (%s)',
+    async (area) => {
+      renderInTheme(<CoursesScreen area={area} view={view({ state: { ...FIRST, q: 'price' } })} />);
+      await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
+      await userEvent.click(screen.getByRole('option', { name: 'Deleted' }));
+      expect(router.push).toHaveBeenLastCalledWith('/admin/courses/deleted?q=price');
+    },
+  );
+
+  it('has no way to them in the progress report', async () => {
+    renderInTheme(<CoursesScreen area="progress" view={view()} />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
+    expect(screen.queryByRole('option', { name: 'Deleted' })).toBeNull();
+  });
+
   it('groups the courses by category, each with the way to the rest', () => {
     const sections = [
       { category: 'Sales', count: 9, courses: [PRICE] },
@@ -216,6 +232,37 @@ describe('the courses list', () => {
     expect(screen.getByRole('button', { name: 'Sales', pressed: true })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'All' }));
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses', { scroll: false });
+  });
+
+  it('offers a shared parent once and keeps the search when choosing it by keyboard', async () => {
+    const categories = ['Sales / East', 'sales / West', 'Salesforce / East'];
+    const state = { ...FIRST, q: 'price', after: 'c1', page: 2 };
+    const { rerender } = show(view({ categories, state }));
+    const parent = screen.getByRole('button', { name: /^sales$/i });
+    parent.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?q=price&category=Sales', {
+      scroll: false,
+    });
+    const selected = { ...FIRST, category: 'SALES' };
+    rerender(<CoursesScreen view={view({ categories, state: selected })} />);
+    expect(screen.getByRole('button', { name: 'Sales', pressed: true })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Sales / East' }));
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?category=Sales+%2F+East', {
+      scroll: false,
+    });
+  });
+
+  it('shows intermediate categories in More and leaves ordinary slashes alone', async () => {
+    const categories = ['A/B', 'B', 'C', 'D', 'Sales', 'Sales / North / Field'];
+    show(view({ categories }));
+    expect(screen.getByRole('button', { name: 'A/B' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'A' })).toBeNull();
+    await userEvent.click(screen.getByLabelText('More categories'));
+    await userEvent.click(await screen.findByRole('option', { name: 'Sales / North' }));
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?category=Sales+%2F+North', {
+      scroll: false,
+    });
   });
 
   it('keeps four categories in the row, and the rest in a menu', async () => {
@@ -259,14 +306,21 @@ describe('the courses list', () => {
     expect(screen.getByText(/That search is too long/)).toBeTruthy();
   });
 
-  it.each(['library', 'own'] as const)('says once that a course was deleted (%s)', (area) => {
-    const replace = vi.spyOn(window.history, 'replaceState');
-    renderInTheme(<CoursesScreen area={area} view={view()} deleted />);
-    expect(screen.getByRole('status').textContent).toBe('The course was deleted.');
-    const base = area === 'own' ? '/admin/courses/library/own' : '/admin/courses';
-    expect(replace).toHaveBeenCalledWith(null, '', base);
-    replace.mockRestore();
-  });
+  it.each(['library', 'own'] as const)(
+    'says once that a course was deleted, and where it is now (%s)',
+    (area) => {
+      const replace = vi.spyOn(window.history, 'replaceState');
+      renderInTheme(<CoursesScreen area={area} view={view()} deleted />);
+      const said = within(screen.getByRole('status'));
+      expect(said.getByText(/You can restore it for 30 days/)).toBeTruthy();
+      expect(said.getByRole('link', { name: 'See deleted courses' }).getAttribute('href')).toBe(
+        '/admin/courses/deleted',
+      );
+      const base = area === 'own' ? '/admin/courses/library/own' : '/admin/courses';
+      expect(replace).toHaveBeenCalledWith(null, '', base);
+      replace.mockRestore();
+    },
+  );
 
   it('shows why there is no list, with a reference for a failure', () => {
     show({ kind: 'problem', state: FIRST, problem: { kind: 'error', requestId: 'req-1' } });

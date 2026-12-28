@@ -9,8 +9,9 @@ import { seenFormOf } from '../_form/seen-form';
 import { isAsForm, isAsSent, photoFor } from '../_form/sent-course';
 import { MOST_TRIES } from '../_library/tries';
 import { changeCourse, type SaveResult } from './change';
-import { BROKEN, done, refusedFor, Values } from './form-input';
+import { BROKEN, done, Values } from './form-input';
 import { failureOf } from './outcome';
+import { atFields } from './refused-save';
 
 const TryKey = z.guid().optional();
 /** Forms that the page sent under the same key before this one. */
@@ -69,11 +70,13 @@ export async function addCourse(
   if (answer.ok) {
     return key === undefined ? done(answer.data.id) : addedAs(answer.data, values, earlier);
   }
-  // The only conflict of a course sent with a key: the one it made has been deleted.
-  if (key && answer.kind === 'conflict') {
-    return { kind: 'gone' };
+  // The limit of categories is a conflict too, so it is looked at first.
+  const atField = atFields(answer);
+  if (atField) {
+    return atField;
   }
-  return answer.kind === 'invalid' ? refusedFor(answer.paths) : failureOf(answer);
+  // The only other conflict of a course sent with a key: the one it made has been deleted.
+  return key && answer.kind === 'conflict' ? { kind: 'gone' } : failureOf(answer);
 }
 
 /** Creates a course that opens an outside tool, as a draft. A tool that is gone is a `conflict`. */
@@ -99,10 +102,7 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   if (answer.kind === 'tools_off') {
     return { kind: answer.kind, title: null };
   }
-  if (answer.kind !== 'invalid') {
-    return failureOf(answer);
-  }
-  return answer.paths.some((path) => path.includes('content'))
+  return answer.kind === 'invalid' && answer.paths.some((path) => path.includes('content'))
     ? { kind: 'conflict' }
-    : refusedFor(answer.paths);
+    : (atFields(answer) ?? failureOf(answer));
 }

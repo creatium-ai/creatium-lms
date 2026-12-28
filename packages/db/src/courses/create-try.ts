@@ -3,7 +3,7 @@ import { type AuditActor, type Transaction } from '../audit.js';
 import { idOfTry, wasMade } from '../made-by-try.js';
 import { courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { holdCategories } from './category-lock.js';
+import { holdCategories, requireRoom } from './category-limit.js';
 import { type CourseRow } from './content-values.js';
 import { insertCourse, type NewCourse } from './insert.js';
 import { notDeleted } from './not-deleted.js';
@@ -40,10 +40,14 @@ export function createCourseOnce(
 ): Promise<CourseTryResult> {
   const id = idOfTry('course', actor, key);
   return db.transaction(async (tx) => {
-    await holdCategories(tx, actor.organisationId, sent);
+    const [category] = await holdCategories(tx, actor.organisationId, [sent.category]);
     // The record outlives a course, so a key that was used never makes a second one.
     const made = await wasMade(tx, actor, 'course', id);
-    const course = made ? 'there' : await insertCourse(tx, actor, sent, id);
+    // Only a course that is new is counted: a try sent again writes nothing.
+    if (!made) {
+      await requireRoom(tx, actor.organisationId, [category]);
+    }
+    const course = made ? 'there' : await insertCourse(tx, actor, { ...sent, category }, id);
     if (course === 'there') {
       return addedBefore(tx, actor, id);
     }

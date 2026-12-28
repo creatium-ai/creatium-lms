@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { arrayOverlaps, inArray, sql, type SQL } from 'drizzle-orm';
 import { isDeleted, notDeleted } from '../courses/not-deleted.js';
 import { courseItems, courses, lessonPages, lessonPictures, libraryItems } from '../schema.js';
 
@@ -25,3 +25,11 @@ const isOnPage = (which: SQL): SQL =>
 /** The same for `lesson_pictures`. Copied pages show the same ones, so one such page is enough. */
 export const pictureCanBeFound: SQL = sql`(${isOnPage(pageCanBeFound)}
   or not ${isOnPage(sql`true`)})`;
+
+/** The same for many at once, with one look through the pages: those only on hidden pages are out. */
+export const picturesCanBeFound = (organisationId: string, ids: readonly string[]): SQL =>
+  sql`${lessonPictures.id} not in (
+    select picture from ${lessonPages}, unnest(${lessonPages.pictureIds}) picture
+    where ${lessonPages.organisationId} = ${organisationId}
+      and ${arrayOverlaps(lessonPages.pictureIds, [...ids])} and ${inArray(sql`picture`, [...ids])}
+    group by picture having not bool_or(${pageCanBeFound}))`;

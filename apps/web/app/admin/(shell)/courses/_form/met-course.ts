@@ -1,3 +1,4 @@
+import { looksTheSame } from '../_category/same-category';
 import { isSame, type Detail } from './as-stored';
 import type { FormValues } from './course-form';
 import type { SeenForm } from './seen-form';
@@ -6,8 +7,9 @@ import type { TheirChanges } from './their-changes';
 const known = (values: FormValues) => ({ values, videoId: null });
 const sameAs = (detail: Detail) => (typed: FormValues, now: FormValues) =>
   isSame(known(typed), known(now), detail);
+// The API stores a category in the spelling that is in use, whatever spaces and letters were typed.
 const sameCategory = (typed: FormValues, now: FormValues): boolean =>
-  typed.category.trim().toLowerCase() === now.category.trim().toLowerCase();
+  looksTheSame(typed.category, now.category);
 
 interface Compared {
   label: string;

@@ -1,9 +1,9 @@
 'use client';
 
-import { MAX_CATEGORY_LENGTH } from '@open-lms/contracts';
+import { MAX_CATEGORY_LENGTH, oneSpelling } from '@open-lms/contracts';
 import { Button, TextField } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react';
-import { sameCategory as same } from '../_category/same-category';
+import { inUseAs, sameCategory as same } from '../_category/same-category';
 import * as S from './category-styles';
 import { FORM_COPY as C } from './form-copy';
 import { Hint } from './styles';
@@ -38,7 +38,7 @@ function useAdding({ value, categories, onChange }: CategoryFieldProps) {
       onChange('');
     },
     /** One that is in use already keeps its spelling. */
-    settle: () => onChange(categories.find((name) => same(name, value)) ?? value.trim()),
+    settle: () => onChange(inUseAs(categories, value) ?? oneSpelling(value)),
     close: () => setBefore(null),
     cancel: () => {
       onChange(before ?? '');

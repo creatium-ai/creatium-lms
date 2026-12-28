@@ -8,17 +8,19 @@ const BY_SOMEONE = { ...MEANWHILE_COPY, said: CHANGED_MEANWHILE };
 
 interface ChangedMeanwhileProps {
   /** Null: what is there could not be read. */
-  theirs: TheirChanges | null;
+  theirs: Pick<TheirChanges, 'clashes' | 'hasOthers'> | null;
   /** Of a course that was just added: the change may be the person's own, made elsewhere. */
   isNew?: boolean;
+  /** What was changed, when it is not a course. */
+  lead?: string;
 }
 
 /** The same field was saved first elsewhere. */
-export function ChangedMeanwhile({ theirs, isNew }: ChangedMeanwhileProps): JSX.Element {
+export function ChangedMeanwhile({ theirs, isNew, lead }: ChangedMeanwhileProps): JSX.Element {
   const C = isNew ? SINCE_ADDED_COPY : BY_SOMEONE;
   return (
     <>
-      {C.said}
+      {lead ?? C.said}
       {theirs?.clashes.map((clash) => (
         <S.Theirs key={clash.label}>{C.isNow(clash.label, clash.theirs)}</S.Theirs>
       ))}
