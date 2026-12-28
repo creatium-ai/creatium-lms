@@ -1,7 +1,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import type { Course, ShownContent } from '../../../../_api/course-shape';
+import type { Course, CourseModules, ShownContent } from '../../../../_api/course-shape';
 import { STATE_COPY } from '../_copy/courses';
 import { CoursesProblem } from '../_list/CoursesProblem';
 import { draftOf } from '../_modules/draft';
@@ -13,23 +13,42 @@ import { contentPath, editPath, stateOf } from './model';
 
 export const WHOLE = { kind: 'whole' } as const;
 
+/**
+ * For a page that publishes nothing: a course that was never divided says itself what it opens, so
+ * that is shown when its modules could not be read.
+ */
+export const knownOf = ({ moduleCounts }: Course, content: ModulesView): ModulesView =>
+  content.kind === 'problem' && moduleCounts === undefined ? WHOLE : content;
+
 /** Everything in it that opens, when that is known. */
 export const contentsOf = (content: ModulesView): ShownContent[] | undefined =>
   content.kind === 'modules'
     ? content.modules.modules.flatMap(({ items }) => items.map((item) => item.content))
     : undefined;
 
-/** What the course is made of, or that it could not be read. */
+/** The one part of a course that was never divided has no name. */
+function curriculumRead(read: CourseModules) {
+  const [first] = read.modules;
+  if (first === undefined) {
+    return [];
+  }
+  return first.title === null
+    ? curriculumOf({ content: first.items[0]?.content ?? null })
+    : curriculumOfModules(draftOf(read));
+}
+
+/**
+ * What the course is made of, or that it could not be read. Its modules are always shown as they
+ * were read, as whoever publishes sends the revision of that read: the course was read before it.
+ */
 export function partsOf(course: Course, content: ModulesView) {
   if (content.kind === 'problem') {
     const problem = <CoursesProblem problem={content.problem} />;
-    return { modules: [], counts: course.moduleCounts, problem };
+    return { modules: curriculumOf(course), counts: course.moduleCounts, problem };
   }
-  if (course.moduleCounts === undefined || content.kind === 'whole') {
-    return { modules: curriculumOf(course) };
-  }
-  const { modules } = content.modules;
-  return { modules: modules.length === 0 ? [] : curriculumOfModules(draftOf(content.modules)) };
+  return {
+    modules: content.kind === 'whole' ? curriculumOf(course) : curriculumRead(content.modules),
+  };
 }
 
 export interface SavedOutlineProps {
