@@ -21,11 +21,12 @@ for (const width of [768, 1024, 1366]) {
     const path = page.getByRole('link', { name: 'Courses', exact: true });
     await expect(name).toBeVisible();
     // The install name is fixed at server start. Stress the same label without changing the server.
-    await name.evaluate((label) => {
-      label.textContent = 'W'.repeat(80);
-    });
+    const longName = 'W'.repeat(80);
+    await name.evaluate((label, value) => {
+      label.textContent = value;
+    }, longName);
     await expectNoHorizontalOverflow(page);
-    const corner = await name.boundingBox();
+    const corner = await page.getByText(longName, { exact: true }).boundingBox();
     const first = await path.boundingBox();
     const isApart =
       !!corner &&
