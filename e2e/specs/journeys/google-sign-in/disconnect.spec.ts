@@ -36,10 +36,17 @@ for (const [who, address] of [
       .first()
       .click();
     await expect(page).toHaveURL((url) => url.pathname === away);
+    // The URL changes before the destination has loaded its scripts.
+    const name = who === 'learner' ? 'My courses' : 'People';
+    const destination = page.getByRole('heading', { level: 1, name, exact: true });
+    await expect(destination).toBeVisible();
     await page.goBack();
+    await expect(destination).toBeHidden();
     await expect(page).toHaveURL((url) => url.pathname === address);
     await expect(page.getByRole('main')).toBeVisible();
     await expect(disconnect).toHaveCount(0);
+    // Back may reload scripts or refresh connections. Don't abort those reads on reload.
+    await page.waitForLoadState('networkidle');
     await page.reload();
     await expect(page.getByRole('main')).toBeVisible();
     await expect(page.getByText('Google', { exact: true })).toHaveCount(0);
