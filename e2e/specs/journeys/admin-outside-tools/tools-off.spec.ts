@@ -63,7 +63,7 @@ test('a course that is a tool keeps it, and no other can be chosen or added', as
   await courses.openCourse(id);
   await courses.openTab('Details');
   await expect(courses.details.locator('dt:text-is("Outside tool") + dd')).toHaveText('Quiz tool');
-  await courses.main.getByRole('button', { name: 'Change tool' }).click();
+  await courses.chooseCourseAction('Change tool');
   const dialog = page.getByRole('dialog', { name: 'Change the outside tool' });
   await expect(dialog).toContainText(OFF);
   await expect(dialog.getByRole('button', { name: 'Save' })).toHaveCount(0);

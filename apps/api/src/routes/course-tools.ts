@@ -3,7 +3,7 @@ import { type McpFlag } from '../http/mcp-flag.js';
 export const listMyCoursesTool: McpFlag = {
   name: 'list_my_courses',
   description:
-    'List my enrolled courses and their IDs. Use nextCursor as cursor to read the next page.',
+    'List my enrolled courses and their IDs. Set pathDates to "true" to include my learning path deadlines. Use nextCursor as cursor to read the next page.',
 };
 
 export const courseTool: McpFlag = {

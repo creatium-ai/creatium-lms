@@ -61,6 +61,7 @@ async function answerAt(fetch: Fetch, from: URL, accept: string, signal: AbortSi
   const headers = { accept, 'user-agent': NAME };
   let url: URL | null = from;
   for (let step = 0; url && isWebsite(url) && step <= LIMITS.redirects; step += 1) {
+    signal.throwIfAborted();
     const answer: Response = await fetch(url, { headers, signal });
     if (!REDIRECTS.has(answer.status)) {
       return { url, answer };
