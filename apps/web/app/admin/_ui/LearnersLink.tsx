@@ -33,7 +33,7 @@ const Strip = styled('div')(({ theme }) => ({
   },
 }));
 
-const Box = styled('div')(({ theme: { maker } }) => ({
+const Box = styled('div')(({ theme: { maker, breakpoints } }) => ({
   display: 'flex',
   alignItems: 'center',
   minWidth: 0,
@@ -49,6 +49,11 @@ const Box = styled('div')(({ theme: { maker } }) => ({
     // Reserve the same space for the check and "Copied".
     width: maker.controlHeight.lg * 2,
     paddingInline: maker.space.xs,
+  },
+  // On a phone the icon alone, so more of the address fits. The button keeps its name.
+  [breakpoints.down('sm')]: {
+    '& > button': { width: maker.controlHeight.input, flexShrink: 0 },
+    '& > button > span': { display: 'none' },
   },
 }));
 

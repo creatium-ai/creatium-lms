@@ -45,7 +45,6 @@ export function AddDialog({ parent, onClose }: AddDialogProps): JSX.Element {
     <ChangeDialog
       title={parent ? `Add a team in ${parent.name}` : 'Add a team'}
       submitLabel="Add"
-      hideClose
       change={change}
       onSubmit={submit}
       onClose={onClose}

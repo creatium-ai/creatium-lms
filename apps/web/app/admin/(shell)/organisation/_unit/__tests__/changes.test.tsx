@@ -380,10 +380,8 @@ describe('adding a unit', () => {
     const { user } = show(UNITS);
     await user.click(button('Add team'));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Cancel',
-      'Add',
-    ]);
+    const words = dialog.getAllByRole('button').map((one) => one.textContent);
+    expect(words.filter(Boolean)).toEqual(['Cancel', 'Add']);
     expect(dialog.queryByRole('radio')).toBeNull();
     expect(dialog.queryByRole('button', { name: /^Kind/ })).toBeNull();
     const field = screen.getByRole('textbox', { name: 'Name' });
