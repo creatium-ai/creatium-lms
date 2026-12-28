@@ -1,3 +1,4 @@
+import { banner, chooseCourseAction, more, openMore } from './course-menu';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -14,6 +15,7 @@ import {
 } from '../../../../../../test/courses';
 import { anItem, aPage, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
+import { answered } from '../../../../../../test/survey';
 import { publishCourseAction, removeLearnerAction } from '../../_actions/actions';
 import { PUBLISH_COPY } from '../../_copy/courses';
 import { toRow } from '../../_learners/model';
@@ -51,7 +53,7 @@ const tab = (name: RegExp) => screen.getByRole('tab', { name });
 const openTab = (name: RegExp) => fireEvent.click(tab(name));
 const reveal = vi.fn();
 const unpublish = () => {
-  fireEvent.click(button('Unpublish') as HTMLElement);
+  chooseCourseAction('Unpublish');
   const question = within(screen.getByRole('alertdialog'));
   fireEvent.click(question.getByRole('button', { name: 'Unpublish' }));
 };
@@ -67,11 +69,57 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
-  it('links from Details to the audit log for this course with permission to read it', () => {
+  it.each([/^Course/, /^People/, /^Details/])('offers the same course menu on %s', (tabName) => {
     show({ abilities: abilitiesOf(['courses.manage', 'audit.read']) });
+    openTab(tabName);
+    expect(more().getAttribute('aria-label')).toBe('More: Handling price objections');
+    expect(banner().getByRole('button', { name: /^More: / })).toBe(more());
+    expect(screen.queryByRole('link', { name: 'Audit log' })).toBeNull();
+    const menu = openMore();
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Copy course',
+      'Unpublish',
+      'Audit log',
+      'Delete course',
+    ]);
+    const last = menu.getByRole('menuitem', { name: 'Delete course' });
+    expect(last.previousElementSibling).toBe(menu.getByRole('separator'));
+    expect(last.getAttribute('data-danger')).toBe('true');
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Audit log' }));
+    expect(router.push).toHaveBeenCalledWith(`/admin/settings/audit-log?course=${COURSE_ID}`);
+  });
+
+  it('offers only copy and delete for a draft without a tool or audit access', () => {
+    show({ view: { kind: 'course', course: aCourse({ published: false }) }, abilities: AUTHOR });
+    expect(
+      openMore()
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Copy course', 'Delete course']);
+  });
+
+  it('omits More without rights, including when tools have been loaded', () => {
+    show({ abilities: abilitiesOf([]), tools: { kind: 'list', tools: [] } });
     openTab(/^Details/);
-    const link = screen.getByRole('link', { name: 'Audit log' });
-    expect(link.getAttribute('href')).toBe(`/admin/settings/audit-log?course=${COURSE_ID}`);
+    expect(button(/^More: /)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Edit details' })).toBeNull();
+  });
+
+  it('keeps feedback and course editing together on Details for an author', () => {
+    show({ abilities: AUTHOR, feedback: { kind: 'survey', survey: answered() } });
+    openTab(/^Details/);
+    const link = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    const course = `/admin/courses/${COURSE_ID}`;
+    expect(link('Edit details')).toBe(`${course}/edit`);
+    expect(link('Change feedback')).toBe(`${course}/feedback`);
+    expect(link('12 answers')).toBe(`${course}/feedback#answers`);
+  });
+
+  it('offers only the audit log with audit access alone', () => {
+    show({ abilities: abilitiesOf(['audit.read']) });
+    const menu = openMore();
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Audit log']);
+    expect(menu.queryByRole('separator')).toBeNull();
   });
 
   it('says what it is, where it stands and who is enrolled', () => {
@@ -93,7 +141,9 @@ describe('one course', () => {
     openTab(/^People/);
     expect(button('Enroll people')).toBeNull();
     openTab(/^Details/);
-    expect(button('Unpublish')).toBeTruthy();
+    const menu = openMore();
+    expect(menu.getByRole('menuitem', { name: 'Unpublish' })).toBeTruthy();
+    expect(menu.queryByRole('menuitem', { name: 'Audit log' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Audit log' })).toBeNull();
     expect(screen.queryByText('Assigned to')).toBeNull();
     expect(screen.getByText(/Admins enroll people/)).toBeTruthy();
@@ -221,6 +271,11 @@ describe('changing a course from its page', () => {
     show({ view: { kind: 'course', course } });
     openTab(/^Details/);
     const change = screen.getByRole('link', { name: 'Edit details' });
+    expect(change.textContent).toBe('Edit');
+    expect(change.previousElementSibling?.textContent).toBe('Course details');
+    expect(
+      within(screen.getByRole('group', { name: 'Course details' })).queryByRole('button'),
+    ).toBeNull();
     expect(change.getAttribute('href')).toBe(`/admin/courses/${COURSE_ID}/edit`);
   });
 });
@@ -325,12 +380,12 @@ describe('publishing', () => {
     vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'ready' });
     show();
     openTab(/^Details/);
-    fireEvent.click(button('Unpublish') as HTMLElement);
+    chooseCourseAction('Unpublish');
     expect(publishCourseAction).not.toHaveBeenCalled();
     const dialog = within(screen.getByRole('alertdialog'));
     fireEvent.click(dialog.getByRole('button', { name: 'Unpublish' }));
-    const details = within(screen.getByRole('group', { name: 'Course details' }));
-    await waitFor(() => expect(details.getByText(/^Unpublished\. /)).toBeTruthy());
+    await waitFor(() => expect(banner().getByText(/^Unpublished\. /)).toBeTruthy());
+    await waitFor(() => expect(document.activeElement).toBe(more()));
     expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, false);
   });
 
@@ -345,8 +400,10 @@ describe('publishing', () => {
     unpublish();
     await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
     expect(reveal).toHaveBeenCalledWith({ block: 'nearest' });
-    const details = within(screen.getByRole('group', { name: 'Course details' }));
-    const said = details.getByRole(role);
+    const said = banner()
+      .getByText(role === 'status' ? /^Unpublished/ : /could not be reached/)
+      .closest('[role]')!;
+    expect(said.getAttribute('role')).toBe(role);
     expect(said.textContent).not.toBe('');
     expect(reveal.mock.contexts).toEqual([said]);
   });
@@ -389,15 +446,21 @@ describe('what the page does not wait for', () => {
     await waitFor(() => expect(tab(/^People/).textContent).toBe('People'));
   });
 
-  it('says beside the button why a course could not be unpublished', async () => {
-    vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'unreachable' });
+  it.each([
+    ['unreachable', /could not be reached/],
+    ['forbidden', /Your roles may have changed/],
+  ] as const)('shows an unpublish refusal on every tab: %s', async (kind, words) => {
+    vi.mocked(publishCourseAction).mockResolvedValue({ kind });
     show();
     openTab(/^Details/);
-    fireEvent.click(button('Unpublish') as HTMLElement);
+    chooseCourseAction('Unpublish');
     const dialog = within(screen.getByRole('alertdialog'));
     fireEvent.click(dialog.getByRole('button', { name: 'Unpublish' }));
-    const details = within(screen.getByRole('group', { name: 'Course details' }));
-    await waitFor(() => expect(details.getByRole('alert').textContent).not.toBe(''));
+    await waitFor(() => expect(document.activeElement).toBe(more()));
+    for (const name of [/^Course/, /^People/, /^Details/]) {
+      openTab(name);
+      expect(banner().getByRole('alert').textContent).toMatch(words);
+    }
   });
 });
 

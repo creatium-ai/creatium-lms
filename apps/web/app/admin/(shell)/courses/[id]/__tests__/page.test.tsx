@@ -115,7 +115,8 @@ describe('the page of one course', () => {
     vi.mocked(loadCourseView).mockResolvedValue({ kind: 'course', course: aToolCourse() });
     await open();
     fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
-    expect(screen.getByRole('button', { name: 'Change tool' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^More: / }));
+    expect(screen.getByRole('menuitem', { name: 'Change tool' })).toBeTruthy();
     expect(fetchToolChoices).toHaveBeenCalledTimes(1);
   });
 

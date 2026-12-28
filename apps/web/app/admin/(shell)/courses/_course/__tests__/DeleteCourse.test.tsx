@@ -1,3 +1,4 @@
+import { banner, chooseCourseAction as press, more, openMore } from './course-menu';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
@@ -27,12 +28,10 @@ const show = (course = DIVIDED) => {
   fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
   return shown;
 };
-const details = () => within(screen.getByRole('group', { name: 'Course details' }));
-const press = (name: string) => fireEvent.click(details().getByRole('button', { name }));
 const agree = (name: string) =>
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
 const closed = () => waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-const refused = () => details().getByText(/cannot be deleted/).textContent;
+const refused = () => banner().getByText(/cannot be deleted/).textContent;
 
 beforeEach(() => {
   vi.mocked(deleteCourseAction).mockReset().mockResolvedValue({ kind: 'deleted' });
@@ -43,7 +42,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('deleting a course', () => {
-  it('asks first, and says what comes back, what does not and which can be deleted', () => {
+  it('asks first, and says what comes back, what does not and which can be deleted', async () => {
     show();
     press('Delete course');
     const question = screen.getByRole('alertdialog');
@@ -52,6 +51,8 @@ describe('deleting a course', () => {
     expect(question.textContent).toContain('learning paths do not come back');
     fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
     expect(deleteCourseAction).not.toHaveBeenCalled();
+    await closed();
+    expect(document.activeElement).toBe(more());
   });
 
   it.each([
@@ -91,7 +92,7 @@ describe('deleting a course', () => {
 describe('a draft that someone else published meanwhile', () => {
   const DRAFT = { ...DIVIDED, published: false };
   const published = () => screenOf({ kind: 'course', course: { ...DRAFT, published: true } });
-  const told = () => details().queryByText(/published this course in the meantime/);
+  const told = () => banner().queryByText(/published this course in the meantime/);
   const tryIt = async () => {
     vi.mocked(deleteCourseAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
     const shown = show(DRAFT);
@@ -108,7 +109,7 @@ describe('a draft that someone else published meanwhile', () => {
     expect(router.push).not.toHaveBeenCalled();
     rerender(published());
     expect(told()?.textContent).toContain('so it was not deleted');
-    expect(details().getByRole('button', { name: 'Unpublish' })).toBeTruthy();
+    expect(openMore().getByRole('menuitem', { name: 'Unpublish' })).toBeTruthy();
   });
 
   it('is brought into view again, as the page gets a button above it', async () => {
@@ -207,6 +208,9 @@ describe('a course that cannot be deleted', () => {
     await waitFor(() => expect(refused()).toContain('Unpublish it instead'));
     expect(refused()).toContain('enrolled');
     await closed();
+    expect(document.activeElement).toBe(more());
+    fireEvent.click(screen.getByRole('tab', { name: /^People/ }));
+    expect(refused()).toContain('Unpublish it instead');
     expect(router.push).not.toHaveBeenCalled();
   });
 
@@ -217,7 +221,7 @@ describe('a course that cannot be deleted', () => {
       agree('Delete course');
       await waitFor(() => expect(reveal).toHaveBeenCalledTimes(times));
       expect(reveal.mock.contexts.at(-1)).toBe(
-        details()
+        banner()
           .getByText(/cannot be/)
           .closest(ALERT),
       );
@@ -243,9 +247,9 @@ describe('a course that cannot be deleted', () => {
     await closed();
     press('Unpublish');
     agree('Unpublish');
-    await waitFor(() => expect(details().getByText(/^Unpublished\. /)).toBeTruthy());
+    await waitFor(() => expect(banner().getByText(/^Unpublished\. /)).toBeTruthy());
     rerender(screenOf({ kind: 'course', course: { ...DIVIDED, published: false } }));
-    expect(details().queryByText(/cannot be deleted/)).toBeNull();
+    expect(banner().queryByText(/cannot be deleted/)).toBeNull();
   });
 
   it('says so when the LMS gives no answer', async () => {
@@ -253,6 +257,6 @@ describe('a course that cannot be deleted', () => {
     show();
     press('Delete course');
     agree('Delete course');
-    await waitFor(() => expect(details().getByText(/could not be reached/)).toBeTruthy());
+    await waitFor(() => expect(banner().getByText(/could not be reached/)).toBeTruthy());
   });
 });
