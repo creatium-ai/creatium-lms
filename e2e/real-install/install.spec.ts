@@ -141,9 +141,9 @@ test('the admin sees both courses as completed', async () => {
   await C.expectCompleted(admin, VIDEO, P.LEARNER);
 });
 
-for (const [title, standard, kind] of [
-  [L.SCORM, 'scorm', 'SCORM package'],
-  [L.CMI5, 'cmi5', 'cmi5 package'],
+for (const [title, standard, kind, finish] of [
+  [L.SCORM, 'scorm', 'SCORM package', L.finishBy],
+  [L.CMI5, 'cmi5', 'cmi5 package', L.finishUntouched],
 ] as const) {
   test(`the admin uploads a ${kind}, publishes it and enrols the learner`, async () => {
     await K.uploadPackage(admin, title, standard);
@@ -156,7 +156,7 @@ for (const [title, standard, kind] of [
     await L.readHalf(learner, title, standard);
     await learner.getByRole('button', { name: 'Close the course' }).click();
     await expect(learner.locator('iframe')).toHaveCount(0);
-    await L.carryOnAndFinish(learner, title);
+    await L.carryOnAndFinish(learner, title, finish);
     await bothSizes(learner, `${standard}-finished`);
     await C.expectCompleted(admin, title, P.LEARNER);
     await bothSizes(admin, `${standard}-seen-by-admin`);

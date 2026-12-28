@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import { expect, type Locator, type Page, type Request, type Response } from '@playwright/test';
 import { inLesson } from './packages';
 import { playing } from './pictures';
 
@@ -44,12 +44,16 @@ export async function readHalf(page: Page, title: string, name: string): Promise
   await playing(page, `${name}-playing`);
 }
 
-export async function carryOnAndFinish(page: Page, title: string): Promise<void> {
+export async function carryOnAndFinish(
+  page: Page,
+  title: string,
+  finish = finishBy,
+): Promise<void> {
   await openFromMyCourses(page, title);
   await page.getByRole('button', { name: 'Continue the course' }).click();
   await inLesson(page, 'heading', 'Page 2 of 2');
   const last = await inLesson(page, 'button', 'Finish the lesson');
-  await finishBy(page, () => last.click());
+  await finish(page, () => last.click());
 }
 
 /**
@@ -73,6 +77,40 @@ export async function finishBy(page: Page, lastStep: () => Promise<void>): Promi
   await expect(page.getByText('Course completed')).toBeVisible();
   await page.reload();
   await expect(page.getByText('Course completed')).toBeVisible();
+}
+
+const savesCompleted = (response: Response): boolean => {
+  const request = response.request();
+  return (
+    request.method() === 'POST' &&
+    new URL(request.url()).pathname.endsWith('/statements') &&
+    (request.postData() ?? '').includes('/verbs/completed')
+  );
+};
+
+/**
+ * Finishes a cmi5 lesson, which tells the course page nothing, and leaves the page alone: it has
+ * to show by itself, and soon, what the lesson saved. Prints how long that took.
+ */
+export async function finishUntouched(page: Page, lastStep: () => Promise<void>): Promise<void> {
+  // Coming back to the page makes it look at once, which would prove nothing.
+  await page.evaluate(() => {
+    const cameBack = () => document.body.setAttribute('data-came-back', '');
+    window.addEventListener('focus', cameBack);
+    document.addEventListener('visibilitychange', cameBack);
+  });
+  await finishBy(page, async () => {
+    const saved = page.waitForResponse(savesCompleted);
+    await lastStep();
+    expect((await saved).ok()).toBe(true);
+    const savedAt = Date.now();
+    await page.getByText('Course completed').waitFor({ timeout: 15_000 });
+    const seconds = ((Date.now() - savedAt) / 1000).toFixed(1);
+    console.info(
+      `The course page showed the completed cmi5 lesson ${seconds} s after it was saved`,
+    );
+    await expect(page.locator('body')).not.toHaveAttribute('data-came-back');
+  });
 }
 
 /** Reads the page the course opens in a tab of its own, and says so. */
