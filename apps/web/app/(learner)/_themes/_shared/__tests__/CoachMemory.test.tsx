@@ -1,12 +1,11 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../test/render';
-import { deleteCoachMemory, switchCoachMemory } from '../../../_client/learner-api';
+import { deleteCoachMemory, switchCoachMemory } from '../../../_client/coach-memory';
 import * as paper from '../../paper/parts';
 import * as studio from '../../studio/parts';
 
-vi.mock('../../../_client/learner-api', async () => ({
-  ...(await vi.importActual<Record<string, unknown>>('../../../_client/learner-api')),
+vi.mock('../../../_client/coach-memory', () => ({
   deleteCoachMemory: vi.fn(),
   switchCoachMemory: vi.fn(),
 }));
@@ -35,7 +34,9 @@ describe.each([
       .mockResolvedValueOnce(answer(true));
     show();
     expect(
-      screen.getByText(/Coaches and roleplays know your last five lessons and scores/),
+      screen.getByText(
+        /Coaches and roleplays.*five lessons.*summaries.*scores.*completed courses.*dates/,
+      ),
     ).toBeTruthy();
     await press(button('Turn off'));
     expect(switchCoachMemory).not.toHaveBeenCalled();
@@ -46,11 +47,23 @@ describe.each([
     expect(switchCoachMemory).toHaveBeenLastCalledWith(true);
   });
 
+  it('allows deletion while memory is unavailable and hides the button afterward', async () => {
+    const data = { available: false, isOn: true };
+    vi.mocked(deleteCoachMemory).mockResolvedValue({ ok: true, data });
+    renderInTheme(<CoachMemory current={{ ...data, hasNotes: true }} />);
+    expect(screen.queryByText(/Turn off|Turn on/)).toBeNull();
+    await press(button('Delete notes'));
+    await confirm('Delete notes');
+    expect(deleteCoachMemory).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Delete notes' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/Deleted/);
+  });
+
   it('is deleted after a question, and stays on', async () => {
     show();
-    await press(button('Delete it'));
+    await press(button('Delete notes'));
     expect(deleteCoachMemory).not.toHaveBeenCalled();
-    await confirm('Delete it');
+    await confirm('Delete notes');
     expect(deleteCoachMemory).toHaveBeenCalledOnce();
     expect(button('Turn off')).toBeTruthy();
   });

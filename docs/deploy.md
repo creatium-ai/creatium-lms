@@ -1542,8 +1542,9 @@ stop once the old one is gone.
 
 ## Coach memory
 
-Set `COACH_MEMORY_ORIGINS` on the API to a comma-separated list of trusted HTTPS origins for
-coaches and roleplays. Leave it empty to disable memory. See [coach memory](architecture/context-launch.md#what-coaches-remember).
+Set `COACH_MEMORY_ORIGINS` on the API to a comma-separated list of HTTPS origins allowed to use memory.
+This enables memory by default for all companies and learners. Both coaches and roleplays can
+receive the last five lessons with summaries and scores. An empty list disables memory. See [coach memory](architecture/context-launch.md#what-coaches-remember).
 
 ## AI assistants (MCP)
 

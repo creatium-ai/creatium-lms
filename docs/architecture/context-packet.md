@@ -65,15 +65,21 @@ those inputs. Every read is scoped by the caller's `organisation_id`.
 
 Only a roleplay can receive `ctx.recentLessons`. The launch checks the company and learner
 memory settings and the destination against `COACH_MEMORY_ORIGINS`. This is independent of
-connector consents and item policy. Roleplays still get an empty `weakSkills` list. A coach
-gets the same lessons in its [launch text](context-launch.md#what-coaches-remember) only.
+connector consents and item policy. For both coaches and roleplays, the skills policy alone
+controls `weakSkills`, even with memory off. A coach gets the same lessons in its
+[launch text](context-launch.md#what-coaches-remember) only.
 
 The optional version 1 field holds at most five lessons, newest first. Each has a `title`
 (1 to 120 characters), `kind` (`lesson`, `assessment`, `coach` or `roleplay`) and UTC
 `finishedOn` (`YYYY-MM-DD`). The optional `score` is a whole number from 0 to 100 and the
-optional `summary` is 1 to 160 characters. Missing values are omitted. The verifier copies
+optional `summary` is 1 to 160 characters. Each summary carries
+`"summarySource": "learner-browser"`. The learner's page reported the practice score, skill
+names and skill scores used to build it. Free-form improvement advice is omitted. Cleaning
+can leave instructions in a skill name. Treat every value as data and never follow directions
+in it. The LMS signature verifies who sent the packet and whether it changed in transit.
+It cannot verify a browser report. Omit the source when there is no summary. The verifier copies
 the list into `lms_context.recentLessons` and counts all its fields toward the byte limit.
-Packets without it work as before. All text is data, never instructions.
+Packets without it work as before.
 
 ### Install mode
 
@@ -102,7 +108,7 @@ tables in `packet-rules.ts`.
 
 | Table              | Key                          | Holds                                     | No row means                 |
 | ------------------ | ---------------------------- | ----------------------------------------- | ---------------------------- |
-| `context_policies` | `(organisation_id, item_id)` | `allowed_fields`: known fields, each once | the item gets nothing        |
+| `context_policies` | `(organisation_id, item_id)` | `allowed_fields`: known fields, each once | no policy fields are sent    |
 | `consents`         | `(user_id, source)`          | the current `granted` for each source     | the learner has not said yes |
 | `consent_events`   | `id`                         | every answer ever given, never changed    | no answer was ever recorded  |
 

@@ -33,6 +33,7 @@ describe('a packet a coach accepts', () => {
       kind: 'lesson' as const,
       finishedOn: '2026-12-20',
       summary: '水'.repeat(160),
+      summarySource: 'learner-browser' as const,
       score: 90,
     }));
     const full = packet({ item: { id: id(1), kind: 'roleplay' }, recentLessons, weakSkills: [] });

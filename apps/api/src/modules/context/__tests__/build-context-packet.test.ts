@@ -140,9 +140,15 @@ describe('weak skills', () => {
     expect(packet.context).toEqual(RECORDS);
   });
 
-  it('keeps skills out of a roleplay even when the policy allows them', () => {
+  it('shares roleplay skills by policy with or without memory', () => {
     const item = { id: ITEM_ID, kind: 'roleplay' } as const;
-    expect(packetOf({ item, policy: ['skills'] }).weakSkills).toEqual([]);
+    const lesson = { title: 'Returns', kind: 'lesson', finishedOn: '2026-12-20' } as const;
+    for (const recentLessons of [undefined, [lesson]]) {
+      expect(packetOf({ item, recentLessons, policy: ['skills'] }).weakSkills).toEqual(
+        packetOf({ policy: ['skills'] }).weakSkills,
+      );
+      expect(packetOf({ item, recentLessons, policy: [] }).weakSkills).toEqual([]);
+    }
   });
 
   it('is empty when the policy does not allow skills', () => {
@@ -196,6 +202,14 @@ describe('the launch envelope', () => {
     const item = { id: ITEM_ID, kind: 'roleplay' } as const;
     const recentLessons = [
       { title: 'A quiz', kind: 'assessment' as const, finishedOn: '2026-12-19' },
+      {
+        title: 'A call',
+        kind: 'coach' as const,
+        finishedOn: '2026-12-18',
+        score: 0,
+        summary: 'Listening: 40%.',
+        summarySource: 'learner-browser' as const,
+      },
     ];
     expect(packetOf({ item, policy: [], recentLessons }).recentLessons).toEqual(recentLessons);
     expect(packetOf({ item, recentLessons: [] })).not.toHaveProperty('recentLessons');

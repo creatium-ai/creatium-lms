@@ -27,6 +27,16 @@ const save = async (changes: CourseChanges, was?: CourseSeen, now = {}) => {
 
 describe('a course that was changed since the change to it was begun', () => {
   it.each([
+    ['Sales EU', 'Sales  EU'],
+    ['Caf\u00e9', 'Cafe\u0301'],
+  ])('keeps a move from "%s" to "%s" distinct', async (before, category) => {
+    expect(await save({ category: 'Safety' }, { category: before }, { category })).toEqual({
+      status: 'changed_meanwhile',
+      fields: ['category'],
+    });
+  });
+
+  it.each([
     ['title', { title: 'Mine' }, { title: 'Old' }],
     ['description', { description: 'Mine' }, { description: null }],
     ['objectives', { objectives: [] }, { objectives: ['Ask'] }],

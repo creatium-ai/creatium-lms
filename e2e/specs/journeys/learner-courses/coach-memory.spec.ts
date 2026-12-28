@@ -5,11 +5,11 @@ import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 test('a learner turns off what coaches remember, and it stays off', async ({ page, signInAs }) => {
   await signInAs('learner');
   await page.goto('/settings');
-  const memory = page.getByRole('region', { name: 'What your coaches remember' });
+  const memory = page.getByRole('region', { name: 'What coaches and roleplays remember' });
   await expectNoHorizontalOverflow(page);
 
-  await memory.getByRole('button', { name: 'Delete it' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete it' }).click();
+  await memory.getByRole('button', { name: 'Delete notes' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete notes' }).click();
   await expect(memory.getByRole('status')).toContainText('Deleted');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
@@ -21,5 +21,5 @@ test('a learner turns off what coaches remember, and it stays off', async ({ pag
 
   await page.reload();
   await expect(memory.getByRole('button', { name: 'Turn on' })).toBeVisible();
-  await expect(memory.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
+  await expect(memory.getByRole('button', { name: 'Delete notes' })).toHaveCount(0);
 });

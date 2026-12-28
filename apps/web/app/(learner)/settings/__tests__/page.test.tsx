@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../test/connections';
 import { signedInAs } from '../../../../test/me';
-import { resetNavigation } from '../../../../test/next-navigation';
+import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { readCalendarLink } from '../../../_api/calendar-link';
 import { listMyConnections } from '../../../_api/connections';
@@ -150,9 +150,10 @@ it('says nothing about Google when no account is connected, or nobody could say'
   }
 });
 
-it('shows what coaches remember only where there is something to switch', async () => {
+it('shows the memory switch only when available', async () => {
   answer([connection()]);
-  const memory = () => screen.queryByRole('region', { name: 'What your coaches remember' });
+  const memory = () =>
+    screen.queryByRole('region', { name: 'What coaches and roleplays remember' });
   await open();
   expect(memory()).toBeNull();
   for (const available of [false, true]) {
@@ -161,4 +162,36 @@ it('shows what coaches remember only where there is something to switch', async 
     await open();
     expect(memory() !== null).toBe(available);
   }
+});
+
+it('still offers to delete saved notes while company memory is off', async () => {
+  answer([]);
+  vi.mocked(readCoachMemory).mockResolvedValue({
+    ok: true,
+    data: { available: false, isOn: true, hasNotes: true },
+  });
+  await open();
+  expect(screen.getByRole('button', { name: 'Delete notes' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Turn (on|off)/ })).toBeNull();
+});
+
+it('leaves a Google disconnect unconfirmed until the settings are read again', async () => {
+  answer([connection()]);
+  vi.mocked(offersGoogle).mockResolvedValue(true);
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...MINE, google: { since: '2026-01-05T10:00:00.000Z' } },
+  });
+  vi.mocked(deleteMyGoogle).mockRejectedValueOnce(new Error('Lost response'));
+  const { unmount } = await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+  expect(
+    await screen.findByText(/could not confirm whether Google was disconnected/i),
+  ).toBeTruthy();
+  const card = within(screen.getByRole('region', { name: 'Sign-in' }));
+  expect(card.queryByText('Connected')).toBeNull();
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  unmount();
+  expect(navigation.refresh).toHaveBeenCalledTimes(1);
 });

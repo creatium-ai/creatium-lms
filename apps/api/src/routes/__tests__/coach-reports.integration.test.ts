@@ -54,9 +54,25 @@ it('checks the site that opened even after the course address changes', async ()
     where id = ${person.courseId}`);
   await report({ score: 0.37, skills });
   const told = await context();
-  expect(told.times_here).toBe(0);
+  expect(told.times_here).toBe(1);
   expect(told.recent_lessons[0].score).toBe(37);
   expect(told.recent_lessons[0]).not.toHaveProperty('summary');
+});
+
+it('lets a learner delete retained notes while the company has disabled memory', async () => {
+  const { app, person, report, context } = await session();
+  await report({ skills });
+  await t.db
+    .insert(schema.aiCoaches)
+    .values({ organisationId: person.organisationId, remembers: false });
+  await request(app)
+    .get('/me/coach-memory')
+    .expect(200, { available: false, isOn: true, hasNotes: true });
+  await request(app).delete('/me/coach-memory').expect(200, { available: false, isOn: true });
+  await t.db.execute(
+    sql`update ai_coaches set remembers = true where organisation_id = ${person.organisationId}`,
+  );
+  expect((await context()).recent_lessons[0]).not.toHaveProperty('summary');
 });
 
 it('keeps skills and the first score across partial and empty retries', async () => {
@@ -76,9 +92,18 @@ it('keeps a late score without restoring deleted feedback', async () => {
   await request(app).delete('/me/coach-memory').expect(200);
   await report({ score: 0.37, skills });
   const told = await context();
-  expect(told.times_here).toBe(0);
+  expect(told.times_here).toBe(1);
   expect(told.recent_lessons[0].score).toBe(37);
   expect(told.recent_lessons[0]).not.toHaveProperty('summary');
+});
+
+it('counts earlier sessions with no notes alongside newer ones', async () => {
+  const { person, report, context } = await session();
+  await report({ skills });
+  await t.db.execute(sql`insert into launch_results (launch_id, organisation_id, attempt_id)
+    select gen_random_uuid(), organisation_id, attempt_id from launch_results
+    where organisation_id = ${person.organisationId}`);
+  expect((await context()).times_here).toBe(2);
 });
 
 it('counts visits even when the latest 30 sessions were elsewhere', async () => {

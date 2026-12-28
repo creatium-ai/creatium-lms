@@ -13,7 +13,7 @@ import { keyOf } from './brand.ts';
 import { BROKEN_REQUEST_ID, PEOPLE } from './personas.ts';
 
 interface Kept {
-  values: AiCoachBody;
+  values: Required<AiCoachBody>;
   picture: AiCoachPicture | null;
 }
 
@@ -60,7 +60,7 @@ function sendCoach(res: ServerResponse, token: string): void {
 
 const isSame = (one: AiCoachBody, other: AiCoachBody): boolean =>
   one.isOn === other.isOn &&
-  one.remembers === other.remembers &&
+  (one.remembers === undefined || one.remembers === other.remembers) &&
   one.name === other.name &&
   one.url === other.url;
 
@@ -87,7 +87,8 @@ async function changeValues(req: IncomingMessage, token: string): Promise<boolea
   const now = coachOf(token);
   const isSaved = !was || isSame(was, now.values) || isSame(values, now.values);
   if (isSaved) {
-    kept.set(keyOf(token), { ...now, values });
+    const remembers = values.remembers ?? now.values.remembers;
+    kept.set(keyOf(token), { ...now, values: { ...values, remembers } });
   }
   return isSaved;
 }

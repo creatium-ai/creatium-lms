@@ -24,13 +24,20 @@ const shortText = (limit: number) =>
     .min(1)
     .refine((value) => [...value].length <= limit);
 
-export const RecentLesson = z.object({
-  title: shortText(120),
-  kind: z.enum(['lesson', 'assessment', 'coach', 'roleplay']),
-  finishedOn: z.iso.date(),
-  score: z.int().min(0).max(100).optional(),
-  summary: shortText(160).optional(),
-});
+export const RecentLesson = z
+  .object({
+    title: shortText(120),
+    kind: z.enum(['lesson', 'assessment', 'coach', 'roleplay']),
+    finishedOn: z.iso.date(),
+    score: z.int().min(0).max(100).optional(),
+    summary: shortText(160).optional(),
+    /** The signature covers delivery. The learner's browser supplied the skill text. */
+    summarySource: z.literal('learner-browser').optional(),
+  })
+  .refine(
+    ({ summary, summarySource }) => (summary === undefined) === (summarySource === undefined),
+    'A lesson summary must carry its source',
+  );
 export type RecentLesson = z.infer<typeof RecentLesson>;
 
 // A plain language tag such as en or en-GB; the item falls back to its own default without one.

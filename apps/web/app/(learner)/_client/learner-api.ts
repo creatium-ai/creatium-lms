@@ -2,7 +2,6 @@ import {
   ActiveCourse,
   AttemptProgress,
   type CaptionLanguage,
-  CoachMemory,
   ConnectorSignIn,
   ContextLaunchResponse,
   FinishedSignIn,
@@ -186,7 +185,7 @@ export const launchPractice = (courseId: string): Promise<ClientResult<ContextLa
   });
 
 /** The session of that launch is over. It still arrives when the page is being left. */
-export const sendLaunchResult = (launchId: string, body: LaunchResultBody) =>
+const postLaunchResult = (launchId: string, body: LaunchResultBody) =>
   callLearnerApi({
     method: 'POST',
     path: `/me/launches/${launchId}/result`,
@@ -194,6 +193,15 @@ export const sendLaunchResult = (launchId: string, body: LaunchResultBody) =>
     shape: LaunchResultResponse,
     keepalive: true,
   });
+
+/** An older API rejects the skills field. Preserve completion even without a score. */
+export async function sendLaunchResult(launchId: string, body: LaunchResultBody) {
+  const result = await postLaunchResult(launchId, body);
+  if (!result.ok && result.failure.status === 400 && body.skills !== undefined) {
+    return postLaunchResult(launchId, { score: body.score });
+  }
+  return result;
+}
 
 /** `coachesNotice` is the version of the line about coaches that the person saw beside Connect. */
 export const startSignIn = (
@@ -244,10 +252,3 @@ export const saveActiveCourse = (courseId: string): Promise<ClientResult<ActiveC
 
 export const saveMyName = (displayName: string): Promise<ClientResult<MyName>> =>
   callLearnerApi({ method: 'POST', path: '/me/name', body: { displayName }, shape: MyName });
-
-/** Turns coach memory on or off for me. Off deletes what there is. */
-export const switchCoachMemory = (isOn: boolean): Promise<ClientResult<CoachMemory>> =>
-  callLearnerApi({ method: 'POST', path: '/me/coach-memory', body: { isOn }, shape: CoachMemory });
-
-export const deleteCoachMemory = (): Promise<ClientResult<CoachMemory>> =>
-  callLearnerApi({ method: 'DELETE', path: '/me/coach-memory', shape: CoachMemory });

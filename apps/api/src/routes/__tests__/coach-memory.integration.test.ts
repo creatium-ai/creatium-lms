@@ -116,7 +116,8 @@ it('shares the five newest results once, by signed packet or coach text', async 
       kind: 'roleplay',
       finishedOn,
       score: 37,
-      summary: 'Overall score: 37%. Discovery: 41%, Ask more.',
+      summary: 'Overall score: 37%. Discovery: 41%.',
+      summarySource: 'learner-browser',
     },
     ...[100, 84, 0, 29].map((score, at) => ({
       title: `Lesson ${5 - at}`,
@@ -232,7 +233,8 @@ describe('the next session', () => {
       sql`insert into ai_coaches (organisation_id, remembers) values (${w.org}, false)`,
     );
     expect((await launch(courseId)).context).toBeUndefined();
-    expect((await own('get')).body).toEqual({ available: false, isOn: true });
+    expect((await own('get')).body).toEqual({ available: false, isOn: true, hasNotes: true });
+    expect((await own('delete')).body).toEqual({ available: false, isOn: true });
     const other = await mine(ROLEPLAY_CONTENT);
     expect(await packetOf(await launch(other.courseId))).not.toHaveProperty('recentLessons');
   });
@@ -275,7 +277,7 @@ describe('my own switch', () => {
     expect((await own('delete')).body).toEqual({ available: true, isOn: true });
     expect((await launch(courseId)).told.recent_lessons[0]).not.toHaveProperty('summary');
     await practice(courseId);
-    expect((await launch(courseId)).told).toMatchObject({ times_here: 1 });
+    expect((await launch(courseId)).told).toMatchObject({ times_here: 2 });
   });
 
   it('is nothing to show where the install lists no coach', async () => {

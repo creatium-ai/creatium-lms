@@ -4,7 +4,7 @@ import { SectionCard } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { mayReadPath } from '../_course/model';
 import { EditLink } from '../_outline/details-styles';
-import { CHANGE, TITLE, UNREAD } from './copy';
+import { CHANGE, MEMORY, TITLE, UNREAD } from './copy';
 import { sharedText } from './fields';
 import type { MayReadView } from './load';
 
@@ -27,7 +27,17 @@ export function MayReadSection({ courseId, view }: MayReadSectionProps): JSX.Ele
   return (
     <SectionCard
       title={TITLE}
-      description={view.kind === 'item' ? sharedText(view.item.allowed) : UNREAD}
+      description={
+        view.kind === 'item' ? (
+          <>
+            <span>{sharedText(view.item.allowed)}</span>
+            <br />
+            <span>{MEMORY}</span>
+          </>
+        ) : (
+          UNREAD
+        )
+      }
       actions={change}
     />
   );

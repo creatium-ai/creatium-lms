@@ -2,6 +2,7 @@ import { CoachMemory, CoachMemoryBody } from '@open-lms/contracts';
 import {
   findCoachMemory,
   forgetCoachNotes,
+  hasCoachNotes,
   setOwnCoachMemory,
   type Database,
   type Remembered,
@@ -25,7 +26,9 @@ export function registerCoachMemoryRoutes(
 ): void {
   const stateOf = async (person: Remembered): Promise<CoachMemory> => {
     const { company, learner } = await findCoachMemory(db(), person);
-    return { available: company && origins.size > 0, isOn: learner };
+    const available = company && origins.size > 0;
+    const canDelete = !available && (await hasCoachNotes(db(), person));
+    return { available, isOn: learner, ...(canDelete && { hasNotes: true }) };
   };
 
   api.route({

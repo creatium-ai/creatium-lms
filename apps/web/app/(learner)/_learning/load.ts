@@ -87,8 +87,8 @@ export async function loadConnectors(): Promise<ApiResult<readonly Connector[]>>
 export const loadCalendarLink = async (): Promise<ApiResult<CalendarLink | undefined>> =>
   usesSample() ? { ok: true, data: undefined } : readCalendarLink();
 
-/** What coaches remember of the person, or nothing where it is off or cannot be read. */
+/** Show the controls when the learner can change memory or delete remaining notes. */
 export async function loadCoachMemory(): Promise<CoachMemory | undefined> {
   const result = usesSample() ? null : await readCoachMemory();
-  return result?.ok && result.data.available ? result.data : undefined;
+  return result?.ok && (result.data.available || result.data.hasNotes) ? result.data : undefined;
 }

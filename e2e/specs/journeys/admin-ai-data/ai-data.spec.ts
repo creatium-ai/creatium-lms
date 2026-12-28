@@ -53,9 +53,9 @@ test('an admin decides what a coach and a roleplay may read', async ({
     await openDetails(page, PLANNER);
     await expect(row(page)).toContainText('May read: job role, deals');
     await openDetails(page, ROLEPLAY);
-    await expect(row(page)).toContainText('Nothing shared');
+    await expect(row(page)).toContainText('No profile or connected app fields selected');
     await openDetails(page, COACH);
-    await expect(row(page)).toContainText('Nothing shared');
+    await expect(row(page)).toContainText('No profile or connected app fields selected');
     if (isMobile) {
       await expectTouchTarget(change(page), 'the way to the switches');
     }
@@ -121,7 +121,9 @@ test('an admin decides what a coach and a roleplay may read', async ({
     await controlPolicies(request, token, { fail: 'broken' });
     await openDetails(page, COACH);
     await expect(row(page)).toContainText('could not be read');
-    await expect(main(page).getByText('Nothing shared')).toHaveCount(0);
+    await expect(main(page).getByText('No profile or connected app fields selected')).toHaveCount(
+      0,
+    );
     await change(page).click();
     await expect(main(page).getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect(main(page).getByRole('switch')).toHaveCount(0);

@@ -23,6 +23,14 @@ const changedBy = (name: string) =>
   changedWithoutLimit(readFileSync(join(MIGRATIONS_FOLDER, `${name}.sql`), 'utf8'));
 
 describe('a migration that changes a table people already use', () => {
+  it('builds the attempts index before locking tables for coach memory', () => {
+    const name = migrations.find((file) => file.endsWith('_coach_memory'));
+    const sql = readFileSync(join(MIGRATIONS_FOLDER, name + '.sql'), 'utf8');
+    const index = sql.indexOf('CREATE INDEX "attempts_enrolment_finished"');
+    expect(index).toBeGreaterThan(-1);
+    expect(index).toBeLessThan(sql.indexOf('ALTER TABLE'));
+  });
+
   it('gives up waiting for it after a while', () => {
     const waiting = migrations
       .filter((name) => parseInt(name, 10) >= FIRST_WITH_THE_RULE)

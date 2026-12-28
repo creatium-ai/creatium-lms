@@ -87,6 +87,36 @@ describe('what the browser sends to its own web server', () => {
     expect(init.headers?.['content-type']).toBe('application/json');
   });
 
+  it.each([0, undefined])(
+    'retries a rejected skill report once with only the score (%s)',
+    async (score) => {
+      const skills = [{ name: 'Listening', score: 0.9 }];
+      const saved = {
+        attempt: attemptProgress({ progress: 1, completedAt: SINCE }),
+        score: score ?? null,
+        recordedAt: SINCE,
+      };
+      const fetcher = answerWith(json(200, saved)).mockResolvedValueOnce(json(400, {}));
+      expect(await sendLaunchResult(LAUNCH_ID, { skills, score })).toEqual({
+        ok: true,
+        data: saved,
+      });
+      expect(fetcher.mock.calls.map(([url, init]) => [url, init.body, init.keepalive])).toEqual([
+        [`/learner-api/me/launches/${LAUNCH_ID}/result`, JSON.stringify({ skills, score }), true],
+        [`/learner-api/me/launches/${LAUNCH_ID}/result`, JSON.stringify({ score }), true],
+      ]);
+    },
+  );
+
+  it('does not retry a plain 400 or a different failure with skills', async () => {
+    const plain = answerWith(json(400, {}));
+    await sendLaunchResult(LAUNCH_ID, {});
+    expect(plain).toHaveBeenCalledOnce();
+    const denied = answerWith(json(403, {}));
+    await sendLaunchResult(LAUNCH_ID, { skills: [{ name: 'Listening', score: null }] });
+    expect(denied).toHaveBeenCalledOnce();
+  });
+
   it('fits multibyte skill feedback into a keepalive request without losing the score', async () => {
     const fetcher = answerWith(json(200, {}));
     const skill = { name: '界'.repeat(200), score: 0, improve: '界'.repeat(1000) };

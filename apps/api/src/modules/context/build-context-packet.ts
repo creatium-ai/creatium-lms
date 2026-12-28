@@ -27,7 +27,7 @@ export interface ContextPacketInput {
   consents: ReadonlySet<ContextSource>;
   /** Fetched by connectors for this launch; a missing or empty list is left out. */
   records?: ContextRecords;
-  /** Read only for a trusted roleplay with memory on. */
+  /** Read only for an allowed roleplay with memory on. */
   recentLessons?: RecentLesson[];
   attemptId: string;
   resultUrl: string;
@@ -72,8 +72,7 @@ export function buildContextPacket(input: ContextPacketInput): ContextPacketResu
     resultUrl: input.resultUrl,
     ...(input.locale ? { locale: input.locale } : {}),
     learner: learnerOf(input.profile, allowed),
-    weakSkills:
-      input.item.kind !== 'roleplay' && allowed.has('skills') ? weakSkillsOf(input.profile) : [],
+    weakSkills: allowed.has('skills') ? weakSkillsOf(input.profile) : [],
     ...(context ? { context } : {}),
     ...(recentLessons?.length && { recentLessons }),
     issuedAt: input.now.toISOString(),

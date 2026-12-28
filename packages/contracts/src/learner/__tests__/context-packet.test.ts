@@ -27,7 +27,16 @@ describe('ContextPacket', () => {
     packet({ item: { id: ITEM_ID, kind: 'roleplay' }, recentLessons });
 
   it('keeps up to five recent lessons in a version 1 roleplay only', () => {
-    const lessons = [lesson, { ...lesson, kind: 'coach', score: 0, summary: 'Ask first.' }];
+    const lessons = [
+      lesson,
+      {
+        ...lesson,
+        kind: 'coach',
+        score: 0,
+        summary: 'Listening: 40%.',
+        summarySource: 'learner-browser',
+      },
+    ];
     expect(ContextPacket.parse(roleplay(lessons)).recentLessons).toEqual(lessons);
     expect(ContextPacket.safeParse(roleplay(Array(6).fill(lesson))).success).toBe(false);
     expect(ContextPacket.safeParse(packet({ recentLessons: lessons })).success).toBe(false);
@@ -41,8 +50,11 @@ describe('ContextPacket', () => {
     { score: -1 },
     { score: 101 },
     { score: 0.5 },
-    { summary: '' },
-    { summary: 'x'.repeat(161) },
+    { summary: 'Unmarked text' },
+    { summary: 'Listening', summarySource: 'server' },
+    { summarySource: 'learner-browser' },
+    { summary: '', summarySource: 'learner-browser' },
+    { summary: 'x'.repeat(161), summarySource: 'learner-browser' },
   ])('rejects an invalid lesson field %j', (change) => {
     expect(ContextPacket.safeParse(roleplay([{ ...lesson, ...change }])).success).toBe(false);
   });
