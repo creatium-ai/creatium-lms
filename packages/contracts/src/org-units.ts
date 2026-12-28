@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Role, UnitRole } from './access.js';
 import { oneSpelling } from './one-spelling.js';
 import { PersonLearning } from './people.js';
+import { hasVisibleName, VISIBLE_NAME_REQUIRED } from './visible-name.js';
 
 export const ORG_UNIT_KINDS = ['division', 'team'] as const;
 export const OrgUnitKind = z.enum(ORG_UNIT_KINDS);
@@ -40,7 +41,9 @@ export const OrgUnitParams = z.object({ id: Id });
 
 export const JobRole = z.object({ id: Id, name: z.string(), manual: z.boolean() });
 export type JobRole = z.infer<typeof JobRole>;
-export const JobRoleBody = z.strictObject({ name: OrgUnitName });
+export const JobRoleBody = z.strictObject({
+  name: OrgUnitName.refine(hasVisibleName, VISIBLE_NAME_REQUIRED),
+});
 // Compare exactly what was read, even for titles saved before name normalization.
 export const RenameJobRoleBody = JobRoleBody.extend({
   expectedName: z
