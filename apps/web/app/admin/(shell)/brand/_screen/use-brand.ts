@@ -24,6 +24,7 @@ import type { PictureFailure } from './change';
 import { COPY, wordsFor } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
+import { useChoice } from './use-choice';
 import { usePictures, type Say } from './use-pictures';
 
 /** What was changed here and not saved. */
@@ -71,22 +72,6 @@ export interface BrandDraft {
   undo: () => void;
   /** Goes on with changes from before a reload. */
   putBack: (unsaved: Unsaved) => void;
-}
-
-/** The colors and the theme chosen here. */
-function useChoice(first: Choice, say: Say) {
-  const [choice, setChoice] = useState(first);
-  // As it is now, also once an answer comes to what was sent before the last change.
-  const now = useRef(first);
-  const change = (next: Choice) => {
-    now.current = next;
-    setChoice(next);
-  };
-  const edit = (part: Partial<Choice>) => {
-    say(null);
-    change({ ...now.current, ...part });
-  };
-  return { choice, now, change, edit };
 }
 
 type PartsNow = () => readonly Part[];
