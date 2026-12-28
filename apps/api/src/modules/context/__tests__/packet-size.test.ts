@@ -27,6 +27,24 @@ const packet = (parts: Partial<ContextPacket> = {}): ContextPacket => ({
 });
 
 describe('a packet a coach accepts', () => {
+  it('drops the oldest lessons first and omits the field when none fit', () => {
+    const recentLessons = many(5, (at) => ({
+      title: `${at}${'水'.repeat(119)}`,
+      kind: 'lesson' as const,
+      finishedOn: '2026-12-20',
+      summary: '水'.repeat(160),
+      score: 90,
+    }));
+    const full = packet({ item: { id: id(1), kind: 'roleplay' }, recentLessons, weakSkills: [] });
+    const fit = fitForCoach(full);
+    expect(fit.recentLessons).toEqual(recentLessons.slice(0, 4));
+    expect(contextBytes(fit)).toBeLessThanOrEqual(MOST_CONTEXT_BYTES);
+    const context = everyRecord('x'.repeat(168));
+    const tight = fitForCoach({ ...full, context });
+    expect(tight).not.toHaveProperty('recentLessons');
+    expect(tight.context).toEqual(context);
+  });
+
   it('is left as it is while it fits', () => {
     const small = packet({ context: { deals: records(5) }, locale: 'en-US' });
     expect(fitForCoach(small)).toEqual(small);

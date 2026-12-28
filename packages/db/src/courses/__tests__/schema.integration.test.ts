@@ -230,17 +230,15 @@ describe('the indexes the lists and the heartbeat rely on', () => {
     expect(defs.some((def) => def.includes('(course_id, created_at, id)'))).toBe(true);
   });
 
-  // An index on a column the heartbeat writes would turn every report into an index write.
-  it('leave every column a progress report writes out of the attempts indexes', async () => {
-    const defs = (await indexesOf('attempts')).join('\n');
-    for (const column of [
-      'progress',
-      'time_spent_seconds',
-      'state',
-      'last_activity_at',
-      'completed_at',
-    ]) {
-      expect(defs).not.toContain(column);
+  it('keep heartbeat changes out of indexes and index completion only once finished', async () => {
+    const defs = await indexesOf('attempts');
+    for (const column of ['progress', 'time_spent_seconds', 'state', 'last_activity_at']) {
+      expect(defs.join('\n')).not.toContain(column);
     }
+    expect(defs.filter((def) => def.includes('completed_at'))).toEqual([
+      expect.stringMatching(
+        /attempts_enrolment_finished .*\(enrolment_id, completed_at DESC .*WHERE \(completed_at IS NOT NULL\)/,
+      ),
+    ]);
   });
 });

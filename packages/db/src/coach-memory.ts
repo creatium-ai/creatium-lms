@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { notDeletedIn } from './courses/not-deleted.js';
 import { rowsOf } from './courses/raw.js';
+import { type KeptResult } from './courses/scores.js';
 import { type CoachNote } from './schema.js';
 import { type Database } from './sign-in.js';
 
@@ -22,6 +23,7 @@ export interface CoachMemory {
 export const NOTES_KEPT_DAYS = 180;
 const MOST_SESSIONS = 30;
 const MOST_COURSES = 10;
+const MOST_LESSONS = 5;
 
 const companyOn = sql`coalesce(
   (select a.remembers from ai_coaches a where a.organisation_id = u.organisation_id), true)`;
@@ -57,7 +59,7 @@ export async function forgetCoachNotes(
       and e.user_id = ${userId} and e.organisation_id = ${organisationId}`);
 }
 
-/** The learner's own switch. Off deletes what there is, so on again starts empty. */
+/** Turning memory off deletes the learner's notes. Their results stay. */
 export async function setOwnCoachMemory(
   db: Database,
   person: Remembered,
@@ -117,6 +119,77 @@ export function findPastSessions(db: Database, person: Remembered): Promise<Past
           and r.recorded_at > now() - make_interval(days => ${NOTES_KEPT_DAYS})
         order by r.recorded_at desc
         limit ${MOST_SESSIONS}`,
+  );
+}
+
+export interface FinishedLesson {
+  title: string;
+  kind: 'lesson' | 'assessment' | 'coach' | 'roleplay';
+  finishedOn: string;
+  practice: number | null;
+  note: CoachNote | null;
+  scorm: number | null;
+  registration: unknown;
+  lti: KeptResult['lti'];
+}
+
+/**
+ * One attempt per module item, or the latest finished attempt for a standalone course.
+ * Practice reuses an attempt, so its latest result gives the day as well as the score.
+ */
+function recentOf({ organisationId, userId }: Remembered): SQL {
+  return sql`
+    select a.*, c.id as course_id, coalesce(a.title, c.title) as lesson,
+      coalesce(a.activity, a.kind) as activity_kind,
+      coalesce(a.tool_id, c.lti_tool_id) as tool,
+      coalesce(r.recorded_at, a.completed_at) as finished, r.score,
+      case when r.recorded_at > now() - make_interval(days => ${NOTES_KEPT_DAYS})
+        then r.coach_note end as note
+    from enrolments e
+    join courses c on c.id = e.course_id
+    cross join lateral (
+      select t.id, t.completed_at, t.item_id, i.title, i.activity,
+        coalesce(i.kind, c.kind) as kind, i.lti_tool_id as tool_id
+      from attempts t
+      left join course_items i on i.id = t.item_id and i.course_id = c.id
+      where t.enrolment_id = e.id and t.completed_at is not null
+        and (t.item_id is not null) = c.has_modules
+        and (t.item_id is null or (i.id is not null and i.removed_at is null))
+      order by t.completed_at desc nulls last, t.number desc nulls last
+      limit case when c.has_modules then ${MOST_LESSONS} else 1 end
+    ) a
+    left join lateral (
+      select recorded_at, score, coach_note from launch_results
+      where attempt_id = a.id and a.kind in ('coach', 'roleplay')
+      order by recorded_at desc, launch_id desc limit 1
+    ) r on true
+    where e.user_id = ${userId} and e.organisation_id = ${organisationId}
+      and e.removed_at is null and ${notDeletedIn('c')}
+    order by finished desc, a.id limit ${MOST_LESSONS}`;
+}
+
+/** Only the five newest need their package or tool results read. */
+export function findRecentLessons(db: Database, person: Remembered): Promise<FinishedLesson[]> {
+  return rowsOf<FinishedLesson>(
+    db,
+    sql`with recent as (${recentOf(person)})
+        select a.lesson as title,
+          case when a.activity_kind in ('assessment', 'coach', 'roleplay')
+            then a.activity_kind else 'lesson' end as kind,
+          to_char(a.finished at time zone 'UTC', 'YYYY-MM-DD') as "finishedOn",
+          a.score as practice, a.note, s.score_scaled as scorm, m.record as registration,
+          case when l.score_given is not null then json_build_object(
+            'scoreGiven', l.score_given, 'scoreMaximum', l.score_maximum,
+            'activityProgress', l.activity_progress, 'gradingProgress', l.grading_progress
+          ) end as lti
+        from recent a
+        left join scorm_attempts s on a.kind = 'scorm' and s.attempt_id = a.id
+        left join cmi5_registrations m on a.kind = 'cmi5' and m.attempt_id = a.id
+        left join lti_line_items li on a.kind = 'lti' and li.tool_id = a.tool
+          and (li.item_id = a.item_id or (a.item_id is null and li.course_id = a.course_id))
+        left join lti_results l on l.line_item_id = li.id and l.attempt_id = a.id
+          and l.user_id = ${person.userId}
+        order by a.finished desc, a.id`,
   );
 }
 

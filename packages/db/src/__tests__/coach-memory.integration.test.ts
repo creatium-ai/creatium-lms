@@ -4,12 +4,14 @@ import {
   findCoachMemory,
   findCoursesDone,
   findPastSessions,
+  findRecentLessons,
   forgetCoachNotes,
   forgetOldCoachNotes,
   setOwnCoachMemory,
 } from '../coach-memory.js';
 import { recordLaunchResult } from '../courses/launch-result.js';
 import { launchCourse } from '../courses/launch.js';
+import { recordLtiScore } from '../lti/scores.js';
 import * as schema from '../schema.js';
 import {
   COACH_CONTENT,
@@ -18,6 +20,7 @@ import {
   seedEnrolment,
   type SeededEnrolment,
 } from './course-seeds.js';
+import { seedLtiLearner, startedLaunch } from './lti-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from './test-db.js';
 
 const NOTE = { score: 0.4, skills: [{ name: 'Discovery', score: 0.4, improve: 'Ask more' }] };
@@ -113,6 +116,48 @@ describe('whose notes are read', () => {
       company: false,
       learner: false,
     });
+  });
+});
+
+describe('recent lessons', () => {
+  it('reads only the latest finish, even when its note has expired', async () => {
+    const e = await enrolled();
+    const first = await practice(e);
+    const last = await practice(e);
+    await t.db.execute(sql`update launch_results set recorded_at =
+      case when launch_id = ${first} then '2024-01-01'::timestamptz
+        else '2024-01-02 23:00:00-03'::timestamptz end
+      where launch_id in (${first}, ${last})`);
+    expect(await findRecentLessons(t.db, personOf(e))).toMatchObject([
+      { kind: 'coach', finishedOn: '2024-01-03', practice: 0.4, note: null },
+    ]);
+    expect(await findRecentLessons(t.db, personOf(e, await seedOrganisation(t.db)))).toEqual([]);
+    await t.db
+      .update(schema.enrolments)
+      .set({ removedAt: new Date() })
+      .where(eq(schema.enrolments.id, e.id));
+    expect(await findRecentLessons(t.db, personOf(e))).toEqual([]);
+    await forgetCoachNotes(t.db, personOf(e));
+  });
+
+  it('reads a tool result only after the lesson is finished', async () => {
+    const who = await seedLtiLearner(t.db, org);
+    const { lineItemId, subject } = await startedLaunch(t.db, who);
+    expect(await findRecentLessons(t.db, who)).toEqual([]);
+    await recordLtiScore(t.db, who, {
+      lineItemId,
+      subject,
+      scoreGiven: 7,
+      scoreMaximum: 10,
+      activityProgress: 'Completed',
+      gradingProgress: 'FullyGraded',
+      completed: true,
+      comment: null,
+      timestamp: new Date().toISOString(),
+    });
+    expect(await findRecentLessons(t.db, who)).toMatchObject([
+      { kind: 'lesson', lti: { scoreGiven: 7, scoreMaximum: 10 }, note: null },
+    ]);
   });
 });
 

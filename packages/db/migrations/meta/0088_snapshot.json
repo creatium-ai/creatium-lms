@@ -1,5 +1,5 @@
 {
-  "id": "918a83ee-8ee0-42a2-a90f-6d75cde6a7a7",
+  "id": "a5be6848-afd4-4b99-b34d-4a47bdc24fcf",
   "prevId": "42f26801-cf62-462e-a53c-e5268d7842ab",
   "version": "7",
   "dialect": "postgresql",
@@ -6176,6 +6176,34 @@
         }
       },
       "indexes": {
+        "attempts_enrolment_finished": {
+          "name": "attempts_enrolment_finished",
+          "columns": [
+            {
+              "expression": "enrolment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "completed_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"attempts\".\"completed_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "attempts_enrolment_item": {
           "name": "attempts_enrolment_item",
           "columns": [

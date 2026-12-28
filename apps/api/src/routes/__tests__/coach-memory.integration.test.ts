@@ -1,5 +1,13 @@
 import { CoachMemory, ContextLaunchResponse } from '@open-lms/contracts';
-import { COACH_CONTENT, ROLEPLAY_CONTENT } from '@open-lms/db/testing';
+import {
+  COACH_CONTENT,
+  commitCounting,
+  launchScorm,
+  ROLEPLAY_CONTENT,
+  seedItem,
+  seedModule,
+  seedScormPackage,
+} from '@open-lms/db/testing';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -7,6 +15,7 @@ import {
   askToLaunch,
   contextLaunchApp,
   enrol,
+  launchClaims,
   openLaunchWorld,
   type LaunchWorld,
 } from '../../__tests__/context-launch-world.js';
@@ -29,6 +38,45 @@ beforeEach(async () => {
 afterAll(() => w.close());
 
 const mine = (content: object) => enrol(w, content, w.learner.userId);
+
+async function packetOf({
+  signedPacket,
+  launchUrl,
+}: {
+  signedPacket: string | null;
+  launchUrl: string;
+}) {
+  const { ctx } = await launchClaims(signedPacket, {
+    keys: w.key.publicKeys,
+    audience: new URL(launchUrl).origin,
+  });
+  return ctx;
+}
+
+async function finishLessons() {
+  const { db } = w.t;
+  const { courseId, enrolmentId } = await mine({
+    kind: null,
+    contentUrl: null,
+    completionRule: null,
+    hasModules: true,
+  });
+  const course = { organisationId: w.org, courseId };
+  const module = await seedModule(db, course);
+  const who = { ...course, id: enrolmentId, userId: w.learner.userId };
+  const scores = [10, 29, 0, 84, 100];
+  for (const [position, score] of scores.entries()) {
+    const itemId = await seedItem(db, module, position, {
+      title: `Lesson ${position + 1}`,
+      kind: 'scorm',
+      contentUrl: null,
+      completionRule: 'content_reports',
+    });
+    await seedScormPackage(db, w.org, courseId, { target: { itemId } });
+    const { tokenHash } = await launchScorm(db, who, { itemId });
+    await commitCounting(db, tokenHash, {}, { completed: true, scoreScaled: score / 100 });
+  }
+}
 
 async function launch(courseId: string, options = OWN) {
   const { res, lines } = await askToLaunch(w, w.learner, courseId, options);
@@ -53,6 +101,38 @@ const own = (method: 'get' | 'put' | 'delete', body?: object, options = OWN) => 
   const asked = api[method]('/me/coach-memory');
   return asked.set('authorization', `Bearer ${w.learner.token}`).send(body);
 };
+
+it('shares the five newest results once, by signed packet or coach text', async () => {
+  await finishLessons();
+  const first = await mine({ ...ROLEPLAY_CONTENT, title: 'A late refund' });
+  await practice(first.courseId, OWN, { score: 0.95, skills: [] });
+  await practice(first.courseId);
+  const next = await launch((await mine(ROLEPLAY_CONTENT)).courseId);
+  const coach = await launch((await mine(COACH_CONTENT)).courseId);
+  const finishedOn = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/);
+  const expected = [
+    {
+      title: 'A late refund',
+      kind: 'roleplay',
+      finishedOn,
+      score: 37,
+      summary: 'Overall score: 37%. Discovery: 41%, Ask more.',
+    },
+    ...[100, 84, 0, 29].map((score, at) => ({
+      title: `Lesson ${5 - at}`,
+      kind: 'lesson',
+      finishedOn,
+      score,
+    })),
+  ];
+  expect((await packetOf(next)).recentLessons).toEqual(expected);
+  expect(next.context).not.toMatch(/recent_lessons|Discovery|Lesson 5|score/);
+  expect(coach.told.recent_lessons).toEqual(expected);
+  expect(await packetOf(coach)).not.toHaveProperty('recentLessons');
+  expect(JSON.stringify([next.lines, coach.lines])).not.toMatch(
+    /A late refund|Lesson 5|Discovery|Ask more/,
+  );
+});
 
 it('remembers a completed course and roleplay only for that learner until memory is off', async () => {
   const course = await mine({ title: 'Handling returns', completionRule: 'on_open' });
@@ -84,6 +164,11 @@ it('remembers a completed course and roleplay only for that learner until memory
   });
 
   const facts = await launch(roleplay.courseId);
+  expect((await packetOf(facts)).recentLessons?.[1]).toEqual({
+    title: 'Handling returns',
+    kind: 'lesson',
+    finishedOn: expect.any(String),
+  });
   expect(facts.told).toEqual({
     note: expect.any(String),
     times_here: 1,
@@ -92,14 +177,17 @@ it('remembers a completed course and roleplay only for that learner until memory
   });
   for (const org of [w.org, w.otherOrg]) {
     const other = await w.signIn.caller(org);
-    const { courseId } = await enrol({ ...w, org }, COACH_CONTENT, other.userId);
+    const { courseId } = await enrol({ ...w, org }, ROLEPLAY_CONTENT, other.userId);
     const { res } = await askToLaunch(w, other, courseId, OWN);
     expect(res.status).toBe(200);
-    expect(ContextLaunchResponse.parse(res.body).context).toBeUndefined();
+    const answer = ContextLaunchResponse.parse(res.body);
+    expect(answer.context).toBeUndefined();
+    expect(await packetOf(answer)).not.toHaveProperty('recentLessons');
   }
 
   await own('put', { isOn: false }).expect(200);
   expect((await launch(coach.courseId)).context).toBeUndefined();
+  expect(await packetOf(await launch(roleplay.courseId))).not.toHaveProperty('recentLessons');
 });
 
 describe('the next session', () => {
@@ -115,20 +203,26 @@ describe('the next session', () => {
     });
   });
 
-  it('tells a roleplay no score and no note', async () => {
+  it('keeps scores and notes out of unsigned roleplay text', async () => {
     await practice((await mine(COACH_CONTENT)).courseId);
     const { context, told } = await launch((await mine(ROLEPLAY_CONTENT)).courseId);
     expect(told).toMatchObject({ times_here: 0, days_since_last_session: 0 });
     expect(context).not.toMatch(/37%|41%|Discovery|Ask more/);
   });
 
-  it('is told nothing on a site that is not listed, and none is kept from there', async () => {
+  it('sends nothing to an unlisted site and keeps only the practice result from it', async () => {
     const { courseId } = await mine(COACH_CONTENT);
     await practice(courseId, NOT_LISTED);
-    expect((await launch(courseId)).context).toBeUndefined();
+    const { told } = await launch(courseId);
+    expect(told.recent_lessons).toMatchObject([{ score: 37 }]);
+    expect(told.recent_lessons[0]).not.toHaveProperty('summary');
     await practice(courseId);
     expect((await launch(courseId, NOT_LISTED)).context).toBeUndefined();
     expect((await launch(courseId, {})).context).toBeUndefined();
+    const other = await mine(ROLEPLAY_CONTENT);
+    expect(await packetOf(await launch(other.courseId, NOT_LISTED))).not.toHaveProperty(
+      'recentLessons',
+    );
   });
 
   it('is told nothing once the company turned memory off', async () => {
@@ -139,6 +233,8 @@ describe('the next session', () => {
     );
     expect((await launch(courseId)).context).toBeUndefined();
     expect((await own('get')).body).toEqual({ available: false, isOn: true });
+    const other = await mine(ROLEPLAY_CONTENT);
+    expect(await packetOf(await launch(other.courseId))).not.toHaveProperty('recentLessons');
   });
 
   it('opens all the same when what came before cannot be read', async () => {
@@ -168,14 +264,16 @@ describe('my own switch', () => {
     await practice(courseId);
     expect((await launch(courseId)).context).toBeUndefined();
     await own('put', { isOn: true });
-    expect((await launch(courseId)).context).toBeUndefined();
+    const { told } = await launch(courseId);
+    expect(told.recent_lessons[0].score).toBe(37);
+    expect(told.recent_lessons[0]).not.toHaveProperty('summary');
   });
 
   it('stays on when I only delete', async () => {
     const { courseId } = await mine(COACH_CONTENT);
     await practice(courseId);
     expect((await own('delete')).body).toEqual({ available: true, isOn: true });
-    expect((await launch(courseId)).context).toBeUndefined();
+    expect((await launch(courseId)).told.recent_lessons[0]).not.toHaveProperty('summary');
     await practice(courseId);
     expect((await launch(courseId)).told).toMatchObject({ times_here: 1 });
   });

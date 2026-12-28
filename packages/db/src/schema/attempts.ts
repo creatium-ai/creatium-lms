@@ -16,10 +16,7 @@ import { courseItems } from './course-modules.js';
 import { enrolments } from './courses.js';
 import { organisations } from './organisations.js';
 
-/**
- * One sitting of an enrolment, or of one item of its course. No index holds a column a progress
- * report writes.
- */
+/** One sitting of an enrollment, or of one item of its course. */
 export const attempts = pgTable(
   'attempts',
   {
@@ -47,6 +44,10 @@ export const attempts = pgTable(
   },
   (t) => [
     unique('attempts_enrolment_number_unique').on(t.enrolmentId, t.number),
+    // The latest finished lessons per enrollment. An open attempt has no entry.
+    index('attempts_enrolment_finished')
+      .on(t.enrolmentId, t.completedAt.desc(), t.number.desc())
+      .where(sql`${t.completedAt} is not null`),
     // Target for composite keys that pin a result to the attempt's organisation.
     unique('attempts_id_organisation_id_unique').on(t.id, t.organisationId),
     uniqueIndex('attempts_enrolment_item')

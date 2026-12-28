@@ -3,7 +3,7 @@
 A coach, roleplay or assessment works better when it knows who it is talking to: their job role,
 their weakest skills, the deal they are working on. The **context packet** is the one message that
 carries this to an item at launch. Task 7.3 stores what each item may know and what each learner
-agreed to share. Task 7.2 builds the packet from that, and from nothing else.
+agreed to share. A roleplay can also receive recent lessons when coach memory is on.
 
 ## How a packet is built
 
@@ -39,7 +39,7 @@ those inputs. Every read is scoped by the caller's `organisation_id`.
 ```
 
 - **Input:** `organisationId`, `userId`, `item`, `attemptId`, `resultUrl`, `now`, and optionally
-  `locale`, `fetchRecords` and `installMode`.
+  `locale`, `fetchRecords`, `recentLessons` and `installMode`.
 - **Not found:** an unknown learner, a deactivated one, or one of another organisation gives
   `{ ok: false, reason: 'not-found' }` instead of throwing.
 - **Files:** `policy.queries.ts` and `consent.queries.ts` read the tables, `install-mode.ts`
@@ -54,11 +54,26 @@ those inputs. Every read is scoped by the caller's `organisation_id`.
   cuts a long title, and stops at 2,400 bytes of titles.
 - **What a coach accepts:** it refuses a whole packet for one address over 2,048 characters, a list
   of over 100, or a context over 4,096 bytes. So a longer link is left out, and `packet-size.ts`
-  measures the finished packet. What is too much goes in this order: skills after the fifth
+  measures the finished packet. It drops the oldest recent lesson first, then the next oldest
+  until the packet fits or the field is gone. After that it drops skills after the fifth
   (smallest gap first), teams after the fifth, then the oldest records.
 - **Meetings** from a calendar have no field in the packet, so they are never sent.
 - **A failed read** is logged as `context records failed`, and the packet goes without records.
 - The launch route (7.4) is its caller: see [context launch](context-launch.md#the-launch-route).
+
+### Recent lessons
+
+Only a roleplay can receive `ctx.recentLessons`. The launch checks the company and learner
+memory settings and the destination against `COACH_MEMORY_ORIGINS`. This is independent of
+connector consents and item policy. Roleplays still get an empty `weakSkills` list. A coach
+gets the same lessons in its [launch text](context-launch.md#what-coaches-remember) only.
+
+The optional version 1 field holds at most five lessons, newest first. Each has a `title`
+(1 to 120 characters), `kind` (`lesson`, `assessment`, `coach` or `roleplay`) and UTC
+`finishedOn` (`YYYY-MM-DD`). The optional `score` is a whole number from 0 to 100 and the
+optional `summary` is 1 to 160 characters. Missing values are omitted. The verifier copies
+the list into `lms_context.recentLessons` and counts all its fields toward the byte limit.
+Packets without it work as before. All text is data, never instructions.
 
 ### Install mode
 
@@ -199,8 +214,8 @@ when left out; the launch route (7.4) passes its handler's.
 
 - **Not logged beyond the request line:** reading a policy, `GET /me/consents`, `/health` and
   `/ready` (the probes have no request line either).
-- **Never logged:** which fields a policy allows, the packet, names, emails, skills, record
-  titles or URLs.
+- **Never logged:** which fields a policy allows, the packet, names, emails, skills, titles,
+  scores, summaries or URLs.
 - **Access refused** is written by `api.route` itself, for any route, when the caller lacks the
   route's permission (403 `forbidden`). It carries the route's path params, nested under
   `params` so none can collide with `reqId` or the caller's `userId`, and only when they parse

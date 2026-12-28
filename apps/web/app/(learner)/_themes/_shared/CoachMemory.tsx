@@ -10,7 +10,7 @@ import { useLook } from './look';
 
 const COPY = {
   title: 'What your coaches remember',
-  on: 'Coaches can use notes from the past 180 days. Your admin cannot see these notes.',
+  on: 'Coaches and roleplays know your last five lessons and scores. Coaches can use notes from the past 180 days. Your admin cannot see these notes.',
   off: 'Your coaches start fresh each time.',
   turnOn: 'Turn on',
   turnOff: 'Turn off',

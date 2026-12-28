@@ -22,6 +22,31 @@ function packet(overrides: Record<string, unknown> = {}): Record<string, unknown
 }
 
 describe('ContextPacket', () => {
+  const lesson = { title: 'Opening a call', kind: 'lesson', finishedOn: '2026-12-20' };
+  const roleplay = (recentLessons: unknown[]) =>
+    packet({ item: { id: ITEM_ID, kind: 'roleplay' }, recentLessons });
+
+  it('keeps up to five recent lessons in a version 1 roleplay only', () => {
+    const lessons = [lesson, { ...lesson, kind: 'coach', score: 0, summary: 'Ask first.' }];
+    expect(ContextPacket.parse(roleplay(lessons)).recentLessons).toEqual(lessons);
+    expect(ContextPacket.safeParse(roleplay(Array(6).fill(lesson))).success).toBe(false);
+    expect(ContextPacket.safeParse(packet({ recentLessons: lessons })).success).toBe(false);
+  });
+
+  it.each([
+    { title: '' },
+    { title: 'x'.repeat(121) },
+    { kind: 'video' },
+    { finishedOn: '2026-02-30' },
+    { score: -1 },
+    { score: 101 },
+    { score: 0.5 },
+    { summary: '' },
+    { summary: 'x'.repeat(161) },
+  ])('rejects an invalid lesson field %j', (change) => {
+    expect(ContextPacket.safeParse(roleplay([{ ...lesson, ...change }])).success).toBe(false);
+  });
+
   it('accepts a packet for one launch', () => {
     expect(ContextPacket.safeParse(packet()).success).toBe(true);
   });

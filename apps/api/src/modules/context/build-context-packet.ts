@@ -6,6 +6,7 @@ import {
   type ContextSource,
   type ItemKind,
   type LearnerProfile,
+  type RecentLesson,
 } from '@open-lms/contracts';
 import {
   LEARNER_RULES,
@@ -26,6 +27,8 @@ export interface ContextPacketInput {
   consents: ReadonlySet<ContextSource>;
   /** Fetched by connectors for this launch; a missing or empty list is left out. */
   records?: ContextRecords;
+  /** Read only for a trusted roleplay with memory on. */
+  recentLessons?: RecentLesson[];
   attemptId: string;
   resultUrl: string;
   locale?: string;
@@ -51,8 +54,8 @@ function contextOf(input: ContextPacketInput, allowed: ReadonlySet<ContextField>
 }
 
 /**
- * Builds what one item receives at launch: only fields the admin allows, and for outside
- * records only sources the learner agreed to. Throws if the result breaks the contract,
+ * The policy controls profile fields and outside records, which also need learner consent.
+ * The launch checks memory separately. Throws if the result breaks the contract,
  * since that is a bug in the caller's input, not a refusal.
  */
 export function buildContextPacket(input: ContextPacketInput): ContextPacketResult {
@@ -61,6 +64,7 @@ export function buildContextPacket(input: ContextPacketInput): ContextPacketResu
   }
   const allowed = new Set(input.policy);
   const context = contextOf(input, allowed);
+  const recentLessons = input.item.kind === 'roleplay' ? input.recentLessons : undefined;
   const packet = ContextPacket.parse({
     version: CONTEXT_PACKET_VERSION,
     item: input.item,
@@ -71,6 +75,7 @@ export function buildContextPacket(input: ContextPacketInput): ContextPacketResu
     weakSkills:
       input.item.kind !== 'roleplay' && allowed.has('skills') ? weakSkillsOf(input.profile) : [],
     ...(context ? { context } : {}),
+    ...(recentLessons?.length && { recentLessons }),
     issuedAt: input.now.toISOString(),
     expiresAt: new Date(input.now.getTime() + MAX_PACKET_LIFETIME_MS).toISOString(),
   });

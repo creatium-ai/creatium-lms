@@ -34,6 +34,9 @@ describe.each([
       .mockResolvedValueOnce(answer(false))
       .mockResolvedValueOnce(answer(true));
     show();
+    expect(
+      screen.getByText(/Coaches and roleplays know your last five lessons and scores/),
+    ).toBeTruthy();
     await press(button('Turn off'));
     expect(switchCoachMemory).not.toHaveBeenCalled();
     await confirm('Turn off');

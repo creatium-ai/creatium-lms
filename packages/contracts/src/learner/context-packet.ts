@@ -17,6 +17,22 @@ export const ContextRecord = z.object({
 });
 export type ContextRecord = z.infer<typeof ContextRecord>;
 
+// The memory cleaner cuts by whole characters, including those outside the BMP.
+const shortText = (limit: number) =>
+  z
+    .string()
+    .min(1)
+    .refine((value) => [...value].length <= limit);
+
+export const RecentLesson = z.object({
+  title: shortText(120),
+  kind: z.enum(['lesson', 'assessment', 'coach', 'roleplay']),
+  finishedOn: z.iso.date(),
+  score: z.int().min(0).max(100).optional(),
+  summary: shortText(160).optional(),
+});
+export type RecentLesson = z.infer<typeof RecentLesson>;
+
 // A plain language tag such as en or en-GB; the item falls back to its own default without one.
 const Locale = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/);
 
@@ -49,6 +65,7 @@ export const ContextPacket = z
       teams: z.array(z.string().min(1)).optional(),
     }),
     weakSkills: z.array(WeakSkill),
+    recentLessons: z.array(RecentLesson).max(5).optional(),
     context: z
       .object({
         accounts: z.array(ContextRecord).optional(),
@@ -60,5 +77,9 @@ export const ContextPacket = z
     issuedAt: z.iso.datetime(),
     expiresAt: z.iso.datetime(),
   })
-  .refine(hasValidLifetime, 'expiresAt must be after issuedAt and within the maximum lifetime');
+  .refine(hasValidLifetime, 'expiresAt must be after issuedAt and within the maximum lifetime')
+  .refine(
+    (packet) => !packet.recentLessons || packet.item.kind === 'roleplay',
+    'Only a roleplay can receive recent lessons',
+  );
 export type ContextPacket = z.infer<typeof ContextPacket>;

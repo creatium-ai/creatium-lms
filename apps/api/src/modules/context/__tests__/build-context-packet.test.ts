@@ -192,6 +192,16 @@ describe('records from connectors, which need policy and consent', () => {
 });
 
 describe('the launch envelope', () => {
+  it('includes nonempty memory only for a roleplay, independently of connector policy', () => {
+    const item = { id: ITEM_ID, kind: 'roleplay' } as const;
+    const recentLessons = [
+      { title: 'A quiz', kind: 'assessment' as const, finishedOn: '2026-12-19' },
+    ];
+    expect(packetOf({ item, policy: [], recentLessons }).recentLessons).toEqual(recentLessons);
+    expect(packetOf({ item, recentLessons: [] })).not.toHaveProperty('recentLessons');
+    expect(packetOf({ recentLessons })).not.toHaveProperty('recentLessons');
+  });
+
   it('is issued now and expires after the maximum lifetime', () => {
     const packet = packetOf();
     expect(packet.issuedAt).toBe('2026-12-21T10:00:00.000Z');

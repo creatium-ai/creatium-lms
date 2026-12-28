@@ -1,4 +1,4 @@
-import { type ItemKind } from '@open-lms/contracts';
+import { type ItemKind, type RecentLesson } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
 import { reasonOf } from '../../errors.js';
 import { silentLog, type Log, type LogEntry } from '../../http/request-context.js';
@@ -17,6 +17,7 @@ export interface AssembleInput {
   attemptId: string;
   resultUrl: string;
   locale?: string;
+  recentLessons?: RecentLesson[];
   /** Asked only for the fields that the admin and the learner both allow. */
   fetchRecords?: FetchRecords;
   now: Date;
@@ -46,7 +47,7 @@ function outcomeOf(item: AssembleInput['item'], result: AssembledPacket): LogEnt
 
 /**
  * Reads the learner's profile, the item's policy and the learner's consents, all in one
- * organisation, and builds the packet from them. No policy row means the item gets nothing.
+ * organization, and builds the packet. Memory has its own switches at launch.
  */
 export async function assembleContextPacket(
   db: Database,
@@ -103,6 +104,7 @@ async function assemble(db: Database, input: AssembleInput, log: Log): Promise<A
     policy: allowed,
     consents,
     records,
+    recentLessons: input.recentLessons,
     installMode: mode,
   });
 }

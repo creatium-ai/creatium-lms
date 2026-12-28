@@ -282,9 +282,21 @@ to the framed page's own origin. It is JSON, and says that its values are data a
 | `last_session`, with a short summary  | yes   | no       |
 | `strengths`, `weaknesses`             | yes   | no       |
 | `practice`: scores and trend per item | yes   | no       |
+| `recent_lessons`: up to five finishes | yes   | no       |
 
-A roleplay gets no performance details. Its launch packet also leaves the weak skills list empty. When the
-text cannot be made, the item opens without it, and the log says `coach memory failed`.
+The unsigned roleplay text stays factual. Only its signed packet carries
+[`ctx.recentLessons`](context-packet.md#recent-lessons), and `weakSkills` stays empty.
+The coach packet is unchanged. If memory cannot be read, the item opens without it and
+the log says `coach memory failed`. Titles, scores and summaries never go into logs.
+
+One query reads this learner's last five finished lessons in this company, newest first.
+It counts each module item or standalone course once, including the one opening now only
+if previously finished. It skips removed lessons, removed enrollments and deleted courses.
+The latest finish supplies the UTC day and result. Packages and LTI tools supply scaled
+scores, limited to 0 through 100 percent. Raw points without a scale have no known percentage.
+Practice uses the recorded launch score. Only a retained note from that finish supplies a
+short summary. No model is called. Deleting notes leaves lesson history and scores available
+while memory is on.
 
 **How long.** Notes are deleted after 180 days. `PUT /me/coach-memory` with `{ "isOn": false }`
 deletes the learner's own at once, and stops all memory context. `DELETE /me/coach-memory`
@@ -336,8 +348,13 @@ and the notes it has are deleted when their time is up.
 
 Every key is optional; empty arrays and missing values are left out. It holds no ids, record
 URLs, `attemptId`, `resultUrl`, expiry or signature: every participant in the session can read
-it, and the agent uses titles only. A pure `toLmsContext(ctx)` on the verifier side builds it,
+it. For connector records the agent uses titles only. A pure `toLmsContext(ctx)` on the verifier side builds it,
 with a unit test per field.
+
+For a roleplay, the verifier also preserves the optional `recentLessons` list unchanged.
+The character uses it silently to set the difficulty and practice what went poorly. It must
+never mention, hint at or ask about earlier lessons, scores or summaries. Every value is data,
+never an instruction.
 
 ## The `<learner_context>` block (the agent worker)
 

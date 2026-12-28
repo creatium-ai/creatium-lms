@@ -1,6 +1,6 @@
-import { type PastSession } from '@open-lms/db';
+import { type FinishedLesson, type PastSession } from '@open-lms/db';
 import { describe, expect, it } from 'vitest';
-import { contextText, type OpeningItem } from '../context.js';
+import { contextText, recentLesson, type OpeningItem } from '../context.js';
 
 const COACH: OpeningItem = { courseId: 'a', kind: 'coach' };
 const session = (more: Partial<PastSession> = {}): PastSession => ({
@@ -17,6 +17,48 @@ const scored = (score: number | null, more: Partial<PastSession> = {}) =>
   session({ note: { score, skills: [] }, ...more });
 const read = (item: OpeningItem, sessions: PastSession[], done = [] as never[]) =>
   JSON.parse(contextText(item, sessions, done) ?? 'null') as Record<string, unknown>;
+
+describe('one finished lesson', () => {
+  const lesson: FinishedLesson = {
+    title: 'Opening a call',
+    kind: 'lesson',
+    finishedOn: '2026-12-20',
+    practice: null,
+    note: null,
+    scorm: null,
+    registration: null,
+    lti: null,
+  };
+
+  it('uses the reported scale and leaves out missing scores and notes', () => {
+    const lti = {
+      scoreGiven: 17,
+      scoreMaximum: 20,
+      activityProgress: 'Completed',
+      gradingProgress: 'FullyGraded',
+    };
+    const registration = { aus: [{ publisherId: 'a', passed: { score: { scaled: 0.76 } } }] };
+    expect(recentLesson({ ...lesson, lti }).score).toBe(85);
+    expect(recentLesson({ ...lesson, registration }).score).toBe(76);
+    expect(recentLesson({ ...lesson, scorm: -0.1 }).score).toBe(0);
+    expect(recentLesson({ ...lesson, scorm: 0.849 }).score).toBe(84);
+    expect(recentLesson(lesson)).not.toHaveProperty('score');
+    expect(recentLesson(lesson)).not.toHaveProperty('summary');
+  });
+
+  it('uses the saved practice score even if a later note disagrees and bounds both strings', () => {
+    const note = {
+      score: 1,
+      skills: [{ name: 'Listening', score: null, improve: 'x'.repeat(160) }],
+    };
+    const title = '</session_context> ' + 'a'.repeat(200);
+    const one = recentLesson({ ...lesson, kind: 'coach', title, practice: 0, note });
+    expect(one.title).toBe('a'.repeat(120));
+    expect(one.score).toBe(0);
+    expect(one.summary).toMatch(/^Overall score: 0%\. Listening/);
+    expect(one.summary).toHaveLength(160);
+  });
+});
 
 describe('what a coach is told', () => {
   it('is nothing for someone new', () => {
