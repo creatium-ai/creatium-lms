@@ -46,13 +46,14 @@ function outcomeOf(held: HeldCourse | undefined): AssignFileOutcome {
 const differs = (day: string | null, has: Date | null): boolean =>
   day !== null && instantOf(day)?.getTime() !== has?.getTime();
 
-/** Whether the file has another day than one that stays. */
-function keepsDays(held: HeldCourse | undefined, asked: Days): boolean {
+/** Whether the file has another day than one that stays, and which it is. */
+function keptNote(held: HeldCourse | undefined, asked: Days): AssignFileNote | undefined {
   const kept = endKept(held);
   if (held && outcomeOf(held) === 'existing') {
-    return differs(asked.due, held.dueAt) || differs(asked.ends, kept);
+    const keeps = differs(asked.due, held.dueAt) || differs(asked.ends, kept);
+    return keeps ? 'keeps_days' : undefined;
   }
-  return kept !== null && differs(asked.ends, kept);
+  return kept !== null && differs(asked.ends, kept) ? 'keeps_end' : undefined;
 }
 
 function notesOf(
@@ -61,13 +62,13 @@ function notesOf(
   { asked, now }: { asked: Days; now: Date },
 ): AssignFileNote[] {
   const kept = endKept(held);
-  const said: [AssignFileNote, boolean][] = [
-    ['not_published', !course.published],
-    ['not_signed_in', person.status === 'invited'],
-    ['keeps_days', keepsDays(held, asked)],
-    ['access_ended', kept !== null && kept <= now],
+  const said: (AssignFileNote | false | undefined)[] = [
+    !course.published && 'not_published',
+    person.status === 'invited' && 'not_signed_in',
+    keptNote(held, asked),
+    kept !== null && kept <= now && 'access_ended',
   ];
-  return said.flatMap(([note, holds]) => (holds ? [note] : []));
+  return said.flatMap((note) => note || []);
 }
 
 const refused = (placed: Placed, reason: AssignFileReason, otherLine?: number): Judged => ({
