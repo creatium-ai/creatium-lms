@@ -63,7 +63,7 @@ function titleOf({ title, url }: FormValues, hasNone: boolean): string {
 const isFixed = (was: DraftItem | null): boolean => was !== null && !hasAddress(was);
 
 /** One from before may stay as it is, as in the API. */
-const isUnseen = (title: string, was: DraftItem | null): boolean =>
+export const isUnseen = (title: string, was: DraftItem | null): boolean =>
   !canBeSeen(title) && title !== was?.title;
 
 /** What is wrong with it, said about an item instead of a course. */

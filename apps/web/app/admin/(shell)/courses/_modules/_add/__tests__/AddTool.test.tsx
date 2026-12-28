@@ -9,7 +9,7 @@ import type { LessonTools } from '../../../_tool/load';
 import { noResultFrom, TOOL_COPY as T } from '../../../_tool/tool-copy';
 import { applyChange } from '../../changes';
 import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../../draft';
-import { EDITOR_COPY } from '../../editor-copy';
+import { EDITOR_COPY, ITEM_ERRORS } from '../../editor-copy';
 import { LessonsInOrder } from '../../lessons-in-order';
 import { ModulesEditor } from '../../ModulesEditor';
 import { ADD_COPY as C, ADD_TOOL, ROW, TITLE } from '../add-copy';
@@ -142,6 +142,16 @@ describe('adding a lesson in an outside tool', () => {
     expect(told()).not.toContain('starts with https://');
     await press(ADD_TOOL);
     expect(sent()).toEqual([{ kind: 'lti', toolId: QUIZ.id }]);
+  });
+
+  it('shows the name error and focuses the field for an invisible title', async () => {
+    await openTool();
+    await choose(COACH.name);
+    type(C.name, '\u200b');
+    await press(ADD_TOOL);
+    expect(lessons()).toEqual([]);
+    expect(told()).toContain(ITEM_ERRORS.title);
+    expect(document.activeElement).toBe(box(C.name));
   });
 
   it('says what is wrong with a link', async () => {
