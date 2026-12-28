@@ -1,3 +1,5 @@
+import { seenKey as assignKey } from '../../assign-file/assignments.js';
+import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
 import { DELETION, type Things } from './things.js';
@@ -22,6 +24,7 @@ const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
 /** A course that the admin does not have yet. */
 const ASSIGNED = (a: Things) => Buffer.from(`email,course\n${a.leadEmail},${a.videoCourse}\n`);
+const NO_LINE = [{ outcome: 'refused', line: { line: 2 } }] as Judged[];
 const FILE = Buffer.from('not a zip');
 const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
 const TOOL = {
@@ -432,9 +435,10 @@ const requests: Record<string, With | With[]> = {
     ASSIGNED,
     'text/csv',
   ),
-  // Whoever has something to assign is told to check the file first, and nobody else is.
+  // The key of a check that could use no line: right for a course or a person nobody knows, and
+  // refused for one's own.
   'POST /enrolments/spreadsheet': at(
-    () => `/enrolments/spreadsheet?seen=${'0'.repeat(128)}`,
+    (a) => `/enrolments/spreadsheet?seen=${assignKey(ASSIGNED(a), NO_LINE, false)}`,
     ASSIGNED,
     'text/csv',
   ),
