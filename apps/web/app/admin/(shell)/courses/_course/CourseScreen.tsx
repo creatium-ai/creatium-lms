@@ -7,7 +7,6 @@ import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
 import { COPY_COURSE } from '../_copy/copy';
-import { notDownloaded } from '../_copy/course-file';
 import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
@@ -24,7 +23,7 @@ import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
 import type { ConnectOffer } from '../../../../_mcp/offer';
 import { CourseHero } from './CourseHero';
-import { CourseNotices, Trail, type CourseNoticesProps } from './CourseNotices';
+import { CourseNotices, RefusedFile, Trail, type CourseNoticesProps } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
 import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
@@ -108,15 +107,6 @@ function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Eleme
       {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}
       {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
     </Notice>
-  );
-}
-
-/** The browser asked for a file and got this page. */
-function RefusedFile({ code }: { code: string | null }): JSX.Element | null {
-  return code === null ? null : (
-    <div role="alert">
-      <Notice tone="warning">{notDownloaded(code)}</Notice>
-    </div>
   );
 }
 
