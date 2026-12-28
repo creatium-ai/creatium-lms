@@ -7,6 +7,7 @@ import { KindIcon } from '../../_outline/KindIcon';
 import { useTakesPackages } from '../../_package/PackagesStatus';
 import { ROW, TILE } from './add-copy';
 import * as S from './add-styles';
+import { Chooser, MoreChoices } from './choose-styles';
 import type { Choice, Tiled } from './choices';
 import { AddIcon } from './icons';
 
@@ -56,7 +57,6 @@ function CardButton({
       <Card.Tile
         type="button"
         data-choice={choice}
-        aria-label={choice === 'library' || choice === 'tool' ? name : undefined}
         disabled={choice === 'page' && limit !== null}
         onClick={() => onChoose(choice)}
       >
@@ -74,9 +74,9 @@ function CardButton({
 export function ChooseStep(props: ChooseStepProps): JSX.Element {
   const takesPackages = useTakesPackages();
   return (
-    <S.Chooser>
+    <Chooser>
       {props.limit ? <S.Note>{props.limit}</S.Note> : null}
-      <S.MoreChoices>
+      <MoreChoices>
         <span>Or choose what to add</span>
         {secondary.map((choice) => (
           <S.TextButton
@@ -88,12 +88,12 @@ export function ChooseStep(props: ChooseStepProps): JSX.Element {
             {TILE[choice].name}
           </S.TextButton>
         ))}
-      </S.MoreChoices>
+      </MoreChoices>
       <Card.Items>
         {OPTIONS.filter(({ choice }) => takesPackages || choice !== 'package').map((option) => (
           <CardButton key={option.choice} {...props} option={option} />
         ))}
       </Card.Items>
-    </S.Chooser>
+    </Chooser>
   );
 }
