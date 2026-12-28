@@ -332,27 +332,43 @@ An assistant acts on what it reads, and what it reads may be written by someone 
 works on things that wait for a person: it never publishes, assigns or deletes, and never changes
 what learners see. A tool that writes is offered, and can be called, only when all four of these agree:
 
-| Who decides      | How                                                                     | Starts    |
-| ---------------- | ----------------------------------------------------------------------- | --------- |
-| The installation | `MCP_WRITE_ENABLED=true` on the API                                     | Off       |
-| The organization | **Create and change draft courses** in **Settings → Connections → MCP** | Off       |
-| The person       | Agrees to "Create and change draft courses for me" when they connect    | Not asked |
-| Their role       | The route's own permission, `courses.manage` for a draft course         | By role   |
+| Who decides      | How                                                             | Starts    |
+| ---------------- | --------------------------------------------------------------- | --------- |
+| The installation | `MCP_WRITE_ENABLED=true` on the API                             | Off       |
+| The organization | The switch for drafts in **Settings → Connections → MCP**       | Off       |
+| The person       | Agrees to it when they connect                                  | Not asked |
+| Their role       | The route's own permission, `courses.manage` for a draft course | By role   |
 
-- The person's agreement is the `mcp:write` scope in the assistant's token. It counts only beside
-  `mcp:read`, and only while the installation's switch is on. A normal web route refuses a token
-  that has it.
+A new draft touches nobody's work. A change to a draft that is there may touch a colleague's. So
+the installation and the person say yes to the second one apart:
+
+|                                     | New drafts                    | Changes to drafts that are there                                                        |
+| ----------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------- |
+| On the API                          | `MCP_WRITE_ENABLED=true`      | `MCP_EDIT_ENABLED=true` too. Alone it does nothing, and the API says so when it starts. |
+| Scope                               | `mcp:write`                   | `mcp:edit`                                                                              |
+| What the consent screen says        | "Create draft courses for me" | "Change draft courses for me, including other authors' drafts"                          |
+| How a route is marked               | `writes: true`                | `writes: 'edit'`, the only kind of tool that writes and takes an id                     |
+| What the organization's switch says | **Create drafts**             | **Create and change draft courses**, for both, once the server has both                 |
+
+- The person's agreement is a scope in the assistant's token. Each of the two counts only beside
+  `mcp:read`, only for its own tools, and only while the installation's switch for it is on. Neither
+  needs the other. A normal web route refuses a token that has one.
+- Someone who agreed to new drafts before assistants could change any is offered none of the tools
+  that change one, and a call by name is refused.
 - The organization's switch and the person's role are read again on every request, so turning
   either off stops tokens already given out.
-- Someone who connected before the switch was turned on agreed to reading only. They connect again
-  to be asked about drafts.
+- Someone who connected before a switch of the installation was turned on did not agree to what it
+  allows. They connect again to be asked.
 - The audit log says which assistant a change was made through, beside the person who asked for it.
 - The tools say that they are not read-only, so an assistant that asks before it acts will ask.
 
-**Before turning `MCP_WRITE_ENABLED` on, run the [registration command](#connector-setup) again for
-each assistant.** It adds the new scope to a client registered earlier and changes nothing else.
-Keycloak refuses a whole sign-in that asks for a scope its client lacks, so without this nobody can
-connect.
+**Before turning either setting on, run the [registration command](#connector-setup) again for each
+assistant.** It adds the scopes that a client registered earlier lacks and changes nothing else.
+Assistants ask for every scope the API lists, and Keycloak refuses the whole sign-in
+(`invalid_scope`) for one that its client lacks. So without this nobody can connect, not even to
+read. The order is safe the other way round: a scope that is registered and not listed is never
+asked for. That is why `MCP_EDIT_ENABLED` is a setting of its own: an installation that has
+`MCP_WRITE_ENABLED` on already goes on as before after an upgrade.
 
 ## Organization access
 
@@ -475,14 +491,7 @@ once, before you turn on the new version:
    Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts. If I can view other people and my organization allows it, also read their names, emails, roles, groups and teams within my access. If I can view their progress and my organization allows it, also read their names or emails, progress and scores.
    ```
 
-3. Is there an **mcp:write** scope too, from a version whose assistants could only create drafts? Put
-   this in its **Consent screen text**, or people agree to less than an assistant may do:
-
-   ```text
-   Create and change draft courses for me, if I may manage courses
-   ```
-
-4. Run the registration command again for each assistant. It ends without an error when the scopes
+3. Run the registration command again for each assistant. It ends without an error when the scopes
    and the client are as they should be.
 
 New connections show the new text. Keycloak doesn't ask people again who agreed before. To ask
