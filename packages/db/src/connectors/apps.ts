@@ -1,10 +1,11 @@
-import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { connectorApps, connectorConnections } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { endAll, endOthers } from './app-connections.js';
 import { type SealedKey } from './connections.js';
 
 /** An app the organisation registered itself. */
@@ -83,27 +84,6 @@ export async function findApp(
     : { provider, clientId, sealedKey, sealedWith };
 }
 
-// A token works only with the app it was made through, so these people have to connect again. They
-// are told at once, not after the next read failed.
-async function endOthers(
-  tx: Transaction,
-  organisationId: string,
-  { provider, clientId }: SavedApp,
-) {
-  const { readyMadeClientId } = connectorConnections;
-  await tx
-    .update(connectorConnections)
-    .set({ problem: 'key_refused', nextSyncAt: null, syncClaim: null })
-    .where(
-      and(
-        eq(connectorConnections.organisationId, organisationId),
-        eq(connectorConnections.provider, provider),
-        isNotNull(connectorConnections.userId),
-        clientId === null ? isNull(readyMadeClientId) : isNotNull(readyMadeClientId),
-      ),
-    );
-}
-
 // JavaScript keeps milliseconds and the database more, so the times are compared here.
 async function isAsSeen(
   tx: Transaction,
@@ -120,6 +100,16 @@ async function isAsSeen(
     .where(appOf(organisationId, provider))
     .for('update');
   return app?.savedAt.getTime() === seen?.getTime();
+}
+
+/** Which app that is there already is written over. */
+function replaces({ clientId }: SavedApp, seen: SeenApp): SQL | undefined {
+  if (seen === null) {
+    // Someone else added one after the look at it, which had no row to hold on to.
+    return sql`false`;
+  }
+  // The ready-made app chosen again changes nothing. An own one may have a new secret.
+  return clientId === null ? isNotNull(connectorApps.clientId) : undefined;
 }
 
 /**
@@ -148,12 +138,11 @@ export function saveApp(
       .onConflictDoUpdate({
         target: [connectorApps.organisationId, connectorApps.provider],
         set: { ...details, savedAt: sql`now()` },
-        // Someone else added one after the look above, which had no row to hold on to.
-        setWhere: seen === null ? sql`false` : undefined,
+        setWhere: replaces(app, seen),
       })
       .returning({ id: connectorApps.id });
     if (!saved) {
-      return 'changed';
+      return seen === null ? 'changed' : 'saved';
     }
     await endOthers(tx, actor.organisationId, app);
     await recordAudit(tx, actor, {
@@ -187,19 +176,11 @@ export function removeApp(
     if (!removed) {
       return 'not_found';
     }
-    await tx
-      .delete(connectorConnections)
-      .where(
-        and(
-          eq(connectorConnections.organisationId, actor.organisationId),
-          eq(connectorConnections.provider, provider),
-          isNotNull(connectorConnections.userId),
-        ),
-      );
+    const ended = await endAll(tx, actor.organisationId, provider);
     await recordAudit(tx, actor, {
       action: 'connector_app.removed',
       targetId: removed.id,
-      details: { provider },
+      details: { provider, disconnected: String(ended) },
     });
     return 'removed';
   });

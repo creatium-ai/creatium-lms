@@ -67,7 +67,7 @@ describe.skipIf(!POSTGRES_URL)('the edges of an invite, on real Postgres', () =>
       expect(first.mail).toBe('sent');
       expect(again).toEqual({
         email: first.email,
-        outcome: 'already_member',
+        outcome: 'just_invited',
         personId: first.personId,
       });
       expect(await inviteRowsOf(mailed, first.personId)).toMatchObject([{ sendCount: 1 }]);

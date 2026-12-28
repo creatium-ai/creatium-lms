@@ -24,6 +24,7 @@ import { peoplePolicy } from '../people/policy.js';
 import { type CodeSetup } from '../people/sign-in-code.js';
 import { registerPeopleAccessRoutes } from './people-access.js';
 import { registerPeopleImportRoutes } from './people-import.js';
+import { registerRoleExport } from './role-export.js';
 import { findPeopleTool, personTool } from './people-tools.js';
 
 const PERSON_PATH = '/people/:id';
@@ -126,6 +127,7 @@ export function registerPeopleRoutes(
   setup: CodeSetup = inviteSetup(),
 ): void {
   registerReading(api, db);
+  registerRoleExport(api, db);
   registerEditing(api, db);
   registerPeopleAccessRoutes(api, db, setup);
   registerPeopleImportRoutes(api, db, setup);

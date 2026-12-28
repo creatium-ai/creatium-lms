@@ -2,7 +2,7 @@ import { expect, test } from '../../../fixtures/test';
 import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
 import { expectEvenSpace } from '../../../helpers/layout';
-import { loseAnswers } from '../../../helpers/lose-answers';
+import { holdAnswers, loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
@@ -51,6 +51,35 @@ test('Back shows a course as unpublished, also when nothing was answered', async
   await courses.openTab('Details');
   await expect(courses.button('Next: review')).toBeVisible();
   await expect(courses.button('Unpublish')).toHaveCount(0);
+});
+
+test('someone who leaves while a course is published stays where they went', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  const course = `${COURSES_PATH}/${COURSES.draft}`;
+  await signInAs('admin');
+  await courses.openCourse(COURSES.draft);
+  await courses.button('Next: review').click();
+  await courses.heading('Review and publish').waitFor();
+  const { isDone, letGo } = await holdAnswers(page, `${course}/publish`);
+  await courses.main.getByRole('heading', { name: 'Curriculum' }).click();
+  await courses.button(/^Publish/).click();
+  await isDone;
+  await page.goBack();
+  await expect(page).toHaveURL(course);
+  await courses.openTab('Details');
+
+  const answered = page.waitForResponse((answer) => answer.request().method() === 'POST');
+  letGo();
+  await answered;
+  await expect(courses.button('Unpublish')).toBeVisible();
+  await expect(page).toHaveURL(course);
+
+  // Read again, the last step has nothing left to publish and says so.
+  await page.goForward();
+  await expect(courses.heading('Your course is live')).toBeVisible();
 });
 
 for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {

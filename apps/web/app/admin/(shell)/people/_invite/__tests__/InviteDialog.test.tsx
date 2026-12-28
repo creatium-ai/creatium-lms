@@ -389,6 +389,16 @@ describe('the results', () => {
     expect(line(email).getByText(tag)).toBeTruthy();
   });
 
+  it('says of one that may have arrived to ask before sending it again', async () => {
+    await show(sent(invited('fay@example.com', { mail: 'failed', unsure: true, link: LINK })));
+    expect(line('fay@example.com').getByText('May have arrived')).toBeTruthy();
+    expect(
+      line('fay@example.com').getByText(/^The mail server did not confirm this email\. Ask/),
+    ).toBeTruthy();
+    expect(line('fay@example.com').getByRole('button', { name: C.RESEND })).toBeTruthy();
+    expect(results().queryByText(C.ROW_COPY.failed.label)).toBeNull();
+  });
+
   it.each([
     ['with email set up', sent(invited('ana@example.com'))],
     [
@@ -451,6 +461,19 @@ describe('the results', () => {
     await show(sent(goneAs('gus@example.com', marks)));
     expect(line('gus@example.com').getByText(text)).toBeTruthy();
     expect(line('gus@example.com').getAllByText(/This person is deactivated/)).toHaveLength(1);
+  });
+
+  it('does not call someone a member who was invited a moment ago', async () => {
+    const recent = { email: 'dee@example.com', outcome: 'just_invited' as const };
+    await show(sent({ ...recent, personId: PERSON_ID }));
+    expect(results().getByRole('heading', { name: '1 invited a moment ago' })).toBeTruthy();
+    const about = line('dee@example.com');
+    expect(about.getByText('Invited a moment ago')).toBeTruthy();
+    expect(
+      about.getByText('Nothing was changed. You can invite them again in a minute.'),
+    ).toBeTruthy();
+    expect(about.queryByRole('button')).toBeNull();
+    expect(results().queryByText(/member|sign-in account/)).toBeNull();
   });
 
   it('says nothing about sign-in accounts when the install has just made them', async () => {

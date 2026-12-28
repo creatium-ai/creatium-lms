@@ -2,6 +2,7 @@ import { MAX_COURSE_ITEMS, MAX_COURSE_MODULES, MAX_MODULE_ITEMS } from '@open-lm
 import {
   changedTo,
   isPackage,
+  pageOf,
   sameItem,
   type Draft,
   type DraftItem,
@@ -37,8 +38,12 @@ const inside = <T>(list: readonly T[], at: number, one: T): T[] => [
 
 export const canAddModule = (draft: Draft): boolean => draft.length < MAX_COURSE_MODULES;
 export const isModuleFull = ({ items }: DraftModule): boolean => items.length >= MAX_MODULE_ITEMS;
-export const isCourseFull = (draft: Draft): boolean =>
-  draft.reduce((count, { items }) => count + items.length, 0) >= MAX_COURSE_ITEMS;
+const itemsIn = (draft: Draft): number =>
+  draft.reduce((count, { items }) => count + items.length, 0);
+export const isCourseFull = (draft: Draft): boolean => itemsIn(draft) >= MAX_COURSE_ITEMS;
+/** How many more items this module takes. */
+export const roomIn = (draft: Draft, { items }: DraftModule): number =>
+  Math.max(0, Math.min(MAX_MODULE_ITEMS - items.length, MAX_COURSE_ITEMS - itemsIn(draft)));
 
 /** Where an item is now, or null when it is in none of the modules. */
 export function placeOf(draft: Draft, key: string): Place | null {
@@ -92,15 +97,24 @@ function addItem(draft: Draft, home: Home, item: DraftItem): Draft {
     : [...draft, { key: home.key, id: null, title: home.title, items: [item] }];
 }
 
-/** An item that is gone comes back as a new one. A package cannot: its files went with it. */
+/** An item that is gone, as a new one. A package's files went with it, and its page is kept. */
+function goneItem(draft: Draft, home: Home, item: DraftItem): Draft {
+  const pageId = pageOf(item.content);
+  if (isPackage(item.content) && pageId === null) {
+    return draft;
+  }
+  const content = pageId === null ? item.content : ({ kind: 'page', pageId } as const);
+  return addItem(draft, home, { ...item, content, id: null, started: false });
+}
+
 function changeItem(draft: Draft, home: Home, item: DraftItem): Draft {
   const now = itemAt(draft, item.key);
   if (!now) {
-    return isPackage(item.content)
-      ? draft
-      : addItem(draft, home, { ...item, id: null, started: false });
+    return goneItem(draft, home, item);
   }
-  const content = isPackage(now.content) ? now.content : item.content;
+  // Of a package only the page around it changes here.
+  const isFixed = isPackage(now.content) && pageOf(now.content) === null;
+  const content = isFixed ? now.content : item.content;
   const changed = changedTo(now, { ...item, content });
   return draft.map((module) => ({
     ...module,

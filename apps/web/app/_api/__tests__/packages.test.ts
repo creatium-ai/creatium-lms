@@ -189,6 +189,19 @@ it('says which LMS the page was made for', async () => {
   expect(seen.headers).toMatchObject({ authorization: 'Bearer new.token', ...LMS });
 });
 
+it('passes on which package the page showed, and refuses what is no such thing', async () => {
+  const zip = upload(CHUNK);
+  const { seen, context } = await api(zip.given, 201, ADDED);
+  const showing = (query: string) =>
+    new Request(`http://lms.test/x?${query}`, upload(CHUNK).request);
+  expect(await forwardPackage(showing('seenPackage=old'), TO, context)).toMatchObject({
+    failure: { code: 'validation_failed' },
+  });
+  expect(seen.url).toBeUndefined();
+  await forwardPackage(showing('seenPackage=none'), TO, context);
+  expect(seen.url).toBe(`/courses/${COURSE}/scorm-package?seenPackage=none`);
+});
+
 describe('a package that is refused here, without calling the API', () => {
   const context = { token: 'abc.def', baseUrl: 'http://127.0.0.1:1' };
 

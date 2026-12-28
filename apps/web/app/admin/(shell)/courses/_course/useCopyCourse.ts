@@ -1,10 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { newId } from '../../../../_ui/new-id';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
+import { useHasLeft } from '../../../../_ui/useHasLeft';
 import { copyCourseAction } from '../_actions/actions';
 import type { CopyResult } from '../_actions/copy';
 import { COPY_COURSE as C } from '../_copy/copy';
@@ -17,6 +18,8 @@ export interface Copying {
   /** Why there is no copy. */
   refused: string | null;
   start: () => Promise<void>;
+  /** The course may be another from now on, so the next press asks for a new copy. */
+  startAnew: () => void;
 }
 
 function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
@@ -26,24 +29,51 @@ function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
   return result.kind === 'no_room' ? result.why : failureText(result, C.refused);
 }
 
-/** Copies one course, then opens the copy, which is a draft. */
-export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copying {
-  const router = useRouter();
-  const leaveStale = useFreshAfterLeaving();
-  const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<string | null>(null);
-  const sending = useRef(false);
-  // Kept until a copy answers: a press after a lost answer then makes no second one.
+type Copied = Pick<Course, 'id' | 'title' | 'updatedAt'>;
+
+/**
+ * Kept until a copy answers: a press after a lost answer then makes no second one. Not once the
+ * course is another: the API would answer with the copy made before that change.
+ */
+function useKey({ updatedAt }: Copied) {
   const key = useRef<string | null>(null);
-  // Whatever fails here ends as no answer: the button must not stay busy.
-  const askForCopy = async (): Promise<CopyResult> => {
+  useEffect(() => {
+    key.current = null;
+  }, [updatedAt]);
+  return key;
+}
+
+function useAskForCopy(course: Copied) {
+  const { id, title } = course;
+  const key = useKey(course);
+  const ask = async (): Promise<CopyResult> => {
     try {
       key.current ??= newId();
-      return await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
+      const result = await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
+      if (result.kind === 'copied' || result.kind === 'copy_deleted') {
+        key.current = null;
+      }
+      return result;
     } catch {
+      // Whatever fails here ends as no answer: the button must not stay busy.
       return { kind: 'unreachable' };
     }
   };
+  const startAnew = () => {
+    key.current = null;
+  };
+  return { ask, startAnew };
+}
+
+/** Copies one course, then opens the copy, which is a draft. */
+export function useCopyCourse(course: Copied): Copying {
+  const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
+  const hasLeft = useHasLeft();
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const sending = useRef(false);
+  const { ask, startAnew } = useAskForCopy(course);
   const start = async () => {
     if (sending.current) {
       return;
@@ -51,13 +81,12 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
     sending.current = true;
     setBusy(true);
     setRefused(null);
-    const result = await askForCopy();
-    if (result.kind === 'copied' || result.kind === 'copy_deleted') {
-      key.current = null;
-    }
+    const result = await ask();
     if (result.kind === 'copied') {
       // Busy until the copy is there: pressed again, it would make another one.
-      router.push(`${coursePath(result.id)}?copied=1`);
+      if (!hasLeft.current) {
+        router.push(`${coursePath(result.id)}?copied=1`);
+      }
       return;
     }
     sending.current = false;
@@ -67,5 +96,5 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
       leaveStale();
     }
   };
-  return { busy, refused, start };
+  return { busy, refused, start, startAnew };
 }
