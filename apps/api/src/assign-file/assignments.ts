@@ -7,20 +7,18 @@ const isWritten = ({ outcome }: Judged): boolean => outcome !== 'existing' && ou
 
 /** What is left to assign, once the lines are held against the company. */
 export const assignmentsOf = (judged: readonly Judged[]): Assignment[] =>
-  judged
-    .filter(isWritten)
-    .flatMap(({ person, course, due, ends }) =>
-      person && course
-        ? [
-            {
-              userId: person.id,
-              courseId: course.id,
-              dueAt: instantOf(due),
-              endsAt: instantOf(ends),
-            },
-          ]
-        : [],
-    );
+  judged.filter(isWritten).flatMap(({ person, course, due, ends }) =>
+    person && course
+      ? [
+          {
+            userId: person.id,
+            courseId: course.id,
+            dueAt: instantOf(due),
+            endsAt: instantOf(ends),
+          },
+        ]
+      : [],
+  );
 
 const sha256 = (what: string | Buffer): string => createHash('sha256').update(what).digest('hex');
 
