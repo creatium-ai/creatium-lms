@@ -34,6 +34,8 @@ export interface PagePicture {
   attrs: {
     pictureId: string;
     alt: string;
+    /** Keep the author's words for later, but use an empty alt while checked. */
+    decorative?: boolean;
     size?: PictureSize;
     side?: PictureSide;
     caption?: string;
@@ -47,6 +49,10 @@ export interface PageButton {
 export interface PageEmbed {
   type: 'embed';
   attrs: { url: string; title: string; height?: EmbedHeight };
+}
+/** Where the package of the lesson plays among the words. The lesson has the package, not the page. */
+export interface PagePackage {
+  type: 'package';
 }
 /** Something to stand out from the words around it. */
 export interface PageNote {
@@ -79,6 +85,7 @@ export type PageBlock =
   | PageTable
   | PageFold
   | PageEmbed
+  | PagePackage
   | { type: 'video'; attrs: { url: string } };
 const picture = z.strictObject({
   type: z.literal('image'),
@@ -86,6 +93,7 @@ const picture = z.strictObject({
     .strictObject({
       pictureId: z.guid(),
       alt: PageText.max(MAX_PICTURE_TEXT_LENGTH).or(z.literal('')),
+      decorative: z.boolean().optional(),
       size: z.enum(PICTURE_SIZES).optional(),
       side: z.enum(PICTURE_SIDES).optional(),
       caption: PageText.max(MAX_PICTURE_TEXT_LENGTH).optional(),
@@ -144,6 +152,7 @@ export function blockWith(href: z.ZodType<string, string>, framed: z.ZodType<str
     buttonTo(href),
     z.strictObject({ type: z.literal('video'), attrs: z.strictObject({ url: framed }) }),
     embedOf(framed),
+    z.strictObject({ type: z.literal('package') }),
   ]);
   const list = listOf(paragraph, MAX_LIST_DEPTH);
   return z.union([plain, list, tableOf(paragraph), ...boxesOf(paragraph, list)]);

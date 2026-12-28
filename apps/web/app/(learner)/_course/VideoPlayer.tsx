@@ -28,6 +28,8 @@ interface StartState {
   status: 'idle' | 'starting' | 'failed';
   /** Why the player went back to its cover. */
   note: CoverNote | null;
+  /** Time that was played there had not reached the server. */
+  unsaved?: boolean;
 }
 
 const COVER: StartState = { launch: null, run: 0, status: 'idle', note: null };
@@ -70,10 +72,13 @@ function useVideoStart(live: LivePlayable) {
     return isVideo(result.data) ? took(result.data.attempt) : router.refresh();
   }, [at, launch, fail, took, router]);
   const takenOver = useCallback(() => setState({ ...COVER, note: 'taken_over' }), []);
-  const superseded = useCallback(() => {
-    setState({ ...COVER, note: 'elsewhere' });
-    void refresh();
-  }, [refresh]);
+  const superseded = useCallback(
+    ({ unsaved }: Stopped) => {
+      setState({ ...COVER, note: 'elsewhere', unsaved });
+      void refresh();
+    },
+    [refresh],
+  );
   const changed = useCallback(
     (stopped: Stopped) => {
       conflicts.current += 1;
@@ -102,7 +107,7 @@ function useStartsAsItOpens({ begin }: Start): void {
 }
 
 function Cover({ live, start }: { live: LivePlayable; start: Start }): JSX.Element {
-  const { status, note } = start.state;
+  const { status, note, unsaved } = start.state;
   const Picture = useLessonFrame() === null ? VideoCover : PlainVideoCover;
   return (
     <Stage>
@@ -112,7 +117,7 @@ function Cover({ live, start }: { live: LivePlayable; start: Start }): JSX.Eleme
         starting={status === 'starting'}
         onPlay={() => void start.begin()}
       />
-      <CoverNoteText note={note} />
+      <CoverNoteText note={note} unsaved={unsaved} />
       {status === 'failed' ? (
         <Notice tone="warning">The video could not start. Try again.</Notice>
       ) : null}
@@ -120,7 +125,7 @@ function Cover({ live, start }: { live: LivePlayable; start: Start }): JSX.Eleme
   );
 }
 
-function CoverNoteText({ note }: { note: CoverNote | null }): JSX.Element | null {
+function CoverNoteText({ note, unsaved }: Pick<StartState, 'note' | 'unsaved'>) {
   const say = useWords();
   if (note === 'taken_over') {
     return <Notice tone="info">{say('This course carried on in another tab.')}</Notice>;
@@ -128,8 +133,9 @@ function CoverNoteText({ note }: { note: CoverNote | null }): JSX.Element | null
   // The video the learner was watching has gone: the note takes its place and its focus.
   return note === 'elsewhere' ? (
     <Focused>
-      <Notice tone="info">
+      <Notice tone={unsaved ? 'warning' : 'info'}>
         {say('This course was opened again somewhere else, so time here is no longer counted.')}
+        {unsaved ? ' Your latest time here may not have been counted.' : null}
       </Notice>
     </Focused>
   ) : null;

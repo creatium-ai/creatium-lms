@@ -1,69 +1,141 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import { requestStateFocus } from '../../admin/_ui/state-focus';
-import { isTransient, type ClientFailure, type ClientResult } from '../_client/learner-api';
-import type { MessageKind } from '../_ui/state-copy';
-
-export interface Midway {
-  kind: MessageKind;
-  requestId: string | null;
-}
-
-export type Refusal = Pick<ClientFailure, 'code' | 'requestId'>;
+import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
+import { useHasLeft } from '../../_ui/useHasLeft';
+import { isTransient, type ClientResult } from '../_client/learner-api';
+import {
+  drawn,
+  drawnAnew,
+  hasMoved,
+  withMidway,
+  withNews,
+  type LiveState,
+  type StateOf,
+} from './live-state';
+import { isForTheGuard, midwayOf, type Midway, type Refusal } from './midway';
+import { createReadings, type Change, type Readings } from './readings';
 
 export interface Live<T> {
   /** What the server last said. */
   now: T;
   /** Set once it can no longer be shown: the page becomes this message. */
   midway: Midway | null;
-  change(next: (now: T) => T): void;
+  change(next: Change<T>): void;
+  /** Hands on the answer to a launch. One that got lost may have started it all the same. */
+  launched<R>(answer: ClientResult<R>): ClientResult<R>;
   /** Reads it again. */
   refresh(): Promise<void>;
   /** A call was refused for good. */
   fail(failure: Refusal): void;
 }
 
-// These are about the person, not the course: the page guard draws them.
-const FOR_THE_GUARD = new Set([
-  'company_closed',
-  'company_changed',
-  'deactivated',
-  'not_registered',
-  'email_not_verified',
-]);
-const MIDWAY: Readonly<Record<string, MessageKind>> = {
-  unauthenticated: 'signed_out_midway',
-  not_enrolled: 'unenrolled_midway',
-  course_not_published: 'unpublished_midway',
-  access_ended: 'access_ended',
-  not_found: 'course_not_found',
-  item_not_found: 'item_not_found',
-};
-
-interface State<T> {
-  source: T;
-  now: T;
-  midway: Midway | null;
+interface Shown<T> {
+  latest: RefObject<LiveState<T>>;
+  setState: Dispatch<SetStateAction<LiveState<T>>>;
+  stateOf: StateOf<T>;
 }
 
-const start = <T>(source: T): State<T> => ({ source, now: source, midway: null });
-
-function midwayOf({ code, requestId }: Refusal): Midway {
-  const kind = MIDWAY[code];
-  return kind ? { kind, requestId: null } : { kind: 'error_midway', requestId };
-}
-
-/** Drops the pages kept for Back once they say something old. */
-function useStalePages(moved: boolean): void {
+/** Drops the pages kept for Back once they say something old, also when they were drawn anew. */
+function useStalePages<T>(moved: boolean, source: T): void {
   const router = useRouter();
   const drop = useEffectEvent(() => router.refresh());
   useEffect(() => {
     if (moved) {
       drop();
     }
-  }, [moved]);
+  }, [moved, source]);
+}
+
+/** What is on screen, for an answer that comes later. In place before any answer can come. */
+function useLatest<T>(state: LiveState<T>): RefObject<LiveState<T>> {
+  const latest = useRef(state);
+  useLayoutEffect(() => {
+    latest.current = state;
+  }, [state]);
+  return latest;
+}
+
+/** Puts an answer on screen. Once the learner has left, it only drops the pages kept for Back. */
+function useShow<T>({ latest, setState, stateOf }: Shown<T>): (next: Change<T>) => void {
+  const router = useRouter();
+  const hasLeft = useHasLeft();
+  return useCallback(
+    (next) => {
+      if (!hasLeft.current) {
+        setState((held) => withNews(held, next(held.now), stateOf));
+        return;
+      }
+      const before = stateOf(latest.current.now);
+      const now = next(latest.current.now);
+      latest.current = { ...latest.current, now };
+      if (stateOf(now) !== before) {
+        router.refresh();
+      }
+    },
+    [router, hasLeft, latest, setState, stateOf],
+  );
+}
+
+/** Puts a message in place of the page, once it can no longer be shown. */
+function useFail<T>({ setState, stateOf }: Shown<T>): (failure: Refusal) => void {
+  const router = useRouter();
+  return useCallback(
+    (failure) => {
+      if (isForTheGuard(failure)) {
+        requestStateFocus();
+        router.refresh();
+        return;
+      }
+      setState((held) => withMidway(held, midwayOf(failure), stateOf));
+    },
+    [router, setState, stateOf],
+  );
+}
+
+function useLaunched() {
+  const leaveStale = useFreshAfterLeaving();
+  return useCallback(
+    <R>(answer: ClientResult<R>): ClientResult<R> => {
+      if (!answer.ok && isTransient(answer.failure)) {
+        leaveStale();
+      }
+      return answer;
+    },
+    [leaveStale],
+  );
+}
+
+/**
+ * Reads it, once more when the page was drawn anew meanwhile: nothing tells which of the two is
+ * the older one.
+ */
+function useReadAgain<T>(
+  read: () => Promise<ClientResult<T>>,
+  readings: Readings<T>,
+  latest: Shown<T>['latest'],
+): () => Promise<ClientResult<T> | null> {
+  return useCallback(async () => {
+    let source: T;
+    let answer: ClientResult<T> | null;
+    do {
+      ({ source } = latest.current);
+      answer = await readings.ask(read);
+    } while (answer !== null && latest.current.source !== source);
+    return answer;
+  }, [read, readings, latest]);
 }
 
 /**
@@ -73,36 +145,34 @@ function useStalePages(moved: boolean): void {
 export function useLive<T>(
   source: T,
   read: () => Promise<ClientResult<T>>,
-  stateOf: (now: T) => string,
+  stateOf: StateOf<T>,
 ): Live<T> {
-  const router = useRouter();
-  const [state, setState] = useState(() => start(source));
+  const [state, setState] = useState(() => drawn(source));
   if (state.source !== source) {
-    setState(start(source));
+    setState(drawnAnew(state, source, stateOf));
   }
   const { now, midway } = state;
-  useStalePages(stateOf(now) !== stateOf(source));
-  const change = useCallback((next: (now: T) => T) => {
-    setState((held) => ({ ...held, now: next(held.now) }));
-  }, []);
-  const fail = useCallback(
-    (failure: Refusal) => {
-      if (FOR_THE_GUARD.has(failure.code)) {
-        requestStateFocus();
-        router.refresh();
-        return;
-      }
-      setState((held) => ({ ...held, midway: midwayOf(failure) }));
+  useStalePages(hasMoved(state, stateOf), state.source);
+  const shown = { latest: useLatest(state), setState, stateOf };
+  const [readings] = useState(() => createReadings<T>());
+  const show = useShow(shown);
+  const change = useCallback(
+    (next: Change<T>) => {
+      readings.came(next);
+      show(next);
     },
-    [router],
+    [readings, show],
   );
+  const launched = useLaunched();
+  const fail = useFail(shown);
+  const ask = useReadAgain(read, readings, shown.latest);
   const refresh = useCallback(async () => {
-    const result = await read();
-    if (result.ok) {
-      change(() => result.data);
-    } else if (!isTransient(result.failure)) {
-      fail(result.failure);
+    const answer = await ask();
+    if (answer?.ok) {
+      show(() => answer.data);
+    } else if (answer !== null && !isTransient(answer.failure)) {
+      fail(answer.failure);
     }
-  }, [read, change, fail]);
-  return { now, midway, change, refresh, fail };
+  }, [ask, show, fail]);
+  return { now, midway, change, launched, refresh, fail };
 }

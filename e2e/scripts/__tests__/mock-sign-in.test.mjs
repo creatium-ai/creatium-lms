@@ -21,13 +21,16 @@ const paths = (answer) => (answer.body?.error?.details ?? []).map((detail) => de
 
 test('the mappings are listed by group, each in the shape the contract promises', () => {
   const state = seedSignIn();
-  const { items } = listMappings(state).body;
+  const nameOf = (id) => (id === ENGINEERING ? 'Engineering' : undefined);
+  const { items } = listMappings(state, nameOf).body;
   const groups = items.map((item) => item.groupPath);
   assert.deepEqual(
     groups,
     groups.toSorted((a, b) => a.localeCompare(b)),
   );
-  assert.equal(items.find((item) => item.orgUnitId === ENGINEERING)?.role, 'manager');
+  const mapping = items.find((item) => item.orgUnitId === ENGINEERING);
+  assert.equal(mapping?.role, 'manager');
+  assert.equal(mapping?.orgUnitName, 'Engineering');
 });
 
 test('a new mapping keeps the group exactly as it was sent', () => {

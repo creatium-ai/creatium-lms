@@ -76,7 +76,11 @@ describe('what a reminder says', () => {
       [art, 7],
       [week, 7],
     ]);
-    expect(letter?.courses[4]).toMatchObject({ title: 'Zoo safety', dueAt: w.endOfDay(7) });
+    expect(letter?.courses[4]).toMatchObject({
+      title: 'Zoo safety',
+      dueAt: w.endOfDay(7),
+      started: false,
+    });
     expect(await w.next(t.db)).toBeUndefined();
   });
 });

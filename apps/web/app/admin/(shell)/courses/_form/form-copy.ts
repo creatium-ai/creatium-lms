@@ -39,7 +39,7 @@ export const FORM_COPY = {
   objectivesExample: 'Answer a price objection calmly\nAgree on the next step',
   objectivesHint: 'Optional. One per line, up to 8.',
   category: 'Category',
-  categoryHint: 'Optional. A subject or a department, such as Sales.',
+  categoryHint: 'Optional. Use a path like Sales / North for a subcategory.',
   newCategory: '+ New category',
   newCategoryName: 'New category',
   addCategory: 'Add',

@@ -5,6 +5,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { Controls } from '../Controls';
 import { saveMcp } from '../actions';
 import { reloadPage } from '../../../../../_lms/leave';
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../actions', () => ({ saveMcp: vi.fn() }));
 vi.mock('../../../../../_lms/leave', () => ({ reloadPage: vi.fn() }));
 const initial = {

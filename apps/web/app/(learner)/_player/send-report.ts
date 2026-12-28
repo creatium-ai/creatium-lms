@@ -1,6 +1,6 @@
 import type { AttemptProgress, LaunchResponse } from '@open-lms/contracts';
 import { sendProgress, type ClientResult } from '../_client/learner-api';
-import type { ReportFigures } from './reporter';
+import type { ReportFigures } from './report-figures';
 
 const BAD_REQUEST = 400;
 

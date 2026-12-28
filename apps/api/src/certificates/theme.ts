@@ -1,0 +1,62 @@
+// Server-only print subset of Maker tokens. The parity test checks every entry.
+export const tokens = {
+  text: {
+    primary: '#1A1D1C',
+    secondary: '#5B605E',
+    placeholder: '#6B6457',
+    onAction: '#FDFBF7',
+    disabled: '#8F8672',
+    link: '#10515A',
+    linkHover: '#7E5F2C',
+  },
+  surface: {
+    action: '#10515A',
+    white: '#FFFFFF',
+  },
+  gold: {
+    '50': '#F9F4E8',
+    '100': '#F1E4C7',
+    '200': '#E3C98E',
+    '300': '#E2BC6A',
+    '400': '#D9A73E',
+    '500': '#C9A15C',
+    '600': '#A9803E',
+    '700': '#7E5F2C',
+    '800': '#654C23',
+  },
+  space: {
+    xxs: 4,
+    xs: 8,
+    sm: 12,
+    md: 16,
+    lg: 24,
+    xl: 32,
+  },
+  controlHeight: {
+    xs: 24,
+    sm: 32,
+    md: 40,
+    lg: 48,
+    input: 44,
+  },
+  borderWidth: {
+    default: 1,
+    selected: 2,
+    focused: 2,
+  },
+  weight: {
+    regular: 400,
+    book: 450,
+    medium: 500,
+    semibold: 600,
+  },
+  type: {
+    display: 48,
+    pageTitle: 36,
+    sectionTitle: 24,
+    sectionHeader: 18,
+    body: 16,
+    bodySm: 14,
+    label: 14,
+  },
+} as const;

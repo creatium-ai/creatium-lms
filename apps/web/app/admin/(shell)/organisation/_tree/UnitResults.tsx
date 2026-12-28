@@ -2,7 +2,7 @@
 
 import type { OrgUnit } from '@open-lms/contracts';
 import { Button, EmptyState, Spinner } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { useRef, type JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import {
   CLEAR_SEARCH,
@@ -58,10 +58,11 @@ export function UnitResults({
 }): JSX.Element {
   const found = usePages<OrgUnit>({ view: 'units', q: search });
   const { items } = found;
+  const list = useRef<HTMLUListElement>(null);
   return (
     <Stack>
       <VisuallyHidden role="status">{status(found)}</VisuallyHidden>
-      <ResultList aria-label={RESULTS_LABEL} aria-busy={found.status === 'loading'}>
+      <ResultList ref={list} aria-label={RESULTS_LABEL} aria-busy={found.status === 'loading'}>
         {items.map((unit) => (
           <Result key={unit.id} unit={unit} onChoose={onChoose} />
         ))}
@@ -80,7 +81,7 @@ export function UnitResults({
           />
         </Typed>
       ) : null}
-      <ListEnd pages={found} moreLabel={ROW_COPY.more} />
+      <ListEnd pages={found} moreLabel={ROW_COPY.more} list={list} />
     </Stack>
   );
 }
