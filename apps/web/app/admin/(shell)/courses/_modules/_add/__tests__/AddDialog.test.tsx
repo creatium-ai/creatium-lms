@@ -11,6 +11,7 @@ import { applyChange } from '../../changes';
 import { draftOf, FIRST_DRAFT, type Draft } from '../../draft';
 import { EDITOR_COPY, LIMIT_COPY } from '../../editor-copy';
 import { ModulesEditor } from '../../ModulesEditor';
+import { AddDialog } from '../AddDialog';
 import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, ROW, TILE, TITLE } from '../add-copy';
 import type { LinkedKind, Tiled } from '../choices';
 
@@ -86,6 +87,27 @@ describe('the first step', () => {
     ]);
     expect(screen.queryByRole('textbox', { name: C.link })).toBeNull();
     expect(screen.queryByRole('button', { name: C.back })).toBeNull();
+  });
+
+  it('knows the place of its module after a save, which makes every module anew', () => {
+    const [basics, practice] = theModules().modules;
+    const stored = { modules: [basics!, { ...practice!, title: 'Untitled' }] };
+    const nothing = vi.fn();
+    renderInTheme(
+      <AddDialog
+        draft={draftOf(stored)}
+        module={draftOf(stored)[1]!}
+        packages={packages}
+        onSave={nothing}
+        onInto={nothing}
+        onUploaded={nothing}
+        onWrite={nothing}
+        onClose={nothing}
+        returnFocus={{ current: null }}
+      />,
+    );
+    expect(screen.getByText('Module 2')).toBeTruthy();
+    expect(screen.queryByText('Module 0')).toBeNull();
   });
 
   it('calls every card by all that is written on it, so it can be asked for by voice', async () => {

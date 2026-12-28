@@ -96,11 +96,13 @@ export const oneLine = (text: string): string =>
 /** A module's name as it is sent: every module needs one. */
 export const nameOf = ({ title }: Pick<DraftModule, 'title'>): string => oneLine(title) || NO_NAME;
 
+/** The place of a module, from 1. By its key, as a save makes every module anew. */
+export const placeOf = (draft: Draft, { key }: Pick<DraftModule, 'key'>): number =>
+  draft.findIndex((module) => module.key === key) + 1;
+
 /** What a module of the draft is called where it is spoken of. */
-export const calledIn = (
-  draft: Draft,
-  { key, title }: Pick<DraftModule, 'key' | 'title'>,
-): string => moduleName(title, draft.findIndex((module) => module.key === key) + 1);
+export const calledIn = (draft: Draft, module: Pick<DraftModule, 'key' | 'title'>): string =>
+  moduleName(module.title, placeOf(draft, module));
 
 export const saysTheSame = (one: DraftItem, other: DraftItem | undefined): boolean =>
   one.title === other?.title &&

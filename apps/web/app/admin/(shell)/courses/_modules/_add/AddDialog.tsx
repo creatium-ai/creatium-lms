@@ -4,7 +4,7 @@ import { type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
-import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft';
+import { calledIn, placeOf, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { EDITOR_COPY as C } from '../editor-copy';
 import { DirectLessons } from './DirectLessons';
 import type { DirectState } from './useDirectLessons';
@@ -113,7 +113,7 @@ function Body(props: BodyProps): JSX.Element {
 }
 
 const labelOf = ({ draft, module }: AddDialogProps): string =>
-  C.moduleLabel(draft.indexOf(module) + 1, module.title);
+  C.moduleLabel(placeOf(draft, module), module.title);
 
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
