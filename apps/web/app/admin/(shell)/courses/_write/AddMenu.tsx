@@ -14,15 +14,23 @@ interface Place {
 }
 
 /** Where a block of the page is in its sheet. It moves when a picture over it comes in. */
-function usePlace(editor: Editor, at: number, mark: RefObject<HTMLElement | null>): Place {
+function usePlace(
+  editor: Editor,
+  at: number,
+  mark: RefObject<HTMLElement | null>,
+  zoom: number,
+): Place {
   const [place, setPlace] = useState<Place>({ top: 0, height: 0 });
   useLayoutEffect(() => {
     const measure = () => {
       const block = editor.isDestroyed ? null : editor.view.nodeDOM(at);
       const sheet = mark.current?.offsetParent;
-      if (block instanceof HTMLElement && sheet) {
+      if (block instanceof HTMLElement && sheet instanceof HTMLElement) {
         const { top, height } = block.getBoundingClientRect();
-        setPlace({ top: top - sheet.getBoundingClientRect().top, height });
+        const bounds = sheet.getBoundingClientRect();
+        // DOM rectangles are in viewport pixels, but the controls live in the zoomed sheet.
+        const scale = sheet.offsetWidth && bounds.width ? bounds.width / sheet.offsetWidth : zoom;
+        setPlace({ top: (top - bounds.top) / scale, height: height / scale });
       }
     };
     measure();
@@ -32,7 +40,7 @@ function usePlace(editor: Editor, at: number, mark: RefObject<HTMLElement | null
     const watcher = new ResizeObserver(measure);
     watcher.observe(editor.view.dom);
     return () => watcher.disconnect();
-  }, [editor, at, mark]);
+  }, [editor, at, mark, zoom]);
   return place;
 }
 
@@ -55,6 +63,7 @@ function useNamed(editor: Editor, { way, id, names, at }: AddMenuState): void {
 interface AddMenuProps {
   editor: Editor;
   menu: AddMenuState;
+  zoom: number;
 }
 
 function Choices({ menu, top }: { menu: AddMenuState; top: number }): JSX.Element {
@@ -99,9 +108,9 @@ function Choices({ menu, top }: { menu: AddMenuState; top: number }): JSX.Elemen
 }
 
 /** The button beside an empty line, and the menu under the line. */
-export function AddMenu({ editor, menu }: AddMenuProps): JSX.Element {
+export function AddMenu({ editor, menu, zoom }: AddMenuProps): JSX.Element {
   const mark = useRef<HTMLSpanElement>(null);
-  const { top, height } = usePlace(editor, menu.line.at, mark);
+  const { top, height } = usePlace(editor, menu.line.at, mark, zoom);
   useNamed(editor, menu);
   return (
     <>

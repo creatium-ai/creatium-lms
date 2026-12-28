@@ -1,7 +1,7 @@
 'use client';
 
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useRef, useState, type JSX, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
 import { Desk, type useDesk } from '../Desk';
 import { Sheet, WriterTitle } from '../Sheet';
 import type { Writing } from '../useWriting';
@@ -19,10 +19,20 @@ interface Props {
 
 function useFrameView() {
   const wide = useMediaQuery('(min-width: 1280px)');
+  const [zoom, setZoom] = useState(100);
   const [outline, setOutline] = useState<boolean>();
-  const [ruler, setRuler] = useState<boolean>();
+  const [ruler, setRuler] = useState(false);
   const title = useRef<HTMLTextAreaElement>(null);
-  return { title, wide, outline: outline ?? wide, setOutline, ruler: ruler ?? wide, setRuler };
+  return {
+    title,
+    wide,
+    zoom,
+    setZoom,
+    outline: outline ?? wide,
+    setOutline,
+    ruler,
+    setRuler,
+  };
 }
 
 export type FrameView = ReturnType<typeof useFrameView>;
@@ -41,12 +51,22 @@ function Heading({ view, title }: { view: FrameView; title: string }): JSX.Eleme
   );
 }
 
+function Ruler(): JSX.Element {
+  return (
+    <S.Ruler aria-hidden="true" style={{ zoom: 'var(--sheet-zoom)' }}>
+      {[1, 2, 3, 4, 5, 6].map((mark) => (
+        <span key={mark}>{mark}</span>
+      ))}
+    </S.Ruler>
+  );
+}
+
 /** Only the position of the controls changes. The editor, saver and exit action are shared. */
 export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
   const view = useFrameView();
   const { editor, menu } = desk;
   return (
-    <S.Frame>
+    <S.Frame style={{ '--sheet-zoom': view.zoom / 100 } as CSSProperties}>
       <S.Header>
         <S.Top>
           <WriterTitle editor={editor} writing={writing} inputRef={view.title} />
@@ -54,22 +74,23 @@ export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
           {out}
           <FrameMenus desk={desk} view={view} />
         </S.Top>
-        <Desk {...desk}>{view.wide ? <FrameToolbar desk={desk} /> : null}</Desk>
-        {view.ruler && (
-          <S.Ruler aria-hidden="true">
-            {[1, 2, 3, 4, 5, 6].map((mark) => (
-              <span key={mark}>{mark}</span>
-            ))}
-          </S.Ruler>
-        )}
+        <Desk {...desk}>{view.wide ? <FrameToolbar desk={desk} view={view} /> : null}</Desk>
+        {view.ruler && <Ruler />}
       </S.Header>
-      <S.Workspace>
+      <S.Workspace
+        style={{
+          gridTemplateColumns: view.wide
+            ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
+            : undefined,
+        }}
+      >
         {view.outline && <Outline editor={editor} onClose={() => view.setOutline(false)} />}
-        <S.Paper>
+        <S.Paper style={{ zoom: 'var(--sheet-zoom)' }}>
           <Sheet
             editor={editor}
             writing={writing}
             menu={menu}
+            zoom={view.zoom / 100}
             heading={<Heading view={view} title={writing.title} />}
           />
         </S.Paper>
