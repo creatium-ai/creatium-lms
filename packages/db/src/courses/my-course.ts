@@ -161,9 +161,9 @@ export function toSeenCourse(
   course: CourseRecord,
   attempt: AttemptRecord | null,
 ): MyCourse['course'] {
-  const { id, title, description, objectives, coverPhoto, coverVersion, kind } = course;
+  const { title, description, objectives, coverPhoto, coverVersion, kind } = course;
   return {
-    ...{ id, title, description, objectives, coverPhoto, coverVersion, kind },
+    ...{ id: course.id, title, description, objectives, coverPhoto, coverVersion, kind },
     durationSeconds: course.durationSeconds,
     linkHost: linkHostOf(course),
     completion: kind === null ? null : completionOf({ ...course, kind }),
