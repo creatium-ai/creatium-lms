@@ -46,6 +46,8 @@ export interface CourseWork {
   creatium: Creatium;
   /** Where packages are kept. */
   store: ObjectStore;
+  /** This server lets assistants make changes, where a person and their company agree. */
+  assistantsWrite: boolean;
   log: Log;
 }
 
@@ -123,7 +125,7 @@ async function step(db: Database, course: CreatiumCourseRow, work: CourseWork): 
   }
   if (!course.jobId) {
     // Asked a while ago, and Creatium may not have heard of it: sending it can still spend tokens.
-    if (!(await stillAllowed(db, course))) {
+    if (!(await stillAllowed(db, course, work.assistantsWrite))) {
       throw new Stopped('not_allowed');
     }
     await sendCourse(db, work.creatium, course, work.log);

@@ -109,12 +109,13 @@ async function world({ role = 'admin', writes = true, connected = true, playable
   };
   const log = vi.fn();
   /** What the server does by itself, once everything waiting is due. */
-  const work = async () => {
+  const work = async (assistantsWrite = writes) => {
     await t.db.update(creatiumCourses).set({ nextLookAt: sql`now() - interval '1 second'` });
-    await workOnCreatiumCourses(t.db, { creatium, store, log });
+    await workOnCreatiumCourses(t.db, { creatium, store, log, assistantsWrite });
   };
   /** The server as it runs, which looks for courses that are due by itself. */
-  const start = () => startCreatiumCourses(t.db, { creatium, store, log }, 10);
+  const start = () =>
+    startCreatiumCourses(t.db, { creatium, store, log, assistantsWrite: writes }, 10);
   const age = (hours: number) =>
     t.db.update(creatiumCourses).set({ createdAt: new Date(Date.now() - hours * 3_600_000) });
   const drafts = () =>
@@ -322,11 +323,22 @@ describe('asking for a course', () => {
     ]);
   });
 
+  it('is not sent again once the server lets no assistant make changes', async () => {
+    const { answers, use, sent, work, rows } = await world();
+    answers['/lessons'] = refused(503);
+    await use('create_creatium_course', ASKED);
+    await work(false);
+    expect(sent('/lessons')).toHaveLength(1);
+    expect(await rows()).toMatchObject([
+      { status: 'failed', problem: 'not_allowed', request: null },
+    ]);
+  });
+
   it('is brought in when Creatium has it, whatever assistants may do since', async () => {
     const made = await world();
     await made.use('create_creatium_course', ASKED);
     await assistants({ write: false })(made);
-    await made.work();
+    await made.work(false);
     expect(await made.rows()).toMatchObject([{ status: 'ready' }]);
   });
 
