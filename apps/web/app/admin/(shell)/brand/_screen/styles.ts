@@ -21,6 +21,11 @@ export const Groups = styled('div')(({ theme }) => ({
   gridTemplateColumns: 'minmax(0, 1fr)',
   gap: theme.maker.space.lg,
   width: '100%',
+  '& > section': {
+    background: theme.maker.surface.card,
+    borderColor: theme.maker.additive.card.edgeHover,
+    boxShadow: `0 3px 10px color-mix(in srgb, ${theme.maker.text.primary} 6%, transparent)`,
+  },
 }));
 
 /** Side by side, as many as there are. On a phone one below the other. */
