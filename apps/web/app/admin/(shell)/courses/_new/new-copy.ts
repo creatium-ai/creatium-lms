@@ -28,6 +28,7 @@ export const NEW_COPY = {
   editDetails: 'Edit details',
   editContent: 'Edit content',
   draft: { full: 'Save as draft', short: 'Save draft' },
+  saveLive: 'Save live changes',
   publish: 'Publish',
   close: 'Leave this course',
   leaveTitle: 'Leave without saving?',

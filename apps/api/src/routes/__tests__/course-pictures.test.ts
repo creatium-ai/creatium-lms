@@ -60,6 +60,21 @@ async function enrol(courseId: string, learner: Actor): Promise<void> {
 }
 
 describe('uploading a picture for a course', () => {
+  it('keeps the first upload until the second author has seen its version', async () => {
+    const { id, version } = await pictured();
+    const second = await w.actor(['author']);
+    const mine = bodyOf(JPEG, 'image/jpeg');
+    for (const coverVersion of [undefined, null, crypto.randomUUID()]) {
+      const refused = await put(second, id, { ...mine, coverVersion });
+      expect(refused.status).toBe(409);
+      expect(ErrorBody.parse(refused.body).error.details).toMatchObject([{ path: 'coverVersion' }]);
+    }
+    expect((await author.call('get', at(id))).body).toEqual({ version, ...bodyOf(PNG) });
+    expect(await changesOf(id)).toHaveLength(1);
+    expect((await put(second, id, { ...mine, coverVersion: version })).status).toBe(200);
+    expect((await author.call('get', at(id))).body).toMatchObject(mine);
+  });
+
   it('is read back exactly as it was sent, and is recorded', async () => {
     const { id, version } = await pictured();
     const picture = BrandPicture.parse((await author.call('get', at(id))).body);
@@ -71,7 +86,8 @@ describe('uploading a picture for a course', () => {
 
   it('gets a new version when it is replaced, and keeps one file', async () => {
     const { id, version } = await pictured();
-    const replaced = Course.parse((await put(author, id, bodyOf(JPEG, 'image/jpeg'))).body);
+    const mine = { ...bodyOf(JPEG, 'image/jpeg'), coverVersion: version };
+    const replaced = Course.parse((await put(author, id, mine)).body);
     expect(replaced.coverVersion).not.toBe(version);
     const picture = BrandPicture.parse((await author.call('get', at(id))).body);
     expect(picture).toEqual({ version: replaced.coverVersion, ...bodyOf(JPEG, 'image/jpeg') });
