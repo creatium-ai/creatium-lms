@@ -40,9 +40,9 @@ function Found({
   enrolment,
   at,
 }: ChoosingProps & { at: Ref<HTMLUListElement> }): JSX.Element {
-  if (found.failure) {
+  if (found.failure && found.next === null) {
     const again = (
-      <Button size="sm" variant="secondary" onClick={found.retry}>
+      <Button size="sm" variant="secondary" onClick={found.loadPage}>
         {C.retry}
       </Button>
     );
@@ -68,7 +68,7 @@ function ChoiceBar({ found, enrolment }: ChoosingProps): JSX.Element {
   const { chosen, choose, clear } = enrolment;
   const open = found.people.filter((person) => person.canEnrol);
   // Only people who are on screen: not those of a search that is still being answered.
-  const canChoose = open.length > 0 && !found.loading && found.failure === null;
+  const canChoose = open.length > 0 && !found.loading;
   return (
     <S.Bar>
       <S.Text role="status">{found.loading ? C.loading : chosenText(chosen.size)}</S.Text>
@@ -111,6 +111,13 @@ function useFocusOnLastPage(next: string | null) {
 export function ChoosePeople({ enrolment }: Pick<ChoosingProps, 'enrolment'>): JSX.Element {
   const found = useCandidates();
   const list = useFocusOnLastPage(found.next);
+  const more = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // The warning can push the focused button below the dialog footer.
+    if (found.failure && more.current === document.activeElement) {
+      more.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [found.failure]);
   return (
     <S.Stack>
       <DueField due={enrolment.due} />
@@ -125,9 +132,16 @@ export function ChoosePeople({ enrolment }: Pick<ChoosingProps, 'enrolment'>): J
       <ChoiceBar found={found} enrolment={enrolment} />
       <Found found={found} enrolment={enrolment} at={list} />
       {found.next === null ? null : (
-        <Button variant="secondary" loading={found.loading} onClick={found.more}>
-          {C.more}
-        </Button>
+        <>
+          {found.failure ? (
+            <Notice tone="warning" role="alert">
+              {C.moreFailed}
+            </Notice>
+          ) : null}
+          <Button ref={more} variant="secondary" loading={found.loading} onClick={found.loadPage}>
+            {found.failure ? C.retry : C.more}
+          </Button>
+        </>
       )}
       <S.Text>{enrolment.due.draft.on ? C.sameDue : C.same}</S.Text>
     </S.Stack>

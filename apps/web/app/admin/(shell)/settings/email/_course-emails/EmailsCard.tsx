@@ -12,6 +12,7 @@ interface EmailsCardProps {
   isOn: boolean;
   /** Whether they are on cannot be told, because an answer was lost. */
   isUnknown: boolean;
+  isSaving?: boolean;
   onTurn: (on: boolean) => void;
   /** Why the last change was not saved. */
   failure: string | null;
@@ -39,17 +40,28 @@ function said({ current, failure }: Said) {
 
 /** One kind of emails to learners, with its switch. */
 export function EmailsCard(props: EmailsCardProps): JSX.Element {
-  const { title, note, current, isOn, isUnknown, onTurn, children } = props;
+  const { title, note, current, isOn, isUnknown, isSaving, onTurn, children } = props;
   const noteId = useId();
-  // What is on can be turned off, also while no email can go out. A switch shows nothing unknown.
-  const isOffered = !isUnknown && (!current.problem || isOn);
+  // Even without email delivery, keep the switch focused until turning it off is confirmed.
+  const isOffered = !isUnknown && (!current.problem || isOn || isSaving);
   return (
     <SectionCard
       title={title}
-      description={<span id={noteId}>{note}</span>}
+      description={
+        <span id={noteId}>
+          <strong aria-live="polite">{isSaving ? 'Saving… ' : null}</strong>
+          {note}
+        </span>
+      }
       actions={
         isOffered ? (
-          <Switch aria-label={title} aria-describedby={noteId} checked={isOn} onChange={onTurn} />
+          <Switch
+            aria-label={title}
+            aria-describedby={noteId}
+            aria-disabled={isSaving || undefined}
+            checked={isOn}
+            onChange={isSaving ? undefined : onTurn}
+          />
         ) : undefined
       }
     >

@@ -43,6 +43,11 @@ export const PagePicture = Node.create({
       parseHTML: (element) => element.getAttribute('data-alt') ?? '',
       renderHTML: ({ alt }) => ({ 'data-alt': String(alt) }),
     },
+    decorative: {
+      default: false,
+      parseHTML: (element) => element.getAttribute('data-decorative') === 'true',
+      renderHTML: ({ decorative }) => (decorative === true ? { 'data-decorative': 'true' } : {}),
+    },
     caption: {
       default: '',
       parseHTML: (element) => element.getAttribute('data-caption') ?? '',

@@ -2,6 +2,7 @@
 
 import { Button, Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import type { ReporterView } from '../_player/reporter';
 import type { SessionFlags } from '../_player/video-session';
 import { Lines, Panel, PanelTitle, Quiet } from './CourseView.styles';
 import { Focused } from './Focused';
@@ -11,6 +12,8 @@ import { useWords } from './words';
 const NOT_COUNTED = 'Time watched there is not counted.';
 const ENDED_TOO_SOON =
   'The video has ended, but not enough of it has played to complete the course. Play the parts you skipped.';
+const STILL_COUNTING =
+  'The video has ended. Your time is still being counted. Keep this page open until that is done.';
 const FASTER = 'Faster than normal speed counts as real time, so the course takes just as long.';
 
 export function CannotPlay({ url }: { url: string }): JSX.Element {
@@ -80,6 +83,7 @@ interface NotesProps {
   flags: SessionFlags;
   /** The author's address for the video; null for an uploaded one. */
   url: string | null;
+  view: ReporterView;
   /** The course is already completed, so an ended video needs no explaining. */
   done: boolean;
   onReload: () => void;
@@ -93,14 +97,24 @@ function Interrupted({ onReload }: { onReload: () => void }): JSX.Element {
   );
 }
 
+/** Nothing before the server's last word: until then too little may seem to have played. */
+function endingOf({ ended }: SessionFlags, { server, waiting, stopped }: ReporterView) {
+  if (!ended || stopped !== null || server.completedAt !== null) {
+    return null;
+  }
+  return waiting ? 'counting' : 'too_soon';
+}
+
 /** What the learner should know about the video right now; nothing while all is well. */
-export function Notes({ flags, url, done, onReload }: NotesProps): JSX.Element {
+export function Notes({ flags, view, url, done, onReload }: NotesProps): JSX.Element {
   const say = useWords();
+  const ending = done ? null : endingOf(flags, view);
   return (
     <>
       {flags.broken === 'interrupted' ? <Interrupted onReload={onReload} /> : null}
       {flags.slow ? <StillLoading url={url} onReload={onReload} /> : null}
-      {flags.ended && !done ? <Notice tone="info">{say(ENDED_TOO_SOON)}</Notice> : null}
+      {ending === 'counting' ? <Notice tone="info">{STILL_COUNTING}</Notice> : null}
+      {ending === 'too_soon' ? <Notice tone="info">{say(ENDED_TOO_SOON)}</Notice> : null}
       {flags.fast ? <Quiet>{say(FASTER)}</Quiet> : null}
     </>
   );

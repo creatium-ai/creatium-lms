@@ -1,75 +1,93 @@
 'use client';
 
+import { styled, ThemeProvider } from '@mui/material/styles';
 import type { CertificateDetails } from '@open-lms/contracts';
-import type { JSX } from 'react';
+import { Button, createMakerTheme, Dialog, Lozenge, parseHex } from '@open-lms/maker-ui';
+import { useState, type JSX } from 'react';
+import { createPortal } from 'react-dom';
+import { readable } from '../../_brand/color';
+import { CertificateFace, type CertificateBrand } from '../../_certificates/CertificateFace';
 import styles from './certificate.module.css';
 
-const dates = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const Page = styled('div')(({ theme }) => ({
+  minWidth: 0,
+  maxWidth: theme.maker.additive.overlay.dialogWidth.lg,
+  width: '100%',
+  marginInline: 'auto',
+}));
 
-function Day({ iso }: { iso: string }): JSX.Element {
-  return <time dateTime={iso}>{dates.format(new Date(iso))}</time>;
-}
-
-function Seal({ valid }: { valid: boolean }): JSX.Element {
-  return (
-    <svg className={styles.seal} viewBox="-52 -52 104 104" aria-hidden="true">
-      {Array.from({ length: 18 }, (_, i) => (
-        <ellipse key={i} rx="50" ry="29" transform={`rotate(${i * 10})`} />
-      ))}
-      <circle r="25" />
-      <path d={valid ? 'M-11 0l7 7 15-15' : 'M-8 0h16'} />
-    </svg>
-  );
-}
-
-function Dates({ award }: { award: CertificateDetails }): JSX.Element {
-  return (
-    <dl className={styles.dates}>
-      <div>
-        <dt>Completed</dt>
-        <dd>
-          <Day iso={award.completedOn} />
-        </dd>
-      </div>
-      <div>
-        <dt>Expiration</dt>
-        <dd>{award.expiresOn ? <Day iso={award.expiresOn} /> : 'Never'}</dd>
-      </div>
-    </dl>
-  );
-}
+const Footer = styled('div')(({ theme }) => ({
+  display: 'grid',
+  justifyItems: 'center',
+  gap: theme.maker.space.md,
+  paddingTop: theme.maker.space.md,
+  '& [data-expired] > span': { color: theme.maker.status.error.fg },
+}));
 
 const labels = { valid: 'Valid', expired: 'Expired', withdrawn: 'Withdrawn' };
 
-/** A standalone printable view. Only display details returned for the current viewer. */
-export function Certificate({ award }: { award: CertificateDetails }): JSX.Element {
+export interface CertificateView {
+  award: CertificateDetails;
+  brand?: CertificateBrand;
+}
+
+// The dialog and its print copy use the same opaque paper, including in Room.
+const paper = createMakerTheme();
+
+function Award({ award, brand }: CertificateView) {
+  const color = parseHex(brand?.primary ?? '');
+  const primary = color ? readable(color, paper.maker.surface.actionSecondary) : undefined;
   return (
-    <article className={styles.page} aria-label="Certificate of completion">
-      <div className={styles.document}>
-        <p className={styles.company}>{award.company}</p>
-        <Seal valid={award.status === 'valid'} />
-        <h1>Certificate of completion</h1>
-        <p className={styles.name}>{award.recipient}</p>
-        <p>completed the course</p>
-        <p className={styles.course}>{award.course}</p>
-        <Dates award={award} />
-        <p className={styles.status} data-state={award.status}>
-          {labels[award.status]}
-        </p>
+    <ThemeProvider theme={paper}>
+      <CertificateFace award={award} brand={{ ...brand, primary }} />
+    </ThemeProvider>
+  );
+}
+
+/** The caller must provide only the signed-in learner’s own issued award. */
+export function Certificate(props: CertificateView): JSX.Element {
+  const { status } = props.award;
+  const valid = status === 'valid';
+  return (
+    <Page>
+      <Award {...props} />
+      <div className={styles.actions}>
+        <Footer>
+          <div data-expired={!valid || undefined}>
+            <Lozenge tone={valid ? 'success' : 'error'} dot>
+              {labels[status]}
+            </Lozenge>
+          </div>
+          {valid ? (
+            <Button type="button" onClick={() => window.print()}>
+              Print or save as PDF
+            </Button>
+          ) : null}
+        </Footer>
       </div>
-      {award.status === 'valid' ? (
-        <button type="button" className={styles.print} onClick={() => window.print()}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1" />
-          </svg>
-          Print or save as PDF
-        </button>
-      ) : null}
-    </article>
+    </Page>
+  );
+}
+
+/** A finished course can open its award without losing the current place in the player. */
+export function CertificateButton(props: CertificateView) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button type="button" variant="secondary" onClick={() => setOpen(true)}>
+        Certificate
+      </Button>
+      <Dialog title="Certificate" size="lg" open={open} onClose={() => setOpen(false)}>
+        <Certificate {...props} />
+      </Dialog>
+      {open && props.award.status === 'valid'
+        ? createPortal(
+            <div className={styles.printOnly} aria-hidden="true">
+              <Award {...props} />
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }

@@ -4,6 +4,8 @@ import {
   LessonPage,
   LessonPicture,
   LessonPictureParams,
+  PageDraft,
+  PageDraftStatus,
   SavedPage,
   type PageDoc,
   type PictureBody,
@@ -37,6 +39,7 @@ async function call<T>(
   path: string,
   shape: ZodType<T>,
   body?: unknown,
+  timeoutMs = TIMEOUT_MS,
 ): Promise<Answer<T>> {
   try {
     const response = await fetch(path, {
@@ -45,7 +48,7 @@ async function call<T>(
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin',
       cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const answer: unknown = await response.json().catch(() => null);
     if (!response.ok) {
@@ -66,6 +69,10 @@ export const PAGE_CALLS = {
     call('PUT', `${PAGES}/${id}`, SavedPage, { revision, doc }),
 };
 export type PageCalls = typeof PAGE_CALLS;
+
+const DRAFT = '/admin-api/page-draft';
+export const checkDrafting = () => call('GET', DRAFT, PageDraftStatus);
+export const requestDraft = (topic: string) => call('POST', DRAFT, PageDraft, { topic }, 130_000);
 
 export const sendPicture = (picture: PictureBody) => call('POST', PICTURES, LessonPicture, picture);
 

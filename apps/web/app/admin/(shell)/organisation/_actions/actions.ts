@@ -1,6 +1,6 @@
 'use server';
 
-import { JobRoleBody, OrgUnitParams, type JobRole } from '@open-lms/contracts';
+import { JobRoleBody, OrgUnitParams, RenameJobRoleBody, type JobRole } from '@open-lms/contracts';
 import type { ApiResult } from '../../../../_api/admin-call';
 import { saveJobRole } from '../../../../_api/org-units';
 import { changeUnit, type UnitChangeResult } from './change';
@@ -13,11 +13,14 @@ export async function changeUnitAction(action: unknown): Promise<UnitChangeResul
 }
 
 export async function saveJobRoleAction(input: unknown): Promise<ApiResult<JobRole>> {
-  const parsed = JobRoleBody.extend({ id: OrgUnitParams.shape.id.optional() }).safeParse(input);
+  const parsed = JobRoleBody.or(RenameJobRoleBody.extend(OrgUnitParams.shape)).safeParse(input);
   if (!parsed.success) {
     return { ok: false, kind: 'invalid', paths: [] };
   }
-  return saveJobRole(parsed.data.name, parsed.data.id);
+  const { data } = parsed;
+  return 'id' in data
+    ? saveJobRole(data.name, { id: data.id, name: data.expectedName })
+    : saveJobRole(data.name);
 }
 
 export async function changeMemberAction(
