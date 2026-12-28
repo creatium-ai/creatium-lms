@@ -1,10 +1,10 @@
 import 'server-only';
 import {
   CourseParams,
+  CoursePictureBody,
   CoverPhoto,
   LinkCompletionRule,
   LtiToolParams,
-  PictureBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
@@ -190,7 +190,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
 /** Sets the person's own picture for a course that is there. */
 export async function sendPicture(id: unknown, input: unknown): Promise<SaveResult> {
   const params = CourseParams.safeParse({ courseId: id });
-  const picture = PictureBody.safeParse(input);
+  const picture = CoursePictureBody.safeParse(input);
   if (!params.success || !picture.success) {
     return BROKEN;
   }
@@ -198,5 +198,5 @@ export async function sendPicture(id: unknown, input: unknown): Promise<SaveResu
   if (!answer.ok && answer.kind === 'conflict' && answer.companyLimit) {
     return { kind: 'no_picture', why: answer.companyLimit.message };
   }
-  return answer.ok ? done(answer.data.id) : failureOf(answer);
+  return answer.ok ? done(answer.data.id) : refusalOf(params.data.courseId, answer);
 }

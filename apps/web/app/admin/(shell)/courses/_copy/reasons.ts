@@ -13,10 +13,8 @@ export const toolRefused = (title: string | null): string =>
 export const toolsOff = (title: string | null): string =>
   `${title ? `“${title}”` : 'A lesson you added'} opens an outside tool, and those are switched off on this server.`;
 
-const onOurSide = (requestId: string | null): string =>
-  requestId
-    ? `Something went wrong on our side. Try again. Reference ${requestId}.`
-    : 'Something went wrong on our side. Try again.';
+const withReference = (message: string, requestId: string | null): string =>
+  requestId ? `${message} Reference ${requestId}.` : message;
 
 const noPicture = (why = 'Save again to try it once more, or choose another one.'): string =>
   `Your other changes are saved, but not the picture. ${why}`;
@@ -63,8 +61,15 @@ export function failureText(failure: Failure, conflict: string): string {
       return noPicture(failure.why);
     case 'category_moved':
       return categoryMoved(failure.category);
+    case 'unreachable':
+      return failure.requestId === undefined
+        ? ALWAYS.unreachable
+        : withReference(
+            'The reply could not be read. Check whether the change was saved before trying again.',
+            failure.requestId,
+          );
     case 'failed':
-      return onOurSide(failure.requestId);
+      return withReference('Something went wrong on our side. Try again.', failure.requestId);
     default:
       return ALWAYS[failure.kind];
   }

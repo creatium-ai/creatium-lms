@@ -15,6 +15,7 @@ import { Remove } from './Remove';
 import { SetUp } from './SetUp';
 import { SourceList } from './SourceList';
 import type { Source } from './sources';
+import { useCardFocus } from './useCardFocus';
 import { useChange } from './useChange';
 
 export type ConnectorsView =
@@ -127,7 +128,8 @@ function Dialogs({ asking, back, close, done }: ReturnType<typeof useAsking>): J
 
 function Sources({ entry, sources }: PartProps & { sources: readonly Source[] }): JSX.Element {
   const state = useAsking();
-  const { news, newsLine, ask, say } = state;
+  const { news, newsLine, ask, say, asking } = state;
+  useCardFocus(sources, asking?.source ?? null);
   const { turningOn, notTurnedOn, turnOn } = useTurnOn(say);
   const [ownApps, setOwnApps] = useState(false);
   return (

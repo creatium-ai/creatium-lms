@@ -184,10 +184,11 @@ export class Sender {
       this.refused(status, reasonFor(code), chunk);
       return;
     }
-    this.failures = 0;
+    const pending = this.queue.size;
     this.queue.confirm(applied);
     this.finished = finished === true;
-    if (!this.hasWork()) {
+    if (this.queue.size < pending || !this.hasWork()) {
+      this.failures = 0;
       this.resumeRetry?.();
     }
     this.tellSaved();
