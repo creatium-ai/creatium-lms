@@ -37,6 +37,9 @@ export async function migrateOnlineIndex(
     throw new Error('Online index migration requires a strictly ordered journal');
   }
 
+  if (typeof pool?.connect !== 'function') {
+    throw new Error('Online index migration requires a node-postgres pool');
+  }
   const client = await pool.connect();
   const history = `${historySchema}.__drizzle_migrations`;
   try {

@@ -42,6 +42,20 @@ describe.skipIf(!url)(
       expect(picture?.bytes.toString()).toBe('theirs');
     });
 
+    it('checks a competing upload after acquiring the course lock', async () => {
+      const id = await seedCourse(db, actor.organisationId);
+      const mine = { ...THEIRS, bytes: Buffer.from('mine') };
+      const result = await whileChanging(
+        pg,
+        (other) => saveCoursePicture(partOf(other), actor, id, THEIRS, null),
+        () => saveCoursePicture(db, actor, id, mine, null),
+      );
+      expect(result).toEqual({ status: 'changed_meanwhile', fields: ['coverVersion'] });
+      expect((await findCoursePicture(db, actor.organisationId, id))?.bytes.toString()).toBe(
+        'theirs',
+      );
+    });
+
     it('a category is refused after another one', async () => {
       const id = await seedCourse(db, actor.organisationId, { category: null });
       const file = (category: string) => (on: typeof db) =>
