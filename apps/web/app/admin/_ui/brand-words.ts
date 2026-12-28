@@ -1,6 +1,8 @@
 /** What someone did to how the company looks, said before its name. */
 export const BRAND_DID: Readonly<Record<string, string>> = {
   'brand.look_changed': 'changed the colors of',
+  'brand.font_licensed': 'confirmed the font license and saved a font for',
+  'brand.font_removed': 'removed a font from',
   'brand.logo_changed': 'changed the logo of',
   'brand.logo_removed': 'removed the logo of',
   'brand.background_changed': 'changed the background picture of',

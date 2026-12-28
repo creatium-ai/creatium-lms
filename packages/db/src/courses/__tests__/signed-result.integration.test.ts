@@ -154,6 +154,17 @@ describe.each([LINK_CONTENT, COACH_CONTENT])('a $kind opened again before its sc
 });
 
 describe('signed results out of order', () => {
+  it.each([
+    [0.4, 0.9],
+    [0.9, 0.4],
+  ])('keeps the higher score when %s and %s have the same signing time', async (first, second) => {
+    const { e, at: one } = await open();
+    const sameSecond = at('10:00:00');
+    await signAt(one, first, sameSecond);
+    await signAt(one, second, sameSecond);
+    expect(await shownFor(e.id)).toEqual([0.9]);
+  });
+
   it('leave the newest score, whatever arrives last', async () => {
     const { e, at: one } = await open();
     await signAt(one, 0.9, at('10:00:02'));
@@ -172,6 +183,28 @@ describe('signed results out of order', () => {
 });
 
 describe('a signed result that is refused', () => {
+  it('belongs to an item removed since launch', async () => {
+    const e = await seedInModules(t.db, org, [{ ...LINK_CONTENT, title: 'One' }]);
+    const [itemId] = e.items;
+    const one = await launch(e, itemId);
+    await t.db
+      .update(schema.courseItems)
+      .set({ moduleId: null, removedAt: new Date() })
+      .where(eq(schema.courseItems.id, itemId));
+    expect(await sign(one, 1)).toEqual(NOT_FOUND);
+    expect(await shownFor(e.id)).toEqual([]);
+  });
+
+  it('belongs to a coach replaced on the same site', async () => {
+    const { e, at: one } = await open(COACH_CONTENT);
+    await t.db
+      .update(schema.courses)
+      .set({ launchTargetId: 'coach-profile-8' })
+      .where(eq(schema.courses.id, e.courseId));
+    expect(await sign(one, 1)).toEqual(NOT_FOUND);
+    expect(await shownFor(e.id)).toEqual([]);
+  });
+
   it('is of no launch of that attempt', async () => {
     const { at } = await open();
     const { at: other } = await open();

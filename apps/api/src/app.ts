@@ -3,7 +3,7 @@ import helmet from 'helmet';
 import { type Database, type UploadLimits } from '@open-lms/db';
 import { httpLogger, type Logger } from '@open-lms/logger';
 import { checkCompany, checkNoMoveFinishing, signInNotWired } from './auth/authenticate.js';
-import { ApiError } from './errors.js';
+import { databaseOf } from './database-of.js';
 import { type FirstAdminPage } from './first-admin-page.js';
 import { errorHandler, notFound } from './http/error-handler.js';
 import { assignRequestId, logTo, requestFields, silentLog } from './http/request-context.js';
@@ -15,12 +15,14 @@ import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
+import { PICTURE_DEFAULTS, type PictureSettings } from './modules/course-picture/settings.js';
 import { type InviteSetup } from './invites/setup.js';
 import { registerManyLms } from './my-lms/register.js';
 import { registerVideoRoutes } from './videos/register.js';
 import { registerWaysIn } from './my-lms/ways-in.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
+import { registerPageDraft } from './routes/page-draft.js';
 import { type MailAdmin } from './modules/mail-settings/settings.js';
 import { startMail } from './mail/start.js';
 import { registerMailRoutes } from './routes/mail.js';
@@ -83,6 +85,8 @@ export interface AppOptions extends LaunchOptions {
   lti?: LtiOptions;
   /** Keeps the AI provider keys. Without it the page says what IT has to set. */
   aiProviders?: AiProviders;
+  /** The model that makes course pictures, and how many a company may make in a day. */
+  coursePictures?: PictureSettings;
   /** Where uploaded videos are kept. Without it their routes answer `storage_unavailable`. */
   media?: MediaStore;
   /** Brings a company here from another LMS. Without it the routes do not exist. */
@@ -108,18 +112,6 @@ function withMail(given: AppOptions): WithMail {
   const mail = given.mail ?? { mailer: startMail({}) };
   const mailer = given.mail?.mailer ?? given.invites?.mailer ?? mail.mailer;
   return { ...given, mail, invites: { ...given.invites, mailer } };
-}
-
-// Declared with or without a database, so the route list is the same however the app starts.
-function databaseOf(options: AppOptions): () => Database {
-  return () => {
-    if (!options.db) {
-      throw new ApiError('internal', 'Something went wrong', undefined, {
-        cause: new Error('the app was created without a database'),
-      });
-    }
-    return options.db;
-  };
 }
 
 // Optional features that are set up but cannot run: /ready shows each one as a false check.
@@ -156,14 +148,14 @@ function registerDataRoutes(
   registerOrgTreeRoutes(api, db);
   registerOverviewRoutes(api, db);
   registerAuditEventRoutes(api, db);
-  registerContentRoutes(api, db, lti, {
-    ...options,
-    scoring: scoringOf(options),
-    webOrigin: invites.webOrigin,
-  });
+  const ai = options.aiProviders ?? NO_AI_PROVIDERS;
+  const maker = { ai, ...(options.coursePictures ?? PICTURE_DEFAULTS) };
+  const scoring = scoringOf(options);
+  registerContentRoutes(api, db, lti, { ...options, maker, scoring, webOrigin: invites.webOrigin });
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db, lti);
-  registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
+  registerAiProviderRoutes(api, db, ai);
+  registerPageDraft(api, db, ai);
   registerMailRoutes(api, db, options.mail, invites);
 }
 

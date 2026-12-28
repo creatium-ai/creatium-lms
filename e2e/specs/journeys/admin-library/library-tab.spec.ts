@@ -13,6 +13,10 @@ const PAGE = 20;
 const TWO_PAGES = 40;
 // The videos and links of the mock library: a course cannot take a coach or a roleplay from here.
 const FOR_A_COURSE = 10;
+/** What a wide window still shows of the page above and under the dialog, in px. */
+const AROUND = 64;
+/** However high the window is, the dialog is not higher than this, in px. */
+const HIGHEST = 790;
 
 const search = (dialog: Locator) => dialog.getByRole('searchbox', { name: 'Search the library' });
 
@@ -28,7 +32,7 @@ test('a long library comes a page at a time', async ({ page, request, signInAs }
   await modules.open(COURSES.divided);
   await courses.startItem(D.practice, 'From the library');
   await expect(items).toHaveCount(PAGE);
-  await expect(courses.dialogButton('Cancel')).toBeInViewport();
+  await expect(modules.leaveLibrary('Cancel')).toBeInViewport();
   await courses.dialogButton('Show more').click();
   await expect(items).toHaveCount(TWO_PAGES);
   await courses.dialogButton('Show more').click();
@@ -41,9 +45,50 @@ test('a long library comes a page at a time', async ({ page, request, signInAs }
   await expect(dialog.getByText(/^Nothing found\./)).toBeVisible();
   await search(dialog).fill('Handout 40');
   await expect(items).toHaveCount(1);
-  await courses.dialogButton('Add Handout 40').click();
-  await courses.dialogButton('Done').click();
+  await courses.libraryItem('Handout 40').click();
+  await courses.dialogButton('Add lesson').click();
+  await modules.leaveLibrary('Done').click();
   await expect(modules.itemMenu('Handout 40')).toBeVisible();
+});
+
+test('the items are side by side, and only they scroll', async ({
+  page,
+  request,
+  signInAs,
+  isMobile,
+}) => {
+  const { courses } = new ModulesPage(page);
+  const token = await signInAs('author');
+  await controlLibrary(request, token, { op: 'fill', count: PAGE });
+  await courses.open(`/admin/courses/${COURSES.divided}/content`);
+  await courses.startItem(D.practice, 'From the library');
+  const { dialog } = courses;
+  const items = dialog.getByRole('listitem');
+  await expect(items).toHaveCount(PAGE);
+  const sizes = isMobile
+    ? [{ width: 390, height: 844, across: 1 }]
+    : [
+        { width: 1440, height: 900, across: 4 },
+        { width: 1440, height: 720, across: 4 },
+        { width: 880, height: 900, across: 3 },
+        { width: 640, height: 900, across: 2 },
+      ];
+  for (const { across, ...size } of sizes) {
+    await page.setViewportSize(size);
+    const tops = await items.evaluateAll((all) =>
+      all.map((one) => Math.round(one.getBoundingClientRect().top)),
+    );
+    expect(tops.filter((top) => top === tops[0])).toHaveLength(across);
+    await items.last().scrollIntoViewIfNeeded();
+    await expect(search(dialog)).toBeInViewport();
+    await expect(dialog.getByRole('combobox', { name: 'Type' })).toBeInViewport();
+    await expect(courses.dialogButton('Add lesson')).toBeInViewport();
+    const box = await dialog.boundingBox();
+    if (!isMobile) {
+      expect(box?.height).toBeLessThanOrEqual(Math.min(HIGHEST, size.height - AROUND));
+    }
+    await expectSound(page);
+  }
 });
 
 test('a library that failed comes back on another try, and an empty one says so', async ({
@@ -63,7 +108,7 @@ test('a library that failed comes back on another try, and an empty one says so'
   await courses.dialogButton('Try again').click();
   await expect(dialog.getByRole('listitem')).toHaveCount(FOR_A_COURSE);
   await expect(dialog.getByRole('alert')).toHaveCount(0);
-  await courses.dialogButton('Cancel').click();
+  await modules.leaveLibrary('Cancel').click();
 
   await controlLibrary(request, token, { op: 'empty' });
   await courses.startItem(D.practice, 'From the library');

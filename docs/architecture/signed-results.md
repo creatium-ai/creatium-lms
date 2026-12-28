@@ -82,6 +82,9 @@ order they arrive. So sign a score again only while it is still the newest one.
   score lands on that row. A launch from before the site was in the setting takes no score.
 - Opening the course again keeps the earlier launches. The latest launch that has a score is the one
   shown, so a late result of an earlier one never replaces it.
+- Within one launch, the score with the latest signing time (`iat`) counts. At the same signing
+  time, the higher score wins in either delivery order. Send corrections with a later `iat`.
+- A result without a score leaves any score already recorded in place.
 - An admin sees the score in the progress reports with no pass or fail, because these have no pass
   mark. It is left out once the course opens something else.
 - The log has one line with ids and whether there was a score, never the score.

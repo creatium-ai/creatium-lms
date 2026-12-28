@@ -1,11 +1,13 @@
 'use client';
 
+import type { AttemptProgress } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
 import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
+import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
 import { VisuallyHidden } from '../../admin/_ui/parts';
-import { confirmFinished, isTransient } from '../_client/learner-api';
+import { confirmFinished, isTransient, type ClientResult } from '../_client/learner-api';
 import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
 import { LessonMark } from './LessonMark';
 import { Under, useLessonFrame } from './look';
@@ -36,26 +38,63 @@ function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: Fo
   const [opened, setOpened] = useState(false);
   const locked = useRef(false);
   useReadOnReturn(live, opened);
-  const onSubmit = useCallback((event: FormEvent) => {
-    if (locked.current) {
-      event.preventDefault();
-      return;
-    }
-    locked.current = true;
-    window.setTimeout(() => (locked.current = false), PRESS_LOCK_MS);
-    setOpened(true);
-  }, []);
+  const leaveStale = useFreshAfterLeaving();
+  const onSubmit = useCallback(
+    (event: FormEvent) => {
+      if (locked.current) {
+        event.preventDefault();
+        return;
+      }
+      locked.current = true;
+      window.setTimeout(() => (locked.current = false), PRESS_LOCK_MS);
+      setOpened(true);
+      // Left before the next read, nothing here would hear that it has begun.
+      leaveStale();
+    },
+    [leaveStale],
+  );
   return { opened, onSubmit };
 }
 
 type Finish = { status: 'idle' | 'pending' | 'failed'; run: () => void };
+
+/** Takes the answer to a confirmation. False when it was not saved, as far as anybody knows. */
+function useSettled({ took, fail, refresh, read }: LivePlayable) {
+  const leaveStale = useFreshAfterLeaving();
+  return useCallback(
+    async (result: ClientResult<AttemptProgress>): Promise<boolean> => {
+      if (result.ok) {
+        took(result.data);
+        return true;
+      }
+      if (result.failure.code === 'conflict') {
+        await refresh();
+        return true;
+      }
+      if (!isTransient(result.failure)) {
+        fail(result.failure);
+        return true;
+      }
+      // It may be saved all the same, with only the answer lost.
+      const now = await read();
+      const attempt = now.ok ? now.data.attempt : null;
+      if (attempt !== null && attempt.completedAt !== null) {
+        took(attempt);
+        return true;
+      }
+      leaveStale();
+      return false;
+    },
+    [took, fail, refresh, read, leaveStale],
+  );
+}
 
 /** "I have finished": one confirmation at a time; the completion is the server's answer. */
 export function useFinish(live: LivePlayable): Finish {
   const [status, setStatus] = useState<Finish['status']>('idle');
   const busy = useRef(false);
   const attemptId = live.course.attempt?.attemptId;
-  const { took, fail, refresh } = live;
+  const settled = useSettled(live);
   const run = useCallback(() => {
     if (busy.current || attemptId === undefined) {
       return;
@@ -63,17 +102,11 @@ export function useFinish(live: LivePlayable): Finish {
     busy.current = true;
     setStatus('pending');
     void confirmFinished(attemptId).then(async (result) => {
+      const isSettled = await settled(result);
       busy.current = false;
-      if (result.ok) {
-        took(result.data);
-      } else if (result.failure.code === 'conflict') {
-        await refresh();
-      } else if (!isTransient(result.failure)) {
-        fail(result.failure);
-      }
-      setStatus(!result.ok && isTransient(result.failure) ? 'failed' : 'idle');
+      setStatus(isSettled ? 'idle' : 'failed');
     });
-  }, [attemptId, took, fail, refresh]);
+  }, [attemptId, settled]);
   return { status, run };
 }
 

@@ -74,7 +74,7 @@ test.describe("the learner's own progress", () => {
     await signInAs('new-learner');
     await learner.open('/learner');
     await expect(learner.main.getByRole('heading', { name: /^Welcome/ })).toBeVisible();
-    await expect(learner.main).toContainText('Your first course will show up here.');
+    await expect(learner.main).toContainText(/You don['’]t have any courses yet\./);
     await expect(learner.main.getByRole('list', { name: 'Your skills' })).toHaveCount(0);
     await learner.open('/analytics');
     await expect(learner.message('No courses yet')).toBeVisible();

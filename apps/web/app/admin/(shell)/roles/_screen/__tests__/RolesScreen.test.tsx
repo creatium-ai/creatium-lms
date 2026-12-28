@@ -99,6 +99,63 @@ afterEach(cleanup);
 const HIDDEN = { hidden: true } as const;
 const wideTable = () => screen.getByRole('table', { ...HIDDEN, name: 'Who can do what' });
 
+describe('the role assignment report', () => {
+  const name = 'Export all roles (CSV)';
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('exports all roles by keyboard even when the selected role has no holders', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response('roles'));
+    vi.stubGlobal('fetch', send);
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static override createObjectURL() {
+          return 'blob:roles';
+        }
+        static override revokeObjectURL() {
+          return;
+        }
+      },
+    );
+    show('manager', people());
+    screen.getByRole('button', { name }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(saved).toEqual([expect.stringMatching(/^role-assignments-[\d-]+\.csv$/)]),
+    );
+    expect(send.mock.calls).toEqual([['/admin/roles/export']]);
+  });
+
+  it('stays busy until the report is ready and allows a retry after a failure', async () => {
+    let finish: (response: Response) => void = () => undefined;
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (finish = resolve)));
+    show('author', people(AUTHOR));
+    const button = screen.getByRole('button', { name });
+    await click(button);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    finish(new Response(null, { status: 400 }));
+    expect(await answered('alert', /10,000 role assignments/)).toBeTruthy();
+    await click(button);
+    expect(screen.queryByRole('alert')).toBeNull();
+    finish(new Response(null, { status: 403 }));
+    expect(await answered('alert', /permission to export roles/)).toBeTruthy();
+  });
+
+  it('hides the report without permission to manage roles', () => {
+    show('manager', people(), viewerWith('manager'));
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+});
+
 describe('the roles page', () => {
   it('heads the page as designed', () => {
     show('author', people(AUTHOR));

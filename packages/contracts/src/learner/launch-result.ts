@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AttemptProgress } from '../courses/attempt.js';
 
-export const LaunchParams = z.object({ launchId: z.guid() });
+export const LaunchParams = z.object({ launchId: z.guid().toLowerCase() });
 export type LaunchParams = z.infer<typeof LaunchParams>;
 
 /** From 0 to 1, as in xAPI's `score.scaled`. */

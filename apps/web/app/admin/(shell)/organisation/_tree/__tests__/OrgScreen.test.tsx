@@ -160,6 +160,36 @@ describe('the tree: a unit chosen by its address', () => {
 describe('searching the tree', () => {
   const search = () => screen.getByRole('searchbox', { name: 'Search teams', hidden: true });
 
+  it('focuses the first new result when the last page replaces Show more teams', async () => {
+    const { user } = show(many(30, (name) => aUnit({ name })));
+    await user.type(search(), 'unit');
+    const more = await screen.findByRole('button', { name: 'Show more teams' });
+    more.focus();
+    await user.keyboard('{Enter}');
+    const firstNew = await screen.findByRole('button', { name: /Unit 26/ });
+    expect(more.isConnected).toBe(false);
+    expect(document.activeElement).toBe(firstNew);
+  });
+
+  it('keeps focus where the user moved it while the last search page was loading', async () => {
+    const { user } = show(many(30, (name) => aUnit({ name })));
+    await user.type(search(), 'unit');
+    const more = await screen.findByRole('button', { name: 'Show more teams' });
+    const pending = Promise.withResolvers<void>();
+    const read = fetch;
+    vi.stubGlobal('fetch', (...args: Parameters<typeof fetch>) =>
+      pending.promise.then(() => read(...args)),
+    );
+    more.focus();
+    await user.keyboard('{Enter}');
+    await user.tab({ shift: true });
+    const previous = screen.getByRole('button', { name: /Unit 25/ });
+    expect(document.activeElement).toBe(previous);
+    pending.resolve();
+    await screen.findByRole('button', { name: /Unit 26/ });
+    expect(document.activeElement).toBe(previous);
+  });
+
   it('lists what it finds with where each unit sits, and opens the one chosen', async () => {
     const { user } = show(MANY);
     await user.type(search(), 'dock');

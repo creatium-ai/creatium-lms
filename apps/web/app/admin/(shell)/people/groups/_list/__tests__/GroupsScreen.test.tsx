@@ -91,6 +91,7 @@ describe('the groups list', () => {
     expect(actions.makeGroupAction).toHaveBeenCalledWith({
       name: 'Night shift',
       description: null,
+      key: expect.any(String),
     });
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith(`/admin/people/groups/${SALES.id}?created=1`),

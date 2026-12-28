@@ -103,7 +103,7 @@ function refusalOf(found: Reported): SignedResultRefusal | undefined {
   return found.published ? undefined : 'not_published';
 }
 
-// Results can arrive out of order. The sender's own time says which is newer, not the arrival.
+// The sender's clock orders results. At the same instant, keep the higher score in either order.
 async function keepScore(
   tx: Transaction,
   { launchId, score, signedAt }: SignedResultReport,
@@ -115,7 +115,7 @@ async function keepScore(
   await tx.execute(
     sql`update signed_launches set score = ${score}, signed_at = ${at}::timestamptz
         where launch_id = ${launchId}
-          and (signed_at is null or signed_at <= ${at}::timestamptz)`,
+          and (signed_at is null or (signed_at, score) < (${at}::timestamptz, ${score}::float8))`,
   );
 }
 

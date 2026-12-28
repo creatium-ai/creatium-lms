@@ -605,9 +605,23 @@
       "breakpoints": true
     },
     {
+      "idx": 86,
+      "version": "7",
+      "when": 1798411061482,
+      "tag": "0086_course_surveys",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798411087091,
+      "tag": "0087_made_pictures",
+      "breakpoints": true
+    },
+    {
       "idx": 90,
       "version": "7",
-      "when": 1798403463091,
+      "when": 1798440869265,
       "tag": "0090_signed_launches",
       "breakpoints": true
     }

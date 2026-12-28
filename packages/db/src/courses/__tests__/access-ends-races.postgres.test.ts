@@ -26,6 +26,7 @@ import { launchItem } from '../items/launch.js';
 import { recordLaunchResult } from '../launch-result.js';
 import { launchCourse } from '../launch.js';
 import { findMyCourse } from '../my-course.js';
+import { keepSignedLaunch, recordSignedResult } from '../signed-result.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 const NOT_MADE = { kind: null, contentUrl: null, completionRule: null, published: false };
@@ -70,7 +71,27 @@ describe.runIf(url)('access taken away between a write’s check and its write',
       completed: true,
     };
     const scope = { toolId: who.toolId, organisationId: org };
-    return { who, write: () => recordLtiScore(db, scope, score) };
+    return { who, enrolmentId: who.enrolmentId, write: () => recordLtiScore(db, scope, score) };
+  };
+
+  const aSignedScore = async () => {
+    const who = await seedEnrolment(db, org, COACH_CONTENT);
+    const launch = await launchCourse(db, who, keepSignedLaunch);
+    if (launch.status !== 'launched') {
+      throw new Error(launch.status);
+    }
+    const report = {
+      attemptId: launch.attempt.id,
+      launchId: launch.launchId,
+      score: 0.8,
+      signedAt: new Date(),
+      isFrom: () => true,
+    };
+    return {
+      who,
+      enrolmentId: who.id,
+      write: async () => (await recordSignedResult(db, report)).status,
+    };
   };
 
   const aLessonScore = async () => {
@@ -124,6 +145,7 @@ describe.runIf(url)('access taken away between a write’s check and its write',
       'refused',
     ],
     ['a score of an outside tool', aScore, 'refused'],
+    ['a signed coach score', aSignedScore, 'refused'],
     ['a score of a lesson that is an outside tool', aLessonScore, 'refused'],
   ];
 
@@ -159,17 +181,20 @@ describe.runIf(url)('access taken away between a write’s check and its write',
 
   // Every writer holds the attempt and then the enrolment. A score that held the enrolment while it
   // waits here would wait for ever for a writer that wants the enrolment next.
-  it('a score of an outside tool waits for the attempt before it holds the enrolment', async () => {
-    const { who, write } = await aScore();
+  it.each([
+    ['a score of an outside tool', aScore],
+    ['a signed coach score', aSignedScore],
+  ])('%s waits for the attempt before it holds the enrolment', async (_source, ready) => {
+    const { enrolmentId, write } = await ready();
     let free = 0;
     const answer = await whileChanging(
       (other) =>
-        other.execute(sql`select 1 from attempts where enrolment_id = ${who.enrolmentId}
+        other.execute(sql`select 1 from attempts where enrolment_id = ${enrolmentId}
           for no key update`),
       write,
       async (other) => {
         const found = await other.execute(sql`select 1 from enrolments
-          where id = ${who.enrolmentId} for no key update skip locked`);
+          where id = ${enrolmentId} for no key update skip locked`);
         free = (found as unknown as { rows: object[] }).rows.length;
       },
     );

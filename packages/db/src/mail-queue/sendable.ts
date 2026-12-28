@@ -7,7 +7,8 @@ export const GIVE_UP_AT = sql`coalesce(give_up_at, now() + make_interval(hours =
 /**
  * Whether what the row `alias` of the queue tells may be told now. Its course has to be published,
  * and its person active. Somebody added by hand or from a file hears of the LMS by their invite
- * first; a directory adds people who know of it.
+ * first, and could not come in from another email once that one ran out. A changed address ends it
+ * as well. A directory adds people who know of the LMS.
  *
  * Each value is looked up by its key for one row, and never as a join or an `exists`: Postgres can
  * plan those for the queue as it was before thousands were added, and compare all with all.
@@ -18,7 +19,7 @@ export const mayBeTold = (alias: string) => {
     and (${q}.course_id is null
       or (select c.published from courses c where c.id = ${q}.course_id))
     and (select u.status = 'active' or (u.status = 'invited' and (u.source = 'scim' or coalesce((
-        select i.last_mail_outcome = 'sent' from person_invites i
+        select i.last_mail_outcome = 'sent' and i.expires_at > now() from person_invites i
         where i.user_id = u.id and i.cancelled_at is null and i.accepted_at is null), false)))
       from users u where u.id = ${q}.user_id))`;
 };

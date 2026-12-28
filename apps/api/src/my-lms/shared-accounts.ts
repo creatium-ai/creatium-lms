@@ -1,4 +1,10 @@
-import { aloneWithAddress, hasSharedSignIn, hasSignInService, type Database } from '@open-lms/db';
+import {
+  aloneWithAddress,
+  hasSharedSignIn,
+  hasSignInService,
+  recordFirstPassword,
+  type Database,
+} from '@open-lms/db';
 import {
   type ByCode,
   type CodeLater,
@@ -25,8 +31,18 @@ const inJoinTurn = <T>(work: () => Promise<T>): Promise<T> =>
   inLine(`join-${next++ % LINES}`, work);
 
 /** Two servers asked at the same moment must not both find the account without a way in. */
-async function joinAlone(db: Database, person: InvitedPerson, join: () => Promise<PasswordChosen>) {
-  const done = await inJoinTurn(() => aloneWithAddress(db, person.email, join));
+async function joinAlone(
+  db: Database,
+  person: InvitedPerson,
+  password: string | undefined,
+  given: JoinByInvite,
+): Promise<PasswordChosen> {
+  const join = () => given(person, password);
+  const done = await inJoinTurn(() =>
+    aloneWithAddress(db, person.email, (tx) =>
+      password === undefined ? join() : recordFirstPassword(tx, person, join),
+    ),
+  );
   if (!done) {
     throw tooManyTries();
   }
@@ -52,10 +68,8 @@ export function accountsOfOneCompany(db: () => Database, accounts: SignInAccount
   });
   const joinAs =
     (given: JoinByInvite): JoinByInvite =>
-    async (person, password) => {
-      const theirs = await own(person);
-      return joinAlone(db(), theirs, () => given(theirs, password));
-    };
+    async (person, password) =>
+      joinAlone(db(), await own(person), password, given);
   const code = (given: ByCode): ByCode => ({
     offered: (webOrigin) => given.offered(webOrigin),
     open: async (person) => given.open(await own(person)),
