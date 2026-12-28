@@ -82,6 +82,7 @@ export async function whileChanging<T>(
 ): Promise<Awaited<T>> {
   const client = await real.pool.connect();
   let isCommitted = false;
+  let answered: Promise<unknown> | undefined;
   try {
     const checkIsOpen = await begin(client);
     const other = drizzle(client, { schema }) as unknown as TestDb;
@@ -89,6 +90,7 @@ export async function whileChanging<T>(
     await checkIsOpen();
     let done = false;
     const answer = Promise.resolve(write()).finally(() => (done = true));
+    answered = Promise.allSettled([answer]);
     while (!done && (await waiting(real)) === 0) {
       await sleep(POLL_MS);
     }
@@ -100,5 +102,7 @@ export async function whileChanging<T>(
   } finally {
     // Closed unless committed: given back open, it would hold its locks on the tests after it.
     client.release(!isCommitted);
+    // The write can go on only now. Nothing of it is left running, and the first error is thrown.
+    await answered;
   }
 }
