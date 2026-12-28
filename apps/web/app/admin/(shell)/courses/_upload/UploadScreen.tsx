@@ -137,14 +137,13 @@ export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenPro
   const { desk, state } = useDesk(course, open);
   const { stage, problem } = state;
   const { questions, askCancel } = useQuestions(desk, stage);
-  const running = stage.kind === 'sending' || stage.kind === 'paused' ? stage : null;
   const others = state.open.filter(({ uploadId }) => uploadId !== uploadAt(stage)?.uploadId);
   const known = { ...course, published: course.published || state.live === true };
   return (
     <Page>
       <Header course={course} has={has} />
       {stage.kind === 'done' ? null : <Ahead course={known} has={has} hasCaptions={hasCaptions} />}
-      {problem !== null && running ? (
+      {problem !== null && uploadAt(stage) ? (
         <div role="alert">
           <Notice tone="warning">
             <StorageText>{problem}</StorageText>

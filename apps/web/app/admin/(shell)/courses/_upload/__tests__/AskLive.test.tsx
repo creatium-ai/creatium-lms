@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { anUploadedVideo, COURSE_ID } from '../../../../../../test/courses';
@@ -25,9 +25,17 @@ const UPLOAD = {
   expiresAt: '2026-12-29T10:00:00.000Z',
 } as const;
 const completed: string[] = [];
+/** What the LMS answers to each try to cancel. */
+const cancels: number[] = [];
 
 /** Everything is sent. The course was published after the page was opened. */
 async function answer(url: string, init?: RequestInit): Promise<Response> {
+  if (init?.method === 'DELETE') {
+    const status = cancels.shift() ?? 204;
+    return status === 204
+      ? new Response(null, { status })
+      : Response.json({ error: { code: 'conflict' } }, { status });
+  }
   if (init?.method !== 'POST') {
     return Response.json(UPLOAD);
   }
@@ -39,6 +47,7 @@ async function answer(url: string, init?: RequestInit): Promise<Response> {
 
 beforeEach(() => {
   completed.length = 0;
+  cancels.length = 0;
   vi.stubGlobal('fetch', vi.fn(answer));
 });
 afterEach(() => {
@@ -60,6 +69,13 @@ const choose = (container: HTMLElement) =>
   );
 const asked = () => screen.findByRole('heading', { name: C.liveTitle });
 const putIn = () => userEvent.click(screen.getByRole('button', { name: C.putIn }));
+/** Presses "Cancel upload", and once more in the question that comes. */
+const cancelIt = async () => {
+  await userEvent.click(screen.getByRole('button', { name: C.cancel }));
+  const question = await screen.findByRole('alertdialog', { name: C.cancelTitle });
+  await userEvent.click(within(question).getByRole('button', { name: C.cancel }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+};
 const isDone = () => screen.findByRole('heading', { name: C.doneTitle });
 
 it('says that the course is live now, and puts the video in at a second press', async () => {
@@ -88,6 +104,23 @@ it('still asks, and still has the video, once the page has read the course again
   expect(screen.getAllByText(C.published)).toHaveLength(1);
   await putIn();
   expect(await isDone()).toBeTruthy();
+});
+
+it('says that it was not canceled, and cancels at the next try without adding the video', async () => {
+  cancels.push(409, 204);
+  const { container } = renderInTheme(pageOf(false));
+  await choose(container);
+  await asked();
+
+  await cancelIt();
+  expect(await screen.findByText(C.notCancelled)).toBeTruthy();
+  expect(await asked()).toBeTruthy();
+
+  await cancelIt();
+  expect(await screen.findByText(C.cancelled)).toBeTruthy();
+  expect(screen.queryByText(C.notCancelled)).toBeNull();
+  expect(screen.queryByRole('heading', { name: C.liveTitle })).toBeNull();
+  expect(completed).toEqual(['?wasPublished=false']);
 });
 
 it('takes the same file without a question on a page that was opened anew', async () => {
