@@ -14,7 +14,7 @@ import {
   findPath,
   listPaths,
   setPathCourses,
-  updatePath,
+  updateSeenPath,
   type Database,
   type PathCoursesResult,
 } from '@open-lms/db';
@@ -84,11 +84,14 @@ function registerOne(api: Api, db: () => Database): void {
     params: PathParams,
     body: UpdatePathBody,
     response: LearningPath,
-    errors: ['not_found'],
+    errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params, body }) => {
-      const path = await updatePath(db(), actorOf(principal, requestId), params.pathId, body);
+      const path = await updateSeenPath(db(), actorOf(principal, requestId), params.pathId, body);
       if (!path) {
         throw noSuchPath();
+      }
+      if ('changed' in path) {
+        throw changedMeanwhile('this learning path', path.changed);
       }
       return toPath(path);
     },

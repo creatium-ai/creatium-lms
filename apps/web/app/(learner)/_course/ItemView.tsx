@@ -23,7 +23,8 @@ import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
 import { playerOf } from './players';
 import { useItem, useOutline } from './use-item';
-import type { Live, Midway } from './use-live';
+import type { Midway } from './midway';
+import type { Live } from './use-live';
 import { PlayedContext } from './words';
 
 const GONE: Midway = { kind: 'item_not_found', requestId: null };

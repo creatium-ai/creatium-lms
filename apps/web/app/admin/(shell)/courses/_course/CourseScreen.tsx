@@ -30,7 +30,7 @@ import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
-import { contentsOf, WHOLE } from './SavedOutline';
+import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
 import { useCopyLink } from './useCopyLink';
 import { usePublish } from './usePublish';
@@ -158,7 +158,7 @@ function Details(
   const isKnown = assigned && assigned.kind !== 'missing';
   return (
     <DetailsPanel
-      {...{ course, state, content, publishing, onLeaving, tools: props.tools }}
+      {...{ course, state, content, publishing, onLeaving, abilities, tools: props.tools }}
       learners={numberOf(props)}
       feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
@@ -178,7 +178,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const { copying, refused } = useCopyLink(course.id, props.address);
   const hasModules = course.moduleCounts !== undefined;
   const state = stateOf(course, hasModules ? contentsOf(content) : undefined);
-  const shared = { course, state, content, publishing };
+  const shared = { course, state, content: knownOf(course, content), publishing };
   const enrolling = { enrol: abilities.enrol, enrolNow: mark === 'enrol' };
   return (
     <S.CoursePage>

@@ -2,8 +2,20 @@ import { permissionsOf } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { abilitiesOf } from '../abilities';
 
-const NOTHING = { readProgress: false, enrol: false, remove: false, readGroups: false };
-const EVERYTHING = { readProgress: true, enrol: true, remove: true, readGroups: true };
+const NOTHING = {
+  readProgress: false,
+  enrol: false,
+  remove: false,
+  readGroups: false,
+  readAudit: false,
+};
+const EVERYTHING = {
+  readProgress: true,
+  enrol: true,
+  remove: true,
+  readGroups: true,
+  readAudit: true,
+};
 
 describe('what a person may do around a course', () => {
   it.each([

@@ -1,3 +1,4 @@
+SET LOCAL lock_timeout = '5s';--> statement-breakpoint
 CREATE TABLE "course_surveys" (
 	"course_id" uuid PRIMARY KEY NOT NULL,
 	"organisation_id" uuid NOT NULL,
@@ -37,4 +38,5 @@ CREATE INDEX "course_surveys_organisation" ON "course_surveys" USING btree ("org
 CREATE INDEX "survey_answers_course" ON "survey_answers" USING btree ("course_id");--> statement-breakpoint
 CREATE INDEX "survey_answers_organisation" ON "survey_answers" USING btree ("organisation_id");--> statement-breakpoint
 CREATE INDEX "survey_answers_user" ON "survey_answers" USING btree ("user_id") WHERE "survey_answers"."user_id" is not null;--> statement-breakpoint
-CREATE INDEX "survey_asked_organisation" ON "survey_asked" USING btree ("organisation_id");
+CREATE INDEX "survey_asked_organisation" ON "survey_asked" USING btree ("organisation_id");--> statement-breakpoint
+SET LOCAL lock_timeout TO DEFAULT;

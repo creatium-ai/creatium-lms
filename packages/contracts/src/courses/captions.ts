@@ -105,3 +105,10 @@ export function captionsLineOf(path: string): number | undefined {
   const line = path.startsWith(LINE) ? Number(path.slice(LINE.length)) : 0;
   return Number.isSafeInteger(line) && line > 0 ? line : undefined;
 }
+
+const END = '.end';
+
+/** Sent next to that of its line, when a caption there does not end after it starts. */
+export const captionsEndPath = (line: number): string => `${captionsLinePath(line)}${END}`;
+export const isCaptionsEnd = (path: string): boolean =>
+  path.endsWith(END) && captionsLineOf(path.slice(0, -END.length)) !== undefined;

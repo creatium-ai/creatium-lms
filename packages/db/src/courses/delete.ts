@@ -8,6 +8,14 @@ import { holdForItems } from './modules/publish.js';
 
 export type CourseDeleteResult = 'deleted' | 'not_found' | 'has_enrolments';
 
+/** `published_meanwhile`: it was a draft when the caller saw it. */
+export type DeleteSeenResult = CourseDeleteResult | 'published_meanwhile';
+
+/** What the caller saw before it deleted a course. Left out: it does not say. */
+export interface CourseSeenToDelete {
+  wasPublished?: boolean;
+}
+
 /** Anyone, ever: what they did stays, and the course with it. */
 export async function wasEnrolledIn(tx: Transaction, courseId: string): Promise<boolean> {
   const [one] = await tx
@@ -40,18 +48,23 @@ async function letGo(tx: Transaction, actor: AuditActor, courseId: string) {
 /**
  * Only a course nobody was ever enrolled in goes; anything else would hide what people did. All of
  * it is kept for `restoreCourse`, but for its enrolment rules, those that wait for it, its places
- * in learning paths and the uploads that were not finished.
+ * in learning paths and the uploads that were not finished. Since those rules do not come back, a
+ * course that was a draft when it was seen stays when somebody published it meanwhile.
  */
 export const deleteCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
-): Promise<CourseDeleteResult> =>
+  { wasPublished }: CourseSeenToDelete = {},
+): Promise<DeleteSeenResult> =>
   db.transaction(async (tx) => {
     // An enrolment asks for a share of the course, so none is written between this and the end.
     const course = await holdForItems(tx, actor.organisationId, id);
     if (!course) {
       return 'not_found';
+    }
+    if (wasPublished === false && course.published) {
+      return 'published_meanwhile';
     }
     if (await wasEnrolledIn(tx, id)) {
       return 'has_enrolments';

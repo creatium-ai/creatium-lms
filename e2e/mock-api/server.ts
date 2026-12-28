@@ -13,6 +13,7 @@ import { answerCompany, isCompanyPath } from './company.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
 import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
+import { answerRoleExport } from './role-export.ts';
 import { answerDataExport, isDataExportPath } from './data-export.ts';
 import { answerGoogle, isGooglePath } from './google.ts';
 import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
@@ -117,6 +118,7 @@ const AREAS: readonly Area[] = [
   { holds: isCaptionsPath, answer: answerCaptions },
   { holds: isGooglePath, answer: answerGoogle },
   { holds: isMyLmsPath, answer: answerMyLms },
+  { holds: (path) => path === '/roles/export', answer: answerRoleExport },
   { holds: isDataExportPath, answer: answerDataExport },
   { holds: isPeoplePath, answer: answerPeople },
   { holds: isAiCoachPath, answer: answerAiCoach },

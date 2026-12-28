@@ -2,6 +2,7 @@ import 'server-only';
 import type { AuditEvent, AuditParty, Permission } from '@open-lms/contracts';
 import type { ApiFailure } from '../../../../../_api/admin-call';
 import { fetchAuditEvents } from '../../../../../_api/audit-events';
+import { loadCourse } from '../../../../../_api/courses';
 import { loadPerson } from '../../../../../_api/people';
 import { nameOf } from '../../../people/_copy/people';
 import { firstPage } from '../../../../_list/page-numbers';
@@ -13,10 +14,11 @@ import { unitNamesOf } from './units';
 
 export type AuditProblem = ListProblem | { kind: 'too_broad' };
 
-/** The names of the people the filters hold, so the fields read as people and not as ids. */
+/** Names for the active filters. */
 export interface FilterNames {
   who: string | null;
   about: string | null;
+  course: string | null;
 }
 
 export type AuditView = { state: AuditState; names: FilterNames } & (
@@ -74,6 +76,22 @@ async function nameFor(id: string | null, answer: Answer): Promise<string | null
   return person.ok ? nameOf({ name: person.data.displayName, email: person.data.email }) : null;
 }
 
+async function courseName(
+  answer: Answer,
+  permissions: readonly Permission[],
+): Promise<string | null> {
+  const { course } = answer.state;
+  if (course === null || answer.kind === 'problem') {
+    return null;
+  }
+  const subject = answer.records[0]?.subject;
+  if (subject || !permissions.includes('courses.manage')) {
+    return subject?.name ?? null;
+  }
+  const result = await loadCourse(course);
+  return result.ok ? result.data.title : null;
+}
+
 /**
  * One page of the log for the state in the address, or the reason there is none. The names in it
  * are links to what `permissions` let the reader open.
@@ -84,13 +102,14 @@ export async function loadAudit(
 ): Promise<AuditView> {
   const answer = await read(asked, false);
   const records = answer.kind === 'records' ? answer.records : [];
-  const [who, about, units, connections] = await Promise.all([
+  const [who, about, course, units, connections] = await Promise.all([
     nameFor(asked.who, answer),
     nameFor(asked.about, answer),
+    courseName(answer, permissions),
     unitNamesOf(records),
     connectionTimesOf(records),
   ]);
-  const names = { who, about };
+  const names = { who, about, course };
   if (answer.kind === 'problem') {
     return { ...answer, names };
   }
