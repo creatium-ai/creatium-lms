@@ -36,6 +36,7 @@ function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element
   const { pending, list: rows, go } = list.pages;
   const none = view.rows.length === 0;
   const [seen, setSeen] = useState<string | null>(null);
+  const onClose = () => setSeen(null);
   // By its key, so the dialog shows what a change made of it.
   const open = view.rows.find(({ key }) => key === seen);
   return (
@@ -54,14 +55,7 @@ function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element
           listRef={rows}
         />
       )}
-      {open ? (
-        <LearnerDialog
-          courseId={courseId}
-          row={open}
-          actions={actions}
-          onClose={() => setSeen(null)}
-        />
-      ) : null}
+      {open ? <LearnerDialog {...{ courseId, actions, onClose }} row={open} /> : null}
       {view.after === null && view.next === null ? null : (
         <Pager
           label={C.pages}
