@@ -58,6 +58,24 @@ async function loadNumbers(course: Course, abilities: Abilities) {
     : { counts: await counting };
 }
 
+/** What the page shows beside the course and its people, all read at the same time. */
+async function loadRest(
+  course: Course,
+  abilities: Abilities,
+  permissions: Parameters<typeof loadMayRead>[1],
+) {
+  const [content, removed, numbers, mayRead, address, tools, assistants] = await Promise.all([
+    loadModules(course),
+    loadRemoved(course),
+    loadNumbers(course, abilities),
+    loadMayRead(course, permissions),
+    openAddress(),
+    loadOtherTools(course),
+    loadAssistants(course),
+  ]);
+  return { content, removed, ...numbers, mayRead, address, tools, assistants };
+}
+
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
   const view = await loadCourseView(params?.id);
@@ -67,25 +85,9 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [
-    [assigned, learners],
-    content,
-    removed,
-    numbers,
-    mayRead,
-    address,
-    tools,
-    assistants,
-    coming,
-  ] = await Promise.all([
-    loadPeople(view.course.id, abilities, query ?? {}),
-    loadModules(view.course),
-    loadRemoved(view.course),
-    loadNumbers(course, abilities),
-    loadMayRead(view.course, me.permissions),
-    openAddress(),
-    loadOtherTools(course),
-    loadAssistants(course),
+  const [[assigned, learners], rest, coming] = await Promise.all([
+    loadPeople(course.id, abilities, query ?? {}),
+    loadRest(course, abilities, me.permissions),
     isPictureComing(course),
   ]);
   return (
@@ -96,14 +98,8 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         view={assigned?.kind === 'missing' ? assigned : view}
         assigned={assigned}
         learners={learners}
-        content={content}
-        removed={removed}
-        {...numbers}
+        {...rest}
         atLearners={asksLearners(query ?? {})}
-        mayRead={mayRead}
-        address={address}
-        tools={tools}
-        assistants={assistants}
       />
       {coming ? <ComingPicture courseId={course.id} /> : null}
     </>
