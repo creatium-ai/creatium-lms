@@ -11,7 +11,8 @@ import { updatePerson } from '../../people/edit.js';
 import { type PeopleActor } from '../../people/types.js';
 import { ownFieldOptions, personFieldValues } from '../../schema.js';
 import { eq } from 'drizzle-orm';
-import { changeOwnField, deleteOwnField } from '../change.js';
+import { changeOwnField } from '../change.js';
+import { deleteOwnField } from '../delete.js';
 import { listOwnFields } from '../read.js';
 import { type OwnFieldRow } from '../types.js';
 import { madeField, RULES } from './seeds.js';
@@ -52,7 +53,7 @@ it('a field that people have is not deleted, and says how many they are', async 
     inUse,
   });
   expect(await rows()).toHaveLength(3);
-  expect(await listOwnFields(t.db, actor.organisationId, 'person')).toEqual([field]);
+  expect((await listOwnFields(t.db, actor.organisationId, 'person')).fields).toEqual([field]);
 });
 
 describe('a choice that people have', () => {

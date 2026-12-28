@@ -28,6 +28,8 @@ describe('a new field', () => {
   it.each([
     ['no name', { name: ' ' }],
     ['a name nobody can see', { name: '\u200D' }],
+    ['a name of joiners with a space between them', { name: '\u200D \u200D' }],
+    ['a name of an empty braille cell', { name: '\u2800' }],
     ['a hidden character in its name', { name: 'Cost\u200Bcenter' }],
     ['a control character in its name', { name: 'Cost\u0000center' }],
     ['half a character in its name', { name: 'Cost \uD83D' }],
@@ -74,23 +76,30 @@ describe('a change to a field', () => {
     expect(changed({ kind: 'text' })).toBe(false);
   });
 
-  it('names each choice that stays once', () => {
-    expect(changed({ options: [{ id: ID, name: 'IT' }, { name: 'Sales' }] })).toBe(true);
-    const twice = [
-      { id: ID, name: 'IT' },
-      { id: ID.toUpperCase(), name: 'Sales' },
+  it('names each choice once: one that stays by its id, a new one by a key', () => {
+    const KEY = ID.replace('5f0c', '6f0c');
+    const stays = { id: ID, name: 'IT' };
+    expect(changed({ options: [stays, { key: KEY, name: 'Sales' }] })).toBe(true);
+    const wrong = [
+      [stays, { id: ID.toUpperCase(), name: 'Sales' }],
+      [
+        { key: KEY, name: 'IT' },
+        { key: KEY, name: 'Sales' },
+      ],
+      [stays, { key: KEY, name: 'it' }],
+      [{ name: 'IT' }],
+      [{ ...stays, key: KEY }],
+      [{ key: KEY, name: '\u200D \u200D' }],
+      [],
     ];
-    expect(changed({ options: twice })).toBe(false);
-    expect(changed({ options: [{ name: 'IT' }, { name: 'it' }] })).toBe(false);
-    expect(changed({ options: [] })).toBe(false);
+    expect(wrong.map((options) => changed({ options }))).toEqual(wrong.map(() => false));
   });
 });
 
-it('an order names every field once, as it was and as it is to be', () => {
-  const OTHER = ID.replace('5f0c', '6f0c');
-  const order = { was: [ID, OTHER], ids: [OTHER, ID] };
+it('an order names every field once, and what was seen', () => {
+  const order = { seenOrder: '0123456789abcdef', ids: [ID] };
   expect(OwnFieldOrderBody.parse(order)).toEqual({ about: 'person', ...order });
-  for (const wrong of [{ ids: [ID] }, { ids: [ID, ID] }, { ids: [] }, { was: undefined }]) {
+  for (const wrong of [{ ids: [ID, ID] }, { ids: [] }, { seenOrder: undefined }]) {
     expect(OwnFieldOrderBody.safeParse({ ...order, ...wrong }).success).toBe(false);
   }
 });

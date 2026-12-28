@@ -238,6 +238,9 @@ describe('the details of a record', () => {
 
   it('names changed fields, roles and statuses in plain words', () => {
     expect(linesOf({ changed: ['displayName', 'email'] })).toEqual(['Changed: name, email']);
+    expect(linesOf({ changed: ['isUnique'] }, {}, 'own_field')).toEqual([
+      'Changed: whether two people can have the same value',
+    ]);
     expect(linesOf({ role: 'it_admin' })).toEqual(['Role: Admin']);
     expect(linesOf({ provider: 'hubspot' })).toEqual(['Connector: HubSpot']);
     expect(linesOf({ provider: 'google', changed: ['key'] })).toEqual([

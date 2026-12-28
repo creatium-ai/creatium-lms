@@ -5,7 +5,8 @@ import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-
 import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { updatePerson } from '../../people/edit.js';
 import { type PeopleActor } from '../../people/types.js';
-import { changeOwnField, deleteOwnField } from '../change.js';
+import { changeOwnField } from '../change.js';
+import { deleteOwnField } from '../delete.js';
 import { listOwnFields } from '../read.js';
 import { ownValuesOf } from '../values-read.js';
 import { madeField, RULES } from './seeds.js';
@@ -70,7 +71,9 @@ describe.skipIf(!url)('a value and its field at one moment', { timeout: 60_000 }
     );
     const inUse = [{ name: 'A', people: 1 }];
     expect(change).toMatchObject({ ok: false, refused: 'option_in_use', inUse });
-    expect(await listOwnFields(db, one.organisationId, 'person')).toMatchObject([{ options }]);
+    expect((await listOwnFields(db, one.organisationId, 'person')).fields).toMatchObject([
+      { options },
+    ]);
     expect(await values()).toEqual([{ id, value: options[0].id }]);
   });
 

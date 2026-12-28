@@ -24,6 +24,7 @@ import {
   type OwnFieldRefused,
   type OwnFieldRow,
   type OwnFieldRules,
+  type OwnFieldsInOrder,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { anyOf, overUnits } from '../http/access.js';
@@ -52,6 +53,7 @@ const REFUSALS: Record<OwnFieldRefusal, () => ApiError> = {
   not_found: () => new ApiError('not_found', 'There is no such field'),
   name_taken: conflict('A field with this name already exists', 'body.name'),
   name_reserved: invalid('body.name', 'The LMS already has this. Give the field another name'),
+  deleted_meanwhile: conflict('This field was deleted meanwhile. Nothing was created', 'body.key'),
   too_many: conflict(`You can have up to ${OWN_FIELD_LIMITS.fields} fields of your own`, 'limit'),
   changed: conflict('Someone else changed the fields, so nothing was done'),
   not_a_list: invalid(OPTIONS, 'Only a list has choices'),
@@ -79,6 +81,11 @@ function refusalOf({ refused, inUse }: OwnFieldRefused): ApiError {
 const toField = ({ about, ...field }: OwnFieldRow): OwnField => ({
   ...field,
   about: OwnFieldAbout.parse(about),
+});
+
+const toList = ({ fields, order }: OwnFieldsInOrder): OwnFieldList => ({
+  items: fields.map(toField),
+  order,
 });
 
 function fieldOr(outcome: OwnFieldOutcome): OwnField {
@@ -138,11 +145,14 @@ function registerReading(api: Api, db: () => Database): void {
     query: OwnFieldsQuery,
     response: OwnFieldList,
     handler: async ({ principal, query }) => {
-      const fields = await listOwnFields(db(), principal.organisationId, query.about);
+      const all = toList(await listOwnFields(db(), principal.organisationId, query.about));
       const { permissions } = principal;
-      const seesAll = permissions.includes(access) || permissions.includes(MANAGE_PEOPLE);
-      // One that is hidden from the caller is left out, so nothing says that it is there.
-      return { items: fields.filter((field) => seesAll || field.managersSee).map(toField) };
+      if (permissions.includes(access) || permissions.includes(MANAGE_PEOPLE)) {
+        return all;
+      }
+      // One that is hidden from the caller is left out, and so is what stands for all of them: it
+      // would be another one when a hidden field comes or goes.
+      return { items: all.items.filter((field) => field.managersSee) };
     },
   });
 }
@@ -158,12 +168,13 @@ export function registerOwnFieldRoutes(api: Api, db: () => Database): void {
     access,
     body: OwnFieldOrderBody,
     response: OwnFieldList,
-    handler: async ({ principal, requestId, body: { about, ...order } }) => {
-      const outcome = await orderOwnFields(db(), actorOf(principal, requestId), about, order);
+    handler: async ({ principal, requestId, body: { about, seenOrder, ids } }) => {
+      const actor = actorOf(principal, requestId);
+      const outcome = await orderOwnFields(db(), actor, about, { seen: seenOrder, ids });
       if (!outcome.ok) {
         throw refusalOf(outcome);
       }
-      return { items: outcome.fields.map(toField) };
+      return toList(outcome);
     },
   });
 }

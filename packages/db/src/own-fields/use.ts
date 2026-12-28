@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { ownFields, personFieldValues as values } from '../schema.js';
-import { type GivenOption, type InUse, type OwnFieldRow } from './types.js';
+import { type InUse, type OwnFieldOption, type OwnFieldRow } from './types.js';
 
 /** How many people have a value in a field. */
 export async function peopleWith(tx: Transaction, fieldId: string): Promise<number> {
@@ -19,7 +19,7 @@ export async function peopleWith(tx: Transaction, fieldId: string): Promise<numb
 export async function choicesToLose(
   tx: Transaction,
   { id, options }: OwnFieldRow,
-  given: readonly GivenOption[],
+  given: readonly OwnFieldOption[],
 ): Promise<InUse[]> {
   const kept = new Set(given.map((one) => one.id));
   const left = new Map(options.filter((one) => !kept.has(one.id)).map((one) => [one.id, one.name]));
