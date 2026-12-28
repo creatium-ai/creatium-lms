@@ -126,9 +126,36 @@ export function rulesOf(css: string, wanted: Wanted = ALL): Rule[] {
   return rules.closed;
 }
 
+/** Commas in functions, quoted strings and attributes belong to the selector. */
+export function selectorsOf({ selector }: Rule): string[] {
+  if (!selector.includes(',')) {
+    return [selector];
+  }
+  const parts: string[] = [];
+  let start = 0;
+  let depth = 0;
+  for (let at = 0; at < selector.length; at++) {
+    const char = selector[at];
+    if (char === '\\') {
+      at++;
+    } else if (char === '"' || char === "'") {
+      at = endOfString(selector, at) - 1;
+    } else if ('(['.includes(char)) {
+      depth++;
+    } else if (')]'.includes(char)) {
+      depth--;
+    } else if (char === ',' && depth === 0) {
+      parts.push(selector.slice(start, at).trim());
+      start = at + 1;
+    }
+  }
+  parts.push(selector.slice(start).trim());
+  return parts;
+}
+
 /** Whether one of the selectors of a rule is like this. */
-export const isFor = ({ selector }: Rule, one: RegExp): boolean =>
-  selector.split(',').some((part) => one.test(part.trim()));
+export const isFor = (rule: Rule, one: RegExp): boolean =>
+  selectorsOf(rule).some((part) => one.test(part));
 
 const ROOT = /^(:root|html|body|:host)$/i;
 
