@@ -1126,7 +1126,9 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
 }
 
 export const isCoursesPath = (pathname: string): boolean =>
-  /^\/(__courses|courses|deleted-courses|course-categories|progress)(\/|$)/.test(pathname);
+  /^\/(__courses|courses|deleted-courses|course-categories|enrolments|progress)(\/|$)/.test(
+    pathname,
+  );
 
 /** Answers one course, enrolment or progress request, or one of a test's control requests. */
 export async function answerCourses(

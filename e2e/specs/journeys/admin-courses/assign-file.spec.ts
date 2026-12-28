@@ -6,6 +6,7 @@ import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
 import { ASSIGN_PATH, AssignFilePage } from '../../../pages/assign-file-page';
+import { CoursesPage } from '../../../pages/courses-page';
 
 const TO_ASSIGN = 'To assign (3)';
 const LEFT_OUT = "Lines that can't be used (4)";
@@ -90,8 +91,10 @@ test.describe('assigning courses from a file', () => {
     });
 
     await test.step('the course says who has it now, and by when', async () => {
+      const course = new CoursesPage(page);
       await page.goto(`/admin/courses/${COURSES.draft}`);
-      await expect(file.main.getByText(/Ben Carter/).first()).toBeVisible();
+      await course.openTab('People');
+      await expect(file.main.getByRole('button', { name: 'Ben Carter' }).first()).toBeVisible();
     });
   });
 
