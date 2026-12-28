@@ -1,6 +1,9 @@
 import {
   CourseParams,
+  DraftLessonParams,
+  DraftPageParams,
   GroupParams,
+  ModuleParams,
   OrgUnitParams,
   PageParams,
   PersonParams,
@@ -146,6 +149,7 @@ describe('the mcp flag', () => {
     ).toThrow(/path param/);
   });
 
+  const DRAFT = '/courses/:courseId/draft';
   const ALLOWED = [
     ['/me/courses/:courseId', 'signed-in', CourseParams],
     ['/courses/:courseId/content', 'courses.manage', CourseParams],
@@ -155,6 +159,15 @@ describe('the mcp flag', () => {
     ['/org-units/:id/members', overUnits('people.read'), OrgUnitParams],
     ['/progress/courses/:courseId/learners', overUnits('progress.read'), CourseParams],
     ['/progress/people/:id/courses', overUnits('progress.read'), PersonParams],
+  ] as const;
+  const ALLOWED_CHANGES = [
+    [`${DRAFT}/details`, CourseParams],
+    [`${DRAFT}/modules`, CourseParams],
+    [`${DRAFT}/modules/:moduleId`, ModuleParams],
+    [`${DRAFT}/page-lessons`, CourseParams],
+    [`${DRAFT}/link-lessons`, CourseParams],
+    [`${DRAFT}/lessons/:lessonId`, DraftLessonParams],
+    [`${DRAFT}/pages/:pageId`, DraftPageParams],
   ] as const;
   const read = (path: string, access: Access, params?: z.ZodType, query?: z.ZodType) => () =>
     testApp((api) => {
@@ -187,6 +200,45 @@ describe('the mcp flag', () => {
       expect(read('/people/:id', access, PersonParams)).toThrow(/path param/);
     }
   });
+
+  interface Change {
+    access?: Access;
+    params?: z.ZodType;
+    body?: z.ZodType;
+  }
+  const change =
+    (path: string, { access = 'courses.manage', params, body }: Change) =>
+    () =>
+      testApp((api) => {
+        const input = { params, body, response: Ok, handler: ok, mcp: WRITES };
+        api.route({ method: 'post', path, access, ...input });
+      });
+
+  it.each(ALLOWED_CHANGES)('is allowed on a change to a draft at %s', (path, params) => {
+    const body = z.strictObject({ title: z.string() });
+    expect(change(path, { params, body })).not.toThrow();
+  });
+
+  it.each(ALLOWED_CHANGES)('is refused on %s with anything else', (path, params) => {
+    for (const declared of [
+      change(path, { params, access: 'progress.read' }),
+      change(path, {}),
+      change(path, { params: z.object({ courseId: z.string() }) }),
+      change(path, { params, body: z.strictObject({ courseId: z.string() }) }),
+      change(`${path}/more`, { params }),
+      read(path, 'courses.manage', params),
+    ]) {
+      expect(declared).toThrow(/path param/);
+    }
+  });
+
+  it.each(['publish', 'delete', 'enrolments', 'draft'])(
+    'is refused on a change at /courses/:courseId/%s, which nobody allowed',
+    (what) => {
+      const path = `/courses/:courseId/${what}`;
+      expect(change(path, { params: CourseParams })).toThrow(/path param/);
+    },
+  );
 
   it.each(['/courses/:courseId', '/courses/:courseId/modules'])(
     'is refused on %s, which nobody allowed, even with the ids of a course',

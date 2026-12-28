@@ -17,10 +17,11 @@ function logAs(caller: Caller, failed: boolean, msg: string, fields: Record<stri
   });
 }
 
-/** One line per tool call: the tool, status and, on failure, the error code and reason. */
+/** One line per tool call: tool, assistant, status and, on failure, the error code and reason. */
 export function logToolCall(caller: Caller, fields: Record<string, unknown>): void {
   const failed = typeof fields.status === 'number' && fields.status >= 500;
-  logAs(caller, failed, 'mcp tool call', fields);
+  const assistant = caller.principal.assistant?.client;
+  logAs(caller, failed, 'mcp tool call', { ...fields, assistant });
 }
 
 /** One line per tool list: how many tools the caller was offered. */

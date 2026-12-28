@@ -8,6 +8,13 @@ const at =
   (path: (ids: Things) => string, body?: (ids: Things) => object, type?: string): With =>
   (ids) => ({ path: path(ids), ...(body && { body: body(ids) }), type });
 
+/** A change to a course that isn't published, made from its first revision. */
+const draft = (change: string | ((ids: Things) => string), body: (ids: Things) => object): With =>
+  at(
+    (a) => `/courses/${a.draftCourse}/draft/${typeof change === 'string' ? change : change(a)}`,
+    (a) => ({ revision: 0, ...body(a) }),
+  );
+
 const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
 const NEW_ITEM = { title: 'New', content: { ...LINK } };
 const PICTURE = { contentType: 'image/png', data: 'iVBORw0KGgo=' };
@@ -227,6 +234,36 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/drafts': at(
     () => '/courses/drafts',
     () => ({ title: 'New' }),
+  ),
+  'POST /courses/:courseId/draft/details': at(
+    (a) => `/courses/${a.draftCourse}/draft/details`,
+    () => ({ detailsRevision: 'an old one', title: 'New' }),
+  ),
+  'POST /courses/:courseId/draft/modules': draft('modules', () => ({ title: 'New' })),
+  'POST /courses/:courseId/draft/modules/:moduleId': draft(
+    (a) => `modules/${a.draftModule}`,
+    () => ({ title: 'New', position: 1 }),
+  ),
+  'POST /courses/:courseId/draft/page-lessons': [
+    draft('page-lessons', (a) => ({ moduleId: a.draftModule, title: 'New', markdown: 'New' })),
+    draft('page-lessons', (a) => ({
+      moduleId: a.draftModule,
+      title: 'New',
+      markdown: `![](picture:${a.pagePicture})`,
+    })),
+  ],
+  'POST /courses/:courseId/draft/link-lessons': draft('link-lessons', (a) => ({
+    moduleId: a.draftModule,
+    title: 'New',
+    url: LINK.url,
+  })),
+  'POST /courses/:courseId/draft/lessons/:lessonId': draft(
+    (a) => `lessons/${a.draftItem}`,
+    (a) => ({ moduleId: a.draftModule, title: 'New', position: 1 }),
+  ),
+  'POST /courses/:courseId/draft/pages/:pageId': at(
+    (a) => `/courses/${a.draftCourse}/draft/pages/${a.draftPage}`,
+    () => ({ pageRevision: 1, nextBlock: null, markdown: 'New' }),
   ),
   'POST /courses': [
     at(
