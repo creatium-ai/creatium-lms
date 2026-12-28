@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
+import { seedCmi5Package } from '../../../__tests__/cmi5-seeds.js';
+import { seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
+import { seedScormPackage } from '../../../__tests__/scorm-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import { packageLeftovers } from '../../../schema.js';
+import { deleteCourse } from '../../delete.js';
 import {
   expectFiles,
   FilesGoneError,
@@ -65,3 +69,17 @@ it('says nothing of the files of another company', async () => {
   expect(await isStillExpected(t.db, other, files)).toBe(false);
   expect(await renewExpectedFiles(t.db, other, files)).toBe(false);
 });
+
+it.each([
+  ['SCORM', seedScormPackage],
+  ['cmi5', seedCmi5Package],
+] as const)(
+  'keeps a noted %s package when its only course can still be restored',
+  async (_, seedPackage) => {
+    const course = await seedCourse(t.db, org);
+    const { storagePrefix } = await seedPackage(t.db, org, course);
+    await expectFiles(t.db, org, [storagePrefix]);
+    expect(await deleteCourse(t.db, unnamed(org), course)).toBe('deleted');
+    expect(await isNoted(storagePrefix)).toBe(false);
+  },
+);
