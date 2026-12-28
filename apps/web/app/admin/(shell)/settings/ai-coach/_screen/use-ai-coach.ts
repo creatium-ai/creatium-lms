@@ -1,17 +1,16 @@
 'use client';
 
-import { CoachUrl, type AiCoachBody, type PictureBody } from '@open-lms/contracts';
+import { CoachUrl, type AiCoachBody } from '@open-lms/contracts';
 import { useState } from 'react';
 import type { AiCoachView } from '../../../../../_api/ai-coach';
 import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import type { Message } from '../../../brand/_screen/Outcome';
-import { shrink } from '../../../brand/_screen/shrink';
-import { whyNot } from '../../../brand/_screen/why-not';
 import { fieldsToSend } from '../../../../_form/fields-to-send';
 import { useLostSaves } from '../../../../_form/useLostSaves';
-import { changeCoachAction, changeCoachPictureAction } from './actions';
-import type { AiCoachResult } from './change';
+import { changeCoachAction } from './actions';
+import type { AiCoachPictureResult } from './change';
 import { COPY, failureOf } from './copy';
+import { usePicture } from './use-picture';
 
 export interface Draft {
   isOn: boolean;
@@ -47,8 +46,8 @@ const draftAfter = (draft: Draft, before: Known, now: AiCoachView): Draft => ({
   ...only(draft, changedFields(draft, before)),
 });
 
-interface Part {
-  send: () => Promise<AiCoachResult>;
+export interface Part {
+  send: () => Promise<AiCoachPictureResult>;
   /** No answer came, so it may be saved. */
   onLost: () => void;
 }
@@ -62,7 +61,7 @@ interface Heard {
 async function sendAll(parts: readonly Part[], heard: Heard) {
   for (const { send, onLost } of parts) {
     // A call that never left throws; the person needs the same words as for no answer.
-    const result = await send().catch((): AiCoachResult => ({ kind: 'unreachable' }));
+    const result = await send().catch((): AiCoachPictureResult => ({ kind: 'unreachable' }));
     if (result.kind === 'unreachable') {
       onLost();
       heard.onLost();
@@ -74,12 +73,6 @@ async function sendAll(parts: readonly Part[], heard: Heard) {
   }
   return null;
 }
-
-/** A picture chosen here and not saved. Null: go back to none of our own. */
-type Picked = PictureBody | null | undefined;
-
-const shown = (picked: Picked, saved: string | null): string | null =>
-  picked === undefined ? saved : picked && `data:${picked.contentType};base64,${picked.data}`;
 
 const messageOf = (failure: string | null): Message =>
   failure === null ? { tone: 'done', text: COPY.saved } : { tone: 'failed', text: failure };
@@ -115,30 +108,10 @@ function useDraft(current: AiCoachView) {
   return { saved, draft, setDraft, take, parts: fields.length === 0 ? [] : [part] };
 }
 
-function usePicture(saved: string | null) {
-  const [picked, setPicked] = useState<Picked>();
-  const { lost, lose, forget } = useLostSaves<Picked>();
-  const part = (body: PictureBody | null): Part => ({
-    send: () => changeCoachPictureAction(body),
-    onLost: () => lose(body),
-  });
-  return {
-    shown: shown(picked, saved),
-    parts: picked === undefined ? [] : [part(picked)],
-    pick: setPicked,
-    // With none in use, taking back the one just chosen changes nothing.
-    remove: () => setPicked(saved === null && lost.length === 0 ? undefined : null),
-    settle: () => {
-      setPicked(undefined);
-      forget();
-    },
-  };
-}
-
 /** The coach in use, what was changed here and not saved, and what came of saving. */
 export function useAiCoach(current: AiCoachView) {
   const { saved, draft, setDraft, take, parts: settings } = useDraft(current);
-  const picture = usePicture(saved.picture);
+  const picture = usePicture(saved, take);
   const { busy, message, setMessage, run } = useSaving();
   const leaveStale = useFreshAfterLeaving();
   const url = draft.url.trim();
@@ -152,13 +125,6 @@ export function useAiCoach(current: AiCoachView) {
       }
       return failure;
     });
-  const pick = async (file: File): Promise<void> => {
-    const body = await shrink(file, 'coach');
-    setMessage(body ? null : { tone: 'failed', text: COPY[await whyNot(file)] });
-    if (body) {
-      picture.pick(body);
-    }
-  };
   return {
     draft,
     isBadLink,
@@ -167,12 +133,17 @@ export function useAiCoach(current: AiCoachView) {
     busy,
     message,
     save,
-    pick,
+    pick: async (file: File): Promise<void> => setMessage(await picture.choose(file)),
     set: (change: Partial<Draft>) => {
       setMessage(null);
       setDraft((now) => ({ ...now, ...change }));
     },
     removePicture: picture.remove,
+    theirs: picture.theirs,
+    keepTheirs: () => {
+      setMessage(null);
+      picture.settle();
+    },
   };
 }
 

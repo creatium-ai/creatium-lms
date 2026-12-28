@@ -30,7 +30,7 @@ const CHANGES = [
   },
   {
     name: 'deleted',
-    use: () => useDeleteCourse(COURSE, vi.fn()).confirm,
+    use: () => useDeleteCourse(COURSE, vi.fn()).confirm.bind(null, false),
     said: { kind: 'deleted' },
     next: '/admin/courses?deleted=1',
   },

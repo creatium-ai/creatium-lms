@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { aCourse, aToolCourse } from '../../../../test/courses';
+import { useAssign, type Choice } from '../courses/_assigned/useAssign';
 import { useUnassign } from '../courses/_assigned/useUnassign';
 import { useCopyCourse } from '../courses/_course/useCopyCourse';
 import { useDeleteCourse } from '../courses/_course/useDeleteCourse';
@@ -15,8 +16,11 @@ import { useChangeTool } from '../courses/_tool/useChangeTool';
 const { answer, describeBackAfterNoAnswer, router, screenOf } = await vi.hoisted(
   () => import('../../../../test/left-after-no-answer'),
 );
+const COUNTS = vi.hoisted(() => ({ people: 3, alreadyEnrolled: 0, wouldEnrol: 3 }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../courses/_actions/actions', () => ({
+  assignCourseAction: answer,
+  countAssignmentAction: () => Promise.resolve({ kind: 'counted', ...COUNTS }),
   publishCourseAction: answer,
   unassignCourseAction: answer,
   copyCourseAction: answer,
@@ -26,6 +30,8 @@ vi.mock('../courses/_actions/actions', () => ({
 vi.mock('../courses/_library/change/actions', () => ({ archiveItemAction: answer }));
 
 const ROW = { id: 'r1', name: 'Sales', caption: 'Group', due: { kind: 'none' } } as const;
+const GROUP = { kind: 'group', id: 'g1', name: 'Sales', memberCount: 3 } as const;
+const CHOICE: Choice = { courseId: 'c1', audience: GROUP, includeBelow: true, picked: 'Sales' };
 const ITEM = { id: 'i1', title: 'Our pricing page' } as LibraryCard;
 const FORBIDDEN = { refused: { kind: 'forbidden' } };
 const closing = { onSaved: vi.fn(), onClose: vi.fn() };
@@ -59,12 +65,12 @@ describeBackAfterNoAnswer([
   screenOf(
     'a course that is deleted',
     () => useDeleteCourse(aCourse(), vi.fn()),
-    (now) => now.confirm(),
+    (now) => now.confirm(false),
     FORBIDDEN,
   ),
   screenOf(
     'the tool a course opens',
-    () => useChangeTool(aToolCourse(), 0),
+    () => useChangeTool(aToolCourse(), 0, () => undefined),
     (now) => now.submit(),
     { ...FORBIDDEN, first: (now) => now.link('https://tool.example.com/another') },
   ),
@@ -73,6 +79,12 @@ describeBackAfterNoAnswer([
     () => useItemChanges({} as LibraryView, vi.fn()),
     (now) => now.archive(ITEM),
     FORBIDDEN,
+  ),
+  screenOf(
+    'giving a course to a group',
+    () => useAssign(vi.fn()),
+    (now) => now.save(),
+    { ...FORBIDDEN, first: (now) => now.choose(CHOICE) },
   ),
   screenOf(
     'taking a course from a group',

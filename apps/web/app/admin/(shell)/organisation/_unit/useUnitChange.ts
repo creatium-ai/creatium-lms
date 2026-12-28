@@ -9,6 +9,7 @@ import { changeUnitAction } from '../_actions/actions';
 import type { UnitAction, UnitReason } from '../_actions/rules';
 import { resultCopy, type ShownResult } from '../_copy/changes';
 import { useOrgTree } from '../_tree/TreeProvider';
+import { showAsItIs } from './changed-by-others';
 
 export interface UnitChange {
   busy: boolean;
@@ -16,8 +17,20 @@ export interface UnitChange {
   error: string | null;
   /** The reason the API gave for refusing the last change, or null. */
   refused: UnitReason | null;
-  run: (action: UnitAction) => Promise<void>;
+  /** How it ended, or null when another change was still on its way. */
+  run: (action: UnitAction) => Promise<ShownResult | null>;
   clear: () => void;
+}
+
+/** What the dialog says of the last change that was not made. */
+function useProblem() {
+  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState<UnitReason | null>(null);
+  const clear = (): void => {
+    setError(null);
+    setRefused(null);
+  };
+  return { error, setError, refused, setRefused, clear };
 }
 
 async function send(action: UnitAction): Promise<ShownResult> {
@@ -53,15 +66,14 @@ export function useUnitChange(
 ): UnitChange {
   const tree = useOrgTree();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [refused, setRefused] = useState<UnitReason | null>(null);
+  const { setError, setRefused, ...shown } = useProblem();
   const sending = useRef(false);
   const leaveStale = useFreshAfterLeaving();
   const ask = useAsk();
 
-  const run = async (action: UnitAction): Promise<void> => {
+  const run = async (action: UnitAction): Promise<ShownResult | null> => {
     if (sending.current) {
-      return;
+      return null;
     }
     sending.current = true;
     setBusy(true);
@@ -73,6 +85,8 @@ export function useUnitChange(
     setRefused(result.kind === 'refused' ? result.refusal.reason : null);
     if (result.kind === 'done') {
       onDone(result.unit);
+    } else if (result.kind === 'changed_meanwhile' && result.unit) {
+      showAsItIs(tree, result.unit);
     } else if (result.kind === 'gone' && action.kind !== 'create') {
       close();
       tree.dispatch({ type: 'deleted', id: action.id });
@@ -81,10 +95,7 @@ export function useUnitChange(
     } else if (result.kind === 'unreachable') {
       leaveStale();
     }
+    return result;
   };
-  const clear = (): void => {
-    setError(null);
-    setRefused(null);
-  };
-  return { busy, error, refused, run, clear };
+  return { busy, run, ...shown };
 }

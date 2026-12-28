@@ -11,7 +11,7 @@ interface Answer {
 }
 export interface Screen {
   name: string;
-  open: () => { press: () => Promise<unknown>; leave: () => void };
+  open: () => Promise<{ press: () => Promise<unknown>; leave: () => void }>;
   /** What the action says when the LMS gave it no answer. */
   unsure: Answer;
   /** What it says when nothing was changed. */
@@ -36,9 +36,10 @@ export const screenOf = <T>(
   name,
   unsure,
   refused,
-  open: () => {
+  open: async () => {
     const { result, unmount } = renderHook(use);
-    act(() => first?.(result.current));
+    // It may itself ask the LMS something first, as choosing who gets a course does.
+    await act(async () => first?.(result.current));
     return { press: () => press(result.current), leave: unmount };
   },
 });
@@ -48,7 +49,7 @@ const lost = (): Promise<never> => Promise.reject(new Error('connection lost'));
 async function leftBeforeTheAnswer(one: Screen): Promise<void> {
   let lose = (): void => undefined;
   answer.mockReturnValue(new Promise((_, reject) => (lose = () => reject(new Error('lost')))));
-  const { press, leave } = one.open();
+  const { press, leave } = await one.open();
   let pressed: Promise<unknown> = Promise.resolve();
   act(() => void (pressed = press()));
   leave();
@@ -71,7 +72,7 @@ export function describeBackAfterNoAnswer(screens: readonly Screen[]): void {
         ['the LMS gave none', () => Promise.resolve(one.unsure)],
       ])('when %s: the pages go when the person leaves', async (_how, comes) => {
         answer.mockImplementation(comes);
-        const { press, leave } = one.open();
+        const { press, leave } = await one.open();
         await act(press);
         // Drawn anew now, a page would lose the message about it while the LMS is down.
         expect(router.refresh).not.toHaveBeenCalled();
@@ -84,7 +85,7 @@ export function describeBackAfterNoAnswer(screens: readonly Screen[]): void {
 
       it('but they stay when nothing was changed', async () => {
         answer.mockResolvedValue(one.refused);
-        const { press, leave } = one.open();
+        const { press, leave } = await one.open();
         await act(press);
         leave();
         expect(answer).toHaveBeenCalledTimes(1);

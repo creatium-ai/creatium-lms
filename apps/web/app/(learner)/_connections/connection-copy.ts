@@ -1,7 +1,5 @@
 import type { ConnectorState } from '@open-lms/contracts';
-import { UNSURE_MESSAGE } from '../../_ui/lost-answer';
 import type { ClientFailure } from '../_client/learner-api';
-import { mayBeSaved } from '../_client/may-be-saved';
 import type { Connector } from '../_learning/model';
 
 const ABOUT: Readonly<Record<string, string>> = {
@@ -94,6 +92,13 @@ export const notConnected = (item: Connector): Connector => ({
   detail: null,
 });
 
+/** One that may have changed since: no state is shown as certain, not even the old one. */
+export const notKnown = (item: Connector): Connector => ({
+  ...item,
+  state: 'Not known',
+  detail: null,
+});
+
 /** Why a click did not work. The API's own words never reach the page, so these stand for them. */
 export function startFailure({ code }: ClientFailure, name: string): string {
   return code === 'not_found'
@@ -111,16 +116,14 @@ export const coachesSaid = (name: string, allowed: boolean): string =>
   allowed
     ? `Coaches and roleplays may use ${name}.`
     : `Coaches and roleplays no longer use ${name}.`;
+export const COACHES_FAILURE = 'That was not saved. Try again.';
 
-/** Why a change of an account did not work: `refused`, unless it may have been made. */
-const whyNot = (failure: ClientFailure, refused: string): string =>
-  mayBeSaved(failure) ? UNSURE_MESSAGE : refused;
+/** For a change whose answer was lost, when what is stored could not be read either. */
+export const NOBODY_KNOWS =
+  'No answer came, so this may or may not be saved. Look again to find out.';
 
-export const shareFailure = (failure: ClientFailure): string =>
-  whyNot(failure, 'That was not saved. Try again.');
-
-export const removeFailure = (failure: ClientFailure, name: string): string =>
-  whyNot(failure, `${name} could not be disconnected. Try again.`);
+export const removeFailure = (name: string): string =>
+  `${name} could not be disconnected. Try again.`;
 
 /** Said to someone who came back without having finished at the provider. */
 export const notFinished = (name: string): string =>
@@ -131,6 +134,14 @@ export const refusedBy = (name: string | null): string =>
   name === null
     ? 'The sign-in was refused, so nothing was connected. Tell your admin: the app there needs a fix.'
     : `${name} refused the sign-in, so nothing was connected. Tell your admin: the app at ${name} needs a fix.`;
+
+export const NOT_CONNECTED = 'Your account is not connected';
+
+/** For a last step whose answer was lost, when what is stored could not be read either. */
+export const MAYBE_CONNECTED = {
+  title: 'Your account may be connected',
+  text: 'No answer came, so nobody can say yet whether your account is connected. Look again in a moment.',
+} as const;
 
 export function finishFailure({ code }: ClientFailure): string {
   switch (code) {
