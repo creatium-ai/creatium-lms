@@ -15,6 +15,8 @@ const TWO_PAGES = 40;
 const FOR_A_COURSE = 10;
 /** What a wide window still shows of the page above and under the dialog, in px. */
 const AROUND = 64;
+/** However high the window is, the dialog is not higher than this, in px. */
+const HIGHEST = 790;
 
 const search = (dialog: Locator) => dialog.getByRole('searchbox', { name: 'Search the library' });
 
@@ -67,6 +69,7 @@ test('the items are side by side, and only they scroll', async ({
     ? [{ width: 390, height: 844, across: 1 }]
     : [
         { width: 1440, height: 900, across: 4 },
+        { width: 1440, height: 720, across: 4 },
         { width: 880, height: 900, across: 3 },
         { width: 640, height: 900, across: 2 },
       ];
@@ -82,7 +85,7 @@ test('the items are side by side, and only they scroll', async ({
     await expect(courses.dialogButton('Add lesson')).toBeInViewport();
     const box = await dialog.boundingBox();
     if (!isMobile) {
-      expect(box?.height).toBeLessThanOrEqual(size.height - AROUND);
+      expect(box?.height).toBeLessThanOrEqual(Math.min(HIGHEST, size.height - AROUND));
     }
     await expectSound(page);
   }
