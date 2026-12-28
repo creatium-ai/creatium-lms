@@ -20,8 +20,9 @@ const GOOGLE = 'google';
 /** Straight to a sign-in of the company's own. It needs no email first. */
 function ProviderButton({ alias, label, short }: SignInProvider & { short: boolean }): JSX.Element {
   const google = alias === GOOGLE;
+  const Choice = google || short ? Button : S.NamedProvider;
   return (
-    <Button
+    <Choice
       type="submit"
       variant="secondary"
       size="lg"
@@ -31,7 +32,7 @@ function ProviderButton({ alias, label, short }: SignInProvider & { short: boole
       startIcon={google ? <GoogleMark /> : <LockMark />}
     >
       {google ? C.google : companyName(short, label ?? alias)}
-    </Button>
+    </Choice>
   );
 }
 

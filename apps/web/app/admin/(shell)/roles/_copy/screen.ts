@@ -1,4 +1,5 @@
-import { NO_ROLE, type Role } from '@open-lms/contracts';
+import { AUDIT_LIMITS, NO_ROLE, type Role } from '@open-lms/contracts';
+import type { FileProblem } from '../../../_ui/useFileExport';
 import { ROLE_BLOCK_COPY } from '../../people/_copy/reasons';
 import { roleLabel } from '../../people/_copy/roles';
 import type { HolderBlock } from '../_rules/holders';
@@ -8,6 +9,14 @@ import type { RoleCount } from '../_state/load';
 export const EYEBROW = 'Roles';
 export const TITLE = 'Roles';
 export const DESCRIPTION = 'What each person can see and do.';
+export const EXPORT = 'Export all roles (CSV)';
+const EXPORT_FAILED = 'Could not download the role report. Try again.';
+export const EXPORT_PROBLEMS: Record<FileProblem, string> = {
+  too_broad: `The report exceeds the limit of ${AUDIT_LIMITS.exportRows.toLocaleString('en-US')} role assignments. Choose a role on this page to see who has it.`,
+  refused: 'You no longer have permission to export roles.',
+  gone: EXPORT_FAILED,
+  failed: EXPORT_FAILED,
+};
 export const TABLE_TITLE = 'Who can do what';
 export const PICK_ROLE = 'Roles';
 export const GIVE_THIS = 'Give this role';

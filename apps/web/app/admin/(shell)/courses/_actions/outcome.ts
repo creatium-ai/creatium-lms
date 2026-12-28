@@ -11,6 +11,8 @@ export type Failure =
   | { kind: 'gone' }
   /** The API said no for a reason of the course's state (409). */
   | { kind: 'conflict' }
+  /** The page showed a draft, and learners would get what was sent at once by now. */
+  | { kind: 'published_meanwhile' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
   /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
@@ -35,6 +37,7 @@ export function failureOf(failure: ApiFailure): Exclude<
   Failure,
   {
     kind:
+      | 'published_meanwhile'
       | 'not_in_library'
       | 'tool_refused'
       | 'tools_off'

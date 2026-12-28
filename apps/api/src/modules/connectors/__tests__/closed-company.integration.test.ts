@@ -3,29 +3,12 @@ import { eq } from 'drizzle-orm';
 import { afterEach, expect, it, vi } from 'vitest';
 import { hubspotProvider } from '@open-lms/connectors/providers';
 import { schema } from '@open-lms/db';
-import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
-import { secretBox, type SecretBox } from '../secret-box.js';
+import { openTestDb } from '@open-lms/db/testing';
+import { secretBox } from '../secret-box.js';
 import { syncDue } from '../sync.js';
+import { connect } from './connected.js';
 
 afterEach(() => vi.unstubAllGlobals());
-
-async function connect({ db }: OpenTestDb, box: SecretBox, at: number) {
-  const organisationId = await seedOrganisation(db);
-  const userId = await seedPerson(db, organisationId, { status: 'active' });
-  const owner = { organisationId, provider: 'hubspot' };
-  await db.insert(schema.connectorApps).values({
-    ...owner,
-    clientId: 'sample',
-    ...box.seal('sample', { ...owner, use: 'app' }),
-  });
-  await db.insert(schema.connectorConnections).values({
-    ...owner,
-    userId,
-    ...box.seal('sample', { ...owner, userId }),
-    nextSyncAt: new Date(at),
-  });
-  return organisationId;
-}
 
 it('stops before another provider request after closure and continues the next company', async () => {
   const t = await openTestDb();

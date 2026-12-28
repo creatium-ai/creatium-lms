@@ -44,6 +44,8 @@ export type CreatiumCourseBody = z.infer<typeof CreatiumCourseBody>;
 export const CREATIUM_COURSE_STATUSES = ['making', 'ready', 'failed'] as const;
 
 export const CREATIUM_COURSE_PROBLEMS = [
+  /** Whoever asked, or their assistant, may no longer do so. */
+  'not_allowed',
   'key_missing',
   'key_refused',
   'no_access',

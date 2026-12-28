@@ -10,18 +10,10 @@ import {
   type CountResult,
   type UnassignResult,
 } from './assign';
-import {
-  addCourse,
-  addToolCourse,
-  changeCourse,
-  publishCourse,
-  sendPicture,
-  type PublishResult,
-  type SaveResult,
-} from './change';
+import { addCourse, addToolCourse, changeCourse, sendPicture, type SaveResult } from './change';
 import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
-import { setDates, type DatesResult } from './dates';
+import { setBulkDue, setDates, type DatesResult, type DueAnswer } from './dates';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
 import {
   enrolRound,
@@ -38,6 +30,7 @@ import {
   type FoundResult,
   type ModulesAnswer,
 } from './modules';
+import { publishCourse, type PublishResult } from './publish';
 import { changeTool, type ChangeToolResult } from './tool';
 import type { Found } from '../../people/_pick/find';
 import type { Enrolled } from '../_enrol/rounds';
@@ -64,8 +57,12 @@ export async function sendPictureAction(id: string, picture: unknown): Promise<S
   return sendPicture(id, picture);
 }
 
-export async function publishCourseAction(id: string, published: boolean): Promise<PublishResult> {
-  return publishCourse(id, published);
+export async function publishCourseAction(
+  id: string,
+  published: boolean,
+  seen?: number,
+): Promise<PublishResult> {
+  return publishCourse(id, published, seen);
 }
 
 export async function copyCourseAction(
@@ -76,8 +73,8 @@ export async function copyCourseAction(
   return makeCopy(id, shownPhoto, key);
 }
 
-export async function deleteCourseAction(id: string): Promise<DeleteResult> {
-  return removeCourse(id);
+export async function deleteCourseAction(id: string, wasPublished: boolean): Promise<DeleteResult> {
+  return removeCourse(id, wasPublished);
 }
 
 export async function readModulesAction(id: string): Promise<ModulesAnswer> {
@@ -113,6 +110,10 @@ export async function changeDatesAction(
   change: unknown,
 ): Promise<DatesResult> {
   return setDates(courseId, userId, change);
+}
+
+export async function changeBulkDueAction(input: unknown): Promise<DueAnswer[]> {
+  return setBulkDue(input);
 }
 
 export async function changeOwnDueAction(

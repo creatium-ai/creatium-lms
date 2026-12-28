@@ -1,3 +1,9 @@
+/**
+ * For `keys`, where anybody can send new ones. They are looked through at each try, so more of them
+ * would make every request wait.
+ */
+export const MOST_STRANGERS = 10_000;
+
 export interface AttemptLimit {
   /** How many tries one key gets within `windowMs`. */
   most: number;

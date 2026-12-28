@@ -1,7 +1,9 @@
 import { PersonChangesBody, type Person } from '@open-lms/contracts';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { fieldsToSend } from '../../../_form/fields-to-send';
-import { useLostSaves } from '../../../_form/useLostSaves';
+import type { Change, Heard } from '../../../_form/save-seen';
+import { useSeen } from '../../../_form/useSeen';
+import type { Part } from '../../courses/_form/keep-parts';
+import { quoted } from '../../courses/_form/their-changes';
 import { FIELDS, type Field } from '../_actions/fields';
 import { FIELD_COPY, REASON_COPY } from '../_copy/reasons';
 import type { PersonEdit } from './rules';
@@ -9,7 +11,7 @@ import type { PersonChanges, SentResult } from './usePersonChanges';
 
 type Errors = Partial<Record<Field, string>>;
 
-type Details = Required<PersonEdit>;
+type Details = Record<Field, string>;
 
 /** Both as a save stores them. What is stored already can be older than that. */
 const cleaned = (name: string, email: string): Details => ({
@@ -17,13 +19,28 @@ const cleaned = (name: string, email: string): Details => ({
   email: email.trim().toLowerCase(),
 });
 
-/** Only what the form has to send; null when that is nothing. */
-function editOf(mine: Details, opened: Details, lost: readonly Details[], isEmailFixed: boolean) {
-  const fields = fieldsToSend(mine, opened, lost).filter(
-    (field) => !(field === 'email' && isEmailFixed),
-  );
-  const edit: PersonEdit = Object.fromEntries(fields.map((field) => [field, mine[field]]));
-  return fields.length > 0 ? edit : null;
+const detailsOf = ({ displayName, email }: Person): Details => cleaned(displayName ?? '', email);
+
+const NAME: Part<Details> = {
+  label: 'Name',
+  fields: ['displayName'],
+  say: ({ displayName }) => quoted(displayName),
+};
+const EMAIL: Part<Details> = {
+  label: 'Email',
+  fields: ['email'],
+  say: ({ email }) => quoted(email),
+};
+
+/** The API compares only the email. */
+const editOf = ({ was, ...edit }: Change<Details>): PersonEdit =>
+  was.email === undefined ? edit : { ...edit, was: { email: was.email } };
+
+function heard(result: SentResult | null): Heard<Details> {
+  if (result?.kind === 'refused' && result.reason === 'email_moved') {
+    return { kind: 'moved', now: result.person && detailsOf(result.person) };
+  }
+  return { kind: result?.kind === 'unreachable' ? 'lost' : 'other' };
 }
 
 const errorsFor = (fields: readonly string[]): Errors =>
@@ -64,10 +81,8 @@ function useFocusFirstError(errors: Errors, inputs: Inputs): void {
   }, [errors, inputs]);
 }
 
-export function useEditForm({ person, changes, onClose }: EditFormProps) {
-  // The page can be drawn again with someone else's change while this is open.
-  const [opened] = useState(() => cleaned(person.displayName ?? '', person.email));
-  const { lost, lose } = useLostSaves<Details>();
+/** What is typed, and what is wrong with it. */
+function useDetails(person: Person) {
   const [name, setName] = useState(person.displayName ?? '');
   const [email, setEmail] = useState(person.email);
   const [errors, setErrors] = useState<Errors>({});
@@ -75,32 +90,50 @@ export function useEditForm({ person, changes, onClose }: EditFormProps) {
   const emailInput = useRef<HTMLInputElement>(null);
   const [inputs] = useState<Inputs>(() => ({ displayName, email: emailInput }));
   useFocusFirstError(errors, inputs);
-  const hear = (result: SentResult | null, sent: Details): void => {
-    if (result?.kind === 'done') {
+  const show = (values: Details): void => {
+    setName(values.displayName);
+    setEmail(values.email);
+  };
+  return { name, setName, email, setEmail, errors, setErrors, inputs, show };
+}
+
+export function useEditForm({ person, changes, onClose }: EditFormProps) {
+  // The page can be drawn again with someone else's change while this is open.
+  const seen = useSeen(detailsOf(person));
+  const parts = person.hasSignedIn ? [NAME] : [NAME, EMAIL];
+  const { show, setErrors, ...details } = useDetails(person);
+  const hear = (result: SentResult | null | undefined): void => {
+    // Left out when all is as it was typed already.
+    if (result === undefined || result?.kind === 'done') {
       onClose();
       return;
     }
-    if (result?.kind === 'unreachable') {
-      lose(sent);
-    }
-    setEmail((typed) => fixedEmailOf(result) ?? typed);
+    details.setEmail((typed) => fixedEmailOf(result) ?? typed);
     setErrors(errorsOf(result) ?? {});
   };
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
-    const mine = cleaned(name, email);
-    const edit = editOf(mine, opened, lost, person.hasSignedIn);
-    if (edit === null) {
+    const mine = cleaned(details.name, details.email);
+    const change = seen.changeOf(mine, parts);
+    if (change === null) {
       onClose();
       return;
     }
-    const checked = PersonChangesBody.safeParse(edit);
+    const checked = PersonChangesBody.safeParse(editOf(change));
     if (!checked.success) {
       setErrors(errorsFor(checked.error.issues.map((issue) => String(issue.path[0]))));
       return;
     }
     setErrors({});
-    hear(await changes.run({ kind: 'edit', changes: edit }), mine);
+    const saved = await seen.save(mine, {
+      parts,
+      send: (change) => changes.run({ kind: 'edit', changes: editOf(change) }),
+      hear: heard,
+    });
+    if (saved.theirs) {
+      show(saved.values);
+    }
+    hear(saved.answer);
   };
-  return { name, setName, email, setEmail, errors, submit, inputs };
+  return { ...details, submit, theirs: seen.theirs };
 }

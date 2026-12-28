@@ -4,6 +4,7 @@ import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { DELETE_COPY as C } from '../_copy/delete';
 import * as S from './panel-styles';
+import type { CourseState } from './model';
 import { useAnswerInView } from './use-answer-in-view';
 import type { Deleting } from './useDeleteCourse';
 
@@ -18,22 +19,28 @@ export function DeleteCourse({
   title: string;
   deleting: Deleting;
 }): JSX.Element {
-  const [asking, setAsking] = useState(false);
+  // As it was when the question opened: the page can read the course again behind it.
+  const [asked, setAsked] = useState<{ title: string; published: boolean } | null>(null);
   const confirm = async () => {
-    await deleting.confirm();
-    setAsking(false);
+    if (asked !== null) {
+      await deleting.confirm(asked.published);
+      setAsked(null);
+    }
   };
   return (
     <>
-      <S.DeleteButton variant="tertiary" onClick={() => setAsking(true)}>
+      <S.DeleteButton
+        variant="tertiary"
+        onClick={() => setAsked({ title, published: deleting.published })}
+      >
         {C.action}
       </S.DeleteButton>
       <ConfirmDialog
-        open={asking}
+        open={asked !== null}
         tone="danger"
-        onClose={() => setAsking(false)}
+        onClose={() => setAsked(null)}
         onConfirm={() => void confirm()}
-        title={C.title(title)}
+        title={C.title(asked?.title ?? title)}
         message={C.body}
         confirmLabel={C.action}
         loading={deleting.busy}
@@ -42,9 +49,14 @@ export function DeleteCourse({
   );
 }
 
+interface DeleteMessageProps extends Pick<Deleting, 'refused'> {
+  /** That of the course: once it is published, the page gets a button above this. */
+  state: CourseState;
+}
+
 /** Why the course was not deleted. It comes under the button, so it is brought into view. */
-export function DeleteMessage({ refused }: Pick<Deleting, 'refused'>): JSX.Element | null {
-  const place = useAnswerInView(refused);
+export function DeleteMessage({ refused, state }: DeleteMessageProps): JSX.Element | null {
+  const place = useAnswerInView(refused, state);
   return refused === null ? null : (
     <div role="alert" ref={place}>
       <Notice tone="warning">{refused}</Notice>

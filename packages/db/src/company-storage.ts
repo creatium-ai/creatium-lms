@@ -36,7 +36,13 @@ interface Captions {
   language: string;
 }
 
-type Replacing = keyof typeof pictures | Document | CoursePicture | Captions;
+type Replacing = keyof typeof pictures | Document | CoursePicture | Captions | { fontSlot: number };
+
+/** Only a local fixture has the company font table until its migration is allocated. */
+export function localCompanyFonts() {
+  const local = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
+  return local && process.env.LMS_COMPANY_FONT_LOCAL === 'true';
+}
 
 /** The files of an upload are stored once, however many packages play from them. */
 const packageBytes = (table: 'scorm_packages' | 'cmi5_packages') => sql`(select sum(bytes) from (
@@ -74,12 +80,26 @@ export const companyStorageBytes = sql<number>`(
     and (d.registration_id is null or d.document_id <> ${LAUNCH_DATA})), 0)
 )`.mapWith(Number);
 
+/** The same total is used for the operator view and every kind of upload. */
+export function currentStorageBytes() {
+  if (!localCompanyFonts()) {
+    return companyStorageBytes;
+  }
+  return sql<number>`(${companyStorageBytes} +
+    coalesce((select sum(octet_length(bytes)) from brand_fonts
+      where organisation_id = organisations.id), 0))`.mapWith(Number);
+}
+
 function replacedBytes(file: Replacing | undefined) {
   if (!file) {
     return sql`0`;
   }
   if (typeof file === 'string') {
     return pictures[file];
+  }
+  if ('fontSlot' in file) {
+    return sql`(select octet_length(bytes) from brand_fonts
+      where organisation_id = organisations.id and slot = ${file.fontSlot})`;
   }
   if ('courseId' in file) {
     return sql`(select octet_length(bytes) from course_pictures
@@ -109,7 +129,7 @@ export async function checkCompanyStorage(
   }
   const [row] = await db
     .select({
-      used: companyStorageBytes,
+      used: currentStorageBytes(),
       old: sql<number>`coalesce(${replacedBytes(replacing)}, 0)`,
     })
     .from(organisations)

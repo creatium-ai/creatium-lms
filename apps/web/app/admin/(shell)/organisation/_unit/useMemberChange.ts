@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changeMemberAction } from '../_actions/actions';
 import type { MemberChange } from '../_actions/member';
 import { memberChangeDone, memberResultCopy, type ShownMemberResult } from '../_copy/members';
@@ -50,6 +51,12 @@ function outcomeOf(result: ShownMemberResult): MemberOutcome {
   return result.kind === 'not_placed' ? 'try_again' : 'ended';
 }
 
+const answerOf = (result: ShownMemberResult, name: string): MemberAnswer => ({
+  text: memberResultCopy(result, name),
+  done: memberChangeDone(result),
+  unsure: result.kind === 'unreachable',
+});
+
 /**
  * Places people in one unit and removes them, one change at a time. `again` reads the unit's
  * people again; the unit's new count goes to the tree, which holds its own copy of the unit.
@@ -57,6 +64,7 @@ function outcomeOf(result: ShownMemberResult): MemberOutcome {
 export function useMemberChange(unitId: string, again: () => void): MemberChanges {
   const tree = useOrgTree();
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<MemberAnswer | null>(null);
@@ -73,11 +81,11 @@ export function useMemberChange(unitId: string, again: () => void): MemberChange
     sending.current = false;
     setBusy(false);
     const outcome = outcomeOf(result);
-    setAnswer({
-      text: memberResultCopy(result, name),
-      done: memberChangeDone(result),
-      unsure: result.kind === 'unreachable',
-    });
+    const given = answerOf(result, name);
+    setAnswer(given);
+    if (given.unsure) {
+      leaveStale();
+    }
     if (outcome === 'read_again') {
       again();
     }

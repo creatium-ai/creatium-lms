@@ -5,6 +5,7 @@ export type AfterName = (role: string, place: AuditEvent['within']) => string;
 
 /** What someone did with a group or an enrollment, said before the name. */
 export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
+  'role.exported': 'exported the role assignments in',
   'group.created': 'created',
   'group.updated': 'changed',
   'group.deleted': 'deleted',

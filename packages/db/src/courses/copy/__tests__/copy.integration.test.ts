@@ -170,6 +170,19 @@ describe('its modules and lessons', () => {
     expect(await read(pageId)).toEqual(before);
   });
 
+  it('have a page each, also where two lessons of the first course share one', async () => {
+    const { courseId, module } = await divided();
+    const { pageId } = await seedPage(t.db, org);
+    for (const position of [0, 1]) {
+      await seedItem(t.db, module, position, { ...PAGE_ITEM, pageId });
+    }
+    const before = await t.db.$count(lessonPages);
+    const copy = await copied(courseId);
+    const named = (await storedModules.itemsOf(t.db, copy.id)).map((item) => item.pageId);
+    expect(new Set([pageId, ...named]).size).toBe(3);
+    expect(await t.db.$count(lessonPages)).toBe(before + 2);
+  });
+
   it('are all there for a course that holds as much as a course can', async () => {
     const { courseId, module } = await divided({ title: 'x'.repeat(200) });
     const modules: SeededModule[] = [module];

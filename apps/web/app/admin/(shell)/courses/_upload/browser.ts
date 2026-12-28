@@ -5,17 +5,7 @@ import { useEffect, useLayoutEffect } from 'react';
 // What holds a person back uses a layout effect: it is in place the moment the page shows that it
 // is sending. With `useEffect` a click could slip through just before it.
 
-/** Asks before a reload or a closed tab stops an upload. */
-export function useCloseWarning(active: boolean): void {
-  useLayoutEffect(() => {
-    if (!active) {
-      return undefined;
-    }
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [active]);
-}
+export { useCloseWarning } from '../../../../_ui/useCloseWarning';
 
 /** Keeps a phone's screen on while sending: with it off, the phone stops the page. */
 export function useScreenOn(active: boolean): void {

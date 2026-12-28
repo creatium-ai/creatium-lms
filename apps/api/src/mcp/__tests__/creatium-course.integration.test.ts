@@ -2,13 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   startIdentityProvider,
   type FakeIdentityProvider,
 } from '../../__tests__/identity-provider.js';
 import { giveRoleRow, seedSignedIn } from '../../__tests__/people.js';
-import { workOnCreatiumCourses } from '../../modules/creatium/course-work.js';
+import { startCreatiumCourses, workOnCreatiumCourses } from '../../modules/creatium/course-work.js';
 import { creatiumOwner, NO_CREATIUM, type Creatium } from '../../modules/creatium/settings.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { manifest2004 } from '../../scorm/package/__tests__/packages.js';
@@ -37,7 +37,7 @@ afterAll(async () => {
 });
 beforeEach(() => t.db.delete(creatiumCourses));
 
-type Answer = () => Response;
+type Answer = () => Response | Promise<Response>;
 const data = (value: unknown, status = 200): Answer => {
   return () => Response.json({ ok: true, data: value }, { status });
 };
@@ -109,10 +109,13 @@ async function world({ role = 'admin', writes = true, connected = true, playable
   };
   const log = vi.fn();
   /** What the server does by itself, once everything waiting is due. */
-  const work = async () => {
+  const work = async (assistantsWrite = writes) => {
     await t.db.update(creatiumCourses).set({ nextLookAt: sql`now() - interval '1 second'` });
-    await workOnCreatiumCourses(t.db, { creatium, store, log });
+    await workOnCreatiumCourses(t.db, { creatium, store, log, assistantsWrite });
   };
+  /** The server as it runs, which looks for courses that are due by itself. */
+  const start = () =>
+    startCreatiumCourses(t.db, { creatium, store, log, assistantsWrite: writes }, 10);
   const age = (hours: number) =>
     t.db.update(creatiumCourses).set({ createdAt: new Date(Date.now() - hours * 3_600_000) });
   const drafts = () =>
@@ -135,6 +138,7 @@ async function world({ role = 'admin', writes = true, connected = true, playable
     reachingOut,
     log,
     work,
+    start,
     age,
     drafts,
     rows,
@@ -287,6 +291,60 @@ describe('asking for a course', () => {
     await work();
     expect(sent('/lessons')).toHaveLength(1);
     expect((await status()).message).toContain('Look for the lesson in Creatium first');
+  });
+
+  type World = Awaited<ReturnType<typeof world>>;
+  const assistants = (values: Partial<typeof schema.mcpSettings.$inferInsert>) => (w: World) =>
+    t.db.update(schema.mcpSettings).set(values).where(eq(schema.mcpSettings.organisationId, w.org));
+  it.each<[string, (w: World) => Promise<unknown>]>([
+    ['turned off changes by assistants', assistants({ write: false })],
+    ['turned off assistants', assistants({ enabled: false })],
+    ['turned off the assistant they asked', assistants({ claude: false })],
+    ['turned off the course tools', assistants({ groupsOff: ['courses'] })],
+    [
+      'took away the role of who asked',
+      ({ id }) =>
+        t.db.delete(schema.roleAssignments).where(eq(schema.roleAssignments.userId, id)).execute(),
+    ],
+    [
+      'deactivated who asked',
+      ({ id }) =>
+        t.db
+          .update(schema.users)
+          .set({ status: 'deactivated', deactivatedAt: new Date() })
+          .where(eq(schema.users.id, id))
+          .execute(),
+    ],
+  ])('is not sent again once the company %s', async (_what, change) => {
+    const made = await world();
+    const { answers, use, sent, work, rows } = made;
+    answers['/lessons'] = refused(503);
+    await use('create_creatium_course', ASKED);
+    await change(made);
+    await work();
+    expect(sent('/lessons')).toHaveLength(1);
+    expect(await rows()).toMatchObject([
+      { status: 'failed', problem: 'not_allowed', request: null },
+    ]);
+  });
+
+  it('is not sent again once the server lets no assistant make changes', async () => {
+    const { answers, use, sent, work, rows } = await world();
+    answers['/lessons'] = refused(503);
+    await use('create_creatium_course', ASKED);
+    await work(false);
+    expect(sent('/lessons')).toHaveLength(1);
+    expect(await rows()).toMatchObject([
+      { status: 'failed', problem: 'not_allowed', request: null },
+    ]);
+  });
+
+  it('is brought in when Creatium has it, whatever assistants may do since', async () => {
+    const made = await world();
+    await made.use('create_creatium_course', ASKED);
+    await assistants({ write: false })(made);
+    await made.work(false);
+    expect(await made.rows()).toMatchObject([{ status: 'ready' }]);
   });
 
   it('is not sent again once Creatium may have forgotten it', async () => {
@@ -512,6 +570,79 @@ describe('following a course', () => {
     await work();
     expect(log).toHaveBeenCalled();
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/sk_live|Our rules|Ladder/);
+  });
+});
+
+describe('several courses at once', () => {
+  const DOWNLOAD = '/delivery/scorm/lesson/';
+  const stops: (() => Promise<void>)[] = [];
+  afterEach(async () => {
+    await Promise.all(stops.splice(0).map((stop) => stop()));
+  });
+
+  /** Courses that Creatium has finished, whose downloads last until they are let go. */
+  async function downloading(count: number) {
+    const made = await world();
+    const { answers, use, rows, start, sent } = made;
+    const letGo: (() => void)[] = [];
+    answers[`${DOWNLOAD}slow`] = () =>
+      new Promise((resolve) => {
+        letGo.push(() => resolve(new Response(new Uint8Array(PACKAGE))));
+      });
+    await use('create_creatium_course', ASKED);
+    const [{ id: _id, ...row }] = await rows();
+    await t.db.delete(creatiumCourses);
+    const finished = { ...row, jobId: 'job_1', nextLookAt: new Date(0) };
+    /** Straight into the table: one organization cannot ask for this many. */
+    const add = (lessonId: string, title: string) =>
+      t.db.insert(creatiumCourses).values({ ...finished, lessonId, title });
+    for (let nr = 1; nr <= count; nr += 1) {
+      await add('slow', `Slow ${nr}`);
+    }
+    const stop = start();
+    stops.push(async () => {
+      letGo.forEach((go) => go());
+      await stop();
+    });
+    const started = () => sent(`${DOWNLOAD}slow`).map(([url]) => String(url));
+    const ready = async () =>
+      (await rows()).filter(({ status }) => status === 'ready').map(({ title }) => title);
+    return { ...made, add, letGo, stop, started, ready };
+  }
+  const aFewLooks = () => new Promise((resolve) => setTimeout(resolve, 200));
+
+  it('brings in one that falls due while another is still downloading', async () => {
+    const { add, started, ready } = await downloading(1);
+    await vi.waitFor(() => expect(started()).toHaveLength(1));
+    await aFewLooks();
+    await add('lesson-1', 'Quick');
+    await vi.waitFor(async () => expect(await ready()).toEqual(['Quick']), 5000);
+    expect(started()).toHaveLength(1);
+  });
+
+  it('works on three at most, and never on the same one twice', async () => {
+    const { letGo, started, ready } = await downloading(4);
+    await vi.waitFor(() => expect(started()).toHaveLength(3));
+    await aFewLooks();
+    expect(started()).toHaveLength(3);
+    letGo[0]();
+    await vi.waitFor(() => expect(started()).toHaveLength(4), 5000);
+    expect(new Set(started()).size).toBe(4);
+    letGo.forEach((go) => go());
+    await vi.waitFor(async () => expect(await ready()).toHaveLength(4), 5000);
+    expect(started()).toHaveLength(4);
+  });
+
+  it('finishes what it has when it is stopped, and starts no other', async () => {
+    const { add, letGo, stop, started, ready } = await downloading(1);
+    await vi.waitFor(() => expect(started()).toHaveLength(1));
+    const stopped = stop();
+    await add('lesson-1', 'Too late');
+    letGo[0]();
+    await stopped;
+    expect(await ready()).toEqual(['Slow 1']);
+    await aFewLooks();
+    expect(await ready()).toEqual(['Slow 1']);
   });
 });
 

@@ -31,18 +31,23 @@ export interface MockConnection {
   coachesMayUse: boolean;
   /** The one-time state of the sign-in under way. */
   state: string | null;
+  /** True while the first read of the account runs. */
+  reading: boolean;
+  /** How many of the next reads of the list the API fails. */
+  failReads: number;
 }
 
 function stateOf(
   provider: string,
   name: string,
-  { connected, coachesMayUse }: Pick<MockConnection, 'connected' | 'coachesMayUse'>,
+  { connected, coachesMayUse, reading }: Omit<MockConnection, 'offered' | 'state' | 'failReads'>,
 ): ConnectorState {
   const at = connected ? NOW : null;
+  const known = reading ? 'syncing' : 'connected';
   return {
     provider,
     name,
-    status: connected ? 'connected' : 'not_connected',
+    status: connected ? known : 'not_connected',
     problem: null,
     connectedAt: at,
     lastSyncedAt: at,
@@ -52,10 +57,14 @@ function stateOf(
 }
 
 export function listConnections(connection: MockConnection): Answer {
+  if (connection.failReads > 0) {
+    connection.failReads -= 1;
+    return { ok: false, failure: { status: 503, code: 'unavailable' } };
+  }
   if (!connection.offered) {
     return { ok: true, body: { items: [] } satisfies ConnectorList };
   }
-  const none = { connected: false, coachesMayUse: false };
+  const none = { connected: false, coachesMayUse: false, reading: false };
   const others = Object.entries(OTHERS).map(([id, name]) => stateOf(id, name, none));
   const body: ConnectorList = { items: [stateOf(PROVIDER, NAME, connection), ...others] };
   return { ok: true, body };

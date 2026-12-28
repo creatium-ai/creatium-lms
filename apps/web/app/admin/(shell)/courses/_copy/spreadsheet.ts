@@ -1,4 +1,5 @@
 import {
+  companyLimitMessage,
   IMPORT_CHANGED_SINCE,
   SPREADSHEET_LIMITS,
   type ImportFileProblem,
@@ -125,6 +126,7 @@ export const LEAVING = {
   cancelLabel: 'Stay here',
 } as const;
 
+export const TOO_MANY_CATEGORIES = 'company_categories_limit';
 const PROBLEMS: Readonly<Record<ImportFileProblem, string>> = {
   ...ANY_PROBLEM,
   'file.empty': 'It has no courses in it. Add a line for each lesson under the first line.',
@@ -143,7 +145,18 @@ const CHANGED_SINCE =
   'Your courses were changed after the check, so nothing was saved. Check the file again to see what it would do now.';
 
 /** Why a file of courses was not checked or saved, in words of our own. */
-export function refusalText({ code, problems }: { code: string; problems: string[] }): string {
+export function refusalText({
+  code,
+  problems,
+  limit,
+}: {
+  code: string;
+  problems: string[];
+  limit?: number;
+}): string {
+  if (code === TOO_MANY_CATEGORIES && limit) {
+    return `Nothing was saved. ${companyLimitMessage('categories', limit)}`;
+  }
   if (problems.includes(IMPORT_CHANGED_SINCE)) {
     return CHANGED_SINCE;
   }

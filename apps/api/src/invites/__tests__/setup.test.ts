@@ -77,7 +77,7 @@ describe('webOriginOf', () => {
   it('keeps the limits under the time the web app waits', () => {
     const { sendTimeoutMs, batchTimeoutMs } = inviteSetup();
 
-    expect(sendTimeoutMs).toBe(10_000);
+    expect(sendTimeoutMs).toBe(10_500);
     expect(batchTimeoutMs).toBe(20_000);
     expect(batchTimeoutMs).toBeLessThan(30_000);
   });
@@ -88,7 +88,7 @@ describe('the time a sign-in account may take', () => {
     const setup = inviteSetup();
 
     expect(setup).toMatchObject({ accountTimeoutMs: 5000, accountBatchTimeoutMs: 7000 });
-    expect(setup).toMatchObject({ sendTimeoutMs: 10_000, batchTimeoutMs: 20_000 });
+    expect(setup).toMatchObject({ sendTimeoutMs: 10_500, batchTimeoutMs: 20_000 });
     // The web app waits thirty seconds for an answer: accounts and mails together stay under it.
     expect(setup.accountBatchTimeoutMs + setup.batchTimeoutMs).toBeLessThan(30_000);
     expect(setup.accountTimeoutMs + setup.sendTimeoutMs).toBeLessThan(30_000);

@@ -39,9 +39,10 @@ This is checked when a reminder is added, and again right before sending.
 - Anyone, for a course that is not published or has no due date. The due date of a learning path has
   no reminders.
 
-People added by hand or from a file get reminders after their invite was emailed, or once they sign
-in. A queued reminder also waits if the course is no longer published. In either case the LMS skips
-the reminder if more than 7 UTC days have passed since the day it was meant to go out.
+People added by hand or from a file get reminders after their invite was emailed and while it still
+works, or once they sign in. A queued reminder also waits if the course is no longer published. In
+either case the LMS skips the reminder if more than 7 UTC days have passed since the day it was meant
+to go out.
 
 Right before sending, the LMS checks the days the company chose. If an admin removed the reminder
 for 7 days before the due date, for example, the LMS skips it even if it was already in the queue.

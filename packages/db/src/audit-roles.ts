@@ -84,6 +84,12 @@ export function mappingUpdate(given: MappingUpdate): MappingUpdate {
   };
 }
 
+export const fieldsOf =
+  <T extends string>(allowed: readonly T[]) =>
+  ({ changed }: { changed: T[] }) => ({
+    changed: changed.map((field) => oneOf(allowed, field, 'a changed field')),
+  });
+
 export interface MappingAudit {
   'group_role_mapping.created': MappingDetails;
   'group_role_mapping.updated': MappingUpdate;

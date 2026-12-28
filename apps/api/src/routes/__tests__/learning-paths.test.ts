@@ -155,6 +155,19 @@ describe('changing the courses of a path people are on', () => {
     expect(titlesOf(await admin.call('get', `/learning-paths/${id}`))).toEqual(['Kept', 'Added']);
   });
 
+  it('takes the list that was read in capitals too', async () => {
+    const [kept, added] = [await to.course('Kept'), await to.course('Added')];
+    const id = await to.path([kept]);
+
+    const put = await admin.call('put', `/learning-paths/${id}/courses`, {
+      courseIds: [kept, added],
+      was: [kept.toUpperCase()],
+    });
+
+    expect(put.status).toBe(200);
+    expect(titlesOf(put)).toEqual(['Kept', 'Added']);
+  });
+
   it('says a course came with a path when someone tries to take it by hand', async () => {
     const learner = await w.actor();
     const course = await to.course('Held');
