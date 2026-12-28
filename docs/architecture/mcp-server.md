@@ -149,11 +149,22 @@ auditors, and the manager of a team for that team and those below it.
 | `get_person_progress`  | `GET /progress/people/:id/courses`         | The same facts for each course of one person                                                    |
 | `list_team_progress`   | `GET /progress/units`                      | ID, name, the teams above it, courses given and completed                                       |
 
-One more adds something. It is in the group `courses`, and listed only when [all four sides agree](#letting-assistants-write):
+The rest change something. They are in the group `courses`, can be called only
+when [all four sides agree](#letting-assistants-write), and work only on a course that is not published:
 
-| Tool                  | Route                  | What it does                                                             |
-| --------------------- | ---------------------- | ------------------------------------------------------------------------ |
-| `create_draft_course` | `POST /courses/drafts` | Adds an empty, unpublished course: a title, a description and objectives |
+| Tool                    | Route under `/courses`                    | What it does                                                             |
+| ----------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
+| `create_draft_course`   | `POST /drafts`                            | Adds an empty, unpublished course: a title, a description and objectives |
+| `update_course_details` | `POST /:courseId/draft/details`           | Changes the title, description, objectives or category                   |
+| `add_module`            | `POST /:courseId/draft/modules`           | Adds an empty module                                                     |
+| `rename_or_move_module` | `POST /:courseId/draft/modules/:moduleId` | Gives a module another title or place; its lessons stay in it            |
+| `add_page_lesson`       | `POST /:courseId/draft/page-lessons`      | Adds a lesson with a page, written in Markdown                           |
+| `update_page_lesson`    | `POST /:courseId/draft/pages/:pageId`     | Writes a page, or one part of a long one, anew                           |
+| `add_link_lesson`       | `POST /:courseId/draft/link-lessons`      | Adds a lesson that opens a web page, and can say what people do there    |
+| `rename_or_move_lesson` | `POST /:courseId/draft/lessons/:lessonId` | Gives a lesson another title or place                                    |
+
+`mcp/catalog.ts` has a group, a name for people and "reads" or "changes" for each tool. A test fails
+for a tool that is not in it.
 
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have
@@ -185,7 +196,8 @@ completion threshold below 100%. These reads neither launch a course nor change 
   the title, description, objectives and category, and changes only when one of them does. `canChange` is false while
   the modules can't be saved.
 - **Links stay links:** a coach, a role-play and an outside tool are answered by their address. An
-  uploaded video or package only by its kind.
+  uploaded video or package only by its kind. `activity` says what people do at a link that is more
+  than a web page to read.
 - **Length:** an answer holds up to 100,000 characters. A longer page comes in parts of whole
   blocks: `nextBlock` is where the next one starts, and it goes back as `from`. Each part carries
   the `revision`, so an assistant that sees another one starts again. A course that is too long
@@ -250,6 +262,28 @@ a backslash before it, so a sign without one is always ours. There is never HTML
 `GET /lesson-pages/:pageId` refuses a stored page that this version doesn't know in full.
 The Markdown route doesn't: a page saved by a newer version still answers, with a note.
 
+### Changing a draft
+
+- **The same rules as the editor.** The changes go through the services that save the editor's work,
+  so the limits, the audit log and the rules for what people have started are the same.
+- **Made from what was read.** Every change sends back a revision: `detailsRevision`, `revision` or
+  `pageRevision`. When it is no longer the current one, nothing is saved and the answer says to read
+  again. Each answer has the new one, so a list of changes needs no read in between.
+- **Drafts only.** Whether the course is published is asked while its row is held, so it can't be
+  published between the look and the save.
+- **The Markdown is read back** by `lesson-pages/from-markdown/`. What a page has no place for, such as
+  a table or HTML, is refused line by line, with how to write it instead. Nothing is left out in silence.
+- **What the assistant didn't see stays.** A long page is changed one part at a time: `from` and
+  `nextBlock` have to be the ones that part was read with. A note such as
+  `[a table: not shown here, kept as it is]` stands for something it can't change and has to stay.
+  A person changes that in the LMS.
+- **What a link is.** `activity` of `add_link_lesson` is one of the editor's: `video`, `assessment`,
+  `roleplay`, `coach` or `simulation`. It only says what is at the address; nothing is made there. The
+  link opens in a new tab. A person decides in the LMS whether it shows inside the course page and may
+  use the microphone.
+- **The link** in each answer opens the course for a person to check.
+- **Logs:** `draft course changed`, with the change, the ids, the new revision and the assistant.
+
 ## Simulated assistant sign-in (8.3 and 8.4)
 
 Run `pnpm --filter @open-lms/api test src/mcp/__tests__/assistant-oauth.test.ts`.
@@ -301,7 +335,7 @@ api.route({
   - a route that writes must need a permission, not just sign-in;
   - `access` must not be `public`;
   - a path with an ID is allowed only when it is in the short list in `http/mcp-flag.ts`, with the
-    access and the ID schema written there, and no query field that could shadow the ID;
+    access and the ID schema written there, and no other field that could shadow the ID;
   - tool names match `^[a-z][a-z0-9_]{2,63}$` and are unique;
   - with MCP on, `params`, `query` and `body` are `z.object`s.
 - `apps/api/src/__tests__/app.test.ts` lists the tools, so adding one is a deliberate change there too.
@@ -330,7 +364,7 @@ command-line clients send none.
 
 An assistant acts on what it reads, and what it reads may be written by someone else. So it only
 works on things that wait for a person: it never publishes, assigns or deletes, and never changes
-what learners see. A tool that writes is offered, and can be called, only when all four of these agree:
+what learners see. A tool that writes can be called only when all four of these agree:
 
 | Who decides      | How                                                                     | Starts    |
 | ---------------- | ----------------------------------------------------------------------- | --------- |
@@ -344,10 +378,17 @@ what learners see. A tool that writes is offered, and can be called, only when a
   that has it.
 - The organization's switch and the person's role are read again on every request, so turning
   either off stops tokens already given out.
-- Someone who connected before the switch was turned on agreed to reading only. They connect again
-  to be asked about drafts.
+- Someone who connected before the switch was turned on agreed to reading only. When that is the only
+  thing missing, the tools are in their list all the same, and a call changes nothing and asks them to
+  connect again (`mcp/step-up.ts`):
+  - Claude gets the MCP specification's `403` with `error="insufficient_scope"` and both scopes. It can
+    then ask by itself and repeat the call.
+  - ChatGPT gets the same in the tool's answer, under `_meta["mcp/www_authenticate"]`, where it looks.
+    Each tool names its scopes in `_meta.securitySchemes` for that.
 - The audit log says which assistant a change was made through, beside the person who asked for it.
-- The tools say that they are not read-only, so an assistant that asks before it acts will ask.
+- The tools say that they are not read-only, and which of them write over something (`replaces`), so
+  an assistant that asks before it acts will ask.
+- One yes covers all of them: every draft of the company, those of colleagues too, as in the editor.
 
 **Before turning `MCP_WRITE_ENABLED` on, run the [registration command](#connector-setup) again for
 each assistant.** It adds the new scope to a client registered earlier and changes nothing else.

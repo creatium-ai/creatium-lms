@@ -14,8 +14,8 @@ import { type VerifierSettings } from './settings.js';
 export interface TokenClaims {
   /** Set only by the assistant verifier from a signed, registered azp. */
   assistantClient?: 'claude' | 'chatgpt';
-  /** The person also agreed that this assistant may make changes for them. */
-  assistantWrites?: true;
+  /** Whether the person also agreed to changes by this assistant. Left out where none may write. */
+  assistantWrites?: boolean;
   subject: string;
   email?: string;
   /** The person's name, only when it is one the LMS could store. */

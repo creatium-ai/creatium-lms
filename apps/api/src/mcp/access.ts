@@ -66,9 +66,10 @@ export function assistantAccess(
     assistant: true,
   }));
   const writes = mcpWriteEnabled(env);
-  // A token may still carry the scope after the switch is turned off, so it is dropped here.
+  // A token may still carry the scope after the switch is turned off, so it is dropped here. While
+  // the switch is on, a token without it says so, since the person can then be asked.
   const authenticate = createAuthenticate(verify, ({ assistantWrites, ...claims }) =>
-    load({ ...claims, ...(writes && assistantWrites && { assistantWrites }) }),
+    load({ ...claims, ...(writes && { assistantWrites: assistantWrites === true }) }),
   );
   return { name: connectorName(env), resource, issuer, writes, authenticate };
 }

@@ -1608,7 +1608,8 @@ publishes it. A published course is never changed.
    work on drafts. **Do this first:** without it nobody can connect.
 2. Set `MCP_WRITE_ENABLED=true` on the API and restart it.
 3. An admin turns on **Create and change draft courses** in **Settings → Connections → MCP**.
-4. Anyone already connected disconnects and connects again, and agrees to it.
+4. Anyone already connected disconnects and connects again, and agrees to it. Until then their
+   assistant only reads, and says so when they ask it for a change.
 
 From step 2 on, everyone who connects is asked to agree to "Create and change draft courses for me":
 learners too, and people of companies that left it off. It gives them nothing, because their role or

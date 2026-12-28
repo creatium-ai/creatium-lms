@@ -92,8 +92,16 @@ describe('creating a draft course from a chat', () => {
   it.each<[string, Given]>([
     ['the installation does not allow writing', { writes: false }],
     ['the organisation has not turned it on', { write: false }],
-    ['the person agreed to reading only', { scope: 'mcp:read' }],
     ['the person may not manage courses', { role: 'manager' }],
+    ['they may not, and agreed to reading only', { role: 'manager', scope: 'mcp:read' }],
+    [
+      'their organisation does not, and they agreed to reading only',
+      { write: false, scope: 'mcp:read' },
+    ],
+    [
+      'the installation does not, and they agreed to reading only',
+      { writes: false, scope: 'mcp:read' },
+    ],
   ])('is neither offered nor possible when %s', async (_when, given) => {
     const { courses, create, listed } = await author(given);
     const names = (await listed()).map(({ name }) => name);

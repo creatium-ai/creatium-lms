@@ -5,6 +5,8 @@ export interface ActingAssistant {
   client: 'claude' | 'chatgpt';
   /** The person agreed to changes, and their organisation and this installation allow them. */
   mayWrite: boolean;
+  /** Only the person's agreement is missing, so they can be asked for it. */
+  mayAsk?: true;
 }
 
 /** What a request carries when an assistant makes it: which one, and what it may use and change. */
@@ -14,7 +16,11 @@ export const actingAs = (
   agreed: boolean | undefined,
 ): { toolsOff: readonly McpToolGroup[]; assistant: ActingAssistant } => ({
   toolsOff: settings.groupsOff,
-  assistant: { client, mayWrite: settings.write && agreed === true },
+  assistant: {
+    client,
+    mayWrite: settings.write && agreed === true,
+    ...(settings.write && agreed === false && { mayAsk: true }),
+  },
 });
 
 export const ASSISTANT_SCOPE = 'mcp:read';

@@ -7,6 +7,7 @@ import { refuseBatch } from './batch.js';
 import { logRefusedSignIn, logToolList } from './events.js';
 import { rpcError } from './json-rpc.js';
 import { refuseForeignOrigin } from './origin.js';
+import { refuseWithoutConsent } from './step-up.js';
 import { prepareTools, toolsFor } from './tools.js';
 
 export interface McpOptions {
@@ -63,8 +64,8 @@ export function mountMcp(app: Pick<Express, 'route'>, options: McpOptions): void
       const principal = await signIn(req, res);
       // Read with the API's own parser and limit, not the SDK's larger one.
       const body = await readBody(req, res);
-      const caller = { principal, req, res, log: options.log };
-      if (refuseBatch(caller, body)) {
+      const caller = { principal, req, res, log: options.log, challenge: options.challenge };
+      if (refuseBatch(caller, body) || refuseWithoutConsent(tools, caller, body)) {
         return;
       }
       const { answer } = await sdk;

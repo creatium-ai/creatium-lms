@@ -1,4 +1,4 @@
-import { CourseContentForAssistant, type Role } from '@open-lms/contracts';
+import { CourseContentForAssistant, type McpToolGroup, type Role } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   openTestDb,
@@ -23,6 +23,8 @@ interface Agreed {
   role?: Role;
   /** The company's own switch for changes. */
   write?: boolean;
+  /** The groups of tools the company turned off. */
+  groupsOff?: McpToolGroup[];
   scope?: string;
   client?: 'lms-claude' | 'lms-chatgpt';
 }
@@ -54,10 +56,10 @@ export async function openDraftWorld({ writes = true } = {}) {
   });
 
   const agreeing = new Set<string>();
-  async function agree(organisationId: string, write: boolean): Promise<void> {
+  async function agree(organisationId: string, write: boolean, groupsOff?: McpToolGroup[]) {
     if (!agreeing.has(organisationId)) {
       agreeing.add(organisationId);
-      const on = { enabled: true, chatgpt: true, claude: true, version: 1, write };
+      const on = { enabled: true, chatgpt: true, claude: true, version: 1, write, groupsOff };
       await t.db.insert(schema.mcpSettings).values({ organisationId, ...on });
     }
   }
@@ -65,7 +67,7 @@ export async function openDraftWorld({ writes = true } = {}) {
   async function assistantOf(organisationId = org, given: Agreed = {}) {
     const { role = 'author', write = true, scope = 'mcp:read mcp:write' } = given;
     const azp = given.client ?? 'lms-claude';
-    await agree(organisationId, write);
+    await agree(organisationId, write, given.groupsOff);
     const sub = crypto.randomUUID();
     const id = await seedSignedIn(t, organisationId, { externalId: sub });
     await giveRoleRow(t, organisationId, id, role);

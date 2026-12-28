@@ -35,21 +35,29 @@ export function prepareTools(routes: readonly RouteTool[]): PreparedTool[] {
   });
 }
 
+/** Everybody else allows changes, and the person said yes to them or can still be asked. */
+const mayWriteOrAsk = ({ assistant }: Principal): boolean =>
+  assistant?.mayWrite === true || assistant?.mayAsk === true;
+
+/** The person alone is missing for this tool: they connected for reading. */
+export const needsConsent = ({ assistant }: Principal, { route }: PreparedTool): boolean =>
+  route.mcp.writes === true && assistant?.mayAsk === true;
+
 /**
  * Whether a tool is there for this person: by the route's own access rule, and its group is on.
- * One that writes also needs the assistant to be allowed to.
+ * One that writes also needs the assistant to be allowed to, or the person to be able to allow it.
  */
 export function isOffered(
   principal: Principal,
   { access, mcp }: RouteTool,
-  mayWrite = principal.assistant?.mayWrite === true,
+  mayWrite = mayWriteOrAsk(principal),
 ): boolean {
   const group = groupOf(mcp.name);
   const isOff = group !== undefined && principal.toolsOff?.includes(group) === true;
   return !isOff && (!mcp.writes || mayWrite) && allows(access, principal);
 }
 
-/** The tools this person may call. */
+/** The tools this person is offered. */
 export const toolsFor = (principal: Principal, tools: readonly PreparedTool[]): PreparedTool[] =>
   tools.filter(({ route }) => isOffered(principal, route));
 

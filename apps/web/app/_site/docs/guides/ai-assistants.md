@@ -59,6 +59,6 @@ It can change every draft of your company, not only the ones that person made. I
 1. Run the registration command above again for each assistant. Without this, nobody can connect.
 2. Set `MCP_WRITE_ENABLED=true` and restart the API.
 3. Turn on **Create and change draft courses** in **Settings**, then **Claude and ChatGPT**.
-4. Ask people who are already connected to connect again.
+4. Ask people who are already connected to connect again. Until then their assistant only reads, and says so when they ask it for a change.
 
 The full guides are `docs/connect-claude.md` and `docs/connect-chatgpt.md`.

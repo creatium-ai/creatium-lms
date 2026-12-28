@@ -40,7 +40,13 @@ function declareTools(api: Api): void {
 // The list as an MCP client receives it from the SDK's server; listing needs no request.
 async function toolsOf(principal: Principal) {
   const tools = prepareTools(testApp(declareTools).api.tools);
-  const caller = { principal, req: {} as Request, res: {} as Response, log: () => undefined };
+  const caller = {
+    principal,
+    req: {} as Request,
+    res: {} as Response,
+    log: () => undefined,
+    challenge: 'Bearer',
+  };
   const server = createMcpServer(tools, caller);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'open-lms-test', version: '0.0.0' });
