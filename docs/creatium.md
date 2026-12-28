@@ -13,7 +13,8 @@ only an AI provider.
 
 `CREATIUM_API_URL` changes where Creatium is called. Leave it out unless Creatium gives you another
 address. Only an https address at `creatium.com` is accepted: with any other, Creatium is off and
-the log says so, and `/ready` shows `"creatium": false`.
+the log says so, and `/ready` shows `"creatium": false`. With Helm, it is `config.CREATIUM_API_URL`, and
+the chart refuses any other address.
 
 ## Connect
 
