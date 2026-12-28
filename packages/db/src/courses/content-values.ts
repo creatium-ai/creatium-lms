@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { readChoice } from '../lti/choices.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { courses, type courseItems } from '../schema.js';
 
@@ -18,6 +19,8 @@ export interface CourseContentValues {
   durationSeconds?: number | null;
   /** For a course or a lesson that is a tool; `contentUrl` empty means the tool's own target link. */
   ltiToolId?: string | null;
+  choiceId?: string;
+  ltiParams?: string | null;
   /** Only a coach or roleplay has one: the id its own server knows it by. */
   launchTargetId?: string | null;
 }
@@ -56,6 +59,7 @@ export const placedColumns = (content: PlacedContent) => ({
   videoId: null,
   durationSeconds: content.durationSeconds ?? null,
   ltiToolId: content.ltiToolId ?? null,
+  ltiParams: content.ltiParams ?? null,
   launchTargetId: content.launchTargetId ?? null,
 });
 
@@ -68,6 +72,7 @@ export const NO_CONTENT = {
   durationSeconds: null,
   launchTargetId: null,
   ltiToolId: null,
+  ltiParams: null,
 } as const;
 
 export const CONTENT_COLUMNS = [
@@ -77,6 +82,7 @@ export const CONTENT_COLUMNS = [
   'completionPercent',
   'durationSeconds',
   'ltiToolId',
+  'ltiParams',
   'launchTargetId',
   'videoId',
 ] as const satisfies (keyof ReturnType<typeof placedColumns>)[];
@@ -101,6 +107,8 @@ export async function withLiveTool<T extends CourseContentValues>(
   tx: Transaction,
   organisationId: string,
   content: T,
+  userId?: string | null,
+  previous?: { ltiToolId: string | null; contentUrl: string | null; ltiParams?: string | null },
 ): Promise<T | undefined> {
   if (content.kind !== 'lti') {
     return { ...content, ltiToolId: null };
@@ -108,7 +116,29 @@ export async function withLiveTool<T extends CourseContentValues>(
   const tool = content.ltiToolId
     ? await holdLiveLtiTool(tx, organisationId, content.ltiToolId)
     : undefined;
-  return tool && { ...content, contentUrl: content.contentUrl || tool.targetLinkUri };
+  if (!tool) {
+    return undefined;
+  }
+  const contentUrl = content.contentUrl || tool.targetLinkUri;
+  if (content.choiceId) {
+    const chosen = await choiceFor(
+      tx,
+      { organisationId, userId },
+      content.choiceId,
+      tool.id,
+      contentUrl,
+    );
+    if (!chosen) {
+      return undefined;
+    }
+    return { ...content, contentUrl, ltiParams: chosen.params };
+  }
+  const same = previous?.ltiToolId === tool.id && previous.contentUrl === contentUrl;
+  return {
+    ...content,
+    contentUrl,
+    ltiParams: same ? previous.ltiParams : content.ltiParams,
+  };
 }
 
 /** Whether it can be opened as it is: a video at an address needs its length. */
@@ -122,3 +152,21 @@ export const launchable = or(
   inArray(courses.kind, ['link', 'scorm', 'cmi5', 'coach', 'roleplay', 'lti']),
   and(eq(courses.kind, 'video'), isNotNull(courses.durationSeconds)),
 );
+
+async function choiceFor(
+  tx: Transaction,
+  owner: { organisationId: string; userId?: string | null },
+  id: string,
+  toolId: string,
+  url: string,
+) {
+  const { organisationId, userId } = owner;
+  if (!userId) {
+    return undefined;
+  }
+  const found = await readChoice(tx, id, { organisationId, userId });
+  const choice = found?.choice;
+  return choice?.toolId === toolId && choice.outcome === 'chosen' && choice.url === url
+    ? choice
+    : undefined;
+}

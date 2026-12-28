@@ -448,6 +448,8 @@ describe('the routes', () => {
       'post /admin/lti/tools': 'platform.manage',
       'get /admin/lti/tools': 'platform.manage',
       'get /lti-tools': 'courses.manage',
+      'post /lti-tools/:toolId/choices': 'courses.manage',
+      'get /lti-choices/:choiceId': 'courses.manage',
       'get /admin/lti/tools/:toolId': 'platform.manage',
       'patch /admin/lti/tools/:toolId': 'platform.manage',
       'delete /admin/lti/tools/:toolId': 'platform.manage',

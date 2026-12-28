@@ -1,0 +1,17 @@
+'use server';
+import { AddLibraryItemBody } from '@open-lms/contracts';
+import { revalidatePath } from 'next/cache';
+import { addLibraryItem } from '../../../../_api/library';
+import { LIBRARY_PATH } from './library-state';
+
+export async function addTool(input: unknown): Promise<boolean> {
+  const body = AddLibraryItemBody.safeParse(input);
+  if (!body.success || body.data.content.kind !== 'lti') {
+    return false;
+  }
+  const answer = await addLibraryItem(body.data);
+  if (answer.ok) {
+    revalidatePath(LIBRARY_PATH);
+  }
+  return answer.ok;
+}

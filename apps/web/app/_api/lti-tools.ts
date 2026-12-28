@@ -1,5 +1,7 @@
 import 'server-only';
 import {
+  ChoiceStart,
+  ChoiceResult,
   LtiTool,
   LtiToolCheck,
   LtiToolChoices,
@@ -49,3 +51,12 @@ export const testLtiTool = (
     'too_many',
     session,
   );
+
+export const startChoice = (id: string) =>
+  callAdminApi({
+    method: 'POST',
+    path: '/lti-tools/' + encodeURIComponent(id) + '/choices',
+    shape: ChoiceStart,
+  });
+export const readChoice = (id: string) =>
+  callAdminApi({ path: '/lti-choices/' + encodeURIComponent(id), shape: ChoiceResult });

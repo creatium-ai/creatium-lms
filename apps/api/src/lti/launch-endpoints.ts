@@ -1,5 +1,6 @@
 import { type Request, type Response, type Router } from 'express';
 import {
+  startChoice,
   findLtiTool,
   LAUNCH_LIFETIME_SECONDS,
   spendLtiAuth,
@@ -8,6 +9,7 @@ import {
   type StartedLaunch,
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
+import { choiceToken } from './choice-return.js';
 import { launchFor } from './claims.js';
 import { logLaunched, logOverHttp } from './log-lines.js';
 import { mayOpenAt } from './opens-at.js';
@@ -50,12 +52,18 @@ function startOf(req: Request): { launch: string; key: string } | undefined {
 }
 
 /** Looked at again as it opens: it can be from when this install allowed http. */
-const isOverHttp = (ctx: LtiContext, { targetLinkUri }: StartedLaunch): boolean =>
-  targetLinkUri !== null && !mayOpenAt(() => ctx)(targetLinkUri);
+const isOverHttp = (
+  ctx: LtiContext,
+  { targetLinkUri }: Pick<StartedLaunch, 'targetLinkUri'>,
+): boolean => targetLinkUri !== null && !mayOpenAt(() => ctx)(targetLinkUri);
 
 type Tool = NonNullable<Awaited<ReturnType<typeof findLtiTool>>>;
 
-const loginOf = (ctx: LtiContext, tool: Tool, started: StartedLaunch & { targetLinkUri: string }) =>
+const loginOf = (
+  ctx: LtiContext,
+  tool: Tool,
+  started: Pick<StartedLaunch, 'launchId' | 'subject'> & { targetLinkUri: string },
+) =>
   lti.loginInitiationUrl({
     loginUrl: tool.loginUrl,
     issuer: ctx.settings.publicUrl,
@@ -80,15 +88,20 @@ async function start(ctx: LtiContext, req: Request, res: Response): Promise<void
   const { launch, key } = given;
   const bind = newSecret();
   const db = ctx.db();
-  const started = await spendLtiStart(db, launch, hashOf(key), hashOf(bind));
-  const tool = started && (await findLtiTool(db, started.organisationId, started.toolId));
-  const targetLinkUri = started?.targetLinkUri;
-  if (!targetLinkUri || !tool) {
+  const args = [db, launch, hashOf(key), hashOf(bind)] as const;
+  const started = (await spendLtiStart(...args)) ?? (await startChoice(...args));
+  if (!started?.targetLinkUri) {
+    return page(ctx, res, 400);
+  }
+  const tool = await findLtiTool(db, started.organisationId, started.toolId);
+  if (!tool) {
     page(ctx, res, 400);
     return;
   }
-  if (isOverHttp(ctx, started)) {
-    logOverHttp(ctx, res, started);
+  if (isOverHttp(ctx, started) || !mayOpenAt(() => ctx)(tool.loginUrl)) {
+    if ('courseId' in started) {
+      logOverHttp(ctx, res, started);
+    }
     answerPage(res, 409, NOT_NOW, ctx.settings.frameAncestors);
     return;
   }
@@ -98,7 +111,7 @@ async function start(ctx: LtiContext, req: Request, res: Response): Promise<void
     maxAgeSeconds: LAUNCH_LIFETIME_SECONDS,
     path: bindCookiePath(ctx.settings.publicUrl),
   });
-  const login = loginOf(ctx, tool, { ...started, targetLinkUri });
+  const login = loginOf(ctx, tool, { ...started, targetLinkUri: started.targetLinkUri });
   res.status(303).set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer');
   res.location(login).end();
 }
@@ -149,6 +162,27 @@ async function refuse(ctx: LtiContext, res: Response, refused: Refused): Promise
   }
 }
 
+async function tokenFor(
+  ctx: LtiContext,
+  res: Response,
+  pending: { choice?: boolean; launchId: string },
+  bind: string,
+  request: lti.AuthRequest,
+) {
+  const { launchId, choice } = pending;
+  const { redirectUri, nonce } = request;
+  if (choice) {
+    return choiceToken(ctx, res, { launchId, bind, redirectUri, nonce });
+  }
+  const spent = await spendLtiAuth(ctx.db(), launchId, bind, redirectUri);
+  if (!spent) {
+    return undefined;
+  }
+  const token = await signedLaunch(ctx, spent, nonce);
+  logLaunched(ctx, res, spent);
+  return token;
+}
+
 /** The tool's sign-in request: answered with the signed launch, posted back by the browser. */
 async function authenticate(ctx: LtiContext, req: Request, res: Response): Promise<void> {
   const checked = await readSignIn(ctx, req, res);
@@ -159,8 +193,9 @@ async function authenticate(ctx: LtiContext, req: Request, res: Response): Promi
   const { launchId } = checked.pending;
   const bind = bindCookieOf(req, launchId);
   const { redirectUri } = checked.request;
-  const spent = bind && (await spendLtiAuth(ctx.db(), launchId, hashOf(bind), redirectUri));
-  if (!spent) {
+  const idToken =
+    bind && (await tokenFor(ctx, res, checked.pending, hashOf(bind), checked.request));
+  if (!idToken) {
     page(ctx, res, 403);
     return;
   }
@@ -170,8 +205,7 @@ async function authenticate(ctx: LtiContext, req: Request, res: Response): Promi
     maxAgeSeconds: 0,
     path: bindCookiePath(ctx.settings.publicUrl),
   });
-  const idToken = await signedLaunch(ctx, spent, checked.request.nonce);
-  logLaunched(ctx, res, spent);
+
   const fields = withState({ id_token: idToken }, checked.request.state);
   await postPage(ctx, res, redirectUri, fields);
 }

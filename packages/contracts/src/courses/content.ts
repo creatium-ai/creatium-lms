@@ -127,6 +127,7 @@ const VideoInput = z.strictObject({
 
 export const LtiInput = z.strictObject({
   kind: z.literal('lti'),
+  choiceId: z.guid().optional(),
   /** A registered LTI tool of the organisation; the tool reports completion. */
   toolId: z.guid(),
   /** Where in the tool this course or lesson starts. Unset: the tool's own target link. */

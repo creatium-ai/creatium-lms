@@ -153,14 +153,14 @@ const recordChange = (tx: Transaction, actor: AuditActor, id: string, counts: Mo
 /** What was sent, with what it copies from the library and the tools it opens. */
 async function completed(
   tx: Transaction,
-  organisationId: string,
+  { organisationId, id }: AuditActor,
   { modules: sent, mayOpenAt = overHttps }: SavedModules,
 ): Promise<CopiedModule[] | Extract<SaveModulesResult, { at: NotOffered }>> {
   const copied = await copiedIn(tx, organisationId, sent);
   if (!Array.isArray(copied)) {
     return { status: 'not_offered', at: copied };
   }
-  return withLiveTools(tx, organisationId, copied, mayOpenAt);
+  return withLiveTools(tx, organisationId, id, copied, mayOpenAt);
 }
 
 // One that was there before stays while the course is unpublished: its author can take it out.
@@ -194,7 +194,7 @@ async function saveInto(
   if (refused) {
     return { status: refused };
   }
-  const complete = await completed(tx, course.organisationId, saved);
+  const complete = await completed(tx, actor, saved);
   if (!Array.isArray(complete)) {
     return complete;
   }

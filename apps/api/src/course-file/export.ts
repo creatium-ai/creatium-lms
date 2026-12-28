@@ -23,10 +23,10 @@ export interface Asked {
 
 /** Reads what goes in the file, and refuses it while that can still be said in words. */
 async function takeCourse(
-  { db, stores }: Omit<Source, 'gone'>,
+  { db, stores, toolKey }: Omit<Source, 'gone'>,
   { actor, courseId }: Asked,
 ): Promise<CourseContents> {
-  const { take, check } = exportLimits();
+  const { take, check } = exportLimits(toolKey);
   const contents = await readCourseContents(db, actor, courseId, {
     take,
     check: (found) => {

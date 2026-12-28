@@ -15,7 +15,12 @@ export type ChangeToolResult =
   | { kind: 'wrong_link' | 'long_link' }
   | Failure;
 
-const Chosen = z.strictObject({ toolId: z.guid(), url: z.string().max(20_000) });
+const Chosen = z.strictObject({
+  toolId: z.guid(),
+  choiceId: z.guid().optional(),
+  title: z.string().max(200).optional(),
+  url: z.string().max(20_000),
+});
 
 const refusedBy = (answer: ApiFailure): ChangeToolResult => {
   if (answer.kind !== 'invalid') {
@@ -49,6 +54,7 @@ export async function changeTool(id: unknown, input: unknown): Promise<ChangeToo
   const content = CourseContentInput.safeParse({
     kind: 'lti',
     toolId,
+    choiceId: chosen.data.choiceId,
     url: url.trim() || undefined,
   });
   if (!content.success) {

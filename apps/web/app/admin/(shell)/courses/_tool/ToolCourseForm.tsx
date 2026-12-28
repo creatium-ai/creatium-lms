@@ -1,6 +1,7 @@
 'use client';
 
-import { Button } from '@open-lms/maker-ui';
+import { ContentUrl } from '@open-lms/contracts';
+import { Button, TextField } from '@open-lms/maker-ui';
 import { useState, type FormEvent, type JSX } from 'react';
 import { ActionLink } from '../../../_ui/parts';
 import { addToolCourseAction } from '../_actions/actions';
@@ -11,6 +12,7 @@ import { Problem } from '../_form/CourseForm';
 import * as S from '../_form/styles';
 import { SUBMIT_ID, useCourseForm, type Problem as SaveProblem } from '../_form/useCourseForm';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
+import { ChooseContent } from './ChooseContent';
 import type { ToolChoice } from './load';
 import { TOOL_COPY as C } from './tool-copy';
 import { TOOL_FIELD_ID, ToolField } from './ToolField';
@@ -28,20 +30,43 @@ export interface ToolCourseFormProps {
 
 /** The tool beside the course's own fields: the course cannot be sent without one. */
 function useTool(chosen: string | null, isGone: boolean) {
-  const [tool, setTool] = useState(chosen);
+  const [tool, select] = useState(chosen);
+  const [link, setLink] = useState<{ url: string; choiceId?: string }>({ url: '' });
+  const setTool = (id: string) => {
+    select(id);
+    setLink({ url: '' });
+  };
   // What was chosen when a tool was refused: nothing yet, if the one asked for is gone.
   const [refused, setRefused] = useState(isGone ? chosen : undefined);
   const [isAsked, setIsAsked] = useState(false);
   const isMissing = tool === null;
+  const invalid = link.url.trim() !== '' && !ContentUrl.safeParse(link.url.trim()).success;
+  const error =
+    invalid && isAsked ? 'Enter a full web address without a username or password.' : undefined;
   const ask = (hasName: boolean) => {
     setIsAsked(true);
+    if (!isMissing && invalid && hasName) {
+      document.getElementById('tool-url')?.focus();
+    }
     if (isMissing && hasName) {
       document.getElementById(TOOL_FIELD_ID)?.focus();
     }
   };
   const isRefused = tool === refused;
   const isShownMissing = isMissing && isAsked;
-  return { tool, setTool, isMissing, isShownMissing, isRefused, setRefused, ask };
+  return {
+    tool,
+    setTool,
+    link,
+    setLink,
+    isMissing,
+    isShownMissing,
+    isRefused,
+    setRefused,
+    ask,
+    invalid,
+    error,
+  };
 }
 
 function useToolCourse({ initial, chosen, isGone }: ToolCourseFormProps) {
@@ -49,11 +74,15 @@ function useToolCourse({ initial, chosen, isGone }: ToolCourseFormProps) {
   const form = useCourseForm({
     initial,
     rules: { contentFixed: true },
-    isIncomplete: tool.isMissing,
+    isIncomplete: tool.isMissing || tool.invalid,
+    hasMore: !!tool.link.url,
     mark: 'added',
     save: async (values) => {
       tool.setRefused(undefined);
-      const result = await addToolCourseAction(values, tool.tool);
+      const result = await addToolCourseAction(
+        values,
+        tool.link.url.trim() ? { kind: 'lti', toolId: tool.tool, ...tool.link } : tool.tool,
+      );
       if (result.kind === 'conflict') {
         tool.setRefused(tool.tool);
       }
@@ -94,6 +123,7 @@ export function ToolCourseForm(props: ToolCourseFormProps): JSX.Element {
           disabled={busy}
           onChange={tool.setTool}
         />
+        <ToolLink {...{ tool, busy, set, tools }} />
         <Problem text={problemText(problem, tool.isRefused)} />
         <S.Buttons>
           <ActionLink href={cancelHref}>{C.cancel}</ActionLink>
@@ -104,5 +134,42 @@ export function ToolCourseForm(props: ToolCourseFormProps): JSX.Element {
       </S.Form>
       {form.isUnsaved ? <LeaveUnsaved isSaving={busy} leave={form.leave} /> : null}
     </S.FormCard>
+  );
+}
+
+function ToolLink({
+  tool,
+  busy,
+  set,
+  tools,
+}: Pick<ReturnType<typeof useToolCourse>, 'tool'> & {
+  busy: boolean;
+  set: (values: Partial<FormValues>) => void;
+  tools: readonly ToolChoice[];
+}): JSX.Element {
+  return (
+    <>
+      <ChooseContent
+        tools={tools}
+        id={tool.tool}
+        disabled={busy}
+        onPick={({ title, url, choiceId }) => {
+          tool.setLink({ url, choiceId });
+          if (title) {
+            set({ title });
+          }
+        }}
+      />
+      <TextField
+        id="tool-url"
+        error={tool.error}
+        label={C.link}
+        hint={C.linkHint}
+        type="url"
+        value={tool.link.url}
+        disabled={busy}
+        onChange={(event) => tool.setLink({ url: event.target.value })}
+      />
+    </>
   );
 }

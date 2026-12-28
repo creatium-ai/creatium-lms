@@ -12,3 +12,4 @@ export * from './scores.js';
 export * from './tool-results.js';
 export { type LtiToolUse } from './tool-use.js';
 export * from './tools.js';
+export * from './choices.js';

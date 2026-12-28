@@ -4,6 +4,7 @@ import { schema } from '@open-lms/db';
 import { seedCourse, seedLtiTool } from '@open-lms/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ltiOptions } from '../../__tests__/lti-tool.js';
 import { type Actor } from '../../__tests__/world.js';
 import { type CourseWorld, openCourseWorld } from './course-world.js';
 
@@ -14,7 +15,7 @@ let author: Actor;
 let zip: Buffer;
 
 beforeAll(async () => {
-  w = await openCourseWorld();
+  w = await openCourseWorld({ lti: ltiOptions() });
   author = await w.actor(['author']);
   zip = await w.download(author, await w.wholeCourse(author));
 });
@@ -61,6 +62,34 @@ describe('a course from a file, asked for with a key', () => {
     expect(new Set([...all, ...none].map(idIn)).size).toBe(5);
   });
 
+  it('restores the sealed choice only with its tool in this company', async () => {
+    const tool = await seedLtiTool(w.db, w.org);
+    const url = tool.targetLinkUri;
+    const params = JSON.stringify({ toolId: tool.id, url, custom: { lesson: 'Maps' } });
+    const values = { kind: 'lti', completionRule: 'tool_reports', published: false } as const;
+    const about = { contentUrl: url, ltiToolId: tool.id };
+    const id = await seedCourse(w.db, w.org, { ...values, ...about });
+    await w.db.update(courses).set({ ltiParams: params }).where(eq(courses.id, id));
+    const file = await w.download(author, id);
+    const restored = ImportedCourse.parse((await send(author, randomUUID(), file)).body);
+    expect(restored.toolsLeftOut).toEqual([]);
+    const [copy] = await w.db.select().from(courses).where(eq(courses.id, restored.course.id));
+    expect(copy.ltiParams).toBe(params);
+    await w.db
+      .update(courses)
+      .set({ contentUrl: 'https://changed.example/' })
+      .where(eq(courses.id, id));
+    const edited = await w.download(author, id);
+    const stale = ImportedCourse.parse((await send(author, randomUUID(), edited)).body);
+    expect(stale.toolsLeftOut).toHaveLength(1);
+    await w.db
+      .update(schema.ltiTools)
+      .set({ removedAt: new Date() })
+      .where(eq(schema.ltiTools.id, tool.id));
+    expect(
+      ImportedCourse.parse((await send(author, randomUUID(), file)).body).toolsLeftOut,
+    ).toHaveLength(1);
+  });
   it('names again what was left behind', async () => {
     const tool = await seedLtiTool(w.db, w.org);
     const values = { kind: 'lti', completionRule: 'tool_reports', published: false } as const;

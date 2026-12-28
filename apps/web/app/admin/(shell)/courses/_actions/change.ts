@@ -3,7 +3,7 @@ import {
   CourseParams,
   CoverPhoto,
   LinkCompletionRule,
-  LtiToolParams,
+  LtiInput,
   PictureBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
@@ -95,7 +95,9 @@ export async function addCourse(input: unknown): Promise<SaveResult> {
 /** Creates a course that opens an outside tool, as a draft. A tool that is gone is a `conflict`. */
 export async function addToolCourse(input: unknown, tool: unknown): Promise<SaveResult> {
   const values = Values.safeParse(input);
-  const params = LtiToolParams.safeParse({ toolId: tool });
+  const params = LtiInput.safeParse(
+    typeof tool === 'string' ? { kind: 'lti', toolId: tool } : tool,
+  );
   if (!values.success || !params.success) {
     return BROKEN;
   }
@@ -103,7 +105,7 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const content = { kind: 'lti', toolId: params.data.toolId } as const;
+  const content = params.data;
   const answer = await createToolCourse({
     ...checked.body,
     content,

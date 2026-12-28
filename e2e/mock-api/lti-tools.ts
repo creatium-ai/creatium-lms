@@ -1,3 +1,4 @@
+import { browser, browserPath, picker, pickerPath } from './tool-picker.ts';
 // The outside tools routes of the mock API, with the same paths, permission and statuses as the
 // real ones. Each access token has its own tools. It calls no address.
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -49,6 +50,7 @@ const seed = (): LtiTool[] => [
   made(
     {
       name: 'Practice coach',
+      deepLinkUrl: 'https://coach.example.org/list',
       loginUrl: 'https://coach.example.org/lti/login',
       redirectUris: ['https://coach.example.org/lti/launch'],
       targetLinkUri: TOOL_LINK,
@@ -130,7 +132,8 @@ function choices(token: string): Answer {
     return failure('forbidden');
   }
   // Only the tool that is there from the start has sent results.
-  const items = toolsOf(token).map(({ id, name }) => ({
+  const items = toolsOf(token).map(({ id, name, deepLinkUrl }) => ({
+    canChoose: Boolean(deepLinkUrl),
     id,
     name,
     hasResults: id === USED_TOOL_ID,
@@ -168,6 +171,9 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if ('status' in caller) {
     return personaFailure(caller);
   }
+  if (pickerPath(url.pathname)) {
+    return picker(req, url, caller.token, toolsOf(caller.token));
+  }
   if (url.pathname === CHOICES_PATH) {
     return choices(caller.token);
   }
@@ -181,13 +187,19 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
 }
 
 export const isLtiToolsPath = (pathname: string): boolean =>
-  pathname === CHOICES_PATH || pathname === CONTROL_PATH || TOOL_PATH.test(pathname);
+  pickerPath(pathname) ||
+  pathname === CHOICES_PATH ||
+  pathname === CONTROL_PATH ||
+  TOOL_PATH.test(pathname);
 
 export async function answerLtiTools(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
 ): Promise<void> {
+  if (browserPath(url.pathname)) {
+    return browser(req, res, url);
+  }
   if (url.pathname === CONTROL_PATH) {
     const { install } = (await readJson(req)) as { install: LtiToolsControl };
     const token = url.searchParams.get('token') ?? '';

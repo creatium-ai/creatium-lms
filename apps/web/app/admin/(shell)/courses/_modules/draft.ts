@@ -83,8 +83,10 @@ export const sameContent = (one: ShownContent, other: ShownContent): boolean =>
 
 /** Whether this is what is stored of what was sent. A tool without a link got its own start page. */
 export const isStoredAs = (sent: ShownContent, stored: ShownContent): boolean =>
-  sent.kind === 'lti' && sent.url === ''
-    ? stored.kind === 'lti' && stored.toolId === sent.toolId
+  sent.kind === 'lti' && (sent.url === '' || sent.choiceId !== undefined)
+    ? stored.kind === 'lti' &&
+      stored.toolId === sent.toolId &&
+      (!sent.url || sent.url === stored.url)
     : sameContent(sent, stored);
 
 /** Text as it is stored: a paste can bring line breaks and tabs, which are refused. */

@@ -12,6 +12,8 @@ import { linkFor } from './tool-link';
 export type Learners = number | undefined | Promise<number | undefined>;
 
 interface Opened {
+  choiceId?: string;
+  title?: string;
   toolId: string;
   url: string;
 }
@@ -78,7 +80,7 @@ export function useChangeTool(course: Course, learners: Learners, onSend: () => 
   };
   const submit = async () => {
     forget();
-    if (chosen.toolId === now.toolId && chosen.url === now.url) {
+    if (!chosen.choiceId && chosen.toolId === now.toolId && chosen.url === now.url) {
       setStep(null);
     } else if (await mayHideScores()) {
       setStep('question');
@@ -86,8 +88,8 @@ export function useChangeTool(course: Course, learners: Learners, onSend: () => 
       await confirm();
     }
   };
-  const link = (url: string) => setChosen({ ...chosen, url });
-  return { ...sent, step, setStep, chosen, open, choose, link, submit, confirm };
+  const link = (url: string) => setChosen({ toolId: chosen.toolId, url });
+  return { ...sent, step, setStep, chosen, setChosen, open, choose, link, submit, confirm };
 }
 
 export type ChangingTool = ReturnType<typeof useChangeTool>;

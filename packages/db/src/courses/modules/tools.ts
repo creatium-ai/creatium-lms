@@ -15,13 +15,14 @@ type ToolRefusal = 'no_such_tool' | 'tool_not_openable';
 async function withTool(
   tx: Transaction,
   organisationId: string,
+  userId: string | null,
   item: CopiedItem,
   mayOpenAt: MayOpenAt,
 ): Promise<CopiedItem | ToolRefusal> {
   if (item.content?.kind !== 'lti') {
     return item;
   }
-  const content = await withLiveTool(tx, organisationId, item.content);
+  const content = await withLiveTool(tx, organisationId, item.content, userId);
   if (!content?.contentUrl) {
     return 'no_such_tool';
   }
@@ -37,6 +38,7 @@ async function withTool(
 export async function withLiveTools(
   tx: Transaction,
   organisationId: string,
+  userId: string | null,
   sent: readonly CopiedModule[],
   mayOpenAt: MayOpenAt,
 ): Promise<CopiedModule[] | { status: ToolRefusal; at: NotOffered }> {
@@ -44,7 +46,7 @@ export async function withLiveTools(
   for (const [module, { items: held, ...rest }] of sent.entries()) {
     const items: CopiedItem[] = [];
     for (const [item, each] of held.entries()) {
-      const kept = await withTool(tx, organisationId, each, mayOpenAt);
+      const kept = await withTool(tx, organisationId, userId, each, mayOpenAt);
       if (typeof kept === 'string') {
         return { status: kept, at: { module, item } };
       }

@@ -1,10 +1,12 @@
-import { Router, type ErrorRequestHandler, type Express } from 'express';
+import { urlencoded, Router, type ErrorRequestHandler, type Express } from 'express';
 import { ApiError, framesOf, reasonOf } from '../errors.js';
 import { requestLog } from '../http/request-context.js';
 import { type LtiContext } from './context.js';
 import { registerGradeEndpoints } from './ags-endpoints.js';
 import { AGAIN, NOT_NOW, registerLaunchEndpoints } from './launch-endpoints.js';
 import { answerOAuthError, answerPage, isBodyFault, launchIdOf } from './http.js';
+import { choiceReturn } from './choice-return.js';
+
 import { registerTokenEndpoint } from './token-endpoint.js';
 
 const BROWSER_PATHS = new Set(['/start', '/auth']);
@@ -61,6 +63,11 @@ export function mountLti(app: Express, ctx: () => LtiContext): void {
     next();
   });
   registerLaunchEndpoints(router, ctx);
+  router.post(
+    '/return/:id',
+    urlencoded({ extended: false, limit: '128kb', parameterLimit: 2 }),
+    (req, res) => choiceReturn(ctx(), req, res),
+  );
   registerTokenEndpoint(router, ctx);
   registerGradeEndpoints(router, ctx);
   router.use(bodyFaults(ctx), launchFaults(ctx));
