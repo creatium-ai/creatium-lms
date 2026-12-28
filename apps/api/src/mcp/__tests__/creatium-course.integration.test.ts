@@ -287,6 +287,49 @@ describe('asking for a course', () => {
     expect((await status()).message).toContain('Look for the lesson in Creatium first');
   });
 
+  type World = Awaited<ReturnType<typeof world>>;
+  const assistants = (values: Partial<typeof schema.mcpSettings.$inferInsert>) => (w: World) =>
+    t.db.update(schema.mcpSettings).set(values).where(eq(schema.mcpSettings.organisationId, w.org));
+  it.each<[string, (w: World) => Promise<unknown>]>([
+    ['turned off changes by assistants', assistants({ write: false })],
+    ['turned off assistants', assistants({ enabled: false })],
+    ['turned off the assistant they asked', assistants({ claude: false })],
+    ['turned off the course tools', assistants({ groupsOff: ['courses'] })],
+    [
+      'took away the role of who asked',
+      ({ id }) =>
+        t.db.delete(schema.roleAssignments).where(eq(schema.roleAssignments.userId, id)).execute(),
+    ],
+    [
+      'deactivated who asked',
+      ({ id }) =>
+        t.db
+          .update(schema.users)
+          .set({ status: 'deactivated', deactivatedAt: new Date() })
+          .where(eq(schema.users.id, id))
+          .execute(),
+    ],
+  ])('is not sent again once the company %s', async (_what, change) => {
+    const made = await world();
+    const { answers, use, sent, work, rows } = made;
+    answers['/lessons'] = refused(503);
+    await use('create_creatium_course', ASKED);
+    await change(made);
+    await work();
+    expect(sent('/lessons')).toHaveLength(1);
+    expect(await rows()).toMatchObject([
+      { status: 'failed', problem: 'not_allowed', request: null },
+    ]);
+  });
+
+  it('is brought in when Creatium has it, whatever assistants may do since', async () => {
+    const made = await world();
+    await made.use('create_creatium_course', ASKED);
+    await assistants({ write: false })(made);
+    await made.work();
+    expect(await made.rows()).toMatchObject([{ status: 'ready' }]);
+  });
+
   it('is not sent again once Creatium may have forgotten it', async () => {
     const { answers, use, sent, work, age, rows } = await world();
     answers['/lessons'] = refused(503);

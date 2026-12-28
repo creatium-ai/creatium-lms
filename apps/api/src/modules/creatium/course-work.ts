@@ -28,6 +28,7 @@ import {
   sendCourse,
 } from './courses.js';
 import { type Creatium } from './settings.js';
+import { stillAllowed } from './still-allowed.js';
 
 const LOOK_EVERY_MS = 15_000;
 /** So that one slow download does not keep every other company waiting. */
@@ -121,6 +122,10 @@ async function step(db: Database, course: CreatiumCourseRow, work: CourseWork): 
     throw new Stopped('timed_out');
   }
   if (!course.jobId) {
+    // Asked a while ago, and Creatium may not have heard of it: sending it can still spend tokens.
+    if (!(await stillAllowed(db, course))) {
+      throw new Stopped('not_allowed');
+    }
     await sendCourse(db, work.creatium, course, work.log);
     return;
   }
