@@ -39,7 +39,12 @@ function registerCreateAndList(api: Api, db: () => Database): void {
     response: LearningPath,
     status: 201,
     handler: async ({ principal, requestId, body }) =>
-      toPath(await createPath(db(), actorOf(principal, requestId), body)),
+      toPath(
+        await createPath(db(), actorOf(principal, requestId), {
+          ...body,
+          description: body.description || null,
+        }),
+      ),
   });
 
   /** Every path of the organisation, by title. */
