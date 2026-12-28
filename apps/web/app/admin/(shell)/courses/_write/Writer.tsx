@@ -2,7 +2,7 @@
 
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useCallback, useEffect, useRef, useState, type ComponentType, type JSX } from 'react';
-import { markOld, useOldPage } from '../../../../_update/old-page';
+import { markOld, timesClosed, useOldPage } from '../../../../_update/old-page';
 import { loadScreen } from './load-screen';
 import type { PageWriterProps } from './PageWriter';
 import { WRITER_COPY as C } from './write-copy';
@@ -17,14 +17,15 @@ let loaded: Screen | null = null;
  */
 function useScreen() {
   const [screen, setScreen] = useState<Screen | null>(() => loaded);
-  const [isLost, setLost] = useState(false);
+  const [failedAt, setFailedAt] = useState<number | null>(null);
   const load = useCallback(async () => {
-    setLost(false);
+    const step = timesClosed();
+    setFailedAt(null);
     try {
       loaded = (await loadScreen()).default;
       setScreen(() => loaded);
     } catch {
-      setLost(true);
+      setFailedAt(step);
     }
   }, []);
   useEffect(() => {
@@ -32,25 +33,28 @@ function useScreen() {
       void load();
     }
   }, [load]);
-  return { screen, isLost, load };
+  return { screen, failedAt, load };
 }
 
 interface NotOpenedProps {
+  failedAt: number;
   onAgain: () => void;
   onClose: PageWriterProps['onClose'];
 }
 
-function NotOpened({ onAgain, onClose }: NotOpenedProps) {
+function NotOpened({ failedAt, onAgain, onClose }: NotOpenedProps) {
   const { isOld } = useOldPage();
   const isTold = useRef(false);
   // Trying again would not help. The notice says why, also when an earlier step had opened it.
   useEffect(() => {
     if (isOld && !isTold.current) {
       isTold.current = true;
-      markOld();
+      if (failedAt === timesClosed()) {
+        markOld();
+      }
       void onClose();
     }
-  }, [isOld, onClose]);
+  }, [failedAt, isOld, onClose]);
   return (
     <Dialog
       open={!isOld}
@@ -66,9 +70,11 @@ function NotOpened({ onAgain, onClose }: NotOpenedProps) {
 }
 
 export function Writer(props: PageWriterProps): JSX.Element | null {
-  const { screen: Screen, isLost, load } = useScreen();
+  const { screen: Screen, failedAt, load } = useScreen();
   if (Screen !== null) {
     return <Screen {...props} />;
   }
-  return isLost ? <NotOpened onAgain={() => void load()} onClose={props.onClose} /> : null;
+  return failedAt === null ? null : (
+    <NotOpened failedAt={failedAt} onAgain={() => void load()} onClose={props.onClose} />
+  );
 }

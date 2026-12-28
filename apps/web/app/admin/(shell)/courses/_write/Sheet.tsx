@@ -16,12 +16,13 @@ interface SheetProps {
   editor: Editor;
   writing: Writing;
   menu: AddMenuState;
-  heading?: ReactNode;
+  heading: ReactNode;
+  zoom: number;
 }
 
-type TitleProps = Pick<SheetProps, 'editor' | 'writing'> & { inputRef?: Ref<HTMLTextAreaElement> };
+type TitleProps = Pick<SheetProps, 'editor' | 'writing'> & { inputRef: Ref<HTMLTextAreaElement> };
 
-/** Both layouts edit the same lesson title. Enter takes the writer into the page. */
+/** Enter takes the writer into the page. */
 export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Element {
   const toWords = (event: KeyboardEvent) => {
     if (event.key === 'Enter') {
@@ -45,7 +46,13 @@ export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Elem
 }
 
 /** The page as the learner sees it, with a single editable title. */
-export function Sheet({ editor, writing, menu, heading }: SheetProps): JSX.Element {
+export function Sheet({ editor, writing, menu, heading, zoom }: SheetProps): JSX.Element {
+  const onTyping = (event: KeyboardEvent) => {
+    if (event.target instanceof Element && event.target.closest('[data-page-draft]')) {
+      return;
+    }
+    menu.onTyping(event);
+  };
   return (
     <S.Sheet
       // Under the last words there is only more of the page to write on.
@@ -53,11 +60,11 @@ export function Sheet({ editor, writing, menu, heading }: SheetProps): JSX.Eleme
         event.target === event.currentTarget ? editor.commands.focus('end') : undefined
       }
     >
-      {heading ?? <WriterTitle editor={editor} writing={writing} />}
-      <Words onKeyDownCapture={menu.onTyping}>
+      {heading}
+      <Words onKeyDownCapture={onTyping}>
         <EditorContent editor={editor} />
-        {menu.way === null ? <StartFrom editor={editor} writing={writing} /> : null}
-        <AddMenu editor={editor} menu={menu} />
+        <StartFrom editor={editor} writing={writing} menuOpen={menu.way !== null} />
+        <AddMenu editor={editor} menu={menu} zoom={zoom} />
       </Words>
     </S.Sheet>
   );

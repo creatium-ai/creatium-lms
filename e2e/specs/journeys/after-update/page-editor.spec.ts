@@ -63,7 +63,7 @@ test('the open page editor stands under the bar', async ({ oldPage: page, signIn
   await signInAs('author');
   await courses.startCourse(TYPED);
   await courses.startItem(undefined, 'Page');
-  await editor(page).click();
+  await editor(page).focus();
   await askInVain(page);
   await expect(notice.words).toBeVisible();
   await notice.close();

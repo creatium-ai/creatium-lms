@@ -1,51 +1,31 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { WINDOW_TOP } from '@open-lms/maker-ui';
-import { paperGround } from '../../../_look/ground';
-import makerGround from '../../../_ui/maker-ground.webp';
+import { makerTokens as t, WINDOW_TOP } from '@open-lms/maker-ui';
 
-const SHEET = 820;
+export const NARROW = '@media (max-width: 799.95px)';
 export const TARGET = 36;
 export const TOUCH = 44;
-export const WIDE = '@media (min-width: 1100px)';
 export const COARSE = '@media (pointer: coarse)';
 
 export const ring = (theme: Theme): CSSObject => ({
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 1 },
 });
-const ground = (theme: Theme): string =>
-  `${paperGround(theme.maker.surface.page, `url(${makerGround.src})`)} fixed`;
-
-/** Over everything, on the admin area's own ground. */
-export const Screen = styled('div')(({ theme }) => ({
+export const Screen = styled('div')({
   position: 'absolute',
   inset: `${WINDOW_TOP} 0 0`,
   overflowY: 'auto',
-  background: ground(theme),
+  background: t.teal['50'],
   outline: 0,
-}));
+});
 
-/** The words of the state, the tools and the way out: beside each other where there is room. */
-export const Bar = styled('header')(({ theme }) => ({
-  position: 'sticky',
-  top: 0,
-  zIndex: 2,
+export const LoadingBar = styled('header')({
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
-  gridTemplateAreas: '"state done" "tools tools"',
+  gridTemplateAreas: '"state done"',
   alignItems: 'center',
-  gap: 10,
-  padding: '12px max(16px, env(safe-area-inset-left)) 10px',
-  background: ground(theme),
-  [WIDE]: {
-    gridTemplateColumns: `minmax(0, 1fr) minmax(0, ${SHEET}px) minmax(0, 1fr)`,
-    gridTemplateAreas: '"state tools done"',
-    // The state and the way out stay where they are when a tool asks for something.
-    alignItems: 'start',
-    padding: '16px 24px 12px',
-  },
-}));
+  padding: t.space.md,
+  background: t.paper.white,
+});
 
 export const State = styled('div')(({ theme }) => ({
   ...theme.typography.bodySm,
@@ -56,13 +36,11 @@ export const State = styled('div')(({ theme }) => ({
   gap: '2px 12px',
   minWidth: 0,
   color: theme.maker.text.secondary,
-  [WIDE]: { minHeight: 48 },
 }));
 
 export const Out = styled('div')({
   gridArea: 'done',
   justifySelf: 'end',
-  [WIDE]: { paddingTop: 4 },
 });
 
 export const glass = (theme: Theme): CSSObject => {
@@ -70,7 +48,7 @@ export const glass = (theme: Theme): CSSObject => {
   return { border: `1px solid ${edge}`, background: theme.maker.surface.card, borderRadius: 12 };
 };
 
-export const Desk = styled('div')({ gridArea: 'tools', display: 'grid', gap: 8, minWidth: 0 });
+export const Desk = styled('div')({ display: 'grid', gap: 8, minWidth: 0 });
 
 export const Panel = styled('form')(({ theme }) => ({
   ...glass(theme),
@@ -122,37 +100,31 @@ export const Bad = styled('p')(({ theme }) => ({
 }));
 
 export const Sheet = styled('div')(({ theme }) => ({
-  ...glass(theme),
   boxSizing: 'border-box',
-  width: `min(${SHEET}px, 100% - 32px)`,
-  minHeight: 'calc(100dvh - 130px)',
-  margin: '0 auto 48px',
-  padding: '56px 64px 80px',
-  borderRadius: 20,
-  background: theme.maker.surface.card,
+  minHeight: '100dvh',
+  marginBottom: t.controlHeight.lg,
+  border: `${theme.maker.borderWidth.default}px solid ${theme.maker.border.default}`,
+  background: t.paper.white,
+  borderRadius: t.corner.checkbox,
+  paddingBlock: 5 * t.space.md,
+  paddingInline: 3 * t.space.xl,
   cursor: 'text',
-  [theme.breakpoints.down('sm')]: { padding: '28px 20px 60px', marginBottom: 24 },
+  [NARROW]: {
+    padding: theme.spacing(7, 5, 15),
+    marginBottom: t.space.lg,
+  },
 }));
 
 export const Title = styled('textarea')(({ theme }) => ({
   display: 'block',
-  width: '100%',
-  margin: '0 0 22px',
-  padding: 0,
   border: 0,
   outline: 0,
   resize: 'none',
-  overflow: 'hidden',
-  fieldSizing: 'content',
   background: 'transparent',
   fontFamily: 'inherit',
-  fontSize: 36,
-  fontWeight: 500,
-  lineHeight: 1.2,
-  letterSpacing: '-0.03em',
+  fontWeight: t.fontWeight.medium,
   color: theme.maker.scale.teal['700'],
   '&::placeholder': { color: theme.maker.text.secondary, opacity: 0.6 },
-  [theme.breakpoints.down('sm')]: { fontSize: 28 },
 }));
 
 export const Center = styled('div')({

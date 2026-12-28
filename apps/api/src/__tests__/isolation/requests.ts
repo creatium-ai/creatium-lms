@@ -1,3 +1,4 @@
+import { png } from '../../website-brand/__tests__/pictures.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
 import { DELETION, type Things } from './things.js';
@@ -151,7 +152,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'PATCH /job-roles/:id': at(
     (a) => `/job-roles/${a.jobRole}`,
-    () => ({ name: 'Updated title' }),
+    () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
@@ -203,6 +204,12 @@ const requests: Record<string, With | With[]> = {
     () => PICTURE,
   ),
   'DELETE /admin/brand/sign-in': at(() => '/admin/brand/sign-in'),
+  'GET /me/brand/icon': at(() => '/me/brand/icon'),
+  'PUT /admin/brand/icon': at(
+    () => '/admin/brand/icon',
+    () => ({ contentType: 'image/png', data: png(32, 32).toString('base64') }),
+  ),
+  'DELETE /admin/brand/icon': at(() => '/admin/brand/icon'),
   'GET /me/brand/admin-home': at(() => '/me/brand/admin-home'),
   'PUT /admin/brand/admin-home': at(
     () => '/admin/brand/admin-home',
@@ -368,6 +375,11 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.dividedCourse}/items/${a.item}/cmi5-package`,
     () => FILE,
     'application/zip',
+  ),
+  'GET /page-draft': at(() => '/page-draft'),
+  'POST /page-draft': at(
+    () => '/page-draft',
+    () => ({ topic: 'Clouds' }),
   ),
   'POST /lesson-pages': [
     at(

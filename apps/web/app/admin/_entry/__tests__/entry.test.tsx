@@ -1,4 +1,5 @@
 import { act, cleanup, createEvent, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../test/me';
 import { resetNavigation } from '../../../../test/next-navigation';
@@ -163,11 +164,31 @@ describe('the admin sign-in page', () => {
     expect(pressed('Continue', 'post').pathname).toBe('/auth/sign-in');
   });
 
-  it('names each company sign-in when there is more than one', async () => {
-    const second = { alias: 'entra', label: 'North School' };
-    await openSignIn({ kind: 'known', password: true, providers: [COMPANY, second] });
-    expect(pressed('Company SSO').searchParams.get('provider')).toBe('okta-main');
-    expect(pressed('North School').searchParams.get('provider')).toBe('entra');
+  it('wraps long company names and submits the one chosen by keyboard', async () => {
+    const user = userEvent.setup();
+    const providers = [
+      { alias: 'staff', label: 'School of Arts and Sciences, Main Campus Staff' },
+      { alias: 'students', label: 'School of Arts and Sciences, Main Campus Students' },
+    ];
+    await openSignIn({ kind: 'known', password: true, providers });
+    const chosen: string[] = [];
+    screen.getByRole('main').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const button = event.submitter as HTMLButtonElement;
+      chosen.push(String(new FormData(button.form!, button).get('provider')));
+    });
+    screen.getByRole('button', { name: 'Continue' }).focus();
+    for (const { label } of providers) {
+      await user.tab();
+      const button = screen.getByRole('button', { name: label });
+      expect(document.activeElement).toBe(button);
+      const style = getComputedStyle(button);
+      expect(style.whiteSpace).toBe('normal');
+      expect(style.overflowWrap).toBe('anywhere');
+      expect(style.height).toBe('auto');
+      await user.keyboard('{Enter}');
+    }
+    expect(chosen).toEqual(['staff', 'students']);
   });
 
   it.each<SignInWays>([{ kind: 'known', password: true, providers: [] }, { kind: 'unknown' }])(

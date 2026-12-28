@@ -7,7 +7,6 @@ import { useEffect, useState, type JSX } from 'react';
 import { useOldPage } from '../../../../_update/old-page';
 import { placed, type Packing } from './packing';
 import { PAGE_CALLS } from './pages-client';
-import { frameEnabled } from './_frame/enabled';
 import { useWriting, type Written } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
@@ -54,7 +53,7 @@ function Open(props: OpenProps): JSX.Element {
     () => props.page && { ...props.page, doc: placed(props.page.doc, packing?.has === true) },
   );
   const writing = useWriting({ title, page, isCopy, onWritten });
-  const hasSavedPage = frameEnabled() && page !== null && !isCopy && writing.title === title;
+  const hasSavedPage = page !== null && !isCopy && writing.title === title;
   return <WritingScreen {...props} writing={writing} hasSavedPage={hasSavedPage} />;
 }
 
@@ -89,12 +88,12 @@ export default function PageWriter(props: PageWriterProps): JSX.Element {
   // Both would hold the focus, and take it from each other without an end.
   const { isAsked: hasNotice } = useOldPage();
   return (
+    // The menu's Escape listener runs on document. Let the event reach it.
     <Modal
       open
       hideBackdrop
       disableEnforceFocus={hasNotice}
-      // The menu's Escape listener runs on document. Let the event reach it.
-      disableEscapeKeyDown={frameEnabled()}
+      disableEscapeKeyDown
       aria-label={C.screen}
     >
       <S.Screen role="dialog" aria-modal="true" aria-label={C.screen}>

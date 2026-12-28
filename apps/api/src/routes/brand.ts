@@ -75,7 +75,7 @@ function registerPictureRoutes(api: Api, db: () => Database, kind: BrandPictureK
     ...pictureUpload(db, kind),
     response: Brand,
     handler: async ({ principal, requestId, body, log }) => {
-      const picture = pictureOf(body);
+      const picture = pictureOf(body, kind);
       await saveBrandPicture(db(), actorOf(principal, requestId), kind, picture);
       log({ level: 'info', msg: 'brand picture saved', kind, byteSize: picture.bytes.length });
       return brandOf(db(), principal.organisationId);

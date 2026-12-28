@@ -64,3 +64,23 @@ it('goes back to the course when the page is from before an update, and the noti
   expect(script.load).toHaveBeenCalledTimes(1);
   expect(cleanup).not.toThrow();
 });
+
+it('returns to the course without reopening a dismissed notice for the same attempt', async () => {
+  let rejectLoad!: (error: Error) => void;
+  script.load.mockImplementation(
+    () =>
+      new Promise((_, reject) => {
+        rejectLoad = reject;
+      }),
+  );
+  const onClose = await open();
+  const page = await updated();
+  act(() => {
+    page.markOld();
+    page.closeNotice();
+  });
+  await act(async () => rejectLoad(new Error('Failed to load chunk')));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(page.isPageOld()).toBe(true);
+  expect(renderHook(() => page.useOldPage()).result.current.isAsked).toBe(false);
+});

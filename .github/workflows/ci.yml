@@ -40,6 +40,8 @@ jobs:
         run: node scripts/ci-turbo-scope.mjs
       - run: pnpm format:check
       - run: pnpm typecheck ${{ steps.scope.outputs.turbo-args }}
+      # These tests load the API's code, and a PR that changes no package has built nothing yet.
+      - run: pnpm turbo run build --filter=@open-lms/api^...
       - run: pnpm test:scripts
       - uses: ./.github/actions/ci-save
   lint:
@@ -68,6 +70,8 @@ jobs:
         id: smoke
         if: steps.scope.outputs.browser-smoke != 'false'
         run: |
+          # The specs load these packages, and a PR that changes none of them has not built them.
+          pnpm turbo run build --filter=@open-lms/e2e^...
           # Fails fast, before browsers are installed, when the smoke suite outgrows its cap.
           pnpm --filter @open-lms/e2e check:smoke-cap
           pnpm --filter @open-lms/e2e exec playwright install --with-deps chromium
