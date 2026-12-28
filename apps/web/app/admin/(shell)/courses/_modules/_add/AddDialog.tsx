@@ -4,7 +4,8 @@ import { type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
-import type { Draft, DraftItem, DraftModule } from '../draft';
+import { calledIn, placeOf, type Draft, type DraftItem, type DraftModule } from '../draft';
+import { EDITOR_COPY as C } from '../editor-copy';
 import { DirectLessons } from './DirectLessons';
 import type { DirectState } from './useDirectLessons';
 import { useAdding } from './useAdding';
@@ -36,8 +37,11 @@ export interface AddDialogProps {
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
   onInto: (moduleKey: string) => void;
-  /** A package was uploaded, and is stored as this item, or as so many of which this is the first. */
-  onUploaded: (item: DraftItem, module: DraftModule, count: number) => void;
+  /**
+   * A package was uploaded, and is stored as this item, or as so many of which this is the first.
+   * `into`: what its module is called.
+   */
+  onUploaded: (item: DraftItem, into: string, count: number) => void;
   /** A page is written on a screen of its own. */
   onWrite: () => void;
   onClose: () => void;
@@ -108,6 +112,9 @@ function Body(props: BodyProps): JSX.Element {
   );
 }
 
+const labelOf = ({ draft, module }: AddDialogProps): string =>
+  C.moduleLabel(placeOf(draft, module), module.title);
+
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
@@ -115,9 +122,7 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
   const { choice } = steps;
   const canGoBack = choice !== null && upload.stage.kind === 'choosing';
   const hasFoot = closing.isIdle;
-  const index = props.draft.findIndex((entry) => entry.key === props.module.key);
-  const into =
-    choice === null ? 'Module ' + (index + 1) + ': ' + props.module.title : props.module.title;
+  const into = choice === null ? labelOf(props) : calledIn(props.draft, props.module);
   const goBack = direct.review ? direct.back : adding.toStart;
   return (
     <>

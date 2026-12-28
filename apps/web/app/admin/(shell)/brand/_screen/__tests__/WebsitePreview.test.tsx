@@ -1,0 +1,332 @@
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../../../test/render';
+import { useIsOnLight } from '../../../../../_brand/logo-ground';
+import { changeLookAction, changePictureAction } from '../actions';
+import { BrandScreen } from '../BrandScreen';
+import { COPY } from '../copy';
+import { shrinkFor } from '../shrink';
+import { suggestBrand, suggestPictures } from '../website';
+
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
+);
+vi.mock('../../../../../_brand/logo-ground', () => ({ useIsOnLight: vi.fn() }));
+vi.mock('../actions', () => ({
+  changeLookAction: vi.fn(),
+  changePictureAction: vi.fn(),
+  changeThemeAction: vi.fn(),
+}));
+vi.mock('../website', () => ({ suggestBrand: vi.fn(), suggestPictures: vi.fn() }));
+vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
+
+const current = {
+  name: null,
+  look: null,
+  theme: null,
+  logo: null,
+  background: null,
+  signIn: null,
+  adminHome: null,
+};
+const photo = { contentType: 'image/png', data: 'AHg=', width: 1800, height: 1200 } as const;
+const saved = { contentType: 'image/webp', data: 'UklGRg==' } as const;
+const show = async (ownAddress = false) => {
+  renderInTheme(
+    <BrandScreen
+      current={current}
+      fallback="atlas"
+      themes={[]}
+      logo="/original.svg"
+      ownAddress={ownAddress}
+    />,
+  );
+  fireEvent.change(await screen.findByLabelText('Company website'), {
+    target: { value: 'sample.example' },
+  });
+};
+const click = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(suggestBrand).mockResolvedValue({ kind: 'ready', value: { brand: null } });
+  vi.mocked(suggestPictures).mockResolvedValue({
+    kind: 'ready',
+    value: { photos: [photo], logos: [] },
+  });
+  vi.mocked(shrinkFor).mockResolvedValue(saved);
+  vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: current });
+});
+afterEach(cleanup);
+
+const look = {
+  kind: 'ready' as const,
+  value: {
+    brand: {
+      colors: {
+        main: '#123456',
+        second: '#DD8034',
+        accent: null,
+        page: null,
+        card: null,
+        text: null,
+      },
+      strongest: [],
+      headingFont: null,
+      bodyFont: null,
+      corners: null,
+    },
+  },
+};
+const logos = {
+  kind: 'ready' as const,
+  value: { logos: [photo], photos: [photo, { ...photo, data: 'YQ==' }] },
+};
+const start = () => click('Get my brand');
+const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+const both = 'Logo and color added';
+const found = () => screen.findByRole('button', { name: 'Change website' });
+const logo = () =>
+  screen.getByText('Your logo').closest('[data-over]')?.querySelector('img')?.getAttribute('src');
+
+describe('a website on the Brand page', () => {
+  it('submits both routes on Enter, stages only logo and color and returns focus on Change', async () => {
+    vi.mocked(suggestBrand).mockResolvedValue(look);
+    vi.mocked(suggestPictures).mockResolvedValue(logos);
+    await show();
+    expect(suggestBrand).not.toHaveBeenCalled();
+    expect(suggestPictures).not.toHaveBeenCalled();
+    screen.getByLabelText('Company website').focus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByText(both);
+    for (const request of [suggestBrand, suggestPictures]) {
+      expect(request).toHaveBeenCalledExactlyOnceWith(
+        { address: 'sample.example' },
+        expect.any(AbortSignal),
+      );
+    }
+    expect(shrinkFor).toHaveBeenCalledExactlyOnceWith('logo', expect.any(File));
+    expect(logo()).toBe('data:image/webp;base64,UklGRg==');
+    expect(radio('#123456').checked).toBe(true);
+    await userEvent.click(radio('#DD8034'));
+    expect(radio('#DD8034').checked).toBe(true);
+    expect(changePictureAction).not.toHaveBeenCalled();
+    expect(changeLookAction).not.toHaveBeenCalled();
+    await click('Change website');
+    expect(document.activeElement).toBe(screen.getByDisplayValue('sample.example'));
+    await click(COPY.undo);
+    expect(logo()).toBe('/original.svg');
+    expect(radio('Teal').checked).toBe(true);
+    expect(screen.getByPlaceholderText<HTMLInputElement>('yourcompany.com').value).toBe('');
+  });
+  it('offers dots without changing the color when the site has no main color', async () => {
+    const brand = look.value.brand;
+    vi.mocked(suggestBrand).mockResolvedValue({
+      kind: 'ready',
+      value: {
+        brand: {
+          ...brand,
+          colors: { ...brand.colors, main: null, second: null },
+          strongest: ['#123456'],
+        },
+      },
+    });
+    await show();
+    await start();
+    await screen.findByText('Choose a color');
+    expect(radio('#123456').checked).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(
+      true,
+    );
+    await click('Change website');
+    vi.mocked(suggestPictures).mockResolvedValue(logos);
+    await start();
+    await screen.findByText('Logo added');
+    expect(radio('#123456').checked).toBe(false);
+  });
+  it('says when only photos were found', async () => {
+    await show();
+    await start();
+    await screen.findByText('Photos found');
+  });
+  it('keeps the successful part and says what failed', async () => {
+    vi.mocked(suggestBrand).mockResolvedValue(look);
+    vi.mocked(suggestPictures).mockRejectedValue(new Error());
+    await show();
+    await start();
+    await screen.findByText('Color added');
+    expect(
+      screen.getByText(
+        'We could not read this website. Check the address, or add your logo below.',
+      ),
+    ).toBeTruthy();
+    expect(radio('#123456').checked).toBe(true);
+    await click('Change website');
+    vi.mocked(suggestBrand).mockResolvedValue({ kind: 'busy' });
+    vi.mocked(suggestPictures).mockResolvedValue(logos);
+    await start();
+    await screen.findByText('Logo added');
+    expect(screen.getByText(/Please wait/)).toBeTruthy();
+    expect(logo()).toContain(saved.data);
+  });
+  it('offers the chooser directly with no results', async () => {
+    vi.mocked(suggestPictures).mockResolvedValue({
+      kind: 'ready',
+      value: { photos: [], logos: [] },
+    });
+    await show();
+    await start();
+    await screen.findByText('Nothing found.');
+    const input = screen.getByLabelText('Change Your logo', { selector: 'input' });
+    const choose = vi.spyOn(input, 'click');
+    await click('Change Your logo');
+    expect(choose).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('protects edits made after lookup started, even a color put back by hand', async () => {
+    let finish = () => {};
+    vi.mocked(suggestBrand).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(look);
+        }),
+    );
+    vi.mocked(suggestPictures).mockResolvedValue(logos);
+    await show();
+    await start();
+    expect(suggestPictures).toHaveBeenCalledOnce();
+    expect(
+      screen
+        .getByRole('button', { name: /Reading the website/ })
+        .closest('form')
+        ?.getAttribute('aria-busy'),
+    ).toBe('true');
+    await userEvent.click(radio('Gold'));
+    await userEvent.click(radio('Teal'));
+    const row = screen.getByText('Your logo').closest('[data-over]') as HTMLElement;
+    const file = new File(['manual'], 'my.png', { type: 'image/png' });
+    fireEvent.drop(row, { dataTransfer: { files: [file] } });
+    await act(async () => finish());
+    await found();
+    expect(shrinkFor).toHaveBeenCalledExactlyOnceWith('logo', file);
+    expect(screen.queryByText(/added$/)).toBeNull();
+    expect(radio('#123456').checked).toBe(false);
+    expect(logo()).toContain(saved.data);
+  });
+  it('ignores a late answer and Undo invalidates an ongoing search', async () => {
+    let finish = () => {};
+    vi.mocked(suggestPictures).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(logos);
+        }),
+    );
+    vi.mocked(suggestBrand).mockResolvedValue(look);
+    await show();
+    await start();
+    fireEvent.change(screen.getByLabelText('Company website'), {
+      target: { value: 'other.example' },
+    });
+    await act(async () => finish());
+    expect(shrinkFor).not.toHaveBeenCalled();
+    await start();
+    await userEvent.click(radio('Gold'));
+    await click(COPY.undo);
+    await act(async () => finish());
+    expect(shrinkFor).not.toHaveBeenCalled();
+    expect(radio('Teal').checked).toBe(true);
+  });
+  it('uses the selected destination only on confirmation, then permits publishing during lookup', async () => {
+    await show();
+    await start();
+    await found();
+    expect(screen.queryByRole('button', { name: 'Change Sign-in page' })).toBeNull();
+    await click('Change Learner home');
+    await screen.findByText(/Pick only pictures your company may use/);
+    expect(shrinkFor).not.toHaveBeenCalled();
+    await click('Use picture');
+    expect(shrinkFor).toHaveBeenCalledWith('background', expect.any(File));
+    expect(changePictureAction).not.toHaveBeenCalled();
+    await click('Change website');
+    vi.mocked(suggestBrand).mockReturnValueOnce(new Promise(() => {}));
+    await start();
+    await click(COPY.publish);
+    await waitFor(() =>
+      expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('background', saved),
+    );
+  });
+  it('keeps pale logos visible, restores focus on Escape and allows keyboard confirmation', async () => {
+    vi.mocked(useIsOnLight).mockReturnValue(false);
+    vi.mocked(suggestPictures).mockResolvedValue(logos);
+    await show();
+    await start();
+    await found();
+    const change = screen.getByRole('button', { name: 'Change Your logo' });
+    await userEvent.click(change);
+    await screen.findByRole('dialog', { name: 'Logo' });
+    expect(useIsOnLight).toHaveBeenCalledWith('data:image/png;base64,AHg=');
+    expect(document.querySelector('img[data-logo]:not([data-on-light])')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(radio('logo 1')));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(change));
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('button', { name: 'Upload a logo' });
+    await waitFor(() => expect(document.activeElement).toBe(radio('logo 1')));
+    await userEvent.keyboard('{Tab}{Tab}{Enter}');
+    await waitFor(() => expect(shrinkFor).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(document.activeElement).toBe(change));
+  });
+  it('offers sign-in only with its own address and uses the second photo by keyboard', async () => {
+    vi.mocked(suggestPictures).mockResolvedValue(logos);
+    await show(true);
+    await start();
+    await found();
+    await click('Change Sign-in page');
+    await screen.findByRole('button', { name: 'Upload a picture' });
+    await waitFor(() => expect(document.activeElement).toBe(radio('picture 1')));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(radio('picture 2').checked).toBe(true);
+    await click('Use picture');
+    expect(shrinkFor).toHaveBeenLastCalledWith('signIn', expect.any(File));
+    expect(changePictureAction).not.toHaveBeenCalled();
+  });
+});
+
+it('does not apply a logo decoded after the address changes', async () => {
+  let finish = () => {};
+  vi.mocked(suggestPictures).mockResolvedValue(logos);
+  vi.mocked(shrinkFor).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve(saved);
+      }),
+  );
+  await show();
+  await start();
+  await waitFor(() => expect(shrinkFor).toHaveBeenCalledOnce());
+  fireEvent.change(screen.getByLabelText('Company website'), {
+    target: { value: 'other.example' },
+  });
+  await act(async () => finish());
+  expect(logo()).toBe('/original.svg');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(true);
+});
+it('allows uploading a local file from the picker without applying a website photo', async () => {
+  await show();
+  await start();
+  await found();
+  const file = screen.getByLabelText('Change Admin home', { selector: 'input' });
+  const choose = vi.spyOn(file, 'click');
+  await click('Change Admin home');
+  await click('Upload a picture');
+  expect(choose).toHaveBeenCalledOnce();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(shrinkFor).not.toHaveBeenCalled();
+  await userEvent.upload(file, new File(['local'], 'local.png', { type: 'image/png' }));
+  expect(shrinkFor).toHaveBeenCalledExactlyOnceWith(
+    'adminHome',
+    expect.objectContaining({ name: 'local.png' }),
+  );
+});

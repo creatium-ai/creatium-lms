@@ -381,6 +381,7 @@ describe('saving a new course', () => {
     expect(details.getByRole('heading', { name: 'Price talk' })).toBeTruthy();
     const curriculum = within(screen.getByRole('region', { name: 'Curriculum' }));
     expect(curriculum.getByText('learn.example.org/price-talk')).toBeTruthy();
+    expect(curriculum.getByRole('heading', { level: 3 }).textContent).toBe('Module 11 lesson');
     await press(/^Publish/);
     expect(addCourseAction).toHaveBeenCalledWith(expect.objectContaining({ title: 'Price talk' }));
     const content = { kind: 'link', url: PAGE, completionRule: 'on_confirm' };

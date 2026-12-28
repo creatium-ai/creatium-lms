@@ -134,7 +134,8 @@ test('without email the days cannot be changed, and the reminders can be turned 
   const days = main.getByRole('group', { name: /the due date/ }).getByRole('checkbox');
   await atEverySize(page, async () => {
     await expect(main.getByText('This LMS cannot send email yet.').last()).toBeVisible();
-    await expect(days).toHaveCount(6);
+    // Four before the due date and four after it.
+    await expect(days).toHaveCount(8);
     for (const day of await days.all()) {
       await expect(day).toBeDisabled();
     }

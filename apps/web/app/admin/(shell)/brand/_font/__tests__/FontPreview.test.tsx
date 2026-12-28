@@ -51,7 +51,7 @@ const pick = (name: string, style?: string) =>
 
 async function open() {
   renderInTheme(<FontPreview />);
-  await click('Try your own font');
+  await click('Change font');
   expect(screen.queryByText('Choose file')).toBeNull();
   await agree();
 }
@@ -73,7 +73,7 @@ describe('company font specimen', () => {
     await click('Use Inter');
     expect(loaded.size).toBe(0);
     expect(screen.getByText('Inter')).toBeTruthy();
-    expect(screen.getByText('Listening well').style.fontFamily).toBe('');
+    expect(screen.queryByText('Listening well')).toBeNull();
   });
 
   it('keeps an existing font on bad replacements, then clears it when consent is withdrawn', async () => {

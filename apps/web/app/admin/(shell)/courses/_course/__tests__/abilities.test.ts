@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { abilitiesOf } from '../abilities';
 
 const NOTHING = {
+  manageCourses: false,
   readProgress: false,
   enrol: false,
   remove: false,
@@ -10,6 +11,7 @@ const NOTHING = {
   readAudit: false,
 };
 const EVERYTHING = {
+  manageCourses: true,
   readProgress: true,
   enrol: true,
   remove: true,
@@ -21,7 +23,7 @@ describe('what a person may do around a course', () => {
   it.each([
     ['an IT admin', ['it_admin'], EVERYTHING],
     ['an admin', ['admin'], EVERYTHING],
-    ['an author, who manages courses only', ['author'], NOTHING],
+    ['an author, who manages courses only', ['author'], { ...NOTHING, manageCourses: true }],
     [
       'a manager, who reads progress and groups',
       ['manager'],
