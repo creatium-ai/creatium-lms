@@ -9,20 +9,17 @@ type Covered = Pick<SavedCourse, 'coverVersion'>;
 export interface OwnUpload {
   /** It is sent with the next save, or was not taken by the last one. */
   hasUpload: boolean;
-  /** One was sent and got no answer, so it may be stored. */
-  isPictureLost: boolean;
 }
 
 /**
- * Another picture was uploaded, and what was chosen here would delete it. After an upload of its
- * own that got no answer, the form cannot tell whose it is.
+ * A new picture may have been generated, uploaded elsewhere or saved here without an answer.
  */
 export const pictureClash = (
   seen: Covered,
   { coverPhoto }: FormValues,
   now: Covered,
-  { hasUpload, isPictureLost }: OwnUpload,
+  { hasUpload }: OwnUpload,
 ): readonly Clash[] =>
-  (coverPhoto !== '' || hasUpload) && now.coverVersion && now.coverVersion !== seen.coverVersion
-    ? [{ label: C.picture, theirs: isPictureLost ? C.uploadedSince : C.uploaded }]
+  (coverPhoto !== '' || hasUpload) && (now.coverVersion ?? null) !== (seen.coverVersion ?? null)
+    ? [{ label: C.picture, theirs: C.different }]
     : [];
