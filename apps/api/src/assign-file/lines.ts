@@ -34,6 +34,8 @@ export interface AssignLine {
   typed: Record<AssignFileColumn, string>;
   /** More cells than the first line names: nobody can say which of them is which. */
   extra: boolean;
+  /** The course and the cell after it as one title, for a comma that is not in quotes. */
+  joined?: string;
 }
 
 export interface AssignFile {
@@ -56,7 +58,11 @@ export function readFile(bytes: Buffer): AssignFile {
       cells[places.get(column) ?? -1]?.trim() ?? '',
     ]);
     const extra = cells.slice(width).some((more) => more.trim() !== '');
-    lines.push({ line, typed: Object.fromEntries(typed) as AssignLine['typed'], extra });
+    const [course, after = ''] = cells.slice(places.get('course') ?? cells.length);
+    lines.push({
+      ...{ line, typed: Object.fromEntries(typed) as AssignLine['typed'], extra },
+      ...(after.trim() !== '' && { joined: `${course.trim()}, ${after.trim()}` }),
+    });
   }
   if (lines.length === 0) {
     throw fileFault('file.empty', 'The file names its columns but nobody to assign a course to');
