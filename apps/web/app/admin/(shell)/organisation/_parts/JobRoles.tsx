@@ -4,6 +4,7 @@ import { ORG_UNIT_NAME_MAX, OrgUnitName, type JobRole } from '@open-lms/contract
 import { Button, EmptyState, RowList, TextField } from '@open-lms/maker-ui';
 import { useRef, useState, type JSX } from 'react';
 import type { ApiFailure } from '../../../../_api/admin-call';
+import { notYetIn } from '../../../../_ui/not-yet-in';
 import { saveJobRoleAction } from '../_actions/actions';
 import { usePages } from '../_data/usePages';
 import { Quiet, Typed } from '../_tree/styles';
@@ -21,8 +22,14 @@ interface EditorProps {
 const UNKNOWN = 'We could not confirm the change. Reopen Job titles to check.';
 
 function problem(result: ApiFailure): string {
-  if (result.kind === 'conflict' && result.paths?.includes('body.name')) {
-    return 'That job title already exists.';
+  if (result.kind === 'conflict') {
+    const paths = result.paths ?? [];
+    if (paths.includes('body.expectedName')) {
+      return 'Someone renamed this job title. Reopen Job titles to see the latest name.';
+    }
+    if (paths.includes('body.name')) {
+      return 'That job title already exists.';
+    }
   }
   if (result.kind === 'forbidden' || result.kind === 'signed_out') {
     return 'You no longer have access. Refresh the page.';
@@ -54,7 +61,9 @@ function useEditor({ job, close, saved }: EditorProps) {
     setBusy(true);
     setError(null);
     try {
-      const result = await saveJobRoleAction({ name, id: job?.id });
+      const result = await saveJobRoleAction(
+        job ? { name, id: job.id, expectedName: job.name } : { name },
+      );
       if (result.ok) {
         saved(result.data);
       } else {
@@ -131,11 +140,14 @@ function Titles(): JSX.Element {
   const list = useRef<HTMLUListElement>(null);
   const [editing, setEditing] = useState<JobRole | null>();
   const [message, setMessage] = useState('');
+  // Keep saved rows in view without losing the current cursor or repeating them on later pages.
+  const [recent, setRecent] = useState<JobRole[]>([]);
+  const items = [...recent, ...notYetIn(recent, pages.items, (job) => job.id)];
   const close = (): void => setEditing(undefined);
   const saved = (job: JobRole): void => {
     setMessage(editing ? `Renamed to ${job.name}.` : `Added ${job.name}.`);
     close();
-    pages.again();
+    setRecent((rows) => [job, ...rows.filter((row) => row.id !== job.id)]);
   };
   return (
     <>
@@ -150,9 +162,9 @@ function Titles(): JSX.Element {
           <Quiet>{message}</Quiet>
         </Typed>
       )}
-      {pages.items.length === 0 && <ListState status={pages.status} />}
-      <TitleRows list={list} items={pages.items} edit={setEditing} />
-      <ListEnd pages={pages} moreLabel="Show more job titles" list={list} />
+      {items.length === 0 && <ListState status={pages.status} />}
+      <TitleRows list={list} items={items} edit={setEditing} />
+      <ListEnd pages={{ ...pages, items }} moreLabel="Show more job titles" list={list} />
       {editing !== undefined && <JobEditor job={editing} close={close} saved={saved} />}
     </>
   );

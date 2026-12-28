@@ -12,6 +12,7 @@ export const ENROL_COPY = {
   none: 'Nobody matches. Try another name or email.',
   loading: 'Finding people',
   more: 'Show more people',
+  moreFailed: 'We could not load more people. Your choices are kept.',
   chooseShown: 'Choose everyone shown',
   clear: 'Clear choices',
   close: 'Done',
