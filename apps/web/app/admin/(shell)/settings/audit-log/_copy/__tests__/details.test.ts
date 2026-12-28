@@ -51,6 +51,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.deactivated': ['person', {}],
   'person.data_exported': ['person', {}],
   'person.reactivated': ['person', { status: 'invited' }],
+  'role.exported': ['organisation', { lines: '4' }],
   'role.given': ['person', ROLE],
   'role.removed': ['person', ROLE],
   'lti_tool.registered': ['lti_tool', {}],

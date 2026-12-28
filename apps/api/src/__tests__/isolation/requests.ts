@@ -69,6 +69,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /admin/learners/:userId/profile': at((a) => `/admin/learners/${a.person}/profile`),
   'GET /people': [at(() => '/people'), at(() => '/people?q=example')],
+  'GET /roles/export': at(() => '/roles/export'),
   'GET /people/:id': at((a) => `/people/${a.person}`),
   'GET /people/:id/data-export': at((a) => `/people/${a.person}/data-export`),
   'GET /me/data-export': at(() => '/me/data-export'),
