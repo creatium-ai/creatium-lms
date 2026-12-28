@@ -139,6 +139,18 @@ describe('connecting an app', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Client ID').value).toBe('two words');
   });
 
+  it.each([
+    ['client_id_too_long', 'Client ID'],
+    ['client_secret_too_long', 'Client secret'],
+  ] as const)('names the field when the action reports %s', async (kind, label) => {
+    answer(added);
+    vi.mocked(turnOnAction).mockResolvedValue({ kind });
+    await open();
+    choose('Google Drive', 'Edit');
+    click('Save');
+    expect((await screen.findByRole('alert')).textContent).toBe(`${label} is too long.`);
+  });
+
   it('says it may have been saved when no answer came back', async () => {
     answer();
     vi.mocked(turnOnAction).mockRejectedValue(new Error('offline'));
