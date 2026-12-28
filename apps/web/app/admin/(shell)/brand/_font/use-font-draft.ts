@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import type { BrandView } from '../../../../_api/brand';
 import { useCompanyFonts } from '../../../../_brand/CompanyFonts';
@@ -121,7 +121,8 @@ export function useFontDraft(live: Live, edited: () => void) {
     scope && style && (removal || (file && licensed))
       ? publication(scope, live, { style, removal, file }, saved)
       : undefined;
-  useEffect(() => {
+  // Publish can be clicked as soon as it is enabled. Its upload must be ready in that commit.
+  useLayoutEffect(() => {
     pending.current = part;
   }, [part]);
   return {

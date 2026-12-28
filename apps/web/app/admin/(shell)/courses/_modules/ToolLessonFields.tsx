@@ -30,13 +30,14 @@ function whyFixed(isOff: boolean, isStarted: boolean): string | undefined {
   return isStarted ? C.kindFixed : undefined;
 }
 
-const NameField = ({ values, set }: Pick<ToolLesson, 'values' | 'set'>): JSX.Element => (
+const NameField = ({ values, set, errors }: ToolLesson): JSX.Element => (
   <TextField
     id={fieldId('title')}
     label={ADD_COPY.name}
     placeholder={ADD_COPY.nameExample}
     maxLength={MAX_TITLE_LENGTH}
     value={values.title}
+    error={errors.title}
     onChange={(event) => set({ title: event.target.value })}
   />
 );
@@ -61,7 +62,7 @@ export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
         onChange={lesson.choose}
       />
       <S.Two>
-        <NameField values={values} set={set} />
+        <NameField {...lesson} />
         {into}
       </S.Two>
       <TextField

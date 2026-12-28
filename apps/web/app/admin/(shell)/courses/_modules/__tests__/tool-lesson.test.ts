@@ -1,6 +1,7 @@
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import type { DraftItem } from '../draft';
+import { ITEM_ERRORS } from '../editor-copy';
 import { checkTool, nameOfTool, toolValuesOf, type ToolValues } from '../tool-lesson';
 
 const COACH = '44444444-4444-4444-8444-444444444401';
@@ -43,6 +44,7 @@ describe('a new lesson in an outside tool', () => {
 
   it.each([
     ['no tool', { toolId: null }, { tool: true }],
+    ['an invisible title', { title: '\u200b' }, { title: ITEM_ERRORS.title }],
     ['words for a link', { url: 'the call' }, { url: expect.stringContaining('https://') }],
     ['a link too long', { url: `${LINK}${'x'.repeat(5000)}` }, { url: expect.any(String) }],
   ])('is not taken with %s', (_, change, errors) => {
@@ -66,6 +68,15 @@ describe('a lesson in an outside tool that is changed', () => {
     expect(check(typed({ title: 'Second call' }), was)).toEqual({
       ok: true,
       item: { ...was, title: 'Second call' },
+    });
+  });
+
+  it('keeps an invisible title only when it is unchanged', () => {
+    const values = typed({ title: '\u200b', url: '' });
+    expect(check(values, was)).toEqual({ ok: false, errors: { title: ITEM_ERRORS.title } });
+    expect(check(values, { ...was, title: values.title })).toMatchObject({
+      ok: true,
+      item: { title: values.title, content: { url: '' } },
     });
   });
 

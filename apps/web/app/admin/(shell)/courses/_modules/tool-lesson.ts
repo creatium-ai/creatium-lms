@@ -3,6 +3,8 @@ import { isTooLongAddress } from '../_form/course-form';
 import { FIELD_ERRORS } from '../_form/form-copy';
 import { CHANGE_COPY } from '../_tool/change-copy';
 import { changedTo, oneLine, type DraftItem } from './draft';
+import { ITEM_ERRORS } from './editor-copy';
+import { isUnseen } from './item-form';
 
 /** What is typed about a lesson that opens an outside tool. */
 export interface ToolValues {
@@ -14,6 +16,7 @@ export interface ToolValues {
 
 export interface ToolErrors {
   tool?: true;
+  title?: string;
   url?: string;
 }
 
@@ -57,6 +60,9 @@ export function checkTool({ values, tool, was, key }: ToCheck): ToolCheck {
     return { ok: false, errors: errorsOf(read.error.issues) };
   }
   const title = nameOfTool(values, tool) || (was?.title ?? '');
+  if (isUnseen(title, was)) {
+    return { ok: false, errors: { title: ITEM_ERRORS.title } };
+  }
   const content = { kind: 'lti', toolId: read.data.toolId, url } as const;
   const typed = { title, description: was?.description ?? null, content };
   return {
