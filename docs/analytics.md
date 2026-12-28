@@ -38,6 +38,8 @@ with the enrollments they keep, so its rows can add up to more than the completi
 - **Moving teams:** a person counts in the team they are in now, for past days too.
 - **Teams:** a team's numbers include the teams below it. Someone in two teams counts in both, so the
   rows can add up to more than the total.
+- **Percent:** rounded down, here and on the cards of the courses. It is 0% only when nobody is done,
+  and 100% only when everyone is.
 - **Fresh numbers:** the figures can be up to a minute old.
 
 ## The learners of a course, and their scores
@@ -83,8 +85,8 @@ level, not only the ones on the page. The first column says what a row counts: t
 period before, now, by team, by course or by day. The teams are
 those at the top, or those right under the chosen one.
 
-Names that a spreadsheet would run as a formula (they start with `=`, `+`, `-` or `@`) are saved as
-text, with a `'` in front. If any part cannot be read, or there are more than 10,000 teams or
+Names that a spreadsheet could run as a formula are saved as text, with a `'` in front of the `=`,
+`+`, `-` or `@`. If any part cannot be read, or there are more than 10,000 teams or
 courses, no file is made and the page says so.
 
 **The people in every course** answers "who is late, in anything?" in one file: All learners, Done,
@@ -99,14 +101,14 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 
 ## API
 
-| Route                                                    | Gives                                                                 |
-| -------------------------------------------------------- | --------------------------------------------------------------------- |
-| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                          |
-| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                    |
-| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                    |
-| `GET /progress/courses/<id>/learners?status=late`        | The learners of a course: `all`, `finished`, `late` or `not_finished` |
-| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                         |
-| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                              |
+| Route                                                    | Gives                                                                         |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                                  |
+| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                            |
+| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                            |
+| `GET /progress/courses/<id>/learners?status=late`        | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
+| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                                 |
+| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
 
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the

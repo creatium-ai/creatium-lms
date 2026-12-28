@@ -1,6 +1,6 @@
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
-import { attemptCap, type AttemptCap } from '../invites/attempts.js';
+import { attemptCap, MOST_STRANGERS, type AttemptCap } from '../invites/attempts.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export const MINUTE_MS = 60_000;
@@ -39,7 +39,7 @@ export function signUpLimits(env: Env) {
   const windowMs =
     (limitSetting(env, 'WINDOW_MINUTES', Math.floor(Number.MAX_SAFE_INTEGER / MINUTE_MS)) ?? 15) *
     MINUTE_MS;
-  const cap = (most: number) => attemptCap({ most, windowMs });
+  const cap = (most: number) => attemptCap({ most, windowMs, keys: MOST_STRANGERS });
   const lookups = cap(limitSetting(env, 'LOOKUPS_PER_IP') ?? 120);
   const confirmations = cap(limitSetting(env, 'CONFIRMS_PER_IP') ?? 60);
   const perIp = cap(limitSetting(env, 'MAILS_PER_IP') ?? 20);

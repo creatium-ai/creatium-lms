@@ -27,8 +27,19 @@ export type CreatePathBody = z.infer<typeof CreatePathBody>;
 
 /** Only the fields sent change. */
 export const UpdatePathBody = z
-  .strictObject({ title: Title.optional(), description: Description.optional() })
-  .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change');
+  .strictObject({
+    title: Title.optional(),
+    description: Description.optional(),
+    /** What the sender saw. A field sent with it is refused (409) when someone else changed it. */
+    was: z
+      .strictObject({ title: z.string(), description: z.string().nullable() })
+      .partial()
+      .optional(),
+  })
+  .refine(
+    ({ was: _was, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+    'Nothing to change',
+  );
 export type UpdatePathBody = z.infer<typeof UpdatePathBody>;
 
 const CourseList = z

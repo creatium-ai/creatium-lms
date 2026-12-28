@@ -115,14 +115,16 @@ export function createPath(db: Database, actor: PathActor, given: NewPath) {
   });
 }
 
-const changedFields = (changes: PathChanges) =>
-  (['title', 'description'] as const).filter((field) => changes[field] !== undefined);
+const changedFields = (changes: PathChanges, before: PathChanges) =>
+  (['title', 'description'] as const).filter(
+    (field) => changes[field] !== undefined && changes[field] !== before[field],
+  );
 
 export function updatePath(db: Database, actor: PathActor, id: string, changes: PathChanges) {
   return db.transaction(async (tx) => {
     const mine = pathIn(actor.organisationId, id);
     const [before] = await tx
-      .select({ title: learningPaths.title })
+      .select({ title: learningPaths.title, description: learningPaths.description })
       .from(learningPaths)
       .where(mine)
       .for('no key update');
@@ -130,13 +132,15 @@ export function updatePath(db: Database, actor: PathActor, id: string, changes: 
       return undefined;
     }
     requireSeen('title', changes.title, before.title);
-    const changed = changedFields(changes);
-    await tx
-      .update(learningPaths)
-      .set({ ...changes, updatedAt: sql`now()` })
-      .where(mine);
-    const details = { changed };
-    await recordAudit(tx, actor, { action: 'learning_path.updated', targetId: id, details });
+    const changed = changedFields(changes, before);
+    if (changed.length > 0) {
+      await tx
+        .update(learningPaths)
+        .set({ ...changes, updatedAt: sql`now()` })
+        .where(mine);
+      const details = { changed };
+      await recordAudit(tx, actor, { action: 'learning_path.updated', targetId: id, details });
+    }
     return findPath(tx, actor.organisationId, id);
   });
 }

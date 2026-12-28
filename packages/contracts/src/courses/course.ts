@@ -76,6 +76,8 @@ export const CreateCourseBody = z
     coverPhoto: CoverPhoto.nullable().optional(),
     /** Its lessons open one after another. Says nothing about a course that is one thing. */
     inOrder: z.boolean().optional(),
+    /** Nobody chose that photo, so a picture made for the course may take its place. */
+    coverIsDefault: z.boolean().optional(),
   })
   .refine(oneCover, ONE_COVER);
 export type CreateCourseBody = z.infer<typeof CreateCourseBody>;
@@ -141,6 +143,8 @@ export const CourseListQuery = PageQuery.extend({
   kind: CourseKind.optional(),
   /** In any letter case. Empty asks for the courses that have none. */
   category: Category.optional(),
+  /** Include paths below the named category, such as "Sales / North" under "Sales". */
+  includeSubcategories: YesOrNo.optional(),
   /** True for the courses the caller made. One whose maker is not known is nobody's. */
   mine: YesOrNo.optional(),
   total: AskTotal,
@@ -167,6 +171,10 @@ export const CourseCategoryList = z.object({
   ),
 });
 export type CourseCategoryList = z.infer<typeof CourseCategoryList>;
+
+/** Whether the caller saw a published course. Left out, the course goes whichever it is. */
+export const DeleteCourseQuery = z.strictObject({ wasPublished: YesOrNo.optional() });
+export type DeleteCourseQuery = z.infer<typeof DeleteCourseQuery>;
 
 export const DeletedCourse = z.object({ id: z.guid() });
 export type DeletedCourse = z.infer<typeof DeletedCourse>;

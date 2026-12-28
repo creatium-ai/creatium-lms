@@ -47,6 +47,7 @@ export const STATUS_WORDS: Readonly<Record<LearnerStatus, string>> = {
   finished: 'Done',
   late: 'Overdue',
   not_finished: 'Not done',
+  not_started: 'Not started',
 };
 
 const NOT_ONE: Readonly<Record<LearnerStatus, string>> = {
@@ -54,6 +55,7 @@ const NOT_ONE: Readonly<Record<LearnerStatus, string>> = {
   finished: 'is done yet',
   late: 'is overdue',
   not_finished: 'still has this to do',
+  not_started: 'still needs to start',
 };
 
 export const AMONG_COPY = {
