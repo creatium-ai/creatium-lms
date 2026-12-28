@@ -147,11 +147,12 @@ They stay off until you set `SCORM_CONTENT_ORIGIN`.
 **Importing many people** sends a CSV file of up to 5 MB to `web`. For 20,000 people the answer can
 take a minute, and longer on a slow server. Let the proxy take the file and wait 5 minutes:
 
-| Proxy                                                                  | Settings                                                                                                      |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| nginx                                                                  | `client_max_body_size 6m; proxy_read_timeout 300s;`                                                           |
-| nginx's ingress controller, as `ingress.annotations` of the Helm chart | `nginx.ingress.kubernetes.io/proxy-body-size: 6m` and `nginx.ingress.kubernetes.io/proxy-read-timeout: '300'` |
-| The proxy of `COMPOSE_PROFILES=https`                                  | None. It sets no limit of its own.                                                                            |
+| Proxy                                                                  | Settings                                                                                                                                 |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| nginx                                                                  | `client_max_body_size 6m; proxy_read_timeout 300s;`                                                                                      |
+| nginx's ingress controller, as `ingress.annotations` of the Helm chart | `nginx.ingress.kubernetes.io/proxy-body-size: 6m` and `nginx.ingress.kubernetes.io/proxy-read-timeout: '300'`                            |
+| The proxy of `COMPOSE_PROFILES=https`                                  | None. It sets no limit of its own.                                                                                                       |
+| Any proxy, when authors upload files as lessons                        | More: see [videos](#uploaded-videos), [PDFs, Word files and slides](#pdfs-word-files-and-slides) and [packages](#scorm-and-cmi5-courses) |
 
 Keep a larger body size if you already set one. Unless you change it, nginx and its ingress controller
 refuse files over 1 MB and stop waiting after 60 seconds. When only the waiting ends, the import still
