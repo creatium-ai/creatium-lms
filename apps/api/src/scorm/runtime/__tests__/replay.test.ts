@@ -137,6 +137,17 @@ describe('a SCORM 2004 session', () => {
     expect(at({ 'cmi.exit': 'suspend' }, true).completed).toBe(false);
   });
 
+  it('is held against the passing score only when it is completed', () => {
+    const verdictAfter = (values: Record<string, string>, finish: boolean) =>
+      ran(session(ITEM_2004), { 'cmi.score.scaled': '0.25', ...values }, finish).result.success;
+    const suspended = { 'cmi.completion_status': 'incomplete', 'cmi.exit': 'suspend' };
+    expect(verdictAfter({}, false)).toBe('unknown');
+    expect(verdictAfter(suspended, true)).toBe('unknown');
+    expect(verdictAfter({ 'cmi.completion_status': 'completed' }, false)).toBe('failed');
+    expect(verdictAfter({ 'cmi.exit': 'normal' }, true)).toBe('failed');
+    expect(verdictAfter({ 'cmi.success_status': 'failed' }, false)).toBe('failed');
+  });
+
   it('is timed by the session’s own clock when the content reports no time', () => {
     expect(ran(session(ITEM_2004), {}, true).result.totalTimeSeconds).toBe(60);
     const reported = ran(session(ITEM_2004), { 'cmi.session_time': 'PT5S' }, true);
