@@ -39,7 +39,7 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
-import { publishedUnseen } from './delete-seen.ts';
+import { publishedUnseen as deletedUnseen } from './delete-seen.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -717,7 +717,7 @@ const ROUTES: readonly Route[] = [
       withCourse(
         call,
         id,
-        (course) => publishedUnseen(course, call.query) ?? deleteCourse(call, course),
+        (course) => deletedUnseen(course, call.query) ?? deleteCourse(call, course),
       ),
   },
   {
