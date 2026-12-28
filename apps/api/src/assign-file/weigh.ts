@@ -18,8 +18,9 @@ type People = ReadonlyMap<string, PersonHere>;
 
 /** Finds who and what a line names. The first thing that is wrong with it is enough to say. */
 function place(line: AssignLine, people: People, findCourse: FindCourse): Placed {
-  const { typed, extra } = line;
-  if (extra) {
+  const { typed, extra, joined } = line;
+  // Half a title can be the title of another course, and then nothing else on the line looks wrong.
+  if (extra || (joined && findCourse(joined) !== 'unknown_course')) {
     return { line, reason: 'extra_cells' };
   }
   const person = people.get(typed.email.toLowerCase());
