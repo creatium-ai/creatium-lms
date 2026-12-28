@@ -4,7 +4,7 @@ import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { beside } from '../../../../_page/beside';
 import { pageText } from '../../../../_page/page-styles';
 import { writtenBoxes } from './node-styles';
-import { TARGET } from './write-styles';
+import { NARROW, TARGET } from './write-styles';
 
 /** Under the tools of a table. */
 const roomForColors = (theme: Theme): CSSObject => ({
@@ -56,7 +56,7 @@ export const Words = styled('div')(({ theme }) => ({
       pointerEvents: 'none',
     },
     // The button to add something is at the start of the line.
-    [theme.breakpoints.down('sm')]: {
+    [NARROW]: {
       '& > .is-here:not(.tableWrapper)': { paddingInlineStart: TARGET + 12 },
     },
   },
