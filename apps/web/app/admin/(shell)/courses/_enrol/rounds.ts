@@ -1,3 +1,5 @@
+import { unlessOld } from '../../../../_update/old-page';
+
 /** How many people one request to the web server enrols: small, so a lost one loses little. */
 export const ROUND_SIZE = 10;
 
@@ -37,30 +39,34 @@ function roundsOf(userIds: readonly string[]): string[][] {
   return rounds;
 }
 
-async function answersFor(round: string[], send: SendRound): Promise<Enrolled[]> {
-  const answers = await send(round).catch(() => null);
+const allWith = (userIds: readonly string[], outcome: EnrolOutcome): Enrolled[] =>
+  userIds.map((userId) => ({ userId, outcome }));
+
+async function answersFor(round: string[], send: SendRound): Promise<Enrolled[] | null> {
+  const answers = await unlessOld(send(round), allWith(round, 'unreachable'));
   const byId = new Map(answers?.map((answer) => [answer.userId, answer]));
-  const missing: EnrolOutcome = answers === null ? 'unreachable' : 'failed';
-  return round.map((userId) => byId.get(userId) ?? { userId, outcome: missing });
+  return answers && round.map((userId) => byId.get(userId) ?? { userId, outcome: 'failed' });
 }
 
 /**
  * Enrols people a round at a time and gives every person one answer, whatever happens on the
- * way: a round that gets no answer does not lose the others.
+ * way: a round that gets no answer does not lose the others. Null: the server refused the first
+ * round as one of an old page, so there is nothing to tell.
  */
 export async function enrolInRounds(
   userIds: readonly string[],
   send: SendRound,
   onProgress: (done: number) => void,
-): Promise<Enrolled[]> {
+): Promise<Enrolled[] | null> {
   const results: Enrolled[] = [];
   for (const round of roundsOf(userIds)) {
     const stopped = results.find(({ outcome }) => STOPS.has(outcome));
-    results.push(
-      ...(stopped
-        ? round.map((userId) => ({ userId, outcome: stopped.outcome }))
-        : await answersFor(round, send)),
-    );
+    const answers = stopped ? allWith(round, stopped.outcome) : await answersFor(round, send);
+    if (answers === null) {
+      const left = allWith(userIds.slice(results.length), 'unreachable');
+      return results.length === 0 ? null : [...results, ...left];
+    }
+    results.push(...answers);
     onProgress(results.length);
   }
   return results;

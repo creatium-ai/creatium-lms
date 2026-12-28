@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { forgetOldPage, markOld } from '../../../../../_update/old-page';
 import {
   canRetry,
   enrolInRounds,
@@ -12,8 +13,16 @@ const all =
   (outcome: EnrolOutcome): SendRound =>
   async (round) =>
     round.map((userId) => ({ userId, outcome }));
-const count = (results: Enrolled[], outcome: EnrolOutcome) =>
-  results.filter((result) => result.outcome === outcome).length;
+const count = (results: Enrolled[] | null, outcome: EnrolOutcome) =>
+  results?.filter((result) => result.outcome === outcome).length;
+
+/** As a page from before an update hears it: the notice opens, and no answer comes. */
+const refusedAsOld: SendRound = async () => {
+  markOld();
+  throw new Error('no such action');
+};
+
+afterEach(forgetOldPage);
 
 describe('enrolling many people', () => {
   it('sends ten at a time, one round after another, and says how far it is', async () => {
@@ -22,13 +31,27 @@ describe('enrolling many people', () => {
     const results = await enrolInRounds(ids(23), send, (done) => progress.push(done));
     expect(send.mock.calls.map(([round]) => round.length)).toEqual([10, 10, 3]);
     expect(progress).toEqual([10, 20, 23]);
-    expect(results.map(({ userId }) => userId)).toEqual(ids(23));
+    expect(results?.map(({ userId }) => userId)).toEqual(ids(23));
   });
 
   it('keeps the other rounds when one gets no answer', async () => {
     const send = vi.fn(all('enrolled')).mockRejectedValueOnce(new Error('network'));
     const results = await enrolInRounds(ids(15), send, () => undefined);
     expect([count(results, 'unreachable'), count(results, 'enrolled')]).toEqual([10, 5]);
+  });
+
+  it('has nothing to tell when the page is old from the first round on', async () => {
+    const send = vi.fn(refusedAsOld);
+    expect(await enrolInRounds(ids(25), send, () => undefined)).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells who is in when the page turns old on the way, and sends no more', async () => {
+    const send = vi.fn(refusedAsOld).mockImplementationOnce(all('enrolled'));
+    const results = await enrolInRounds(ids(35), send, () => undefined);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect([count(results, 'enrolled'), count(results, 'unreachable')]).toEqual([10, 25]);
+    expect(results?.map(({ userId }) => userId)).toEqual(ids(35));
   });
 
   it('gives an answer even to a person the reply left out', async () => {

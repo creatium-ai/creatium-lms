@@ -114,6 +114,28 @@ test('nothing reloads by itself where the page reads itself again', async ({
   expect(await isSameLoad(page)).toBe(true);
 });
 
+test('people who were ticked, and their date, are still there to be read', async ({
+  oldPage: page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  const notice = new UpdateNotice(page);
+  const date = courses.dialog.getByLabel('Due date', { exact: true });
+  await signInAs('admin');
+  await page.goto(COURSE);
+  await courses.button('Enroll people').click();
+  await courses.person('Aiko Eze').check();
+  await courses.person('Set a due date').check();
+  await date.fill('2999-01-12');
+  await loseActions(page);
+  await courses.dialog.getByRole('button', { name: /^Enroll 1 person/ }).click();
+  await expect(notice.words).toBeVisible();
+  await notice.close();
+  await expect(courses.person('Aiko Eze')).toBeChecked();
+  await expect(date).toHaveValue('2999-01-12');
+  await expectSound(page);
+});
+
 test.describe('a learner', () => {
   test.use({ baseURL: GOOGLE_URL });
 
