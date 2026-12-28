@@ -19,6 +19,8 @@ import {
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { type LtiContext } from '../lti/context.js';
+import { mayOpenAt } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { toCourseModules } from './course-modules.js';
 import { EnrolmentListKey, iso, noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
@@ -30,6 +32,13 @@ const conflict = (message: string) => () => new ApiError('conflict', message);
 
 const REFUSALS: Record<RestoreItemRefusal, () => ApiError> = {
   not_found: noSuchCourse,
+  published_meanwhile: () =>
+    new ApiError('conflict', 'This course is published, so the lesson was not restored', [
+      {
+        path: 'query.wasPublished',
+        message: 'Confirm that the lesson will be visible to learners',
+      },
+    ]),
   item_not_found: () =>
     new ApiError('not_found', 'There is no such removed lesson. It may be back, or gone for good.'),
   removed_again: () =>
@@ -60,7 +69,7 @@ const toRemoved = ({ removedAt, keptUntil, ...item }: RemovedItemRow): RemovedIt
 });
 
 /** The lessons taken out of a course, which can come back for a month. */
-export function registerRemovedItems(api: Api, db: () => Database): void {
+export function registerRemovedItems(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
     method: 'get',
     path: PATH,
@@ -88,9 +97,9 @@ export function registerRemovedItems(api: Api, db: () => Database): void {
     query: RestoreItemQuery,
     response: CourseModules,
     errors: ['not_found', 'conflict', 'item_not_openable'],
-    handler: async ({ principal, params, query: { removal }, requestId, log }) => {
-      const place = { ...params, removal };
-      const result = await restoreItem(db(), actorOf(principal, requestId), place);
+    handler: async ({ principal, params, query, requestId, log }) => {
+      const place = { ...params, ...query };
+      const result = await restoreItem(db(), actorOf(principal, requestId), place, mayOpenAt(lti));
       const course = restored(result);
       log({ level: 'info', msg: 'removed lesson restored', ...params });
       return toCourseModules(db(), principal.organisationId, course);

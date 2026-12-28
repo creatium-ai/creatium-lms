@@ -75,6 +75,7 @@ describe.skipIf(!url)(
         courseId,
         itemId,
         removal: await removalOf(db, itemId),
+        wasPublished: true,
       });
       expect(back.status).toBe('restored');
       return JSON.stringify((await findPage(db, org, pageId))?.doc);

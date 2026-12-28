@@ -60,7 +60,7 @@ export function registerContentRoutes(
   const { maxBytes: maxVideoBytes } = videoLimits;
   registerCourseFileRoutes(api, db, { packages: scorm?.store, videos: media, maxVideoBytes });
   registerCourseModuleRoutes(api, db, lti);
-  registerRemovedItems(api, db);
+  registerRemovedItems(api, db, lti);
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
