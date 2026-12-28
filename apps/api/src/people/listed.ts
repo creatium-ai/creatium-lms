@@ -1,4 +1,4 @@
-import { type ListedPerson, type PersonTeams } from '@open-lms/contracts';
+import { type ListedPerson, type Person, type PersonTeams } from '@open-lms/contracts';
 import {
   rolesOverUnits,
   teamsOf,
@@ -17,13 +17,25 @@ interface Reader {
 }
 
 /** The teams of each of these people, in one read. Only those in the scope are named or counted. */
-export async function teamsFor(
+async function teamsFor(
   db: Database,
   scope: UnitScope,
   ids: readonly string[],
 ): Promise<(id: string) => PersonTeams> {
   const teams = await teamsOf(db, scope, ids);
   return (id) => teams.get(id) ?? { items: [], total: 0 };
+}
+
+/** One person with how they are doing and their teams, as far as the caller may know of them. */
+export async function onePerson(
+  db: Database,
+  { principal, scope }: Reader,
+  record: PersonRecord,
+): Promise<Person> {
+  const [person] = await shownPeople(db, principal.organisationId, [record]);
+  const learningBy = await learningFor(db, principal, [record.id]);
+  const teamsBy = await teamsFor(db, scope, [record.id]);
+  return { ...person, learning: learningBy(record.id), teams: teamsBy(record.id) };
 }
 
 /** A page of people with their teams, roles over teams and learning: one read for each, however many people. */
