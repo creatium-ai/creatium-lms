@@ -52,11 +52,12 @@ own page under **People**. When the content reported a score for somebody on the
 | ------------------ | ----------------------------------------------------------------------------- |
 | `85%`              | The share the content gave, rounded down. It can be below 0% or above 100%.   |
 | `17 points`        | Points alone: the content did not say out of how many.                        |
-| `Passed`, `Failed` | The content's own verdict. A tool connected by LTI never gives one.           |
+| `Passed`, `Failed` | The content's own verdict, or its score against the pass mark once completed. |
 | `so far`           | The score may still change: the lesson is not finished, or not fully graded.  |
 | `3 scores`         | More than one lesson of the course reported a score. It opens a list of them. |
 
-Only SCORM and cmi5 packages and LTI tools report scores. A video, a page or a PDF has none.
+Only SCORM and cmi5 packages and LTI tools report scores, and a tool never says whether
+someone passed. A video, a page or a PDF has none.
 
 The menu above the list shows all of them, or only who is done, overdue or not done. Someone is
 overdue while the due date is past and the course is not done, so a person whose score says
