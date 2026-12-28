@@ -15,7 +15,7 @@ import { LearnersBar } from './LearnersBar';
 import { LearnerDialog } from './LearnerDialog';
 import { ChangeDates } from './ChangeDates';
 import { datesSaved } from './dates-copy';
-import { LearnersList } from './LearnersList';
+import { BulkDates } from './BulkDates';
 import type { LearnersView, Listed } from './load';
 import type { LearnerRow } from './model';
 import { NoLearners } from './NoLearners';
@@ -26,15 +26,17 @@ import { useLearnerList } from './useLearnerList';
 type LearnerList = ReturnType<typeof useLearnerList>;
 
 interface LearnersProps {
+  courseId: string;
   view: Listed;
   list: LearnerList;
   actions?: LearnerActions;
 }
 
-function Learners({ view, list, actions }: LearnersProps): JSX.Element {
+function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element {
   const { pending, list: rows, go } = list.pages;
   const none = view.rows.length === 0;
   const [seen, setSeen] = useState<string | null>(null);
+  const onClose = () => setSeen(null);
   // By its key, so the dialog shows what a change made of it.
   const open = view.rows.find(({ key }) => key === seen);
   return (
@@ -44,9 +46,16 @@ function Learners({ view, list, actions }: LearnersProps): JSX.Element {
           <NoLearners {...{ view, list }} canEnrol={actions !== undefined} />
         </Card>
       ) : (
-        <LearnersList rows={view.rows} busy={pending} onOpen={({ key }) => setSeen(key)} />
+        <BulkDates
+          key={`${courseId}/${list.address}/${view.after}`}
+          courseId={actions && courseId}
+          rows={view.rows}
+          busy={pending}
+          onOpen={({ key }) => setSeen(key)}
+          listRef={rows}
+        />
       )}
-      {open ? <LearnerDialog row={open} actions={actions} onClose={() => setSeen(null)} /> : null}
+      {open ? <LearnerDialog {...{ courseId, actions, onClose }} row={open} /> : null}
       {view.after === null && view.next === null ? null : (
         <Pager
           label={C.pages}
@@ -112,6 +121,8 @@ function PersonDates({ courseId, view, actions }: PersonDatesProps): JSX.Element
 }
 
 export interface LearnersSectionProps {
+  /** A report for the people selected by the filters above it. */
+  children?: ReactNode;
   course: { id: string; title: string };
   view: Exclude<LearnersView, { kind: 'missing' }>;
   /** The page's own address, without the filter and the position in the list. */
@@ -157,11 +168,16 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
         ) : null}
       </Top>
+      {props.children}
       <ChangeMessage message={list.refused ?? actions.message} />
       {view.kind === 'problem' ? (
         <SectionProblem text={learnersProblem(view.problem)} />
       ) : (
-        <Learners {...{ view, list }} actions={abilities.remove ? actions : undefined} />
+        <Learners
+          courseId={course.id}
+          {...{ view, list }}
+          actions={abilities.remove ? actions : undefined}
+        />
       )}
       <PersonDates courseId={course.id} view={view} actions={actions} />
       <ConfirmDialog

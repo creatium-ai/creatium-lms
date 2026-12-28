@@ -6,6 +6,7 @@ import { COACHES_LINE, COACHES_SWITCH, CONNECTED } from '../../_connections/conn
 import { useConnections, type Connections } from '../../_connections/use-connections';
 import type { Connector } from '../../_learning/model';
 import type { SettingsProps } from '../types';
+import { ConnectorNews } from './ConnectorNews';
 import { useLook } from './look';
 
 interface ConnectorRowProps {
@@ -16,21 +17,32 @@ interface ConnectorRowProps {
 
 function CoachSwitch({ connector, connections }: Omit<ConnectorRowProps, 'onLeave'>) {
   const { settings: styles } = useLook();
-  const { busy, share } = connections;
-  const { coachesMayUse, name } = connector;
+  const { busy, share, unsure } = connections;
+  const { id, coachesMayUse, name } = connector;
+  const isUnsure = unsure.includes(id);
+  // A press on what nobody knows could do the opposite of what the person wants.
+  const isStill = busy !== null || isUnsure;
   if (coachesMayUse === null) {
     return null;
   }
   return (
     <label className={styles.share}>
       <input
+        // A switch is on or off. What nobody knows is a checkbox that is neither.
+        ref={(box) => {
+          if (box !== null) {
+            box.indeterminate = isUnsure;
+          }
+        }}
         type="checkbox"
-        role="switch"
+        role={isUnsure ? undefined : 'switch'}
         aria-label={`${COACHES_SWITCH}: ${name}`}
         checked={coachesMayUse}
         // Not `disabled`, which would drop the keyboard focus from the switch just used.
-        aria-disabled={busy !== null}
-        onChange={() => (busy === null ? void share(connector, !coachesMayUse) : undefined)}
+        aria-disabled={isStill}
+        // The browser takes the mixed state off a box that is pressed, unless the press is undone.
+        onClick={(event) => (isUnsure ? event.preventDefault() : undefined)}
+        onChange={() => (isStill ? undefined : void share(connector, !coachesMayUse))}
       />
       {COACHES_SWITCH}
     </label>
@@ -105,22 +117,6 @@ function ConnectorRow({ connector, connections, onLeave }: ConnectorRowProps): J
         </button>
       </span>
     </li>
-  );
-}
-
-/** What the last press came to. Both stay on the page, so a screen reader hears the first one. */
-function News({ connections, news }: { connections: Connections; news: string | null }) {
-  const { settings: styles } = useLook();
-  const { failure, done, busy } = connections;
-  return (
-    <>
-      <p role="status" className={styles.note}>
-        {done ?? (failure === null && busy === null ? news : null)}
-      </p>
-      <p role="alert" className={styles.note}>
-        {failure}
-      </p>
-    </>
   );
 }
 
@@ -202,7 +198,7 @@ export function Connectors({ connectors, justConnected }: ConnectorsProps): JSX.
   };
   return (
     <>
-      <News connections={connections} news={news} />
+      <ConnectorNews connections={connections} news={news} />
       {connectors.length === 0 ? (
         <p className={css.none}>Your admin has not turned on any connectors yet.</p>
       ) : (

@@ -1,5 +1,10 @@
 // The deleted courses of the mock API: kept for 30 days, and nothing else finds them.
-import { DELETED_COURSE_DAYS, type Course, type RestorableCourse } from '@open-lms/contracts';
+import {
+  DELETED_COURSE_DAYS,
+  type Course,
+  type RestorableCourse,
+  type RestoredCourse,
+} from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { daysFromNow } from './course-due.ts';
 
@@ -9,6 +14,8 @@ export interface DeletedOne {
   /** How many enrolment rules went with it, and in how many learning paths it was. */
   rules: number;
   paths: number;
+  /** Lessons of it opened a tool that was removed since. */
+  lessonsWithoutTool?: RestoredCourse['lessonsWithoutTool'];
 }
 interface Courses {
   courses: Course[];
@@ -55,21 +62,38 @@ function take(state: Courses, id: string | undefined): DeletedOne | undefined {
   return one;
 }
 
-export function restoreDeleted(state: Courses, id: string | undefined): Answer {
+/** Only the deletion that was seen: one that was restored and deleted again since has another. */
+function newerThan(state: Courses, id: string | undefined, seen: string | null): Answer | null {
+  const one = state.deleted.find(({ course }) => course.id === id);
+  return one && deletionOf(one) !== seen
+    ? failure('conflict', [{ path: 'query.deletion', message: 'not its latest deletion' }])
+    : null;
+}
+
+/** Without a deletion it comes back as it was deleted last. */
+export function restoreDeleted(
+  state: Courses,
+  id: string | undefined,
+  seen: string | null,
+): Answer {
+  const refused = seen === null ? null : newerThan(state, id, seen);
+  if (refused) {
+    return refused;
+  }
   const one = take(state, id);
   if (!one) {
     return failure('not_found');
   }
   state.courses.push(one.course);
   const lost = { enrolmentRules: one.rules, learningPaths: one.paths };
-  return { status: 200, body: { course: one.course, lost } };
+  const { course, lessonsWithoutTool } = one;
+  return { status: 200, body: { course, lost, lessonsWithoutTool } };
 }
 
-/** Only the deletion that was seen: one that was restored and deleted again since has another. */
 export function dropDeleted(state: Courses, id: string | undefined, seen: string | null): Answer {
-  const one = state.deleted.find(({ course }) => course.id === id);
-  if (one && deletionOf(one) !== seen) {
-    return failure('conflict', [{ path: 'query.deletion', message: 'not its latest deletion' }]);
+  const refused = newerThan(state, id, seen);
+  if (refused) {
+    return refused;
   }
   return take(state, id) ? { status: 200, body: { id } } : failure('not_found');
 }
@@ -81,17 +105,19 @@ export interface DeletedChange {
   paths?: number;
   /** What it is called since someone restored it, changed it and deleted it again. */
   title?: string;
+  lessonsWithoutTool?: DeletedOne['lessonsWithoutTool'];
 }
 
 export const withDeleted = (
   deleted: readonly DeletedOne[],
   id: string,
-  { daysAgo, paths = 0, title }: DeletedChange,
+  { daysAgo, paths = 0, title, lessonsWithoutTool }: DeletedChange,
 ): DeletedOne[] =>
   deleted.flatMap((one) => {
     if (one.course.id !== id) {
       return [one];
     }
     const course = { ...one.course, title: title ?? one.course.title };
-    return daysAgo === null ? [] : [{ ...one, course, deletedAt: daysFromNow(-daysAgo), paths }];
+    const changed = { ...one, course, paths, lessonsWithoutTool };
+    return daysAgo === null ? [] : [{ ...changed, deletedAt: daysFromNow(-daysAgo) }];
   });

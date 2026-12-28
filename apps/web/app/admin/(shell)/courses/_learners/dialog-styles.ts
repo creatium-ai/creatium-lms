@@ -38,6 +38,8 @@ export const Heading = styled('h3')(({ theme }) => ({
   '& + dl': { paddingTop: 0, borderTop: 0 },
 }));
 
+export const LessonTitle = styled(Heading)({ overflowWrap: 'anywhere' });
+
 export const More = styled(Button)({ '&&': { height: 44, paddingInline: 0 } });
 
 /** A phone has them under each other at full width; the way to take someone out is words only. */

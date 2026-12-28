@@ -1,6 +1,7 @@
 import type { OrgUnit, OrgUnitMember, UnitRoleHolder } from '@open-lms/contracts';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect, type JSX, type ReactNode } from 'react';
 import { navigation } from './next-navigation';
 import { fakeTreeApi, type FakeTreeApi } from './org-tree-api';
 import { renderInTheme } from './render';
@@ -51,6 +52,12 @@ function viewOf(api: FakeTreeApi, managers?: UnitRoleHolder[]): UnitView {
     : { kind: 'problem', problem: 'not_found', requestId: null };
 }
 
+/** Its cleanup runs before that of what is in it, so also before a refresh asked for on leaving. */
+function Page({ onLeave, children }: { onLeave: () => void; children: ReactNode }): JSX.Element {
+  useEffect(() => onLeave, []);
+  return <>{children}</>;
+}
+
 /** The whole section over a fake tree: choosing a unit changes the address and the page, as Next.js does. */
 export function show(units: OrgUnit[], options: ShowOptions = {}): Shown {
   const { canManage = true, managesPeople = false, unit, members, managers, progress } = options;
@@ -61,17 +68,20 @@ export function show(units: OrgUnit[], options: ShowOptions = {}): Shown {
     ok: true as const,
     data: { items: top.slice(0, 25), nextCursor: top.length > 25 ? '25' : null, progress },
   };
+  let isShown = true;
   const ui = () => (
-    <OrgScreen title="Teams" first={first} canManage={canManage}>
-      <UnitCard view={viewOf(api, managers)} seesPeople managesPeople={managesPeople} />
-    </OrgScreen>
+    <Page onLeave={() => void (isShown = false)}>
+      <OrgScreen title="Teams" first={first} canManage={canManage}>
+        <UnitCard view={viewOf(api, managers)} seesPeople managesPeople={managesPeople} />
+      </OrgScreen>
+    </Page>
   );
   const { rerender } = renderInTheme(ui());
   navigation.push.mockImplementation((href: string) => {
     navigation.search = href.split('?')[1] ?? '';
     rerender(ui());
   });
-  navigation.refresh.mockImplementation(() => rerender(ui()));
+  navigation.refresh.mockImplementation(() => (isShown ? rerender(ui()) : undefined));
   return { user: userEvent.setup(), api };
 }
 

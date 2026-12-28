@@ -231,6 +231,8 @@ export function settings(env) {
       LMS_COACH_NAME: env.LMS_COACH_NAME,
       LMS_COACH_IMAGE: env.LMS_COACH_IMAGE,
       LEARNER_THEME: env.LEARNER_THEME,
+      // Settings > Sign-in shows it to copy into a directory.
+      SCIM_BASE_URL: origin + '/scim/v2',
       HOSTNAME: '127.0.0.1',
       PORT: webPort,
       API_BASE_URL: 'http://127.0.0.1:' + apiPort,
