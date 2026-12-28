@@ -80,6 +80,7 @@ function useGroups(props: Props, count: string): Record<string, MenuEntry[]> {
     ],
     Format: format(props),
     Tools: [
+      item(C.accessibility, () => desk.setPanel('accessibility')),
       item(C.symbol, () => desk.setPanel('symbol')),
       { kind: 'label', id: 'count', label: count },
     ],

@@ -131,6 +131,65 @@ describe('drafting a lesson', () => {
 });
 
 describe('the writing screen', () => {
+  it('takes the author to each accessibility issue and clears it as they edit', async () => {
+    const text = (value: string) => [{ type: 'text', text: value }];
+    const picture = (alt: string) => ({
+      type: 'image',
+      attrs: { pictureId: ONE, alt, caption: 'Trail map' },
+    });
+    const table = (cell: string) => ({
+      type: 'table',
+      content: [
+        {
+          type: 'tableRow',
+          content: [{ type: cell, content: [{ type: 'paragraph', content: text('Distance') }] }],
+        },
+      ],
+    });
+    const content = [
+      ...doc.content,
+      picture('The trail starts at the lake'),
+      picture('  '),
+      { type: 'heading', attrs: { level: 3 }, content: text('Route') },
+      { type: 'heading', attrs: { level: 3 }, content: text('Weather') },
+      table('tableHeader'),
+      table('tableCell'),
+    ];
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: ONE, revision: 3, doc: { ...doc, content } },
+    });
+    show({ title: 'Hiking', pageId: ONE });
+    const page = await body();
+    await press(C.more);
+    await press('Check accessibility');
+    const pictureIssue = screen.getByRole('button', { name: 'Picture 2 needs a description' });
+    expect(document.activeElement).toBe(pictureIssue);
+    await userEvent.keyboard('{Enter}');
+    const description = await screen.findByRole('textbox', { name: C.describe });
+    await waitFor(() => expect(document.activeElement).toBe(description));
+    expect(description.closest('figure')).toBe(page.querySelectorAll('figure')[1]);
+    expect(calls.save).not.toHaveBeenCalled();
+    await userEvent.type(description, 'The trail ends at the summit');
+    expect(pictureIssue.isConnected).toBe(false);
+
+    await press('Use Heading before Small heading');
+    const style = screen.getByRole('combobox', { name: C.style });
+    expect(style).toHaveProperty('value', 'small');
+    await userEvent.selectOptions(style, 'heading');
+    expect(page.querySelector('h2')?.textContent).toBe('Route');
+    expect(screen.queryByText('Use Heading before Small heading')).toBeNull();
+
+    await press('Table 2 needs headers');
+    const tables = page.querySelectorAll('.tableWrapper');
+    expect(page.querySelector('.tableWrapper.is-here')).toBe(tables[1]);
+    await press('Use first row as headers');
+    expect(page.querySelectorAll('th')).toHaveLength(2);
+    expect(screen.getByText('No issues found.')).toBeTruthy();
+    await press(C.undo);
+    expect(await screen.findByText('Table 2 needs headers')).toBeTruthy();
+  });
+
   it('keeps a title on its own as a lesson, and closes', async () => {
     show();
     await body();

@@ -111,6 +111,7 @@ export const WRITE_COPY = {
   root: 'Root',
   sum: 'Sum',
   change: 'Change',
+  accessibility: 'Check accessibility',
   find: 'Find and replace',
   previous: 'Previous',
   next: 'Next',
