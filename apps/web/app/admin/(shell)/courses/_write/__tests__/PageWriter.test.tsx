@@ -44,6 +44,45 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('converts a page, moves a chapter with focus and saves both bodies in one revision', async () => {
+  show({ pageId: ONE, title: 'Guide' });
+  await body();
+  await press('Make a book');
+  await screen.findByLabelText('Chapter title');
+  expect((await body()).textContent).toBe('As it was');
+  await press('Add chapter');
+  const field = await screen.findByLabelText('Chapter title');
+  fireEvent.change(field, { target: { value: 'Preface' } });
+  await press('Move up');
+  expect(document.activeElement?.textContent).toBe('1 Preface');
+  await press(C.done);
+  await waitFor(() => expect(calls.save).toHaveBeenCalled());
+  const saved = PageDocInput.parse(calls.save.mock.calls.at(-1)?.[1]);
+  expect(saved.book?.chapters.map((e) => e.at)).toEqual([0, 1]);
+  expect(saved.content.at(-1)).toEqual(doc.content[0]);
+});
+
+it('names the entire family before deleting and allows cancellation', async () => {
+  show({ pageId: ONE, title: 'Guide' });
+  await body();
+  await press('Make a book');
+  await screen.findByLabelText('Chapter title');
+  await press('Add chapter');
+  await screen.findByLabelText('Chapter title');
+  await press('Make subchapter');
+  await press('1 New chapter');
+  await screen.findByLabelText('Chapter title');
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal('confirm', confirm);
+  await press('Delete chapter');
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('1 New chapter, 1.1 New chapter'));
+  expect(screen.getByText('1.1 New chapter')).toBeTruthy();
+  await press('Delete chapter');
+  await screen.findByLabelText('Chapter title');
+  expect(screen.queryByText('1.1 New chapter')).toBeNull();
+  expect((await body()).textContent).toBe('');
+});
+
 describe('drafting a lesson', () => {
   const open = async (available = true) => {
     const send = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ available }));

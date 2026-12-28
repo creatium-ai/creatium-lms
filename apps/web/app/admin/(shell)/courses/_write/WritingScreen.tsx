@@ -53,7 +53,10 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
     </S.Out>
   );
   return editor ? (
-    <Page {...{ editor, pictures, writing, note, out }} onPackage={pack.start}>
+    <Page
+      {...{ editor, pictures, writing, note, out }}
+      onPackage={writing.book.current ? null : pack.start}
+    >
       {pack.dialog}
     </Page>
   ) : (

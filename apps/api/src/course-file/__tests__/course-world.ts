@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type CourseModules, ImportedCourse } from '@open-lms/contracts';
+import { bookDoc, PageDoc, type CourseModules, ImportedCourse } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   type COACH_ITEM,
@@ -106,10 +106,24 @@ export async function openCourseWorld(options: Pick<AppOptions, 'videoLimits'> =
     await w.db.insert(schema.lessonPictures).values(values);
     return values.id;
   }
-  async function page(text: string, pictureIds: string[]): Promise<string> {
+  async function page(text: string, pictureIds: string[], asBook = false): Promise<string> {
     const [row] = await w.db
       .insert(schema.lessonPages)
-      .values({ organisationId: w.org, doc: pageDoc(text, pictureIds), pictureIds })
+      .values({
+        organisationId: w.org,
+        doc: asBook
+          ? bookDoc([
+              { id: 'start', title: 'Start', level: 1, content: [] },
+              {
+                id: 'details',
+                title: 'Details',
+                level: 2,
+                content: PageDoc.parse(pageDoc(text, pictureIds)).content,
+              },
+            ])
+          : pageDoc(text, pictureIds),
+        pictureIds,
+      })
       .returning();
     return row.id;
   }
@@ -145,7 +159,7 @@ export async function openCourseWorld(options: Pick<AppOptions, 'videoLimits'> =
       ...{ activity: 'simulation', openIn: 'frame', mayRecord: true },
     });
     await seedItem(w.db, first, 1, { title: 'A site', completionRule: 'on_open' });
-    const pages = [await page('One', [shared, own, shared]), await page('Two', [shared])];
+    const pages = [await page('One', [shared, own, shared]), await page('Two', [shared], true)];
     await seedItem(w.db, first, 2, { ...PAGE_ITEM, pageId: pages[0] });
     await seedItem(w.db, first, 3, { ...PAGE_ITEM, pageId: pages[1] });
     await seedItem(w.db, first, 4, { ...VIDEO_ITEM, completionPercent: 75 });

@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { EditorContent } from '@tiptap/react';
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import type { JSX, KeyboardEvent, Ref, ReactNode } from 'react';
+import { Chapters } from './Chapters';
 import { AddMenu } from './AddMenu';
 import { StartFrom } from './StartFrom';
 import type { AddMenuState } from './useAddMenu';
@@ -61,6 +62,7 @@ export function Sheet({ editor, writing, menu, heading, zoom = 1 }: SheetProps):
       }
     >
       {heading ?? <WriterTitle editor={editor} writing={writing} />}
+      <Chapters book={writing.book} editor={editor} />
       <Words onKeyDownCapture={onTyping}>
         <EditorContent editor={editor} />
         <StartFrom editor={editor} writing={writing} menuOpen={menu.way !== null} />

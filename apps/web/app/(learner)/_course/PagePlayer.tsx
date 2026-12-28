@@ -1,7 +1,8 @@
 'use client';
 
 import { Button, Notice, Spinner } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { Book } from './Book';
+import type { JSX, ReactNode } from 'react';
 import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { PageBody, type PageBodyProps } from '../../_page/PageBody';
@@ -32,20 +33,31 @@ export function NotOpen({ failed, again }: { failed: boolean; again: () => void 
   );
 }
 
-interface WrittenProps extends Pick<PlayerProps, 'live'>, Pick<PageBodyProps, 'doc' | 'packaged'> {}
+interface WrittenProps extends Pick<PlayerProps, 'live'>, Pick<PageBodyProps, 'doc' | 'packaged'> {
+  children?: ReactNode;
+}
 
 /** The words of a lesson on their sheet. */
-export function Written({ live, doc, packaged }: WrittenProps): JSX.Element {
+export function Written({ live, doc, packaged, children }: WrittenProps): JSX.Element {
   const isFramed = useLessonFrame() !== null;
   // A picture sends no header of ours, so its address names the LMS.
   const pictureAt = (id: string): string =>
     forLms(`/learner-api/me/courses/${live.at}/pictures/${id}`, pageLms());
   return (
-    <Sheet data-framed={isFramed || undefined}>
-      {/* The frame says it to a screen reader already. */}
-      {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
-      <PageBody doc={doc} pictureAt={pictureAt} packaged={packaged} />
-    </Sheet>
+    <>
+      <Sheet data-framed={isFramed || undefined}>
+        {/* The frame says it to a screen reader already. */}
+        {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
+        {doc.book ? (
+          <Book doc={doc} pictureAt={pictureAt}>
+            {children}
+          </Book>
+        ) : (
+          <PageBody doc={doc} pictureAt={pictureAt} packaged={packaged} />
+        )}
+      </Sheet>
+      {!doc.book && children}
+    </>
   );
 }
 
@@ -58,16 +70,17 @@ export function PagePlayer({ live }: PlayerProps): JSX.Element {
   }
   return (
     <Stage>
-      <Written live={live} doc={doc} />
-      {live.course.state === 'in_progress' ? (
-        <Under>
-          <Finish>
-            <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
-              {FINISHED}
-            </Button>
-          </Finish>
-        </Under>
-      ) : null}
+      <Written live={live} doc={doc}>
+        {live.course.state === 'in_progress' ? (
+          <Under>
+            <Finish>
+              <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
+                {FINISHED}
+              </Button>
+            </Finish>
+          </Under>
+        ) : null}
+      </Written>
       {finish.status === 'failed' ? (
         <Notice tone="warning">That did not save. Try again.</Notice>
       ) : null}

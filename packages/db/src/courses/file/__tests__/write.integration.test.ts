@@ -76,6 +76,11 @@ describe('a course from a file', () => {
       status: 'made',
       course: { id: made.id, published: false, hasModules: true, coverVersion: made.cover?.id },
     });
+    const [book] = await t.db
+      .select()
+      .from(lessonPages)
+      .where(eq(lessonPages.id, made.pages[0].id));
+    expect(book).toMatchObject(await made.pages[0].read());
     const modules = await storedModules.modulesOf(t.db, made.id);
     expect(modules.map(({ title }) => title)).toEqual(['First steps', 'Nothing yet']);
     const items = await storedModules.itemsOf(t.db, made.id);

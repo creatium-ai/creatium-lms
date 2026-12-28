@@ -228,6 +228,14 @@ export const PEOPLE = {
     permissions: [],
   },
   // Enrolled in courses made of modules only.
+  'book-learner': {
+    id: 'ad62ec78-16ce-42ac-bdfd-e7a2f425981b',
+    organisationId: ORGANISATION,
+    email: 'reader@example.org',
+    displayName: 'Book Reader',
+    roles: [],
+    permissions: [],
+  },
   'modules-learner': {
     id: '5f6a7b8c-9d0e-4f1a-82b3-4d5e6f7a8b9c',
     organisationId: ORGANISATION,

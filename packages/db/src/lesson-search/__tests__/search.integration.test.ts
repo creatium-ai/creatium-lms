@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hideItem, seedInModules, type InModules } from '../../__tests__/course-item-seeds.js';
 import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM } from '../../__tests__/module-seeds.js';
-import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
+import { PAGE_ITEM, sampleBook, seedPage } from '../../__tests__/page-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { removeEnrolment } from '../../courses/enrolments.js';
@@ -47,6 +47,16 @@ describe('what a search in lessons finds', () => {
     expect(await titles(who, 'objection PRICE')).toEqual(['Price objections', 'Prices', 'Reading']);
     expect(await titles(who, 'object pri')).toHaveLength(3);
     expect(await titles(who, 'bjection')).toEqual([]);
+  });
+
+  it('finds a chapter title and words in a subchapter together', async () => {
+    const item = await pageItem('A book', 'Before');
+    await t.db
+      .update(lessonPages)
+      .set({ doc: sampleBook() })
+      .where(eq(lessonPages.id, item.pageId));
+    const who = await seedInModules(t.db, org, [item]);
+    expect(await titles(who, 'equipment gloves insulation')).toEqual(['A book']);
   });
 
   it('comes with its course and the text around the match', async () => {
