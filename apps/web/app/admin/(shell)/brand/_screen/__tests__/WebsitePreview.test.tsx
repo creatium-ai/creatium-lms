@@ -29,6 +29,7 @@ const current = {
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 const photo = { contentType: 'image/png', data: 'AHg=', width: 1800, height: 1200 } as const;
@@ -329,4 +330,76 @@ it('allows uploading a local file from the picker without applying a website pho
     'adminHome',
     expect.objectContaining({ name: 'local.png' }),
   );
+});
+
+it('stages the website icon independently and publishes it only when asked', async () => {
+  vi.mocked(suggestPictures).mockResolvedValue({
+    kind: 'ready',
+    value: { logos: [], photos: [photo], icon: saved },
+  });
+  await show();
+  await start();
+  await screen.findByText('Tab icon added');
+  expect(shrinkFor).toHaveBeenCalledExactlyOnceWith('icon', expect.any(File));
+  expect(logo()).toBe('/original.svg');
+  expect(changePictureAction).not.toHaveBeenCalled();
+  await click(COPY.publish);
+  await waitFor(() => expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('icon', saved));
+  await screen.findByText('Photos found');
+  expect(screen.queryByText('Tab icon added')).toBeNull();
+});
+
+it('names only the website changes still in the draft', async () => {
+  vi.mocked(suggestBrand).mockResolvedValue(look);
+  vi.mocked(suggestPictures).mockResolvedValue({
+    kind: 'ready',
+    value: { ...logos.value, icon: saved },
+  });
+  await show();
+  await start();
+  await screen.findByText('Logo, tab icon, and color added');
+  await userEvent.click(radio('#DD8034'));
+  await screen.findByText('Logo and tab icon added');
+  await click('Reset: use the original logo');
+  await screen.findByText('Tab icon added');
+  await click('Reset: use the default tab icon');
+  await screen.findByText('Choose a color');
+  expect(changePictureAction).not.toHaveBeenCalled();
+});
+
+it('discards an icon still being decoded when the search is canceled', async () => {
+  const pending = Promise.withResolvers<typeof saved>();
+  vi.mocked(suggestPictures).mockResolvedValue({
+    kind: 'ready',
+    value: { logos: [], photos: [], icon: saved },
+  });
+  vi.mocked(shrinkFor).mockReturnValueOnce(pending.promise);
+  await show();
+  await start();
+  await waitFor(() => expect(shrinkFor).toHaveBeenCalledExactlyOnceWith('icon', expect.any(File)));
+  fireEvent.change(screen.getByLabelText('Company website'), {
+    target: { value: 'other.example' },
+  });
+  expect(vi.mocked(suggestPictures).mock.calls[0]?.[1]?.aborted).toBe(true);
+  await act(async () => pending.resolve(saved));
+  expect(document.querySelector('[data-kind="icon"] img')?.getAttribute('src')).toBe(
+    '/maker-icon.svg',
+  );
+  expect(screen.queryByText('Tab icon added')).toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(true);
+});
+
+it('keeps a manually chosen tab icon while the website is being read', async () => {
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof suggestPictures>>>();
+  vi.mocked(suggestPictures).mockReturnValue(pending.promise);
+  await show();
+  await start();
+  const file = new File(['local'], 'my.png', { type: 'image/png' });
+  await userEvent.upload(screen.getByLabelText('Change Tab icon', { selector: 'input' }), file);
+  await act(async () =>
+    pending.resolve({ kind: 'ready', value: { logos: [photo], photos: [], icon: saved } }),
+  );
+  await screen.findByText('Logo added');
+  expect(shrinkFor).toHaveBeenCalledTimes(2);
+  expect(shrinkFor).toHaveBeenCalledWith('icon', file);
 });

@@ -181,3 +181,12 @@ describe('the page itself', () => {
     expect(missing).toEqual([]);
   });
 });
+
+it('uses the installation tab icon unless this front page has its own mark', async () => {
+  vi.stubEnv('LMS_ICON', 'https://assets.example.org/tab.svg');
+  const { html, response } = await show();
+  expect(html).toContain('<link rel="icon" href="https://assets.example.org/tab.svg">');
+  expect(policy(response)).toContain('https://assets.example.org');
+  vi.stubEnv('LMS_FRONT_PAGE_MARK', '/front.png');
+  expect((await show()).html).toContain('<link rel="icon" href="/front.png">');
+});
