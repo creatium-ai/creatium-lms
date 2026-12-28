@@ -192,9 +192,12 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
   await db.insert(s.auditEvents).values(events);
 }
 
-/** One company where every list has hundreds of rows, many with one name and one time. */
+/**
+ * One company where every list has hundreds of rows, many with one name and one time. Its people
+ * stay signed in for as long as all lists take on a slow machine.
+ */
 export async function openListedCompany(): Promise<ListedCompany> {
-  const world = await openWorld();
+  const world = await openWorld({ tokenLasts: '30m' });
   const { db, org: organisationId } = world;
   const [admin, learner] = [await world.actor(['admin']), await world.actor()];
   const people = await seedPeople(db, organisationId);
