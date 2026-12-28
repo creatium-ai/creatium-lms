@@ -7,6 +7,7 @@ import {
   type PictureSide,
   type PictureSize,
 } from '@open-lms/contracts';
+import { Checkbox } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { Caption, Picture } from '../../../../_page/page-styles';
 import { Frame } from './NodeFrame';
@@ -19,6 +20,7 @@ import { Field } from './write-styles';
 interface Attrs {
   pictureId: string;
   alt: string;
+  decorative: boolean;
   caption: string;
   size: PictureSize;
   side: PictureSide | null;
@@ -44,9 +46,8 @@ const Sides = ({ side, onSide }: SidesProps): JSX.Element => (
   </SizeRow>
 );
 
-/** A picture on the page. Chosen, it asks for the words under it, for its size and what it shows. */
-export function PictureView(view: ReactNodeViewProps): JSX.Element {
-  const { pictureId, alt, caption, size, side } = view.node.attrs as Attrs;
+function pictureFields(view: ReactNodeViewProps, attrs: Attrs): JSX.Element {
+  const { alt, decorative, caption, size, side } = attrs;
   // As wide as the page, it has no room for words beside it.
   const place = (next: PictureSide | null) =>
     view.updateAttributes({ side: next, ...(next && size === 'full' && { size: 'medium' }) });
@@ -61,21 +62,37 @@ export function PictureView(view: ReactNodeViewProps): JSX.Element {
       onChange={(event) => view.updateAttributes({ [key]: event.target.value })}
     />
   );
-  const field = (
+  return (
     <>
       {text('caption', caption, 'caption')}
-      {text('describe', alt, 'alt')}
+      {!decorative && text('describe', alt, 'alt')}
+      <Checkbox
+        label={C.decorative}
+        checked={decorative}
+        onChange={(checked) => view.updateAttributes({ decorative: checked })}
+      />
       <SizeChoice label={C.size} names={PICTURE_SIZES} chosen={size} onChoose={resize} />
       <Sides side={side} onSide={place} />
     </>
   );
+}
+
+/** A selected picture offers controls for its caption, description, size and position. */
+export function PictureView(view: ReactNodeViewProps): JSX.Element {
+  const attrs = view.node.attrs as Attrs;
+  const { pictureId, alt, decorative, caption, size, side } = attrs;
   return (
     <Frame
       view={view}
-      field={field}
+      field={pictureFields(view, attrs)}
       beside={side ? { 'data-side': side, 'data-size': size } : undefined}
     >
-      <Picture src={pictureAt(pictureId)} alt={alt} data-size={size} draggable={false} />
+      <Picture
+        src={pictureAt(pictureId)}
+        alt={decorative ? '' : alt}
+        data-size={size}
+        draggable={false}
+      />
       {caption && !view.selected ? <Caption>{caption}</Caption> : null}
     </Frame>
   );

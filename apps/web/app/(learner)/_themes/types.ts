@@ -13,6 +13,8 @@ export interface LearnerPerson {
   name: string;
   /** True when some part of the admin area is open to this person, or waits for a one-time code. */
   hasAdminAccess: boolean;
+  /** May open Courses and choose people to enroll. */
+  canAssignCourses?: true;
   /** Set when their account has, or may make, more than this one LMS. */
   manyLms?: true;
 }

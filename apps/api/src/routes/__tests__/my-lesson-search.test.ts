@@ -69,14 +69,34 @@ describe('GET /me/lesson-search', () => {
     ]);
   });
 
-  const PLACE = { tier: 0, module: 0, item: 0, itemId: null, courseId: crypto.randomUUID() };
+  const PLACE = {
+    tier: 0,
+    at: '2026-02-20T00:00:00.000000Z',
+    module: 0,
+    item: 0,
+    itemId: null,
+    courseId: crypto.randomUUID(),
+    scope: '0'.repeat(64),
+    revision: 0,
+  };
   it.each<[string, object]>([
     ['one from before, which counted the lessons', { skip: 10 }],
     ['a day that is not there', { ...PLACE, at: '2026-02-30T00:00:00.000000Z' }],
     ['a place past what the database counts', { ...PLACE, item: 2 ** 31 }],
-    ['a course that is not there', { ...PLACE, at: '2026-02-20T00:00:00.000000Z' }],
   ])('refuses a cursor that is %s', async (_, key) => {
-    expect((await search(`q=topic&cursor=${encodeCursor(key)}`)).status).toBe(400);
+    const res = await search(`q=topic&cursor=${encodeCursor(key)}`);
+    expect(res.status).toBe(400);
+    expect(ErrorBody.parse(res.body).error.details).toEqual([
+      { path: 'query.cursor', message: 'This is not a cursor for this list' },
+    ]);
+  });
+
+  it('refuses a cursor for a course that is not there', async () => {
+    const res = await search(`q=topic&cursor=${encodeCursor(PLACE)}`);
+    expect(res.status).toBe(400);
+    expect(ErrorBody.parse(res.body).error.details).toEqual([
+      { path: 'query.cursor', message: 'This cursor no longer points into the list' },
+    ]);
   });
 
   it.each(['', 'q=', 'q=a', 'q=%20a%20', `q=${'a'.repeat(101)}`, 'q=topic&cursor=x'])(

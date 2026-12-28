@@ -109,7 +109,13 @@ export const LISTS: readonly List[] = [
     filters: ['status=not_finished', 'status=finished', 'status=late'],
   },
   { route: '/progress/learning-paths', who: 'admin' },
-  { route: '/progress/learning-paths/:pathId/learners', who: 'admin', of: path, key: 'userId' },
+  {
+    route: '/progress/learning-paths/:pathId/learners',
+    who: 'admin',
+    of: path,
+    key: 'userId',
+    filters: ['status=overdue'],
+  },
   { route: '/progress/people/:id/courses', who: 'admin', of: learner, key: 'enrolmentId' },
   { route: '/progress/units', who: 'admin', query: inUnit },
   { route: '/skills', who: 'admin' },
@@ -164,6 +170,19 @@ export async function pageOf(company: ListedCompany, list: List, asked: object):
   return { ids: rowsOf(list, res), next: nextCursor, total };
 }
 
+export function cursorGuard({ route }: List) {
+  const seen = new Set<string>();
+  return (cursor: string | null) => {
+    if (cursor === null) {
+      return;
+    }
+    if (seen.has(cursor)) {
+      throw new Error(`${route} gave the cursor "${cursor}" a second time`);
+    }
+    seen.add(cursor);
+  };
+}
+
 /** Every row from a cursor on, a page at a time. */
 export async function restOf(
   company: ListedCompany,
@@ -172,15 +191,10 @@ export async function restOf(
   from: string | null = null,
 ): Promise<string[]> {
   const ids: string[] = [];
-  const seen = new Set<string>();
+  const check = cursorGuard(list);
   let cursor = from;
   do {
-    if (cursor !== null) {
-      if (seen.has(cursor)) {
-        throw new Error(`${list.route} gave the cursor "${cursor}" a second time`);
-      }
-      seen.add(cursor);
-    }
+    check(cursor);
     const page = await pageOf(company, list, { ...asked, cursor });
     ids.push(...page.ids);
     cursor = page.next;

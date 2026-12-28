@@ -11,13 +11,14 @@ function companyWith(cursors: (string | null)[]): ListedCompany {
     if (left.length === 0) {
       throw new Error('asked for more pages than there are');
     }
-    return Promise.resolve({ status: 200, body: { items: [], nextCursor: left.shift() } });
+    const items = [{ id: String(cursors.length - left.length + 1) }];
+    return Promise.resolve({ status: 200, body: { items, nextCursor: left.shift() } });
   };
   return { admin: { call } } as unknown as ListedCompany;
 }
 
 it('reads a list to its end', async () => {
-  expect(await restOf(companyWith(['one', 'two', null]), LIST, {})).toEqual([]);
+  expect(await restOf(companyWith(['one', 'two', null]), LIST, {})).toEqual(['1', '2', '3']);
 });
 
 it('fails at once when a list gives a cursor again, instead of reading for ever', async () => {

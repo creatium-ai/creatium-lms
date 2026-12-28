@@ -13,6 +13,8 @@ const Place = z.strictObject({
   tier: z.int().min(0).max(2),
   at: EnrolmentListKey.shape.at,
   courseId: z.guid(),
+  scope: z.string().regex(/^[a-f0-9]{64}$/),
+  revision: Position,
   module: Position,
   item: Position,
   itemId: z.guid().nullable(),

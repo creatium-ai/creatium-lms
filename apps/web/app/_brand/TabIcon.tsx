@@ -4,26 +4,70 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { DEFAULT_ICON } from './default-icon';
 
 const SIZE = 64;
-const IconContext = createContext<((url: string) => void) | null>(null);
+const IconContext = createContext<((url: string | null) => void) | null>(null);
+
+const InstallIcon = createContext(DEFAULT_ICON);
+export const useInstallIcon = () => useContext(InstallIcon);
+
+/** Leave the current tab alone until a replacement is ready. */
+function usePicture(
+  address: string | null,
+  apply: ((url: string | null) => void) | null,
+  square = false,
+) {
+  useEffect(() => {
+    if (!address || !apply) {
+      return;
+    }
+    let active = true;
+    const image = new Image();
+    image.src = address;
+    void image
+      .decode()
+      .then(() => {
+        if (active) {
+          const url = square ? squareIcon(image) : address;
+          if (url) {
+            apply(url);
+          }
+        }
+      })
+      .catch(() => {
+        // The image could not be decoded or drawn. Keep the current icon.
+      });
+    return () => {
+      active = false;
+    };
+  }, [address, apply, square]);
+}
 
 /** One tab icon for all routes, including pages outside the two signed-in shells. */
-export function TabIcon({ children }: { children: ReactNode }) {
-  const [icon, setIcon] = useState(DEFAULT_ICON);
+export function TabIcon({
+  children,
+  install = null,
+}: {
+  children: ReactNode;
+  install?: string | null;
+}) {
+  const [loaded, setLoaded] = useState<string | null>(null);
+  usePicture(install, setLoaded);
+  const fallback = install && loaded ? loaded : DEFAULT_ICON;
+  const [icon, setIcon] = useState<string | null>(null);
   return (
     <IconContext.Provider value={setIcon}>
-      <link rel="icon" href={icon} />
-      {children}
+      <link rel="icon" href={icon ?? fallback} />
+      <InstallIcon.Provider value={fallback}>{children}</InstallIcon.Provider>
     </IconContext.Provider>
   );
 }
 
 /** Fit the authenticated logo inside a transparent square without stretching it. */
-function squareIcon(image: HTMLImageElement): string {
+function squareIcon(image: HTMLImageElement): string | null {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
   const context = canvas.getContext('2d');
   if (!context) {
-    return DEFAULT_ICON;
+    return null;
   }
   const scale = SIZE / Math.max(image.naturalWidth, image.naturalHeight);
   const width = image.naturalWidth * scale;
@@ -33,29 +77,16 @@ function squareIcon(image: HTMLImageElement): string {
 }
 
 /** The existing logo URL changes with each publish. Never apply a previous session's result. */
-export function OrganizationIcon({ logo }: { logo: string | null }) {
+export function OrganizationIcon({ logo, icon }: { logo: string | null; icon?: string | null }) {
   const setIcon = useContext(IconContext);
+  const source = icon ?? logo;
+  usePicture(source, setIcon, !icon);
+  // Reset on removal or on leaving this company, never while a new version is loading.
+  const hasPicture = !!source;
   useEffect(() => {
-    if (!logo || !setIcon) {
-      return;
+    if (hasPicture && setIcon) {
+      return () => setIcon(null);
     }
-    let active = true;
-    const image = new Image();
-    image.src = logo;
-    void image
-      .decode()
-      .then(() => {
-        if (active) {
-          setIcon(squareIcon(image));
-        }
-      })
-      .catch(() => {
-        // An unreadable picture leaves the bundled icon in place.
-      });
-    return () => {
-      active = false;
-      setIcon(DEFAULT_ICON);
-    };
-  }, [logo, setIcon]);
+  }, [hasPicture, setIcon]);
   return null;
 }

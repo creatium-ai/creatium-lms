@@ -20,8 +20,8 @@ const read = {
   errors: ['not_found'],
 } as const;
 
-/** Both are on the sign-in page, so a visitor sees them. No other picture is. */
-const PUBLIC_PICTURES = ['logo', 'signIn'] as const;
+/** These are on the sign-in page, so a visitor sees them. No other picture is. */
+const PUBLIC_PICTURES = ['logo', 'icon', 'signIn'] as const;
 
 // Express rejects invalid percent encoding before the route handler can see the slug.
 const badAddress: ErrorRequestHandler = (err, _req, _res, next) =>
@@ -50,9 +50,9 @@ export function registerCompanyRoutes(api: Api, db: () => Database, app: Express
     path: '/companies/:slug',
     response: CompanySignIn,
     handler: async ({ params }) => {
-      const { id, name, look, logo, signIn } = await lookup(params.slug);
+      const { id, name, look, logo, icon, signIn } = await lookup(params.slug);
       const own = await saysOwnSignIn(db(), id);
-      return { name, look, logo, signIn, ...(own ? { ownSignIn: true as const } : {}) };
+      return { name, look, logo, icon, signIn, ...(own ? { ownSignIn: true as const } : {}) };
     },
   });
   for (const kind of PUBLIC_PICTURES) {

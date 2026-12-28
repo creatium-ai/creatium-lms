@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aLearner, COURSE_ID, LEARNER_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
@@ -8,8 +8,11 @@ import { toRow } from '../model';
 
 vi.mock('../history-action', () => ({ readLessonHistory: vi.fn() }));
 const read = vi.mocked(readLessonHistory);
+const dialog = (row = toRow(aLearner())) => (
+  <LearnerDialog courseId={COURSE_ID} row={row} onClose={vi.fn()} />
+);
 const show = () => {
-  renderInTheme(<LearnerDialog courseId={COURSE_ID} row={toRow(aLearner())} onClose={vi.fn()} />);
+  renderInTheme(dialog());
   return screen.getByRole('button', { name: 'Show lesson history' });
 };
 const attempt = {
@@ -54,6 +57,35 @@ describe('lesson history', () => {
     fireEvent.click(button);
     expect(screen.queryByText('Overview')).toBeNull();
     expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('refreshes open history with the report row and keeps closed history idle', async () => {
+    read.mockResolvedValueOnce({ items }).mockResolvedValueOnce({ items: [] });
+    const row = toRow(aLearner());
+    const { rerender } = renderInTheme(dialog(row));
+    fireEvent.click(screen.getByRole('button', { name: 'Show lesson history' }));
+    await screen.findByText('Overview');
+    rerender(dialog(row));
+    expect(read).toHaveBeenCalledTimes(1);
+    rerender(dialog({ ...row, lastActiveAt: attempt.lastActivityAt }));
+    expect(screen.queryByText('Overview')).toBeNull();
+    await screen.findByText('No lessons in this course.');
+    expect(read).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide lesson history' }));
+    rerender(dialog({ ...row, completedAt: attempt.completedAt }));
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores a late response for an earlier row of that learner', async () => {
+    const old = Promise.withResolvers<{ items: typeof items }>();
+    read.mockReturnValueOnce(old.promise).mockResolvedValueOnce({ items: [] });
+    const { rerender } = renderInTheme(dialog());
+    fireEvent.click(screen.getByRole('button', { name: 'Show lesson history' }));
+    rerender(dialog({ ...toRow(aLearner()), lastActiveAt: attempt.lastActivityAt }));
+    await screen.findByText('No lessons in this course.');
+    await act(async () => old.resolve({ items }));
+    expect(screen.getByText('No lessons in this course.')).toBeTruthy();
+    expect(screen.queryByText('Overview')).toBeNull();
   });
 
   it('allows retry after a failed request and distinguishes an empty course', async () => {

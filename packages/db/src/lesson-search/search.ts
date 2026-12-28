@@ -4,7 +4,7 @@ import { type Learner } from '../courses/my-course.js';
 import { toPage, type Page } from '../courses/paging.js';
 import { rowsOf, timeText } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
-import { BY_PLACE, isAfter, isStillThere, type LessonPlace } from './place.js';
+import { BY_PLACE, isAfter, isStillThere, scopeOf, type LessonPlace } from './place.js';
 import { textOfPage } from './page-words.js';
 import { lessonsSearched } from './searched.js';
 import { pieceOf, queryOf, termsOf, wordsIn, type Piece } from './words.js';
@@ -27,7 +27,8 @@ export interface FoundLesson {
   piece: Piece | null;
 }
 
-interface Row extends Omit<FoundLesson, 'piece'>, Omit<LessonPlace, 'courseId' | 'itemId'> {
+interface Row
+  extends Omit<FoundLesson, 'piece'>, Omit<LessonPlace, 'courseId' | 'itemId' | 'scope'> {
   goesOn: boolean;
   description: string | null;
   doc: unknown;
@@ -53,7 +54,8 @@ const found = ({ after, limit, ...learner }: LessonSearch, terms: readonly strin
     from searched l left join lesson_pages p on p.id = l.page_id),
   hits as materialized (
     select w.course_id, w.course_title, w.item_id, w.kind, w.title, w.description, w.page,
-      w.enrolled_at, w.module_position, w.item_position, case when w.in_title @@ q.words then 0
+      w.enrolled_at, w.modules_revision, w.module_position, w.item_position,
+      case when w.in_title @@ q.words then 0
       when (w.in_title || w.in_description) @@ q.words then 1 else 2 end as tier
     from worded w, (select ${queryOf(terms)} as words) q
     where (w.in_title || w.in_description || w.in_page) @@ q.words),
@@ -63,7 +65,7 @@ const found = ({ after, limit, ...learner }: LessonSearch, terms: readonly strin
   select s."goesOn", h.course_id::text as "courseId", h.course_title as "courseTitle",
     h.item_id::text as "itemId", h.kind, coalesce(h.title, h.course_title) as "title",
     h.description, p.doc, h.tier, ${timeText(sql`h.enrolled_at`)} as "at",
-    h.module_position as "module", h.item_position as "item"
+    h.modules_revision as revision, h.module_position as "module", h.item_position as "item"
   from (select ${after ? isStillThere(learner, after) : sql`true`} as "goesOn") s
   left join shown h on true left join lesson_pages p on p.id = h.page order by ${BY_PLACE}`;
 
@@ -75,10 +77,15 @@ const toLesson = (row: Row, terms: readonly string[]): FoundLesson => ({
   title: row.title,
   piece: pieceOf(row.description ?? '', terms) ?? pieceOf(textOfPage(row.doc), terms),
 });
-const placeOf = ({ tier, at, courseId, module, item, itemId }: Row): LessonPlace => ({
+const placeOf = (
+  learner: Learner,
+  { tier, at, courseId, revision, module, item, itemId }: Row,
+): LessonPlace => ({
   tier,
   at,
   courseId,
+  scope: scopeOf(learner, courseId),
+  revision,
   module,
   item,
   itemId,
@@ -96,10 +103,15 @@ export async function searchMyLessons(
   if (terms.length === 0) {
     return { items: [], next: null };
   }
+  if (search.after && search.after.scope !== scopeOf(search, search.after.courseId)) {
+    return null;
+  }
   const rows = await rowsOf<Row | NoLesson>(db, found(search, terms));
   if (!rows[0].goesOn) {
     return null;
   }
-  const { items, next } = toPage(rows.filter(isLesson), search.limit, placeOf);
+  const { items, next } = toPage(rows.filter(isLesson), search.limit, (row) =>
+    placeOf(search, row),
+  );
   return { items: items.map((row) => toLesson(row, terms)), next };
 }

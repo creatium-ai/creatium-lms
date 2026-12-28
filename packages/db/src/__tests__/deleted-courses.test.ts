@@ -54,11 +54,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     // findMyCourse checks the course, enrolment and availability before reading the item.
     'lesson-pages/mine.ts findMyItemPage',
     'lesson-pages/pictures.ts findMyLessonPicture',
-    'lesson-search/place.ts isInCourse',
     'lesson-search/search.ts found',
   ],
   'only published courses, and the database lets no deleted one be published': [
-    'due-reminders/letter.ts readRows',
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',

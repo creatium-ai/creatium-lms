@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hideItem, seedInModules, type InModules } from '../../__tests__/course-item-seeds.js';
-import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
+import { LINK_CONTENT, seedCourse, seedEnrolment, unnamed } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM, seedItem } from '../../__tests__/module-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { saveCourseModules } from '../../courses/modules/index.js';
 import * as schema from '../../schema.js';
 import { type LessonPlace } from '../place.js';
 import { searchMyLessons } from '../search.js';
@@ -71,6 +72,8 @@ describe('the next page of the lessons found', () => {
       tier: 0,
       at: expect.stringMatching(/^\d{4}-.*\.\d{6}Z$/),
       courseId: who.courseId,
+      scope: expect.stringMatching(/^[a-f0-9]{64}$/),
+      revision: 0,
       module: 0,
       item: 1,
       itemId: who.items[1],
@@ -117,6 +120,38 @@ describe('the next page of the lessons found', () => {
     const createdAt = new Date('2100-01-01T00:00:00Z');
     await t.db.update(enrolments).set({ createdAt }).where(eq(enrolments.id, who.id));
     expect(await search(who, next)).toBeNull();
+  });
+
+  it('starts again when two lessons trade places across the last one shown', async () => {
+    const { who, next } = await afterTwo();
+    const items = [2, 1, 0, 3, 4].map((i) => ({
+      id: who.items[i],
+      title: `Guide ${i + 1}`,
+      description: null,
+    }));
+    const saved = await saveCourseModules(t.db, unnamed(org), {
+      courseId: who.courseId,
+      revision: 0,
+      modules: [{ id: who.module.id, title: 'Module 1', items }],
+    });
+    expect(saved).toMatchObject({ status: 'saved', course: { revision: 1 } });
+    expect(await search(who, next)).toBeNull();
+    expect(titlesOf(await search(who))).toEqual(['Guide 3', 'Guide 2']);
+  });
+
+  it('treats a cursor for another learner’s course like one for a missing course', async () => {
+    const { who } = await afterTwo();
+    const { next } = await afterTwo();
+    expect(await search(who, next)).toBeNull();
+    expect(await search(who, { ...next, courseId: crypto.randomUUID() })).toBeNull();
+  });
+
+  it('cannot tell whether a lesson moved after its course was unpublished', async () => {
+    const { who, next } = await afterTwo();
+    await t.db.update(courses).set({ published: false }).where(eq(courses.id, who.courseId));
+    expect(await search(who, next)).toEqual({ items: [], next: null });
+    await setItem(who.items[1], { position: 99 });
+    expect(await search(who, next)).toEqual({ items: [], next: null });
   });
 
   it.each<[string, (who: InModules) => Promise<unknown>]>([
