@@ -80,6 +80,7 @@ it('reloads after an uncertain revocation without revoking again or keeping the 
   rerender(card([aToken({ revokedAt: '2026-12-02T12:00:00Z' })]));
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getByRole('listitem').textContent).toMatch(/Directory sync.*Revoked/);
-  expect(screen.queryByRole('button', { name: /^Revoke/ })).toBeNull();
+  // The question can still be closing.
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^Revoke/ })).toBeNull());
   expect(revokeTokenAction).toHaveBeenCalledExactlyOnceWith(TOKEN_ID);
 });
