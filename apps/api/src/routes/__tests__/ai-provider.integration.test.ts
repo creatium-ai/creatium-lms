@@ -140,6 +140,23 @@ describe('checking a key', () => {
     expect(JSON.parse(text)).toEqual({ result: 'limit_reached' });
   });
 
+  it('asks a provider ten times a minute for one company, and goes on for another', async () => {
+    const body = { model: 'm1', key: KEY };
+    // One that is refused before a provider is asked is not counted.
+    await ask('post', '/openai/check').send({ model: 'm1' }).expect(400);
+    for (let count = 0; count < 10; count += 1) {
+      await check(body);
+    }
+    const refused = await ask('post', '/google/check').send(body).expect(429);
+    expect(refused.body.error.code).toBe('too_many_requests');
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+    expect(send).toHaveBeenCalledTimes(10);
+
+    const other = await signIn.caller(await seedOrganisation(t.db), 'it_admin');
+    await ask('post', '/openai/check', other).send(body).expect(200);
+    await save(body).expect(200);
+  });
+
   it('never sends a saved key to another address', async () => {
     await save({ model: 'm', key: KEY, endpoint: AZURE }, 'azure_openai');
     const moved = { model: 'm', endpoint: 'https://other.openai.azure.com' };

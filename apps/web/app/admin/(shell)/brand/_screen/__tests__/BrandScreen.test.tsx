@@ -36,7 +36,7 @@ const PICKED = 'data:image/webp;base64,UklGRg==';
 const FILE = new File(['x'], 'office.png', { type: 'image/png' });
 const { signIn, background, adminHome } = PICTURE_NAMES;
 
-const show = (current: Partial<BrandView> = {}) =>
+const show = (current: Partial<BrandView> = {}, previewFonts = false) =>
   renderInTheme(
     <BrandScreen
       current={{ ...NONE, ...current }}
@@ -44,6 +44,7 @@ const show = (current: Partial<BrandView> = {}) =>
       fallback="atlas"
       logo="/original.svg"
       ownAddress
+      previewFonts={previewFonts}
     />,
   );
 const button = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name });
@@ -72,6 +73,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the Brand page', () => {
+  it('keeps the optional company font preview independent of publishing', async () => {
+    show({}, true);
+    await press('Try your own font');
+    await userEvent.click(screen.getByRole('checkbox', { name: /license/ }));
+    expect(within(card('Font')).getAllByText('Choose file')).toHaveLength(3);
+    expect(publish()).toBeNull();
+    expect(changeLookAction).not.toHaveBeenCalled();
+    expect(changePictureAction).not.toHaveBeenCalled();
+  });
+
   it('has three groups, one Change button for each picture, and nothing to publish', () => {
     show();
     expect(screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual([

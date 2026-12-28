@@ -380,6 +380,12 @@ describe('the routes', () => {
       'get /courses/:courseId/modules': 'courses.manage',
       'get /courses/:courseId/content': 'courses.manage',
       'put /courses/:courseId/modules': 'courses.manage',
+      'get /courses/:courseId/survey': 'courses.manage',
+      'put /courses/:courseId/survey': 'courses.manage',
+      'get /courses/:courseId/survey/questions/:questionId/texts': 'courses.manage',
+      'get /me/courses/:courseId/survey': 'signed-in',
+      'post /me/courses/:courseId/survey': 'signed-in',
+      'post /me/courses/:courseId/survey/skip': 'signed-in',
       'put /courses/:courseId/scorm-package': 'courses.manage',
       'put /courses/:courseId/cmi5-package': 'courses.manage',
       'post /courses/:courseId/modules/:moduleId/scorm-package': 'courses.manage',
@@ -414,6 +420,7 @@ describe('the routes', () => {
       'post /me/calendar-link': 'signed-in',
       'delete /me/calendar-link': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
+      'get /progress/courses/:courseId/lessons': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners/:userId/lessons': {
         permission: 'progress.read',
@@ -472,6 +479,7 @@ describe('the routes', () => {
       'post /lesson-pictures': 'courses.manage',
       'get /lesson-pictures/:pictureId': 'courses.manage',
       'get /me/courses/:courseId/items/:itemId/pictures/:pictureId': 'signed-in',
+      'get /me/courses/:courseId/items/:itemId/page': 'signed-in',
     });
   });
 

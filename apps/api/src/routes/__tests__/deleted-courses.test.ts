@@ -183,7 +183,29 @@ it('deletes for good only with the deletion that was seen', async () => {
   expect((await list('?search=hoists')).items).toHaveLength(1);
 });
 
-it('brings back a course as it was deleted last, also for someone with an older list', async () => {
+it('does not bring back a course that was deleted again since the list was read', async () => {
+  const id = await deletedCourse('Pulleys');
+  const way = ({ items: [{ deletion }] }: RestorableCourseList) =>
+    `/deleted-courses/${id}/restore?deletion=${deletion}`;
+  const old = way(await list('?search=pulleys'));
+  expect((await author.call('post', old)).status).toBe(200);
+  await author.call('patch', `/courses/${id}`, { title: 'Pulleys, edited' });
+  await author.call('delete', `/courses/${id}`);
+
+  const refused = await author.call('post', old);
+  expect(refused.status).toBe(409);
+  expect(ErrorBody.parse(refused.body).error).toMatchObject({
+    code: 'conflict',
+    message: expect.stringContaining('deleted again') as string,
+    details: [{ path: 'query.deletion' }],
+  });
+  const now = await list('?search=pulleys');
+  expect(now.items).toMatchObject([{ id, title: 'Pulleys, edited' }]);
+  expect((await author.call('post', way(now))).status).toBe(200);
+  expect((await author.call('post', way(now))).status).toBe(404);
+});
+
+it('brings back a course as it was deleted last for a request that does not say which', async () => {
   const id = await deletedCourse('Winches');
   await author.call('post', `/deleted-courses/${id}/restore`);
   await author.call('patch', `/courses/${id}`, { title: 'Winches, edited' });

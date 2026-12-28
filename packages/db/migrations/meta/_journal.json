@@ -596,6 +596,20 @@
       "when": 1798326968410,
       "tag": "0084_due_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798333032816,
+      "tag": "0085_page_around_a_package",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798411061482,
+      "tag": "0086_course_surveys",
+      "breakpoints": true
     }
   ]
 }

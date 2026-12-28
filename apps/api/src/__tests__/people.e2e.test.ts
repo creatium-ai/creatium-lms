@@ -2,7 +2,6 @@ import { type Express } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ErrorBody, PeoplePage, Person } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import {
   AUDIENCE,
@@ -39,7 +38,6 @@ describe('the people API with a real signed token', () => {
       delete: (path: string) => authorised(request(server).delete(path)),
     };
   };
-  const actions = async () => (await allAudit(t)).map((event) => event.action);
 
   beforeAll(async () => {
     idp = await startIdentityProvider();
@@ -87,8 +85,7 @@ describe('the people API with a real signed token', () => {
       hasSignedIn: false,
     });
     minaId = res.body.id;
-    const [event] = await allAudit(t);
-    expect(event).toMatchObject({
+    expect((await allAudit(t)).at(-1)).toMatchObject({
       action: 'person.created',
       actorId: ownerId,
       targetType: 'person',
@@ -189,7 +186,16 @@ describe('the people API with a real signed token', () => {
   });
 
   it('left one audit record for each change and none for what was refused', async () => {
-    expect(await actions()).toEqual([
+    const all = await allAudit(t);
+    // Setup names the first admin before any request.
+    const setup = all.filter((event) => event.requestId === null);
+    expect(setup.map(({ action, actorId }) => [action, actorId])).toEqual([
+      ['organisation.created', null],
+      ['person.created', null],
+      ['role.given', null],
+    ]);
+    const events = all.filter((event) => event.requestId !== null);
+    expect(events.map((event) => event.action)).toEqual([
       'person.created',
       'person.updated',
       'role.given',
@@ -197,10 +203,8 @@ describe('the people API with a real signed token', () => {
       'person.deactivated',
       'person.reactivated',
     ]);
-    const events = await allAudit(t);
     expect(new Set(events.map((event) => event.actorId))).toEqual(new Set([ownerId]));
     expect(new Set(events.map((event) => event.requestId)).size).toBe(events.length);
     expect(JSON.stringify(events.map((event) => event.details))).not.toContain('@');
-    expect(await t.db.select().from(schema.auditEvents)).toHaveLength(6);
   });
 });

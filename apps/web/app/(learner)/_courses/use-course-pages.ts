@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
+import { notYetIn } from '../../_ui/not-yet-in';
 import { fetchCourses } from '../_client/learner-api';
 
 export interface CoursePages {
@@ -27,8 +28,7 @@ const start = (source: MyCourseList): CoursePages => ({
 });
 
 function append(pages: CoursePages, page: MyCourseList): CoursePages {
-  const seen = new Set(pages.items.map((item) => item.enrolmentId));
-  const fresh = page.items.filter((item) => !seen.has(item.enrolmentId));
+  const fresh = notYetIn(pages.items, page.items, ({ enrolmentId }) => enrolmentId);
   return {
     ...pages,
     items: [...pages.items, ...fresh],
