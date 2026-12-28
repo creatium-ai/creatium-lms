@@ -10,6 +10,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { saveCsv } from '../../../people/_import/csv-file';
 import { refusal, type SendEnd } from '../../../people/_import/send';
 import * as C from '../../_copy/assign-file';
+import * as L from '../../_copy/assign-lines';
 import { AssignScreen } from '../AssignScreen';
 import { sendAssign, sendCheck } from '../send';
 
@@ -24,6 +25,7 @@ vi.mock('../../../people/_import/csv-file', async (original) => ({
   saveCsv: vi.fn(),
 }));
 
+const TO_ASSIGN = C.saveTitle(0);
 const SEEN = 'a'.repeat(64);
 const row = (line: number, changes: Partial<AssignFileRow> = {}): AssignFileRow => ({
   line,
@@ -46,7 +48,7 @@ function checkOf(
   rows.forEach(({ outcome }) => (counts[outcome] += 1));
   const isUseful = counts.new + counts.returns + counts.also > 0;
   return {
-    ...{ encoding: 'utf-8', ignoredColumns: [], counts, courseEmails: false },
+    ...{ encoding: 'utf-8', ignoredColumns: [], counts, daysNotUsed: 0, courseEmails: false },
     ...{ rows, rowsLeftOut: 0, ...(isUseful && { seen: SEEN }), ...changes },
   };
 }
@@ -65,8 +67,9 @@ function choose(text = 'email,course\nana@example.com,Fire safety'): void {
 }
 const heading = (name: string) => screen.findByRole('heading', { name });
 const button = (name: string) => screen.getByRole('button', { name });
-const lines = (name: string) =>
-  within(screen.getByRole('list', { name }))
+/** The list with this title, whatever its count. */
+const lines = (title: string) =>
+  within(screen.getByRole('list', { name: (name) => name.replace(/ \(.*\)$/, '') === title }))
     .getAllByRole('listitem')
     .map((item) => item.textContent);
 
@@ -74,7 +77,7 @@ async function checked(check: AssignFileCheckResponse): Promise<void> {
   vi.mocked(sendCheck).mockResolvedValue({ ok: true, answer: check });
   renderInTheme(<AssignScreen />);
   choose();
-  await heading('assign.csv');
+  await heading('Check assign.csv');
 }
 
 beforeEach(() => vi.resetAllMocks());
@@ -102,7 +105,7 @@ describe('choosing a file of assignments', () => {
   });
 
   it.each([
-    ['file.columns', /email and course among them/],
+    ['file.columns', /one column called email and one called course/],
     ['file.lines', /20,000 lines/],
     ['file.empty', /nobody in it/],
     ['file.encoding', /not a text file/],
@@ -121,7 +124,7 @@ describe('what the check says', () => {
     expect(lines(C.COUNTS_LABEL)).toEqual([
       ...['2 to assign', '0 already assigned', "0 can't be used"],
     ]);
-    expect(lines(C.SAVE_TITLE)[0]).toBe(
+    expect(lines(TO_ASSIGN)[0]).toBe(
       'Line 2Ana Limaana@example.comFire safetyDue 4 Mar 2027 · Access ends 30 Jun 2027',
     );
     expect(button('Save 2 assignments')).toBeTruthy();
@@ -137,14 +140,18 @@ describe('what the check says', () => {
     await checked(checkOf([nobody, twice, row(3)]));
     expect(lines(C.REFUSED_TITLE)).toEqual([
       expect.stringMatching(/^Line 2nobody@example\.com.*Nobody in People has this email/),
-      expect.stringMatching(/^Line 4.*on line 3 too/),
+      expect.stringMatching(/^Line 4.*on line 3 too\. Only line 3 counts/),
     ]);
     expect(button('Save 1 assignment, leave out 2 lines')).toBeTruthy();
     fireEvent.click(button(C.GET_REFUSED));
     const [, file] = vi.mocked(saveCsv).mock.calls[0] ?? [];
     expect(file?.[0]).toEqual(['line', 'reason', 'email', 'course', 'due date', 'access ends']);
     expect(file?.[1]).toEqual([
-      ...['2', 'Nobody in People has this email. Add them first.', 'nobody@example.com'],
+      ...[
+        '2',
+        'Nobody in People has this email. Check the spelling, or add them first.',
+        'nobody@example.com',
+      ],
       ...['Fire safety', '=1+1', ''],
     ]);
     // The download marks what a spreadsheet could run, so that has to be said.
@@ -154,14 +161,43 @@ describe('what the check says', () => {
   it('names those who get a course back apart from the others', async () => {
     await checked(checkOf([row(2, { outcome: 'returns' }), row(3, { outcome: 'also' })]));
     expect(lines(C.RETURNS_TITLE)).toHaveLength(1);
-    expect(lines(C.SAVE_TITLE)[0]).toContain(C.ALSO_NOTE);
+    expect(lines(C.saveTitle(1))[0]).toContain(L.ALSO_NOTE);
+    expect(screen.getByText(C.returnsWarning(1))).toBeTruthy();
+    const spoken = screen.getAllByRole('status').map(({ textContent }) => textContent);
+    expect(spoken.join()).toContain(C.returnsWarning(1));
     expect(button('Save 2 assignments')).toBeTruthy();
+  });
+
+  it('says above the button that dates are not used, wherever that line is', async () => {
+    await checked(checkOf([row(2)], { daysNotUsed: 12 }));
+    expect(screen.getByText(/^12 lines have dates that are not used/)).toBeTruthy();
+  });
+
+  it('counts the reasons once there are too many lines to read', async () => {
+    const wrong = (reason: AssignFileRow['reason']) => (line: number) =>
+      row(line, { outcome: 'refused', reason });
+    const many = Array.from({ length: 11 }, (_, at) => at + 2).map(wrong('unknown_course'));
+    await checked(checkOf([...many, wrong('no_person')(20), row(21)]));
+    expect(screen.getByText('11 course not found · 1 no email')).toBeTruthy();
+  });
+
+  it('has the count of a list whose lines did not all come, and no empty list', async () => {
+    const counts = { ...NO_COUNTS, new: 1, existing: 130 };
+    await checked(checkOf([row(2)], { counts, rowsLeftOut: 130 }));
+    expect(screen.getByRole('heading', { name: 'Already assigned (130)' })).toBeTruthy();
+    expect(screen.getByText('130 more in the file, not shown.')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: /^Already assigned/ })).toBeNull();
+  });
+
+  it('does not name the columns that the download of left out lines adds', async () => {
+    await checked(checkOf([row(2)], { ignoredColumns: ['line', 'reason', 'Office'] }));
+    expect(screen.getByText('This column is not used: Office.')).toBeTruthy();
   });
 
   it('says what is good to know about a line', async () => {
     const notes = ['not_published', 'not_signed_in'] as const;
     await checked(checkOf([row(2, { notes: [...notes] })]));
-    notes.forEach((note) => expect(lines(C.SAVE_TITLE)[0]).toContain(C.NOTES[note]));
+    notes.forEach((note) => expect(lines(TO_ASSIGN)[0]).toContain(L.NOTES[note]));
   });
 
   it('offers nothing to save when everyone has their courses', async () => {
@@ -185,6 +221,15 @@ describe('what the check says', () => {
   });
 });
 
+it('puts the focus on the first step again when another file is asked for', async () => {
+  await checked(checkOf([row(2)]));
+  fireEvent.click(button(C.CHOOSE_ANOTHER));
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: C.CHOOSE_TITLE }));
+  cleanup();
+  renderInTheme(<AssignScreen />);
+  expect(document.activeElement).toBe(document.body);
+});
+
 describe('saving', () => {
   const save = (name = 'Save 1 assignment') => fireEvent.click(button(name));
 
@@ -201,13 +246,21 @@ describe('saving', () => {
     expect(router.refresh).toHaveBeenCalled();
   });
 
+  it('says that all of it was there when someone else saved the same just before', async () => {
+    vi.mocked(sendAssign).mockResolvedValue(saved({ existing: 1 }));
+    await checked(checkOf([row(2)]));
+    save();
+    await heading('Everything is assigned already');
+    expect(screen.queryByText(C.EMAILS_OFF)).toBeNull();
+  });
+
   it('says that nothing was saved when something changed, and can check again', async () => {
     vi.mocked(sendAssign).mockResolvedValue(refusal('conflict', [IMPORT_CHANGED_SINCE]));
     await checked(checkOf([row(2)]));
     save();
     expect((await screen.findByRole('alert')).textContent).toMatch(/so nothing was saved/);
     fireEvent.click(button(C.CHECK_AGAIN));
-    await heading('assign.csv');
+    await heading('Check assign.csv');
     expect(sendCheck).toHaveBeenCalledTimes(2);
   });
 

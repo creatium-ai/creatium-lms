@@ -1,7 +1,13 @@
 import { spreadsheetText, type AssignFileRow } from '@open-lms/contracts';
-import { reasonText } from '../_copy/assign-file';
+import { reasonText } from '../_copy/assign-lines';
 
-const HEAD = ['line', 'reason', 'email', 'course', 'due date', 'access ends'];
+/** What the download says of each line. They are there to be read, not to be used. */
+const ABOUT = ['line', 'reason'];
+const HEAD = [...ABOUT, 'email', 'course', 'due date', 'access ends'];
+
+/** The columns of a file that are not used, without those the download adds itself. */
+export const notUsed = (columns: readonly string[]): string[] =>
+  columns.filter((column) => !ABOUT.includes(column.toLowerCase()));
 
 /**
  * The lines that were left out, as a file that can be fixed and chosen as it is: the columns it

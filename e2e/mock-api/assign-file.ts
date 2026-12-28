@@ -169,7 +169,12 @@ function withoutTwice(judged: readonly Judged[]): Judged[] {
   });
 }
 
-const ORDER: readonly AssignFileOutcome[] = ['refused', 'returns', 'also', 'new', 'existing'];
+const ORDER: readonly (readonly AssignFileOutcome[])[] = [
+  ['refused'],
+  ['returns'],
+  ['new', 'also'],
+  ['existing'],
+];
 
 function weigh(text: string, company: Company, courseEmails: boolean) {
   const file = linesOf(text);
@@ -193,9 +198,12 @@ function weigh(text: string, company: Company, courseEmails: boolean) {
       existing: howMany('existing'),
       refused: howMany('refused'),
     },
+    daysNotUsed: 0,
     courseEmails,
-    rows: ORDER.flatMap((outcome) =>
-      judged.filter((row) => row.outcome === outcome).map(({ found: _found, ...row }) => row),
+    rows: ORDER.flatMap((outcomes) =>
+      judged
+        .filter((row) => outcomes.includes(row.outcome))
+        .map(({ found: _found, ...row }) => row),
     ),
     rowsLeftOut: 0,
     ...(given.length > 0 && { seen }),

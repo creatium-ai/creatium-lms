@@ -12,6 +12,7 @@ const CHECK = {
   encoding: 'utf-8',
   ignoredColumns: [],
   counts: { new: 0, returns: 0, also: 0, existing: 0, refused: 0 },
+  daysNotUsed: 0,
   courseEmails: false,
   rows: [],
   rowsLeftOut: 0,

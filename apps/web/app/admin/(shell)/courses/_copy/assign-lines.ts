@@ -1,0 +1,74 @@
+import type { AssignFileNote, AssignFileReason, AssignFileRow } from '@open-lms/contracts';
+import { lineLabel, number } from '../../people/_copy/import';
+import { readableDate } from '../_course/model';
+
+/** The days a line gives, in words, so that a day and a month in the wrong order are seen. */
+export const daysText = ({ due, ends }: Pick<AssignFileRow, 'due' | 'ends'>): string =>
+  [due ? `Due ${readableDate(due)}` : '', ends ? `Access ends ${readableDate(ends)}` : '']
+    .filter(Boolean)
+    .join(' · ');
+
+export const NO_EMAIL = 'No email';
+export const ALSO_NOTE =
+  'They have this course already, but not directly. Saving assigns it to them, so they keep it if the other way ends.';
+export const NOTES: Readonly<Record<AssignFileNote, string>> = {
+  not_published: 'Not published yet. They see it once it is.',
+  not_signed_in: 'Has not signed in yet.',
+  keeps_days: 'The file has another date. They keep the one they have.',
+  keeps_end: 'The day their access ends stays as it is.',
+  access_ended: 'Their access has ended. Change that on the People tab of the course.',
+};
+
+const REASONS: Readonly<Record<AssignFileReason, string>> = {
+  extra_cells: 'It has more cells than there are columns. Put quotes around a cell with a comma.',
+  no_person: 'It has no email.',
+  unknown_person: 'Nobody in People has this email. Check the spelling, or add them first.',
+  deactivated: 'This person is deactivated. Reactivate them on their page first.',
+  no_course: 'It has no course.',
+  unknown_course: 'No course has this title or address. Copy the title from Courses.',
+  ambiguous_course: 'Several courses have this title. Paste the address of the right one instead.',
+  duplicate: 'This person and course are on an earlier line.',
+  bad_due:
+    'The due date cannot be read. In Excel, set the cell to Text, then type it like 2027-01-14.',
+  bad_end:
+    'The day access ends cannot be read. In Excel, set the cell to Text, then type it like 2027-01-14.',
+  unclear_date:
+    'It is not clear which number is the month. In Excel, set the cell to Text, then type the date like 2027-01-14.',
+  due_passed: 'The due date has passed. Write a later day, or leave it empty.',
+  end_passed: 'The day access ends has passed. Write a later day, or leave it empty.',
+  due_after_end: 'The due date is after the day access ends. Write an earlier due date.',
+};
+export const reasonText = ({ reason, otherLine }: AssignFileRow): string => {
+  if (reason === 'duplicate' && otherLine) {
+    const other = lineLabel(otherLine).toLowerCase();
+    return `This person and course are on ${other} too. Only ${other} counts, so you can delete this one.`;
+  }
+  return reason ? REASONS[reason] : '';
+};
+
+/** In a few words, for a count of each. */
+const REASONS_IN_SHORT: Readonly<Record<AssignFileReason, string>> = {
+  extra_cells: 'too many cells',
+  no_person: 'no email',
+  unknown_person: 'email not in People',
+  deactivated: 'person is deactivated',
+  no_course: 'no course',
+  unknown_course: 'course not found',
+  ambiguous_course: 'several courses with one title',
+  duplicate: 'same as another line',
+  bad_due: 'due date cannot be read',
+  bad_end: 'end of access cannot be read',
+  unclear_date: 'date is not clear',
+  due_passed: 'due date has passed',
+  end_passed: 'end of access has passed',
+  due_after_end: 'due date after the end of access',
+};
+/** How many lines have each reason, the most first: one wrong title can stop hundreds of them. */
+export function reasonsText(rows: readonly AssignFileRow[]): string {
+  const counts = new Map<AssignFileReason, number>();
+  rows.forEach(({ reason }) => reason && counts.set(reason, (counts.get(reason) ?? 0) + 1));
+  return [...counts]
+    .sort(([, one], [, other]) => other - one)
+    .map(([reason, count]) => `${number(count)} ${REASONS_IN_SHORT[reason]}`)
+    .join(' · ');
+}

@@ -2,16 +2,12 @@ import {
   ASSIGN_FILE_LIMITS,
   IMPORT_CHANGED_SINCE,
   type AssignFileCheckResponse,
-  type AssignFileNote,
-  type AssignFileReason,
   type AssignFileResponse,
-  type AssignFileRow,
   type ImportFileProblem,
 } from '@open-lms/contracts';
-import { lineLabel, number, TOO_BIG } from '../../people/_copy/import';
+import { number, TOO_BIG } from '../../people/_copy/import';
 import { ANY_FILE, ANY_PROBLEM, known, UNKNOWN } from '../../people/_copy/import-refusal';
 import type { Refused } from '../../people/_import/send';
-import { readableDate } from '../_course/model';
 
 export {
   CHECK_AGAIN,
@@ -28,10 +24,8 @@ export {
   getLeftOut,
   GUESSED_LETTERS,
   ignoredCopy,
-  lineLabel,
   MARKED,
   NOT_CSV,
-  refusedFile,
   REFUSED_TITLE,
   TOO_BIG,
 } from '../../people/_copy/import';
@@ -41,17 +35,22 @@ export const ASSIGN_TITLE = 'Assign courses from a spreadsheet';
 export const ASSIGN_LEAD =
   'Give many people their courses at once. You see what will happen before anything is saved.';
 
-export const FILE_HINT = `CSV, up to 5 MB and ${number(ASSIGN_FILE_LIMITS.lines)} lines.`;
+export const FILE_HINT = `In Excel or Google Sheets, save or download your sheet as CSV first. Up to 5 MB and ${number(ASSIGN_FILE_LIMITS.lines)} lines.`;
+export const CHOOSE_TITLE = 'Choose your file';
 export const COLUMNS_ABOUT =
-  'One line for each person and course. The first line names the columns, in any order. Email and course have to be there.';
+  'One line for each person and course. The first line names the columns, in any order. Email and course have to be there. Dates are used for new assignments only.';
 export const COLUMNS: readonly { name: string; about: string }[] = [
   { name: 'email', about: 'Of someone who is in People already.' },
   {
     name: 'course',
     about: 'Its title. If several courses have that title, paste the address of its page.',
   },
-  { name: 'due date', about: 'Like 2027-01-14. Leave it empty for none.' },
-  { name: 'access ends', about: 'The last day they can open it. Leave it empty for no end.' },
+  {
+    name: 'due date',
+    about:
+      'Like 2027-01-14. In Excel, set the column to Text before you type. Empty is no due date.',
+  },
+  { name: 'access ends', about: 'The last day they can open the course. Empty is no end.' },
 ];
 
 const YEAR_LENGTH = 4;
@@ -79,68 +78,49 @@ const lines = (count: number): string => counted(count, 'line');
 
 export const TILES = { save: 'to assign', existing: 'already assigned', refused: "can't be used" };
 
-export const REFUSED_ABOUT =
-  'These are left out. Fix them, then choose the file again. Nobody gets a course twice.';
+const FIX = 'Download these, fix them, and choose that file';
+export const refusedAbout = (canSave: boolean): string =>
+  canSave
+    ? `You can save the other lines now. ${FIX} later. Nobody gets a course twice.`
+    : `${FIX}. Nobody gets a course twice.`;
 export const RETURNS_TITLE = 'Getting a course back';
 export const RETURNS_ABOUT =
   'The course was taken from these people before. Saving gives it back, with what they had done in it.';
-export const SAVE_TITLE = 'To assign';
+/** Those who get a course back are listed apart, and count as "to assign" too. */
+export const saveTitle = (returns: number): string =>
+  returns > 0 ? 'Other courses to assign' : 'To assign';
+/** The number that has to match the counts at the top, also while only some lines are shown. */
+export const withCount = (title: string, count: number): string => `${title} (${number(count)})`;
+const CHANGE_DATE = 'To change a date, open the course and go to its People tab.';
 export const EXISTING_TITLE = 'Already assigned';
-export const EXISTING_ABOUT = 'Nothing changes for them: not their dates, and not their progress.';
+export const EXISTING_ABOUT = `Nothing changes for them, even if the file has other dates. ${CHANGE_DATE}`;
 
-export const EMAILS_ON =
-  'Each person gets one email about their new courses, about 10 minutes after you save.';
+const EMAIL_WAITS =
+  'It waits for people who are not invited yet, and for courses that are not published.';
+export const EMAILS_ON = `People get one email about their new courses, about 10 minutes after you save. ${EMAIL_WAITS}`;
 export const EMAILS_OFF = 'Nobody gets an email about this. Course emails are turned off.';
-export const EMAILS_SENT =
-  'Each person gets one email about their new courses in about 10 minutes.';
-export const NOTHING_NEW =
-  'Everyone in this file has their courses already. There is nothing to save.';
+export const EMAILS_SENT = `People get one email about their new courses in about 10 minutes. ${EMAIL_WAITS}`;
+export const NOTHING_NEW = 'Nothing to save: every line that can be used is assigned already.';
 export const NOTHING_GOOD = 'No line can be used, so there is nothing to save.';
+
+export const checkTitle = (file: string): string => `Check ${file}`;
+export const NOT_YET = 'Nothing is saved yet.';
+export const checkAbout = (canSave: boolean): string =>
+  canSave ? `${NOT_YET} Look at the lines below, then save.` : 'Nothing is saved.';
+
+export const returnsWarning = (count: number): string =>
+  count === 1
+    ? '1 of these gives back a course that was taken from the person. Check it below before you save.'
+    : `${number(count)} of these give back a course that was taken from the person. Check them below before you save.`;
+export const daysWarning = (count: number): string =>
+  `${count === 1 ? '1 line has a date that is' : `${number(count)} lines have dates that are`} not used, because the person has the course already and keeps the dates they have. ${CHANGE_DATE}`;
 
 export function saveLabel(counts: Counts): string {
   const main = `Save ${assignments(toSave(counts))}`;
   return counts.refused > 0 ? `${main}, leave out ${lines(counts.refused)}` : main;
 }
 
-/** The days a line gives, in words, so that a day and a month in the wrong order are seen. */
-export const daysText = ({ due, ends }: Pick<AssignFileRow, 'due' | 'ends'>): string =>
-  [due ? `Due ${readableDate(due)}` : '', ends ? `Access ends ${readableDate(ends)}` : '']
-    .filter(Boolean)
-    .join(' · ');
-
-export const NO_EMAIL = 'No email';
-export const ALSO_NOTE =
-  'They have it through a group, team or learning path. This keeps it theirs.';
-export const NOTES: Readonly<Record<AssignFileNote, string>> = {
-  not_published: 'Not published yet. They see it once it is.',
-  not_signed_in: 'Has not signed in yet.',
-  keeps_days: 'The file has another date. They keep the one they have.',
-  access_ended: 'Their access has ended. Change that on the People tab of the course.',
-};
-
-const REASONS: Readonly<Record<AssignFileReason, string>> = {
-  extra_cells: 'It has more cells than there are columns. Put quotes around a cell with a comma.',
-  no_person: 'It has no email.',
-  unknown_person: 'Nobody in People has this email. Add them first.',
-  deactivated: 'This person is deactivated. Reactivate them on their page first.',
-  no_course: 'It has no course.',
-  unknown_course: 'You have no course with this title.',
-  ambiguous_course: 'Several courses have this title. Paste the address of the right one instead.',
-  duplicate: 'This person and course are on an earlier line.',
-  bad_due: 'The due date is not a day. Write it like 2027-01-14.',
-  bad_end: 'The day access ends is not a day. Write it like 2027-01-14.',
-  unclear_date: 'It is not clear which number is the month. Write the date like 2027-01-14.',
-  due_passed: 'The due date has passed.',
-  end_passed: 'The day access ends has passed.',
-  due_after_end: 'The due date is after the day access ends.',
-};
-export const reasonText = ({ reason, otherLine }: AssignFileRow): string => {
-  if (reason === 'duplicate' && otherLine) {
-    return `This person and course are on ${lineLabel(otherLine).toLowerCase()} too.`;
-  }
-  return reason ? REASONS[reason] : '';
-};
-
+export const refusedFile = (file: string): string => `Nothing was saved from ${file}`;
 export const LEFT_OUT_FILE = 'lines-left-out.csv';
 
 export const savingTitle = (count: number): string => `Saving ${assignments(count)}`;
@@ -156,7 +136,8 @@ export const UNSURE_TITLE = 'We cannot tell yet what was saved';
 export const UNSURE =
   'The connection was cut before the answer came. Check the file again: it shows what is saved, and saving once more gives nobody a course twice.';
 
-export const savedTitle = (count: number): string => `${assignments(count)} saved`;
+export const savedTitle = (count: number): string =>
+  count === 0 ? 'Everything is assigned already' : `${assignments(count)} saved`;
 export function restText({ existing, leftOut }: AssignFileResponse): string {
   const had =
     existing > 0 ? `${number(existing)} ${existing === 1 ? 'was' : 'were'} assigned already.` : '';
@@ -176,7 +157,7 @@ const PROBLEMS: Readonly<Record<ImportFileProblem, string>> = {
   ...ANY_PROBLEM,
   'file.empty': 'It has nobody in it. Add a line for each person and course under the first line.',
   'file.columns':
-    'Its first line has to name the columns, each once, with email and course among them. Commas, semicolons and tabs between columns all work.',
+    'The first line must have one column called email and one called course. Use each column name only once. If there is a title above the column names, delete it.',
   'file.lines': `It has more than ${number(ASSIGN_FILE_LIMITS.lines)} lines. Split it into smaller files.`,
 };
 const ANSWERS: Readonly<Record<string, string>> = {

@@ -23,6 +23,7 @@ ben@example.com,Fire safety,2027-01-31,2027-06-30
 | `due date`    | No     | A day like `2027-01-14`                                                      |
 | `access ends` | No     | The last day they can open the course                                        |
 
+- Dates are used for new assignments only. To change one, open the course and go to its **People** tab.
 - A file can hold up to 20,000 lines and 5 MB. In Excel or Google Sheets, save it as CSV first.
 - People have to be in the LMS already. [Import them](getting-started.md) before you assign courses.
 - Capital letters and extra spaces in a title do not matter.
@@ -44,6 +45,8 @@ So you can use the same file twice: nobody gets a course twice, and nobody loses
 
 Lines that cannot be used are left out, and the page says why for each one. Download them, fix them
 and choose that file. The others are saved together, all of them or none.
+
+Dates that are not used, and courses that somebody gets back, are said above the button to save.
 
 If somebody changed something in the file's people or courses after the check, nothing is saved. The
 page then lets you check the same file again.

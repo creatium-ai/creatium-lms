@@ -6,6 +6,7 @@ import { useEffect, useRef, type JSX } from 'react';
 import { number } from '../../people/_copy/import';
 import * as S from '../../people/_import/styles';
 import * as C from '../_copy/assign-file';
+import { notUsed } from './left-out';
 import { Lists } from './Lists';
 
 export const countsOf = ({ counts }: AssignFileCheckResponse): [number, string][] => [
@@ -16,13 +17,16 @@ export const countsOf = ({ counts }: AssignFileCheckResponse): [number, string][
 
 /** What to look at before going on, when there is something. */
 function Warnings({ check }: { check: AssignFileCheckResponse }): JSX.Element {
-  const { encoding, ignoredColumns } = check;
+  const { encoding, counts, daysNotUsed } = check;
+  const ignored = notUsed(check.ignoredColumns);
   return (
     <>
-      {encoding === 'windows-1252' ? <Notice tone="warning">{C.GUESSED_LETTERS}</Notice> : null}
-      {ignoredColumns.length > 0 ? (
-        <Notice tone="neutral">{C.ignoredCopy(ignoredColumns)}</Notice>
+      {counts.returns > 0 ? (
+        <Notice tone="warning">{C.returnsWarning(counts.returns)}</Notice>
       ) : null}
+      {daysNotUsed > 0 ? <Notice tone="warning">{C.daysWarning(daysNotUsed)}</Notice> : null}
+      {encoding === 'windows-1252' ? <Notice tone="warning">{C.GUESSED_LETTERS}</Notice> : null}
+      {ignored.length > 0 ? <Notice tone="neutral">{C.ignoredCopy(ignored)}</Notice> : null}
     </>
   );
 }
@@ -49,9 +53,12 @@ export function Checked({ file, check, onSave, onAnother }: CheckedProps): JSX.E
   return (
     <>
       <S.Panel>
-        <S.Title ref={title} tabIndex={-1}>
-          {file}
-        </S.Title>
+        <S.Heading>
+          <S.Title ref={title} tabIndex={-1}>
+            {C.checkTitle(file)}
+          </S.Title>
+          <S.Soft>{C.checkAbout(useful)}</S.Soft>
+        </S.Heading>
         <S.Counts aria-label={C.COUNTS_LABEL}>
           {countsOf(check).map(([count, what]) => (
             <li key={what}>

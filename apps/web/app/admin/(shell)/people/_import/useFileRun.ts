@@ -12,7 +12,8 @@ interface Chosen {
 }
 
 export type FileStage<Check, Answer> =
-  | { kind: 'choosing' }
+  /** `again`: another file was asked for, so the focus has lost the button that did. */
+  | { kind: 'choosing'; again?: true }
   | { kind: 'checking'; file: string }
   | { kind: 'checked'; file: string; check: Check }
   | { kind: 'saving'; check: Check }
@@ -171,7 +172,7 @@ export function useFileRun<Check, Answer>(flow: FileFlow<Check, Answer>): FileRu
     startOver: () => {
       running.current?.abort();
       held.current = null;
-      show(at(START));
+      show(at({ ...START, again: true }));
     },
   };
 }

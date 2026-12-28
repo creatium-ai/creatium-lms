@@ -7,9 +7,9 @@ import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
 import { ASSIGN_PATH, AssignFilePage } from '../../../pages/assign-file-page';
 
-const TO_ASSIGN = 'To assign';
-const LEFT_OUT = "Lines that can't be used";
-const EXISTING = 'Already assigned';
+const TO_ASSIGN = 'To assign (3)';
+const LEFT_OUT = "Lines that can't be used (4)";
+const EXISTING = 'Already assigned (1)';
 const YEAR = new Date().getUTCFullYear() + 1;
 const DUE = `${YEAR}-03-04`;
 // Grace has "Handling price objections" already, and not "Data privacy".
@@ -57,7 +57,7 @@ test.describe('assigning courses from a file', () => {
 
     await test.step('the check names each line and saves nothing', async () => {
       await file.choose(GOOD);
-      await expect(file.heading('assign.csv')).toBeFocused();
+      await expect(file.heading('Check assign.csv')).toBeFocused();
       await expect(file.counts).toHaveText([
         ...['3 to assign', '1 already assigned', "0 can't be used"],
       ]);
@@ -81,9 +81,10 @@ test.describe('assigning courses from a file', () => {
 
     await test.step('the same file again has nothing to save', async () => {
       await file.button('Assign from another file').click();
+      await expect(file.heading('Choose your file')).toBeFocused();
       await file.choose(GOOD);
       await expect(file.counts.first()).toHaveText('0 to assign');
-      await expect(file.main.getByText('There is nothing to save.')).toBeVisible();
+      await expect(file.main.getByText(/^Nothing to save/)).toBeVisible();
       await expect(file.button(/^Save/)).toHaveCount(0);
       await expectSound(page);
     });
@@ -104,8 +105,8 @@ test.describe('assigning courses from a file', () => {
     await file.choose(FAULTY);
     await expect(file.lines(LEFT_OUT)).toHaveText([
       /Line 6.*nobody@example\.org.*Nobody in People has this email/,
-      /Line 7.*You have no course with this title.*No such course/,
-      /Line 8.*The due date is not a day/,
+      /Line 7.*No course has this title or address.*No such course/,
+      /Line 8.*The due date cannot be read/,
       /Line 9.*on line 3 too/,
     ]);
     await expectSound(page);

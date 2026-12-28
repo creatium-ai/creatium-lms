@@ -49,9 +49,11 @@ function Stage({ run }: { run: AssignRun }): JSX.Element {
 /** What a screen reader hears when the check is over. Its heading takes focus too. */
 const saidOf = (stage: AssignStage): string =>
   stage.kind === 'checked'
-    ? countsOf(stage.check)
-        .map(([count, what]) => `${count} ${what}`)
-        .join(', ')
+    ? [
+        C.NOT_YET,
+        ...countsOf(stage.check).map(([count, what]) => `${count} ${what}.`),
+        ...(stage.check.counts.returns > 0 ? [C.returnsWarning(stage.check.counts.returns)] : []),
+      ].join(' ')
     : '';
 
 /** Assigns courses to people from a CSV file: choose it, see what it will do, then save. */
@@ -59,7 +61,12 @@ export function AssignScreen(): JSX.Element {
   const run = useAssignFile();
   const { stage } = run;
   return (
-    <SmallCard title={C.ASSIGN_TITLE} lead={C.ASSIGN_LEAD} back={BACK}>
+    <SmallCard
+      title={C.ASSIGN_TITLE}
+      lead={stage.kind === 'choosing' ? C.ASSIGN_LEAD : undefined}
+      back={BACK}
+      wide={stage.kind === 'checked'}
+    >
       <S.Steps>
         <Stage run={run} />
       </S.Steps>

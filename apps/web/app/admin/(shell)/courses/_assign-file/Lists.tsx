@@ -6,17 +6,26 @@ import type { JSX } from 'react';
 import { saveCsv } from '../../people/_import/csv-file';
 import { MoreLines, type MoreLinesProps } from '../../people/_import/MoreLines';
 import * as S from '../../people/_import/styles';
+import { lineLabel } from '../../people/_copy/import';
 import * as C from '../_copy/assign-file';
+import * as L from '../_copy/assign-lines';
 import { hasMarks, leftOutRows } from './left-out';
+import * as A from './styles';
 
 export const refusedRows = ({ rows }: AssignFileCheckResponse): AssignFileRow[] =>
   rows.filter(({ outcome }) => outcome === 'refused');
 
-export function GetLeftOut(props: { check: AssignFileCheckResponse; label: string }): JSX.Element {
-  const { check, label } = props;
+export interface GetLeftOutProps {
+  check: AssignFileCheckResponse;
+  label: string;
+  /** What there is still to do, so it stands out. */
+  main?: boolean;
+}
+
+export function GetLeftOut({ check, label, main }: GetLeftOutProps): JSX.Element {
   const save = (): void => saveCsv(C.LEFT_OUT_FILE, leftOutRows(refusedRows(check)));
   return (
-    <Button variant="secondary" onClick={save}>
+    <Button variant={main ? 'primary' : 'secondary'} onClick={save}>
       {label}
     </Button>
   );
@@ -31,7 +40,7 @@ function Who({ person, typed }: AssignFileRow): JSX.Element {
   const email = person?.email ?? typed.email;
   return (
     <S.Who>
-      <b>{name ?? (email || C.NO_EMAIL)}</b>
+      <b>{name ?? (email || L.NO_EMAIL)}</b>
       {name ? <span>{email}</span> : null}
     </S.Who>
   );
@@ -43,19 +52,19 @@ function What({ row }: { row: AssignFileRow }): JSX.Element {
   if (row.outcome === 'refused') {
     return (
       <S.Who>
-        <b>{C.reasonText(row)}</b>
+        <b>{L.reasonText(row)}</b>
         {course ? <span>{course}</span> : null}
       </S.Who>
     );
   }
-  const days = C.daysText(row);
+  const days = L.daysText(row);
   return (
     <S.Who>
       <b>{course}</b>
       {days ? <span>{days}</span> : null}
-      {row.outcome === 'also' ? <span>{C.ALSO_NOTE}</span> : null}
+      {row.outcome === 'also' ? <span>{L.ALSO_NOTE}</span> : null}
       {row.notes.map((note) => (
-        <span key={note}>{C.NOTES[note]}</span>
+        <span key={note}>{L.NOTES[note]}</span>
       ))}
     </S.Who>
   );
@@ -63,15 +72,34 @@ function What({ row }: { row: AssignFileRow }): JSX.Element {
 
 const lineOf = (row: AssignFileRow): JSX.Element => (
   <>
-    <S.LineNumber>{C.lineLabel(row.line)}</S.LineNumber>
+    <S.LineNumber>{lineLabel(row.line)}</S.LineNumber>
     <Who {...row} />
     <What row={row} />
   </>
 );
 
 type ListProps = Omit<MoreLinesProps<AssignFileRow>, 'keyOf' | 'lineOf'>;
-const List = (props: ListProps): JSX.Element | null =>
-  props.total > 0 ? <MoreLines {...props} keyOf={({ line }) => line} lineOf={lineOf} /> : null;
+const List = ({ title, ...props }: ListProps): JSX.Element | null =>
+  props.total > 0 ? (
+    <MoreLines
+      {...props}
+      title={C.withCount(title, props.total)}
+      keyOf={({ line }) => line}
+      lineOf={lineOf}
+    />
+  ) : null;
+
+/** More than this, and what is wrong is hard to see from the lines alone. */
+const FEW = 10;
+
+function AboutRefused({ check }: { check: AssignFileCheckResponse }): JSX.Element {
+  return (
+    <>
+      {check.counts.refused > FEW ? <S.Soft>{L.reasonsText(refusedRows(check))}</S.Soft> : null}
+      <AboutMarks check={check} />
+    </>
+  );
+}
 
 /** What becomes of each line: first what has to be looked at, last what stays as it is. */
 export function Lists({ check }: { check: AssignFileCheckResponse }): JSX.Element {
@@ -79,12 +107,12 @@ export function Lists({ check }: { check: AssignFileCheckResponse }): JSX.Elemen
   const of = (...outcomes: AssignFileRow['outcome'][]) =>
     rows.filter(({ outcome }) => outcomes.includes(outcome));
   return (
-    <>
+    <A.Lists>
       <List
         title={C.REFUSED_TITLE}
-        about={C.REFUSED_ABOUT}
+        about={C.refusedAbout(C.toSave(counts) > 0)}
         action={<GetLeftOut check={check} label={C.GET_REFUSED} />}
-        note={<AboutMarks check={check} />}
+        note={<AboutRefused check={check} />}
         rows={of('refused')}
         total={counts.refused}
       />
@@ -94,13 +122,17 @@ export function Lists({ check }: { check: AssignFileCheckResponse }): JSX.Elemen
         rows={of('returns')}
         total={counts.returns}
       />
-      <List title={C.SAVE_TITLE} rows={of('new', 'also')} total={counts.new + counts.also} />
+      <List
+        title={C.saveTitle(counts.returns)}
+        rows={of('new', 'also')}
+        total={counts.new + counts.also}
+      />
       <List
         title={C.EXISTING_TITLE}
         about={C.EXISTING_ABOUT}
         rows={of('existing')}
         total={counts.existing}
       />
-    </>
+    </A.Lists>
   );
 }

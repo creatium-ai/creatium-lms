@@ -47,11 +47,18 @@ export function Done(props: DoneProps): JSX.Element {
         </S.Title>
         {others ? <S.Soft>{others}</S.Soft> : null}
       </S.Heading>
-      <Notice tone="info">{check.courseEmails ? C.EMAILS_SENT : C.EMAILS_OFF}</Notice>
+      {saved > 0 ? (
+        <Notice tone="info">{check.courseEmails ? C.EMAILS_SENT : C.EMAILS_OFF}</Notice>
+      ) : null}
       <AboutMarks check={check} />
       <S.Buttons>
-        <Button onClick={() => router.push(COURSES_PATH)}>{C.SEE_COURSES}</Button>
-        {refused > 0 ? <GetLeftOut check={check} label={C.getLeftOut(refused)} /> : null}
+        {refused > 0 ? <GetLeftOut main check={check} label={C.getLeftOut(refused)} /> : null}
+        <Button
+          variant={refused > 0 ? 'secondary' : 'primary'}
+          onClick={() => router.push(COURSES_PATH)}
+        >
+          {C.SEE_COURSES}
+        </Button>
         <Button variant="tertiary" onClick={onAnother}>
           {C.ANOTHER}
         </Button>
