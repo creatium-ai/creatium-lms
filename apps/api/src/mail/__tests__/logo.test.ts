@@ -7,11 +7,8 @@ import { reminderMessage } from '../reminder-message.js';
 const logoOf = (width: number, height: number, url = 'https://lms.test/logo'): MailLogo => ({
   ...{ url, width, height },
 });
-const sizeOf = (html: string) =>
-  /width="(\d+)" height="(\d+)" style="[^"]*width:(\d+)px;max-width:100%;height:auto/
-    .exec(html)
-    ?.slice(1)
-    .map(Number);
+const attributeSize = (html: string) =>
+  /width="(\d+)" height="(\d+)"/.exec(html)?.slice(1).map(Number);
 
 describe('the logo of a mail', () => {
   it.each([
@@ -20,10 +17,18 @@ describe('the logo of a mail', () => {
     ['a small one is drawn larger', 40, 16, 80, 32],
     ['a very wide one is as wide as a phone has room for', 640, 29, 280, 13],
     ['a line is not nothing', 640, 1, 280, 1],
-  ])('%s', (_what, width, height, shownWidth, shownHeight) => {
+  ])('sets Outlook attributes when %s', (_what, width, height, shownWidth, shownHeight) => {
     const [html] = logoHtml('Acme', logoOf(width, height));
-    expect(sizeOf(html)).toEqual([shownWidth, shownHeight, shownWidth]);
+    expect(attributeSize(html)).toEqual([shownWidth, shownHeight]);
   });
+
+  it.each([logoOf(640, 29), logoOf(64, 64), logoOf(1, 640), { url: 'https://lms.test/logo' }])(
+    'uses the current image’s proportions even if an already-sent email had a different image: %o',
+    (logo) => {
+      const [html] = logoHtml('Acme', logo);
+      expect(html).toContain('width:auto;height:auto;max-width:100%;max-height:32px;');
+    },
+  );
 
   it.each([
     ['its size could not be read', { url: 'https://lms.test/logo' }],

@@ -11,21 +11,17 @@ export interface MailLogo {
 const HEIGHT = 32;
 /** Fits beside the margins of the narrowest phones. */
 const LARGEST_WIDTH = 280;
+// The image at the URL can change after delivery, so CSS goes by its current proportions.
+const RESPONSIVE_STYLE = `width:auto;height:auto;max-width:100%;max-height:${HEIGHT}px`;
 
-/** Outlook goes by the attributes, others by the style. */
-function sizeOf({ width, height }: MailLogo): { attributes: string; style: string } {
+/** Outlook can use dimensions from the image available when the message was sent. */
+function attributesOf({ width, height }: MailLogo): string {
   if (!width || !height) {
-    return {
-      attributes: `height="${HEIGHT}"`,
-      style: `width:auto;height:auto;max-width:100%;max-height:${HEIGHT}px`,
-    };
+    return `height="${HEIGHT}"`;
   }
   const scale = Math.min(HEIGHT / height, LARGEST_WIDTH / width);
   const [w, h] = [width, height].map((side) => Math.max(1, Math.round(side * scale)));
-  return {
-    attributes: `width="${w}" height="${h}"`,
-    style: `width:${w}px;max-width:100%;height:auto`,
-  };
+  return `width="${w}" height="${h}"`;
 }
 
 /** `title` is what it says where images are off. */
@@ -34,8 +30,8 @@ export function logoHtml(title: string, logo: MailLogo | undefined): string[] {
   if (!logo || !url) {
     return [];
   }
-  const { attributes, style } = sizeOf(logo);
+  const attributes = attributesOf(logo);
   return [
-    `<img src="${escapeHtml(url)}" alt="${escapeHtml(title)}" ${attributes} style="display:block;${style};border:0;margin:0 0 32px">`,
+    `<img src="${escapeHtml(url)}" alt="${escapeHtml(title)}" ${attributes} style="display:block;${RESPONSIVE_STYLE};border:0;margin:0 0 32px">`,
   ];
 }
