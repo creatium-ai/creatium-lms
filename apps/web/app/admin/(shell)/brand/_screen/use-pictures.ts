@@ -24,8 +24,8 @@ function usePicked() {
     now.current = next;
     setPicked(next);
   };
-  const put = (kind: PictureKind, body: PictureBody | null | undefined) =>
-    change({ ...now.current, [kind]: body });
+  const put = (kind: PictureKind, body: PictureBody | null | undefined, iconVersion?: string) =>
+    change({ ...now.current, [kind]: body, ...(kind === 'icon' && { iconVersion }) });
   /** What was sent is live. What was chosen meanwhile is not, and stays. */
   const published = (kind: PictureKind, sent: PictureBody | null) => {
     if (now.current[kind] === sent) {
@@ -74,35 +74,38 @@ function useReading() {
       return failures.current === before;
     };
   };
-  return { reading, moveOn, keep, fail, watchReads };
+  const isReading = (kind: PictureKind) => newest.current.has(kind);
+  return { reads: { reading, watchReads }, isReading, moveOn, keep, fail };
 }
 
 /** The same with files. Reading a large one takes seconds, and more can happen meanwhile. */
 export function usePictures(say: Say) {
   const { put, ...chosen } = usePicked();
-  const { moveOn, keep, fail, ...reads } = useReading();
-  const read = async (kind: PictureKind, file: File, isNewest: () => boolean) => {
+  const { reads, isReading, moveOn, keep, fail } = useReading();
+  // A canceled website lookup must not displace a manual file that is still being read.
+  const prepare = async (kind: PictureKind, file: File, version?: string) => {
     const { body, problem } = await readFile(kind, file);
-    if (!isNewest()) {
-      return;
-    }
-    if (problem) {
-      fail();
-      say({ tone: 'failed', text: COPY[problem] });
-    } else {
-      put(kind, body);
-    }
+    const apply = () => {
+      if (problem) {
+        fail();
+        say({ tone: 'failed', text: COPY[problem] });
+        return false;
+      }
+      moveOn(kind);
+      put(kind, body, version);
+      return true;
+    };
+    return { problem, apply };
   };
-  const pick = (kind: PictureKind, file: File, current?: () => boolean): Promise<void> => {
-    if (!current) {
-      say(null);
-    }
+  const pick = (kind: PictureKind, file: File): Promise<void> => {
+    say(null);
     const isNewest = moveOn(kind);
-    return keep(
-      kind,
-      isNewest,
-      read(kind, file, () => isNewest() && (!current || current())),
-    );
+    const job = prepare(kind, file).then(({ apply }) => {
+      if (isNewest()) {
+        apply();
+      }
+    });
+    return keep(kind, isNewest, job);
   };
   const remove = (kind: PictureKind) => {
     say(null);
@@ -114,5 +117,7 @@ export function usePictures(say: Say) {
     BRAND_PICTURE_KINDS.forEach(moveOn);
     chosen.change(pictures);
   };
-  return { ...chosen, ...reads, pick, remove, putBack, clear: () => putBack({}) };
+  const editingIcon = () => isReading('icon') || chosen.now.current.icon !== undefined;
+  const actions = { pick, prepare, remove, putBack, clear: () => putBack({}) };
+  return { ...chosen, ...reads, ...actions, editingIcon };
 }

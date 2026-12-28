@@ -10,8 +10,12 @@ export async function changeLookAction(
   return changeLook(input, expectedOther);
 }
 
-export async function changePictureAction(kind: unknown, input: unknown): Promise<BrandResult> {
-  return changePicture(kind, input);
+export async function changePictureAction(
+  kind: unknown,
+  input: unknown,
+  version?: unknown,
+): Promise<BrandResult> {
+  return changePicture(kind, input, version);
 }
 
 export async function changeThemeAction(theme: unknown): Promise<BrandResult> {

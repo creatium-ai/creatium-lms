@@ -22,8 +22,7 @@ import {
   type Part,
   type Picked,
 } from './brand-parts';
-import type { PictureFailure } from './change';
-import { COPY, wordsFor } from './copy';
+import { COPY, messageOf } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
 import { previewLook, type ColorEdits } from './palettes';
@@ -57,7 +56,8 @@ export interface BrandDraft {
   setLook: (look: BrandLook, edits?: ColorEdits) => void;
   suggestLook: (colors: Partial<BrandLook>) => void;
   setTheme: (theme: LearnerThemeId) => void;
-  pick: (kind: PictureKind, file: File, current?: () => boolean) => Promise<void>;
+  pick: ReturnType<typeof usePictures>['pick'];
+  prepare: ReturnType<typeof usePictures>['prepare'];
   /**
    * Watches the files that are read from now on. What it gives waits for them, also for those that
    * are chosen meanwhile, and says false when one could not be read.
@@ -108,13 +108,6 @@ function useChoice(first: Choice, say: Say) {
 
 type SetMessage = Dispatch<SetStateAction<Message>>;
 type PartsNow = () => readonly Part[];
-
-const messageOf = (failure: PictureFailure, someSaved: boolean): NonNullable<Message> => ({
-  tone: 'failed',
-  text: wordsFor(failure, someSaved),
-  reload: failure.kind === 'company_changed',
-  unsure: failure.kind === 'unreachable',
-});
 
 /** Sends the changes and tells what came of it. */
 function usePublish(setMessage: SetMessage, partsNow: PartsNow, onSaved: OnSaved) {
@@ -170,7 +163,7 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
   const pictures = usePictures(say);
   const font = useFontDraft(live, () => say(null));
   const partsIn = (choice: Choice, picked: Picked, inUse: BrandView) =>
-    partsOf(choice, choiceOf(inUse, fallback), changedPictures(picked, inUse));
+    partsOf(choice, choiceOf(inUse, fallback), changedPictures(picked, inUse), inUse.iconVersion);
   const onSaved: OnSaved = ({ picture, of }, brand, sent) => {
     if (of === 'font') {
       return;
@@ -178,6 +171,10 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
     const [before, now] = [choiceOf(live.current, fallback), choiceOf(brand, fallback)];
     chosen.change(choiceAfter(chosen.now.current, before, now, sent));
     pictures.change(picturesAfter(pictures.now.current, live.current, sent));
+    // A different save must not silently rebase an unsaved icon, even on a retry.
+    if (of !== 'icon' && pictures.editingIcon()) {
+      brand = { ...brand, icon: live.current.icon, iconVersion: live.current.iconVersion };
+    }
     live.current = brand;
     setSaved(brand);
     if (picture) {
@@ -227,6 +224,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     setColor: (color) => chosen.edit({ look: lookFor(color, saved) }),
     setTheme: (theme) => chosen.edit({ theme }),
     pick: pictures.pick,
+    prepare: (kind, file) => pictures.prepare(kind, file, saved.iconVersion ?? 'none'),
     watchReads: pictures.watchReads,
     remove: pictures.remove,
     publish,

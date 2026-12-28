@@ -204,7 +204,7 @@ describe('the Brand page', () => {
     await waitFor(() => expect(sourceOf(adminHome)).toBe('/a'));
     expect(vi.mocked(changePictureAction).mock.calls).toEqual([
       ['logo', BODY],
-      ['icon', BODY],
+      ['icon', BODY, 'none'],
       ['background', BODY],
       ['signIn', BODY],
       ['adminHome', BODY],
@@ -225,7 +225,9 @@ describe('the Brand page', () => {
     expect(screen.queryByText(COPY.reset)).toBeNull();
     expect(sourceOf(name)).toBe(original);
     await press(COPY.publish);
-    expect(changePictureAction).toHaveBeenCalledWith(kind, null);
+    // An icon also says which version it replaces.
+    const seen = kind === 'icon' ? ['none'] : [];
+    expect(changePictureAction).toHaveBeenCalledWith(kind, null, ...seen);
   });
 
   it('shows a logo of its own on the tile it has in the menu, and the original as it was', () => {
