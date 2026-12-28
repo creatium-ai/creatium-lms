@@ -34,6 +34,12 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'it reads nothing, and its callers looked for the pages before': [
     'lesson-pages/hold.ts holdPages',
   ],
+  'the destination is held and checked by holdForItems before writing an attachment': [
+    'library/attach-package.ts attachEntry',
+  ],
+  'the package belongs to a library item, independently of any course': [
+    'library/attach-package.ts entriesOf',
+  ],
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
     'courses/attempt-content.ts THE_COURSE',

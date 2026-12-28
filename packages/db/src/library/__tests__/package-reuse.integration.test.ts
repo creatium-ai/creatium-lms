@@ -5,6 +5,7 @@ import { seedCourse } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM, seedModule } from '../../__tests__/module-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { companyStorageBytes } from '../../company-storage.js';
+import { deleteCourse } from '../../courses/delete.js';
 import {
   cmi5Packages,
   courseItems,
@@ -133,4 +134,22 @@ it('archives a package without changing what a course plays', async () => {
   expect(
     await test.db.select().from(cmi5Packages).where(eq(cmi5Packages.courseId, courseId)),
   ).toEqual(attached);
+});
+
+it('cannot attach a library package to a deleted course', async () => {
+  const organisationId = await seedOrganisation(test.db);
+  const actor = { organisationId, id: null, requestId: null };
+  const { id: moduleId, courseId } = await moduleFor(organisationId);
+  const packageItem = await storeLibraryPackage(db(), actor, {
+    kind: 'cmi5',
+    title: 'Safety',
+    files,
+    storagePrefix: `cmi5/${organisationId}/${randomUUID()}/${randomUUID()}/`,
+    entries: [{ title: 'First', structure: {}, warnings: [] }],
+  });
+  expect(await deleteCourse(db(), actor, courseId)).toBe('deleted');
+  const request = { libraryItemId: packageItem.id, courseId, moduleId, revision: 0 };
+  expect(await attachLibraryPackage(db(), actor, request)).toEqual({ status: 'not_found' });
+  expect(await test.db.$count(courseItems, eq(courseItems.courseId, courseId))).toBe(0);
+  expect(await test.db.$count(cmi5Packages, eq(cmi5Packages.courseId, courseId))).toBe(0);
 });
