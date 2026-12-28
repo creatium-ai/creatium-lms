@@ -29,6 +29,7 @@ function pictureOf(attrs: Record<string, unknown>): PagePicture[] {
           attrs: {
             pictureId,
             alt: textOf(attrs.alt, MAX_PICTURE_TEXT_LENGTH),
+            ...(attrs.decorative === true && { decorative: true }),
             ...(isSized && { size }),
             ...(side && { side }),
             ...(caption.trim() ? { caption } : {}),
@@ -65,6 +66,8 @@ export function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
       return buttonOf(attrs);
     case 'embed':
       return embedOf(attrs);
+    case 'package':
+      return [{ type }];
     case 'video':
       return typeof attrs.url === 'string' ? [{ type, attrs: { url: attrs.url } }] : [];
     default:

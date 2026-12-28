@@ -91,7 +91,7 @@ describe('the page with all courses', () => {
   it('welcomes a person who has no courses', () => {
     show([]);
     expect(screen.getByRole('heading', { level: 1, name: 'Courses' })).toBeTruthy();
-    expect(screen.getByText('Your first course will show up here.')).toBeTruthy();
+    expect(screen.getByText('You don’t have any courses yet.')).toBeTruthy();
   });
 });
 

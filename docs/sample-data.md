@@ -16,11 +16,11 @@ ALLOW_SAMPLE_DATA=true pnpm --filter @open-lms/db db:seed
 In PowerShell, set it for the session first: `$env:ALLOW_SAMPLE_DATA = 'true'`, and clear it
 afterwards with `Remove-Item Env:ALLOW_SAMPLE_DATA`.
 
-For Compose, [upgrade first](upgrade.md) if your `.env` lacks `KEYCLOAK_DB`. Then run a
-one-off container of the API image.
+For Compose, [upgrade first](upgrade.md) if your `.env` lacks `KEYCLOAK_DB`. Then run
+the command in the API's container while it runs.
 
 ```bash
-docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm \
+docker compose -f deploy/compose/docker-compose.yml --env-file .env exec \
   -e ALLOW_SAMPLE_DATA=true api \
   node node_modules/@open-lms/db/dist/sample-data/main.js load
 ```
@@ -51,7 +51,7 @@ fills a real install by running a command from their shell history.
 pnpm --filter @open-lms/db db:seed:remove
 ```
 
-or, in a compose install, the same one-off command with `remove` in place of `load` (the setting
+or, in a compose install, the same command with `remove` in place of `load` (the setting
 is not needed to remove).
 
 Removing deletes the sample organisation, and every table that belongs to an organisation goes

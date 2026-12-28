@@ -1,7 +1,7 @@
 'use client';
 
 import type { PageBlock, PageButton, PageDoc, PagePicture } from '@open-lms/contracts';
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useRef, type JSX, type ReactNode } from 'react';
 import { EmbedHere } from './EmbedHere';
 import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
@@ -17,9 +17,11 @@ export interface PageBodyProps {
   doc: PageDoc;
   /** The address of a picture here: a learner's is not that of its author. */
   pictureAt: (pictureId: string) => string;
+  /** The package of the lesson, for its place in the page. Without it nothing is drawn there. */
+  packaged?: ReactNode;
 }
 
-type PartProps = Pick<PageBodyProps, 'pictureAt'> & { block: PageBlock };
+type PartProps = Pick<PageBodyProps, 'pictureAt' | 'packaged'> & { block: PageBlock };
 
 /** A link only to a web page, as for the links among the words. */
 const ButtonTo = ({ label, url }: PageButton['attrs']): JSX.Element =>
@@ -32,16 +34,21 @@ const ButtonTo = ({ label, url }: PageButton['attrs']): JSX.Element =>
   );
 
 function PictureHere({ attrs, pictureAt }: PagePicture & Pick<PageBodyProps, 'pictureAt'>) {
-  const { pictureId, alt, size, side, caption } = attrs;
+  const { pictureId, alt, decorative, size, side, caption } = attrs;
   return (
     <S.Figure data-side={side} data-size={size}>
-      <S.Picture src={pictureAt(pictureId)} alt={alt} data-size={size} loading="lazy" />
+      <S.Picture
+        src={pictureAt(pictureId)}
+        alt={decorative ? '' : alt}
+        data-size={size}
+        loading="lazy"
+      />
       {caption ? <S.Caption>{caption}</S.Caption> : null}
     </S.Figure>
   );
 }
 
-function Media({ block, pictureAt }: PartProps): JSX.Element | null {
+function Media({ block, pictureAt, packaged }: PartProps): JSX.Element | null {
   switch (block.type) {
     case 'horizontalRule':
       return <hr />;
@@ -65,6 +72,8 @@ function Media({ block, pictureAt }: PartProps): JSX.Element | null {
           <ButtonTo {...block.attrs} />
         </S.Figure>
       );
+    case 'package':
+      return packaged ? <S.Packaged>{packaged}</S.Packaged> : null;
     default:
       return null;
   }
@@ -81,7 +90,7 @@ function Heading({ attrs, content, at }: HeadingProps): JSX.Element {
   );
 }
 
-function Block({ block, pictureAt, at }: PartProps & { at: number }): JSX.Element {
+function Block({ block, at, ...around }: PartProps & { at: number }): JSX.Element {
   switch (block.type) {
     case 'paragraph':
       return <Paragraph {...block} />;
@@ -104,7 +113,7 @@ function Block({ block, pictureAt, at }: PartProps & { at: number }): JSX.Elemen
     case 'details':
       return <FoldOut {...block} />;
     default:
-      return <Media block={block} pictureAt={pictureAt} />;
+      return <Media block={block} {...around} />;
   }
 }
 
@@ -181,7 +190,7 @@ function trackPictures(
 }
 
 /** What someone wrote as a lesson, drawn part by part. Nothing in it is ever read as HTML. */
-export function PageBody({ doc, pictureAt }: PageBodyProps): JSX.Element {
+export function PageBody({ doc, ...around }: PageBodyProps): JSX.Element {
   const page = useRef<HTMLDivElement>(null);
   useEffect(() => followHeading(page.current), []);
   return (
@@ -191,7 +200,7 @@ export function PageBody({ doc, pictureAt }: PageBodyProps): JSX.Element {
           block.type === 'contents' ? (
             <Contents key={at} doc={doc} />
           ) : (
-            <Block key={at} at={at} block={block} pictureAt={pictureAt} />
+            <Block key={at} at={at} block={block} {...around} />
           ),
         )}
         <Footnotes />

@@ -10,6 +10,8 @@ export type UnitChangeResult =
   /** `unit` is the unit after the change, or null after a delete. */
   | { kind: 'done'; unit: OrgUnit | null }
   | { kind: 'refused'; refusal: Refusal }
+  /** Someone else renamed or moved it first. `unit`: as it is now, or null when it can't be read. */
+  | { kind: 'changed_meanwhile'; unit: OrgUnit | null }
   /** The name is one the API refuses. */
   | { kind: 'invalid' }
   | { kind: 'gone' }
@@ -30,8 +32,18 @@ const Action = z.discriminatedUnion('kind', [
     unitKind: OrgUnitKind,
     parentId: Parent,
   }),
-  z.strictObject({ kind: z.literal('rename'), id: Id, name: z.string() }),
-  z.strictObject({ kind: z.literal('move'), id: Id, parentId: Parent }),
+  z.strictObject({
+    kind: z.literal('rename'),
+    id: Id,
+    name: z.string(),
+    was: z.string().optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('move'),
+    id: Id,
+    parentId: Parent,
+    was: Parent.optional(),
+  }),
   z.strictObject({ kind: z.literal('delete'), id: Id }),
 ]);
 
@@ -52,14 +64,20 @@ function readAction(input: unknown): Read {
     : { ok: false, result: { kind: 'invalid' } };
 }
 
+const seen = (field: 'name' | 'parentId', was?: string | null) =>
+  was === undefined ? {} : { was: { [field]: was } };
+
 function send(action: UnitAction): Promise<ApiResult<OrgUnit | null>> {
   switch (action.kind) {
     case 'create':
       return createUnit({ name: action.name, kind: action.unitKind, parentId: action.parentId });
     case 'rename':
-      return updateUnit(action.id, { name: action.name });
+      return updateUnit(action.id, { name: action.name, ...seen('name', action.was) });
     case 'move':
-      return updateUnit(action.id, { parentId: action.parentId });
+      return updateUnit(action.id, {
+        parentId: action.parentId,
+        ...seen('parentId', action.was),
+      });
     default:
       return deleteUnit(action.id);
   }
@@ -101,10 +119,16 @@ async function notFound(action: UnitAction): Promise<UnitChangeResult> {
     : { kind: 'refused', refusal: { reason: 'parent_gone' } };
 }
 
+const isMeanwhile = (paths: readonly string[]): boolean =>
+  paths.includes('name') || paths.includes('parentId');
+
 async function conflict(action: UnitAction, paths: readonly string[]): Promise<UnitChangeResult> {
   const [own, target] = await Promise.all([now(idOf(action)), now(parentOf(action))]);
-  return own.gone
-    ? { kind: 'gone' }
+  if (own.gone) {
+    return { kind: 'gone' };
+  }
+  return isMeanwhile(paths)
+    ? { kind: 'changed_meanwhile', unit: own.unit }
     : { kind: 'refused', refusal: whyConflict(action, paths, own.unit, target.unit) };
 }
 
@@ -148,6 +172,7 @@ function outcomeOf(
 const SHOWS_FRESH_STATE: ReadonlySet<UnitChangeResult['kind']> = new Set([
   'done',
   'refused',
+  'changed_meanwhile',
   'gone',
 ]);
 

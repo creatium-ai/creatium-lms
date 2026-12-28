@@ -30,6 +30,7 @@ const LOOK: Readonly<Record<PackageProblem, string>> = {
     'The package is inside a folder in this zip. Open that folder, select everything in it, and zip that instead.',
   not_package: NO_MANIFEST,
 };
+export const ONLY_SCORM = 'It is a cmi5 package. In a page, only a SCORM package plays.';
 export const lookText = (problem: PackageProblem): string => LOOK[problem];
 
 /** The API's codes for what is wrong with a package. */

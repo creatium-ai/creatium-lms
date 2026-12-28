@@ -1,5 +1,5 @@
 {
-  "id": "aae59b72-7fbd-4eb5-a17a-5bd235dd383a",
+  "id": "e781c9cf-cd3e-46e4-856b-5cd58ac0bf6f",
   "prevId": "cb64386d-71f8-4b48-9187-a01c4c3e5891",
   "version": "7",
   "dialect": "postgresql",
@@ -786,12 +786,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "mail_begun_at": {
-          "name": "mail_begun_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "send_count": {
           "name": "send_count",
@@ -4394,7 +4388,7 @@
         },
         "library_items_page_fits_kind": {
           "name": "library_items_page_fits_kind",
-          "value": "(\"library_items\".\"page_id\" is not null) = (\"library_items\".\"kind\" = 'page')"
+          "value": "case \"library_items\".\"kind\" when 'page' then \"library_items\".\"page_id\" is not null\n      when 'scorm' then true else \"library_items\".\"page_id\" is null end"
         },
         "library_items_launch_target_fits_kind": {
           "name": "library_items_launch_target_fits_kind",
@@ -4785,7 +4779,7 @@
         },
         "course_items_page_fits_kind": {
           "name": "course_items_page_fits_kind",
-          "value": "(\"course_items\".\"page_id\" is not null) = (\"course_items\".\"kind\" = 'page')"
+          "value": "case \"course_items\".\"kind\" when 'page' then \"course_items\".\"page_id\" is not null\n      when 'scorm' then true else \"course_items\".\"page_id\" is null end"
         },
         "course_items_launch_target_fits_kind": {
           "name": "course_items_launch_target_fits_kind",

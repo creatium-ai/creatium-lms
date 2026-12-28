@@ -3,6 +3,7 @@ import { preload } from 'react-dom';
 import { loadBrand } from '../_api/brand';
 import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
+import { companyFrame } from '../_brand/company-frame';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
 import { LmsTab } from '../_lms/LmsTab';
 import { signInPage } from '../admin/_entry/state-screen';
@@ -38,6 +39,12 @@ async function brandWithPicture() {
 const personOf = (me: Me): LearnerPerson => ({
   name: nameOf(me),
   hasAdminAccess: offersAdminArea(me),
+  canAssignCourses:
+    me.permissions.includes('courses.manage') &&
+    me.permissions.includes('people.read') &&
+    me.permissions.includes('enrolments.manage')
+      ? true
+      : undefined,
   manyLms: me.manyLms,
 });
 
@@ -84,7 +91,8 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
   const { me } = decision;
   const brand = brandOf(ground, name);
   // Before the frame, so that it is there before anything in the page asks the server.
-  return (
+  return companyFrame(
+    me.organisationId,
     <>
       <LmsTab id={me.organisationId} />
       <Shell
@@ -98,6 +106,6 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
         <Unseen logo={logo} id={id} />
         <FrameTheme value={id}>{children}</FrameTheme>
       </Shell>
-    </>
+    </>,
   );
 }
