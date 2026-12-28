@@ -9,7 +9,7 @@
     "test:e2e:branding": "playwright test -c branding/playwright.config.ts",
     "test:e2e:smoke": "playwright test --grep @smoke",
     "test:e2e:real-install": "playwright test -c real-install/playwright.config.ts",
-    "check:smoke-cap": "node scripts/check-smoke-cap.mjs",
+    "check:smoke-cap": "pnpm -w build --filter=@open-lms/contracts && node scripts/check-smoke-cap.mjs",
     "take:look-previews": "playwright test -c look-previews/playwright.config.ts",
     "test": "node --test scripts/__tests__/*.test.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",

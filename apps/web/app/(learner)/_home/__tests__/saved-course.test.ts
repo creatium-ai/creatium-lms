@@ -2,7 +2,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listMyCourses, readMyCourse, readMyProfile } from '../../../_api/learning';
 import { myCourse } from '../../../../test/learning';
-import { aLearnerPath } from '../../../../test/learner-paths';
 import { loadPaths } from '../../_learning/paths';
 import { loadLearnerHome, loadOlderDue } from '../load';
 
@@ -101,12 +100,15 @@ it('says whether a choice can be kept', async () => {
 it('shows path-only and earlier path dates without waiting for the next picker page', async () => {
   const dueAt = '2027-01-01T18:00:00Z';
   const own = '2027-01-11T23:59:59Z';
-  vi.mocked(loadPaths).mockResolvedValue([
-    aLearnerPath('Safety', [course(1).course, course(2).course], { dueAt }),
-  ]);
   vi.mocked(listMyCourses).mockResolvedValueOnce({
     ok: true,
-    data: { items: [course(1), { ...course(2), dueAt: own }], nextCursor: 'later' },
+    data: {
+      items: [
+        { ...course(1), pathDueAt: dueAt },
+        { ...course(2), dueAt: own, pathDueAt: dueAt },
+      ],
+      nextCursor: 'later',
+    },
   });
   expect(await loadLearnerHome()).toMatchObject({
     ok: true,
@@ -118,17 +120,24 @@ it('shows path-only and earlier path dates without waiting for the next picker p
       hasMore: true,
     },
   });
-  expect(vi.mocked(listMyCourses).mock.calls).toEqual([[undefined]]);
+  expect(vi.mocked(listMyCourses).mock.calls).toEqual([[undefined, undefined, true]]);
+  expect(loadPaths).not.toHaveBeenCalled();
 });
 
 it('looks beyond the first page for older courses due on a path and stops on a repeated cursor', async () => {
   const dueAt = '2027-01-01T18:00:00Z';
-  vi.mocked(loadPaths).mockResolvedValue([aLearnerPath('Safety', [course(3).course], { dueAt })]);
   vi.mocked(listMyCourses)
     .mockResolvedValueOnce({ ok: true, data: { items: [course(1)], nextCursor: 'later' } })
-    .mockResolvedValueOnce({ ok: true, data: { items: [course(3)], nextCursor: 'later' } });
+    .mockResolvedValueOnce({
+      ok: true,
+      data: { items: [{ ...course(3), pathDueAt: dueAt }], nextCursor: 'later' },
+    });
   expect(await loadOlderDue()).toMatchObject([{ id: id(3), due: { at: dueAt } }]);
-  expect(vi.mocked(listMyCourses).mock.calls).toEqual([[undefined], ['later']]);
+  expect(vi.mocked(listMyCourses).mock.calls).toEqual([
+    [undefined, undefined, true],
+    ['later', undefined, true],
+  ]);
+  expect(loadPaths).not.toHaveBeenCalled();
 });
 
 it('retains the earliest three known dates if paths and an older page are unavailable', async () => {

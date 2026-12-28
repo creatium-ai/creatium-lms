@@ -57,7 +57,7 @@ function head(page: SitePage, brand: SiteBrand): string {
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 ${page.status === 404 ? '' : addresses(page.path)}
-<link rel="icon" href="${escape(brand.mark)}">
+<link rel="icon" href="${escape(page.path === '/' && brand.mark ? brand.mark : brand.icon)}">
 <link rel="preload" href="${FILES}fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${FILES}styles.css">
 ${markdown}
@@ -66,8 +66,8 @@ ${markdown}
 }
 
 /** The logos may come from another site. Nothing else on the page may. */
-function contentPolicy({ logoOnLight, logoOnDark, mark }: SiteBrand): string {
-  const others = [logoOnLight, logoOnDark, mark]
+function contentPolicy({ logoOnLight, logoOnDark, mark, icon }: SiteBrand): string {
+  const others = [logoOnLight, logoOnDark, mark, icon]
     .filter((address) => address?.startsWith('https://'))
     .map((address) => new URL(address as string).origin);
   return [
