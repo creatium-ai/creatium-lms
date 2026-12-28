@@ -1,3 +1,4 @@
+import { COMPANY_HEADERS } from '@open-lms/contracts';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
@@ -10,6 +11,7 @@ const LIST = '/account/lms';
 const LEARNER = '/learner';
 const FIRST = /Example School/;
 const SECOND = 'Cedar QA Clinic';
+const PAGE_COMPANY_PROBE = '/__e2e/page-company';
 const changed = (page: Page) => page.getByRole('dialog', { name: 'You opened another LMS' });
 
 async function openLearnerHome(page: Page, company: RegExp): Promise<void> {
@@ -18,6 +20,8 @@ async function openLearnerHome(page: Page, company: RegExp): Promise<void> {
     page.waitForURL(/\/admin(?:\/setup)?$/, { waitUntil: 'load' }),
     page.getByRole('link', { name: company }).click(),
   ]);
+  // The admin page can start fetching its banner after load. Let it finish before leaving.
+  await page.waitForLoadState('networkidle');
   await page.goto(LEARNER);
   const companyId = await openCompanyId(page);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('lms_open'))).toBe(companyId);
@@ -28,6 +32,17 @@ function openCompanyId(page: Page): Promise<string | undefined> {
     .context()
     .cookies()
     .then((cookies) => cookies.find(({ name }) => name === 'lms_company')?.value);
+}
+
+async function expectRenderedCompany(page: Page, companyId: string): Promise<void> {
+  await page.route(PAGE_COMPANY_PROBE, (route) =>
+    route.fulfill({ body: route.request().headers()[COMPANY_HEADERS.page] ?? '' }),
+  );
+  await expect
+    .poll(() =>
+      page.evaluate((path) => fetch(path).then((reply) => reply.text()), PAGE_COMPANY_PROBE),
+    )
+    .toBe(companyId);
 }
 
 test('switching LMSs warns the learner’s other tab and reload follows the selected LMS', async ({
@@ -48,7 +63,9 @@ test('switching LMSs warns the learner’s other tab and reload follows the sele
 
   await openLearnerHome(page, FIRST);
   const original = await openCompanyId(page);
-  expect(original).toBeTruthy();
+  if (!original) {
+    throw new Error('No company was selected in the first tab');
+  }
   const other = await context.newPage();
   await openLearnerHome(other, new RegExp(SECOND));
   expect(await openCompanyId(other)).not.toBe(original);
@@ -72,7 +89,7 @@ test('switching LMSs warns the learner’s other tab and reload follows the sele
     other.getByRole('main').getByRole('heading', { name: 'Home', level: 1 }),
   ).toBeVisible();
   await expect(back).toHaveCount(0);
-  await expect.poll(() => openCompanyId(other)).toBe(original);
+  await expectRenderedCompany(other, original);
   await expectNoHorizontalOverflow(other);
   await other.close();
 });
