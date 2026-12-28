@@ -11,6 +11,7 @@ import {
 import type { SaveResult } from '../_actions/change';
 import type { FoundResult } from '../_actions/modules';
 import type { Failure } from '../_actions/outcome';
+import { withPhoto } from '../_cover/picture';
 import type { FieldErrors, FormValues } from '../_form/course-form';
 import { asNew, editOf, isStored, type Edit } from '../_modules/edit';
 import type { Clashes } from '../_modules/merge';
