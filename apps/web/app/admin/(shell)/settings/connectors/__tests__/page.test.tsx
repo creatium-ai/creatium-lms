@@ -151,6 +151,23 @@ describe('connecting an app', () => {
   });
 });
 
+it('leaves the keyboard at the app when the page tells that a save without an answer was made', async () => {
+  answer();
+  vi.mocked(turnOnAction).mockRejectedValue(new Error('offline'));
+  const { rerender } = await open();
+  click('Connect Google Drive');
+  type('Client ID', 'client');
+  type('Client secret', 'word');
+  click('Connect');
+  await screen.findByRole('alert');
+  click('Cancel');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  answer(added);
+  rerender(await ConnectorsPage());
+  const now = screen.getByRole('button', { name: 'Actions for Google Drive' });
+  await waitFor(() => expect(document.activeElement).toBe(now));
+});
+
 describe('making an app of the company', () => {
   const opened = () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);

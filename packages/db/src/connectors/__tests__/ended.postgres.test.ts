@@ -71,7 +71,9 @@ describe.runIf(url)('several servers that end connections at once', () => {
   });
 
   it('gets the key of one that stopped, once its turn is over', async () => {
-    const [stopped, ...others] = await Promise.all([server(1), server(), server()]);
+    const stopped = await server(1);
+    expect(stopped).toHaveLength(1);
+    const others = await Promise.all([server(), server()]);
     expect([...stopped, ...others.flat()].toSorted()).toEqual(ended);
     expect(await server()).toEqual([]);
     await db.update(endedConnectorKeys).set({ nextTryAt: new Date(0) });

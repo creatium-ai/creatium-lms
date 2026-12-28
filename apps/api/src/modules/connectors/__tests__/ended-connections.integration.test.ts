@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type RecordConnector } from '@open-lms/connectors';
-import { hubspotProvider } from '@open-lms/connectors/providers';
-import { schema } from '@open-lms/db';
+import { googleDriveProvider, hubspotProvider } from '@open-lms/connectors/providers';
+import { endConnections, schema } from '@open-lms/db';
 import { openTestDb, type OpenTestDb } from '@open-lms/db/testing';
 import { secretBox } from '../secret-box.js';
 import { type Connectors } from '../settings.js';
@@ -31,7 +31,10 @@ beforeEach(async () => {
   lines = [];
   revoke.mockReset().mockResolvedValue(undefined);
   open.mockClear();
-  const providers = [{ ...hubspotProvider(), revoke, open }];
+  const providers = [
+    { ...hubspotProvider(), revoke, open },
+    { ...googleDriveProvider(), revoke, open },
+  ];
   connectors = { box, personal: { returnUrl: 'https://lms.example.test/return', providers } };
 });
 afterEach(() => t.close());
@@ -121,6 +124,29 @@ describe('while the first provider has not answered yet', () => {
   });
 });
 
+describe('a connection made while a key was waiting', () => {
+  it.each([
+    ['google_drive', 'google_drive', 'new'],
+    ['google_drive', 'google_calendar', 'new'],
+    ['hubspot', 'hubspot', 'sample'],
+  ])('protects %s when the person reconnects to %s', async (provider, next, token) => {
+    const [organisationId] = await people(1);
+    const [{ id: userId }] = await t.db.select({ id: users.id }).from(users);
+    const owner = { organisationId, userId, provider };
+    await t.db.update(connections).set({ provider, ...box.seal('sample', owner) });
+    await endConnections(t.db);
+    await t.db.update(users).set(ACTIVE);
+    const current = { ...owner, provider: next };
+    await t.db
+      .insert(connections)
+      .values({ ...current, ...box.seal(token, current), nextSyncAt: null });
+
+    await sync();
+    expect(revoke).not.toHaveBeenCalled();
+    expect(await left()).toEqual({ connections: 1, keys: 0 });
+  });
+});
+
 describe('one that cannot be revoked', () => {
   const done = { level: 'info', msg: REMOVED, provider: 'hubspot' };
 
@@ -174,7 +200,7 @@ describe('one that cannot be revoked', () => {
     expect(await left()).toEqual({ connections: 0, keys: 0 });
   });
 
-  it('is tried once when its key cannot be opened', async () => {
+  it('gives up after three tries when its key never opens', async () => {
     await people(2);
     const [{ id }] = await t.db.select({ id: connections.id }).from(connections).limit(1);
     await t.db.update(connections).set({ sealedWith: 'lost' }).where(eq(connections.id, id));
@@ -183,6 +209,50 @@ describe('one that cannot be revoked', () => {
     expect(about(REMOVED).map(({ revoked }) => revoked)).toEqual(
       expect.arrayContaining([true, false]),
     );
+    expect(await left()).toEqual({ connections: 0, keys: 1 });
+    for (let attempt = 2; attempt <= 3; attempt++) {
+      await turnIsOver();
+      await sync();
+      expect(await t.db.select().from(endedKeys)).toMatchObject([{ tries: attempt }]);
+    }
+    await turnIsOver();
+    await sync();
+    expect(revoke).toHaveBeenCalledOnce();
+    expect(about('connector of a deactivated person given up')).toHaveLength(1);
+    expect(await left()).toEqual({ connections: 0, keys: 0 });
+  });
+
+  it('leaves the token for a server with the new key during rotation', async () => {
+    await people(1);
+    connectors.box = secretBox(randomBytes(32));
+    await sync();
+    expect(revoke).not.toHaveBeenCalled();
+    expect(await left()).toEqual({ connections: 0, keys: 1 });
+    connectors.box = box;
+    await turnIsOver();
+    await sync();
+    expect(revoke).toHaveBeenCalledOnce();
+    expect(revoke.mock.calls[0][0]).toBe('sample');
+    expect(await left()).toEqual({ connections: 0, keys: 0 });
+  });
+
+  it('keeps the last try when the company closes during the claim', async () => {
+    await people(1);
+    await endConnections(t.db);
+    await t.db.update(endedKeys).set({ tries: 2 });
+    await t.db.execute(sql`create function close_on_claim() returns trigger language plpgsql as
+      $$ begin update organisations set closed_at = now(); return new; end $$`);
+    await t.db.execute(sql`create trigger close_on_claim after update on ended_connector_keys
+      for each row when (new.tries = 3) execute function close_on_claim()`);
+    await sync();
+    expect(revoke).not.toHaveBeenCalled();
+    expect(await t.db.select().from(endedKeys)).toMatchObject([{ tries: 2 }]);
+
+    await t.db.execute(sql`drop trigger close_on_claim on ended_connector_keys`);
+    await t.db.update(schema.organisations).set({ closedAt: null });
+    await turnIsOver();
+    await sync();
+    expect(revoke).toHaveBeenCalledOnce();
     expect(await left()).toEqual({ connections: 0, keys: 0 });
   });
 

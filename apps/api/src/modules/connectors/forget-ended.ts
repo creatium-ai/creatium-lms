@@ -3,7 +3,9 @@ import {
   dropEndedKey,
   ENDED_KEY_TRIES,
   endConnections,
+  replacementKey,
   requireOpenCompany,
+  restoreEndedTry,
   takeEndedKey,
   type Database,
   type EndedKey,
@@ -16,6 +18,25 @@ import { type Connectors } from './settings.js';
 const REMOVED = 'connector of a deactivated person removed';
 const GIVEN_UP = 'connector of a deactivated person given up: never revoked';
 
+// Drive and Calendar can share a Google app. Revoking either can end both grants.
+const GOOGLE = ['google_drive', 'google_calendar'];
+
+async function mayRevoke(db: Database, { box }: Connectors, ended: EndedKey, token: string) {
+  const { provider } = ended;
+  const providers = GOOGLE.includes(provider) ? GOOGLE : [provider];
+  const current = await replacementKey(db, ended, providers);
+  await requireOpenCompany(db, ended.organisationId);
+  if (!current) {
+    return true;
+  }
+  // Only revoke across a reconnect when the request targets a distinct refresh token.
+  if (provider !== 'hubspot') {
+    return false;
+  }
+  const replacement = box.open(current, ended);
+  return replacement !== undefined && replacement !== token;
+}
+
 /** Asks once. A provider that refuses or does not answer is not asked again. */
 async function forgetOne(db: Database, connectors: Connectors, ended: EndedKey, log: Log) {
   const { provider, tries } = ended;
@@ -23,9 +44,13 @@ async function forgetOne(db: Database, connectors: Connectors, ended: EndedKey, 
     log({ level: 'error', msg: GIVEN_UP, provider });
   } else {
     const token = connectors.box.open(ended, ended);
-    // The one before can take long enough for this company to close.
-    const revoked = await forgetToken(db, connectors, ended, token, () =>
-      requireOpenCompany(db, ended.organisationId),
+    // A different server may have the new install key during rotation.
+    if (token === undefined && ended.readyMadeClientId === null) {
+      log({ level: 'info', msg: REMOVED, provider, revoked: false });
+      return;
+    }
+    const revoked = await forgetToken(db, connectors, ended, token, (old) =>
+      mayRevoke(db, connectors, ended, old),
     );
     log({ level: 'info', msg: REMOVED, provider, revoked });
   }
@@ -44,7 +69,9 @@ export async function forgetEnded(db: Database, connectors: Connectors, log: Log
       await forgetOne(db, connectors, ended, log);
     } catch (err) {
       // One of a company that closed waits until it is open again.
-      if (!(err instanceof CompanyClosedError)) {
+      if (err instanceof CompanyClosedError) {
+        await restoreEndedTry(db, ended);
+      } else {
         const { provider } = ended;
         const reason = reasonOf(err);
         log({ level: 'error', msg: `${REMOVED}, but not revoked`, provider, reason });

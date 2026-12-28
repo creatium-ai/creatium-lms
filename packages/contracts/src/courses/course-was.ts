@@ -30,7 +30,8 @@ export const CourseWas = z
     title: Text,
     description: Text.nullable(),
     objectives: z.array(Text).transform((lines) => lines.filter((line) => line !== '')),
-    category: Text.nullable(),
+    // Older stored names may differ only in their spaces.
+    category: z.string().nullable(),
     content: ContentWas,
     /**
      * Which uploaded picture it had, or null for none. Compared when another picture is chosen: it

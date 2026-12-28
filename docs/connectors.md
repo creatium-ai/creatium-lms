@@ -181,12 +181,14 @@ ready-made app, so there people can also remove the app in their own account set
 The same is done within a minute for someone who is deactivated or removed. All of them are
 disconnected at once, then their providers are asked one after the other:
 
-- If they come back meanwhile, they connect again. Only the old token is forgotten.
+- If they reconnect before the request, the LMS skips revocation unless it can target a distinct
+  old token at HubSpot. It checks Google Drive and Calendar together because they can share an app.
 - A provider that refuses or does not answer within 5 seconds is asked once. The log says so with
   `revoked: false`.
-- When the server stops halfway, the token is tried again after 5 minutes, so a provider can be asked
-  twice. After three tries it is deleted, and the log says that it was never revoked.
-- While a company is closed, its tokens wait until it is open again.
+- If the server stops halfway or cannot open the token during key rotation, another attempt can
+  start after 5 minutes. A provider can be asked twice after a stop. After three unsuccessful
+  attempts the token is deleted, and the log says that it was never revoked.
+- While a company is closed, its tokens wait without using up attempts.
 
 To move to another account at a provider, disconnect first. Connecting over the old one replaces it
 here, but the first account keeps the app in its own list of connected apps.

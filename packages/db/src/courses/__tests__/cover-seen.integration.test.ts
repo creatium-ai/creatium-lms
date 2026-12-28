@@ -29,12 +29,21 @@ const save = (id: string, changes: CourseChanges, was?: CourseSeen) =>
 async function pictured() {
   const id = await seedCourse(t.db, org);
   const course = await upload(id);
-  return { id, version: course?.coverVersion ?? null };
+  return { id, version: course && 'coverVersion' in course ? course.coverVersion : null };
 }
 
 const REFUSED = { status: 'changed_meanwhile', fields: ['coverVersion'] };
 
 describe('a picture chosen for a course where someone else has uploaded one since', () => {
+  it('refuses a second upload until it names the stored version', async () => {
+    const { id, version } = await pictured();
+    const mine = { contentType: 'image/png', bytes: Buffer.from('mine') } as const;
+    expect(await saveCoursePicture(t.db, unnamed(org), id, mine, null)).toEqual(REFUSED);
+    expect((await findCoursePicture(t.db, org, id))?.bytes.toString()).toBe('theirs');
+    await saveCoursePicture(t.db, unnamed(org), id, mine, version);
+    expect((await findCoursePicture(t.db, org, id))?.bytes.toString()).toBe('mine');
+  });
+
   it.each<[string, CourseChanges]>([
     ['a photo', PHOTO],
     ['an address', { thumbnailUrl: 'https://pictures.example.org/a.png' }],
