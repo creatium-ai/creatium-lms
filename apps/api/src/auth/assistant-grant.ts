@@ -75,8 +75,12 @@ const hasScope = (scope: unknown, wanted: string): boolean =>
 const forAssistants = (scope: unknown): boolean =>
   assistantScopes({ writes: true, edits: true }).some((one) => hasScope(scope, one));
 
-/** What the person agreed that the assistant may change for them. */
-export const agreedChanges = ({ scope }: JWTPayload): AgreedChanges => ({
+/** Which assistant this is, and what the person agreed to beyond reading. */
+export const assistantOf = ({
+  azp,
+  scope,
+}: JWTPayload): AgreedChanges & { assistantClient?: ActingAssistant['client'] } => ({
+  assistantClient: assistantClient(azp),
   ...(hasScope(scope, ASSISTANT_WRITE_SCOPE) && { assistantWrites: true }),
   ...(hasScope(scope, ASSISTANT_EDIT_SCOPE) && { assistantEdits: true }),
 });

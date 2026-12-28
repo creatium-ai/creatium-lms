@@ -7,12 +7,7 @@ import {
 } from 'jose';
 import { NewPersonBody } from '@open-lms/contracts';
 import { groupClaims } from './group-claims.js';
-import {
-  acceptsGrant,
-  agreedChanges,
-  type AgreedChanges,
-  assistantClient,
-} from './assistant-grant.js';
+import { acceptsGrant, type AgreedChanges, assistantOf } from './assistant-grant.js';
 import { ApiError } from '../errors.js';
 import { type VerifierSettings } from './settings.js';
 
@@ -126,14 +121,6 @@ const signedInAt = ({
 }: JWTPayload): Pick<TokenClaims, 'authTime' | 'session'> => ({
   ...(typeof authTime === 'number' ? { authTime } : {}),
   ...(typeof session === 'string' && session !== '' ? { session } : {}),
-});
-
-/** Which assistant this is, and whether the person agreed to more than reading. */
-const assistantOf = (
-  payload: JWTPayload,
-): AgreedChanges & Pick<TokenClaims, 'assistantClient'> => ({
-  assistantClient: assistantClient(payload.azp),
-  ...agreedChanges(payload),
 });
 
 function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettings): TokenClaims {
