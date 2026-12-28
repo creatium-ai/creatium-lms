@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   CourseProgress,
+  LessonReport,
   DeletedCourse,
   EnrolledByHand,
   Enrolment,
@@ -133,9 +134,19 @@ export const setCoursePublished = (
     session,
   );
 
-/** Deletes a course for good. The API refuses (409) when anyone is or was ever enrolled in it. */
-export const deleteCourse = (id: string, session?: ApiSession): Promise<ApiResult<DeletedCourse>> =>
-  callAdminApi({ method: 'DELETE', path: one(id), shape: DeletedCourse }, session);
+/**
+ * Deletes a course for good. The API refuses (409) when anyone is or was ever enrolled in it, and,
+ * at `wasPublished`, when it was seen as a draft and is published by now.
+ */
+export const deleteCourse = (
+  id: string,
+  wasPublished: boolean,
+  session?: ApiSession,
+): Promise<ApiResult<DeletedCourse>> =>
+  callAdminApi(
+    { method: 'DELETE', path: `${one(id)}?wasPublished=${wasPublished}`, shape: DeletedCourse },
+    session,
+  );
 
 /**
  * Enrols one person. Asking again for someone already enrolled changes nothing but the due date,
@@ -210,9 +221,25 @@ export const fetchCourseLearners = (
 ): Promise<ApiResult<CourseProgress>> =>
   callAdminApi({ path: `/progress${one(id)}/learners?${query}`, shape: CourseProgress }, session);
 
+/** The same filters as the people list, across all pages. */
+export async function fetchLessonReport(
+  id: string,
+  filters: Omit<LearnersFileQuery, 'fields'>,
+  session?: ApiSession,
+): Promise<LessonReport | null> {
+  const query = new URLSearchParams({ ...filters });
+  const path = `/progress${one(id)}/lessons?${query}`;
+  const answer = await callAdminApi({ path, shape: LessonReport }, session);
+  return answer.ok ? answer.data : null;
+}
+
 /** The same people as a CSV file, narrowed by the list's own filters. */
 export const fetchLearnersCsv = (
   id: string,
-  query: LearnersFileQuery,
+  { fields, ...filters }: LearnersFileQuery,
 ): Promise<AnswerOf<ArrayBuffer>> =>
-  callApiFile({ method: 'GET', path: `/progress${one(id)}/learners/export`, query });
+  callApiFile({
+    method: 'GET',
+    path: `/progress${one(id)}/learners/export`,
+    query: { ...filters, fields: fields?.join(',') },
+  });

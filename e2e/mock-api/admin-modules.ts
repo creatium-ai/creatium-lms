@@ -16,6 +16,7 @@ import { libraryContent } from './library.ts';
 import { publishedMeanwhile } from './published-meanwhile.ts';
 import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
+import { withPackages } from './packages-played.ts';
 
 interface Divided {
   revision: number;
@@ -97,9 +98,10 @@ function whole(course: Course, started: boolean): CourseModules {
 
 export function readModules(token: string, course: Course, started: boolean): CourseModules {
   const divided = dividedFor(token).get(course.id);
-  return divided
+  const now = divided
     ? { courseId: course.id, canChange: true, ...structuredClone(divided) }
     : whole(course, started);
+  return withPackages(token, now);
 }
 
 const wordsOf = ({ title = '', description = null }: SavedItem) => ({ title, description });

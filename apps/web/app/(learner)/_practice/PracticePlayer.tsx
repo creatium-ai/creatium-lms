@@ -10,6 +10,7 @@ import { useLessonFrame } from '../_course/look';
 import type { PlayerProps } from '../_course/players';
 import type { LivePlayable, Playable } from '../_course/use-course';
 import { frameOrigin } from '../../_ui/frame-policy';
+import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
 import type { PracticeKind } from './messages';
 import { PracticeStage } from './PracticeStage';
 
@@ -34,6 +35,7 @@ function usePracticeStart({ course, refresh, fail }: LivePlayable) {
   const [open, setOpen] = useState<Open | null>(null);
   const [status, setStatus] = useState<Status>('idle');
   const busy = useRef(false);
+  const leaveStale = useFreshAfterLeaving();
   const courseId = course.course.id;
   const refused = useCallback(
     async (failure: ClientFailure) => {
@@ -55,13 +57,15 @@ function usePracticeStart({ course, refresh, fail }: LivePlayable) {
     setStatus('starting');
     const result = await launchPractice(courseId);
     busy.current = false;
+    // It has begun, or may have. The answer brings no attempt to show.
+    leaveStale();
     if (!result.ok) {
       return refused(result.failure);
     }
     const origin = frameOrigin(result.data.launchUrl, window.location.origin);
     setOpen(origin === null ? null : { launch: result.data, origin });
     setStatus(origin === null ? 'unavailable' : 'idle');
-  }, [courseId, refused]);
+  }, [courseId, refused, leaveStale]);
   const close = useCallback(() => {
     setOpen(null);
     void refresh();
@@ -108,19 +112,28 @@ interface CoverProps {
   start: ReturnType<typeof usePracticeStart>;
 }
 
-function PracticePlayer({ kind, live }: { kind: PracticeKind; live: LivePlayable }): JSX.Element {
+interface PracticePlayerProps extends PlayerProps {
+  kind: PracticeKind;
+}
+
+function PracticePlayer({ kind, live, paths }: PracticePlayerProps): JSX.Element {
   const start = usePracticeStart(live);
   const { open, close } = start;
   return open === null ? (
     <Cover kind={kind} course={live.course} start={start} />
   ) : (
-    <PracticeStage key={open.launch.launchId} kind={kind} live={live} onClose={close} {...open} />
+    <PracticeStage
+      key={open.launch.launchId}
+      {...{ kind, live, ...open }}
+      signInPath={paths.signInPath}
+      onClose={close}
+    />
   );
 }
 
-export const CoachPlayer = ({ live }: PlayerProps): JSX.Element => (
-  <PracticePlayer kind="coach" live={live} />
+export const CoachPlayer = (props: PlayerProps): JSX.Element => (
+  <PracticePlayer kind="coach" {...props} />
 );
-export const RoleplayPlayer = ({ live }: PlayerProps): JSX.Element => (
-  <PracticePlayer kind="roleplay" live={live} />
+export const RoleplayPlayer = (props: PlayerProps): JSX.Element => (
+  <PracticePlayer kind="roleplay" {...props} />
 );

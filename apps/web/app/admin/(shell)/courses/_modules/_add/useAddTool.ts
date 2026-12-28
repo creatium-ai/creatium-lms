@@ -22,7 +22,7 @@ export function useAddTool({ draft, form, isWanted, onSave }: AddToolOptions): A
     const item = form.isFresh && !lesson.isTyped ? null : lesson.check(nextKey(draft));
     if (item) {
       onSave(item);
-      form.wentIn(item.title);
+      form.wentIn([item.title]);
       lesson.set({ title: '', url: '' });
       focusName();
     }

@@ -28,6 +28,7 @@ import {
   stored,
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
+import { categoriesToFill, categoryRefused } from './category-limit.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
 import {
   changeDates,
@@ -38,6 +39,7 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
+import { publishedUnseen as deletedUnseen } from './delete-seen.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -96,6 +98,8 @@ export type CoursesControl =
   | ({ op: 'deleted'; id: string } & DeletedChange)
   /** More people are in every course than one file holds. */
   | { op: 'too_many' }
+  /** There are as many course categories as there can be. */
+  | { op: 'fill_categories' }
   /** Someone else adds a module to a course. */
   | { op: 'add_module'; id: string; title: string }
   /** Someone else uploads another file in place of a course's video. */
@@ -252,12 +256,24 @@ function listed({ token, state, query }: Call): Course[] {
   );
 }
 
+function matchesCategory(value: string | null, category: string | null, nested: boolean): boolean {
+  if (category === null) {
+    return true;
+  }
+  if (category === '') {
+    return value === null;
+  }
+  const name = value?.toLowerCase();
+  return name === category || (nested && name?.startsWith(category + ' / ') === true);
+}
+
 function found(call: Call): Course[] {
   const { query } = call;
   const search = query.get('search')?.toLowerCase() ?? '';
   const published = query.get('published');
   const kind = query.get('kind');
   const category = query.get('category')?.toLowerCase() ?? null;
+  const nested = query.get('includeSubcategories') === 'true';
   const isMine = query.get('mine') === 'true';
   return listed(call)
     .filter(({ id }) => !isMine || call.state.made.has(id))
@@ -266,7 +282,7 @@ function found(call: Call): Course[] {
         course.title.toLowerCase().includes(search) &&
         (published === null || String(course.published) === published) &&
         (kind === null || course.content?.kind === kind) &&
-        (category === null || (course.category ?? '').toLowerCase() === category),
+        matchesCategory(course.category, category, nested),
     )
     .sort((one, other) => one.title.localeCompare(other.title));
 }
@@ -316,7 +332,9 @@ function savePicture({ token, state, body }: Call, course: Course): Answer {
 }
 
 function change(call: Call, course: Course): Answer {
-  const refused = changedMeanwhile(course, call.body);
+  const refused =
+    changedMeanwhile(course, call.body) ??
+    categoryRefused(call.state.courses, call.body.category, course);
   if (refused) {
     return refused;
   }
@@ -458,6 +476,10 @@ function newCourse(body: Call['body']): Course {
 }
 
 function create({ state, body }: Call): Answer {
+  const refused = categoryRefused(state.courses, body.category);
+  if (refused) {
+    return refused;
+  }
   const course = newCourse(body);
   state.courses.push(course);
   state.made.add(course.id);
@@ -711,7 +733,12 @@ const ROUTES: readonly Route[] = [
     method: 'DELETE',
     pattern: at(ONE),
     access: MANAGE,
-    run: (call, [id]) => withCourse(call, id, (course) => deleteCourse(call, course)),
+    run: (call, [id]) =>
+      withCourse(
+        call,
+        id,
+        (course) => deletedUnseen(course, call.query) ?? deleteCourse(call, course),
+      ),
   },
   {
     method: 'GET',
@@ -723,7 +750,7 @@ const ROUTES: readonly Route[] = [
     method: 'POST',
     pattern: at('/deleted-courses/([^/]+)/restore'),
     access: MANAGE,
-    run: ({ state }, [id]) => restoreDeleted(state, id),
+    run: ({ state, query }, [id]) => restoreDeleted(state, id, query.get('deletion')),
   },
   {
     method: 'DELETE',
@@ -984,6 +1011,19 @@ const isSwitch = (
   command: CoursesControl,
 ): command is Extract<CoursesControl, { op: keyof typeof SWITCHES }> => command.op in SWITCHES;
 
+/** The commands that file courses under categories. */
+const FILINGS = {
+  file: fileCourses,
+  fill_categories: (courses: Course[]): void => {
+    const filling = categoriesToFill(courses);
+    courses.push(...filling.map((category) => newCourse({ title: category, category })));
+  },
+} as const;
+
+const isFiling = (
+  command: CoursesControl,
+): command is Extract<CoursesControl, { op: keyof typeof FILINGS }> => command.op in FILINGS;
+
 type CourseCommand = Extract<CoursesControl, { op: 'add_module' | 'replace_file' }>;
 
 /** Someone else changes one course. */
@@ -1012,8 +1052,8 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     state.failure = command.mode;
   } else if (isSwitch(command)) {
     state[SWITCHES[command.op]] = true;
-  } else if (command.op === 'file') {
-    fileCourses(state.courses);
+  } else if (isFiling(command)) {
+    FILINGS[command.op](state.courses);
   } else if (command.op === 'draft') {
     state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
   } else if (command.op === 'score') {

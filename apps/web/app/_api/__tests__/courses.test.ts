@@ -15,6 +15,7 @@ import {
   setCoursePublished,
   updateCourse,
 } from '../courses';
+import { fetchLessonHistory } from '../lesson-history';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 
@@ -71,6 +72,17 @@ describe('the courses API: reading', () => {
     const broken = { ...COURSE, content: { kind: 'link' } };
     const answer = await fetchCourse(COURSE_ID, session(answering(200, broken)));
     expect(answer).toMatchObject({ kind: 'unreadable' });
+  });
+
+  it('asks for the lesson history of just the selected learner and course', async () => {
+    const data = { items: [{ id: COURSE_ID, title: 'Tour', attempt: null }] };
+    const send = answering(200, data);
+    const result = await fetchLessonHistory(COURSE_ID, LEARNER_ID, session(send));
+    expect(request(send)).toEqual([
+      'GET',
+      `http://api.test/progress/courses/${COURSE_ID}/learners/${LEARNER_ID}/lessons`,
+    ]);
+    expect(result).toEqual({ ok: true, data });
   });
 
   it('asks the progress routes for the courses to report on and their learners', async () => {
@@ -135,10 +147,10 @@ describe('the courses API: changes', () => {
 
   it('deletes a course, and says a refused delete is a conflict', async () => {
     const gone = answering(200, { id: COURSE_ID });
-    expect(await deleteCourse(COURSE_ID, session(gone))).toMatchObject({ ok: true });
-    expect(request(gone)).toEqual(['DELETE', ONE]);
+    expect(await deleteCourse(COURSE_ID, false, session(gone))).toMatchObject({ ok: true });
+    expect(request(gone)).toEqual(['DELETE', `${ONE}?wasPublished=false`]);
     const kept = answering(409, { error: { code: 'conflict', message: 'x', requestId: 'r' } });
-    expect(await deleteCourse(COURSE_ID, session(kept))).toMatchObject({ kind: 'conflict' });
+    expect(await deleteCourse(COURSE_ID, true, session(kept))).toMatchObject({ kind: 'conflict' });
   });
 
   it('enrols and removes one person', async () => {

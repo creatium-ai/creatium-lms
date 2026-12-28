@@ -53,7 +53,7 @@ test('an admin gives a group a course from its page', async ({ page, signInAs, i
   const pick = async (title: string): Promise<void> => {
     await give.click();
     await chooseCourse(page, dialog, title);
-    await expect(dialog.getByText(/will get this course|have this course already/)).toBeVisible();
+    await expect(dialog.getByText(/will get this course|has this course already/)).toBeVisible();
   };
   if (isMobile) {
     await expectTouchTarget(give, 'Give a course');
@@ -74,12 +74,15 @@ test('an admin gives a group a course from its page', async ({ page, signInAs, i
     await expect(groups.main.getByText(again)).toBeVisible();
   });
 
-  await test.step('another due date is refused, with what to do', async () => {
+  await test.step('another due date cannot be saved, with what to do', async () => {
     await pick(PUBLISHED);
+    await expect(
+      dialog.getByText('This group has this course already, without a due date.'),
+    ).toBeVisible();
     await dialog.getByRole('checkbox', { name: 'Set a due date' }).check();
     await dialog.getByLabel('Due date', { exact: true }).fill('2999-01-12');
-    await save.click();
     await expect(dialog.getByText(/open the course, go to Details, and choose/)).toBeVisible();
+    await expect(save).toBeDisabled();
     await expectSound(page);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
   });
