@@ -4,12 +4,19 @@ import { z } from 'zod';
 export const SkillLevel = z.number().int().min(1).max(5);
 export type SkillLevel = z.infer<typeof SkillLevel>;
 
+export const SKILL_NAME_MAX = 120;
 export const Skill = z.object({
   id: z.uuid(),
-  name: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(SKILL_NAME_MAX),
   description: z.string().max(1000).optional(),
 });
 export type Skill = z.infer<typeof Skill>;
+
+export const SkillNameBody = z.strictObject({
+  name: Skill.shape.name.refine((name) => !/[\p{Cc}\u2028\u2029]/u.test(name)),
+});
+export const SkillList = z.object({ items: z.array(Skill), nextCursor: z.string().nullable() });
+export type SkillList = z.infer<typeof SkillList>;
 
 /** Gaps are measured against the role's target, not set per learner. */
 export const RoleSkillTarget = z.object({

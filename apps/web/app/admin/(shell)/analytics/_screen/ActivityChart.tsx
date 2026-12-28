@@ -8,13 +8,6 @@ import * as S from './styles';
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const dayText = (value: string | number): string => DAY.format(new Date(value));
 
-const TIME = new Intl.DateTimeFormat('en-US', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-  timeZone: 'UTC',
-});
-
 const PLOT_HEIGHT = 180;
 
 /** A few days named under the chart, evenly apart and ending today; more would crowd it. */
@@ -31,12 +24,10 @@ export interface ActivityChartProps {
 
 /** Courses completed and people enrolled on each day of the period, also as a table. */
 export function ActivityChart({ daily, busy }: ActivityChartProps): JSX.Element {
-  const last = daily.at(-1);
   const quiet = daily.every(({ enrolled, completed }) => enrolled + completed === 0);
   return (
     <S.ActivityCard
       title={ACTIVITY.title}
-      description={last && ACTIVITY.daysEnd(TIME.format(new Date(last.to)))}
       data={quiet ? [] : daily}
       xKey="to"
       xLabel={ACTIVITY.day}

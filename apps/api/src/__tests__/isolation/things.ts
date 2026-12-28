@@ -29,6 +29,7 @@ export interface Things {
   mapping: string;
   jobRole: string;
   unit: string;
+  skill: string;
   course: string;
   dividedCourse: string;
   videoCourse: string;
@@ -97,6 +98,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
     unit: (await first(schema.orgUnits)).id,
+    skill: (await first(schema.skills)).id,
     course: course.id,
     dividedCourse: module.courseId as string,
     videoCourse: video.courseId as string,

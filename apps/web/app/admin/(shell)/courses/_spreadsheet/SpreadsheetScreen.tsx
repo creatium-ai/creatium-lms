@@ -27,7 +27,11 @@ function Stage({ run }: { run: SpreadsheetRun }): JSX.Element {
       return <Checked {...stage} onSave={saveAll} onAnother={startOver} />;
     case 'saving':
       return (
-        <Working key="saving" title={C.savingTitle(stage.courses)} about={C.SAVING_ABOUT}>
+        <Working
+          key="saving"
+          title={C.savingTitle(stage.check.courses.length)}
+          about={C.SAVING_ABOUT}
+        >
           <Elapsed />
         </Working>
       );
@@ -38,7 +42,7 @@ function Stage({ run }: { run: SpreadsheetRun }): JSX.Element {
         </Working>
       );
     case 'done':
-      return <Done courses={stage.courses} onAnother={startOver} />;
+      return <Done courses={stage.answer.courses} onAnother={startOver} />;
   }
 }
 

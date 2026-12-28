@@ -48,6 +48,17 @@ describe('the modules of a course', () => {
     expect(result).toEqual({ ok: false, kind: 'tools_off', path });
   });
 
+  it('says that the course was published since, and not for another conflict', async () => {
+    const refusedAt = async (path: string) => {
+      const { error } = refusal('conflict');
+      answers(409, { error: { ...error, details: [{ path, message: 'x' }] } });
+      const body = { revision: 4, modules: [], wasPublished: false };
+      return saveModules(COURSE_ID, body, SESSION);
+    };
+    expect(await refusedAt('wasPublished')).toEqual({ ok: false, kind: 'published_meanwhile' });
+    expect(await refusedAt('modules')).toMatchObject({ ok: false, kind: 'conflict' });
+  });
+
   it.each([
     ['modules_changed', 'modules_changed'],
     ['conflict', 'conflict'],

@@ -84,11 +84,12 @@ export const scorm2004: Runtime<State> = {
     const result = scorm.summariseScorm2004Attempt(counted, settings);
     const said = { ...ownWords(counted, given), terminated: false };
     const own = scorm.summariseScorm2004Attempt(said, settings);
+    const settled = own.completed || said.successStatus !== 'unknown';
     return {
       completed: result.completed,
-      success: own.success,
-      // A verdict the LMS works out from the score alone is there from the first answer on.
-      settled: own.completed || said.successStatus !== 'unknown',
+      // With a passing score there is a verdict from the first answer on. It waits for the end.
+      success: settled || result.completed ? own.success : 'unknown',
+      settled,
       scoreRaw: result.scoreRaw,
       scoreScaled: result.scoreScaled,
       progress: shareOf(state.progressMeasure),

@@ -20,19 +20,20 @@ test('a draft that someone else published is deleted only when that is agreed to
   await courses.openCourse(COURSES.draft);
   await courses.openTab('Details');
   await publishElsewhere(request, token, COURSES.draft);
-  await courses.button(DELETE).click();
+  await courses.chooseCourseAction(DELETE);
   await courses.confirm(DELETE).click();
 
-  const reason = courses.details.getByRole('alert').filter({ hasText: 'in the meantime' });
+  const reason = courses.messages.getByRole('alert').filter({ hasText: 'in the meantime' });
   await expect(reason).toContainText('so it was not deleted');
   await expect(courses.confirm(DELETE)).toHaveCount(0);
-  await expect(courses.button('Unpublish')).toBeVisible();
   await expect(reason).toBeVisible();
-  await expect(courses.button(DELETE)).toBeFocused();
+  await expect(courses.more).toBeFocused();
   await expectClearOfTabs(reason);
   await expectSound(page);
+  await courses.openMore();
+  await expect(courses.courseAction('Unpublish')).toBeVisible();
 
-  await courses.button(DELETE).click();
+  await courses.chooseCourseAction(DELETE);
   await courses.confirm(DELETE).click();
   await expect(courses.main.getByText(/^The course was deleted\./)).toBeVisible();
   await expect(courses.course('Renewal call practice')).toHaveCount(0);
