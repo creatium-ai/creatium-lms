@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type Cmi5Launch,
   type CourseContent,
   type CourseKind,
   CourseParams,
@@ -23,6 +24,7 @@ import {
   type Transaction,
   type VideoToPreview,
 } from '@open-lms/db';
+import { openCmi5Preview } from '../cmi5/preview/open.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { type ScormContent } from '../scorm/launch.js';
@@ -43,7 +45,7 @@ const OPENS: Record<CourseKind, boolean> = {
   page: true,
   video: true,
   scorm: true,
-  cmi5: false,
+  cmi5: true,
   lti: false,
   coach: false,
   roleplay: false,
@@ -54,14 +56,15 @@ interface Within {
   page?: PageDoc;
   video?: PreviewVideo;
   scorm?: ScormLaunch;
+  cmi5?: Cmi5Launch;
 }
 
 /** Never half of a lesson: it comes with its words, its file or its package, or else an address. */
-function opensWhole(content: CourseContent, { page, video, scorm }: Within): boolean {
+function opensWhole(content: CourseContent, { page, video, scorm, cmi5 }: Within): boolean {
   if (!OPENS[content.kind]) {
     return false;
   }
-  const isPlayed = [page, video, scorm].some((held) => held !== undefined);
+  const isPlayed = [page, video, scorm, cmi5].some((held) => held !== undefined);
   return isPlayed || ('url' in content && content.url !== null);
 }
 
@@ -102,7 +105,7 @@ function begun(isDone: boolean): ItemLaunchResponse['attempt'] {
 }
 
 function toOpened({ course, item }: Found, within: Within): ItemLaunchResponse {
-  const { page, video, scorm = null } = within;
+  const { page, video, scorm = null, cmi5 = null } = within;
   const opened = item ?? course;
   const content = toContent({ ...course, ...item }, video?.file);
   if (content === null) {
@@ -122,7 +125,7 @@ function toOpened({ course, item }: Found, within: Within): ItemLaunchResponse {
     ...(page && { page }),
     playback: video ? previewPlayback({ courseId: course.id, itemId: opened.id }, video) : null,
     scorm,
-    cmi5: null,
+    cmi5,
   };
 }
 
@@ -149,6 +152,9 @@ async function withinOf(
   const { kind } = found.item ?? found.course;
   if (kind === 'scorm') {
     return { scorm: await openScormPreview(tx, scorm, asked) };
+  }
+  if (kind === 'cmi5') {
+    return { cmi5: await openCmi5Preview(tx, scorm, asked) };
   }
   return kind === 'page'
     ? { page: await wordsOf(tx, found) }

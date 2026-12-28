@@ -24,7 +24,7 @@ type LaunchedCourse = cmi5.Cmi5CourseOutline<
 >;
 type LaunchedAu = LaunchedCourse['aus'][number];
 
-interface Launching {
+export interface Launching {
   package: PlayedCmi5Package;
   launchId: string;
   userId: string;
@@ -37,11 +37,16 @@ interface Launching {
 /** What is stored for a launch, and what only its answer holds. */
 type Opened = Cmi5Opening & Omit<Cmi5Launch, 'expiresAt'>;
 
-function begin({ package: chosen, userId, webOrigin, now }: Launching, course: LaunchedCourse) {
+type Beginning = Pick<Launching, 'package' | 'userId' | 'webOrigin' | 'now'> & {
+  registration: string;
+};
+
+function begin(beginning: Beginning, course: LaunchedCourse) {
+  const { package: chosen, userId, webOrigin, now, registration } = beginning;
   const { courseId, id: packageId } = chosen;
   return cmi5.startCmi5Registration(
     {
-      registration: randomUUID(),
+      registration,
       actor: actorOf(webOrigin, userId),
       activityIdBase: `${webOrigin}/xapi/courses/${courseId}/${packageId}`,
       course,
@@ -71,6 +76,17 @@ function launchDataOf(au: LaunchedAu, record: cmi5.Cmi5Registration, sessionId: 
   });
 }
 
+/**
+ * A first launch as its content sees it. Nothing of it is by chance, so the preview of a course can
+ * work it out again for each request, and keeps none of it.
+ */
+export function firstLaunch(launching: Beginning & Pick<Launching, 'launchId'>) {
+  const course = launching.package.course as LaunchedCourse;
+  const au = onlyAu(course);
+  const { registration } = begin(launching, course);
+  return { au, data: launchDataOf(au, registration, launching.launchId) };
+}
+
 const issueGrant = (sessionId: string, now: number, data: cmi5.Cmi5LaunchData) =>
   cmi5.issueCmi5FetchGrant({
     sessionId,
@@ -97,7 +113,7 @@ async function openingOf(launching: Launching, before: unknown): Promise<Opened>
   const au = onlyAu(course);
   const begun = before
     ? { registration: before as cmi5.Cmi5Registration, statements: [] }
-    : begin(launching, course);
+    : begin({ ...launching, registration: randomUUID() }, course);
   const data = launchDataOf(au, begun.registration, launchId);
   // Kept for as long as the statement is, so without the secret that opens the files.
   const launchUrl = addressOf(au, origin, '-');

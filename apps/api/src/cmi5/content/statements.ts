@@ -48,18 +48,21 @@ function statementId(value: string): string {
   return value.toLowerCase();
 }
 
+/** What is done with statements that are right by themselves. */
+type Take = (res: Response, statements: xapi.Statement[]) => Promise<void>;
+
 /** Statements from the content, one or many. Answers with their ids. */
-export const postStatements =
-  (options: StoreOptions): RequestHandler =>
+export const takePosted =
+  (take: Take): RequestHandler =>
   async (req, res) => {
     const statements = readStatements(await readBody(req, res));
-    await store(res, options, statements);
+    await take(res, statements);
     res.json(statements.map(({ id }) => id));
   };
 
 /** One statement from the content, with its id in the address. */
-export const putStatement =
-  (options: StoreOptions): RequestHandler =>
+export const takePut =
+  (take: Take): RequestHandler =>
   async (req, res) => {
     const id = statementId(neededParameter(req, STATEMENT_ID));
     const body = await readBody(req, res);
@@ -70,9 +73,15 @@ export const putStatement =
     if (statement.id?.toLowerCase() !== id) {
       throw notValid(STATEMENT_ID, 'It is not the id of the statement');
     }
-    await store(res, options, [statement]);
+    await take(res, [statement]);
     res.status(204).end();
   };
+
+export const postStatements = (options: StoreOptions): RequestHandler =>
+  takePosted((res, statements) => store(res, options, statements));
+
+export const putStatement = (options: StoreOptions): RequestHandler =>
+  takePut((res, statements) => store(res, options, statements));
 
 /** xAPI has any other parameter refused: a filter that does nothing would look obeyed. */
 function refuseFilters({ query }: Request): void {
@@ -82,19 +91,26 @@ function refuseFilters({ query }: Request): void {
   }
 }
 
+/** The id of the one statement that is asked for. */
+export function askedStatement(req: Request): string {
+  if (parameter(req, STATEMENT_ID) === undefined) {
+    throw notValid(STATEMENT_ID, 'Statements can be read one at a time, by id');
+  }
+  refuseFilters(req);
+  return statementId(neededParameter(req, STATEMENT_ID));
+}
+
+export const noSuchStatement = () => new ApiError('not_found', 'There is no such statement');
+
 /** One statement of the launch's own registration, by its id. */
 export const getStatement =
   (db: Database): RequestHandler =>
   async (req, res) => {
     const { session, now } = sentOf(res).caller;
-    if (parameter(req, STATEMENT_ID) === undefined) {
-      throw notValid(STATEMENT_ID, 'Statements can be read one at a time, by id');
-    }
-    refuseFilters(req);
-    const id = statementId(neededParameter(req, STATEMENT_ID));
+    const id = askedStatement(req);
     const [found] = await findXapiStatements(db, session.organisationId, [id]);
     if (found?.registrationId !== session.registrationId) {
-      throw new ApiError('not_found', 'There is no such statement');
+      throw noSuchStatement();
     }
     res.set(CONSISTENT, new Date(now).toISOString()).json(found.statement);
   };
