@@ -216,6 +216,8 @@ describe('loading', () => {
       mail_queue: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,
+      // None: nobody has proposed a change to a published course.
+      waiting_course_changes: 0,
       // Kept by triggers: a row for each unit and each unit above it, itself included.
       org_unit_ancestors: 26,
       org_unit_tree_versions: 1,
