@@ -62,6 +62,8 @@ export const Text = styled('p')(({ theme }) => ({
 /** Belongs to the field above it. */
 export const DueNote = styled(Text)(({ theme }) => ({ marginTop: theme.maker.space.sm }));
 
+export const DueRefused = styled('div')(({ theme }) => ({ marginTop: theme.maker.space.md }));
+
 export const Count = styled('p')(({ theme }) => ({
   ...theme.typography.label,
   margin: 0,

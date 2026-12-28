@@ -32,6 +32,8 @@ export interface MyItem {
   activity?: LinkActivityName;
   openIn?: LinkOpeningName;
   completion: LearnerCompletion;
+  /** There are words around its package. */
+  hasPage?: boolean;
   video?: VideoBefore;
   state: LearnerState;
   /** Left out when it can be opened. Else the lesson before it that is to be completed first. */
@@ -67,6 +69,7 @@ const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
   ...(item.activity === null ? {} : { activity: item.activity }),
   ...(item.openIn === 'tab' ? {} : { openIn: item.openIn }),
   completion: completionOf(item),
+  ...(item.kind === 'scorm' && item.pageId !== null ? { hasPage: true } : {}),
   ...videoBeforeOf(item, attempt),
   state: stateOf(attempt),
   attempt: attemptStateOf(attempt),

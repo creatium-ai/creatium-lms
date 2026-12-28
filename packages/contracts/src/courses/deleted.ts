@@ -40,6 +40,10 @@ export type RestorableCourseList = z.infer<typeof RestorableCourseList>;
 export const ForGoodQuery = z.strictObject({ deletion: Deletion });
 export type ForGoodQuery = z.infer<typeof ForGoodQuery>;
 
+/** The same for a restore. Without it the course comes back as it was deleted last. */
+export const RestoreCourseQuery = ForGoodQuery.partial();
+export type RestoreCourseQuery = z.infer<typeof RestoreCourseQuery>;
+
 export const RestoredCourse = z.object({
   /** A draft again, whatever it was before. */
   course: Course,

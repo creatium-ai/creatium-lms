@@ -52,6 +52,8 @@ export type InvitedRow =
       inviteId: string;
       wasWaiting?: true;
     }
+  /** Waiting to sign in, with an invite too young to be replaced. Nothing was changed. */
+  | { email: string; outcome: 'just_invited'; personId: string }
   /**
    * No id when the address is taken as a sync's user name and not as anyone's email.
    * `deactivated`: there only for a deactivated person, who cannot be invited as they are.

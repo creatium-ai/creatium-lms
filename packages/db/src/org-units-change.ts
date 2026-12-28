@@ -1,5 +1,6 @@
 import { and, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction, type UnitField } from './audit.js';
+import { movedFields } from './moved-since.js';
 import { changeTree, type UnitRefusal } from './org-tree-change.js';
 import { findUnit, type UnitRow } from './org-units-read.js';
 import { orgUnits } from './schema.js';
@@ -19,6 +20,8 @@ export interface UnitPatch {
   kind?: Kind;
   /** `null` moves the unit to the top. */
   parentId?: string | null;
+  /** What the sender saw. Left out, the change is written whatever is there. */
+  was?: { name?: string; parentId?: string | null };
 }
 
 export interface UnitSaved {
@@ -129,6 +132,15 @@ async function patchRefusal(
   return moved || target.name !== current.name ? nameRefusal(tx, target) : undefined;
 }
 
+/** A sync keeps the unit, or someone else changed it since the sender saw it. */
+function standsAsItIs(current: Stored, { was, ...asked }: UnitPatch): UnitRefusal | undefined {
+  if (current.source !== 'manual') {
+    return { refused: 'synced', source: current.source };
+  }
+  const fields = movedFields(current, asked, was);
+  return fields.length > 0 ? { refused: 'changed_meanwhile', fields } : undefined;
+}
+
 const FIELDS: readonly UnitField[] = ['name', 'kind', 'parentId'];
 const changedIn = (current: Stored, target: NewUnit): UnitField[] =>
   FIELDS.filter((field) => target[field] !== current[field]);
@@ -154,15 +166,14 @@ export function updateUnit(
     if (!current) {
       return { refused: 'not_found' };
     }
-    if (current.source !== 'manual') {
-      return { refused: 'synced', source: current.source };
-    }
     const target = {
       name: patch.name ?? current.name,
       kind: patch.kind ?? current.kind,
       parentId: patch.parentId === undefined ? current.parentId : patch.parentId,
     };
-    const refusal = await patchRefusal(tx, current, { organisationId, id, ...target });
+    const refusal =
+      standsAsItIs(current, patch) ??
+      (await patchRefusal(tx, current, { organisationId, id, ...target }));
     if (refusal) {
       return refusal;
     }

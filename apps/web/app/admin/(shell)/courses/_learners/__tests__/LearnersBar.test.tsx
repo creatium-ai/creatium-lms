@@ -77,6 +77,7 @@ describe('the filter of the learners', () => {
       'Done',
       'Overdue',
       'Not done',
+      'Not started',
     ]);
     expect(filter()?.getAttribute('aria-label')).toBe('Show: Overdue');
     expect(choices.map((one) => one.getAttribute('aria-checked'))).toEqual([
@@ -84,7 +85,15 @@ describe('the filter of the learners', () => {
       'false',
       'true',
       'false',
+      'false',
     ]);
+  });
+
+  it('selects Not started by keyboard and keeps the team', async () => {
+    show({ among: { kind: 'team', id: 't1', name: 'Sales' } });
+    filter()!.focus();
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    push('/admin/analytics/c1?course=Fire+safety&team=t1&status=not_started');
   });
 
   it('goes to the first page of what was chosen, and keeps the rest of the address', async () => {
@@ -98,6 +107,7 @@ describe('the filter of the learners', () => {
     ['finished', 'Nobody is done yet'],
     ['late', 'Nobody is overdue'],
     ['not_finished', 'Nobody still has this to do'],
+    ['not_started', 'Nobody still needs to start'],
   ] as const)('says that nobody is %s, and leads back to everyone', async (status, words) => {
     show({ status, nobody: true });
     expect(screen.getByText(words)).toBeTruthy();
@@ -128,6 +138,7 @@ describe('Export CSV', () => {
     ['late', 'Overdue, Fire safety'],
     ['finished', 'Done, Fire safety'],
     ['not_finished', 'Not done, Fire safety'],
+    ['not_started', 'Not started, Fire safety'],
     ['all', 'All learners, Fire safety'],
   ] as const)('saves everyone that "%s" leaves, as "%s" and the day', async (status, name) => {
     send.mockResolvedValue(new Response('a'));
