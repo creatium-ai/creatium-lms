@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   ListOrgUnitsQuery,
+  type JobRoleList,
   type OrgUnit,
   type OrgUnitList,
   type OrgUnitMemberList,
@@ -9,7 +10,13 @@ import {
 import { z } from 'zod';
 import type { ApiResult } from '../../../../_api/admin-call';
 import type { Me } from '../../../../_api/me';
-import { fetchManagers, fetchMembers, fetchUnit, fetchUnits } from '../../../../_api/org-units';
+import {
+  fetchJobRoles,
+  fetchManagers,
+  fetchMembers,
+  fetchUnit,
+  fetchUnits,
+} from '../../../../_api/org-units';
 import { answerOf, type Answer } from './answer';
 import { readUnitPage, type UnitPage } from './unit-page';
 
@@ -25,6 +32,7 @@ const Query = z.discriminatedUnion('view', [
     /** How far each unit is, too. Not for a search. */
     progress: z.literal('true').optional(),
   }),
+  z.strictObject({ view: z.literal('jobs'), cursor: Cursor }),
   z.strictObject({ view: z.literal('unit'), id: Id }),
   z.strictObject({
     view: z.literal('members'),
@@ -37,7 +45,8 @@ const Query = z.discriminatedUnion('view', [
 ]);
 type Query = z.infer<typeof Query>;
 
-export type DataOf = OrgUnitList | UnitPage | OrgUnit | OrgUnitMemberList | UnitRoleHolderList;
+export type DataOf =
+  JobRoleList | OrgUnitList | UnitPage | OrgUnit | OrgUnitMemberList | UnitRoleHolderList;
 
 function askUnits(query: Extract<Query, { view: 'units' }>, me: Me): Promise<ApiResult<UnitPage>> {
   const page = { parentId: query.parent, cursor: query.cursor };
@@ -46,6 +55,10 @@ function askUnits(query: Extract<Query, { view: 'units' }>, me: Me): Promise<Api
 
 function ask(query: Query, me: Me): Promise<ApiResult<DataOf>> {
   switch (query.view) {
+    case 'jobs':
+      return me.permissions.includes('org.manage')
+        ? fetchJobRoles(query.cursor)
+        : Promise.resolve({ ok: false, kind: 'forbidden' });
     case 'units':
       return askUnits(query, me);
     case 'unit':

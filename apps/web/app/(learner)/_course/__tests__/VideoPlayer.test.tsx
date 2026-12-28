@@ -746,10 +746,11 @@ describe('two tabs and leaving', () => {
     expect(screen.getByRole('button', { name: 'Resume video' })).toBeTruthy();
   });
 
-  it('saves the last stretch on leaving the page, then asks for fresh pages', async () => {
+  it('saves the last stretch on leaving the page, then asks for fresh pages once', async () => {
     const view = show();
     await begin();
     await play(10);
+    navigation.refresh.mockClear();
     view.unmount();
     expect(sendProgress).toHaveBeenLastCalledWith(ATTEMPT_ID, {
       launchId: LAUNCH_ID,
@@ -758,7 +759,7 @@ describe('two tabs and leaving', () => {
       seen: [[0, 10]],
     });
     await pass(0);
-    expect(navigation.refresh).toHaveBeenCalled();
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
   });
 });
 

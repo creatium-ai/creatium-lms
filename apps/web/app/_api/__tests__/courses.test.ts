@@ -8,6 +8,7 @@ import {
   enrolPerson,
   fetchCourse,
   fetchCourseLearners,
+  fetchLessonHistory,
   deleteCourse,
   fetchCourses,
   fetchReportCourses,
@@ -73,6 +74,17 @@ describe('the courses API: reading', () => {
     expect(answer).toMatchObject({ kind: 'unreadable' });
   });
 
+  it('asks for the lesson history of just the selected learner and course', async () => {
+    const data = { items: [{ id: COURSE_ID, title: 'Tour', attempt: null }] };
+    const send = answering(200, data);
+    const result = await fetchLessonHistory(COURSE_ID, LEARNER_ID, session(send));
+    expect(request(send)).toEqual([
+      'GET',
+      `http://api.test/progress/courses/${COURSE_ID}/learners/${LEARNER_ID}/lessons`,
+    ]);
+    expect(result).toEqual({ ok: true, data });
+  });
+
   it('asks the progress routes for the courses to report on and their learners', async () => {
     const cover = { coverPhoto: 'team-table', coverVersion: null };
     const course = { id: COURSE_ID, title: 'A', published: true, ...cover };
@@ -116,18 +128,20 @@ describe('the courses API: changes', () => {
 
   it('publishes and unpublishes', async () => {
     const on = answering(200, COURSE);
-    await setCoursePublished(COURSE_ID, true, session(on));
+    await setCoursePublished(COURSE_ID, true, 4, session(on));
     expect(request(on)).toEqual(['POST', `${ONE}/publish`]);
+    expect(sent(on)[1].body).toBe('{"revision":4}');
     const off = answering(200, aCourse({ published: false }));
-    await setCoursePublished(COURSE_ID, false, session(off));
+    await setCoursePublished(COURSE_ID, false, undefined, session(off));
     expect(request(off)).toEqual(['POST', `${ONE}/unpublish`]);
+    expect(sent(off)[1].body).toBeUndefined();
   });
 
-  it('says a refused publish is a conflict', async () => {
-    const send = answering(409, { error: { code: 'conflict', message: 'x', requestId: 'r' } });
-    expect(await setCoursePublished(COURSE_ID, true, session(send))).toMatchObject({
+  it.each(['conflict', 'modules_changed'])('says why a publish was refused: %s', async (code) => {
+    const send = answering(409, { error: { code, message: 'x', requestId: 'r' } });
+    expect(await setCoursePublished(COURSE_ID, true, 4, session(send))).toMatchObject({
       ok: false,
-      kind: 'conflict',
+      kind: code,
     });
   });
 
