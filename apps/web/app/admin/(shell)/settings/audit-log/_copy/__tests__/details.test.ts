@@ -158,6 +158,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'library_item.archived': ['library_item', {}],
   'library_item.restored': ['library_item', {}],
+  'skill.created': ['skill', {}],
+  'skill.renamed': ['skill', {}],
   'unit.created': ['unit', {}],
   'job_role.created': ['job_role', {}],
   'job_role.renamed': ['job_role', {}],

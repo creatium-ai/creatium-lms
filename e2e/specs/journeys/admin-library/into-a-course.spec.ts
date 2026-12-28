@@ -46,7 +46,7 @@ test('an author puts an item in the library, and from there in a course', async 
     await expect(item).toHaveAttribute('aria-pressed', 'true');
     await courses.dialogButton('Add lesson').click();
     await expect(courses.dialog.getByText(`${TITLE} added to Untitled.`)).toBeVisible();
-    await courses.dialogButton('Done').click();
+    await modules.leaveLibrary('Done').click();
     await modules.expectOutline([['Untitled', TITLE]]);
   });
 

@@ -1,7 +1,7 @@
 'use server';
 
 import { EnrolmentParams, type LessonHistory } from '@open-lms/contracts';
-import { fetchLessonHistory } from '../../../../_api/courses';
+import { fetchLessonHistory } from '../../../../_api/lesson-history';
 
 export async function readLessonHistory(input: EnrolmentParams): Promise<LessonHistory | null> {
   const params = EnrolmentParams.safeParse(input);

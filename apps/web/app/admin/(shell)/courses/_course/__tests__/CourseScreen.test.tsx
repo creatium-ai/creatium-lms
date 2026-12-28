@@ -67,6 +67,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
+  it('links from Details to the audit log for this course with permission to read it', () => {
+    show({ abilities: abilitiesOf(['courses.manage', 'audit.read']) });
+    openTab(/^Details/);
+    const link = screen.getByRole('link', { name: 'Audit log' });
+    expect(link.getAttribute('href')).toBe(`/admin/settings/audit-log?course=${COURSE_ID}`);
+  });
+
   it('says what it is, where it stands and who is enrolled', () => {
     show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Handling price objections');
@@ -87,6 +94,7 @@ describe('one course', () => {
     expect(button('Enroll people')).toBeNull();
     openTab(/^Details/);
     expect(button('Unpublish')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Audit log' })).toBeNull();
     expect(screen.queryByText('Assigned to')).toBeNull();
     expect(screen.getByText(/Admins enroll people/)).toBeTruthy();
   });
