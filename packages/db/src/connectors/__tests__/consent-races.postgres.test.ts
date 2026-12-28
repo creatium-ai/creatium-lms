@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
@@ -8,6 +9,7 @@ import { connectorApps, connectorConnections, consents, users } from '../../sche
 import { type Database } from '../../sign-in.js';
 import { answerCoachUse, answerSource, type CoachSource } from '../coach-use.js';
 import { saveOwnConnection } from '../connections.js';
+import { startSignIn, takeSignIn } from '../sign-ins.js';
 
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -66,7 +68,11 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
   };
   const connect = (provider: Account, on: Database = db) => {
     const key = { sealedKey: 'new', sealedWith: 'new' };
-    return saveOwnConnection(on, me, OWN, { provider, ...key, agreed: SOURCES[provider] });
+    return saveOwnConnection(on, me, OWN, {
+      provider,
+      ...key,
+      agreed: { to: SOURCES[provider], at: new Date() },
+    });
   };
   const disconnected = (provider: Account) =>
     db
@@ -180,5 +186,84 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
     await Promise.all([refuse(TICKETS), refuse(DOCS), refuse(TICKETS), refuse(DOCS)]);
 
     expect(await allowed()).toEqual([]);
+  });
+
+  describe('an account that is being connected', () => {
+    beforeEach(() => disconnected('linear'));
+
+    /** Leaves for the provider with a yes, and gives what coming back does. */
+    async function leave(provider: Account) {
+      const person = { organisationId: me.organisationId, userId: me.id };
+      const stateHash = createHash('sha256').update(provider).digest('hex');
+      const word = { sealedKey: 'word', sealedWith: 'word' };
+      const signIn = { provider, coachesMayUse: true, readyMadeClientId: null, ...word };
+      await startSignIn(db, person, { ...signIn, stateHash });
+      return async (on: Database = db) => {
+        const begun = await takeSignIn(on, person, stateHash);
+        const key = { sealedKey: 'new', sealedWith: 'new' };
+        const agreed = begun && { to: SOURCES[provider], at: begun.beganAt };
+        return saveOwnConnection(on, me, OWN, { provider, ...key, agreed });
+      };
+    }
+
+    it('connects it without its yes, which was given before the no', async () => {
+      const comeBack = await leave('linear');
+      await refuse();
+
+      expect(await comeBack()).toBe('saved');
+
+      expect(await allowed()).toEqual([]);
+    });
+
+    it('is seen also when it is not saved yet as they come back', async () => {
+      const comeBack = await leave('linear');
+
+      await whileChanging(
+        real,
+        (other) => refuse(TICKETS, partOf(other)),
+        () => comeBack(),
+      );
+
+      expect(await allowed()).toEqual([]);
+    });
+
+    it('stops an account of two sources when it is about one, and says yes to neither', async () => {
+      await disconnected('jira');
+      const comeBack = await leave('jira');
+      await refuse(DOCS);
+
+      await comeBack();
+
+      expect(await allowed()).toEqual([]);
+    });
+
+    it('is not undone by a yes for another account meanwhile', async () => {
+      const comeBack = await leave('linear');
+      await refuse();
+      await allow('jira');
+
+      await comeBack();
+
+      expect(await allowed()).toEqual(['docs', 'jira', 'tickets']);
+    });
+
+    it('stops one that was on and is connected again', async () => {
+      await allow('jira');
+      const comeBack = await leave('jira');
+      await refuse();
+
+      await comeBack();
+
+      expect(await allowed()).toEqual(['docs']);
+    });
+
+    it('leaves the yes of an account that they went to connect after it', async () => {
+      await refuse();
+      const comeBack = await leave('linear');
+
+      await comeBack();
+
+      expect(await allowed()).toEqual(['linear', 'tickets']);
+    });
   });
 });

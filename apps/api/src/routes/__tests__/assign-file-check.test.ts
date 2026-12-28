@@ -246,6 +246,114 @@ describe('checking a file', () => {
     expect(said(await check(file.join('\n')))).toEqual({ 2: 'extra_cells', 3: 'new', 4: 'new' });
   });
 
+  it.each([
+    ['no space after the comma', 'Fire,part 2', ['email,course,notes', 'Fire,part 2']],
+    ['a space the title lacks', 'Fire,part 2', ['email,course,notes', 'Fire, part 2']],
+    ['two commas', 'Fire, water, air', ['email,course,name,team', 'Fire, water, air,,']],
+    ['more after the title', 'Fire, water, air', ['email,course,a,b,c', 'Fire, water, air,x']],
+    ['semicolons', 'Fire; part 2', ['email;course;notes', 'Fire; part 2']],
+  ])('knows a title in pieces: %s', async (_what, title, [head, rest]) => {
+    await person('ana@example.test');
+    await seedCourse(w.db, org, { title: 'Fire' });
+    await seedCourse(w.db, org, { title });
+    const separator = head.includes(';') ? ';' : ',';
+    const answer = await check(`${head}\nana@example.test${separator}${rest}`);
+    expect(said(answer)).toEqual({ 2: 'extra_cells' });
+  });
+
+  it('takes the course when what follows it makes no title, or nothing follows', async () => {
+    await person('ana@example.test');
+    for (const title of ['Fire', 'Fire,', 'Fire, water, air']) {
+      await seedCourse(w.db, org, { title });
+    }
+    const line = 'ana@example.test,Fire';
+    for (const rest of ['water,', ',water', ',']) {
+      expect(said(await check(`email,course,a,b\n${line},${rest}`))).toEqual({ 2: 'new' });
+    }
+  });
+
+  it('does not stand still at a line of nothing but commas', async () => {
+    const started = performance.now();
+    const answer = await check(`email,course\na@example.test,Fire${',x'.repeat(1_000_000)}`);
+    expect(said(answer)).toEqual({ 2: 'extra_cells' });
+    expect(performance.now() - started).toBeLessThan(10_000);
+  });
+
+  it('says that a date it cannot read is not used, for what they have', async () => {
+    const ana = await person('ana@example.test');
+    for (const title of ['A', 'B', 'C', 'D']) {
+      await give(ana, await seedCourse(w.db, org, { title }));
+    }
+    const { rows } = await check(
+      csv(
+        'ana@example.test,A,soon,',
+        'ana@example.test,B,3/4/2999,',
+        'ana@example.test,C,,soon',
+        'ana@example.test,D',
+      ),
+    );
+    expect(rows.map(({ outcome }) => outcome)).toEqual(Array(4).fill('existing'));
+    expect(rows.map(({ notes }) => notes)).toEqual([
+      ['keeps_days'],
+      ['keeps_days'],
+      ['keeps_days'],
+      [],
+    ]);
+  });
+
+  it('says which day counts when a group makes the course due earlier', async () => {
+    const [ana, ben] = [await person('ana@example.test'), await person('ben@example.test')];
+    const [fire, water] = [
+      await seedCourse(w.db, org, { title: 'Fire' }),
+      await seedCourse(w.db, org, { title: 'Water' }),
+    ];
+    const [group] = await w.db
+      .insert(schema.groups)
+      .values({ organisationId: org, name: 'Night shift' })
+      .returning();
+    await w.db
+      .insert(schema.groupMembers)
+      .values([ana, ben].map((userId) => ({ organisationId: org, groupId: group.id, userId })));
+    const byGroup = { organisationId: org, kind: 'group', groupId: group.id } as const;
+    const early = dayFromNow(10);
+    await w.db.insert(schema.enrolmentRules).values([
+      { ...byGroup, courseId: fire, dueAt: new Date(endOfDay(early)) },
+      { ...byGroup, courseId: water },
+    ]);
+    const [later, sooner] = [dayFromNow(20), dayFromNow(5)];
+
+    const { rows, daysNotUsed } = await check(
+      csv(
+        `ana@example.test,Fire,${later},`,
+        `ben@example.test,Fire,${sooner},`,
+        `ana@example.test,Water,${later},`,
+        'ben@example.test,Water',
+      ),
+    );
+
+    expect(rows.map(({ outcome }) => outcome)).toEqual(Array(4).fill('also'));
+    expect(daysNotUsed).toBe(1);
+    expect(rows.map(({ due, earlierDue }) => [due, earlierDue])).toEqual([
+      [later, early],
+      [sooner, null],
+      [later, null],
+      [null, null],
+    ]);
+  });
+
+  it('says that somebody had completed what they get back', async () => {
+    const [ana, ben] = [await person('ana@example.test'), await person('ben@example.test')];
+    const fire = await seedCourse(w.db, org, { title: 'Fire' });
+    const removedAt = new Date();
+    await give(ana, fire, { removedAt, completedAt: new Date(Date.now() - DAY_MS) });
+    await give(ben, fire, { removedAt });
+    const { rows } = await check(csv('ana@example.test,Fire', 'ben@example.test,Fire'));
+    expect(rows.map(({ outcome, notes }) => [outcome, notes])).toEqual([
+      ['returns', ['completed']],
+      ['returns', []],
+    ]);
+  });
+
   it('counts the first good line, not one that is refused', async () => {
     await person('ana@example.test');
     await seedCourse(w.db, org, { title: 'Fire' });

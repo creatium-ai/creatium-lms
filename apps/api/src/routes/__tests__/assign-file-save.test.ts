@@ -55,7 +55,7 @@ const check = async (file: string, caller = admin) => {
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return AssignFileCheckResponse.parse(res.body);
 };
-const NONE = '0'.repeat(64);
+const NONE = '0'.repeat(128);
 const saveAs = (seen: string | undefined, file: string, caller = admin) =>
   send(`/enrolments/spreadsheet?seen=${seen ?? NONE}`, file, caller);
 const saved = async (res: Promise<{ status: number; body: unknown }>) => {
@@ -95,7 +95,8 @@ describe('saving a file', () => {
 
   it('adds nobody and changes nothing when the same file comes again', async () => {
     await w.db.insert(schema.courseEmailSettings).values({ organisationId: org });
-    await save(FILE);
+    const { seen } = await check(FILE);
+    await saved(saveAs(seen, FILE));
     await w.db
       .update(enrolments)
       .set({ completedAt: new Date() })
@@ -105,7 +106,7 @@ describe('saving a file', () => {
     const again = await check(FILE);
     expect(again.counts).toEqual({ new: 0, returns: 0, also: 0, existing: 3, refused: 0 });
     expect(again.seen).toBeUndefined();
-    expect(await saved(saveAs(NONE, FILE))).toEqual({ ...NOTHING, existing: 3 });
+    expect(await saved(saveAs(seen, FILE))).toEqual({ ...NOTHING, existing: 3 });
 
     expect(await held()).toEqual(before);
     expect(await records()).toEqual(log);
@@ -234,6 +235,46 @@ describe('what changed since the check', () => {
     await expectChanged(await saveAs(seen, file));
     expect(await held()).toEqual(before);
     expect(await records()).toEqual([]);
+  });
+
+  it.each([
+    ['a group gives one of them now', { byHand: false }],
+    ['one of them was given and taken away', { removedAt: new Date() }],
+  ])('stops it when a line would do something else: %s', async (_what, row) => {
+    const { seen } = await check(file);
+    await w.db
+      .insert(enrolments)
+      .values({ organisationId: org, userId: ana, courseId: fire, ...row });
+    const before = await held();
+    await expectChanged(await saveAs(seen, file));
+    expect(await held()).toEqual(before);
+  });
+
+  it.each([
+    ['the person was deactivated', () => deactivate(w.db, ana)],
+    [
+      'the course was deleted',
+      () =>
+        w.db
+          .update(courses)
+          .set({ published: false, deletedAt: new Date() })
+          .where(eq(courses.id, fire)),
+    ],
+  ])(
+    'does not say that all is well when the only line can no longer be used: %s',
+    async (_what, change) => {
+      const one = csv('ana@example.test,Fire', 'nobody@example.test,Fire');
+      const { seen } = await check(one);
+      await change();
+      await expectChanged(await saveAs(seen, one));
+    },
+  );
+
+  it('finds everything there beside the same lines that cannot be used', async () => {
+    const mixed = csv('ana@example.test,Fire', 'nobody@example.test,Fire');
+    const { seen } = await check(mixed);
+    await enrolled(ana, fire);
+    expect(await saved(saveAs(seen, mixed))).toEqual({ ...NOTHING, existing: 1, leftOut: 1 });
   });
 
   it('does not stop it when everything is there by now', async () => {

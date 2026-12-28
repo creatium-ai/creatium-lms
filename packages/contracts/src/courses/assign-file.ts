@@ -48,18 +48,20 @@ export type AssignFileReason = z.infer<typeof AssignFileReason>;
 export const ASSIGN_FILE_NOTES = [
   'not_published',
   'not_signed_in',
-  /** The file has another day than they have. For `existing`, theirs stay. */
+  /** The file has another day than they have, or one nobody can read. For `existing`, theirs stay. */
   'keeps_days',
   /** The same for the end of a course that a rule gives them. The due date of the file is saved. */
   'keeps_end',
   'access_ended',
+  /** They had completed the course before it was taken from them. That stays. */
+  'completed',
 ] as const;
 export const AssignFileNote = z.enum(ASSIGN_FILE_NOTES);
 export type AssignFileNote = z.infer<typeof AssignFileNote>;
 
 const Line = z.int().min(1);
 const Count = z.int().min(0);
-const Seen = z.string().regex(/^[\da-f]{64}$/);
+const Seen = z.string().regex(/^[\da-f]{128}$/);
 
 export const AssignFileRow = z.object({
   /** The line of the file it starts on; the first line is 1. */
@@ -72,6 +74,8 @@ export const AssignFileRow = z.object({
   /** The days that are saved, each up to midnight UTC. Null for none, and where theirs stay. */
   due: z.iso.date().nullable(),
   ends: z.iso.date().nullable(),
+  /** An earlier due date that a rule gives them. It is the one that counts, and not `due`. */
+  earlierDue: z.iso.date().nullable(),
   outcome: AssignFileOutcome,
   /** Set for `refused` only. */
   reason: AssignFileReason.optional(),
@@ -91,7 +95,7 @@ export const AssignFileCheckResponse = z.object({
   }),
   /** Whether learners are emailed about a course they get. */
   courseEmails: z.boolean(),
-  /** Lines with a day that is not used, as the person has another one that stays. */
+  /** Lines with a day that is not used, as another one stays or counts. */
   daysNotUsed: Count,
   /** Every refused line, every one that gives a course back, then the first of the others. */
   rows: z.array(AssignFileRow),
@@ -105,7 +109,7 @@ export type AssignFileCheckResponse = z.infer<typeof AssignFileCheckResponse>;
 export const AssignFileQuery = z.object({ seen: Seen });
 export type AssignFileQuery = z.infer<typeof AssignFileQuery>;
 
-/** What became of the lines. All zero but the last two when it was saved before. */
+/** What became of the lines. All zero but the last two when all of it was there already. */
 export const AssignFileResponse = z.object({
   assigned: Count,
   returned: Count,

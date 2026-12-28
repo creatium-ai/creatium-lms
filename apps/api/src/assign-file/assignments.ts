@@ -20,20 +20,35 @@ export const assignmentsOf = (judged: readonly Judged[]): Assignment[] =>
 
 const sha256 = (what: string | Buffer): string => createHash('sha256').update(what).digest('hex');
 
-/**
- * Stands for this file, for exactly what it would assign now and how, and for whether people are
- * emailed about it: an email cannot be taken back.
- */
-export const seenKey = (file: Buffer, judged: readonly Judged[], courseEmails: boolean): string =>
+const KEY_LENGTH = 64;
+
+/** Stands for the lines of this file that cannot be used. */
+const refusedKey = (file: string, judged: readonly Judged[]): string =>
   sha256(
     JSON.stringify([
-      sha256(file),
-      courseEmails,
-      judged
-        .filter(isWritten)
-        .map(({ line, outcome, person, course, due, ends }) => [
-          ...[line.line, outcome, person?.id, course?.id],
-          ...[due, ends],
-        ]),
+      file,
+      judged.filter(({ outcome }) => outcome === 'refused').map(({ line }) => line.line),
     ]),
   );
+
+/**
+ * Stands for this file, for exactly what it would assign now and how, and for whether people are
+ * emailed about it: an email cannot be taken back. Then for the lines that cannot be used.
+ */
+export function seenKey(file: Buffer, judged: readonly Judged[], courseEmails: boolean): string {
+  const key = sha256(file);
+  const written = judged
+    .filter(isWritten)
+    .map(({ line, outcome, person, course, due, ends }) => [
+      ...[line.line, outcome, person?.id, course?.id],
+      ...[due, ends],
+    ]);
+  return sha256(JSON.stringify([key, courseEmails, written])) + refusedKey(key, judged);
+}
+
+/**
+ * For a file with nothing left to assign: whether all that the check showed is there by now. A line
+ * that can no longer be used was not saved, though there is nothing left to do for it either.
+ */
+export const isAllThere = (file: Buffer, judged: readonly Judged[], seen: string): boolean =>
+  seen.slice(KEY_LENGTH) === refusedKey(sha256(file), judged);

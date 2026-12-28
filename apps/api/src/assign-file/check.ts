@@ -14,6 +14,8 @@ import { readFile } from './lines.js';
 import { countsOf, weighLines } from './weigh.js';
 
 const UNUSED = new Set<AssignFileNote>(['keeps_days', 'keeps_end']);
+const hasUnusedDay = ({ notes, earlierDue }: Judged): boolean =>
+  earlierDue !== null || notes.some((note) => UNUSED.has(note));
 
 const rowOf = ({ line, person, course, ...rest }: Judged): AssignFileRow => ({
   line: line.line,
@@ -22,6 +24,7 @@ const rowOf = ({ line, person, course, ...rest }: Judged): AssignFileRow => ({
   courseTitle: course?.title ?? null,
   due: rest.due,
   ends: rest.ends,
+  earlierDue: rest.earlierDue,
   outcome: rest.outcome,
   ...(rest.reason && { reason: rest.reason }),
   ...(rest.otherLine && { otherLine: rest.otherLine }),
@@ -46,14 +49,14 @@ export async function checkAssignFile(
 ): Promise<AssignFileCheckResponse> {
   const bytes = await readUpload(raw, ASSIGN_FILE_LIMITS.bytes);
   const file = readFile(bytes);
-  const judged = await weighLines(db, organisationId, file.lines);
+  const judged = await weighLines(db, organisationId, file);
   const courseEmails = await courseEmailsOn(db, organisationId);
   const shown = shownOf(judged);
   return {
     encoding: file.encoding,
     ignoredColumns: file.ignoredColumns,
     counts: countsOf(judged),
-    daysNotUsed: judged.filter(({ notes }) => notes.some((note) => UNUSED.has(note))).length,
+    daysNotUsed: judged.filter(hasUnusedDay).length,
     courseEmails,
     rows: shown.map(rowOf),
     rowsLeftOut: judged.length - shown.length,

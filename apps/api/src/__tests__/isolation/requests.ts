@@ -434,7 +434,7 @@ const requests: Record<string, With | With[]> = {
   ),
   // Whoever has something to assign is told to check the file first, and nobody else is.
   'POST /enrolments/spreadsheet': at(
-    () => `/enrolments/spreadsheet?seen=${'0'.repeat(64)}`,
+    () => `/enrolments/spreadsheet?seen=${'0'.repeat(128)}`,
     ASSIGNED,
     'text/csv',
   ),
