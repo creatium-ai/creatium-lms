@@ -3,6 +3,7 @@ import { markOld, timesClosed } from './old-page';
 const NO_ACTION = 'x-nextjs-action-not-found';
 const OUR_FILES = '/_next/static/';
 const NOT_THERE = 404;
+const PRESSES = ['click', 'keydown'] as const;
 
 /** Next.js marks its answer when the server has no such action, so nothing was done. */
 export function noticeAnswer(answer: Response): Response {
@@ -34,15 +35,25 @@ async function lookFor(file: string): Promise<void> {
   }
 }
 
-/** Looks at every script and style sheet of our own that does not load. */
+/**
+ * Looks at every script and style sheet of our own that does not load. After the notice was closed,
+ * only once the person did something more: what fails before that still belongs to the step it told.
+ */
 export function watchFiles(): () => void {
+  let lastPress = timesClosed();
+  // Heard before the notice closes, so the press that closes it does not count.
+  const pressed = (): void => void (lastPress = timesClosed());
   const failed = ({ target }: Event): void => {
     const file = fileOf(target);
-    if (file !== null) {
+    if (file !== null && lastPress === timesClosed()) {
       void lookFor(file);
     }
   };
   // Such an event does not bubble.
   window.addEventListener('error', failed, true);
-  return () => window.removeEventListener('error', failed, true);
+  PRESSES.forEach((press) => window.addEventListener(press, pressed, true));
+  return () => {
+    window.removeEventListener('error', failed, true);
+    PRESSES.forEach((press) => window.removeEventListener(press, pressed, true));
+  };
 }

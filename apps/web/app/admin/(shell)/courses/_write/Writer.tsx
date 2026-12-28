@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Dialog } from '@open-lms/maker-ui';
-import { useCallback, useEffect, useState, type ComponentType, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType, type JSX } from 'react';
 import { markOld, useOldPage } from '../../../../_update/old-page';
 import { loadScreen } from './load-screen';
 import type { PageWriterProps } from './PageWriter';
@@ -42,9 +42,11 @@ interface NotOpenedProps {
 
 function NotOpened({ onAgain, onClose }: NotOpenedProps) {
   const { isOld } = useOldPage();
+  const isTold = useRef(false);
   // Trying again would not help. The notice says why, also when an earlier step had opened it.
   useEffect(() => {
-    if (isOld) {
+    if (isOld && !isTold.current) {
+      isTold.current = true;
       markOld();
       void onClose();
     }

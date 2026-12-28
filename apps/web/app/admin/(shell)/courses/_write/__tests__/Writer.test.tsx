@@ -24,8 +24,10 @@ async function open({ isOld = false } = {}) {
   const { Writer } = await vi.importActual<typeof WriterModule>('../Writer');
   // The library's own way back reads the page again, so it hands back a promise.
   const onClose = vi.fn(async () => true);
-  renderInTheme(<Writer {...props} onClose={onClose} />);
-  return onClose;
+  const { rerender } = renderInTheme(<Writer {...props} onClose={onClose} />);
+  return Object.assign(onClose, {
+    drawAgain: () => rerender(<Writer {...props} onClose={() => onClose()} />),
+  });
 }
 
 beforeEach(() => void script.load.mockReset());
@@ -56,6 +58,8 @@ it('goes back to the course when the page is from before an update, and the noti
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   const { useOldPage } = await updated();
   expect(renderHook(() => useOldPage()).result.current.isAsked).toBe(true);
+  onClose.drawAgain();
+  expect(onClose).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(script.load).toHaveBeenCalledTimes(1);
   expect(cleanup).not.toThrow();

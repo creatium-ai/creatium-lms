@@ -167,12 +167,24 @@ it('opens once for all the scripts of one step, also when an answer comes late',
   expect(notice()).toBeNull();
 });
 
+it('stays closed when a script of the same step fails only then', async () => {
+  send.mockImplementation(() => file('text/html'));
+  open();
+  loseScript(CHUNK);
+  await waitFor(() => expect(notice()).toBeTruthy());
+  await closeNotice();
+  loseScript('/_next/static/chunks/its-other-half.js');
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(notice()).toBeNull();
+});
+
 it('opens again for a script of a later step', async () => {
   send.mockImplementation(() => file('text/html'));
   open();
   loseScript(CHUNK);
   await waitFor(() => expect(notice()).toBeTruthy());
   await closeNotice();
+  fireEvent.click(typed());
   loseScript(CHUNK);
   await waitFor(() => expect(notice()).toBeTruthy());
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
@@ -183,6 +195,7 @@ it('opens for a script after a refused step was read', async () => {
   await press();
   await closeNotice();
   send.mockImplementation(() => file('text/html'));
+  fireEvent.keyDown(typed(), { key: 'Enter' });
   loseScript(CHUNK);
   await waitFor(() => expect(notice()).toBeTruthy());
 });
