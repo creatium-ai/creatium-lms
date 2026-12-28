@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, type Request, type Response } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import { secondsUntilCompleted } from './completed-soon';
 import { inLesson } from './packages';
 import { playing } from './pictures';
 
@@ -79,15 +80,6 @@ export async function finishBy(page: Page, lastStep: () => Promise<void>): Promi
   await expect(page.getByText('Course completed')).toBeVisible();
 }
 
-const savesCompleted = (response: Response): boolean => {
-  const request = response.request();
-  return (
-    request.method() === 'POST' &&
-    new URL(request.url()).pathname.endsWith('/statements') &&
-    (request.postData() ?? '').includes('/verbs/completed')
-  );
-};
-
 /**
  * Finishes a cmi5 lesson, which tells the course page nothing, and leaves the page alone: it has
  * to show by itself, and soon, what the lesson saved. Prints how long that took.
@@ -100,12 +92,7 @@ export async function finishUntouched(page: Page, lastStep: () => Promise<void>)
     document.addEventListener('visibilitychange', cameBack);
   });
   await finishBy(page, async () => {
-    const saved = page.waitForResponse(savesCompleted);
-    await lastStep();
-    expect((await saved).ok()).toBe(true);
-    const savedAt = Date.now();
-    await page.getByText('Course completed').waitFor({ timeout: 15_000 });
-    const seconds = ((Date.now() - savedAt) / 1000).toFixed(1);
+    const seconds = await secondsUntilCompleted(page, lastStep);
     console.info(
       `The course page showed the completed cmi5 lesson ${seconds} s after it was saved`,
     );
