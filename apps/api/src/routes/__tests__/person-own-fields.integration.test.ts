@@ -117,7 +117,7 @@ it('somebody who changes people but not the company knows every field', async ()
     permissions: ['people.manage', 'people.read'],
   });
   expect(await helper.fields()).toEqual([hidden]);
-  await helper.remove(hidden.id).expect(403);
+  await helper.remove(hidden.id, { revision: 0 }).expect(403);
 });
 
 describe('what is refused', () => {
@@ -141,16 +141,21 @@ describe('what is refused', () => {
     expect((await admin.read()).ownFields).toEqual([]);
   });
 
-  it('is a deletion that does not say how many people lose something', async () => {
+  it('is a deletion that does not say whom it takes something from', async () => {
     const field = await admin.create({ name: 'Site', kind: 'choice', options: ['Berlin'] });
     const [berlin] = field.options;
     await admin.save({ ownFields: [{ id: field.id, value: berlin.id }] }).expect(200);
     const { body: use } = await admin.use(field.id).expect(200);
-    expect(use).toEqual({ people: 1, options: [{ id: berlin.id, people: 1 }] });
-    const { body } = await admin.remove(field.id).expect(409);
-    expect(body.error.details).toEqual([{ path: 'query.people', message: '1 person has "Site"' }]);
-    await admin.remove(field.id, { people: 2 }).expect(409);
-    await admin.remove(field.id, { people: 1 }).expect(204);
+    const { peopleHash } = use;
+    expect(use).toEqual({ people: 1, peopleHash, options: [{ id: berlin.id, people: 1 }] });
+    const seen = { revision: 0 };
+    const { body } = await admin.remove(field.id, seen).expect(409);
+    expect(body.error.details).toEqual([
+      { path: 'people', message: '1 person has "Site"' },
+      { path: 'seenPeopleHash', message: peopleHash },
+    ]);
+    await admin.remove(field.id, { ...seen, seenPeopleHash: '0'.repeat(64) }).expect(409);
+    await admin.remove(field.id, { ...seen, seenPeopleHash: peopleHash }).expect(204);
     expect(await admin.read()).not.toHaveProperty('ownFields');
   });
 });
@@ -161,10 +166,10 @@ it('takes a choice from the people who have it only when asked to', async () => 
   await admin.save({ ownFields: [{ id: field.id, value: berlin.id }] }).expect(200);
   const without = { revision: 0, options: [oslo] };
   const { body } = await admin.change(field.id, without).expect(409);
-  expect(body.error.details).toEqual([
-    { path: 'body.removeFromPeople', message: '1 person has "Berlin"' },
-  ]);
-  await admin.change(field.id, { ...without, removeFromPeople: 1 }).expect(200);
+  const [people, { path, message: seenPeopleHash }] = body.error.details;
+  expect(people).toEqual({ path: 'people', message: '1 person has "Berlin"' });
+  expect(path).toBe('seenPeopleHash');
+  await admin.change(field.id, { ...without, seenPeopleHash }).expect(200);
   expect((await admin.read()).ownFields).toEqual([]);
 });
 

@@ -85,6 +85,12 @@ export const NewOwnFieldBody = z
   });
 export type NewOwnFieldBody = z.infer<typeof NewOwnFieldBody>;
 
+/**
+ * Stands for exactly the people who would lose something: it is another one as soon as one of them
+ * is, also when they are as many as before.
+ */
+export const PeopleHash = z.string().regex(/^[0-9a-f]{64}$/);
+
 export const OwnFieldChangesBody = z
   .strictObject({
     /** The `revision` that was seen. The change is refused (409) when the field is another by now. */
@@ -94,36 +100,48 @@ export const OwnFieldChangesBody = z
     isUnique: z.literal(false).optional(),
     managersSee: z.boolean().optional(),
     /**
-     * For a choice that is left out of `options` and that people have: takes it from them too. It is
-     * how many people the sender was told, and nothing is saved (409) when it is another number.
+     * For choices that are left out of `options` and that people have: takes them from those people
+     * too. The answer that refuses it without this says for whom it stands and how many they are.
      */
-    removeFromPeople: z.int().min(0).optional(),
+    seenPeopleHash: PeopleHash.optional(),
   })
   .refine(
-    ({ revision: _revision, removeFromPeople: _people, ...changes }) =>
+    ({ revision: _revision, seenPeopleHash: _people, ...changes }) =>
       Object.values(changes).some((value) => value !== undefined),
     'Nothing to change',
   );
 export type OwnFieldChangesBody = z.infer<typeof OwnFieldChangesBody>;
 
-/** Every field there is, in the order pages show them. */
-export const OwnFieldOrderBody = z.strictObject({
-  about: About,
-  ids: z.array(Id).min(1).max(OWN_FIELD_LIMITS.fields).refine(isEachOnce, 'Name each field once'),
-});
+/** Every field there is, each once. */
+const EveryField = z
+  .array(Id)
+  .min(1)
+  .max(OWN_FIELD_LIMITS.fields)
+  .refine(isEachOnce, 'Name each field once');
+
+export const OwnFieldOrderBody = z
+  .strictObject({
+    about: About,
+    /** The order that was seen. The new one is refused (409) when it is another by now. */
+    was: EveryField,
+    ids: EveryField,
+  })
+  .refine(({ was, ids }) => was.length === ids.length && ids.every((id) => was.includes(id)), {
+    path: ['ids'],
+    message: 'Name the same fields as in the order that was seen',
+  });
 export type OwnFieldOrderBody = z.infer<typeof OwnFieldOrderBody>;
 
 export const OwnFieldParams = z.object({ id: Id });
 export const OwnFieldsQuery = z.strictObject({ about: About });
-const Count = z.coerce.number().int().min(0).optional();
+/** The `revision` that was seen. The field stays (409) when it is another by now. */
 export const OwnFieldSeen = z.strictObject({
-  /** The `revision` the sender saw. Left out, the field goes whatever it is by now. */
-  revision: Count,
-  /**
-   * How many people the sender was told would lose their value. When it is another number, or when
-   * it is left out and anybody has one, nothing is deleted (409).
-   */
-  people: Count,
+  revision: z
+    .string()
+    .regex(/^\d{1,9}$/, 'A whole number')
+    .transform(Number),
+  /** The `peopleHash` of `GET /own-fields/:id/use`. Left out when nobody has a value in it. */
+  seenPeopleHash: PeopleHash.optional(),
 });
 
 export const OwnField = z.object({

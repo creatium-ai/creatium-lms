@@ -44,9 +44,10 @@ describe.skipIf(!url)('a value and its field at one moment', { timeout: 60_000 }
     const deletion = await whileChanging(
       pg,
       (other) => give(partOf(other), id, 'a'),
-      () => deleteOwnField(db, two, id),
+      () => deleteOwnField(db, two, id, { revision: 0 }),
     );
-    expect(deletion).toEqual({ ok: false, refused: 'in_use', inUse: [{ name, people: 1 }] });
+    const inUse = [{ name, people: 1 }];
+    expect(deletion).toMatchObject({ ok: false, refused: 'in_use', lost: { people: 1, inUse } });
     expect(await values()).toEqual([{ id, value: 'a' }]);
   });
 
@@ -54,7 +55,7 @@ describe.skipIf(!url)('a value and its field at one moment', { timeout: 60_000 }
     const { id } = await madeField(db, one);
     const saved = await whileChanging(
       pg,
-      (other) => deleteOwnField(partOf(other), two, id),
+      (other) => deleteOwnField(partOf(other), two, id, { revision: 0 }),
       () => give(db, id, 'a'),
     );
     expect(saved).toEqual({ ok: false, refused: 'own_field_gone', ownFields: [id] });
@@ -68,7 +69,7 @@ describe.skipIf(!url)('a value and its field at one moment', { timeout: 60_000 }
       () => changeOwnField(db, two, id, { revision: 0, options: [options[1]] }, RULES),
     );
     const inUse = [{ name: 'A', people: 1 }];
-    expect(change).toEqual({ ok: false, refused: 'option_in_use', inUse });
+    expect(change).toMatchObject({ ok: false, refused: 'option_in_use', lost: { inUse } });
     expect(await listOwnFields(db, one.organisationId, 'person')).toMatchObject([{ options }]);
     expect(await values()).toEqual([{ id, value: options[0].id }]);
   });

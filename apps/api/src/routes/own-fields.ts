@@ -59,21 +59,24 @@ const REFUSALS: Record<OwnFieldRefusal, () => ApiError> = {
   not_a_list: invalid(OPTIONS, 'Only a list has choices'),
   no_such_option: conflict('One of these choices is no longer there', OPTIONS),
   option_taken: conflict('A choice is in the list twice', OPTIONS),
-  in_use: conflict('This is not how many people have a value in the field, so it was not deleted'),
-  option_in_use: conflict('This is not how many people have a choice that is left out', OPTIONS),
+  in_use: conflict('These are not the people who have a value in the field, so it was not deleted'),
+  option_in_use: conflict('These are not the people who have a choice that is left out'),
   busy: conflict('Someone else is changing the fields right now. Try again.'),
 };
 const people = (count: number): string => `${count} ${count === 1 ? 'person has' : 'people have'}`;
 
-function refusalOf({ refused, inUse }: OwnFieldRefused): ApiError {
+function refusalOf({ refused, lost }: OwnFieldRefused): ApiError {
   const error = REFUSALS[refused]();
-  if (!inUse) {
+  if (!lost) {
     return error;
   }
-  // How many people it is about, so a page can say so and ask.
-  const path = refused === 'in_use' ? 'query.people' : 'body.removeFromPeople';
-  const details = inUse.map((one) => ({ path, message: `${people(one.people)} "${one.name}"` }));
-  return new ApiError(error.code, error.message, details);
+  // How many people it is about, so a page can ask, and what to send back when the answer is yes.
+  const said = lost.inUse.map((one) => ({
+    path: 'people',
+    message: `${people(one.people)} "${one.name}"`,
+  }));
+  const hash = lost.peopleHash ? [{ path: 'seenPeopleHash', message: lost.peopleHash }] : [];
+  return new ApiError(error.code, error.message, [...said, ...hash]);
 }
 
 const toField = ({ about, ...field }: OwnFieldRow): OwnField => ({
@@ -121,7 +124,8 @@ function registerChanging(api: Api, db: () => Database): void {
     status: 204,
     handler: async ({ principal, requestId, params, query }) => {
       const actor = actorOf(principal, requestId);
-      const outcome = await deleteOwnField(db(), actor, params.id, query);
+      const { revision, seenPeopleHash: peopleHash } = query;
+      const outcome = await deleteOwnField(db(), actor, params.id, { revision, peopleHash });
       if (!outcome.ok) {
         throw refusalOf(outcome);
       }
@@ -174,8 +178,8 @@ export function registerOwnFieldRoutes(api: Api, db: () => Database): void {
     access,
     body: OwnFieldOrderBody,
     response: OwnFieldList,
-    handler: async ({ principal, requestId, body: { about, ids } }) => {
-      const outcome = await orderOwnFields(db(), actorOf(principal, requestId), about, ids);
+    handler: async ({ principal, requestId, body: { about, ...order } }) => {
+      const outcome = await orderOwnFields(db(), actorOf(principal, requestId), about, order);
       if (!outcome.ok) {
         throw refusalOf(outcome);
       }

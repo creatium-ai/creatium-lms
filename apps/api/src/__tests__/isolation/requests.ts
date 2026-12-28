@@ -166,13 +166,13 @@ const requests: Record<string, With | With[]> = {
   ),
   'PUT /own-fields/order': at(
     () => '/own-fields/order',
-    (a) => ({ ids: [a.ownField] }),
+    (a) => ({ was: [a.ownField], ids: [a.ownField] }),
   ),
   'PATCH /own-fields/:id': at(
     (a) => `/own-fields/${a.ownField}`,
     () => ({ revision: 0, name: 'Updated field' }),
   ),
-  'DELETE /own-fields/:id': at((a) => `/own-fields/${a.ownField}?people=1`),
+  'DELETE /own-fields/:id': at((a) => `/own-fields/${a.ownField}?revision=0`),
   'GET /own-fields/:id/use': at((a) => `/own-fields/${a.ownField}/use`),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),

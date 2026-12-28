@@ -8,7 +8,7 @@ import { type Database } from '../sign-in.js';
 import { changingFields, refused } from './hold.js';
 import { addOptions, isSameList, replaceOptions } from './options.js';
 import { findOwnField, listOwnFields } from './read.js';
-import { holdLostChoices, peopleWith } from './use.js';
+import { holdersOf, holdLostChoices } from './use.js';
 import {
   type NewOwnField,
   type OwnFieldAboutName,
@@ -102,6 +102,9 @@ function whyNot(
     : 'no_such_option';
 }
 
+/** For the record: how many people lost something, if anybody did. */
+const counted = ({ people }: { people: number }) => (people > 0 ? { people: String(people) } : {});
+
 /** Changes a field as its sender saw it. Asking for what is there already is no change. */
 export const changeOwnField = (
   db: Database,
@@ -125,9 +128,8 @@ export const changeOwnField = (
       return refused(reason);
     }
     const { name, managersSee, isUnique, options } = changes;
-    const lost = options ? await holdLostChoices(tx, before, options) : [];
-    const people = lost.reduce((sum, one) => sum + one.people, 0);
-    if (people !== (changes.removeFromPeople ?? 0)) {
+    const lost = await holdLostChoices(tx, before, options ?? before.options);
+    if ((changes.seenPeopleHash ?? null) !== lost.peopleHash) {
       return refused('option_in_use', lost);
     }
     await tx
@@ -137,27 +139,43 @@ export const changeOwnField = (
     if (options && changed.includes('options')) {
       await replaceOptions(tx, { organisationId, fieldId: id }, options);
     }
-    const details = { changed, ...(people > 0 && { people: String(people) }) };
+    const details = { changed, ...counted(lost) };
     await recordAudit(tx, actor, { action: 'own_field.updated', targetId: id, details });
     return saved(tx, organisationId, id);
   });
 
-/** Puts the fields in this order. It has to name all there are, or it was made from an older list. */
+/** The fields of a company by id, as the sender saw them and as they are to be. */
+export interface OwnFieldOrder {
+  was: readonly string[];
+  ids: readonly string[];
+}
+
+const isSameOrder = (now: readonly OwnFieldRow[], ids: readonly string[]): boolean =>
+  now.length === ids.length && ids.every((id, at) => id === now[at].id);
+
+/**
+ * Puts the fields in another order than the sender saw. Refused when it is another by now, whether
+ * somebody else moved a field, added one or deleted one. Asking for what is there is a retry.
+ */
 export const orderOwnFields = (
   db: Database,
   actor: AuditActor,
   about: OwnFieldAboutName,
-  ids: readonly string[],
+  { was, ids }: OwnFieldOrder,
 ): Promise<OwnFieldOrderOutcome> =>
   changingFields<OwnFieldOrderOutcome>(db, actor.organisationId, async (tx) => {
     const { organisationId } = actor;
     const now = await listOwnFields(tx, organisationId, about);
-    const known = new Set(now.map(({ id }) => id));
-    if (ids.length !== now.length || !ids.every((id) => known.has(id))) {
-      return refused('changed');
-    }
-    if (ids.every((id, at) => id === now[at].id)) {
+    if (isSameOrder(now, ids)) {
       return { ok: true, fields: now };
+    }
+    const wanted = new Set(ids);
+    if (
+      !isSameOrder(now, was) ||
+      wanted.size !== now.length ||
+      !now.every(({ id }) => wanted.has(id))
+    ) {
+      return refused('changed');
     }
     const placed = JSON.stringify(ids.map((id, position) => ({ id, position })));
     await tx.execute(sql`
@@ -173,14 +191,14 @@ export const orderOwnFields = (
   });
 
 /**
- * Deletes a field with its choices and whatever people have in it, when that is as many people as the
- * sender saw. Whoever is giving somebody a value in it is waited for, and counted.
+ * Deletes a field with its choices and whatever people have in it, when they are the people the sender
+ * saw. Whoever is giving somebody a value in it is waited for, and counted.
  */
 export const deleteOwnField = (
   db: Database,
   actor: AuditActor,
   id: string,
-  seen: OwnFieldSeenBefore = {},
+  seen: OwnFieldSeenBefore,
 ): Promise<OwnFieldDeletion> =>
   changingFields<OwnFieldDeletion>(db, actor.organisationId, async (tx) => {
     const mine = isField(actor.organisationId, id);
@@ -188,16 +206,16 @@ export const deleteOwnField = (
     if (!field) {
       return refused('not_found');
     }
-    const { name, revision } = field;
-    if ((seen.revision ?? revision) !== revision) {
+    if (seen.revision !== field.revision) {
       return refused('changed');
     }
-    const people = await peopleWith(tx, id);
-    if (people !== (seen.people ?? 0)) {
-      return refused('in_use', [{ name, people }]);
+    const { name } = field;
+    const held = await holdersOf(tx, id);
+    if ((seen.peopleHash ?? null) !== held.peopleHash) {
+      return refused('in_use', { ...held, inUse: [{ name, people: held.people }] });
     }
     await tx.delete(ownFields).where(mine);
-    const details = { name, ...(people > 0 && { people: String(people) }) };
+    const details = { name, ...counted(held) };
     await recordAudit(tx, actor, { action: 'own_field.deleted', targetId: id, details });
     return { ok: true };
   });

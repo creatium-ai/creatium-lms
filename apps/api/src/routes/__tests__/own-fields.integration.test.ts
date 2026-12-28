@@ -53,7 +53,7 @@ it('makes, lists, changes, orders and deletes fields', async () => {
 
   const order = await request(app)
     .put('/own-fields/order')
-    .send({ ids: [cost.id, text.id] })
+    .send({ was: [text.id, cost.id], ids: [cost.id, text.id] })
     .expect(200);
   expect(order.body.items).toEqual([cost, renamed]);
 
@@ -86,9 +86,10 @@ describe('what is refused', () => {
     const { body: field } = await create(TEXT).expect(201);
     await change(field.id, { revision: 0, managersSee: true }).expect(200);
     await change(field.id, { revision: 0, name: 'Number' }).expect(409);
+    const gone = randomUUID();
     await request(app)
       .put('/own-fields/order')
-      .send({ ids: [randomUUID()] })
+      .send({ was: [gone], ids: [gone] })
       .expect(409);
     await request(app).delete(`/own-fields/${field.id}`).query({ revision: 0 }).expect(409);
     expect(await list()).toEqual([{ ...field, managersSee: true, revision: 1 }]);
@@ -103,9 +104,32 @@ describe('what is refused', () => {
     await change(text.id, { revision: 0, options: [{ name: 'HR' }] }).expect(400);
   });
 
+  it('an order of the second admin who saw the same as the first', async () => {
+    const made = [];
+    for (const name of ['A', 'B', 'C']) {
+      made.push((await create({ ...TEXT, name }).expect(201)).body.id);
+    }
+    const [a, b, c] = made;
+    const order = (ids: string[]) =>
+      request(app)
+        .put('/own-fields/order')
+        .send({ was: [a, b, c], ids });
+    await order([b, a, c]).expect(200);
+    await order([a, c, b]).expect(409);
+    await order([b, a, c]).expect(200);
+    expect((await list()).map(({ id }: { id: string }) => id)).toEqual([b, a, c]);
+  });
+
+  it('a deletion that does not say what was seen', async () => {
+    const { body: field } = await create(TEXT).expect(201);
+    await request(app).delete(`/own-fields/${field.id}`).expect(400);
+    expect(await list()).toEqual([field]);
+  });
+
   it('a field nobody has', async () => {
     await change(randomUUID(), { revision: 0, name: 'Number' }).expect(404);
-    await request(app).delete(`/own-fields/${randomUUID()}`).expect(404);
+    const nobodys = request(app).delete(`/own-fields/${randomUUID()}`);
+    await nobodys.query({ revision: 0 }).expect(404);
   });
 });
 

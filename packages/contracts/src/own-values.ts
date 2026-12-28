@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { NO_INVISIBLE_CHARACTERS } from './groups.js';
 import { oneSpelling } from './one-spelling.js';
-import { OWN_FIELD_LIMITS } from './own-fields.js';
+import { OWN_FIELD_LIMITS, PeopleHash } from './own-fields.js';
 import { NO_HALF_CHARACTER, wholeCharacters } from './whole-characters.js';
 
 export const OWN_VALUE_LIMITS = {
@@ -55,6 +55,8 @@ const People = z.number().int().min(0);
 /** How many people would lose something if a field, or one of its choices, went. */
 export const OwnFieldUse = z.object({
   people: People,
+  /** Stands for exactly these people: what a deletion sends back. Null for nobody. */
+  peopleHash: PeopleHash.nullable(),
   /** Choices that somebody has. */
   options: z.array(z.object({ id: z.guid(), people: People })),
 });

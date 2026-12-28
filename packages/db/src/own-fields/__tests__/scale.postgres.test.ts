@@ -8,7 +8,7 @@ import { type PersonKey } from '../../person-data/types.js';
 import { readPersonData } from '../../person-data/read.js';
 import { changeOwnField, createOwnField, deleteOwnField } from '../change.js';
 import { type OwnFieldRow, type OwnFieldRules } from '../types.js';
-import { useOfField } from '../use.js';
+import { holdersOf, useOfField } from '../use.js';
 import { ownValuesOf } from '../values-read.js';
 import { newField } from './seeds.js';
 
@@ -206,7 +206,12 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
       changeOwnField(db, actor, list.id, { revision: 0, options }, RULES),
     );
     expect(renamed).toMatchObject({ ok: true });
-    const without = { revision: 1, options: options.slice(1), removeFromPeople: PEOPLE / 5 };
+    const asked = { revision: 1, options: options.slice(1) };
+    const refused = await timed(`asked who has a choice, ${PEOPLE / 5} people`, LIMIT_MS.all, () =>
+      changeOwnField(db, actor, list.id, asked, RULES),
+    );
+    const seenPeopleHash = refused.ok ? undefined : (refused.lost?.peopleHash ?? undefined);
+    const without = { ...asked, seenPeopleHash };
     const taken = await timed(`a choice taken from ${PEOPLE / 5} people`, LIMIT_MS.all, () =>
       changeOwnField(db, actor, list.id, without, RULES),
     );
@@ -216,8 +221,13 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
       changeOwnField(db, actor, fields[0].id, off, RULES),
     );
     expect(open).toMatchObject({ ok: true });
+    const held = await timed(`what stands for ${PEOPLE} people`, LIMIT_MS.all, () =>
+      holdersOf(db, fields[0].id),
+    );
+    expect(held.people).toBe(PEOPLE);
+    const seen = { revision: 1, peopleHash: held.peopleHash ?? undefined };
     const gone = await timed('a field deleted with its values', LIMIT_MS.all, () =>
-      deleteOwnField(db, actor, fields[0].id, { people: PEOPLE }),
+      deleteOwnField(db, actor, fields[0].id, seen),
     );
     expect(gone).toEqual({ ok: true });
   });
