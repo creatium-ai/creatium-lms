@@ -148,6 +148,7 @@ describe('loading', () => {
       connector_records: 0,
       connector_apps: 0,
       connector_sign_ins: 0,
+      ended_connector_keys: 0,
       // None: a key belongs to one company.
       ai_provider_keys: 0,
       // None: a package is files in the store, and the sample writes only to the database.
