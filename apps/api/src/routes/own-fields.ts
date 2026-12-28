@@ -23,6 +23,7 @@ import {
   type OwnFieldRefusal,
   type OwnFieldRow,
   type OwnFieldRules,
+  type OwnFieldsInOrder,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -47,6 +48,7 @@ const REFUSALS: Record<OwnFieldRefusal, () => ApiError> = {
   not_found: () => new ApiError('not_found', 'There is no such field'),
   name_taken: conflict('A field with this name already exists', 'body.name'),
   name_reserved: invalid('body.name', 'The LMS already has this. Give the field another name'),
+  deleted_meanwhile: conflict('This field was deleted meanwhile. Nothing was created', 'body.key'),
   too_many: conflict(`You can have up to ${OWN_FIELD_LIMITS.fields} fields of your own`, 'limit'),
   changed: conflict('Someone else changed the fields, so nothing was done'),
   not_a_list: invalid(OPTIONS, 'Only a list has choices'),
@@ -59,6 +61,11 @@ const refusalOf = (reason: OwnFieldRefusal): ApiError => REFUSALS[reason]();
 const toField = ({ about, ...field }: OwnFieldRow): OwnField => ({
   ...field,
   about: OwnFieldAbout.parse(about),
+});
+
+const toList = ({ fields, order }: OwnFieldsInOrder): OwnFieldList => ({
+  items: fields.map(toField),
+  order,
 });
 
 function fieldOr(outcome: OwnFieldOutcome): OwnField {
@@ -118,9 +125,8 @@ export function registerOwnFieldRoutes(api: Api, db: () => Database): void {
     access,
     query: OwnFieldsQuery,
     response: OwnFieldList,
-    handler: async ({ principal, query }) => ({
-      items: (await listOwnFields(db(), principal.organisationId, query.about)).map(toField),
-    }),
+    handler: async ({ principal, query }) =>
+      toList(await listOwnFields(db(), principal.organisationId, query.about)),
   });
 
   registerChanging(api, db);
@@ -131,12 +137,13 @@ export function registerOwnFieldRoutes(api: Api, db: () => Database): void {
     access,
     body: OwnFieldOrderBody,
     response: OwnFieldList,
-    handler: async ({ principal, requestId, body: { about, ...order } }) => {
-      const outcome = await orderOwnFields(db(), actorOf(principal, requestId), about, order);
+    handler: async ({ principal, requestId, body: { about, seenOrder, ids } }) => {
+      const actor = actorOf(principal, requestId);
+      const outcome = await orderOwnFields(db(), actor, about, { seen: seenOrder, ids });
       if (!outcome.ok) {
         throw refusalOf(outcome.refused);
       }
-      return { items: outcome.fields.map(toField) };
+      return toList(outcome);
     },
   });
 }

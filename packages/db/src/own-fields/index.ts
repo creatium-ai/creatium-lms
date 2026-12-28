@@ -6,4 +6,5 @@ export {
   type OwnFieldRefusal,
   type OwnFieldRow,
   type OwnFieldRules,
+  type OwnFieldsInOrder,
 } from './types.js';

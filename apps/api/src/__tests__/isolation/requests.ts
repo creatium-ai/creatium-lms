@@ -160,7 +160,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'PUT /own-fields/order': at(
     () => '/own-fields/order',
-    (a) => ({ was: [a.ownField], ids: [a.ownField] }),
+    (a) => ({ seenOrder: '0'.repeat(16), ids: [a.ownField] }),
   ),
   'PATCH /own-fields/:id': at(
     (a) => `/own-fields/${a.ownField}`,

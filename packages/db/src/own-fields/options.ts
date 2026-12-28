@@ -1,7 +1,9 @@
-import { and, eq, isNotNull, notInArray, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, eq, notInArray, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { inSmallLetters, sameId } from '../courses/sample.js';
 import { ownFieldOptions } from '../schema.js';
-import { type GivenOption, type OwnFieldOption } from './types.js';
+import { type OwnFieldChanges, type OwnFieldOption } from './types.js';
 
 const { id, fieldId, organisationId: owner } = ownFieldOptions;
 
@@ -13,20 +15,39 @@ export interface ListKey {
 
 const ofList = (list: ListKey) => and(eq(owner, list.organisationId), eq(fieldId, list.fieldId));
 
-/** Whether the list is this already. A new choice counts by its name: it may have been added before. */
+/** A choice as it is to be. */
+export interface PlacedOption extends OwnFieldOption {
+  isNew: boolean;
+}
+
+/**
+ * Gives each new choice its id: the same one when this request is sent again, and another one for
+ * every other request. So a choice that was deleted never comes back as itself.
+ */
+export const placeOptions = (
+  listId: string,
+  { revision, options = [] }: OwnFieldChanges,
+): PlacedOption[] => {
+  const idOf = (key: string) =>
+    sameId('own-field-option', listId, String(revision), inSmallLetters(key));
+  return options.map(({ id: stays, key, name }) => ({
+    id: stays ?? idOf(key ?? randomUUID()),
+    name,
+    isNew: stays === undefined,
+  }));
+};
+
 export const isSameList = (
   now: readonly OwnFieldOption[],
-  given: readonly GivenOption[],
+  given: readonly OwnFieldOption[],
 ): boolean =>
   now.length === given.length &&
-  given.every(
-    (option, at) => option.name === now[at].name && (option.id ?? now[at].id) === now[at].id,
-  );
+  given.every((option, at) => option.id === now[at].id && option.name === now[at].name);
 
 export async function addOptions(
   tx: Transaction,
   list: ListKey,
-  added: readonly { name: string; position: number }[],
+  added: readonly { id?: string; name: string; position: number }[],
 ): Promise<void> {
   if (added.length > 0) {
     await tx.insert(ownFieldOptions).values(added.map((option) => ({ ...option, ...list })));
@@ -37,31 +58,26 @@ export async function addOptions(
 export async function replaceOptions(
   tx: Transaction,
   list: ListKey,
-  given: readonly GivenOption[],
+  given: readonly PlacedOption[],
 ): Promise<void> {
-  const placed = given.map((option, position) => ({ ...option, position }));
-  const kept = placed.filter((option) => option.id !== undefined);
-  const keptIds = kept.map((option) => option.id as string);
-  await tx
-    .delete(ownFieldOptions)
-    .where(and(ofList(list), keptIds.length > 0 ? notInArray(id, keptIds) : isNotNull(id)));
-  if (kept.length > 0) {
-    // Out of each other's way first: two choices can swap their names.
-    await tx
-      .update(ownFieldOptions)
-      .set({ name: sql`${id}::text` })
-      .where(ofList(list));
-    await tx.execute(sql`
-      update ${ownFieldOptions} set name = given.name, position = given.position
-      from jsonb_to_recordset(${JSON.stringify(kept)}::jsonb)
-        as given (id uuid, name text, position integer)
-      where ${id} = given.id and ${ofList(list)}`);
-  }
+  const placed = given.map(({ id, name }, position) => ({ id, name, position }));
+  const ids = placed.map((option) => option.id);
+  await tx.delete(ownFieldOptions).where(and(ofList(list), notInArray(id, ids)));
+  // Out of each other's way first: two choices can swap their names.
+  const stayed = await tx
+    .update(ownFieldOptions)
+    .set({ name: sql`${id}::text` })
+    .where(ofList(list))
+    .returning({ id });
+  await tx.execute(sql`
+    update ${ownFieldOptions} set name = given.name, position = given.position
+    from jsonb_to_recordset(${JSON.stringify(placed)}::jsonb)
+      as given (id uuid, name text, position integer)
+    where ${id} = given.id and ${ofList(list)}`);
+  const there = new Set(stayed.map((option) => option.id));
   await addOptions(
     tx,
     list,
-    placed.flatMap((option) =>
-      option.id === undefined ? [{ name: option.name, position: option.position }] : [],
-    ),
+    placed.filter((option) => !there.has(option.id)),
   );
 }

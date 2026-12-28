@@ -31,7 +31,8 @@ describe.skipIf(!url)('two admins and one company’s fields', { timeout: 60_000
     [one, two] = [await seedActor(db, org, 'admin'), await seedActor(db, org, 'admin')];
   });
 
-  const listed = () => listOwnFields(db, one.organisationId, 'person');
+  const list = () => listOwnFields(db, one.organisationId, 'person');
+  const listed = async () => (await list()).fields;
 
   it('the last free place goes to one of them', async () => {
     await madeField(db, one);
@@ -62,14 +63,27 @@ describe.skipIf(!url)('two admins and one company’s fields', { timeout: 60_000
       await madeField(db, one),
       await madeField(db, one),
     ];
-    const was = [a.id, b.id, c.id];
+    const { order: seen } = await list();
     const second = await whileChanging(
       pg,
-      (other) => orderOwnFields(partOf(other), one, 'person', { was, ids: [b.id, a.id, c.id] }),
-      () => orderOwnFields(db, two, 'person', { was, ids: [a.id, c.id, b.id] }),
+      (other) => orderOwnFields(partOf(other), one, 'person', { seen, ids: [b.id, a.id, c.id] }),
+      () => orderOwnFields(db, two, 'person', { seen, ids: [a.id, c.id, b.id] }),
     );
     expect(second).toEqual({ ok: false, refused: 'changed' });
     expect((await listed()).map(({ id }) => id)).toEqual([b.id, a.id, c.id]);
+  });
+
+  it('a request that waits for the deletion does not bring the field back', async () => {
+    const given = newField({ key: crypto.randomUUID() });
+    const made = await createOwnField(db, one, given, RULES);
+    const id = made.ok ? made.field.id : '';
+    const again = await whileChanging(
+      pg,
+      (other) => deleteOwnField(partOf(other), two, id, 0),
+      () => createOwnField(db, one, given, RULES),
+    );
+    expect(again).toEqual({ ok: false, refused: 'deleted_meanwhile' });
+    expect(await listed()).toEqual([]);
   });
 
   it('a change that comes after the deletion finds nothing', async () => {

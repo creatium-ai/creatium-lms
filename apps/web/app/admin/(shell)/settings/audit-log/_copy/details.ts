@@ -57,7 +57,7 @@ const OWN_FIELD_PARTS: Readonly<Record<string, string>> = {
   name: 'name',
   options: 'choices',
   managersSee: 'whether team managers see it',
-  isUnique: 'whether two people can have the same',
+  isUnique: 'whether two people can have the same value',
 };
 const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   unit: UNIT_FIELDS,
