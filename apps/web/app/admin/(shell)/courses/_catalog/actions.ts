@@ -2,8 +2,17 @@
 
 import { CatalogEdit, CourseParams } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
-import { saveCatalogSetting } from '../../../../_api/course-catalog';
+import { fetchCatalogSetting, saveCatalogSetting } from '../../../../_api/course-catalog';
 import { coursePath } from '../_course/model';
+
+export async function readCatalogSetting(id: string): Promise<boolean | null> {
+  const course = CourseParams.safeParse({ courseId: id });
+  if (!course.success) {
+    return null;
+  }
+  const result = await fetchCatalogSetting(course.data.courseId);
+  return result.ok ? result.data.enabled : null;
+}
 
 export async function changeCatalogSetting(id: string, input: unknown): Promise<boolean> {
   const course = CourseParams.safeParse({ courseId: id });

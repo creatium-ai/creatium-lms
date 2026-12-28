@@ -44,5 +44,7 @@ export const DueDate = ({ iso }: { iso: string }): JSX.Element => (
  */
 export function LocalDate({ iso, ...look }: LocalDateProps): JSX.Element {
   const live = useSyncExternalStore(subscribe, inBrowser, onServer);
-  return <time dateTime={iso}>{format(iso, look, live ? undefined : UTC)}</time>;
+  // A calendar day has no time to convert to the reader's zone.
+  const local = live && iso.includes('T');
+  return <time dateTime={iso}>{format(iso, look, local ? undefined : UTC)}</time>;
 }

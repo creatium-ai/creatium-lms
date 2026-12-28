@@ -1,7 +1,6 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { completionCountsAt } from './completion-day.js';
 import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
 import { dueOfEnrolment, toDue } from './due.js';
 import { onlyMarked } from './mark-read.js';
@@ -29,7 +28,7 @@ export interface MySummary {
   reopened: number;
   dueSoon: number;
   timeSpentSeconds: number;
-  /** Oldest first, the month of `asOf` last. */
+  /** Oldest first, ending with the current month or a marked month already ahead of UTC. */
   months: { month: string; completed: number }[];
   lastUnfinishedCourseId?: string;
   recent: RecentlyIn[];
@@ -54,7 +53,7 @@ const mine = (db: Database, learner: Learner) =>
       title: courses.title,
       published: courses.published,
       completedAt: enrolments.completedAt,
-      countsAt: sql<Date | null>`${completionCountsAt}`.mapWith(enrolments.completedAt),
+      completedDay: enrolments.completedDay,
       onlyMarked,
       itemCounts,
       progress: attempts.progress,
@@ -95,13 +94,19 @@ function isDueSoon(row: Row, { asOf, dueSoonDays }: MySummaryRequest): boolean {
   return left >= 0 && left <= dueSoonDays * DAY_MS;
 }
 
-const monthOf = (at: Date): string => at.toISOString().slice(0, 'YYYY-MM'.length);
+const monthOf = (iso: string): string => iso.slice(0, 'YYYY-MM'.length);
 
 function monthsOf(rows: readonly Row[], { asOf, months }: MySummaryRequest): MySummary['months'] {
-  const finished = rows.flatMap(({ countsAt }) => (countsAt ? [monthOf(countsAt)] : []));
+  const finished = rows.flatMap(({ completedAt, completedDay }) =>
+    completedAt ? [monthOf(completedDay ?? completedAt.toISOString())] : [],
+  );
+  // A mark for today can already be in the next month east of UTC. Show it immediately.
+  const current = monthOf(asOf.toISOString());
+  const ahead = rows.some(({ completedDay }) => completedDay && monthOf(completedDay) > current);
   return Array.from({ length: months }, (_unused, index) => {
     const back = months - 1 - index;
-    const month = monthOf(new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth() - back)));
+    const at = Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth() + (ahead ? 1 : 0) - back);
+    const month = monthOf(new Date(at).toISOString());
     return { month, completed: finished.filter((each) => each === month).length };
   });
 }

@@ -9,10 +9,14 @@ import styles from '../paper/home.module.css';
 import { HomeSkills } from '../paper/HomeSkills';
 import { NoCourses } from '../paper/NoCourses';
 import { EmptyCard } from '../paper/parts';
+import { Welcome } from './Welcome';
 
 /** With no course to go on with, what they have done still counts. A new person has no numbers yet. */
 function NothingOpens({ home }: { home: LearnerHome }): JSX.Element {
   const { coach, courses, hasFinishedAll, hasHistory, hasMore, totals = null } = home;
+  if (!hasHistory && !hasFinishedAll && !courses?.length) {
+    return <Welcome coach={coach} />;
+  }
   return (
     <>
       <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} hasHistory={hasHistory} />

@@ -1,4 +1,10 @@
-import { PICTURE_MAX_BYTES, PictureBody, type PictureType } from '@open-lms/contracts';
+import { measured } from '../website-brand/picture-size.js';
+import {
+  ICON_MAX_EDGE,
+  PICTURE_MAX_BYTES,
+  PictureBody,
+  type PictureType,
+} from '@open-lms/contracts';
 import { checkCompanyStorage, type BrandPictureKind, type Database } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
@@ -24,13 +30,19 @@ const refused = (message: string) =>
   ]);
 
 /** The picture's bytes, once they are what the caller says they are. */
-export function pictureOf({ contentType, data }: PictureBody) {
+export function pictureOf({ contentType, data }: PictureBody, kind?: BrandPictureKind) {
   const bytes = Buffer.from(data, 'base64');
   if (bytes.length > PICTURE_MAX_BYTES) {
     throw refused('The picture is too large');
   }
   if (!looksLike(contentType, bytes)) {
     throw refused('The file is not a picture of that type');
+  }
+  if (kind === 'icon') {
+    const size = measured(bytes);
+    if (!size || !size.width || size.width !== size.height || size.width > ICON_MAX_EDGE) {
+      throw refused(`The tab icon must be square and at most ${ICON_MAX_EDGE} pixels wide`);
+    }
   }
   return { contentType, bytes };
 }

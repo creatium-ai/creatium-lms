@@ -105,7 +105,9 @@ describe('the month chart of a learner', () => {
   it.each(NIGHTS.map((night) => [nameOf(night), night] as const))(
     'counts the course at once when it is marked in %s',
     (_, night) => {
-      expect(allOf(saidThen.get(night)?.months ?? {})).toBe(1);
+      const months = saidThen.get(night)?.months ?? {};
+      expect(allOf(months)).toBe(1);
+      expect(months[monthOf(night.here)]).toBe(1);
     },
   );
 

@@ -52,7 +52,9 @@ function Standing({ lesson, due }: StandingProps): JSX.Element {
   const done = lesson.state === 'completed';
   return (
     <div className={styles.standing}>
-      <p role="status">{done ? <CompletedOn at={lesson.completedAt} /> : null}</p>
+      <p role="status">
+        {done ? <CompletedOn at={lesson.completedDay ?? lesson.completedAt} /> : null}
+      </p>
       {done ? null : <ToDo lesson={lesson} due={due} />}
     </div>
   );

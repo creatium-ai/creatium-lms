@@ -30,6 +30,8 @@ export function marked(inside: ReactNode, mark: PageMark): ReactNode {
       return <span {...colored(mark.type, mark.attrs.color)}>{inside}</span>;
     case 'highlight':
       return <mark {...colored(mark.type, mark.attrs.color)}>{inside}</mark>;
+    case 'font':
+      return <span data-word-font={mark.attrs.name}>{inside}</span>;
     case 'size':
       return <span data-size={mark.attrs.size}>{inside}</span>;
     default: {
