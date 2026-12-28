@@ -17,34 +17,35 @@ const lessonAt = (courseId: string, itemId: string): string => `${at(courseId)}/
 const refused = (code: string, status: number) =>
   ({ ok: false, failure: { code, status, requestId: null } }) as const;
 const NOT_FOUND = refused('not_found', 404);
+/** Not a word of the API, which says the same of a course and of a lesson that is not there. */
+const COURSE_GONE = refused('course_not_found', 404);
 
 const known = <T>(data: T | null): ClientResult<T> =>
   data === null ? NOT_FOUND : { ok: true, data };
 
 /** Whoever may not change courses any more hears the same as for a course that is not there. */
-const asGone = <T>(result: ClientResult<T>): ClientResult<T> =>
-  !result.ok && result.failure.code === 'forbidden' ? NOT_FOUND : result;
+const isGone = <T>(result: ClientResult<T>): boolean =>
+  !result.ok && ['forbidden', 'not_found'].includes(result.failure.code);
 
-const readPreview = async (courseId: string): Promise<ClientResult<MyOutline>> =>
-  asGone(
-    await callLearnerApi({
-      method: 'GET',
-      path: `${at(courseId)}/outline`,
-      shape: MyOutline,
-    }),
-  );
+async function readPreview(courseId: string): Promise<ClientResult<MyOutline>> {
+  const path = `${at(courseId)}/outline`;
+  const result = await callLearnerApi({ method: 'GET', path, shape: MyOutline });
+  return isGone(result) ? COURSE_GONE : result;
+}
 
-const openLesson = async (
+/** With a lesson that is not there, the whole course may be gone: that is something else to say. */
+async function openLesson(
   courseId: string,
   itemId: string,
-): Promise<ClientResult<ItemLaunchResponse>> =>
-  asGone(
-    await callLearnerApi({
-      method: 'POST',
-      path: `${lessonAt(courseId, itemId)}/open`,
-      shape: ItemLaunchResponse,
-    }),
-  );
+): Promise<ClientResult<ItemLaunchResponse>> {
+  const path = `${lessonAt(courseId, itemId)}/open`;
+  const result = await callLearnerApi({ method: 'POST', path, shape: ItemLaunchResponse });
+  if (!isGone(result)) {
+    return result;
+  }
+  const course = await readPreview(courseId);
+  return course.ok ? NOT_FOUND : course;
+}
 
 /** A file that is not there any more: the player opens the lesson again, as it is by now. */
 async function playbackOf(courseId: string, itemId: string): Promise<ClientResult<Playback>> {
