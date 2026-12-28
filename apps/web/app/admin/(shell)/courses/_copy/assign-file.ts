@@ -101,6 +101,13 @@ const EMAIL_WAITS =
   'It waits for people who are not invited yet, and for courses that are not published.';
 export const EMAILS_ON = `People get one email about their new courses, about 10 minutes after you save. ${EMAIL_WAITS}`;
 export const EMAILS_OFF = 'Nobody gets an email about this. Course emails are turned off.';
+/** Whether anybody gets an email: not for a course they have already, only in another way. */
+export const emailsSomeone = ({ counts, courseEmails }: AssignFileCheckResponse): boolean =>
+  courseEmails && counts.new + counts.returns > 0;
+/** For course emails that are on, when nobody of the file gets one. */
+export const EMAILS_NONE = 'Nobody gets an email about this: they have these courses already.';
+export const noEmails = ({ courseEmails }: AssignFileCheckResponse): string =>
+  courseEmails ? EMAILS_NONE : EMAILS_OFF;
 export const EMAILS_SENT = `People get one email about their new courses in about 10 minutes. ${EMAIL_WAITS}`;
 export const NOTHING_NEW = 'Nothing to save: every line that can be used is assigned already.';
 export const NOTHING_GOOD = 'No line can be used, so there is nothing to save.';

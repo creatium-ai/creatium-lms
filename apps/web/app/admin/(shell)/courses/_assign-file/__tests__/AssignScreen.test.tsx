@@ -211,6 +211,12 @@ describe('what the check says', () => {
     expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
   });
 
+  it('promises no email to people who have the courses already in another way', async () => {
+    await checked(checkOf([row(2, { outcome: 'also' })], { courseEmails: true }));
+    expect(screen.getByText(C.EMAILS_NONE)).toBeTruthy();
+    expect(screen.queryByText(C.EMAILS_ON)).toBeNull();
+  });
+
   it('says so when no line can be used', async () => {
     await checked(checkOf([row(2, { outcome: 'refused', reason: 'no_course' })]));
     expect(screen.getAllByText(new RegExp(C.NOTHING_GOOD))).toHaveLength(2);
@@ -281,6 +287,20 @@ describe('saving', () => {
     await heading('2 assignments saved');
     expect(screen.getByText('1 was assigned already.')).toBeTruthy();
     expect(sendAssign).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not say that nothing was saved when only the later try found a change', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(sendAssign)
+      .mockResolvedValueOnce(refusal('unreachable'))
+      .mockResolvedValue(refusal('conflict', [IMPORT_CHANGED_SINCE]));
+    await checked(checkOf([row(2)]));
+    save();
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    await heading(C.UNSURE_TITLE);
+    const said = screen.getByRole('alert').textContent;
+    expect(said).toContain(C.UNSURE);
+    expect(said).not.toMatch(/nothing was saved/i);
   });
 
   it('does not say that it was saved, or not, when nobody can tell', async () => {

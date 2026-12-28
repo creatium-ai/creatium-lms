@@ -48,7 +48,7 @@ export function Done(props: DoneProps): JSX.Element {
         {others ? <S.Soft>{others}</S.Soft> : null}
       </S.Heading>
       {saved > 0 ? (
-        <Notice tone="info">{check.courseEmails ? C.EMAILS_SENT : C.EMAILS_OFF}</Notice>
+        <Notice tone="info">{C.emailsSomeone(check) ? C.EMAILS_SENT : C.noEmails(check)}</Notice>
       ) : null}
       <AboutMarks check={check} />
       <S.Buttons>

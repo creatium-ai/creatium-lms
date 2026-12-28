@@ -49,7 +49,11 @@ function AboutFile({ check }: { check: AssignFileCheckResponse }): JSX.Element {
 
 /** Whether people are emailed. That cannot be taken back, so it stands out when they are. */
 const Emails = ({ check }: { check: AssignFileCheckResponse }): JSX.Element =>
-  check.courseEmails ? <Notice tone="info">{C.EMAILS_ON}</Notice> : <S.Soft>{C.EMAILS_OFF}</S.Soft>;
+  C.emailsSomeone(check) ? (
+    <Notice tone="info">{C.EMAILS_ON}</Notice>
+  ) : (
+    <S.Soft>{C.noEmails(check)}</S.Soft>
+  );
 
 /** Why there is nothing to save. */
 export const nothingText = ({ counts }: AssignFileCheckResponse): string =>
