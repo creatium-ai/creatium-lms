@@ -29,7 +29,7 @@ export const dueColumns = (due: DueValues) => ({
   dueDays: due.kind === 'relative' ? due.days : null,
 });
 
-const sameDue = (one: DueValues, other: DueValues): boolean => {
+export const sameDue = (one: DueValues, other: DueValues): boolean => {
   const [mine, theirs] = [dueColumns(one), dueColumns(other)];
   return mine.dueDays === theirs.dueDays && mine.dueAt?.getTime() === theirs.dueAt?.getTime();
 };

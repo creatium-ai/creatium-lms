@@ -11,6 +11,7 @@ const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export interface OrganisationAudit {
   'skill.created': Record<string, never>;
   'skill.renamed': Record<string, never>;
+  'organisation.created': Record<string, never>;
   'organisation.closed': Record<string, never>;
   'organisation.reopened': Record<string, never>;
   'organisation.renamed': Record<string, never>;
@@ -20,6 +21,9 @@ export interface OrganisationAudit {
   'organisation.move_finished': Record<string, never>;
   'organisation.move_canceled': Record<string, never>;
   'organisation.moved_here': Record<string, never>;
+  /** The operator says which sign-in service opens the company. The record does not name it. */
+  'organisation.sign_in_service_set': Record<string, never>;
+  'organisation.sign_in_service_removed': Record<string, never>;
   /** The operator let an account of the company's own sign-in service open other LMSs again. */
   'organisation.account_released': Released;
   'organisation.setup_completed': SetupChange;
@@ -30,6 +34,7 @@ const none = (): Record<string, never> => ({});
 export const ORGANISATION_DETAILS = {
   'skill.created': none,
   'skill.renamed': none,
+  'organisation.created': none,
   'organisation.closed': none,
   'organisation.reopened': none,
   'organisation.renamed': none,
@@ -39,6 +44,8 @@ export const ORGANISATION_DETAILS = {
   'organisation.move_finished': none,
   'organisation.move_canceled': none,
   'organisation.moved_here': none,
+  'organisation.sign_in_service_set': none,
+  'organisation.sign_in_service_removed': none,
   // Some directories have the user name in the id. That is left out.
   'organisation.account_released': ({ account = '' }: Released): Released =>
     UUID.test(account) ? { account } : {},
@@ -50,6 +57,7 @@ export const ORGANISATION_DETAILS = {
 export const ORGANISATION_TARGETS = {
   'skill.created': 'skill',
   'skill.renamed': 'skill',
+  'organisation.created': 'organisation',
   'organisation.closed': 'organisation',
   'organisation.reopened': 'organisation',
   'organisation.renamed': 'organisation',
@@ -59,6 +67,8 @@ export const ORGANISATION_TARGETS = {
   'organisation.move_finished': 'organisation',
   'organisation.move_canceled': 'organisation',
   'organisation.moved_here': 'organisation',
+  'organisation.sign_in_service_set': 'organisation',
+  'organisation.sign_in_service_removed': 'organisation',
   'organisation.account_released': 'organisation',
   'organisation.setup_completed': 'organisation',
 } as const satisfies Record<keyof OrganisationAudit, string>;

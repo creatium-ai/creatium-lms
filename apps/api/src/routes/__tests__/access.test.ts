@@ -35,6 +35,12 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/import', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
+  ['get', '/courses/:courseId/survey', 'courses.manage'],
+  ['put', '/courses/:courseId/survey', 'courses.manage'],
+  ['get', '/courses/:courseId/survey/questions/:questionId/texts', 'courses.manage'],
+  ['get', '/me/courses/:courseId/survey', 'signed-in'],
+  ['post', '/me/courses/:courseId/survey', 'signed-in'],
+  ['post', '/me/courses/:courseId/survey/skip', 'signed-in'],
   ['get', '/courses/:courseId/content', 'courses.manage'],
   // What is written around a package, and a picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],

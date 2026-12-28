@@ -172,6 +172,20 @@ describe('an assignment', () => {
     expect((await change({ due: NO_DUE, dueWas: due })).status).toBe(200);
   });
 
+  it('says in the log that a due date changed only when it is another one', async () => {
+    const path = await to.path();
+    const id = await to.give(path, toPerson((await w.actor()).id));
+    const save = async (due: object) =>
+      (await admin.call('patch', assignments(path, `/${id}`), { due })).status;
+    const before = w.logLines().length;
+
+    const due = { kind: 'relative', days: 9 };
+    expect([await save(due), await save(due), await save(NO_DUE)]).toEqual([200, 200, 200]);
+
+    const said = w.logLines().slice(before);
+    expect(said.filter(({ msg }) => msg === 'learning path due date changed')).toHaveLength(2);
+  });
+
   it('takes the path away with it, and what was completed counts when it is given again', async () => {
     const learner = await w.actor();
     const course = await to.course('Safety');
@@ -208,13 +222,15 @@ describe('an assignment', () => {
 
 it('logs each change by its ids only, and nothing when nothing changed', async () => {
   const learner = toPerson((await w.actor()).id);
-  const path = await to.path([], 'Private title');
+  const course = await to.course('Safety');
+  const path = await to.path([course], 'Private title');
   const before = w.logLines().length;
   const given = await to.give(path, learner);
   await to.assign(path, learner);
   await admin.call('patch', assignments(path, `/${given}`), { due: { kind: 'relative', days: 9 } });
   await admin.call('delete', assignments(path, `/${given}`));
   await admin.call('delete', assignments(path, `/${given}`));
+  await admin.call('put', `/learning-paths/${path}/courses`, { courseIds: [] });
   await admin.call('put', `/learning-paths/${path}/courses`, { courseIds: [] });
 
   const lines = w.logLines().slice(before);

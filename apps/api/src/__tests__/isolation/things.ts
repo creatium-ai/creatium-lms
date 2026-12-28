@@ -183,7 +183,11 @@ async function videoToWatch(
 }
 
 /** Puts the bytes of `playedCourse` in storage. */
-export async function storeVideo(db: Db, media: ObjectStore, things: Things): Promise<void> {
+export async function storeVideo(
+  db: Db,
+  media: ObjectStore,
+  things: Pick<Things, 'playedCourse'>,
+): Promise<void> {
   const isIts = eq(schema.videos.courseId, things.playedCourse);
   const bytes = Buffer.from('video');
   const [{ storageKey }] = await db

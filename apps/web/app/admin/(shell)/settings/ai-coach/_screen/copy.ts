@@ -17,11 +17,19 @@ export const COPY = {
   pictureHint: 'SVG, PNG, JPG or WebP. A portrait with a clear background looks best.',
   choosePicture: 'Choose a picture',
   removePicture: 'Remove',
+  pictureChanged:
+    'The picture was changed after you opened this page, so your change to it was not saved.',
+  thereNow: 'The picture there now',
+  noneNow: 'It was removed, so there is none now.',
+  replaceAnyway: 'Use mine anyway',
+  removeAnyway: 'Remove it anyway',
+  keepTheirs: 'Leave it as it is',
   unreadable: 'This file could not be read as a picture. Choose an SVG, PNG, JPG or WebP file.',
   tooLarge: BRAND_COPY.tooLarge,
 } as const;
 
-const FAILURES: Readonly<Record<ChangeFailure, string>> = {
+const FAILURES: Readonly<Record<ChangeFailure | 'picture_changed', string>> = {
+  picture_changed: COPY.pictureChanged,
   invalid: 'Something here could not be saved. Check the name, the link and the picture.',
   refused: 'Your account may not change this. Ask an administrator.',
   signed_out: 'You are signed out. Sign in again, then try once more.',
@@ -32,4 +40,4 @@ const FAILURES: Readonly<Record<ChangeFailure, string>> = {
   unreachable: 'No answer came back, so it may not be saved. Reload the page to check.',
 };
 
-export const failureOf = (kind: ChangeFailure): string => FAILURES[kind];
+export const failureOf = (kind: keyof typeof FAILURES): string => FAILURES[kind];

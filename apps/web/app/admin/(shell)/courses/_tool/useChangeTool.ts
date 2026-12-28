@@ -21,13 +21,14 @@ const openedBy = ({ content }: Course): Opened =>
 type Step = 'form' | 'question' | null;
 
 /** Sends the chosen tool, and holds what came of it. */
-function useSend(courseId: string) {
+function useSend(courseId: string, onSend: () => void) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>({});
   const [isDone, setIsDone] = useState(false);
   const send = async (chosen: Opened): Promise<boolean> => {
     setBusy(true);
+    onSend();
     const result = await changeToolAction(courseId, chosen).catch((): ChangeToolResult => ({
       kind: 'unreachable',
     }));
@@ -47,12 +48,15 @@ function useSend(courseId: string) {
   return { busy, setBusy, refusal, isDone, send, forget };
 }
 
-/** Another tool for a course, or another link in the same one, with a question where scores go. */
-export function useChangeTool(course: Course, learners: Learners) {
+/**
+ * Another tool for a course, or another link in the same one, with a question where scores go.
+ * `onSend` hears of each change as it is sent: it can be saved without an answer.
+ */
+export function useChangeTool(course: Course, learners: Learners, onSend: () => void) {
   const now = openedBy(course);
   const [step, setStep] = useState<Step>(null);
   const [chosen, setChosen] = useState(now);
-  const { setBusy, send, forget, ...sent } = useSend(course.id);
+  const { setBusy, send, forget, ...sent } = useSend(course.id, onSend);
 
   const open = () => {
     forget();

@@ -33,6 +33,9 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   content: 'content',
   inOrder: 'lesson order',
   catalog: 'catalog visibility',
+  enabled: 'whether it asks for feedback',
+  withNames: 'whether answers show names',
+  questions: 'feedback questions',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };

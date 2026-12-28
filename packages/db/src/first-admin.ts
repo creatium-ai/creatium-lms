@@ -1,6 +1,8 @@
 import { and, asc, eq, exists, inArray, isNotNull, isNull, ne, notLike, sql } from 'drizzle-orm';
+import { nobodyIn } from './audit-actor.js';
+import { recordAudit, type Transaction } from './audit.js';
+import { BOOTSTRAP_SOURCE, moveRoleTo, type Holder } from './first-admin-role.js';
 import { checkPeopleAdded } from './people/capacity.js';
-import { insertRole } from './people/roles.js';
 import { SAMPLE_ORGANISATION_ID } from './sample-data/ids.js';
 import * as schema from './schema.js';
 import { mappingSource } from './sign-in-groups.js';
@@ -26,16 +28,8 @@ export interface FirstAdmin {
 export type FirstAdminResult =
   'granted' | 'ignored' | 'deactivated' | 'ambiguous' | 'sample' | 'closed';
 
-const BOOTSTRAP_SOURCE = 'bootstrap';
 // Any fixed number: it only has to be the same for every server that starts at once.
 const BOOTSTRAP_LOCK = 7_410_265_113;
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
-
-interface Holder {
-  id: string;
-  organisationId: string;
-}
 
 async function hasSignedInHolder(tx: Transaction, roles: readonly string[]): Promise<boolean> {
   const holder = tx
@@ -85,8 +79,13 @@ async function firstOrganisation(tx: Transaction, name: string): Promise<string 
   if (existing) {
     return existing.closedAt ? undefined : existing.id;
   }
-  const [created] = await tx.insert(organisations).values({ name }).returning();
-  return created.id;
+  const [{ id }] = await tx.insert(organisations).values({ name }).returning();
+  await recordAudit(tx, nobodyIn(id), {
+    action: 'organisation.created',
+    targetId: id,
+    details: {},
+  });
+  return id;
 }
 
 // Looked up across the install, as sign-in does: a second row for the address would link nobody.
@@ -127,37 +126,12 @@ async function createHolder(tx: Transaction, first: FirstAdmin): Promise<Holder 
     .insert(users)
     .values({ organisationId, email: sql`lower(${first.email})`, source: BOOTSTRAP_SOURCE })
     .returning({ id: users.id });
+  await recordAudit(tx, nobodyIn(organisationId), {
+    action: 'person.created',
+    targetId: person.id,
+    details: {},
+  });
   return { id: person.id, organisationId };
-}
-
-async function moveRoleTo(tx: Transaction, holder: Holder, role: string): Promise<void> {
-  const open = tx
-    .select({ id: organisations.id })
-    .from(organisations)
-    .where(isNull(organisations.closedAt));
-  // An earlier call with a mistyped address: remove the person it made, and any role it gave.
-  await tx
-    .delete(users)
-    .where(
-      and(
-        inArray(users.organisationId, open),
-        eq(users.source, BOOTSTRAP_SOURCE),
-        isNull(users.externalId),
-        ne(users.id, holder.id),
-      ),
-    );
-  await tx
-    .delete(roleAssignments)
-    .where(
-      and(
-        inArray(roleAssignments.organisationId, open),
-        eq(roleAssignments.source, BOOTSTRAP_SOURCE),
-        eq(roleAssignments.role, role),
-        ne(roleAssignments.userId, holder.id),
-      ),
-    );
-  const system = { organisationId: holder.organisationId, id: null, requestId: null };
-  await insertRole(tx, system, { userId: holder.id, role, source: BOOTSTRAP_SOURCE });
 }
 
 /**
