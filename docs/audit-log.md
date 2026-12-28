@@ -50,9 +50,9 @@ old or the new name.
 
 There are four exceptions:
 
-- When a course, a learning path, a team or division, a group, or a field of your own is deleted,
-  the record keeps the name it had, so you can still see what it was. A person's name is never kept. What was deleted
-  before this was added stays without a name.
+- When a course, a learning path, a team or division, a group, or a field of your own is deleted, the
+  record keeps the name it had, so you can still see what it was. A person's name is never kept.
+  What was deleted before this was added stays without a name.
 - When somebody marks a course as completed by hand, the record keeps the day and the reason they
   wrote. Both stay in the log for good, also after the completion is undone.
 - A renamed course category keeps the old and the new name.
