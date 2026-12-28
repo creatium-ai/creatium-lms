@@ -1,10 +1,18 @@
 import type { AssignFileNote, AssignFileReason, AssignFileRow } from '@open-lms/contracts';
 import { lineLabel, number } from '../../people/_copy/import';
 import { readableDate } from '../_course/model';
+import { dueOn } from '../_due/due-copy';
 
-/** The days a line gives, in words, so that a day and a month in the wrong order are seen. */
-export const daysText = ({ due, ends }: Pick<AssignFileRow, 'due' | 'ends'>): string =>
-  [due ? `Due ${readableDate(due)}` : '', ends ? `Access ends ${readableDate(ends)}` : '']
+/**
+ * The days a line gives, in words, so that a day and a month in the wrong order are seen. A due
+ * date that does not count is not shown as if it did.
+ */
+export const daysText = ({
+  due,
+  ends,
+  earlierDue: byRule,
+}: Pick<AssignFileRow, 'due' | 'ends' | 'earlierDue'>): string =>
+  [due && !byRule ? dueOn(due) : '', ends ? `Access ends ${readableDate(ends)}` : '']
     .filter(Boolean)
     .join(' · ');
 
@@ -16,11 +24,12 @@ export const NOTES: Readonly<Record<AssignFileNote, string>> = {
   not_signed_in: 'Has not signed in yet.',
   keeps_days: 'The file has another date. It is not used.',
   keeps_end: 'The day their access ends stays as it is.',
+  completed: 'They completed it before, and that stays.',
   access_ended: 'Their access has ended. Change that on the People tab of the course.',
 };
 
 const REASONS: Readonly<Record<AssignFileReason, string>> = {
-  extra_cells: 'It has more cells than there are columns. Put quotes around a cell with a comma.',
+  extra_cells: 'This line is split in the wrong place. Put quotes around a cell that has a comma in it.',
   no_person: 'It has no email.',
   unknown_person: 'This email is not in People. Check it, or add them first.',
   deactivated: 'This person is deactivated. Reactivate them first.',
@@ -48,7 +57,7 @@ export const reasonText = ({ reason, otherLine }: AssignFileRow): string => {
 
 /** In a few words, for a count of each. */
 const REASONS_IN_SHORT: Readonly<Record<AssignFileReason, string>> = {
-  extra_cells: 'Too many cells',
+  extra_cells: 'Split in the wrong place',
   no_person: 'No email',
   unknown_person: 'Email not in People',
   deactivated: 'Person is deactivated',

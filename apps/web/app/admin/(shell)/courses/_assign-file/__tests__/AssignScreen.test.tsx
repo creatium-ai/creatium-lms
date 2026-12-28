@@ -26,7 +26,7 @@ vi.mock('../../../people/_import/csv-file', async (original) => ({
 }));
 
 const TO_ASSIGN = C.saveTitle(0);
-const SEEN = 'a'.repeat(64);
+const SEEN = 'a'.repeat(128);
 const row = (line: number, changes: Partial<AssignFileRow> = {}): AssignFileRow => ({
   line,
   typed: { email: 'ana@example.com', course: 'Fire safety', due: '', ends: '' },
@@ -34,6 +34,7 @@ const row = (line: number, changes: Partial<AssignFileRow> = {}): AssignFileRow 
   courseTitle: 'Fire safety',
   due: null,
   ends: null,
+  earlierDue: null,
   outcome: 'new',
   notes: [],
   ...changes,
@@ -217,6 +218,25 @@ describe('what the check says', () => {
     expect(screen.queryByText(C.EMAILS_ON)).toBeNull();
   });
 
+  it('says which day counts when it is not the one in the file', async () => {
+    const late = row(2, { outcome: 'also', due: '2027-06-30', earlierDue: '2027-03-01' });
+    await checked(checkOf([late], { daysNotUsed: 1 }));
+    const [line] = lines(TO_ASSIGN);
+    expect(line).toContain('makes this due on 1 Mar 2027. The earliest date counts.');
+    expect(line).not.toContain('30 Jun');
+    expect(screen.getByText(C.daysWarning(1))).toBeTruthy();
+  });
+
+  it('promises no email to people who completed the course they get back', async () => {
+    const back = row(2, { outcome: 'returns', notes: ['completed'] });
+    await checked(checkOf([back], { courseEmails: true }));
+    expect(screen.getByText(C.EMAILS_NONE)).toBeTruthy();
+    expect(lines(C.RETURNS_TITLE)[0]).toContain(L.NOTES.completed);
+    cleanup();
+    await checked(checkOf([back, row(3, { outcome: 'returns' })], { courseEmails: true }));
+    expect(screen.getByText(C.EMAILS_ON)).toBeTruthy();
+  });
+
   it('says so when no line can be used', async () => {
     await checked(checkOf([row(2, { outcome: 'refused', reason: 'no_course' })]));
     expect(screen.getAllByText(new RegExp(C.NOTHING_GOOD))).toHaveLength(2);
@@ -247,8 +267,12 @@ describe('saving', () => {
   it('sends the key of the check once, also on a double click, and says what was saved', async () => {
     vi.mocked(sendAssign).mockResolvedValue(saved({ assigned: 1, existing: 2, leftOut: 1 }));
     await checked(checkOf([row(2)]));
-    save();
-    fireEvent.click(document.body);
+    const press = button('Save 1 assignment');
+    // Both land before the page has shown the first one, so the button is still there.
+    act(() => {
+      press.click();
+      press.click();
+    });
     const done = await heading('1 assignment saved');
     expect(document.activeElement).toBe(done);
     expect(screen.getByText('2 were assigned already. 1 line left out.')).toBeTruthy();

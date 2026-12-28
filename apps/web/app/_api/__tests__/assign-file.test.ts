@@ -7,7 +7,7 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined })
 
 const API = 'http://api.test';
 const FILE = 'email,course\nana@example.com,Fire safety\n';
-const SEEN = 'a'.repeat(64);
+const SEEN = 'a'.repeat(128);
 const CHECK = {
   encoding: 'utf-8',
   ignoredColumns: [],

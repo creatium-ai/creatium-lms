@@ -24,6 +24,8 @@ ben@example.com,Fire safety,2027-01-31,2027-06-30
 | `access ends` | No     | The last day they can open the course                                        |
 
 - Dates are used for new assignments only. To change one, open the course and go to its **People** tab.
+- [The earliest due date counts](course-due-dates.md). When a group or team makes the course due earlier, the page says which
+  day that is.
 - A file can hold up to 20,000 lines and 5 MB. In Excel or Google Sheets, save it as CSV first.
 - People have to be in the LMS already. [Import them](getting-started.md) before you assign courses.
 - Capital letters and extra spaces in a title do not matter.
@@ -57,11 +59,11 @@ page then lets you check the same file again.
 - If [course emails](course-emails.md) are on, each person gets one email with all their new courses
   about 10 minutes later.
 - The [audit log](audit-log.md) has a record for each person and course.
-- It needs the permission to assign courses (`enrolments.manage`), which admins have.
+- It is for admins.
 
 ## In the API
 
-Send the file as `text/csv`.
+Send the file as `text/csv`. It needs the permission `enrolments.manage`.
 
 - `POST /enrolments/spreadsheet/check` says what each line would do, and gives a key, `seen`.
 - `POST /enrolments/spreadsheet?seen=...` saves it. When the file would by now do something else, the

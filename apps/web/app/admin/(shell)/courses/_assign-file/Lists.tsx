@@ -9,6 +9,7 @@ import * as S from '../../people/_import/styles';
 import { lineLabel } from '../../people/_copy/import';
 import * as C from '../_copy/assign-file';
 import * as L from '../_copy/assign-lines';
+import { earlierDue } from '../_due/due-copy';
 import { hasMarks, leftOutRows } from './left-out';
 import * as A from './styles';
 
@@ -62,6 +63,7 @@ function What({ row }: { row: AssignFileRow }): JSX.Element {
     <S.Who>
       <b>{course}</b>
       {days ? <span>{days}</span> : null}
+      {row.earlierDue ? <span>{earlierDue(row.earlierDue)}</span> : null}
       {row.outcome === 'also' ? <span>{L.ALSO_NOTE}</span> : null}
       {row.notes.map((note) => (
         <span key={note}>{L.NOTES[note]}</span>

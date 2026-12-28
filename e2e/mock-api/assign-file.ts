@@ -109,7 +109,7 @@ function personOf(typed: string, people: readonly Person[]): Person | AssignFile
 }
 
 type Row = Pick<AssignFileRow, 'line' | 'typed' | 'person' | 'courseTitle'>;
-const EMPTY = { due: null, ends: null, notes: [] };
+const EMPTY = { due: null, ends: null, earlierDue: null, notes: [] };
 const refused = (row: Row, reason: AssignFileReason): Judged => ({
   ...{ ...row, ...EMPTY, outcome: 'refused', reason },
 });
@@ -130,7 +130,7 @@ function assign(row: Row, person: Person, course: Course, held: Enrolled | undef
     ...(course.published ? [] : ['not_published' as const]),
     ...(person.status === 'invited' ? ['not_signed_in' as const] : []),
   ];
-  return { ...row, ...days, outcome, notes, found: { person, course, ...days } };
+  return { ...row, ...days, earlierDue: null, outcome, notes, found: { person, course, ...days } };
 }
 
 function judge({ line, typed }: FileLine, { people, courses, rowOf }: Company): Judged {
@@ -187,7 +187,8 @@ function weigh(text: string, company: Company, courseEmails: boolean) {
   const given = judged.flatMap(({ found }) => found ?? []);
   const seen = createHash('sha256')
     .update(JSON.stringify([text, given.map(({ person, course }) => [person.id, course.id])]))
-    .digest('hex');
+    .digest('hex')
+    .repeat(2);
   const check: AssignFileCheckResponse = {
     encoding: 'utf-8',
     ignoredColumns: file.ignored,
