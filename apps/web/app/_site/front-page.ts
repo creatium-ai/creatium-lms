@@ -1,6 +1,7 @@
 import 'server-only';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { DEFAULT_ICON } from '../_brand/default-icon';
 import { SITE_SIGN_IN_PATH } from '../admin/_entry/copy';
 import { answer, escape, fill, logo, mainButton } from './document';
 import { siteBrand, type SiteBrand } from './settings';
@@ -50,7 +51,7 @@ function values(brand: SiteBrand, signUp: boolean): Record<string, string> {
     logoText: lightText,
     logoOnDark: dark,
     logoOnDarkText: darkText,
-    mark: escape(brand.mark),
+    mark: escape(brand.mark ?? DEFAULT_ICON),
     ownerLink: ownerUrl
       ? `<a href="${escape(ownerUrl.href)}" style="color: #ffffff; ${LINK}">${escape(ownerUrl.host)}</a>`
       : '',

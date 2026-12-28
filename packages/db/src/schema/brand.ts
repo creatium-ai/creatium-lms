@@ -47,6 +47,7 @@ export const learnerBackgrounds = pictureTable('learner_backgrounds');
 
 /** The organisation's logo. No row means its name is written out. */
 export const brandLogos = pictureTable('brand_logos');
+export const brandIcons = pictureTable('brand_icons');
 
 /** The picture on the company's own sign-in page. No row means the standard photo. */
 export const signInPictures = pictureTable('sign_in_pictures');

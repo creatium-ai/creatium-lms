@@ -90,7 +90,8 @@ describe('tools/list', () => {
       expect(tool.annotations?.readOnlyHint).toBe(true);
       const fields = Object.keys(tool.inputSchema.properties ?? {}).sort();
       if (tool.name === 'list_my_courses') {
-        expect(fields).toEqual(['cursor', 'limit']);
+        expect(fields).toEqual(['cursor', 'limit', 'pathDates']);
+        expect(tool.inputSchema.required ?? []).not.toContain('pathDates');
       } else if (['get_course', 'get_my_progress'].includes(tool.name)) {
         expect(fields).toEqual(['courseId']);
         expect(tool.inputSchema.required ?? []).toEqual(

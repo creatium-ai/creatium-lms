@@ -11,7 +11,7 @@ interface Sent {
 }
 
 /** A server that keeps count as the real one does; `answers` come first, one per request. */
-function player(answers: (Answer | 'unreachable')[] = []) {
+function player(answers: (Answer | 'unreachable')[] = [], delay = Promise.resolve()) {
   const sent: Sent[] = [];
   const events: PlayerEvent[] = [];
   const waits: number[] = [];
@@ -22,7 +22,7 @@ function player(answers: (Answer | 'unreachable')[] = []) {
     notify: (event) => void events.push(event),
     wait: (milliseconds) => {
       waits.push(milliseconds);
-      return Promise.resolve();
+      return delay;
     },
     post: async (body, { leaving }) => {
       // As a browser does: 64 KiB of such requests on their way at a time, or the call fails.
@@ -54,6 +54,26 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 const valuesOf = ({ calls }: Sent) => calls.map((call) => call.value);
 
 describe('sending what the content set', () => {
+  it('resumes after a hidden save without waiting for the old retry timer', async () => {
+    const timer = Promise.withResolvers<void>();
+    const p = player(['unreachable'], timer.promise);
+    p.add('first');
+    p.sender.commit(false);
+    await settled();
+    expect(p.waits).toEqual([1_000]);
+    p.sender.leave(false);
+    await settled();
+    expect(p.events.at(-1)).toEqual({ event: 'saved' });
+    p.sender.comeBack();
+    p.add('next');
+    p.sender.commit(false);
+    await settled();
+    expect(p.sent.map(valuesOf)).toEqual([['first'], ['first'], ['next']]);
+    timer.resolve();
+    await settled();
+    expect(p.sent).toHaveLength(3);
+  });
+
   it('sends each call once, counted from the start of the session', async () => {
     const p = player();
     p.add('a', 'b');
