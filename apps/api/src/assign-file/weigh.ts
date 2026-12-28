@@ -1,4 +1,4 @@
-import { type AssignFileOutcome } from '@open-lms/contracts';
+import { type AssignFileCheckResponse, type AssignFileOutcome } from '@open-lms/contracts';
 import {
   databaseNow,
   heldAmong,
@@ -61,5 +61,16 @@ export async function weighLines(
   });
 }
 
-export const howMany = (judged: readonly Judged[], outcome: AssignFileOutcome): number =>
-  judged.filter((one) => one.outcome === outcome).length;
+type Counts = AssignFileCheckResponse['counts'];
+
+export function countsOf(judged: readonly Judged[]): Counts {
+  const howMany = (outcome: AssignFileOutcome): number =>
+    judged.filter((one) => one.outcome === outcome).length;
+  return {
+    new: howMany('new'),
+    returns: howMany('returns'),
+    also: howMany('also'),
+    existing: howMany('existing'),
+    refused: howMany('refused'),
+  };
+}

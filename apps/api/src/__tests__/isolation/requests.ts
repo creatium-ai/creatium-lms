@@ -20,6 +20,8 @@ const DUE = { kind: 'none' };
 const NO_WEBSITE = () => ({ address: 'website.invalid' });
 const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
+/** A course that the admin does not have yet. */
+const ASSIGNED = (a: Things) => Buffer.from(`email,course\n${a.leadEmail},${a.videoCourse}\n`);
 const FILE = Buffer.from('not a zip');
 const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
 const TOOL = {
@@ -427,7 +429,13 @@ const requests: Record<string, With | With[]> = {
 
   'POST /enrolments/spreadsheet/check': at(
     () => '/enrolments/spreadsheet/check',
-    (a) => Buffer.from(`email,course\nlearner@example.test,${a.course}\n`),
+    ASSIGNED,
+    'text/csv',
+  ),
+  // Whoever has something to assign is told to check the file first, and nobody else is.
+  'POST /enrolments/spreadsheet': at(
+    () => `/enrolments/spreadsheet?seen=${'0'.repeat(64)}`,
+    ASSIGNED,
     'text/csv',
   ),
   'PUT /courses/:courseId/enrolments/:userId': at(

@@ -22,6 +22,7 @@ type Row = Record<string, unknown> & { id: string };
 /** One of each thing an organisation has that a request can name. */
 export interface Things {
   lead: string;
+  leadEmail: string;
   person: string;
   group: string;
   /** One the company directory keeps, which only SCIM changes. */
@@ -77,7 +78,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     }
     return row;
   };
-  const lead = (await first(schema.users, (row) => row.externalId === `real-${org}`)).id;
+  const { id: lead, email } = await first(schema.users, (row) => row.externalId === `real-${org}`);
   const course = await first(schema.courses, (row) => row.title === 'Real course');
   const module = await first(schema.courseModules);
   const enrolment = await first(
@@ -92,6 +93,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
     lead,
+    leadEmail: email as string,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,

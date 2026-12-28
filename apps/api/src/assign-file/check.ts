@@ -7,9 +7,10 @@ import {
 import { courseEmailsOn, type Database } from '@open-lms/db';
 import { type RawBody } from '../http/raw-body.js';
 import { readUpload } from '../people/import/body.js';
+import { assignmentsOf, seenKey } from './assignments.js';
 import { type Judged } from './judge.js';
 import { readFile } from './lines.js';
-import { howMany, weighLines } from './weigh.js';
+import { countsOf, weighLines } from './weigh.js';
 
 const rowOf = ({ line, person, course, ...rest }: Judged): AssignFileRow => ({
   line: line.line,
@@ -42,21 +43,17 @@ export async function checkAssignFile(
   organisationId: string,
   raw: RawBody,
 ): Promise<AssignFileCheckResponse> {
-  const file = readFile(await readUpload(raw, ASSIGN_FILE_LIMITS.bytes));
+  const bytes = await readUpload(raw, ASSIGN_FILE_LIMITS.bytes);
+  const file = readFile(bytes);
   const judged = await weighLines(db, organisationId, file.lines);
   const shown = shownOf(judged);
   return {
     encoding: file.encoding,
     ignoredColumns: file.ignoredColumns,
-    counts: {
-      new: howMany(judged, 'new'),
-      returns: howMany(judged, 'returns'),
-      also: howMany(judged, 'also'),
-      existing: howMany(judged, 'existing'),
-      refused: howMany(judged, 'refused'),
-    },
+    counts: countsOf(judged),
     courseEmails: await courseEmailsOn(db, organisationId),
     rows: shown.map(rowOf),
     rowsLeftOut: judged.length - shown.length,
+    ...(assignmentsOf(judged).length > 0 && { seen: seenKey(bytes, judged) }),
   };
 }

@@ -57,6 +57,7 @@ export type AssignFileNote = z.infer<typeof AssignFileNote>;
 
 const Line = z.int().min(1);
 const Count = z.int().min(0);
+const Seen = z.string().regex(/^[\da-f]{64}$/);
 
 export const AssignFileRow = z.object({
   /** The line of the file it starts on; the first line is 1. */
@@ -91,5 +92,22 @@ export const AssignFileCheckResponse = z.object({
   /** Every refused line, every one that gives a course back, then the first of the others. */
   rows: z.array(AssignFileRow),
   rowsLeftOut: Count,
+  /** Stands for exactly what the file would assign now. Left out when that is nothing. */
+  seen: Seen.optional(),
 });
 export type AssignFileCheckResponse = z.infer<typeof AssignFileCheckResponse>;
+
+/** The `seen` of the check: nothing is saved when the file would by now assign something else. */
+export const AssignFileQuery = z.object({ seen: Seen });
+export type AssignFileQuery = z.infer<typeof AssignFileQuery>;
+
+/** What became of the lines. All zero but the last two when it was saved before. */
+export const AssignFileResponse = z.object({
+  assigned: Count,
+  returned: Count,
+  also: Count,
+  existing: Count,
+  /** Lines that cannot be used. */
+  leftOut: Count,
+});
+export type AssignFileResponse = z.infer<typeof AssignFileResponse>;
