@@ -268,6 +268,8 @@ describe('the routes', () => {
       'put /admin/brand/icon': 'org.manage',
       'delete /admin/brand/logo': 'org.manage',
       'delete /admin/brand/icon': 'org.manage',
+      'put /admin/brand/v2/icon': 'org.manage',
+      'delete /admin/brand/v2/icon': 'org.manage',
       'put /admin/brand/background': 'org.manage',
       'delete /admin/brand/background': 'org.manage',
       'put /admin/brand/sign-in': 'org.manage',

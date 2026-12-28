@@ -2,7 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
 import { type Learner, visibleTo } from '../courses/my-course.js';
 
-const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and courses.published
+export const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and courses.published
   and ${stillOpen(sql`enrolments`)}`;
 
 /**
@@ -26,7 +26,8 @@ const LOCKED = sql`courses.in_order and a.id is null
 export const lessonsSearched = (learner: Learner): SQL => sql`
   select courses.id as course_id, courses.title as course_title, i.id as item_id, i.kind,
     i.title, i.description, case when ${LOCKED} then null else i.page_id end as page_id,
-    enrolments.created_at as enrolled_at, m.position as module_position, i.position as item_position
+    enrolments.created_at as enrolled_at, courses.modules_revision,
+    m.position as module_position, i.position as item_position
   from enrolments
   join courses on courses.id = enrolments.course_id
   join course_items i on i.course_id = courses.id and i.removed_at is null
@@ -37,7 +38,7 @@ export const lessonsSearched = (learner: Learner): SQL => sql`
     rows between unbounded preceding and 1 preceding)
   union all
   select courses.id, courses.title, null, courses.kind, null, courses.description, null,
-    enrolments.created_at, 0, 0
+    enrolments.created_at, courses.modules_revision, 0, 0
   from enrolments
   join courses on courses.id = enrolments.course_id
   where ${openTo(learner)} and not courses.has_modules
