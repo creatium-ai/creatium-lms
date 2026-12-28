@@ -123,10 +123,12 @@ describe('a new lesson from an uploaded video', () => {
     await press(ADD_COPY.back);
     await press(/^Video/);
     expect(button(ADD_LABEL.video)).toBeTruthy();
+    expect(document.querySelector('[data-preview]')).toBeTruthy();
     await press(ADD_COPY.upload);
     expect(document.activeElement).toBe(button(ADD_COPY.upload));
     expect(screen.queryByRole('button', { name: ADD_LABEL.video })).toBeNull();
     expect(screen.queryByRole('textbox', { name: ADD_COPY.link })).toBeNull();
+    expect(document.querySelector('[data-preview]')).toBeNull();
     expect(dialog().textContent).toContain(E.uploadLive);
   });
 
@@ -428,6 +430,18 @@ describe('videos that are not all sent, on the page', () => {
     expect(rows[2]).toContain(E.uploadNowhere);
     expect(list().queryByRole('button', { name: `${U.carryOn}: c.mp4` })).toBeNull();
     expect(list().getByRole('button', { name: `${U.cancel}: c.mp4` })).toBeTruthy();
+  });
+
+  it('name the button to carry on with only where one is there', () => {
+    const gone = upload({ uploadId: 'c', itemId: itemId(77) });
+    const checking = inModule({ uploadId: 'd', state: 'completing' });
+    show([gone, checking]);
+    expect(list().queryByRole('button', { name: new RegExp(U.carryOn) })).toBeNull();
+    expect(list().queryByText(U.openHint)).toBeNull();
+    cleanup();
+    show([gone, inModule()]);
+    expect(U.openHint).toContain(U.carryOn);
+    expect(list().getByText(U.openHint)).toBeTruthy();
   });
 
   it('go on with the same file, and with no other', async () => {

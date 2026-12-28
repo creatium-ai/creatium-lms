@@ -17,7 +17,7 @@ export type CourseItemKindName = CourseItemRow['kind'];
 export type ItemContentValues = Omit<PlacedContent, 'kind'> &
   LinkShown & {
     kind: CourseItemKindName;
-    /** Only a page has one, and no address. */
+    /** A page has one, and a SCORM package can: what is written around it. */
     pageId?: string | null;
     /** Only an uploaded PDF, Word file or slide deck has one, and no address. */
     fileId?: string | null;
@@ -122,7 +122,7 @@ export interface ItemValues {
   openIn: LinkOpeningName;
   /** Only a framed roleplay, coach or simulation can. */
   mayRecord: boolean;
-  /** Only a page has one: what is written in it. */
+  /** What is written in a page, or around a SCORM package. */
   pageId: string | null;
   /** Only an uploaded PDF, Word file or slide deck has one. Several items can share it. */
   fileId: string | null;

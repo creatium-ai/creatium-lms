@@ -6,7 +6,7 @@ import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import { PART } from '../../__tests__/video-seeds.js';
-import { whileChanging, within } from '../../__tests__/while-changing.js';
+import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { type AuditActor } from '../../audit.js';
 import { savePage } from '../../lesson-pages/change.js';
 import * as schema from '../../schema.js';
@@ -80,7 +80,7 @@ describe.skipIf(!url)(
       const lesson = await completing();
       const answer = await whileChanging(
         pg,
-        (other) => save(lesson, within(other)),
+        (other) => save(lesson, partOf(other)),
         () => attach(lesson),
       );
       expect(answer).toBe('item_changed');
@@ -92,7 +92,7 @@ describe.skipIf(!url)(
       let isSaved = false;
       await whileChanging(
         pg,
-        (other) => attach(lesson, within(other)),
+        (other) => attach(lesson, partOf(other)),
         () => save(lesson).then(() => (isSaved = true)),
         () => Promise.resolve(expect(isSaved).toBe(false)),
       );

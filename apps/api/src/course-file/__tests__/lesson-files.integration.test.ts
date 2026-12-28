@@ -64,7 +64,7 @@ describe('lessons that are a PDF, Word file or slide deck', () => {
       { kind: 'file', file: 'files/3.pptx', name: 'Talk.pptx' },
       { kind: 'file', file: 'files/1.pdf', name: 'Regeln für Brände.pdf' },
     ]);
-    expect(jsonIn(files).version).toBe(2);
+    expect(jsonIn(files).version).toBe(4);
   });
 
   it('come back the same with files of their own, and the two that shared one still do', async () => {

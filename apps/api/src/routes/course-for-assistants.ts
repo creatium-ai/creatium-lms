@@ -76,7 +76,7 @@ async function readContent(
     db,
     course,
   );
-  const divided = toCourseModules(found);
+  const divided = await toCourseModules(db, organisationId, found);
   const { revision, canChange } = divided;
   const modules = await lessonsOf(db, organisationId, divided);
   const details = { id, title, description, objectives, category, published };

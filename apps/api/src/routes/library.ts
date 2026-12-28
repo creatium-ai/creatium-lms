@@ -24,9 +24,10 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
-import { noSuchTool, requireOpenTool } from './course-content.js';
+import { requireOpenTool } from './course-content.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
-import { noSuchLessonFile, toFileValues } from './file-values.js';
+import { toFileValues } from './file-values.js';
+import { noSuchPage, withItsParts } from './library-refusals.js';
 import { found, toEntry } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
@@ -62,19 +63,8 @@ async function requirePage(
   content: LibraryContentInput | undefined,
 ): Promise<void> {
   if (content?.kind === 'page' && !(await haveAllPages(db, organisationId, [content.pageId]))) {
-    throw new ApiError('not_found', 'There is no such page');
+    throw noSuchPage();
   }
-}
-
-/** What an item names is looked for as it is saved: its tool, or its uploaded file. */
-function withItsParts<Item>(item: Item | 'no_such_tool' | 'no_such_file'): Item {
-  if (item === 'no_such_tool') {
-    throw noSuchTool();
-  }
-  if (item === 'no_such_file') {
-    throw noSuchLessonFile('content.fileId');
-  }
-  return item as Item;
 }
 
 /** An uploaded video cannot be put away. */

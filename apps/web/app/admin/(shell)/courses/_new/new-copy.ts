@@ -89,6 +89,8 @@ function contentFailed(failed: NotSaved): string {
       return 'The course is saved as a draft, but not what is in it: your session has ended. Sign in again in another tab, then try again here.';
     case 'forbidden':
       return 'The course is saved as a draft, but not what is in it: you can no longer change courses. Your roles may have changed.';
+    case 'published_meanwhile':
+      return 'Someone else published this course in the meantime, so what is in it is not saved yet. What you changed is still here. Save again, and learners get it at once.';
     case 'no_picture':
       return `The course is saved as a draft, but not its picture. ${problem.why ?? 'Try again, or choose another picture under Details.'}`;
     default:

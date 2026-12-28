@@ -48,6 +48,10 @@ describe('how long a request may take to arrive', () => {
     ['a package', `/admin-api/courses/${COURSE}/package/scorm`],
     ['a package for a module', `/admin-api/courses/${COURSE}/modules/${PART}/package/scorm`],
     ["a lesson's new package", `/admin-api/courses/${COURSE}/items/${PART}/package/cmi5`],
+    [
+      'one that says which it replaces',
+      `/admin-api/courses/${COURSE}/items/${PART}/package/scorm?seenPackage=${PART}`,
+    ],
     ['a part of a video', `/admin-api/video-uploads/${COURSE}/parts/2`],
     ['a PDF, Word file or slides', '/admin-api/lesson-files'],
     ['one with its name', '/admin-api/lesson-files?fileName=Safety+rules.pdf'],

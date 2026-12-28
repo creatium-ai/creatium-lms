@@ -32,7 +32,7 @@ test('a coach is added by its embed code, with the keyboard alone', async ({ pag
     await modules.addItemTo(D.practice).press('Enter', { timeout: 500 });
     await expect(dialog).toBeVisible({ timeout: 500 });
   }).toPass();
-  await expect(dialog.getByText('What are you adding?')).toBeFocused();
+  await expect(dialog.getByText('Add content')).toBeFocused();
   await expectSound(page);
 
   await courses.tile('Coach').press('Enter');

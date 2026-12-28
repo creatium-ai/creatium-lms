@@ -5,6 +5,7 @@ import { readManifest } from '../scorm/package/import.js';
 import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
 import { type Lesson, lessonsIn, SCORM_MANIFEST } from '../scorm/package/manifest.js';
 import { PackageRefused } from '../scorm/package/problems.js';
+import { shortTitle } from '../scorm/package/title.js';
 import { type Source } from './entries.js';
 import { MAX_IDENTIFIER } from './limits.js';
 import { storedBytes } from './stored-bytes.js';
@@ -30,7 +31,8 @@ async function lessonsOf({ stores, gone }: Source, upload: StoredFiles): Promise
 const isOf =
   ({ title, launchHref, settings }: PlayedPackage) =>
   (lesson: Lesson): boolean =>
-    lesson.title === title &&
+    // One stored before titles had a limit is in the row as long as it was.
+    lesson.title === shortTitle(title) &&
     lesson.launchHref === launchHref &&
     lesson.itemIdentifier.length <= MAX_IDENTIFIER &&
     isDeepStrictEqual(JSON.parse(JSON.stringify(lesson.settings)), settings);

@@ -25,7 +25,7 @@ export const Formats = styled(ToggleGroup)(({ theme }) => {
       border: 0,
       borderRadius: 9,
       background: 'none',
-      fontSize: 15,
+      fontSize: theme.typography.fieldValue.fontSize,
     },
     '& > button[aria-pressed="true"], & > button[aria-pressed="true"]:hover': {
       background: surface.card,

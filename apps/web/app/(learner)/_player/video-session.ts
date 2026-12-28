@@ -1,5 +1,6 @@
 import type { LaunchResponse } from '@open-lms/contracts';
-import { createReporter, type PlayerReading, type Reporter, type ReporterWorld } from './reporter';
+import type { PlayerReading } from './report-figures';
+import { createReporter, type Reporter, type ReporterWorld } from './reporter';
 import { typedLength } from './resume-at';
 import { reportSender } from './send-report';
 import type { SessionFlags, SessionHooks, VideoSession } from './session-types';

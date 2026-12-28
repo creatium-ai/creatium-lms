@@ -42,6 +42,10 @@ describe('the key of a calendar link is left out of the log', () => {
     [`/calender/%${KEY}`, '/calender/%[Redacted]'],
     [`/calender/${KEY}.ics`, '/calender/[Redacted].ics'],
     [`/%63alendar/${ENCODED}`, '/%63alendar/[Redacted]'],
+    // With a character too many, as the proxy's pattern takes it too.
+    [`/calender/${KEY}x`, '/calender/[Redacted]'],
+    [`/calender/${KEY}x.ics`, '/calender/[Redacted].ics'],
+    [`x=${ENCODED}x&y=1`, 'x=[Redacted]&y=1'],
   ])('also where nothing says that it is one: %s', (address, said) => {
     expect(hidden(address)).toBe(said);
   });
@@ -51,6 +55,7 @@ describe('the key of a calendar link is left out of the log', () => {
     '/me/calendar-link',
     '/people/0b0e7a52-6f1c-4d0e-9d57-2f5f0c9a1e11/invite/resend',
     `/files/${'0123456789abcdef'.repeat(4)}`,
+    `/files/${'quarterly-safety-training-'.repeat(2)}handbook.pdf`,
     `select "${KEY}" from "courses"`,
   ])('and %s stays as it is', (address) => {
     expect(hidden(address)).toBe(address);

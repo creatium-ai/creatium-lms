@@ -121,6 +121,36 @@ describe('a file for a lesson that is a page', () => {
     expect(await putInPlace(fileContent(fileId))).toMatchObject({ status: 'saved' });
   });
 
+  it('is refused for the place of a package too, when the page around it was written on', async () => {
+    const around = { kind: 'scorm', completionRule: 'content_reports' } as const;
+    await t.db.update(courseItems).set(around).where(eq(courseItems.id, ids[1]));
+    const early = await seedLessonFile(t.db, org);
+    await writeOn();
+    expect(await putInPlace(fileContent(early))).toMatchObject({ status: 'item_changed' });
+    expect(await itemNow()).toMatchObject({ kind: 'scorm', pageId, fileId: null });
+    const late = await uploadedAfter();
+    expect(await putInPlace(fileContent(late))).toMatchObject({ status: 'saved' });
+    expect(await itemNow()).toMatchObject({ kind: 'file', pageId: null, fileId: late });
+  });
+
+  it('leaves no copy of a page behind when the save is refused for a file that is gone', async () => {
+    const pages = () => t.db.$count(lessonPages);
+    const before = await pages();
+    const [row] = await t.db.select().from(schema.courses).where(eq(schema.courses.id, courseId));
+    const added = { title: 'New', description: null };
+    const page = { kind: 'page', contentUrl: null, completionRule: 'on_confirm', pageId } as const;
+    const items = [
+      { ...added, content: page },
+      { ...added, content: page },
+      { ...added, content: fileContent(crypto.randomUUID()) },
+    ];
+    const modules = [{ title: 'One', items }];
+    const { modulesRevision: revision } = row;
+    const change = { courseId, revision, modules };
+    expect((await saveCourseModules(t.db, unnamed(org), change)).status).toBe('no_such_file');
+    expect(await pages()).toBe(before);
+  });
+
   it('is of no matter to a page that stays, or that becomes something else', async () => {
     await writeOn();
     expect(await putInPlace(LINK_CONTENT)).toMatchObject({ status: 'saved' });

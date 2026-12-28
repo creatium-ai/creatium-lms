@@ -69,8 +69,13 @@ describe('a lesson that is a file', () => {
     expect(screen.getByRole('progressbar')).toBeTruthy();
     expect(nameField().value).toBe('Price list');
     expect(button(C.addFile).disabled).toBe(true);
+    // The way back would leave it on its way.
+    expect(screen.queryByRole('button', { name: C.back })).toBeNull();
     await upload.end({ ok: true, file: aLessonFile() });
     expect(told()).toContain('PDF, 2.3 MB');
+    expect(button(C.back)).toBeTruthy();
+    expect(told()).toContain('How it will look');
+    expect(told()).toContain('Price list, in Untitled');
 
     await press(C.addFile);
     expect(lessons()).toMatchObject([
@@ -81,6 +86,8 @@ describe('a lesson that is a file', () => {
       fileId: aLessonFile().fileId,
     });
     // Ready for the next one.
+    expect(told()).toContain('Price list added to Untitled.');
+    expect(button(EDITOR_COPY.done)).toBeTruthy();
     expect(button(F.choose)).toBeTruthy();
     expect(nameField().value).toBe('');
   });

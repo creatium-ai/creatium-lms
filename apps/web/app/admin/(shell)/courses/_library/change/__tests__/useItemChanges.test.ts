@@ -4,6 +4,10 @@ import type { LibraryCard, LibraryView } from '../../load';
 import { useItemChanges } from '../useItemChanges';
 
 const { archiveItemAction } = vi.hoisted(() => ({ archiveItemAction: vi.fn() }));
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../../test/next-navigation')).navigationMock,
+);
 vi.mock('../actions', () => ({ archiveItemAction }));
 
 const card = (id: string): LibraryCard => ({

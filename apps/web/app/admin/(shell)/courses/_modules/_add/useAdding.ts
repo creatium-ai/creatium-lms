@@ -1,19 +1,20 @@
 'use client';
 
 import { useId, type FormEvent } from 'react';
-import type { PackageUpload } from '../../_package/usePackageUpload';
-import { isCourseFull, isModuleFull } from '../changes';
+import { isCourseFull, isModuleFull, roomIn } from '../changes';
 import type { Draft, DraftItem, DraftModule } from '../draft';
 import { LIMIT_COPY } from '../editor-copy';
+import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
-import type { AddDialogProps } from './AddDialog';
 import { isLinked, type Choice } from './choices';
+import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
-import { useAddTool } from './useAddTool';
+import { useAddTool, type AddTool } from './useAddTool';
 import { useNewFile, type NewFile } from './useNewFile';
 import { useNewFiles, type NewFiles } from './useNewFiles';
 import { usePicking } from './usePicking';
 import { useSteps, type Steps } from './useSteps';
+import type { AddDialogProps } from './AddDialog';
 
 /** Why nothing more goes into this module, or null. */
 function limitOf(draft: Draft, module: DraftModule): string | null {
@@ -64,6 +65,31 @@ function closingOf(choice: Choice | null, { closing }: NewFiles, file: NewFile) 
   return choice === 'video' ? closing.ofVideo : closing.ofPackage;
 }
 
+interface SubmitProps {
+  steps: Steps;
+  form: AddForm;
+  direct: DirectState;
+  file: NewFile;
+  tool: AddTool;
+  limit: string | null;
+}
+
+/** Adds what the step that is open has. */
+const submitOf =
+  ({ steps, form, direct, file, tool, limit }: SubmitProps) =>
+  (event: FormEvent) => {
+    event.preventDefault();
+    if (direct.review) {
+      void direct.add();
+    } else if (isLinked(steps.choice) && !form.isUpload) {
+      form.submit();
+    } else if (steps.choice === 'file' && limit === null) {
+      file.submit();
+    } else if (steps.choice === 'tool') {
+      tool.submit();
+    }
+  };
+
 /** Everything the dialog is made of, and what its buttons do. */
 export function useAdding(props: AddDialogProps) {
   const { draft, module, start = null, onWrite } = props;
@@ -72,33 +98,33 @@ export function useAdding(props: AddDialogProps) {
   const { upload, video } = uploads;
   const save = (item: DraftItem) => props.onSave(item, module);
   const form = useAddForm({ draft, start, into: module.title, onSave: save });
-  const picking = usePicking({ draft, form, onSave: save });
+  const picking = usePicking({ draft, room: roomIn(draft, module), form, onSave: save });
+  const direct = useDirectLessons({ draft, room: picking.room, save, report: form.wentIn });
   const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });
   const steps = useSteps(start);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
   const limit = limitOf(draft, module);
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (isLinked(steps.choice) && !form.isUpload) {
-      form.submit();
-    } else if (steps.choice === 'file' && limit === null) {
-      file.submit();
-    } else if (steps.choice === 'tool') {
-      tool.submit();
-    }
-  };
-  return {
+  const onSubmit = submitOf({ steps, form, direct, file, tool, limit });
+  const stored = [upload.stage.kind, video.state.stage.kind];
+  const state = {
     formId,
     upload,
-    file,
     video,
-    closing: closingOf(steps.choice, uploads, file),
+    file,
     form,
     tool,
     picking,
+    direct,
     steps,
     limit,
     onSubmit,
+  };
+  return {
+    ...state,
+    /** Nothing is on its way, and no package or video is in. */
+    isChoosing: !file.isSending && stored.every((kind) => kind === 'choosing'),
+    isStored: stored.includes('done'),
+    closing: closingOf(steps.choice, uploads, file),
     ...movesOf({ form, steps, upload, video, onWrite }),
   };
 }

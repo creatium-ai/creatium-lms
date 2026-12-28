@@ -26,11 +26,10 @@ const text = (max: number, typed = z.string()) =>
 // Direction overrides and isolates turn the text around a name, and nobody can see them. Marks and
 // joiners stay: names are written with them.
 const DIRECTION_OVERRIDES = /[\u202A-\u202E\u2066-\u2069]/g;
+export const withoutTurnedText = (text: string): string => text.replace(DIRECTION_OVERRIDES, '');
+
 // An overwrite keeps it a plain string with its limits in the API's document, and runs before them.
-const DisplayName = text(
-  PEOPLE_LIMITS.displayName,
-  z.string().overwrite((name) => name.replace(DIRECTION_OVERRIDES, '')),
-);
+const DisplayName = text(PEOPLE_LIMITS.displayName, z.string().overwrite(withoutTurnedText));
 const Email = z.string().trim().toLowerCase().max(PEOPLE_LIMITS.email).pipe(z.email());
 // Any id Postgres can hold, in lower case so the same person is the same id however it was typed.
 const PersonId = z.guid().toLowerCase();
@@ -45,7 +44,12 @@ export const NewPersonBody = z.strictObject({ email: Email, displayName: Display
 export type NewPersonBody = z.infer<typeof NewPersonBody>;
 
 export const PersonChangesBody = z
-  .strictObject({ email: Email.optional(), displayName: DisplayName.optional() })
+  .strictObject({
+    email: Email.optional(),
+    displayName: DisplayName.optional(),
+    /** The email the sender saw. A change is refused (409) when someone else gave another since. */
+    was: z.strictObject({ email: z.string().trim().toLowerCase().optional() }).optional(),
+  })
   .refine((changes) => changes.email !== undefined || changes.displayName !== undefined, {
     message: 'Give a display name or an email to change',
   });

@@ -106,7 +106,7 @@ describe('restoring one', () => {
     actions.restoreDeletedAction.mockResolvedValue({ kind: 'restored', lost });
     const { rerender } = show();
     await userEvent.click(button('Restore Fire safety'));
-    expect(actions.restoreDeletedAction).toHaveBeenCalledWith('fire');
+    expect(actions.restoreDeletedAction).toHaveBeenCalledWith('fire', FIRE.deletion);
     expect((await screen.findByText(/is back as a draft/)).textContent).toContain(
       'It lost 1 assignment',
     );
@@ -135,6 +135,23 @@ describe('restoring one', () => {
     await screen.findByText(/no longer here/);
     rerender(<DeletedScreen view={view([LONE])} refusedSearch={false} />);
     await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^This course is no/));
+  });
+
+  it('says so when it was deleted again since, and restores it as it is now', async () => {
+    actions.restoreDeletedAction.mockResolvedValueOnce({ kind: 'deleted_again' });
+    const { rerender } = show();
+    await userEvent.click(button('Restore Fire safety'));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      '“Fire safety” was not restored. It was restored and deleted again since you opened this list, so it may have changed.',
+    );
+    const edited = { ...FIRE, title: 'Fire drill', deletion: '2024-11-06T10:00:00.000789Z' };
+    rerender(<DeletedScreen view={view([edited, LONE])} refusedSearch={false} />);
+    await waitFor(() => expect(document.activeElement).toBe(button('Restore Fire drill')));
+
+    actions.restoreDeletedAction.mockResolvedValueOnce({ kind: 'restored' });
+    await userEvent.click(button('Restore Fire drill'));
+    await screen.findByText(/“Fire drill” is back as a draft/);
+    expect(actions.restoreDeletedAction).toHaveBeenLastCalledWith('fire', edited.deletion);
   });
 
   it('is not sent twice', async () => {

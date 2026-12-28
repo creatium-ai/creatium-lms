@@ -6,6 +6,7 @@ import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { disconnect, letCoachesUse, startSignIn } from '../../_client/learner-api';
 import { leaveTo } from '../../_client/leave';
+import { readConnectors } from '../../_client/my-settings';
 import { THEMES } from '../../_themes';
 import { leaveFor } from '../away';
 import { COACHES_LINE, connectorOf } from '../connection-copy';
@@ -20,6 +21,7 @@ vi.mock('../../_client/learner-api', () => ({
   letCoachesUse: vi.fn(),
 }));
 vi.mock('../../_client/leave', () => ({ leaveTo: vi.fn() }));
+vi.mock('../../_client/my-settings', () => ({ readConnectors: vi.fn() }));
 
 const CONNECT = 'Connect Google Drive';
 const DISCONNECT = 'Disconnect Google Drive';
@@ -29,6 +31,9 @@ const failure = (code: string) => ({
   ok: false as const,
   failure: { code, status: 500, requestId: null },
 });
+const stored = (...items: ConnectorState[]) =>
+  vi.mocked(readConnectors).mockResolvedValue({ ok: true, data: { items } });
+const cannotLook = () => vi.mocked(readConnectors).mockResolvedValue(failure('offline'));
 const confirm = () =>
   fireEvent.click(
     within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Disconnect' }),
@@ -40,6 +45,8 @@ beforeEach(() => {
   vi.mocked(disconnect).mockReset();
   vi.mocked(letCoachesUse).mockReset();
   vi.mocked(leaveTo).mockReset();
+  vi.mocked(readConnectors).mockReset();
+  cannotLook();
   window.sessionStorage.clear();
 });
 afterEach(() => {
@@ -136,13 +143,32 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
     expect(startSignIn).toHaveBeenCalledWith('google_drive', undefined);
   });
 
-  it('refreshes while the first read runs, and gives up after two minutes', () => {
+  it('looks while the first read runs, without drawing the page anew, for two minutes', async () => {
     vi.useFakeTimers();
-    show(connection({ status: 'syncing' }));
-    act(() => vi.advanceTimersByTime(10_000));
-    expect(navigation.refresh).toHaveBeenCalledTimes(2);
-    act(() => vi.advanceTimersByTime(600_000));
-    expect(navigation.refresh).toHaveBeenCalledTimes(24);
+    stored(connected({ status: 'syncing' }));
+    show(connected({ status: 'syncing' }));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(readConnectors).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(600_000));
+    expect(readConnectors).toHaveBeenCalledTimes(24);
+    // A page drawn anew without a network is gone, with what is being typed on it.
+    expect(navigation.refresh).not.toHaveBeenCalled();
+  });
+
+  it('shows that the first read is over, and stops looking', async () => {
+    vi.useFakeTimers();
+    cannotLook();
+    show(connected({ status: 'syncing' }));
+    expect(screen.getByText('Reading')).toBeTruthy();
+    // One look that fails changes nothing.
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.getByText('Reading')).toBeTruthy();
+    stored(connected());
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.queryByText('Reading')).toBeNull();
+    vi.mocked(readConnectors).mockClear();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(readConnectors).not.toHaveBeenCalled();
   });
 
   it('asks before it disconnects, then shows it as not connected', async () => {
@@ -166,7 +192,7 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
   });
 
   it('says so when it could not disconnect, and still shows it as connected', async () => {
-    vi.mocked(disconnect).mockResolvedValue(failure('offline'));
+    vi.mocked(disconnect).mockResolvedValue(failure('internal'));
     show(connected());
     fireEvent.click(button(DISCONNECT));
     confirm();

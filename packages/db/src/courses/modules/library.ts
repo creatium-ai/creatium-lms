@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
-import { copyPage } from '../../lesson-pages/copy.js';
 import { type CourseRow } from '../content-values.js';
 import { notDeleted } from '../not-deleted.js';
 import { inOneLine } from './packages.js';
@@ -67,17 +66,16 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   mayRecord: row.mayRecord,
   // Shared, not copied: an uploaded file never changes.
   fileId: row.fileId,
+  // Copied when the course is written: see `copyOf`.
+  pageId: row.pageId,
 });
 
-// A page is copied too: writing on in the library must not change what people are reading.
-const copyOf = async (
-  tx: Transaction,
-  row: LibraryRow,
-  { title, description }: SentCopy,
-): Promise<CopiedItem> => ({
+// It still names the library's page. It gets a copy of that when the course is written, so a save
+// that is refused leaves none behind.
+const copyOf = (row: LibraryRow, { title, description }: SentCopy): CopiedItem => ({
   title: title ?? row.title,
   description: description === undefined ? row.description : description,
-  content: { ...contentOf(row), pageId: row.pageId && (await copyPage(tx, row.pageId)) },
+  content: contentOf(row),
   libraryItemId: row.id,
 });
 
@@ -170,9 +168,7 @@ export async function copiedIn(
       if (!found) {
         return { module, item };
       }
-      items.push(
-        'item' in found ? await copyOf(tx, found.item, each) : copyOfUpload(found.course, each),
-      );
+      items.push('item' in found ? copyOf(found.item, each) : copyOfUpload(found.course, each));
     }
     modules.push({ ...rest, items });
   }

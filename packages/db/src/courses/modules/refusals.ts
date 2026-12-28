@@ -1,9 +1,11 @@
 import { type Transaction } from '../../audit.js';
 import { isWrittenSince } from '../../lesson-files/page-since.js';
 import { holdLessonFiles } from '../../lesson-files/read.js';
+import { holdPages } from '../../lesson-pages/hold.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
 import { type CourseRow } from '../authoring.js';
-import { type HeldItems } from './files.js';
+import { type HeldItems } from './fill.js';
+import { haveAllPackages } from './own-packages.js';
 import { type ModulePlan } from './plan.js';
 import { type Ready, type SaveModulesResult } from './save.js';
 import { canBePublished, closedItem } from './values.js';
@@ -27,15 +29,32 @@ export function refusalOfItems(
   return published && !canBePublished(modules) ? { status: 'not_launchable' } : undefined;
 }
 
+/** Refuses an item that starts to play a package and has none. */
+export async function refusalOfPackages(
+  tx: Transaction,
+  { plan }: Ready,
+  held: HeldItems,
+): Promise<SaveModulesResult | undefined> {
+  const playedBefore = (id: string) => held.get(id)?.kind === 'scorm';
+  const areThere = await haveAllPackages(tx, plan.items, playedBefore);
+  return areThere ? undefined : { status: 'no_package' };
+}
+
+/** The pages that a file takes the place of. One can be around a SCORM package. */
+const replacedPages = ({ items }: ModulePlan, held: HeldItems) =>
+  items.changed.flatMap(({ id, fileId }) => {
+    const pageId = held.get(id)?.pageId;
+    return fileId && pageId ? [{ id, fileId, pageId }] : [];
+  });
+
 /** Refuses a file for the place of a page with words its author has not seen. */
 async function refusalOfLateFile(
   tx: Transaction,
   { plan, modules }: Ready,
   held: HeldItems,
 ): Promise<SaveModulesResult | undefined> {
-  for (const { id, fileId } of plan.items.changed) {
-    const pageId = held.get(id)?.pageId;
-    if (fileId && pageId && (await isWrittenSince(tx, { pageId, fileId }))) {
+  for (const { id, ...replaced } of replacedPages(plan, held)) {
+    if (await isWrittenSince(tx, replaced)) {
       const places = modules.map(({ items }) => items.findIndex((item) => item.id === id));
       const module = places.findIndex((item) => item >= 0);
       return { status: 'item_changed', at: { module, item: places[module] } };
@@ -54,10 +73,15 @@ export async function refusalOfParts(
   ready: Ready,
   held: HeldItems,
 ): Promise<SaveModulesResult | undefined> {
-  if (!(await haveAllPages(tx, organisationId, pagesOf(ready.plan)))) {
+  const named = pagesOf(ready.plan);
+  const replaced = replacedPages(ready.plan, held).map(({ pageId }) => pageId);
+  // All pages at once, as `holdPages` has one order, and before the files: see `isWrittenSince`.
+  const areThere =
+    (await haveAllPages(tx, organisationId, named)) &&
+    (await holdPages(tx, [...named, ...replaced]));
+  if (!areThere) {
     return { status: 'no_such_page' };
   }
-  // The pages are held before the files: see `isWrittenSince`.
   const late = await refusalOfLateFile(tx, ready, held);
   const [fileId] = await holdLessonFiles(tx, organisationId, filesOf(ready.plan));
   return fileId === undefined ? late : { status: 'no_such_file', fileId };

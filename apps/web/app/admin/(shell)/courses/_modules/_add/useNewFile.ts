@@ -40,7 +40,7 @@ export function useNewFile({ draft, form, onSave, onClose }: NewFileOptions) {
     // Ready for the next one, as several usually go in at once.
     upload.again();
     setTyped(null);
-    form.wentIn(name);
+    form.wentIn([name]);
   };
   return { upload, closing, title, setTitle: setTyped, submit, file, isSending };
 }

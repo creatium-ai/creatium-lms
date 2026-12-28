@@ -35,11 +35,7 @@ LMS_WEB_URL=https://learn.example.org
 chmod 600 .env
 ```
 
-3. Start the LMS again, so it reads the new settings.
-
-```bash
-docker compose -f deploy/compose/docker-compose.yml --env-file .env up -d --wait
-```
+3. Restart the LMS with the lines under [After a change](settings.md#after-a-change), so it reads the new settings.
 
 4. Invite an address of your own that is not in the LMS yet. The link in the email works for 7 days.
 

@@ -1,10 +1,14 @@
 'use client';
 
-import type { JSX, RefObject } from 'react';
+import { type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { Draft, DraftItem, DraftModule } from '../draft';
+import { DirectLessons } from './DirectLessons';
+import type { DirectState } from './useDirectLessons';
+import { useAdding } from './useAdding';
+import { nameOfNew } from './adding';
 import { ModuleField } from '../ModuleField';
 import type { PackageHost } from '../usePackageItem';
 import type { VideoItem } from '../useVideoItem';
@@ -12,15 +16,15 @@ import { Actions } from './Actions';
 import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
-import { FileStep } from './FileStep';
 import { isLinked, type Choice } from './choices';
+import { FileStep } from './FileStep';
 import { LessonFields } from './LessonFields';
+import { LessonPreview } from './LessonPreview';
 import { PackageStep } from './PackageStep';
 import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
-import { useAdding } from './useAdding';
 import type { AddTool } from './useAddTool';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
@@ -48,42 +52,52 @@ interface BodyProps extends AddDialogProps {
   steps: Steps;
   form: AddForm;
   upload: PackageUpload;
-  file: NewFile;
   video: VideoItem;
+  file: NewFile;
   tool: AddTool;
   picking: Picking;
+  direct: DirectState;
   limit: string | null;
   onChoose: (choice: Choice) => void;
 }
 
+const intoOf = ({ draft, module, onInto }: BodyProps): JSX.Element | null =>
+  draft.length > 1 ? <ModuleField draft={draft} value={module.key} onChange={onInto} /> : null;
+
 /** What belongs to the step that is open. */
 function Step(props: BodyProps): JSX.Element | null {
-  const { draft, module, packages, onInto, steps, form, upload, video, limit } = props;
+  const { packages, steps, form, upload, video, limit } = props;
   const { choice } = steps;
-  const into =
-    draft.length > 1 ? <ModuleField draft={draft} value={module.key} onChange={onInto} /> : null;
+  const into = intoOf(props);
   if (choice === null) {
-    return <ChooseStep limit={limit} onChoose={props.onChoose} />;
+    return (
+      <>
+        <DirectLessons state={props.direct} />
+        {props.direct.review ? null : <ChooseStep limit={limit} onChoose={props.onChoose} />}
+      </>
+    );
   }
-  const uploading = { into, note: packages.note, isFull: limit !== null };
+  const isFull = limit !== null;
+  const uploading = { into, note: packages.note, isFull };
   if (choice === 'package') {
     return <PackageStep {...uploading} upload={upload} />;
   }
   if (choice === 'file') {
-    return <FileStep adding={props.file} into={into} isFull={limit !== null} />;
+    return <FileStep adding={props.file} into={into} isFull={isFull} />;
   }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;
   }
   return isLinked(choice) ? (
-    <LessonFields
-      {...{ form, into }}
-      upload={<UploadStep {...uploading} video={video} />}
-      isSending={video.state.stage.kind !== 'choosing'}
-    />
-  ) : (
-    into
-  );
+    <S.WithPreview>
+      <LessonFields
+        {...{ form, into }}
+        upload={<UploadStep {...uploading} video={video} />}
+        isSending={video.state.stage.kind !== 'choosing'}
+      />
+      {form.isUpload ? null : <LessonPreview kind={form.kind} title={nameOfNew(form.values)} />}
+    </S.WithPreview>
+  ) : null;
 }
 
 function Body(props: BodyProps): JSX.Element {
@@ -95,8 +109,14 @@ function Body(props: BodyProps): JSX.Element {
       <Step {...props} />
       {/* Only hidden, so the search is still there after a look at another step. */}
       {steps.wasInLibrary ? (
-        <div hidden={steps.choice !== 'library'}>
-          <FromLibrary onAdd={picking.pick} added={picking.added} isFull={limit !== null} />
+        <div data-library hidden={steps.choice !== 'library'}>
+          <FromLibrary
+            chosen={picking.chosen}
+            added={picking.added}
+            isFull={picking.isFull}
+            onToggle={picking.toggle}
+            into={intoOf(props)}
+          />
         </div>
       ) : null}
     </>
@@ -106,33 +126,33 @@ function Body(props: BodyProps): JSX.Element {
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
-  const { formId, upload, video, file, closing, form, steps } = adding;
+  const { formId, closing, direct, steps } = adding;
   const { choice } = steps;
-  const uploads = [upload.stage.kind, video.state.stage.kind];
-  const canGoBack =
-    choice !== null && !file.isSending && uploads.every((kind) => kind === 'choosing');
-  const hasFoot = closing.isIdle && (choice !== null || form.added.length > 0);
+  const canGoBack = choice !== null && adding.isChoosing;
+  const hasFoot = closing.isIdle;
+  const index = props.draft.findIndex((entry) => entry.key === props.module.key);
+  const into =
+    choice === null ? 'Module ' + (index + 1) + ': ' + props.module.title : props.module.title;
+  const goBack = direct.review ? direct.back : adding.toStart;
   return (
     <>
       <AddPanel
         open
         dividers
         size="lg"
-        busy={closing.isSaving}
+        busy={closing.isSaving || direct.library.busy}
         title={<Title steps={steps} />}
-        headerActions={canGoBack ? <Back onClick={adding.toStart} /> : undefined}
-        onClose={closing.close}
+        headerActions={canGoBack || direct.review ? <Back onClick={goBack} /> : undefined}
+        onClose={() => {
+          if (!direct.library.busy) {
+            closing.close();
+          }
+        }}
         initialFocus={steps.first}
         returnFocus={props.returnFocus}
         actions={
           hasFoot ? (
-            <Actions
-              {...adding}
-              choice={choice}
-              isStored={uploads.includes('done')}
-              into={props.module.title}
-              onClose={closing.close}
-            />
+            <Actions {...adding} choice={choice} into={into} onClose={closing.close} />
           ) : undefined
         }
       >

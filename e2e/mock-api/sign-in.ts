@@ -3,7 +3,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { GroupRoleMapping, Permission } from '@open-lms/contracts';
 import { failure, withId, type Answer } from './answers.ts';
-import { countUses } from './org-tree.ts';
+import { countUses, unitNameNow } from './org-tree.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { seedSignIn, type SignInState } from './sign-in-data.ts';
 import {
@@ -25,6 +25,7 @@ export type SignInControl =
 
 interface Call {
   state: SignInState;
+  unitName: (id: string) => string | undefined;
   body: unknown;
   query: URLSearchParams;
   now: string;
@@ -47,7 +48,12 @@ const WITH_BODY = new Set(['POST', 'PATCH']);
 const states = new Map<string, SignInState>();
 
 const ROUTES: Route[] = [
-  { method: 'GET', pattern: MAPPINGS, access: ROLES, run: ({ state }) => listMappings(state) },
+  {
+    method: 'GET',
+    pattern: MAPPINGS,
+    access: ROLES,
+    run: ({ state, unitName }) => listMappings(state, unitName),
+  },
   {
     method: 'POST',
     pattern: MAPPINGS,
@@ -116,7 +122,13 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
     }
     const body = await bodyOf(req);
     const { searchParams: query } = url;
-    const call = { state: stateFor(caller.token), body, query, now: new Date().toISOString() };
+    const call = {
+      state: stateFor(caller.token),
+      unitName: (id: string) => unitNameNow(caller.token, id),
+      body,
+      query,
+      now: new Date().toISOString(),
+    };
     return body === undefined ? failure('bad_json') : route.run(call, parts.slice(1));
   }
   return failure('not_found');

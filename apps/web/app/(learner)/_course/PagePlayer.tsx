@@ -5,7 +5,7 @@ import { Button, Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
-import { PageBody } from '../../_page/PageBody';
+import { PageBody, type PageBodyProps } from '../../_page/PageBody';
 import { useFinish } from './LinkPlayer';
 import { Under, useLessonFrame } from './look';
 import { NotOpen } from './NotOpen';
@@ -16,24 +16,33 @@ import { Stage } from './Video.styles';
 
 const wordsOf = ({ page }: LaunchResponse) => page;
 
-/** A lesson that is read here: its words, then the way to say it was read. */
-export function PagePlayer({ live }: PlayerProps): JSX.Element {
-  const { opened: doc, failed, again } = useArrival(live, wordsOf);
-  const finish = useFinish(live);
+interface WrittenProps extends Pick<PlayerProps, 'live'>, Pick<PageBodyProps, 'doc' | 'packaged'> {}
+
+/** The words of a lesson on their sheet. */
+export function Written({ live, doc, packaged }: WrittenProps): JSX.Element {
   const isFramed = useLessonFrame() !== null;
-  if (doc === null) {
-    return <NotOpen what="page" failed={failed} again={again} />;
-  }
   // A picture sends no header of ours, so its address names the LMS.
   const pictureAt = (id: string): string =>
     forLms(`/learner-api/me/courses/${live.at}/pictures/${id}`, pageLms());
   return (
+    <Sheet data-framed={isFramed || undefined}>
+      {/* The frame says it to a screen reader already. */}
+      {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
+      <PageBody doc={doc} pictureAt={pictureAt} packaged={packaged} />
+    </Sheet>
+  );
+}
+
+/** A lesson that is read here: its words, then the way to say it was read. */
+export function PagePlayer({ live }: PlayerProps): JSX.Element {
+  const { opened: doc, failed, again } = useArrival(live, wordsOf);
+  const finish = useFinish(live);
+  if (doc === null) {
+    return <NotOpen what="page" failed={failed} again={again} />;
+  }
+  return (
     <Stage>
-      <Sheet data-framed={isFramed || undefined}>
-        {/* The frame says it to a screen reader already. */}
-        {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
-        <PageBody doc={doc} pictureAt={pictureAt} />
-      </Sheet>
+      <Written live={live} doc={doc} />
       {live.course.state === 'in_progress' ? (
         <Under>
           <Finish>

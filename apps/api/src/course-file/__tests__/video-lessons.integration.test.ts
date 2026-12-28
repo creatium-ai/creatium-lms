@@ -6,6 +6,7 @@ import { type Actor, openWorld } from '../../__tests__/world.js';
 import { buildZip } from '../../scorm/package/__tests__/zip-builder.js';
 import { videoLimits } from '../../videos/settings.js';
 import { Files as FilesOfUpload } from '../files.js';
+import { type CourseFile, headerOf } from '../format.js';
 import { checkSize } from '../size.js';
 import { type CourseWorld, EMPTY, filesIn, jsonIn, openCourseWorld, VTT } from './course-world.js';
 
@@ -90,11 +91,28 @@ describe('lessons that play uploaded videos', () => {
     expect(names.filter((name) => name === 'videos/1.de.vtt')).toHaveLength(2);
   });
 
-  it('say version 2, which a course without one does not', async () => {
-    expect(jsonIn(files).version).toBe(2);
+  it('say version 3, which a course without one does not', async () => {
+    expect(jsonIn(files).version).toBe(3);
     for (const id of [await w.wholeCourse(author), await w.videoCourse()]) {
       expect(jsonIn(await filesIn(await w.download(author, id))).version).toBe(1);
     }
+  });
+
+  it('say version 3 beside a package inside a written lesson, which alone says 2, and 4 beside a file', () => {
+    const lesson = (content: Json) => ({ title: 'One', description: null, content });
+    const wrapped = {
+      kind: 'scorm',
+      package: 'packages/1',
+      launch: 'a.html',
+      page: 'pages/1.json',
+    };
+    const film = { kind: 'video-file', file: 'videos/1.mp4', name: 'a.mp4', captions: [] };
+    const versionWith = (...contents: Json[]) =>
+      headerOf([{ title: 'All', lessons: contents.map(lesson) }] as CourseFile['modules']).version;
+    expect(versionWith(wrapped)).toBe(2);
+    expect(versionWith(wrapped, film)).toBe(3);
+    const file = { kind: 'file', file: 'files/1.pdf', name: 'a.pdf' };
+    expect(versionWith(file, film, wrapped)).toBe(4);
   });
 
   it('are refused where uploaded videos are not set up', async () => {

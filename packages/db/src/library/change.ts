@@ -7,6 +7,7 @@ import { holdLessonFiles } from '../lesson-files/read.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { withOwnPage } from './own-page.js';
 import { findLibraryItem, inLibrary } from './read.js';
 import {
   type LibraryContentValues,
@@ -29,22 +30,28 @@ async function hasFile(tx: Transaction, actor: AuditActor, content?: LibraryCont
   return (await holdLessonFiles(tx, actor.organisationId, ids)).length === 0;
 }
 
+type NothingThere = 'no_such_tool' | 'no_such_page' | 'no_such_file';
+
 /**
- * `no_such_tool`: it opens a tool that is not registered, or was removed. `no_such_file`: the
- * uploaded file is not the organisation's, or not there any more.
+ * `no_such_tool`: it opens a tool that is not registered, or was removed. `no_such_page`: the page
+ * it names is gone. `no_such_file`: the uploaded file is not the organisation's, or is gone.
  */
 export const addLibraryItem = (
   db: Database,
   actor: AuditActor,
   { content: sent, ...values }: NewLibraryItem,
-): Promise<LibraryItemRecord | 'no_such_tool' | 'no_such_file'> =>
+): Promise<LibraryItemRecord | NothingThere> =>
   db.transaction(async (tx) => {
-    const content = await withLiveTool(tx, actor.organisationId, sent);
-    if (!content) {
+    const opened = await withLiveTool(tx, actor.organisationId, sent);
+    if (!opened) {
       return 'no_such_tool';
     }
-    if (!(await hasFile(tx, actor, content))) {
+    if (!(await hasFile(tx, actor, opened))) {
       return 'no_such_file';
+    }
+    const content = await withOwnPage(tx, opened, null);
+    if (!content) {
+      return 'no_such_page';
     }
     const [item] = await tx
       .insert(libraryItems)
@@ -109,13 +116,19 @@ async function withTool(
   return content && { ...changes, content };
 }
 
+/** False, with nothing written, when the page it is to have is gone. */
 async function writeChanges(
   tx: Transaction,
   actor: AuditActor,
   id: string,
-  { content, ...rest }: LibraryItemChanges,
+  { content: sent, ...rest }: LibraryItemChanges,
   changed: LibraryField[],
-): Promise<void> {
+): Promise<boolean> {
+  // Only now is it certain to be written: a refused change must leave no copy of a page behind.
+  const content = sent && (await withOwnPage(tx, sent, id));
+  if (sent && !content) {
+    return false;
+  }
   await tx
     .update(libraryItems)
     .set({ ...rest, ...(content ? columnsOf(content) : {}), updatedAt: sql`now()` })
@@ -125,6 +138,7 @@ async function writeChanges(
     targetId: id,
     details: { changed },
   });
+  return true;
 }
 
 /**
@@ -138,7 +152,7 @@ export const updateLibraryItem = (
   id: string,
   sent: LibraryItemChanges,
   seenUpdatedAt?: Date,
-): Promise<LibraryItemRecord | 'changed_elsewhere' | 'no_such_tool' | 'no_such_file' | undefined> =>
+): Promise<LibraryItemRecord | 'changed_elsewhere' | NothingThere | undefined> =>
   db.transaction(async (tx) => {
     const item = await held(tx, actor, id);
     if (!item) {
@@ -161,7 +175,9 @@ export const updateLibraryItem = (
       if (isLate) {
         return 'changed_elsewhere';
       }
-      await writeChanges(tx, actor, id, changes, changed);
+      if (!(await writeChanges(tx, actor, id, changes, changed))) {
+        return 'no_such_page';
+      }
     }
     return findLibraryItem(tx, actor.organisationId, id);
   });

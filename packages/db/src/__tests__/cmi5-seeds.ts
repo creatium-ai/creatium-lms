@@ -18,6 +18,21 @@ export const textDocument = (text: string): NewXapiDocument => ({
   etag: hashOf(text),
 });
 
+export const newCmi5Package = (
+  courseId: string,
+  changes: Partial<NewCmi5Package> = {},
+): NewCmi5Package => ({
+  id: randomUUID(),
+  courseId,
+  title: 'Fire safety',
+  structure: { id: 'https://example.test/course' },
+  warnings: [],
+  totalBytes: 10,
+  storagePrefix: `cmi5/${courseId}/`,
+  files: [{ path: 'Index.html', pathKey: 'index.html', size: 10, contentType: 'text/html' }],
+  ...changes,
+});
+
 export async function seedCmi5Package(
   db: Database,
   organisationId: string,
@@ -25,17 +40,7 @@ export async function seedCmi5Package(
   changes: Partial<NewCmi5Package> = {},
 ): Promise<Cmi5PackageRow> {
   const actor = { organisationId, id: null, requestId: null };
-  const result = await addCmi5Package(db, actor, {
-    id: randomUUID(),
-    courseId,
-    title: 'Fire safety',
-    structure: { id: 'https://example.test/course' },
-    warnings: [],
-    totalBytes: 10,
-    storagePrefix: `cmi5/${courseId}/`,
-    files: [{ path: 'Index.html', pathKey: 'index.html', size: 10, contentType: 'text/html' }],
-    ...changes,
-  });
+  const result = await addCmi5Package(db, actor, newCmi5Package(courseId, changes));
   if (result.status !== 'added') {
     throw new Error(`the package was refused: ${result.status}`);
   }

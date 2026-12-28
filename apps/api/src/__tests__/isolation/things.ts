@@ -27,7 +27,9 @@ export interface Things {
   /** One the company directory keeps, which only SCIM changes. */
   scimGroup: string;
   mapping: string;
+  jobRole: string;
   unit: string;
+  skill: string;
   course: string;
   dividedCourse: string;
   videoCourse: string;
@@ -100,7 +102,9 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
+    jobRole: (await first(schema.jobRoles)).id,
     unit: (await first(schema.orgUnits)).id,
+    skill: (await first(schema.skills)).id,
     course: course.id,
     dividedCourse: module.courseId as string,
     videoCourse: video.courseId as string,
@@ -189,13 +193,18 @@ async function videoToWatch(
   return { playedCourse: course.id, playedVideo: video.id };
 }
 
-/** Puts the bytes of `playedCourse` and `videoItem` in storage. */
-export async function storeVideo(db: Db, media: ObjectStore, things: Things): Promise<void> {
+/** Puts the bytes of `playedCourse` in storage, and of `videoItem` when the course of that is named. */
+export async function storeVideo(
+  db: Db,
+  media: ObjectStore,
+  { playedCourse, dividedCourse }: Pick<Things, 'playedCourse'> & Partial<Things>,
+): Promise<void> {
+  const courseIds = [playedCourse, ...(dividedCourse ? [dividedCourse] : [])];
   const bytes = Buffer.from('video');
   const files = await db
     .update(schema.videos)
     .set({ byteSize: bytes.length })
-    .where(inArray(schema.videos.courseId, [things.playedCourse, things.dividedCourse]))
+    .where(inArray(schema.videos.courseId, courseIds))
     .returning();
   const contentType = 'application/octet-stream';
   for (const { storageKey } of files) {

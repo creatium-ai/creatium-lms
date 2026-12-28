@@ -1,5 +1,6 @@
 import { and, eq, gt, gte } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { holdPages } from '../lesson-pages/hold.js';
 import { lessonFiles, lessonPages } from '../schema.js';
 
 /**
@@ -17,7 +18,7 @@ export async function isWrittenSince(
   { pageId, fileId }: { pageId: string; fileId: string },
 ): Promise<boolean> {
   const { id, revision, updatedAt } = lessonPages;
-  await tx.select({ id }).from(lessonPages).where(eq(id, pageId)).for('share');
+  await holdPages(tx, [pageId]);
   const [page] = await tx
     .select({ id })
     .from(lessonPages)

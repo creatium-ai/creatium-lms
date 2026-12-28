@@ -5,3 +5,10 @@ export type AuditActor = {
 } & ({ type?: 'person'; id: string | null } | { type: 'scim_token'; id: string });
 
 export type ScimActor = Extract<AuditActor, { type: 'scim_token' }>;
+
+/** For what the install or its operator does. */
+export const nobodyIn = (organisationId: string): AuditActor => ({
+  organisationId,
+  id: null,
+  requestId: null,
+});

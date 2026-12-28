@@ -36,6 +36,7 @@ export const REASON_COPY: Readonly<Record<Reason, string>> = {
   email_taken: 'Another person already uses this email.',
   email_fixed:
     'This person signed in after you opened the page, so their email can no longer be changed.',
+  email_moved: 'Someone else changed this email meanwhile, so nothing was saved.',
   deactivated: DEACTIVATED,
   conflict: 'This change does not fit the person as they are now. Check them and try again.',
 };

@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
@@ -9,7 +8,7 @@ import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
-import { whileChanging, within } from '../../__tests__/while-changing.js';
+import { partOf, untilWaiting, whileChanging } from '../../__tests__/while-changing.js';
 import { NO_CONTENT } from '../../courses/content-values.js';
 import { deleteCourse } from '../../courses/delete.js';
 import { deleteCourseForGood } from '../../courses/delete-for-good.js';
@@ -48,25 +47,13 @@ describe.skipIf(!url)('a lesson file and another change', { timeout: 60_000 }, (
       content: { kind: 'file', contentUrl: null, completionRule: 'on_confirm', fileId },
     });
 
-  async function untilWaiting(wanted: number): Promise<void> {
-    for (let tries = 0; tries < 250; tries += 1) {
-      const { rows } = await real.pool.query(`select 1 from pg_stat_activity
-        where datname = current_database() and wait_event_type = 'Lock'`);
-      if (rows.length >= wanted) {
-        return;
-      }
-      await sleep(20);
-    }
-    throw new Error(`there are not ${wanted} that wait`);
-  }
-
   it('waits for a page of the library that is being saved, and then leaves it', async () => {
     const { pageId } = await seedPage(db, org);
     const id = await seedLibraryItem(db, org, { ...PAGE_ITEM, pageId });
     const fileId = await seedLessonFile(db, org);
     const answer = await whileChanging(
       real,
-      (other) => writeOn(pageId, within(other)),
+      (other) => writeOn(pageId, partOf(other)),
       () => replace(id, fileId),
     );
     expect(answer).toBe('changed_elsewhere');
@@ -82,7 +69,7 @@ describe.skipIf(!url)('a lesson file and another change', { timeout: 60_000 }, (
       // The transaction has its time from here on, as when the save waits for its course.
       await saving.query('select now()');
       const fileId = await seedLessonFile(db, org);
-      await writeOn(pageId, within(drizzle(saving, { schema }) as unknown as TestDb));
+      await writeOn(pageId, partOf(drizzle(saving, { schema }) as unknown as TestDb));
       await saving.query('commit');
       expect(await replace(id, fileId)).toBe('changed_elsewhere');
     } finally {
@@ -111,9 +98,9 @@ describe.skipIf(!url)('a lesson file and another change', { timeout: 60_000 }, (
     await holder.query('begin');
     await holder.query('select id from lesson_files where id = $1 for update', [fileId]);
     const replacing = replace(id, fileId);
-    await untilWaiting(1);
+    await untilWaiting(real, 1);
     const deleting = deleteCourseForGood(db, unnamed(org), courseId, deletion);
-    await untilWaiting(2);
+    await untilWaiting(real, 2);
     await holder.query('commit');
     holder.release();
     expect(await Promise.all([replacing, deleting])).toEqual(['changed_elsewhere', 'deleted']);
@@ -131,7 +118,7 @@ describe.skipIf(!url)('a lesson file and another change', { timeout: 60_000 }, (
         const kept = { id: items[0], title: 'Kept', description: null, content: LINK as never };
         const modules = [{ id: module.id, title: 'One', items: [kept] }];
         const change = { courseId, revision: 0, modules };
-        expect(await saveCourseModules(within(other), unnamed(org), change)).toMatchObject({
+        expect(await saveCourseModules(partOf(other), unnamed(org), change)).toMatchObject({
           status: 'saved',
         });
       },

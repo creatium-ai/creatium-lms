@@ -16,7 +16,7 @@ export const UPLOAD_COPY = {
   drop: 'Drag a video here',
   choose: 'Choose a file',
   open: 'Not finished yet',
-  openHint: 'To carry on, choose the same file again. What was sent is kept.',
+  openHint: 'To carry on, press Carry on and choose the same file.',
   lastWins: 'You can send more than one file. The last to finish becomes the course video.',
   starting: 'Getting ready',
   pause: 'Pause',
@@ -28,7 +28,7 @@ export const UPLOAD_COPY = {
   keep: 'Keep it',
   leaveTitle: 'Leave while the video is being sent?',
   leaveBody:
-    'Sending stops when you leave. What was sent is kept for 24 hours: come back and choose the same file to carry on.',
+    'Sending stops when you leave. What was sent is kept for 24 hours: come back, press Carry on and choose the same file.',
   leave: 'Leave',
   stay: 'Stay here',
   checkingTitle: 'Checking the video',

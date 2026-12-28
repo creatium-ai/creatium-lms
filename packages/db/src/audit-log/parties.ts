@@ -14,6 +14,7 @@ const {
   groupRoleMappings,
   groups,
   lessonFiles,
+  jobRoles,
   libraryItems,
   ltiPlatformKeys,
   ltiTools,
@@ -21,6 +22,7 @@ const {
   organisations,
   orgUnits,
   scimTokens,
+  skills,
   users,
   videos,
 } = schema;
@@ -70,13 +72,16 @@ const coursesNamed: Lookup = async (tx, organisationId, ids) => {
   return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
 };
 
-const pathsNamed: Lookup = async (tx, organisationId, ids) => {
-  const rows = await tx
-    .select({ id: learningPaths.id, title: learningPaths.title })
-    .from(learningPaths)
-    .where(and(eq(learningPaths.organisationId, organisationId), inArray(learningPaths.id, ids)));
-  return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
-};
+const titlesOf =
+  (table: typeof learningPaths | typeof libraryItems): Lookup =>
+  async (tx, organisationId, ids) => {
+    const { id, title, organisationId: owner } = table;
+    const rows = await tx
+      .select({ id, title })
+      .from(table)
+      .where(and(eq(owner, organisationId), inArray(id, ids)));
+    return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
+  };
 
 const uploadsOf =
   (table: typeof videos | typeof lessonFiles): Lookup =>
@@ -91,14 +96,6 @@ const uploadsOf =
       { name: row.fileName, status: row.state === 'deleting' ? 'deleted' : 'active' },
     ]);
   };
-
-const libraryItemsNamed: Lookup = async (tx, organisationId, ids) => {
-  const rows = await tx
-    .select({ id: libraryItems.id, title: libraryItems.title })
-    .from(libraryItems)
-    .where(and(eq(libraryItems.organisationId, organisationId), inArray(libraryItems.id, ids)));
-  return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
-};
 
 const tokens: Lookup = async (tx, organisationId, ids) => {
   const rows = await tx
@@ -132,7 +129,7 @@ const platformKeys: Lookup = async (tx, _organisationId, ids) => {
 };
 
 const namesOf =
-  (table: typeof groups | typeof orgUnits): Lookup =>
+  (table: typeof groups | typeof orgUnits | typeof jobRoles | typeof skills): Lookup =>
   async (tx, organisationId, ids) => {
     const { id, name, organisationId: owner } = table;
     const rows = await tx
@@ -172,14 +169,16 @@ const LOOKUPS = new Map<string, Lookup>([
   ['group', namesOf(groups)],
   ['group_role_mapping', mappings],
   ['course', coursesNamed],
-  ['learning_path', pathsNamed],
+  ['learning_path', titlesOf(learningPaths)],
   ['video', uploadsOf(videos)],
   ['lesson_file', uploadsOf(lessonFiles)],
-  ['library_item', libraryItemsNamed],
+  ['library_item', titlesOf(libraryItems)],
   ['scim_token', tokens],
   ['lti_tool', tools],
   ['lti_platform_key', platformKeys],
+  ['skill', namesOf(skills)],
   ['unit', namesOf(orgUnits)],
+  ['job_role', namesOf(jobRoles)],
   ['connector', providersOf(connectorConnections)],
   ['connector_app', providersOf(connectorApps)],
   ['ai_provider', providersOf(aiProviderKeys)],

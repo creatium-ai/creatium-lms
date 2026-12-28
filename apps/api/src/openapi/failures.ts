@@ -25,6 +25,7 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   invite_not_accepted: 'the invite is not for this account, which opens one LMS here.',
   company_people_limit: 'the organization cannot add that many people.',
   company_storage_limit: 'the files would exceed the organization’s storage limit.',
+  company_categories_limit: 'the organization has as many course categories as it can.',
   auth_unavailable: 'the sign-in cannot be checked right now.',
   not_found: 'what the request names is not there.',
   conflict: 'the change clashes with what is stored.',

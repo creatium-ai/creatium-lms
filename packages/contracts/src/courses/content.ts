@@ -157,6 +157,12 @@ export const PageInput = z.strictObject({ kind: z.literal('page'), pageId: z.gui
 /** An uploaded PDF, Word file or slide deck. `fileId` is that of a `LessonFile`. */
 export const FileInput = z.strictObject({ kind: z.literal('file'), fileId: z.guid() });
 
+/**
+ * For an item that already has an uploaded SCORM package: the page around it. The package itself
+ * only comes from an upload.
+ */
+export const PackagedPageInput = z.strictObject({ kind: z.literal('scorm'), pageId: z.guid() });
+
 /** For one item of a course made of modules. */
 export const ItemContentInput = z.discriminatedUnion('kind', [
   ItemLinkInput,
@@ -164,6 +170,7 @@ export const ItemContentInput = z.discriminatedUnion('kind', [
   CourseVideoInput,
   PageInput,
   FileInput,
+  PackagedPageInput,
   LtiInput,
 ]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;
@@ -193,7 +200,8 @@ export const CourseContent = z.discriminatedUnion('kind', [
   launchedContent('coach'),
   launchedContent('roleplay'),
   z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string() }),
-  z.object({ kind: z.literal('scorm') }),
+  /** An item can have a page around its package. */
+  z.object({ kind: z.literal('scorm'), pageId: z.guid().optional() }),
   z.object({ kind: z.literal('cmi5') }),
   /** Only an item can be one. What is written in it comes with a launch. */
   z.object({ kind: z.literal('page'), pageId: z.guid() }),

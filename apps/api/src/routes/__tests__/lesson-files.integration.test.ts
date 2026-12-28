@@ -515,7 +515,8 @@ describe('reading the file', () => {
     const item = await findLibraryItem(w.db, w.org, id);
     const mine = eq(lessonFiles.id, file.fileId);
     await w.db.update(lessonFiles).set({ state: 'deleting' }).where(mine);
-    expect(toCourseModules(course!).modules[0].items[0].content).toMatchObject({ file });
+    const shown = await toCourseModules(w.db, w.org, course!);
+    expect(shown.modules[0].items[0].content).toMatchObject({ file });
     expect(found(item).content).toMatchObject({ file });
   });
 

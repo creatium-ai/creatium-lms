@@ -12,6 +12,7 @@ import type { ApiCallContext, ApiResult } from './call';
 import { CourseModules } from './course-shape';
 import { failed, forwardUpload } from './forward-upload';
 import { isPackageKind, MAX_PACKAGE_BYTES } from './package-kind';
+import { seenQuery } from './package-seen';
 
 /** What every package is sent as. */
 const ZIP = { type: 'application/zip', maxBytes: MAX_PACKAGE_BYTES } as const;
@@ -77,10 +78,11 @@ export async function forwardPackage(
 ): Promise<ApiResult<AddedPackage>> {
   const { courseId, kind } = given;
   const target = targetOf({ courseId });
-  if (!target || !isPackageKind(kind) || request.body === null) {
+  const seen = seenQuery(request);
+  if (!target || seen === null || !isPackageKind(kind) || request.body === null) {
     return REFUSED;
   }
-  const to = { ...target, ...ZIP, path: `${target.path}/${kind}-package` };
+  const to = { ...target, ...ZIP, path: `${target.path}/${kind}-package${seen}` };
   return forwardUpload<AddedPackage>(request, { ...to, shape: SHAPES[kind] }, context);
 }
 
@@ -92,9 +94,10 @@ export async function forwardItemPackage(
 ): Promise<ApiResult<AddedItem>> {
   const target = targetOf(given);
   const { kind } = given;
-  if (!target || !isPackageKind(kind) || request.body === null) {
+  const seen = seenQuery(request);
+  if (!target || seen === null || !isPackageKind(kind) || request.body === null) {
     return REFUSED;
   }
-  const to = { ...target, ...ZIP, path: `${target.path}/${kind}-package` };
+  const to = { ...target, ...ZIP, path: `${target.path}/${kind}-package${seen}` };
   return forwardUpload<AddedItem>(request, { ...to, shape: PLACED_SHAPES[kind] }, context);
 }

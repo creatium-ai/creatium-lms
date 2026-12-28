@@ -49,7 +49,7 @@ function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer 
   if (result.ok) {
     return { kind: 'modules', modules: result.data };
   }
-  if (result.kind === 'modules_changed') {
+  if (result.kind === 'modules_changed' || result.kind === 'published_meanwhile') {
     return { kind: result.kind };
   }
   if ('path' in result) {

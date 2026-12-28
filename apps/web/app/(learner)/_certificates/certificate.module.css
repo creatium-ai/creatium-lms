@@ -1,0 +1,18 @@
+.printOnly {
+  display: none;
+}
+
+@media print {
+  .actions {
+    display: none;
+  }
+
+  /* A modal sits above a lesson. Print only the award, never the lesson behind it. */
+  body:has(> .printOnly) > :not(.printOnly) {
+    display: none !important;
+  }
+
+  .printOnly {
+    display: block;
+  }
+}

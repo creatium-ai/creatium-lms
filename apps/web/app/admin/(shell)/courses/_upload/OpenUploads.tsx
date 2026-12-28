@@ -53,7 +53,9 @@ function Row(props: OpenUploadsProps & { upload: VideoUpload }): JSX.Element {
 
 /** Uploads of this course that stopped before the end, to carry on with or throw away. */
 export function OpenUploads(props: OpenUploadsProps): JSX.Element | null {
-  const { uploads } = props;
+  const { uploads, onGoOn, canGoOn } = props;
+  // One that is being checked has no button, and neither has one whose place is gone.
+  const hasButton = uploads.some((one) => one.state !== 'completing' && canGoOn?.(one));
   if (uploads.length === 0) {
     return null;
   }
@@ -61,7 +63,7 @@ export function OpenUploads(props: OpenUploadsProps): JSX.Element | null {
     <section aria-label={C.open}>
       <S.Body>
         <S.Title>{C.open}</S.Title>
-        <S.Soft>{C.openHint}</S.Soft>
+        {onGoOn && hasButton ? <S.Soft>{C.openHint}</S.Soft> : null}
         <O.Open>
           {uploads.map((upload) => (
             <Row key={upload.uploadId} {...props} upload={upload} />

@@ -48,6 +48,22 @@ it('preserves existing access until configured and scopes preferences and audit 
   expect(await getMcpSettings(db, peer)).toEqual(settings);
 });
 
+it('takes the same change sent again as saved, once', async () => {
+  const { db } = t;
+  const org = await seedOrganisation(db);
+  const admin = await seedActor(db, org, 'it_admin');
+  const save = (input: McpSettingsInput) => updateMcpSettings(db, admin, access, input);
+  const turn: McpSettingsInput = { ...start, claude: false, groups: [{ id: 'people', on: true }] };
+  const first = await save(turn);
+  expect(first).toMatchObject({ status: 'updated', settings: { version: 1 } });
+  expect(await save(turn)).toEqual(first);
+  expect(await auditAbout(db, org)).toHaveLength(1);
+  // Someone else turned something since: the old page is told so, and undoes nothing.
+  const other = { ...start, version: 1, claude: false, chatgpt: false };
+  expect((await save(other)).status).toBe('updated');
+  expect(await save(turn)).toEqual({ status: 'conflict' });
+});
+
 it('rejects unknown and stale versions without mutating the settings or audit log', async () => {
   const { db } = t;
   const org = await seedOrganisation(db);
@@ -61,7 +77,7 @@ it('rejects unknown and stale versions without mutating the settings or audit lo
   expect(await auditAbout(db, org)).toHaveLength(0);
   expect(await write(1)).toEqual({ status: 'conflict' });
   expect((await write(0)).status).toBe('updated');
-  expect(await write(0)).toEqual({ status: 'conflict' });
+  expect(await updateMcpSettings(db, admin, access, defaults)).toEqual({ status: 'conflict' });
   const saved = { ...defaults, claude: false, version: 1 };
   expect(await write(1)).toEqual({ status: 'updated', settings: saved });
   expect(await auditAbout(db, org)).toHaveLength(1);
