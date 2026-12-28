@@ -45,6 +45,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => userEvent.click(button(name));
 const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
 const type = (name: string, value: string) => fireEvent.change(box(name), { target: { value } });
+const TOOL_CARD = `${ROW.tool} Connected service`;
 const chosen = () => screen.findByRole('combobox', { name: T.tool });
 const choose = async (name: string) => {
   await userEvent.click(await chosen());
@@ -59,7 +60,7 @@ const answers = (view: LessonTools) => api.lessonToolsAction.mockResolvedValue(v
 async function openTool(inOrder?: boolean): Promise<void> {
   renderInTheme(<Held start={FIRST_DRAFT} inOrder={inOrder} />);
   await press(EDITOR_COPY.addItemTo('Untitled'));
-  await press(ROW.tool);
+  await press(TOOL_CARD);
 }
 
 beforeEach(() => {
@@ -73,11 +74,11 @@ describe('adding a lesson in an outside tool', () => {
     renderInTheme(<Held start={FIRST_DRAFT} />);
     await press(EDITOR_COPY.addItemTo('Untitled'));
     expect(api.lessonToolsAction).not.toHaveBeenCalled();
-    await press(ROW.tool);
+    await press(TOOL_CARD);
     expect(screen.getByRole('dialog', { name: TITLE.tool })).toBeTruthy();
     expect(await chosen()).toBeTruthy();
     await press(C.back);
-    expect(document.activeElement).toBe(button(ROW.tool));
+    expect(document.activeElement).toBe(button(TOOL_CARD));
   });
 
   it('takes the tool, a name and a link, and says what goes in where', async () => {

@@ -151,7 +151,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'PATCH /job-roles/:id': at(
     (a) => `/job-roles/${a.jobRole}`,
-    () => ({ name: 'Updated title' }),
+    () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
@@ -368,6 +368,11 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.dividedCourse}/items/${a.item}/cmi5-package`,
     () => FILE,
     'application/zip',
+  ),
+  'GET /page-draft': at(() => '/page-draft'),
+  'POST /page-draft': at(
+    () => '/page-draft',
+    () => ({ topic: 'Clouds' }),
   ),
   'POST /lesson-pages': [
     at(

@@ -1,6 +1,6 @@
 import 'server-only';
 import { fetchCatalogSetting } from '../../../../_api/course-catalog';
-import { changeCatalogSetting } from './actions';
+import { changeCatalogSetting, readCatalogSetting } from './actions';
 import { CatalogSetting } from './CatalogSetting';
 
 export async function loadCatalogCard(courseId: string) {
@@ -11,6 +11,7 @@ export async function loadCatalogCard(courseId: string) {
       courseId={courseId}
       initial={result.data.enabled}
       save={changeCatalogSetting}
+      read={readCatalogSetting}
     />
   ) : null;
 }

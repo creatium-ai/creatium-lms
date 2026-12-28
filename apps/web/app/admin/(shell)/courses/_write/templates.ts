@@ -1,6 +1,6 @@
 import type { PageBlock, PageDoc, PageList, PageParagraph } from '@open-lms/contracts';
 
-const line = (text: string): PageParagraph => ({
+export const line = (text: string): PageParagraph => ({
   type: 'paragraph',
   content: [{ type: 'text', text }],
 });
