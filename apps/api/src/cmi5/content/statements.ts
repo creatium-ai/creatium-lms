@@ -96,5 +96,8 @@ export const getStatement =
     if (found?.registrationId !== session.registrationId) {
       throw new ApiError('not_found', 'There is no such statement');
     }
-    res.set(CONSISTENT, new Date(now).toISOString()).json(found.statement);
+    // The statement store writes validated xAPI statements, with LMS-assigned metadata.
+    const statement = found.statement as xapi.Statement;
+    const body = req.query.format === 'ids' ? xapi.statementIdentifiers(statement) : statement;
+    res.set(CONSISTENT, new Date(now).toISOString()).json(body);
   };
