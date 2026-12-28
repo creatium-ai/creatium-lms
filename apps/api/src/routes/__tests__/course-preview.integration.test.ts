@@ -47,7 +47,7 @@ afterAll(() => w.close());
 
 /** A course that nobody has and that is not published. */
 async function draftOf(items: NewItem[], more: object = {}) {
-  const nothing = { kind: null, contentUrl: null, completionRule: null };
+  const nothing = { kind: null, contentUrl: null, completionRule: null, hasModules: true };
   const courseId = await seedCourse(w.db, w.org, { ...nothing, published: false, ...more });
   const module = await seedModule(w.db, { organisationId: w.org, courseId });
   const ids: string[] = [];
