@@ -48,8 +48,10 @@ export type AssignFileReason = z.infer<typeof AssignFileReason>;
 export const ASSIGN_FILE_NOTES = [
   'not_published',
   'not_signed_in',
-  /** The file has another day than the one they have, which stays. */
+  /** The file has another day than they have. For `existing`, theirs stay. */
   'keeps_days',
+  /** The same for the end of a course that a rule gives them. The due date of the file is saved. */
+  'keeps_end',
   'access_ended',
 ] as const;
 export const AssignFileNote = z.enum(ASSIGN_FILE_NOTES);
@@ -89,6 +91,8 @@ export const AssignFileCheckResponse = z.object({
   }),
   /** Whether learners are emailed about a course they get. */
   courseEmails: z.boolean(),
+  /** Lines with a day that is not used, as the person has another one that stays. */
+  daysNotUsed: Count,
   /** Every refused line, every one that gives a course back, then the first of the others. */
   rows: z.array(AssignFileRow),
   rowsLeftOut: Count,
