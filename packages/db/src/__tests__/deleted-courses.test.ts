@@ -47,6 +47,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/scorm/launch.ts newestPackage',
     'lti/launches.ts spendLtiStart',
   ],
+  'the preview, once it found the lesson in a course with the condition': [
+    'courses/preview/packages.ts previewScormFile',
+    'courses/preview/packages.ts previewScormPackage',
+  ],
   'part of a read of an enrolment, or after one': [
     'courses/due.ts dueOfEnrolment',
     // The preview reads it without an enrolment, once it found the course with the condition.
