@@ -7,6 +7,7 @@ export const COPY = {
   title: 'Brand',
   publish: 'Publish',
   publishing: 'Publishing…',
+  publishAgain: 'Your changes are ready to review. Select Publish to try again.',
   published: 'Published. People see it from the next page they open.',
   leaving: {
     title: 'Leave without publishing?',
