@@ -3,6 +3,7 @@ import { siteAddress, webUrl } from '../address.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
 import { openSettings } from '../settings-file.mjs';
 import { cleanName } from '../site-name.mjs';
+import { pauseReminders } from './account.mjs';
 import { signOut, snapshot } from './planner.mjs';
 import { validId } from './reader.mjs';
 
@@ -76,11 +77,11 @@ function restoreCourses(site, saved) {
     site.rows = snapshot(rows.filter(validDates), -Infinity);
   }
   if (saved.paused !== undefined || site.signedOut) {
-    if (!validId(saved.paused?.id) || !site.rows?.length) {
+    if (!validId(saved.paused?.id) || !site.rows) {
       signOut(site);
       return;
     }
-    site.paused = { id: saved.paused.id, rows: site.rows };
+    pauseReminders(site, saved.paused.id, site.rows);
     site.rows = [];
   }
 }

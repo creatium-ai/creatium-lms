@@ -359,6 +359,27 @@ test('two hours with reminders off and no personal times make no background requ
   assert.equal(h.calls, 2);
 });
 
+test('new course reminders resume after an empty course list and an expired session', async () => {
+  const h = setup();
+  const options = { ...enabled, upcoming: false };
+  h.items = [];
+  await h.monitor.save(options);
+  h.signedOut = true;
+  await h.advance(20 * minute);
+  h.restart();
+  await h.advance(20 * minute);
+  assert.equal(h.calls, 2);
+  assert.deepEqual(h.monitor.preferences(), options);
+  h.signedOut = false;
+  await h.monitor.refresh();
+  h.items = [{ ...item, enrolledAt: new Date(h.now + minute).toISOString() }];
+  await h.advance(20 * minute);
+  assert.deepEqual(
+    h.notices.map(({ title }) => title),
+    ['Sign in to your LMS to resume updates', 'A new course is ready'],
+  );
+});
+
 test('an expired session pauses reminders until the same learner returns', async () => {
   const h = setup();
   await h.monitor.save(enabled);

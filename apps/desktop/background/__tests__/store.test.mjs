@@ -61,6 +61,51 @@ test('the saved home keeps its company when the reminder account changes', (t) =
   assert.equal(openStore(file).data.sites[0].homeId, id);
 });
 
+test('a signed-out address opens repeatedly without a recovery copy', (t) => {
+  const { file, backups } = fixture(t);
+  const store = openStore(file);
+  const site = { ...newSite(address), id };
+  store.data.sites.push(site);
+  signOut(site);
+  store.commit();
+  const original = readFileSync(file, 'utf8');
+  for (let start = 0; start < 2; start++) {
+    const reopened = openStore(file);
+    assert.equal(reopened.recovered, false);
+    reopened.commit();
+  }
+  assert.equal(readFileSync(file, 'utf8'), original);
+  assert.deepEqual(backups(), []);
+});
+
+test('an empty pause keeps preferences without course history or personal times', (t) => {
+  const { file, backups } = fixture(t);
+  const store = openStore(file);
+  const options = { ...DEFAULTS, enabled: true, upcoming: false };
+  const site = {
+    ...newSite(address),
+    id,
+    options,
+    rows: [],
+    alarms: [alarm],
+    seen: [id + '/assigned'],
+    held: [held],
+  };
+  store.data.sites.push(site);
+  signOut(site, true);
+  store.commit();
+  const [restored] = openStore(file).data.sites;
+  assert.deepEqual(backups(), []);
+  assert.deepEqual(restored.paused, { id, rows: [] });
+  assert.deepEqual(restored.alarms, []);
+  assert.deepEqual(restored.seen, []);
+  assert.deepEqual(restored.held, []);
+  restored.id = id;
+  updateCourses(restored, [row], now);
+  assert.deepEqual(restored.options, options);
+  assert.deepEqual(restored.alarms, []);
+});
+
 test('paused reminders survive restart without showing courses before verification', (t) => {
   const { file, backups } = fixture(t);
   const store = openStore(file);

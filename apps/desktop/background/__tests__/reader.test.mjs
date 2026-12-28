@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { backgroundCourses } from '../reader.mjs';
+import { backgroundCourses, read } from '../reader.mjs';
 import { newSite, openStore } from '../store.mjs';
 
 const address = 'https://learn.example.org/one';
@@ -30,6 +30,19 @@ test('only the fixed learner endpoint in this partition is queried, including on
   assert.deepEqual(await backgroundCourses(request, address, id), { id, items: [] });
   const base = 'https://learn.example.org/learner-api/me/courses?lms=' + id;
   assert.deepEqual(requests, [base, base + '&cursor=x%26lms%3Dother']);
+});
+
+test('without an LMS window only manual reads include course titles', async () => {
+  const site = { data: { address, id } };
+  const title = 'Field notes'.repeat(20);
+  const request = async () => ({
+    ok: true,
+    json: () => ({ items: [{ course: { id, title } }] }),
+  });
+  const manual = await read(site, false, request);
+  assert.deepEqual(manual.items[0].course, { id, title: title.slice(0, 160) });
+  const automatic = await read(site, true, request);
+  assert.deepEqual(automatic.items[0].course, { id });
 });
 
 test('auth failures stop polling, temporary failures leave the schedule intact', async () => {

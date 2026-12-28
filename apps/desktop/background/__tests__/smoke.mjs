@@ -279,6 +279,26 @@ async function checkReminder(app, page, handle) {
 }
 
 async function checkSavedHome(app, launcher, site) {
+  const row = {
+    enrolmentId: randomUUID(),
+    course: { id: firstId, title: 'Field notes' },
+    dueAt: new Date(Date.now() + 86400000).toISOString(),
+    state: 'not_started',
+    available: true,
+  };
+  courseReads.push((response) =>
+    response
+      .writeHead(200, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify({ items: [row] })),
+  );
+  const opening = app.waitForEvent('window', { timeout: 15000 });
+  await app.evaluate(({ app }) => app.showToday());
+  const today = await opening;
+  await expect(today.locator('#courses strong')).toHaveText(row.course.title);
+  await today.close();
+  const saved = await readFile(join(profile, 'background.json'), 'utf8');
+  assert.ok(!saved.includes(row.course.title));
+
   requests.length = 0;
   const quick = await openTool(app, launcher, 'quick-open');
   const option = quick.getByRole('option');

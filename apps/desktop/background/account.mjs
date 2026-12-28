@@ -1,18 +1,29 @@
 import { URL } from 'node:url';
 import { validId } from './reader.mjs';
 
+export function pauseReminders(site, id, rows) {
+  site.paused = { id, rows };
+  // An empty course list has no learner ID. Keep only the reminder preferences and check dates.
+  if (!rows.length) {
+    site.alarms = [];
+    site.seen = [];
+    site.held = [];
+  }
+}
+
 export function endSession(site, expired) {
   if (site.id) {
     // A saved address keeps its original company across changes to the reminder account.
     site.homeId ??= site.id;
     if (!site.paused) {
       site.signInNeeded = wantsReminders(site);
+      if (expired && site.signInNeeded) {
+        pauseReminders(site, site.id, site.rows ?? []);
+      }
     }
   }
   if (!expired) {
     delete site.paused;
-  } else if (site.id && site.rows?.length && wantsReminders(site)) {
-    site.paused = { id: site.id, rows: site.rows };
   }
   site.signedOut = true;
   delete site.id;

@@ -7,7 +7,7 @@ export const validId = (value) =>
 
 // Use the address's own Chromium cookie jar. No bearer token, renderer, content
 // script, redirects, or URL supplied in the API response is needed for polling.
-export async function backgroundCourses(request, address, id) {
+export async function backgroundCourses(request, address, id, withTitles = false) {
   if (!validId(id)) {
     return null;
   }
@@ -25,7 +25,7 @@ export async function backgroundCourses(request, address, id) {
       headers: { accept: 'application/json' },
       signal,
     });
-    if (response.status === 401 || response.status === 403) {
+    if ([401, 403].includes(response.status)) {
       return null;
     }
     if (!response.ok) {
@@ -39,7 +39,7 @@ export async function backgroundCourses(request, address, id) {
     if (!Array.isArray(batch.items) || batch.items.length > 500) {
       throw new Error('Invalid course list');
     }
-    items.push(...batch.items.map((row) => fields(row, false)));
+    items.push(...batch.items.map((row) => fields(row, withTitles)));
     if (!courseCursor(seen, batch.nextCursor)) {
       return { id, items };
     }
@@ -52,5 +52,5 @@ export function read(site, automatic, request) {
   if (!automatic && window && !window.isDestroyed()) {
     return readCourses(window.webContents, new URL(data.address).origin, true);
   }
-  return backgroundCourses(request.bind(null, session), data.address, data.id);
+  return backgroundCourses(request.bind(null, session), data.address, data.id, !automatic);
 }

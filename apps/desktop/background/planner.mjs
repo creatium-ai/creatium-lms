@@ -44,9 +44,10 @@ export function activeRows(site, now) {
 export function updateCourses(site, items, now) {
   const rows = site.paused?.rows ?? site.rows;
   const previous = new Map(rows?.map((row) => [row.enrolmentId, row.dueAt]));
-  // Only a shared enrollment in the same LMS confirms the returning learner.
   if (site.paused) {
-    if (site.paused.id !== site.id || !items.some((item) => previous.has(item.enrolmentId))) {
+    // Restoring course data requires a shared enrollment in the same LMS.
+    const shared = items.some((item) => previous.has(item.enrolmentId));
+    if (site.paused.id !== site.id || (previous.size && !shared)) {
       clearReminders(site);
     }
     delete site.paused;
