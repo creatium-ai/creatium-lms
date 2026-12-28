@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
+import { noteAdminNavigation } from '../../../../_ui/navigation-intent';
 import { useCopyCourse } from '../useCopyCourse';
 import { useDeleteCourse } from '../useDeleteCourse';
 import { usePublish } from '../usePublish';
@@ -63,6 +64,13 @@ describe.each(CHANGES)('once a course is $name', ({ use, said, next }) => {
   it('leaves someone who went elsewhere where they are', async () => {
     const { leave, answered } = press(use, said);
     leave();
+    await answered();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('keeps a navigation that has started while the old page is still shown', async () => {
+    const { answered } = press(use, said);
+    noteAdminNavigation();
     await answered();
     expect(router.push).not.toHaveBeenCalled();
   });

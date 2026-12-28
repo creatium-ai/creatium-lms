@@ -1,19 +1,15 @@
 'use server';
 
-import { reasonOf } from '../_api/admin-call';
-import { mayBeDone } from '../_api/may-be-done';
 import { deleteMyGoogle } from '../_api/my-sign-in';
 
-export interface Disconnected {
-  /** `done` once Google no longer opens the account. `unreachable`: no answer says whether it does. */
-  kind: 'done' | 'unreachable' | 'failed';
-}
+export type GoogleDisconnect = 'gone' | 'failed' | 'unanswered';
 
-/** Ends the link of whoever makes the call. */
-export async function disconnectGoogleAction(): Promise<Disconnected> {
+/** Ends the link of whoever makes the call, distinguishing refusal from a lost answer. */
+export async function disconnectGoogleAction(): Promise<GoogleDisconnect> {
   const answer = await deleteMyGoogle();
   if (answer.ok) {
-    return { kind: answer.data.google === undefined ? 'done' : 'failed' };
+    return answer.data.google === undefined ? 'gone' : 'failed';
   }
-  return { kind: mayBeDone(reasonOf(answer.failure, 'DELETE')) ? 'unreachable' : 'failed' };
+  const { code } = answer.failure;
+  return code === 'unreachable' || code === 'unexpected' ? 'unanswered' : 'failed';
 }

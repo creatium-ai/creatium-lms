@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../../../test/me';
-import { resetNavigation } from '../../../../../../test/next-navigation';
+import { navigation, resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import type { ApiFailure } from '../../../../../_api/call';
 import { loadMe } from '../../../../../_api/me';
@@ -13,7 +13,6 @@ import {
   putMyPassword,
   readMySignIn,
 } from '../../../../../_api/my-sign-in';
-import { UNSURE_MESSAGE } from '../../../../../_ui/lost-answer';
 import { loadLmsRows } from '../../../../../_lms/rows';
 import { addressesOf } from '../addresses';
 import AccountPage from '../page';
@@ -337,7 +336,9 @@ it.each([
   vi.mocked(deleteMyGoogle).mockImplementationOnce(comes);
   await click('Disconnect Google');
   await click('Disconnect');
-  expect(await screen.findByText(UNSURE_MESSAGE)).toBeTruthy();
+  expect(
+    await screen.findByText(/could not confirm whether Google was disconnected/i),
+  ).toBeTruthy();
   expect(screen.queryByText(/did not work/)).toBeNull();
   expect(screen.getByRole('button', { name: 'Disconnect Google' })).toBeTruthy();
 });
@@ -352,6 +353,35 @@ it('still says that Google is disconnected, with the focus, once the page was re
   rerender(await AccountPage({ searchParams: Promise.resolve({}) }));
   expect(screen.getByText('Not connected')).toBe(said);
   expect(document.activeElement).toBe(said);
+});
+
+it('says an unanswered Google disconnect is uncertain and refreshes on leave', async () => {
+  const { unmount } = await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce(LOST);
+  await click('Disconnect Google');
+  await click('Disconnect');
+  expect(
+    await screen.findByText(/could not confirm whether Google was disconnected/i),
+  ).toBeTruthy();
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  unmount();
+  expect(navigation.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('offers to disconnect a new Google link after the previous one was disconnected', async () => {
+  const { rerender } = await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce({ ok: true, data: START });
+  await click('Disconnect Google');
+  await click('Disconnect');
+  await screen.findByText('Not connected');
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...START, google: { since: '2026-01-06T10:00:00.000Z' } },
+  });
+  rerender(await AccountPage({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByText('Connected')).toBeTruthy();
+  await click('Disconnect Google');
+  expect(await screen.findByRole('alertdialog')).toBeTruthy();
 });
 
 it('shows what is so by now when the page is read again after a change without an answer', async () => {

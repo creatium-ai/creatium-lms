@@ -309,6 +309,11 @@ describe('a change that is refused', () => {
     [{ kind: 'wrong_link' } as const, 'Enter a full web address that starts with https://.'],
     [{ kind: 'long_link' } as const, /This address is too long/],
     [{ kind: 'wrong_tool' } as const, /This tool cannot be used/],
+    [
+      { kind: 'unreachable', requestId: 'req-3' } as const,
+      /reply could not be read.*Reference req-3/,
+    ],
+    [{ kind: 'unreachable', requestId: null } as const, /reply could not be read/],
     [{ kind: 'conflict' } as const, /no longer opens an outside tool/],
   ])('%o is said in the form, which keeps what was entered', async (refusal, text) => {
     vi.mocked(changeToolAction).mockResolvedValue(refusal);

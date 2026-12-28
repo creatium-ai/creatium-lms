@@ -1,7 +1,6 @@
 import type { AiProviderSettings, MailSettings, Setup } from '@open-lms/contracts';
 import { vi } from 'vitest';
 import type { BrandView } from '../../../_api/brand';
-import { useGoogleLink } from '../../../_google/use-google-link';
 import { useBrand } from '../brand/_screen/use-brand';
 import { useChange as useAccountChange } from '../settings/account/use-change';
 import { useAiCoach } from '../settings/ai-coach/_screen/use-ai-coach';
@@ -17,7 +16,6 @@ const { answer, because, describeBackAfterNoAnswer, router, screenOf } = await v
 );
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../setup/actions', () => ({ saveSetup: answer }));
-vi.mock('../../../_google/actions', () => ({ disconnectGoogleAction: answer }));
 vi.mock('../brand/_screen/actions', () => ({
   changeLookAction: answer,
   changePictureAction: answer,
@@ -34,7 +32,7 @@ vi.mock('../settings/mcp/actions', () => ({ saveMcp: answer }));
 const SETUP = { name: 'Example', version: 'v1' } as unknown as Setup;
 const BRAND: BrandView = {
   ...{ name: null, look: null, theme: null },
-  ...{ logo: null, background: null, signIn: null, adminHome: null, icon: null },
+  ...{ logo: null, background: null, signIn: null, icon: null, adminHome: null },
 };
 const AI: AiProviderSettings = { status: 'none', inUse: null, providers: [] } as never;
 const MAIL: MailSettings = {
@@ -51,12 +49,6 @@ const MCP = {
 };
 
 describeBackAfterNoAnswer([
-  screenOf(
-    'the link with Google',
-    () => useGoogleLink(),
-    (now) => now.leave(),
-    { refused: { kind: 'failed' } },
-  ),
   screenOf(
     "the company's name",
     () => useName('o1', SETUP),

@@ -85,6 +85,43 @@ test('someone who leaves while a course is published stays where they went', asy
   await expect(courses.heading('Your course is live')).toBeVisible();
 });
 
+test('publish respects an exit link while the selected page is still loading', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  const course = `${COURSES_PATH}/${COURSES.draft}`;
+  await signInAs('admin');
+  await courses.openCourse(COURSES.draft);
+  await courses.button('Next: review').click();
+  await expect(courses.heading('Review and publish')).toBeVisible();
+  const write = await holdAnswers(page, `${course}/publish`);
+  await courses.main.getByRole('heading', { name: 'Curriculum' }).click();
+  await courses.button(/^Publish/).click();
+  await write.isDone;
+
+  let finishExit = (): void => undefined;
+  const exiting = new Promise<void>((resolve) => (finishExit = resolve));
+  const exit = page.waitForRequest((request) => new URL(request.url()).searchParams.has('added'));
+  await page.route(
+    (url) => url.pathname === course && url.searchParams.has('added'),
+    async (route) => {
+      await exiting;
+      await route.continue();
+    },
+  );
+  await courses.main.getByRole('link', { name: 'Leave this course' }).click();
+  await exit;
+  await expect(courses.heading('Review and publish')).toBeVisible();
+  const answered = page.waitForResponse((response) => response.request().method() === 'POST');
+  write.letGo();
+  await (await answered).finished();
+  finishExit();
+  await expect(page).toHaveURL(course);
+  await courses.openMore();
+  await expect(courses.courseAction('Unpublish')).toBeVisible();
+});
+
 for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {
   test(`that a course is unpublished is brought into view: ${name} height`, async ({
     page,

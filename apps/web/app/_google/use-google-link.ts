@@ -2,9 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { UNSURE_MESSAGE } from '../_ui/lost-answer';
 import { useFreshAfterLeaving } from '../_ui/useFreshAfterLeaving';
-import { disconnectGoogleAction, type Disconnected } from './actions';
+import { disconnectGoogleAction, type GoogleDisconnect } from './actions';
 
 export const GOOGLE_COPY = {
   name: 'Google',
@@ -16,24 +15,19 @@ export const GOOGLE_COPY = {
   message:
     'You can still sign in with your email. Signing in again with “Continue with Google” reconnects your Google account.',
   done: 'Google is disconnected.',
+  failed: 'It did not work this time. Try again in a moment.',
+  unanswered: 'We could not confirm whether Google was disconnected. Reopen settings to check.',
 } as const;
 
-const PROBLEMS = {
-  failed: 'It did not work this time. Try again in a moment.',
-  unreachable: UNSURE_MESSAGE,
-} as const;
-type Problem = keyof typeof PROBLEMS;
-const LOST: Disconnected = { kind: 'unreachable' };
+type LinkState = 'connected' | 'asked' | 'busy' | GoogleDisconnect;
 
 /** The link between Google and the person's account, and the question before it ends. */
 export function useGoogleLink() {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const status = useRef<HTMLSpanElement>(null);
   const sending = useRef(false);
-  const leaveStale = useFreshAfterLeaving();
-  const [state, setState] = useState<'connected' | 'asked' | 'busy' | 'gone' | Problem>(
-    'connected',
-  );
+  const [state, setState] = useState<LinkState>('connected');
   useEffect(() => {
     if (state === 'gone') {
       status.current?.focus();
@@ -45,12 +39,12 @@ export function useGoogleLink() {
     }
     sending.current = true;
     setState('busy');
-    const { kind } = await disconnectGoogleAction().catch((): Disconnected => LOST);
+    const result = await disconnectGoogleAction().catch(() => 'unanswered' as const);
     sending.current = false;
-    setState(kind === 'done' ? 'gone' : kind);
-    if (kind === 'done') {
+    setState(result);
+    if (result === 'gone') {
       router.refresh();
-    } else if (kind === 'unreachable') {
+    } else if (result === 'unanswered') {
       leaveStale();
     }
   };
@@ -59,11 +53,11 @@ export function useGoogleLink() {
     connected: state !== 'gone',
     asked: state === 'asked' || state === 'busy',
     busy: state === 'busy',
-    /** Why it may still be connected. Null while nothing went wrong. */
-    problem: state === 'failed' || state === 'unreachable' ? PROBLEMS[state] : null,
+    unanswered: state === 'unanswered',
+    message: state === 'failed' || state === 'unanswered' ? GOOGLE_COPY[state] : null,
     ask: () => setState('asked'),
     close: () => setState('connected'),
-    leave,
+    leave: () => void leave(),
   };
 }
 export type GoogleLinkState = ReturnType<typeof useGoogleLink>;

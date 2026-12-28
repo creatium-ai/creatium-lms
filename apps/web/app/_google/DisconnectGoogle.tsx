@@ -12,7 +12,7 @@ export function DisconnectGoogle({ link }: { link: GoogleLinkState }): JSX.Eleme
       message={C.message}
       confirmLabel={C.disconnect}
       loading={link.busy}
-      onConfirm={() => void link.leave()}
+      onConfirm={link.leave}
       onClose={link.close}
     />
   );

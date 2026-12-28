@@ -5,13 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { newId } from '../../../../_ui/new-id';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
-import { useHasLeft } from '../../../../_ui/useHasLeft';
 import { copyCourseAction } from '../_actions/actions';
 import type { CopyResult } from '../_actions/copy';
 import { COPY_COURSE as C } from '../_copy/copy';
 import { failureText } from '../_copy/reasons';
 import { defaultPhotoOf } from '../_cover/picture';
 import { coursePath } from './model';
+import { useDeparture } from './useDeparture';
 
 export interface Copying {
   busy: boolean;
@@ -69,7 +69,7 @@ function useAskForCopy(course: Copied) {
 export function useCopyCourse(course: Copied): Copying {
   const router = useRouter();
   const leaveStale = useFreshAfterLeaving();
-  const hasLeft = useHasLeft();
+  const watchDeparture = useDeparture();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const sending = useRef(false);
@@ -81,10 +81,11 @@ export function useCopyCourse(course: Copied): Copying {
     sending.current = true;
     setBusy(true);
     setRefused(null);
+    const hasLeft = watchDeparture();
     const result = await ask();
     if (result.kind === 'copied') {
       // Busy until the copy is there: pressed again, it would make another one.
-      if (!hasLeft.current) {
+      if (!hasLeft()) {
         router.push(`${coursePath(result.id)}?copied=1`);
       }
       return;
