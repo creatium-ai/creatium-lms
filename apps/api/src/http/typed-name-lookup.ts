@@ -8,12 +8,15 @@ export type Resolve = (name: string, options: LookupAllOptions, done: Done) => v
 export interface Asker {
   /** The company, or what asks. They take turns. */
   who?: string;
+  /** Token verification has a separate place so a slow website cannot hold it up. */
+  queue?: 'general' | 'tool-keys';
   /** When it ends, a name that still waits is not looked up any more. */
   signal?: AbortSignal;
 }
 
-/** Node looks up two names at a time for the whole process, so one place stays free. */
+/** Ordinary typed addresses use only one of Node's two default lookup slots. */
 const LINE = new OneAtATime();
+const TOOL_KEYS = new OneAtATime();
 
 const answerOf = (resolve: Resolve, name: string, options: LookupAllOptions) =>
   new Promise<LookupAddress[]>((give, fail) => {
@@ -21,12 +24,11 @@ const answerOf = (resolve: Resolve, name: string, options: LookupAllOptions) =>
   });
 
 /**
- * `dns.lookup` for an address that somebody typed in: at most one is under way, and the rest wait
- * in a line. One that is under way cannot be stopped, so it keeps its place until it has really
- * ended, also when nobody waits for it any more.
+ * Each queue has at most one lookup under way. A lookup cannot be stopped, so it keeps its place
+ * until it finishes, even if the caller has already left.
  */
 export const typedNameLookup =
-  ({ who = '', signal }: Asker = {}, resolve: Resolve = lookup): Resolve =>
+  ({ who = '', signal, queue }: Asker = {}, resolve: Resolve = lookup): Resolve =>
   (name, options, done) => {
     if (signal?.aborted) {
       done(signal.reason as Error, []);
@@ -37,7 +39,8 @@ export const typedNameLookup =
       done(signal?.reason as Error, []);
     };
     signal?.addEventListener('abort', giveUp, { once: true });
-    const leave = LINE.add(who, () => {
+    const line = queue === 'tool-keys' ? TOOL_KEYS : LINE;
+    const leave = line.add(who, () => {
       signal?.removeEventListener('abort', giveUp);
       const asked = answerOf(resolve, name, options);
       asked.then(

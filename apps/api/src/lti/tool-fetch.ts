@@ -2,18 +2,18 @@ import { request as requestHttp, type IncomingMessage } from 'node:http';
 import { request as requestHttps } from 'node:https';
 import { isIP } from 'node:net';
 import { Readable } from 'node:stream';
-import { typedNameLookup } from '../http/typed-name-lookup.js';
+import { typedNameLookup, type Asker } from '../http/typed-name-lookup.js';
 import { AddressNotAllowed, checkedLookup, mayCall, type AddressRules } from './tool-address.js';
 
 /** `who` asks: they take turns with others when the name of the address is looked up. */
-type Init = RequestInit & { who?: string };
+type Init = RequestInit & Pick<Asker, 'who' | 'queue'>;
 export type Fetch = (input: string | URL | Request, init?: Init) => Promise<Response>;
 
 /** The same `fetch`, for one company. */
 export const askedBy =
-  (who: string, fetchFn: Fetch): Fetch =>
+  (who: string, fetchFn: Fetch, queue: Asker['queue'] = 'general'): Fetch =>
   (input, init) =>
-    fetchFn(input, { ...init, who });
+    fetchFn(input, { ...init, who, queue });
 
 const NO_BODY = new Set([204, 205, 304]);
 /** The only headers of an answer that anyone here reads. */
@@ -57,7 +57,8 @@ export function toolFetch(rules: AddressRules): Fetch {
       return Promise.reject(new AddressNotAllowed());
     }
     const signal = init.signal ?? undefined;
-    const lookup = checkedLookup(rules, typedNameLookup({ who: init.who, signal }));
+    const { who, queue } = init;
+    const lookup = checkedLookup(rules, typedNameLookup({ who, queue, signal }));
     const send = url.protocol === 'https:' ? requestHttps : requestHttp;
     const headers = {
       ...Object.fromEntries(new Headers(init.headers)),

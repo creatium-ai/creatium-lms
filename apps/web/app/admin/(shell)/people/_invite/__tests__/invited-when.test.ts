@@ -1,5 +1,13 @@
+import { INVITE_LIMITS } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { clockTime, exactDate, inviteLine, isExpired, sinceInvited } from '../invited-when';
+import {
+  clockTime,
+  exactDate,
+  inviteLine,
+  isExpired,
+  mailNow,
+  sinceInvited,
+} from '../invited-when';
 
 const NOW = new Date('2026-12-21T12:00:00.000Z');
 const before = (ms: number): string => new Date(NOW.getTime() - ms).toISOString();
@@ -104,4 +112,41 @@ describe('the line a list row says about an invite', () => {
       });
     },
   );
+});
+
+describe('an invite whose mail has no answer yet', () => {
+  const madeAgo = (seconds: number) => ({
+    sentAt: new Date(NOW.getTime() - seconds * 1000).toISOString(),
+    expiresAt: '2026-12-25T09:05:00.000Z',
+    mail: 'failed' as const,
+    unsure: true,
+  });
+  const { answerSeconds } = INVITE_LIMITS;
+
+  it.each([
+    [0, 'sending'],
+    [answerSeconds - 1, 'sending'],
+    [answerSeconds, 'unsure'],
+    [3600, 'unsure'],
+  ])('after %i seconds it is %s', (seconds, mail) => {
+    expect(mailNow(madeAgo(seconds), NOW)).toBe(mail);
+  });
+
+  it('leaves alone what was answered', () => {
+    expect(mailNow({ ...madeAgo(3600), unsure: undefined }, NOW)).toBe('failed');
+  });
+
+  it('is no problem in the list while it is on its way', () => {
+    const line = inviteLine(madeAgo(5), NOW);
+    expect(line).toMatchObject({ text: 'Invited just now', problem: false });
+    expect(line.exact).toMatch(/^Link made /);
+  });
+
+  it('may have arrived after that', () => {
+    const line = inviteLine(madeAgo(3600), NOW);
+    expect(line).toMatchObject({ text: 'May have arrived', problem: true });
+    expect(line.exact).toMatch(
+      /^The mail server did not confirm this email, so it may have arrived. Link made /,
+    );
+  });
 });

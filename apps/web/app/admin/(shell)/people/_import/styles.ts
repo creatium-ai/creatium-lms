@@ -100,7 +100,9 @@ export const Count = styled('span')(({ theme }) => ({
 }));
 
 export const Lines = styled('ol')(({ theme }) => ({
-  margin: 0,
+  // The phone card clips the focus ring if the list reaches its edges.
+  marginBlock: 0,
+  marginInline: theme.maker.space.xxs,
   padding: 0,
   listStyle: 'none',
   borderTop: `1px solid ${theme.maker.border.default}`,
@@ -113,12 +115,17 @@ export const Line = styled('li')(({ theme }) => ({
   gridTemplateColumns: '80px minmax(0, 1fr) minmax(0, 1fr)',
   gap: `${theme.maker.space.xxs}px ${theme.maker.space.md}px`,
   minWidth: 0,
+  scrollMarginBlock: theme.maker.space.xs,
+  paddingInline: theme.maker.space.xxs,
   paddingBlock: theme.maker.space.sm,
   borderBottom: `1px solid ${theme.maker.border.default}`,
   overflowWrap: 'anywhere',
   [PHONE]: { gridTemplateColumns: 'minmax(0, 1fr)' },
   '&:last-of-type': { borderBottom: 0, paddingBottom: 0 },
-  '&:focus': { outline: 'none' },
+  '&:focus-visible': {
+    outline: `${theme.maker.borderWidth.focused}px solid ${theme.maker.border.focused}`,
+    boxShadow: theme.maker.ring.focused,
+  },
 }));
 
 export const LineNumber = styled('span')(({ theme }) => ({

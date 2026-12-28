@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { isFocusLost } from '../../../../_ui/focus-lost';
+import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
+import { useFocusKept } from '../../../../_ui/useFocusKept';
 import type { SectionMessage } from '../../_course/section-parts';
-import { LIBRARY_LIST_ID } from '../library-state';
+import { libraryList } from '../library-list';
 import type { LibraryCard, LibraryView } from '../load';
 import { archiveItemAction } from './actions';
 import { archivedText, notArchived, restoredText, savedText } from './change-copy';
+import type { ArchiveItemResult } from './change-item';
 import type { AskItem } from './ItemMenu';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
@@ -16,25 +18,32 @@ interface Asked {
   item: LibraryCard;
 }
 
-/** An archived or restored card leaves the list, and focus with it. Focus then moves to the list. */
-function useFocusKept(view: LibraryView, asked: Asked | null) {
-  const left = useRef(false);
-  useEffect(() => {
-    if (left.current && asked === null && isFocusLost()) {
-      left.current = false;
-      document.getElementById(LIBRARY_LIST_ID)?.focus({ preventScroll: true });
+/** What is open for an item. Once it is done its card may leave the list. */
+function useAsked(view: LibraryView, say: (said: SectionMessage) => void) {
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const cardMayLeave = useFocusKept({ shown: view, asking: asked !== null, list: libraryList });
+  const finish = (said: SectionMessage): void => {
+    if (said.ok) {
+      cardMayLeave();
     }
-  }, [view, asked]);
-  return left;
+    setAsked(null);
+    say(said);
+  };
+  return { asked, setAsked, finish };
 }
 
-/** What was asked from the menu of an item, doing it once, and what is said of it. */
-export function useItemChanges(view: LibraryView, say: (said: SectionMessage | null) => void) {
-  const [asked, setAsked] = useState<Asked | null>(null);
+function saidOf(result: ArchiveItemResult, title: string, archived: boolean): SectionMessage {
+  if (result.kind !== 'done') {
+    return { ok: false, text: notArchived(result) };
+  }
+  return { ok: true, text: (archived ? archivedText : restoredText)(title) };
+}
+
+/** Archives or restores one item at a time. `onEnd` hears how it went. */
+function useArchiving(onEnd: (said: SectionMessage) => void) {
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const left = useFocusKept(view, asked);
-
+  const leaveStale = useFreshAfterLeaving();
   const setArchived = async (item: LibraryCard, archived: boolean): Promise<void> => {
     if (sending.current) {
       return;
@@ -42,14 +51,20 @@ export function useItemChanges(view: LibraryView, say: (said: SectionMessage | n
     sending.current = true;
     setBusy(true);
     const result = await archiveItemAction(item.id, archived).catch(() => UNREACHABLE);
-    const ok = result.kind === 'done';
-    const doneText = archived ? archivedText : restoredText;
     sending.current = false;
-    left.current = ok;
     setBusy(false);
-    setAsked(null);
-    say({ ok, text: ok ? doneText(item.title) : notArchived(result) });
+    onEnd(saidOf(result, item.title, archived));
+    if (result.kind === 'unreachable') {
+      leaveStale();
+    }
   };
+  return { busy, setArchived };
+}
+
+/** What was asked from the menu of an item, doing it once, and what is said of it. */
+export function useItemChanges(view: LibraryView, say: (said: SectionMessage | null) => void) {
+  const { asked, setAsked, finish } = useAsked(view, say);
+  const { busy, setArchived } = useArchiving(finish);
 
   const ask: AskItem = (kind, item) => {
     say(null);
@@ -66,10 +81,7 @@ export function useItemChanges(view: LibraryView, say: (said: SectionMessage | n
     ask,
     close: () => setAsked(null),
     archive: (item: LibraryCard) => setArchived(item, true),
-    saved: (title: string) => {
-      setAsked(null);
-      say({ ok: true, text: savedText(title) });
-    },
+    saved: (title: string) => finish({ ok: true, text: savedText(title) }),
   };
 }
 

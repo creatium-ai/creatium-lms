@@ -34,11 +34,18 @@ const names = vi.hoisted(() => {
 vi.mock('node:dns', () => ({ lookup: names.lookup }));
 
 const RULES = { allowThisMachine: false };
-const ORIGIN = 'https://typed.example.test';
 const MANY = Array.from({ length: 8 }, (_, at) => `https://sheet-${at}.example.test/`);
 const own = 'database.example.test';
 const nothing = () => undefined;
 const plainCall = () => lookup(own, { all: true }, nothing);
+
+function askForKeys(organisationId: string, name: string) {
+  const tool = { id: name, organisationId, jwksUrl: `https://${name}/jwks`, publicJwk: null };
+  const token = { payload: '', signature: '' };
+  const keys = Promise.resolve(toolKeys(toolFetch(RULES))(tool)({ alg: 'RS256' }, token));
+  keys.catch(nothing);
+  return keys;
+}
 
 const CALLS: Record<string, (signal: AbortSignal) => void> = {
   'a website or a tool': (signal) => {
@@ -84,17 +91,33 @@ describe('the names of addresses that somebody types in', () => {
   });
 
   it('lets the key set of a tool come before the second name of another company', async () => {
-    CALLS['a website or a tool'](new AbortController().signal);
-    const tool = { id: 't', organisationId: 'b', jwksUrl: `${ORIGIN}/jwks`, publicJwk: null };
-    const token = { payload: '', signature: '' };
-    const keys = Promise.resolve(toolKeys(toolFetch(RULES))(tool)({ alg: 'RS256' }, token));
-    keys.catch(nothing);
+    const gone = new AbortController();
+    CALLS['a website or a tool'](gone.signal);
+    const keys = askForKeys('b', 'typed.example.test');
     await soon();
+    expect(names.underWay()).toEqual(['sheet-0.example.test', 'typed.example.test']);
 
+    gone.abort();
+    await soon();
+    expect(names.underWay()).toEqual(['sheet-0.example.test', 'typed.example.test']);
     names.end('sheet-0.example.test');
     await soon();
     expect(names.underWay()).toEqual(['typed.example.test']);
     names.end('typed.example.test');
     await expect(keys).rejects.toThrow('not known');
+  });
+
+  it('gives another company a turn before a second key lookup for the first', async () => {
+    const first = askForKeys('a', 'first.test');
+    const second = askForKeys('a', 'second.test');
+    const other = askForKeys('b', 'other.test');
+    for (const name of ['first.test', 'other.test', 'second.test']) {
+      await soon();
+      expect(names.underWay()).toEqual([name]);
+      names.end(name);
+    }
+    for (const keys of [first, other, second]) {
+      await expect(keys).rejects.toThrow('not known');
+    }
   });
 });

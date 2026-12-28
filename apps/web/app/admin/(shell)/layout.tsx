@@ -5,6 +5,7 @@ import { loadMe } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { OrganizationIcon } from '../../_brand/TabIcon';
+import { companyFrame } from '../../_brand/company-frame';
 import { LmsTab } from '../../_lms/LmsTab';
 import { connectWay } from '../_guard/connect-way';
 import { decideShell } from '../_guard/decide';
@@ -41,15 +42,16 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
   await openSetupFirst(me);
   // Not waited for: the shell opens without the way to connect an assistant, which follows.
   const connect = connectWay(me);
-  const [preferences, { look, logo, background }] = await Promise.all([
+  const [preferences, { look, logo, icon, background }] = await Promise.all([
     readPreferences(),
     loadBrand(),
   ]);
   const data = shellData(me, { ...preferences, signOutPath: SIGN_OUT_PATH });
-  return (
+  return companyFrame(
+    me.organisationId,
     <AdminTheme look={look}>
       <LmsTab id={me.organisationId} />
-      <OrganizationIcon logo={logo} />
+      <OrganizationIcon key={me.organisationId} icon={icon} logo={logo} />
       <AdminShell
         data={data}
         logo={logo}
@@ -63,6 +65,6 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
         ) : null}
         {children}
       </AdminShell>
-    </AdminTheme>
+    </AdminTheme>,
   );
 }

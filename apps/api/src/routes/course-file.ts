@@ -67,7 +67,13 @@ function registerCourseImport(
     rawBody: COURSE_FILE_TYPE,
     response: ImportedCourse,
     status: 201,
-    errors: ['package_refused', 'company_storage_limit', 'conflict', ...ERRORS],
+    errors: [
+      'package_refused',
+      'company_storage_limit',
+      'company_categories_limit',
+      'conflict',
+      ...ERRORS,
+    ],
     handler: async ({ principal, requestId, query, raw, log }) => {
       const actor = actorOf(principal, requestId);
       const context = { db: db(), stores, actor, log, here };

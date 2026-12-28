@@ -24,4 +24,5 @@ provider's terms.
 | Service                                   | Called when                                                                                                           |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | OpenAI, Anthropic, Google or Azure OpenAI | An admin saved a key for it, and checks it or puts it in use ([AI provider](ai-provider.md))                          |
+| OpenAI, for course pictures               | An admin saved an OpenAI key, and an author presses **Make a picture** or an admin turned on pictures for new courses |
 | The company's own website                 | An admin asks for the brand of that address; its pages, style sheets and pictures are read once, and nothing is saved |

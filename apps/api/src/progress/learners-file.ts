@@ -1,4 +1,4 @@
-import { LEARNERS_FILE_ROWS } from '@open-lms/contracts';
+import { LEARNERS_FILE_ROWS, type LearnerFileField } from '@open-lms/contracts';
 import {
   listAllLearners,
   teamNamesOf,
@@ -35,13 +35,18 @@ async function withTeams<T extends { userId: string }>(
 /** All the learners asked for as one file. Refused rather than cut short. */
 export async function learnersFile(
   db: Database,
-  asked: Omit<CourseLearnersRequest, 'after' | 'limit'>,
+  {
+    fields,
+    ...asked
+  }: Omit<CourseLearnersRequest, 'after' | 'limit'> & {
+    fields?: readonly LearnerFileField[];
+  },
 ): Promise<LearnersFile> {
   const { items, nextCursor } = await learnersPage(db, { ...asked, limit: LEARNERS_FILE_ROWS });
   if (nextCursor !== null) {
     throw new ApiError('query_too_broad', TOO_MANY);
   }
-  return { csv: learnersCsv(await withTeams(db, asked.scope, items)), rows: items.length };
+  return { csv: learnersCsv(await withTeams(db, asked.scope, items), fields), rows: items.length };
 }
 
 /** The same for the learners of every course at once. */

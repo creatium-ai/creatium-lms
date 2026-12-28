@@ -9,10 +9,14 @@ import { LessonIcon } from './ChooseStep';
 import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
+import type { DirectState } from './useDirectLessons';
+import type { Picking } from './usePicking';
 
 interface ReceiptProps {
   choice: Choice | null;
   form: AddForm;
+  picking: Picking;
+  direct: DirectState;
   tool: AddTool;
   /** The module it goes to. */
   into: string;
@@ -21,7 +25,19 @@ interface ReceiptProps {
 }
 
 /** What is about to be added, and where. */
-function about({ choice, form, tool, into }: ReceiptProps): { what: string; where: string } {
+function about({ choice, form, tool, picking, direct, into }: ReceiptProps): {
+  what: string;
+  where: string;
+} {
+  if (choice === null) {
+    return { what: into, where: direct.review ? '' : 'What you add belongs to this course only' };
+  }
+  if (choice === 'library') {
+    const { chosen } = picking;
+    return chosen.length > 0
+      ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
+      : { what: R.choose, where: R.place('', into) };
+  }
   if (choice === 'package') {
     return { what: R.package, where: R.place(R.allLessons, into) };
   }
@@ -41,7 +57,10 @@ const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
 
 /** What the last press did, while there is nothing new to tell about. */
-function saidOf({ choice, form, tool, limit }: ReceiptProps): string {
+function saidOf({ choice, form, tool, picking, limit }: ReceiptProps): string {
+  if (choice === 'library' && picking.chosen.length > 0) {
+    return limit ?? (picking.overLimit ? R.overLimit(picking.room) : '');
+  }
   const isTyping = choice === 'tool' ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
   return limit ?? (isTyping ? '' : (form.added.at(-1) ?? ''));
 }

@@ -112,9 +112,18 @@ describe('the courses list address', () => {
         size: 50,
         look: 'list',
       }),
-    ).toBe('search=price&published=true&kind=link&category=Sales&cursor=c&limit=50');
+    ).toBe(
+      'search=price&published=true&kind=link&category=Sales&includeSubcategories=true&cursor=c&limit=50',
+    );
     expect(toApiQuery({ ...EMPTY, status: 'draft' }, false)).toBe(
       'single=false&published=false&limit=25',
+    );
+  });
+
+  it('asks for the whole branch on every page of the course list', () => {
+    const state = parseListState({ category: 'Sales / East', after: 'c' });
+    expect(toApiQuery(state, false)).toBe(
+      'single=false&category=Sales+%2F+East&includeSubcategories=true&cursor=c&limit=25',
     );
   });
 

@@ -33,6 +33,8 @@ export type AiProviderFailure =
   | { kind: 'stale' }
   /** No clear answer came, so it may or may not have been saved. */
   | { kind: 'unreachable' }
+  /** The key was not checked: that was asked too often in the last minute. */
+  | { kind: 'too_many' }
   | { kind: 'failed' };
 /** What a change of the key meanwhile stops. */
 export type Stopped = 'save' | 'check' | 'remove';
@@ -50,7 +52,8 @@ const Input = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('remove'), provider: AiProviderId, seenChangedAt: SeenTime }),
 ]);
 export type AiProviderAction = z.input<typeof Input>;
-type Change = Exclude<z.output<typeof Input>, { do: 'check' }>;
+type Check = Extract<z.output<typeof Input>, { do: 'check' }>;
+type Change = Exclude<z.output<typeof Input>, Check>;
 
 const FIELDS: readonly AiField[] = ['key', 'model', 'endpoint'];
 const fieldsIn = (paths: readonly string[]): AiField[] =>
@@ -129,6 +132,14 @@ async function isRefused(input: Change): Promise<boolean> {
   return checked.ok && checked.data.result === 'key_refused';
 }
 
+async function check({ provider, body }: Check): Promise<AiProviderAnswer> {
+  const checked = await checkAiProvider(provider, body);
+  if (checked.ok) {
+    return { kind: 'checked', result: checked.data.result };
+  }
+  return checked.kind === 'too_many' ? { kind: 'too_many' } : whyNot(checked, 'check');
+}
+
 /** Runs one action of the AI provider section. The input is read as untrusted. */
 export async function runAiProvider(raw: unknown): Promise<AiProviderAnswer> {
   const input = Input.safeParse(raw);
@@ -140,8 +151,7 @@ export async function runAiProvider(raw: unknown): Promise<AiProviderAnswer> {
   }
   const { data } = input;
   if (data.do === 'check') {
-    const checked = await checkAiProvider(data.provider, data.body);
-    return checked.ok ? { kind: 'checked', result: checked.data.result } : whyNot(checked, data.do);
+    return check(data);
   }
   if (await isRefused(data)) {
     return { kind: 'key_refused' };

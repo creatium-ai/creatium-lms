@@ -1,7 +1,9 @@
+import { PageDocInput } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
+import { PageBody } from '../../../../../_page/PageBody';
 import PageWriter, { type PageWriterProps } from '../PageWriter';
 import { STATE_TEXT, WRITE_COPY as C } from '../write-copy';
 
@@ -37,9 +39,217 @@ beforeEach(() => {
   calls.save.mockResolvedValue({ ok: true, data: { id: ONE, revision: 4 } });
   calls.read.mockResolvedValue({ ok: true, data: { id: ONE, revision: 3, doc } });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('drafting a lesson', () => {
+  const open = async (available = true) => {
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ available }));
+    vi.stubGlobal('fetch', send);
+    show();
+    await body();
+    await press(C.draft);
+    return send;
+  };
+
+  it('reviews, discards and then saves only the second draft as plain text', async () => {
+    const send = await open();
+    const field = await screen.findByRole('textbox', { name: C.topic });
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByRole('button', { name: C.generate }).hasAttribute('disabled')).toBe(true);
+    send.mockResolvedValueOnce(Response.json({ paragraphs: ['First draft'] }));
+    await userEvent.type(field, '  Clouds {Enter}');
+    await screen.findByText('First draft');
+    expect(send).toHaveBeenLastCalledWith(
+      '/admin-api/page-draft',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ topic: 'Clouds' }),
+      }),
+    );
+    expect((await body()).textContent).toBe('');
+    await press(C.discard);
+    expect(screen.queryByText('First draft')).toBeNull();
+    expect(calls.add).not.toHaveBeenCalled();
+    const paragraphs = ['Second draft', '<b>Water droplets</b>'];
+    send.mockResolvedValueOnce(Response.json({ paragraphs }));
+    await press(C.generate);
+    await screen.findByText(paragraphs[1]!);
+    expect(calls.add).not.toHaveBeenCalled();
+    await press(C.insertDraft);
+    expect((await body()).textContent).toBe(paragraphs.join(''));
+    await press(C.done);
+    await waitFor(() =>
+      expect(calls.add).toHaveBeenCalledExactlyOnceWith({
+        type: 'doc',
+        content: paragraphs.map((text) => ({
+          type: 'paragraph',
+          content: [{ type: 'text', text }],
+        })),
+      }),
+    );
+  });
+
+  it('offers no generation when the company has no provider', async () => {
+    const send = await open(false);
+    await screen.findByText(C.unavailable);
+    expect(screen.queryByRole('button', { name: C.generate })).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+    await press(C.cancel);
+    expect(calls.add).not.toHaveBeenCalled();
+  });
+
+  it('keeps the topic after a failed request and closes with Escape', async () => {
+    const send = await open();
+    send.mockResolvedValueOnce(Response.json({}, { status: 502 }));
+    const field = await screen.findByRole('textbox', { name: C.topic });
+    await userEvent.type(field, 'Clouds{Enter}');
+    await screen.findByText(C.draftFailed);
+    expect(screen.getByDisplayValue('Clouds')).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('form', { name: C.draft })).toBeNull();
+    expect(calls.add).not.toHaveBeenCalled();
+  });
+
+  it('keeps a late draft for review without changing the lesson or taking focus', async () => {
+    const send = await open();
+    let reply!: (response: Response) => void;
+    send.mockReturnValueOnce(
+      new Promise((resolve) => {
+        reply = resolve;
+      }),
+    );
+    await userEvent.type(await screen.findByRole('textbox', { name: C.topic }), 'Clouds{Enter}');
+    await screen.findByText(C.generating);
+    const page = await body();
+    page.focus();
+    fireEvent.paste(page, { clipboardData: { files: [], getData: () => 'My own words' } });
+    await waitFor(() => expect(page.textContent).toBe('My own words'));
+    reply(Response.json({ paragraphs: ['Late answer'] }));
+    await screen.findByText('Late answer');
+    expect(document.activeElement).toBe(page);
+    expect(page.textContent).toBe('My own words');
+    expect(screen.queryByText(C.insertDraft)).toBeNull();
+    expect(screen.queryByText(C.draft)).toBeNull();
+    await press(C.appendDraft);
+    expect(Array.from(page.querySelectorAll('p'), (node) => node.textContent)).toEqual([
+      'My own words',
+      'Late answer',
+    ]);
+    expect(screen.queryByRole('form', { name: C.draft })).toBeNull();
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a reviewed draft through the add menu and typing, then discards only the draft', async () => {
+    const send = await open();
+    send.mockResolvedValueOnce(Response.json({ paragraphs: ['Draft to review'] }));
+    await userEvent.type(await screen.findByRole('textbox', { name: C.topic }), 'Clouds{Enter}');
+    await screen.findByText('Draft to review');
+    await press(C.plus);
+    expect(screen.getByText('Draft to review')).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    const page = await body();
+    fireEvent.paste(page, { clipboardData: { files: [], getData: () => 'My own words' } });
+    await screen.findByRole('button', { name: C.appendDraft });
+    expect(screen.getByText('Draft to review')).toBeTruthy();
+    await press(C.discard);
+    expect(screen.queryByText('Draft to review')).toBeNull();
+    expect(page.textContent).toBe('My own words');
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('the writing screen', () => {
+  it('only skips pictures the author marked as decorative and saves that choice', async () => {
+    const plain = { type: 'image', attrs: { pictureId: ONE, alt: '' } };
+    const decoration = { ...plain, attrs: { ...plain.attrs, decorative: true } };
+    const content = [...doc.content, decoration, plain];
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: ONE, revision: 3, doc: { ...doc, content } },
+    });
+    show({ title: 'Hiking', pageId: ONE });
+    await body();
+    await press(C.more);
+    await press('Check accessibility');
+    const issue = 'Picture 2 needs a description';
+    await press(issue);
+    const box = await screen.findByRole('checkbox', { name: C.decorative });
+    await userEvent.click(box);
+    expect(await screen.findByText('No issues found.')).toBeTruthy();
+    await userEvent.click(box);
+    expect(await screen.findByText(issue)).toBeTruthy();
+    await userEvent.click(box);
+    await press(C.done);
+    await waitFor(() =>
+      expect(calls.save).toHaveBeenCalledWith(expect.objectContaining({ id: ONE }), {
+        ...doc,
+        content: [...doc.content, decoration, decoration],
+      }),
+    );
+  });
+
+  it('takes the author to each accessibility issue and clears it as they edit', async () => {
+    const text = (value: string) => [{ type: 'text', text: value }];
+    const picture = (alt: string) => ({
+      type: 'image',
+      attrs: { pictureId: ONE, alt, caption: 'Trail map' },
+    });
+    const table = (cell: string) => ({
+      type: 'table',
+      content: [
+        {
+          type: 'tableRow',
+          content: [{ type: cell, content: [{ type: 'paragraph', content: text('Distance') }] }],
+        },
+      ],
+    });
+    const content = [
+      ...doc.content,
+      picture('The trail starts at the lake'),
+      picture('  '),
+      { type: 'heading', attrs: { level: 3 }, content: text('Route') },
+      { type: 'heading', attrs: { level: 3 }, content: text('Weather') },
+      table('tableHeader'),
+      table('tableCell'),
+    ];
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: ONE, revision: 3, doc: { ...doc, content } },
+    });
+    show({ title: 'Hiking', pageId: ONE });
+    const page = await body();
+    await press(C.more);
+    await press('Check accessibility');
+    const pictureIssue = screen.getByRole('button', { name: 'Picture 2 needs a description' });
+    expect(document.activeElement).toBe(pictureIssue);
+    await userEvent.keyboard('{Enter}');
+    const description = await screen.findByRole('textbox', { name: C.describe });
+    await waitFor(() => expect(document.activeElement).toBe(description));
+    expect(description.closest('figure')).toBe(page.querySelectorAll('figure')[1]);
+    expect(calls.save).not.toHaveBeenCalled();
+    await userEvent.type(description, 'The trail ends at the summit');
+    expect(pictureIssue.isConnected).toBe(false);
+
+    await press('Use Heading before Small heading');
+    const style = screen.getByRole('combobox', { name: C.style });
+    expect(style).toHaveProperty('value', 'small');
+    await userEvent.selectOptions(style, 'heading');
+    expect(page.querySelector('h2')?.textContent).toBe('Route');
+    expect(screen.queryByText('Use Heading before Small heading')).toBeNull();
+
+    await press('Table 2 needs headers');
+    const tables = page.querySelectorAll('.tableWrapper');
+    expect(page.querySelector('.tableWrapper.is-here')).toBe(tables[1]);
+    await press('Use first row as headers');
+    expect(page.querySelectorAll('th')).toHaveLength(2);
+    expect(screen.getByText('No issues found.')).toBeTruthy();
+    await press(C.undo);
+    expect(await screen.findByText('Table 2 needs headers')).toBeTruthy();
+  });
+
   it('keeps a title on its own as a lesson, and closes', async () => {
     show();
     await body();
@@ -118,6 +328,77 @@ describe('the writing screen', () => {
     await waitFor(() => expect(calls.add).toHaveBeenCalled(), { timeout: 5000 });
   });
 
+  it('saves a glossary with one keyboard link per letter and editable definitions', async () => {
+    const user = userEvent.setup();
+    const { unmount } = show();
+    const page = await body();
+    await press('Glossary');
+    const field = await screen.findByRole('textbox', { name: 'Terms and definitions' });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    await user.paste('Berry: A fruit\napple: A fruit with seeds\nApricot: A stone fruit');
+    await user.tab();
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(page.querySelectorAll('h2')).toHaveLength(2));
+    expect(screen.queryByRole('group', { name: C.startFrom })).toBeNull();
+    await press(C.done);
+    await waitFor(() =>
+      expect(told.onWritten).toHaveBeenCalledWith({ title: 'Glossary', pageId: ONE }),
+    );
+    const saved = PageDocInput.parse(calls.add.mock.calls[0]?.[0]);
+    unmount();
+
+    renderInTheme(<PageBody doc={saved} pictureAt={() => ''} />);
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings.map((node) => node.textContent)).toEqual(['A', 'B']);
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    for (const heading of headings) {
+      await user.tab();
+      const link = screen.getByRole('link', { name: heading.textContent ?? '' });
+      expect(document.activeElement).toBe(link);
+      expect(link.getAttribute('href')).toBe(`#${heading.id}`);
+    }
+    expect(
+      screen
+        .getAllByRole('paragraph')
+        .slice(1)
+        .map((node) => node.textContent),
+    ).toEqual(['apple: A fruit with seeds', 'Apricot: A stone fruit', 'Berry: A fruit']);
+  });
+
+  it('keeps incomplete entries for correction and cancels without changing the page', async () => {
+    show();
+    await body();
+    await press('Glossary');
+    const field = await screen.findByRole('textbox', { name: 'Terms and definitions' });
+    await press('Create glossary');
+    expect(screen.getByText('Enter at least one term and definition.')).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'Pear: A fruit\nApple:' } });
+    await press('Create glossary');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText(/line 2/i)).toBeTruthy();
+    expect((field as HTMLTextAreaElement).value).toBe('Pear: A fruit\nApple:');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Glossary' })),
+    );
+    expect(calls.add).not.toHaveBeenCalled();
+  });
+
+  it('keeps the lesson title and accepts pasted columns with colons in definitions', async () => {
+    show({ title: 'Time' });
+    const page = await body();
+    await press('Glossary');
+    const field = await screen.findByRole('textbox', { name: 'Terms and definitions' });
+    fireEvent.change(field, { target: { value: '  Noon\t12:00 PM  \n\n Midnight\t12:00 AM' } });
+    await press('Create glossary');
+    expect(page.textContent).toContain('Noon: 12:00 PM');
+    await press(C.done);
+    await waitFor(() =>
+      expect(told.onWritten).toHaveBeenCalledWith({ title: 'Time', pageId: ONE }),
+    );
+  });
+
   const blank = { type: 'paragraph' };
   it.each([
     { type: 'note', content: [blank] },
@@ -154,6 +435,7 @@ describe('the writing screen', () => {
   it('opens a page as it was kept, and saves nothing by itself', async () => {
     show({ title: 'Kept', pageId: ONE });
     expect((await body()).textContent).toBe('As it was');
+    expect(screen.queryByText(C.draft)).toBeNull();
     await press(C.done);
     await waitFor(() => expect(told.onClose).toHaveBeenCalled());
     expect(calls.save).not.toHaveBeenCalled();

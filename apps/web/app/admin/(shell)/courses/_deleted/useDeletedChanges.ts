@@ -6,7 +6,7 @@ import { isFocusLost } from '../../../_ui/focus-lost';
 import type { Failure } from '../_actions/outcome';
 import type { SectionMessage } from '../_course/section-parts';
 import { deleteForGoodAction, restoreDeletedAction } from './actions';
-import { deletedAgainText, goneText, notDoneText, restoredText } from './copy';
+import { deletedAgainText, goneText, notDoneText, notRestoredText, restoredText } from './copy';
 import type { DeletedView } from './load';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
@@ -39,8 +39,11 @@ const notDone = (failure: Failure): DeletedSaid => ({
   hasLeft: failure.kind === 'gone',
 });
 
-async function restored({ id, title }: RestorableCourse): Promise<DeletedSaid> {
-  const result = await restoreDeletedAction(id).catch(() => UNREACHABLE);
+async function restored({ id, deletion, title }: RestorableCourse): Promise<DeletedSaid> {
+  const result = await restoreDeletedAction(id, deletion).catch(() => UNREACHABLE);
+  if (result.kind === 'deleted_again') {
+    return { ok: false, text: notRestoredText(title), hasLeft: true };
+  }
   return result.kind === 'restored'
     ? { ok: true, text: restoredText(title, result), restoredId: id, hasLeft: true }
     : notDone(result);

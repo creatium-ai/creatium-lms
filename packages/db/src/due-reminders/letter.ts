@@ -1,10 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
-import { dueAtOfEnrolment } from '../courses/due.js';
+import { soonestDuesOf } from '../courses/due.js';
 import { rowsOf, timeText } from '../courses/raw.js';
 import { readForEmail, type TakenEmail } from '../mail-queue/index.js';
 import { type Database } from '../sign-in.js';
-import { dayOf, keyOf, RECENT_REMINDERS, remindedToday, TODAY } from './days.js';
+import { dayOf, keyOf, RECENT_REMINDERS, remindedToday, remindersOver, TODAY } from './days.js';
 import { COURSE_DUE } from './settings.js';
 
 export interface DueLetterCourse {
@@ -13,6 +13,7 @@ export interface DueLetterCourse {
   dueAt: Date;
   /** How many days from today it is due, by the day in UTC. Below zero when it was due before. */
   inDays: number;
+  started: boolean;
 }
 
 /** What a reminder says, as it is at this moment. */
@@ -34,6 +35,7 @@ interface Row {
   dueAt: string;
   inDays: number;
   isAsked: boolean;
+  started: boolean;
 }
 
 const DUE_AT = timeText(sql`due.at`);
@@ -47,15 +49,18 @@ const isAsked = (claim: string) => sql`exists (select 1 from mail_queue q
   cross join lateral ${RECENT_REMINDERS} reminder
   where q.claim = ${claim} and q.key = ${keyOf(sql`enrolments.id`)})`;
 
-const readRows = (db: Database, { claim, userId }: TakenEmail): Promise<Row[]> =>
+const readRows = (db: Database, { claim, organisationId, userId }: TakenEmail): Promise<Row[]> =>
   rowsOf<Row>(
     db,
     sql`select * from (
         select c.id::text as "id", c.title, u.email, u.display_name as "name",
           o.name as "companyName", o.slug, ${DUE_AT} as "dueAt", ${DAYS_TO_DUE}::int as "inDays",
+          exists (select 1 from attempts a
+            where a.enrolment_id = enrolments.id and a.item_id is null) as started,
           ${isAsked(claim)} as "isAsked", ${SOON_OR_LATE} as "isNear"
         from enrolments
-        cross join lateral (select ${dueAtOfEnrolment} as at) due
+        join ${soonestDuesOf(organisationId, [userId], remindersOver(organisationId))} due
+          on due.id = enrolments.id
         join courses c on c.id = enrolments.course_id and c.published
         join users u on u.id = enrolments.user_id and u.status <> 'deactivated'
         join organisations o on o.id = enrolments.organisation_id
@@ -83,8 +88,8 @@ export async function readDueLetter(
     return undefined;
   }
   const [{ email, name, companyName, slug }] = rows;
-  const courses = rows.map(({ id, title, dueAt, inDays }) => ({
-    ...{ id, title, inDays },
+  const courses = rows.map(({ id, title, dueAt, inDays, started }) => ({
+    ...{ id, title, inDays, started },
     dueAt: new Date(dueAt),
   }));
   return { to: email, name, company: { name: companyName, slug }, courses };

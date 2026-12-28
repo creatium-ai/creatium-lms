@@ -10,15 +10,27 @@ interface SaveNoteProps extends WritingScreenProps {
   pictures: ReturnType<typeof usePictures>;
   /** "Done" was pressed, and not everything could be kept. */
   isStuck: boolean;
+  /** Why something else that was asked for did not happen. */
+  told: string | null;
 }
 
-function statusOf({ writing: { state }, pictures, isStuck }: SaveNoteProps) {
-  const hint = pictures.isAdding ? C.adding : pictures.problem;
+function hintOf({ pictures, told }: SaveNoteProps) {
+  return pictures.isAdding ? C.adding : (pictures.problem ?? told);
+}
+
+function statusOf(props: SaveNoteProps) {
+  const {
+    writing: { state },
+    isStuck,
+    hasSavedPage,
+  } = props;
+  const hint = hintOf(props);
   if (isStuck) {
     return { text: state === 'saved' ? C.notKept : STATE_TEXT[state] };
   }
   if (state === 'quiet' || state === 'saved') {
-    return { text: hint ?? STATE_TEXT[state] };
+    const status = state === 'quiet' && hasSavedPage ? 'saved' : state;
+    return { text: hint ?? STATE_TEXT[status] };
   }
   return { text: STATE_TEXT[state], hint: state === 'waiting' ? hint : null };
 }

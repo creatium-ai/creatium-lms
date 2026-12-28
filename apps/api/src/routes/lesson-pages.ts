@@ -1,6 +1,8 @@
 import {
   AddPageBody,
   BrandPicture,
+  ItemPage,
+  ItemParams,
   ItemPictureParams,
   LessonPage,
   LessonPicture,
@@ -19,6 +21,7 @@ import {
   checkCompanyStorage,
   type Database,
   findLessonPicture,
+  findMyItemPage,
   findMyLessonPicture,
   findPage,
   type LessonPictureRow,
@@ -153,8 +156,29 @@ function registerPictures(api: Api, db: () => Database): void {
   });
 }
 
+/** For a learner: the words around a package. They are there before the package is started. */
+function registerItemPage(api: Api, db: () => Database): void {
+  api.route({
+    method: 'get',
+    path: '/me/courses/:courseId/items/:itemId/page',
+    access: 'signed-in',
+    params: ItemParams,
+    response: ItemPage,
+    errors: ['not_found'],
+    handler: async ({ principal, params }) => {
+      const { organisationId, id: userId } = principal;
+      const page = await findMyItemPage(db(), { organisationId, userId, ...params });
+      if (!page) {
+        throw noSuchPage();
+      }
+      return { page: PageDoc.parse(page.doc) };
+    },
+  });
+}
+
 /** The pages people write as lessons, and the pictures in them. */
 export function registerLessonPageRoutes(api: Api, db: () => Database): void {
   registerPages(api, db);
   registerPictures(api, db);
+  registerItemPage(api, db);
 }
