@@ -2,7 +2,16 @@
 
 import type { LaunchResponse } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import {
   isTransient,
   OFFLINE,
@@ -152,6 +161,29 @@ function useStalePages(marks: RefObject<Marks>): void {
   );
 }
 
+interface Stopping {
+  marks: RefObject<Marks>;
+  again: Rereader;
+  setState: Dispatch<SetStateAction<State>>;
+}
+
+/** Back to the start button, with what is said there, once the content is gone. */
+function useStop(lesson: Playable['course'], { marks, again, setState }: Stopping) {
+  const { closed } = useCalls();
+  return useCallback(
+    (note: CoverNote) => {
+      marks.current.open = false;
+      const { unsaved } = marks.current;
+      setState((now) => ({ ...COVER, run: now.run, note, unsaved }));
+      if (note === 'closed') {
+        closed?.(lesson);
+      }
+      again.settle();
+    },
+    [again, marks, closed, lesson, setState],
+  );
+}
+
 /** One SCORM, cmi5 or outside tool course: its launches, and what the server says came of them. */
 export function usePackage(live: LivePlayable): PackageCourse {
   const router = useRouter();
@@ -162,8 +194,6 @@ export function usePackage(live: LivePlayable): PackageCourse {
   const { check, again } = useReads(live, marks, order);
   useStalePages(marks);
   const { at, launch, took, fail } = live;
-  const { closed } = useCalls();
-  const lesson = live.course.course;
   const launchAndShow = useCallback(async () => {
     const result = await launchAlone(at, launch);
     // A read sent before this answer came may hold how it was before the launch.
@@ -185,17 +215,6 @@ export function usePackage(live: LivePlayable): PackageCourse {
     setState((now) => ({ ...now, opening: null, starting: true, problem: null, note: null }));
     void launchAndShow().finally(() => (busy.current = false));
   }, [launchAndShow]);
-  const stop = useCallback(
-    (note: CoverNote) => {
-      marks.current.open = false;
-      const { unsaved } = marks.current;
-      setState((now) => ({ ...COVER, run: now.run, note, unsaved }));
-      if (note === 'closed') {
-        closed?.(lesson);
-      }
-      again.settle();
-    },
-    [again, marks, closed, lesson],
-  );
+  const stop = useStop(live.course.course, { marks, again, setState });
   return { state, begin, stop, setUnsaved, check, again };
 }
