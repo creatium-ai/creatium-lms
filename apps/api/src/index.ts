@@ -109,7 +109,7 @@ const aiProviders = await loadAiProviders(process.env, logTo(logger));
 // The same install key opens mail passwords even when AI calls are switched off.
 const mail = { mailer, box: aiProviders.box };
 await mailer.start(savedMail(db, mail.box, logTo(logger)), logTo(logger));
-const { scorm, withContent } = await startScorm(process.env, db, logTo(logger));
+const { scorm, withContent } = await startScorm(process.env, db, logTo(logger), aiProviders.box);
 
 const storageEndpoint = s3Endpoint();
 const storage = s3Settings(process.env);

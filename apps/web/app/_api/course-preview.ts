@@ -1,5 +1,11 @@
 import 'server-only';
-import { CaptionLanguage, Captions, CourseParams, ItemLaunchResponse } from '@open-lms/contracts';
+import {
+  CaptionLanguage,
+  Captions,
+  CourseParams,
+  ItemLaunchResponse,
+  ItemPage,
+} from '@open-lms/contracts';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
 import { MyOutline } from './my-outline';
 import { previewItemAt } from './preview-address';
@@ -39,6 +45,17 @@ export async function openPreviewItem(
   return at === null
     ? NO_SUCH_THING
     : callApi({ method: 'POST', path: `${at}/open`, shape: ItemLaunchResponse }, context);
+}
+
+/** The words around the package of a lesson. */
+export async function readPreviewPage(
+  given: Given,
+  context?: ApiCallContext,
+): Promise<ApiResult<ItemPage>> {
+  const at = previewItemAt(given);
+  return at === null
+    ? NO_SUCH_THING
+    : callApi({ method: 'GET', path: `${at}/page`, shape: ItemPage }, context);
 }
 
 export async function readPreviewCaptions(

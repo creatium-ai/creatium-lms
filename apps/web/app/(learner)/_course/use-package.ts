@@ -13,6 +13,7 @@ import { answerOrder, type AnswerOrder } from '../_player/answer-order';
 import { launchAlone } from '../_player/launch-alone';
 import { openingOf, type PackageOpening } from '../_player/package-launch';
 import { rereader, type Rereader } from '../_player/rereader';
+import { useCalls } from './calls';
 import type { CoverNote, LaunchProblem } from './package-copy';
 import type { LivePlayable, Playable } from './use-course';
 
@@ -66,18 +67,15 @@ const GONE = new Set([
 ]);
 const LAST_SAVE_WITHIN_MS = 1000;
 
-function problemOf(failure: ClientFailure): LaunchProblem | null {
-  if (failure.code === 'content_unavailable') {
-    return 'not_set_up';
-  }
-  if (failure.code === 'lti_unavailable') {
-    return 'tools_off';
-  }
-  if (failure.code === OFFLINE) {
-    return 'offline';
-  }
-  return isTransient(failure) ? 'busy' : null;
-}
+const PROBLEMS: Readonly<Record<string, LaunchProblem>> = {
+  content_unavailable: 'not_set_up',
+  lti_unavailable: 'tools_off',
+  launch_unavailable: 'no_key',
+  [OFFLINE]: 'offline',
+};
+
+const problemOf = (failure: ClientFailure): LaunchProblem | null =>
+  PROBLEMS[failure.code] ?? (isTransient(failure) ? 'busy' : null);
 
 function afterLaunch(now: State, result: ClientResult<LaunchResponse>): State {
   return result.ok
@@ -163,6 +161,8 @@ export function usePackage(live: LivePlayable): PackageCourse {
   const { check, again } = useReads(live, marks, order);
   useStalePages(marks);
   const { at, launch, took, fail } = live;
+  const { closed } = useCalls();
+  const lesson = live.course.course;
   const launchAndShow = useCallback(async () => {
     const result = await launchAlone(at, launch);
     // A read sent before this answer came may hold how it was before the launch.
@@ -189,9 +189,12 @@ export function usePackage(live: LivePlayable): PackageCourse {
       marks.current.open = false;
       const { unsaved } = marks.current;
       setState((now) => ({ ...COVER, run: now.run, note, unsaved }));
+      if (note === 'closed') {
+        closed?.(lesson);
+      }
       again.settle();
     },
-    [again, marks],
+    [again, marks, closed, lesson],
   );
   return { state, begin, stop, setUnsaved, check, again };
 }

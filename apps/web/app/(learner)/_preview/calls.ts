@@ -1,4 +1,4 @@
-import { ItemLaunchResponse, type Playback } from '@open-lms/contracts';
+import { ItemLaunchResponse, ItemPage, type Playback } from '@open-lms/contracts';
 import { MyOutline } from '../../_api/my-outline';
 import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
@@ -6,6 +6,7 @@ import { pictureOf } from '../../admin/(shell)/courses/_cover/picture';
 import { COURSES_PATH } from '../../admin/(shell)/courses/_list/list-state';
 import { callLearnerApi, mediaAddress, type ClientResult } from '../_client/learner-api';
 import type { LessonCalls } from '../_course/calls';
+import { PACKAGE_WORDS } from './package-words';
 import { previewItemPath, previewPath } from './paths';
 import type { PreviewProgress } from './progress';
 import { PREVIEW_WORDS, whyNotHere } from './words';
@@ -46,6 +47,16 @@ const openLesson = async (
     }),
   );
 
+/** The words around a package. `lesson` is `<course>/items/<item>`. */
+const readWords = async (lesson: string): Promise<ClientResult<ItemPage>> =>
+  asGone(
+    await callLearnerApi({
+      method: 'GET',
+      path: `/courses/${lesson.replace('/items/', '/preview/items/')}/page`,
+      shape: ItemPage,
+    }),
+  );
+
 /** A file that is not there any more: the player opens the lesson again, as it is by now. */
 async function playbackOf(courseId: string, itemId: string): Promise<ClientResult<Playback>> {
   const result = await openLesson(courseId, itemId);
@@ -71,8 +82,7 @@ export const previewCalls = (progress: PreviewProgress, courseId: string): Lesso
     const result = await openLesson(id, itemId);
     return result.ok ? { ok: true, data: progress.opened(result.data) } : result;
   },
-  // Only a package has words around it that are read by themselves, and none opens here yet.
-  readItemPage: async () => NOT_FOUND,
+  readItemPage: readWords,
   confirmFinished: async (attemptId) => known(progress.finish(attemptId)),
   sendProgress: async (attemptId, report) => known(progress.watched(attemptId, report)),
   renewPlayback: (attemptId) => playbackOf(courseId, attemptId),
@@ -94,4 +104,7 @@ export const previewCalls = (progress: PreviewProgress, courseId: string): Lesso
   },
   whyNotHere,
   words: PREVIEW_WORDS,
+  instead: PACKAGE_WORDS,
+  // Whether the package itself says that it is done, nobody keeps here.
+  closed: ({ id }) => void progress.finish(id),
 });

@@ -1476,9 +1476,12 @@ sends them without others, so a learner can still finish.
 Packages are stored unpacked in the S3 bucket under `scorm/` and `cmi5/`. An upload is written to the API's
 temporary folder first, so that needs 512 MB of room for each upload at one time. The bucket needs room
 too: see [free disk space](#free-disk-space) for Compose, and [Render](#render) for its disk. A launch's
-address holds a secret that works for 12 hours. The API leaves it out of its logs and traces; a
-proxy's own access log should leave out paths that start with `/s/` or `/cmi5/` on the content
-host, with their query.
+address holds a secret that works for 12 hours, and that of a package in the preview of a course one
+for 2 hours. The API leaves them out of its logs and traces; a proxy's own access log should leave
+out paths that start with `/s/`, `/p/` or `/cmi5/` on the content host, with their query.
+
+Packages play in the preview of a course only while the API has
+[`CONNECTOR_SECRETS_KEY`](#encryption-keys). Without it learners still play them.
 
 The content host also answers cmi5 content at `/xapi/`. The proxy must pass on the `Authorization`,
 `X-Experience-API-Version`, `If-Match` and `If-None-Match` headers, and leave `OPTIONS` requests to

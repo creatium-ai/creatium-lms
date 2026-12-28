@@ -76,7 +76,9 @@ export class PreviewProgress {
   opened(answer: ItemLaunchResponse): ItemLaunchResponse {
     const { id } = answer.item;
     const held = this.kept.get(id);
-    const before = held?.attempt ?? begun(id);
+    // The end of what was opened is counted from here, by the server's clock.
+    const { lastActivityAt } = answer.attempt;
+    const before = { ...(held?.attempt ?? begun(id)), lastActivityAt };
     const attempt = answer.attempt.completedAt === null ? before : finished(before);
     const positionSeconds = held?.positionSeconds ?? 0;
     this.kept.set(id, { attempt, positionSeconds, video: videoOf(answer, held?.video?.seen) });

@@ -28,13 +28,12 @@ import { useWords } from './words';
 function CoverNoteText({ note, unsaved }: { note: CoverNote; unsaved: boolean }): JSX.Element {
   const say = useWords();
   const { tone, text } = COVER_NOTE[note];
+  const lost = say(MAYBE_LOST);
   // One note says it already.
-  const adds = unsaved && note !== 'refused';
+  const adds = unsaved && note !== 'refused' && lost !== '';
   return (
     <Focused>
-      <Notice tone={adds ? 'warning' : tone}>
-        {adds ? `${say(text)} ${MAYBE_LOST}` : say(text)}
-      </Notice>
+      <Notice tone={adds ? 'warning' : tone}>{adds ? `${say(text)} ${lost}` : say(text)}</Notice>
     </Focused>
   );
 }
