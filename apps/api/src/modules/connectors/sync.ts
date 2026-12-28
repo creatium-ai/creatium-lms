@@ -4,7 +4,6 @@ import {
   CompanyClosedError,
   failSync,
   personPrincipal,
-  removeEndedConnections,
   removeLeftBehind,
   requireOpenCompany,
   resealKey,
@@ -17,7 +16,8 @@ import {
 } from '@open-lms/db';
 import { reasonOf } from '../../errors.js';
 import { type Log } from '../../http/request-context.js';
-import { forgetToken, openOwn } from './personal.js';
+import { forgetEnded } from './forget-ended.js';
+import { openOwn } from './personal.js';
 import { type Connectors } from './settings.js';
 
 const LOOK_EVERY_MS = 60_000;
@@ -111,24 +111,6 @@ async function syncOne(db: Database, connectors: Connectors, due: DueConnection,
       log({ level: 'error', msg: 'connector broke', ...about, reason: reasonOf(err) });
     }
     await fail(err instanceof ConnectorError ? err.reason : 'unavailable');
-  }
-}
-
-// Someone who was deactivated cannot sign in to disconnect, so it is done for them.
-async function forgetEnded(db: Database, connectors: Connectors, log: Log): Promise<void> {
-  for (const ended of await removeEndedConnections(db)) {
-    const token = connectors.box.open(ended, ended);
-    // A previous revocation can take long enough for a later company in the batch to close.
-    const revoked = await forgetToken(db, connectors, ended, token, () =>
-      requireOpenCompany(db, ended.organisationId),
-    ).catch((error: unknown) => {
-      if (error instanceof CompanyClosedError) {
-        return false;
-      }
-      throw error;
-    });
-    const { provider } = ended;
-    log({ level: 'info', msg: 'connector of a deactivated person removed', provider, revoked });
   }
 }
 

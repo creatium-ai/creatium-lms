@@ -1,10 +1,12 @@
-import { and, eq, min, ne, sql } from 'drizzle-orm';
+import { and, eq, min, ne, not, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { holdCategoriesAlone } from './category-lock.js';
+import { alikeIn, categoriesInUse, exactlyIn, newSpelling } from './category-spelling.js';
 import { isNamed } from './course-list.js';
 import { notDeleted } from './not-deleted.js';
+import { sameText } from './same-text.js';
 
 const { courses } = schema;
 
@@ -33,12 +35,14 @@ async function shownName(tx: Transaction, organisationId: string, name: string) 
   return shown;
 }
 
-/** Another category that has the new name already. The same one written otherwise is no other. */
+/**
+ * Another category that has the new name already. The same one written otherwise is no other, and
+ * then one that only looks like both does not stand in the way of its capitals.
+ */
 async function takenName(tx: Transaction, organisationId: string, { from, to }: RenameCategory) {
-  const [{ isOther }] = await tx
-    .select({ isOther: sql<boolean>`lower(${from}) <> lower(${to})` })
-    .from(sql`(select 1) as one`);
-  return isOther ? shownName(tx, organisationId, to) : null;
+  const others = await categoriesInUse(tx, organisationId, and(notDeleted, not(isNamed(from))));
+  const exact = exactlyIn(others, to);
+  return sameText(from) === sameText(to) ? exact : (exact ?? alikeIn(others, to));
 }
 
 /**
@@ -58,10 +62,10 @@ export const renameCourseCategory = (
       return { status: 'not_found' };
     }
     const taken = await takenName(tx, organisationId, asked);
-    if (taken !== null && !asked.merge) {
+    if (taken !== undefined && !asked.merge) {
       return { status: 'in_use' };
     }
-    const category = taken ?? asked.to;
+    const category = taken ?? newSpelling(asked.to);
     const changed = await tx
       .update(courses)
       .set({ category, updatedAt: sql`now()` })
@@ -73,5 +77,5 @@ export const renameCourseCategory = (
       const about = { targetId: organisationId, details };
       await recordAudit(tx, actor, { action: 'course.category_renamed', ...about });
     }
-    return { status: 'renamed', category, courses: count, merged: taken !== null };
+    return { status: 'renamed', category, courses: count, merged: taken !== undefined };
   });

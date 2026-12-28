@@ -213,8 +213,8 @@ describe('the company app', () => {
       const res = await request(server.app).get(APPS).set(as(admin)).expect(200);
       return res.body.items[0].savedAt ?? 'none';
     };
-    const save = (savedAt: string) =>
-      request(server.app).put(one).query({ savedAt }).set(as(admin)).send(google.app);
+    const save = (savedAt: string, app = google.app) =>
+      request(server.app).put(one).query({ savedAt }).set(as(admin)).send(app);
     const remove = (savedAt: string) =>
       request(server.app).delete(one).query({ savedAt }).set(as(admin));
 
@@ -223,7 +223,8 @@ describe('the company app', () => {
     await connect(ada, 'ada');
     await remove(old).expect(409);
     await remove('none').expect(409);
-    await save('none').expect(409);
+    google.otherApp = { clientId: 'other-client', clientSecret: 'other-secret' };
+    await save('none', google.otherApp).expect(409);
     expect(await connections()).toHaveLength(1);
 
     const latest = await look();

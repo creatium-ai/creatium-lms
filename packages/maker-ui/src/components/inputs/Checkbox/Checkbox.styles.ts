@@ -39,9 +39,11 @@ function boxStates(theme: Theme): CSSObject {
     'input:disabled + &': {
       background: input.color.disabledFill,
       boxShadow: 'none',
+    },
+    'input:disabled:checked + &, input:disabled:indeterminate + &': {
+      background: surface.muted,
       color: input.color.disabledText,
     },
-    'input:disabled:checked + &, input:disabled:indeterminate + &': { background: surface.muted },
   };
 }
 

@@ -1,6 +1,6 @@
 # Settings
 
-Every setting is a line in one file, `.env`. The full list, with a comment on each, is `.env.example` in the repo.
+On your own server, every setting is a line in one file, `.env`. The full list, with a comment on each, is `.env.example` in the repo.
 
 ## Needed
 
@@ -46,4 +46,16 @@ See [Name, logo and coach](brand.md) for where each one shows.
 | `LMS_PUBLIC_URL`, `LTI_KEY_ENCRYPTION_KEY` | [Coaches and outside tools](outside-tools.md)       |
 | `MCP_ENABLED`                              | [Claude and ChatGPT for learners](ai-assistants.md) |
 
-After a change, run the start command again. `docker compose restart` keeps the old values.
+## After a change
+
+On your own server, run all of these lines in the LMS folder. `docker compose restart` keeps the old values.
+
+```bash
+compose=(docker compose -f deploy/compose/docker-compose.yml --env-file .env)
+if [[ -f .env.installed ]]; then
+  compose+=(-f deploy/compose/images.yml --env-file .env.installed)
+fi
+"${compose[@]}" up -d --wait
+```
+
+The middle lines keep the version you installed. Without them, an install from ready images would be replaced by a build of the code in the folder.

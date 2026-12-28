@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { Course, CourseListQuery } from './course.js';
 import { pageOf, PageQuery } from './paging.js';
 
+/** How long a deleted course is kept. The database has the same number, and a test holds them equal. */
+export const DELETED_COURSE_DAYS = 30;
+
 /**
  * Which deletion of a course it is, down to the millionth of a second. It goes back as it came: a
  * Date would lose the last digits.
@@ -37,10 +40,24 @@ export type RestorableCourseList = z.infer<typeof RestorableCourseList>;
 export const ForGoodQuery = z.strictObject({ deletion: Deletion });
 export type ForGoodQuery = z.infer<typeof ForGoodQuery>;
 
+/** The same for a restore. Without it the course comes back as it was deleted last. */
+export const RestoreCourseQuery = ForGoodQuery.partial();
+export type RestoreCourseQuery = z.infer<typeof RestoreCourseQuery>;
+
 export const RestoredCourse = z.object({
   /** A draft again, whatever it was before. */
   course: Course,
   /** What it had and does not have again. Left out when the audit log no longer says. */
   lost: z.object({ enrolmentRules: z.int().min(0), learningPaths: z.int().min(0) }).optional(),
+  /** It was an outside tool that was removed meanwhile, so it has no content now. */
+  toolRemoved: z.boolean().optional(),
+  /**
+   * Lessons that opened an outside tool that was removed meanwhile: the titles of the first ones,
+   * and how many there are. Each needs another tool before the course can be published. Left out
+   * when there are none.
+   */
+  lessonsWithoutTool: z
+    .object({ titles: z.array(z.string()).min(1).max(3), count: z.int().min(1) })
+    .optional(),
 });
 export type RestoredCourse = z.infer<typeof RestoredCourse>;

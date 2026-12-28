@@ -16,6 +16,8 @@ interface SaveNoteProps extends WritingScreenProps {
   pictures: ReturnType<typeof usePictures>;
   /** "Done" was pressed, and not everything could be kept. */
   isStuck: boolean;
+  /** Why something else that was asked for did not happen. */
+  told: string | null;
 }
 
 const CALM: ReadonlySet<SaveState> = new Set(['quiet', 'saved']);
@@ -27,10 +29,22 @@ interface Status {
   isNamed?: boolean;
 }
 
+function hintOf({ pictures, told }: SaveNoteProps) {
+  return pictures.isAdding ? C.adding : (pictures.problem ?? told);
+}
+
+/** A page that was loaded and not touched since is saved, also before the first save. */
+const calmText = (state: SaveState, hasSavedPage?: boolean): string =>
+  STATE_TEXT[state === 'quiet' && hasSavedPage ? 'saved' : state];
+
 function statusOf(props: SaveNoteProps): Status {
-  const { writing, renamed, meanwhile, pictures, isStuck } = props;
-  const { state } = writing;
-  const hint = pictures.isAdding ? C.adding : pictures.problem;
+  const {
+    writing: { state },
+    renamed,
+    meanwhile,
+    isStuck,
+    hasSavedPage,
+  } = props;
   const isCalm = CALM.has(state);
   if (isCalm && renamed) {
     return { text: renamedText(renamed.title), isNamed: true };
@@ -38,11 +52,12 @@ function statusOf(props: SaveNoteProps): Status {
   if (meanwhile) {
     return { text: meanwhile };
   }
+  const hint = hintOf(props);
   if (isStuck) {
     return { text: isCalm ? C.notKept : STATE_TEXT[state] };
   }
   if (isCalm) {
-    return { text: hint ?? STATE_TEXT[state] };
+    return { text: hint ?? calmText(state, hasSavedPage) };
   }
   return { text: STATE_TEXT[state], hint: state === 'waiting' ? hint : null };
 }

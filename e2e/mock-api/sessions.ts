@@ -92,7 +92,14 @@ export const tokenOf = (authorization: string | undefined): string =>
 function newSession(person: PersonKey): Session {
   return {
     enrolments: enrolmentsOf(person),
-    connection: { offered: true, connected: false, coachesMayUse: false, state: null },
+    connection: {
+      offered: true,
+      connected: false,
+      coachesMayUse: false,
+      state: null,
+      reading: false,
+      failReads: 0,
+    },
     choice: newChoice(),
     paths: pathsOf(person),
     pathsDown: false,
