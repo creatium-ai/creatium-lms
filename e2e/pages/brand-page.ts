@@ -8,7 +8,7 @@ export class BrandPage {
   readonly publish: Locator;
   /** What waits to be published, as a screen reader says it. */
   readonly state: Locator;
-  /** The bar and its place, also while there is no bar. */
+  /** The sticky title and publishing actions. */
   readonly bar: Locator;
 
   constructor(private readonly page: Page) {
@@ -41,17 +41,17 @@ export class BrandPage {
     });
   }
 
-  /** Where every card of the page starts, from the top of the page. */
+  /** Where every card of the page starts, from the top of the page. Keep fractions until after comparing gaps. */
   cardTops(): Promise<number[]> {
     return this.page
       .getByRole('main')
       .locator('section')
       .evaluateAll((cards) =>
-        cards.map((card) => Math.round(card.getBoundingClientRect().top + window.scrollY)),
+        cards.map((card) => card.getBoundingClientRect().top + window.scrollY),
       );
   }
 
-  /** The space from the bar to the first card, and from that to the next. */
+  /** The space from the header to the first card, and from that to the next. */
   async gaps(): Promise<[number, number]> {
     const cards = this.page.getByRole('main').locator('section');
     const [bar, one, two] = await Promise.all(

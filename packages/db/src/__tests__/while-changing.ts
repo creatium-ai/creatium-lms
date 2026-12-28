@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { type PoolClient } from 'pg';
 import * as schema from '../schema.js';
 import { type RealPostgres } from './real-postgres.js';
 import { type TestDb } from './test-db.js';
@@ -32,6 +33,9 @@ export async function untilWaiting(real: RealPostgres, count: number): Promise<v
   }
 }
 
+/** Until somebody waits for a lock that someone else holds. */
+export const untilOneWaits = (real: RealPostgres): Promise<void> => untilWaiting(real, 1);
+
 /**
  * For a change that has a transaction of its own: its commit would end the one around it, and
  * nothing would be held. This way it is saved only when the change around it is.
@@ -44,9 +48,31 @@ export const partOf = (other: TestDb): TestDb => {
   return part;
 };
 
+/** The transaction that is open on this connection, if it wrote something or was asked for its id. */
+async function openOn(client: PoolClient): Promise<string | null> {
+  const { rows } = await client.query<{ id: string | null }>(
+    'select pg_current_xact_id_if_assigned()::text as "id"',
+  );
+  return rows[0].id;
+}
+
+/** Begins one, and gives the look whether it is still the one that is open. */
+async function begin(client: PoolClient): Promise<() => Promise<void>> {
+  await client.query('begin');
+  await client.query('select pg_current_xact_id()');
+  const begun = await openOn(client);
+  return async () => {
+    if ((await openOn(client)) !== begun) {
+      throw new Error(
+        'The change has ended the transaction around it, so nothing is held. Give it partOf(other).',
+      );
+    }
+  };
+}
+
 /**
  * Makes a change and keeps it uncommitted until the write is waiting for it. What `meanwhile`
- * does then is part of the change.
+ * does then is part of the change. One with a transaction of its own needs `partOf`.
  */
 export async function whileChanging<T>(
   real: RealPostgres,
@@ -56,21 +82,27 @@ export async function whileChanging<T>(
 ): Promise<Awaited<T>> {
   const client = await real.pool.connect();
   let isCommitted = false;
+  let answered: Promise<unknown> | undefined;
   try {
-    await client.query('begin');
+    const checkIsOpen = await begin(client);
     const other = drizzle(client, { schema }) as unknown as TestDb;
     await change(other);
+    await checkIsOpen();
     let done = false;
     const answer = Promise.resolve(write()).finally(() => (done = true));
+    answered = Promise.allSettled([answer]);
     while (!done && (await waiting(real)) === 0) {
       await sleep(POLL_MS);
     }
     await meanwhile?.(other);
+    await checkIsOpen();
     await client.query('commit');
     isCommitted = true;
     return await answer;
   } finally {
     // Closed unless committed: given back open, it would hold its locks on the tests after it.
     client.release(!isCommitted);
+    // The write can go on only now. Nothing of it is left running, and the first error is thrown.
+    await answered;
   }
 }

@@ -7,6 +7,7 @@ import {
   type Database,
   expectFiles,
   type LessonsRefusal,
+  renewExpectedFiles,
 } from '@open-lms/db';
 import { ApiError, reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
@@ -26,6 +27,7 @@ import { PackageRefused } from '../scorm/package/problems.js';
 import { MAX_UPLOADS_OF_ONE, receiveUpload, type UploadRules } from '../scorm/package/receive.js';
 import { type StoredFile } from '../scorm/package/store-files.js';
 import { type ObjectStore } from '../storage/object-store.js';
+import { tookTooLong } from '../storage/storage-errors.js';
 import { keepPackage } from './keep-package.js';
 import { type AskedPlace, type Place, refusedPlace } from './package-place.js';
 
@@ -123,6 +125,12 @@ export const uploadRules = (owner: string): UploadRules => ({
   ...(companiesSignUp(process.env) ? { mostOfOwner: MAX_UPLOADS_OF_ONE } : {}),
 });
 
+async function renewPackage(db: Database, organisationId: string, prefix: string): Promise<void> {
+  if (!(await renewExpectedFiles(db, organisationId, prefix))) {
+    throw tookTooLong();
+  }
+}
+
 /** Unpacks an upload and puts it in its place. Files no record points to are removed. */
 async function addPackage<L extends Launchable, R extends PackageRow, S>(
   upload: PackageUpload<L, R, S>,
@@ -146,6 +154,7 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
       await roomFor(found.totalBytes);
       await expectFiles(db, organisationId, [prefix]);
     },
+    renew: () => renewPackage(db, organisationId, prefix),
     store,
     prefix,
     onLeftover,

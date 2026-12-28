@@ -8,6 +8,7 @@ import { companyAddresses } from '../../_api/company';
 import { fetchMailStatus } from '../../_api/invites';
 import { loadMe, type Me, type MeResult } from '../../_api/me';
 import { fetchSetup } from '../../_api/setup';
+import { OrganizationIcon } from '../../_brand/TabIcon';
 import { LmsTab } from '../../_lms/LmsTab';
 import { openLmsPath } from '../../_lms/paths';
 import { signInSettings } from '../../_auth/settings';
@@ -119,6 +120,7 @@ export default async function Setup({ searchParams }: PageProps = {}) {
   return (
     <>
       <LmsTab id={organisationId} />
+      <OrganizationIcon key={organisationId} icon={brand.icon} logo={brand.logo} />
       <SetupWizard
         key={organisationId}
         organisationId={organisationId}

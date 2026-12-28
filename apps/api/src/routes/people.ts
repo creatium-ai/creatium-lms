@@ -14,16 +14,16 @@ import {
 import { createPerson, findPerson, listPeople, updatePerson, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { overUnits, type Api } from '../http/route.js';
-import { learningFor } from '../people/learning.js';
-import { listedPeople } from '../people/listed.js';
+import { listedPeople, onePerson } from '../people/listed.js';
 import { inviteSetup } from '../invites/setup.js';
-import { shownPeople, shownPerson } from '../invites/shown.js';
+import { shownPerson } from '../invites/shown.js';
 import { actorOf, NO_SUCH_PERSON, personOr } from '../people/answer.js';
 import { decodeCursor, encodeCursor } from '../people/cursor.js';
 import { peoplePolicy } from '../people/policy.js';
 import { type CodeSetup } from '../people/sign-in-code.js';
 import { registerPeopleAccessRoutes } from './people-access.js';
 import { registerPeopleImportRoutes } from './people-import.js';
+import { registerRoleExport } from './role-export.js';
 import { findPeopleTool, personTool } from './people-tools.js';
 
 const PERSON_PATH = '/people/:id';
@@ -83,9 +83,7 @@ function registerReading(api: Api, db: () => Database): void {
       if (!person) {
         throw new ApiError('not_found', NO_SUCH_PERSON);
       }
-      const [shown] = await shownPeople(db(), principal.organisationId, [person]);
-      const learningBy = await learningFor(db(), principal, [person.id]);
-      return { ...shown, learning: learningBy(person.id) };
+      return onePerson(db(), { principal, scope }, person);
     },
   });
 }
@@ -126,6 +124,7 @@ export function registerPeopleRoutes(
   setup: CodeSetup = inviteSetup(),
 ): void {
   registerReading(api, db);
+  registerRoleExport(api, db);
   registerEditing(api, db);
   registerPeopleAccessRoutes(api, db, setup);
   registerPeopleImportRoutes(api, db, setup);

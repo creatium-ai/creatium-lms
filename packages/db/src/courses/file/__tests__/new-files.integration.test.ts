@@ -2,7 +2,13 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import { packageLeftovers } from '../../../schema.js';
-import { expectFiles, FilesGoneError, isStillExpected, withExpectedFiles } from '../new-files.js';
+import {
+  expectFiles,
+  FilesGoneError,
+  isStillExpected,
+  renewExpectedFiles,
+  withExpectedFiles,
+} from '../new-files.js';
 
 let t: OpenTestDb;
 let org: string;
@@ -44,6 +50,7 @@ it('writes nothing once the sweep may have come for the files', async () => {
     .where(eq(packageLeftovers.storagePrefix, files));
   let written = false;
 
+  expect(await renewExpectedFiles(t.db, org, files)).toBe(false);
   const add = () => Promise.resolve((written = true));
   await expect(withExpectedFiles(t.db, org, [files], add)).rejects.toThrow(FilesGoneError);
 
@@ -54,5 +61,7 @@ it('writes nothing once the sweep may have come for the files', async () => {
 it('says nothing of the files of another company', async () => {
   const files = FILES();
   await expectFiles(t.db, org, [files]);
-  expect(await isStillExpected(t.db, await seedOrganisation(t.db), files)).toBe(false);
+  const other = await seedOrganisation(t.db);
+  expect(await isStillExpected(t.db, other, files)).toBe(false);
+  expect(await renewExpectedFiles(t.db, other, files)).toBe(false);
 });

@@ -21,6 +21,10 @@ async function lastChange(folder: string): Promise<number> {
 
 /** Only what an upload writes: with anything else in it, the folder is not ours and stays. */
 async function removeUpload(folder: string): Promise<void> {
+  const entries = await readdir(folder, { withFileTypes: true });
+  if (entries.some((entry) => entry.name !== UPLOAD_FILE || !entry.isFile())) {
+    throw new Error('unexpected entry in upload folder');
+  }
   await rm(join(folder, UPLOAD_FILE), { force: true });
   await rmdir(folder);
 }

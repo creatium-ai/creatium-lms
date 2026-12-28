@@ -2,7 +2,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, v
 import { eq, sql } from 'drizzle-orm';
 import { ErrorBody } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
+import { seedModule } from '@open-lms/db/testing';
 import { cmi5Zip } from '../../cmi5/__tests__/cmi5-world.js';
+import { twoLessons } from '../../course-file/__tests__/course-world.js';
 import {
   newCourse,
   openPlayerWorld,
@@ -138,4 +140,69 @@ it('keeps the files of a package that was added although the database did not sa
 
   expect(await w.db.$count(scormPackages, eq(scormPackages.courseId, courseId))).toBe(1);
   expect(filesOf(courseId)).toHaveLength(3);
+});
+
+it('keeps shared files when a lesson is deleted before the lost reply is noticed', async () => {
+  const courseId = await newCourse(w);
+  const module = await seedModule(w.db, { organisationId: w.org, courseId });
+  const path = `/courses/${courseId}/modules/${module.id}/scorm-package`;
+  const real = w.db.transaction.bind(w.db);
+  vi.spyOn(w.db, 'transaction').mockImplementation(async (...given) => {
+    const answer = await real(...given);
+    if (answer && typeof answer === 'object' && 'itemIds' in answer) {
+      const [first] = answer.itemIds as string[];
+      await w.db.delete(schema.courseItems).where(eq(schema.courseItems.id, first));
+      throw new Error('the connection is closed');
+    }
+    return answer;
+  });
+
+  expect((await w.author.upload(path, twoLessons(), 'application/zip', 'post')).status).toBe(500);
+
+  expect(await w.db.$count(scormPackages, eq(scormPackages.courseId, courseId))).toBe(1);
+  expect(await notes()).toHaveLength(1);
+  await sweep();
+  expect(filesOf(courseId)).toHaveLength(6);
+});
+
+const largeZip = () =>
+  packageZip(Array.from({ length: 8 }, (_, i) => ({ name: `${i}.txt`, data: 'x' })));
+
+it('renews the cleanup deadline during a long upload', async () => {
+  const courseId = await newCourse(w);
+  const { put } = w.store;
+  let deadline: number | undefined;
+  let renewed = false;
+  vi.spyOn(w.store, 'put').mockImplementation(async (...file) => {
+    await put(...file);
+    const [note] = await notes();
+    if (deadline === undefined) {
+      deadline = note.removedAt.getTime();
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3 * 60 * 60 * 1000);
+    } else {
+      renewed ||= note.removedAt.getTime() > deadline;
+    }
+  });
+
+  expect((await w.author.upload(at(courseId), largeZip())).status).toBe(201);
+  expect(renewed).toBe(true);
+});
+
+it('starts no more writes after the sweep has taken the note', async () => {
+  const courseId = await newCourse(w);
+  const { put } = w.store;
+  let swept: Promise<void> | undefined;
+  const writes = vi.spyOn(w.store, 'put').mockImplementation(async (...file) => {
+    await put(...file);
+    swept ??= timePasses()
+      .then(sweep)
+      .then(() => {
+        vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 7 * 60 * 60 * 1000);
+      });
+    await swept;
+  });
+
+  expect((await w.author.upload(at(courseId), largeZip())).status).toBe(503);
+  expect(writes).toHaveBeenCalledTimes(4);
+  expect(filesOf(courseId)).toEqual([]);
 });

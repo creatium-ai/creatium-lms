@@ -23,7 +23,7 @@ vi.mock('../actions', () => ({
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
 vi.mock('../why-not', () => ({ whyNot: vi.fn() }));
 
-const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
+const PICTURELESS = { logo: null, background: null, signIn: null, icon: null, adminHome: null };
 const NONE: BrandView = { name: null, look: null, theme: null, ...PICTURELESS };
 const WITH_A: BrandView = { ...NONE, logo: '/logo?v=a' };
 const THEMES = [
@@ -51,8 +51,10 @@ const show = (current: BrandView = NONE) =>
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
 const waits = () => screen.getByRole('status', { name: COPY.state }).textContent;
-const marks = () => screen.queryAllByText(COPY.notLive).length;
-const canPublish = () => screen.queryByRole('button', { name: COPY.publish }) !== null;
+const marks = () =>
+  screen.queryAllByText(COPY.notLive).filter((mark) => !mark.closest('[data-live-state]')).length;
+const canPublish = () =>
+  !screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled;
 const logo = () =>
   screen.getByText(COPY.yourLogo).closest('[data-over]')?.querySelector('img')?.getAttribute('src');
 const chosen = ({ data }: { data: string }) => `data:image/webp;base64,${data}`;

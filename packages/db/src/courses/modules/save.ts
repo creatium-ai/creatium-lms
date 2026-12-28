@@ -28,19 +28,23 @@ export interface SavedModules {
   /** The one the author started from. */
   revision: number;
   modules: SentModule[];
+  /** Whether the author saw a published course. Left out: not known, so nothing is refused. */
+  wasPublished?: boolean;
   /** The addresses this install opens a tool at. Left out: only https. */
   mayOpenAt?: MayOpenAt;
 }
 
 /**
- * `modules_changed`: someone saved after the author read them. `started`: the course was never
- * divided, and now cannot be. `not_an_item`: it plays something that is not an item yet.
- * `unknown`: an id is not one of this course's. `no_such_page`: a page is not the company's.
- * `no_package`: an item was sent as a package and none was uploaded to it.
+ * `modules_changed`: someone saved after the author read them. `published_meanwhile`: the author
+ * saw a draft, and learners would get this at once. `started`: the course was never divided, and
+ * now cannot be. `not_an_item`: it plays something that is not an item yet. `unknown`: an id is not
+ * one of this course's. `no_such_page`: a page is not the company's. `no_package`: an item was sent
+ * as a package and none was uploaded to it.
  */
 export type SaveRefusal =
   | 'not_found'
   | 'modules_changed'
+  | 'published_meanwhile'
   | 'started'
   | 'not_an_item'
   | 'unknown'
@@ -95,15 +99,12 @@ const pagesOf = ({ items }: ModulePlan): string[] =>
 /** Why what an item names cannot be played. */
 async function missingFor(
   tx: Transaction,
-  { organisationId, published }: CourseRow,
+  { published }: CourseRow,
   { plan, modules }: Ready,
   held: HeldItems,
 ): Promise<SaveRefusal | undefined> {
   if (published && !canBePublished(modules)) {
     return 'not_launchable';
-  }
-  if (!(await haveAllPages(tx, organisationId, pagesOf(plan)))) {
-    return 'no_such_page';
   }
   const playedBefore = (id: string) => held.get(id)?.kind === 'scorm';
   return (await haveAllPackages(tx, plan.items, playedBefore)) ? undefined : 'no_package';
@@ -112,10 +113,13 @@ async function missingFor(
 function refusalBefore(
   course: CourseRow,
   { canChange, modules }: ReadModules,
-  revision: number,
+  { revision, wasPublished }: SavedModules,
 ): SaveRefusal | undefined {
   if (revision !== course.modulesRevision) {
     return 'modules_changed';
+  }
+  if (wasPublished === false && course.published) {
+    return 'published_meanwhile';
   }
   if (canChange) {
     return undefined;
@@ -163,6 +167,22 @@ async function completed(
 const closedIn = ({ published }: CourseRow, { plan, modules }: Ready): NamedItem | undefined =>
   published ? closedItem(modules) : closedItem([{ items: plan.items.added }]);
 
+/** Undefined when it names a page that is not the company's, or that the sweep just took. */
+const withItsPages = async (tx: Transaction, { organisationId }: CourseRow, plan: ModulePlan) =>
+  (await haveAllPages(tx, organisationId, pagesOf(plan))) ? withOwnPages(tx, plan) : undefined;
+
+/** The plan with a page of its own for each item, or why it cannot be written. */
+const playable = async (
+  tx: Transaction,
+  course: CourseRow,
+  ready: Ready,
+  held: HeldItems,
+): Promise<ModulePlan | SaveRefusal> =>
+  // The pages last: they are copied there, and a refusal after that would leave a copy behind.
+  (await missingFor(tx, course, ready, held)) ??
+  (await withItsPages(tx, course, ready.plan)) ??
+  'no_such_page';
+
 async function saveInto(
   tx: Transaction,
   actor: AuditActor,
@@ -170,7 +190,7 @@ async function saveInto(
   saved: SavedModules,
 ): Promise<SaveModulesResult> {
   const current = await readModules(tx, course);
-  const refused = refusalBefore(course, current, saved.revision);
+  const refused = refusalBefore(course, current, saved);
   if (refused) {
     return { status: refused };
   }
@@ -188,15 +208,15 @@ async function saveInto(
   if (closed) {
     return { status: 'not_openable', item: closed };
   }
-  const missing = await missingFor(tx, course, ready, held);
-  if (missing) {
-    return { status: missing };
+  const plan = await playable(tx, course, ready, held);
+  if (typeof plan === 'string') {
+    return { status: plan };
   }
-  if (isUnchanged(ready.plan)) {
+  if (isUnchanged(plan)) {
     return { status: 'saved', course: current, counts: null };
   }
-  const written = await write(tx, course, await withOwnPages(tx, ready.plan), held);
-  const counts = countsOf(ready.plan);
+  const written = await write(tx, course, plan, held);
+  const counts = countsOf(plan);
   await recordChange(tx, actor, course.id, counts);
   return { status: 'saved', ...written, counts };
 }

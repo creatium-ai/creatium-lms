@@ -73,3 +73,14 @@ it('goes on after a folder that holds something else, and names it', async () =>
     { level: 'info', uploads: 1 },
   ]);
 });
+
+it('leaves even an old package.zip when the folder holds other files', async () => {
+  const name = 'lms-upload-mixed';
+  await upload(name, 90, 90);
+  await writeFile(join(parent, name, 'notes.txt'), 'keep');
+
+  await clear();
+
+  expect((await readdir(join(parent, name))).toSorted()).toEqual(['notes.txt', 'package.zip']);
+  expect(lines).toMatchObject([{ level: 'warn', folder: name }]);
+});

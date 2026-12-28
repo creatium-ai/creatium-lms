@@ -8,6 +8,25 @@ export interface PackageLeftover {
   organisationId: string;
 }
 
+/** Deleting one lesson can leave a note for files that other lessons still use. */
+export function unusedPackageFiles(db: Database) {
+  const usedBy = (table: typeof scormPackages | typeof cmi5Packages) =>
+    db
+      .select({ id: table.id })
+      .from(table)
+      .where(eq(table.storagePrefix, packageLeftovers.storagePrefix));
+  return and(
+    notExists(usedBy(scormPackages)),
+    notExists(usedBy(cmi5Packages)),
+    notExists(
+      db
+        .select({ id: videos.id })
+        .from(videos)
+        .where(eq(videos.storageKey, packageLeftovers.storagePrefix)),
+    ),
+  );
+}
+
 /**
  * Where up to `limit` deleted packages of open companies still have files. A company that is
  * closed keeps everything. Not a place some package or video uses: a company that moves in brings
@@ -15,11 +34,6 @@ export interface PackageLeftover {
  * holds is left for the next round: the record of its files may be on its way.
  */
 export function packageLeftoversOf(db: Database, limit = 50): Promise<PackageLeftover[]> {
-  const usedBy = (table: typeof scormPackages | typeof cmi5Packages) =>
-    db
-      .select({ id: table.id })
-      .from(table)
-      .where(eq(table.storagePrefix, packageLeftovers.storagePrefix));
   return db
     .select({
       storagePrefix: packageLeftovers.storagePrefix,
@@ -29,14 +43,7 @@ export function packageLeftoversOf(db: Database, limit = 50): Promise<PackageLef
     .where(
       and(
         openOrganisation(packageLeftovers.organisationId),
-        notExists(usedBy(scormPackages)),
-        notExists(usedBy(cmi5Packages)),
-        notExists(
-          db
-            .select({ id: videos.id })
-            .from(videos)
-            .where(eq(videos.storageKey, packageLeftovers.storagePrefix)),
-        ),
+        unusedPackageFiles(db),
         lte(packageLeftovers.removedAt, sql`now()`),
       ),
     )

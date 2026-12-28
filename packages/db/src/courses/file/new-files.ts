@@ -3,6 +3,7 @@ import { type Transaction } from '../../audit.js';
 import { holdOpenCompany } from '../../company-access.js';
 import { packageLeftovers } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { unusedPackageFiles } from '../package-leftovers.js';
 
 /** How long files may take to be stored, and their record to be made, before the sweep may come. */
 const TIME_TO_STORE = sql`interval '6 hours'`;
@@ -28,18 +29,12 @@ export const expectFiles = (
     }
   });
 
-/**
- * With the rows that name them. False when it took so long that the sweep may have come. The notes
- * are held before the time is read, by the clock: `now()` is the moment the transaction began.
- */
-export async function keepFiles(
+/** Lock before checking the deadline. A sweep could have run while we waited for the lock. */
+async function unexpired(
   tx: Transaction,
   organisationId: string,
   storagePrefixes: readonly string[],
-): Promise<boolean> {
-  if (storagePrefixes.length === 0) {
-    return true;
-  }
+) {
   const theirs = and(
     eq(packageLeftovers.organisationId, organisationId),
     inArray(packageLeftovers.storagePrefix, [...storagePrefixes]),
@@ -49,9 +44,34 @@ export async function keepFiles(
     .from(packageLeftovers)
     .where(theirs)
     .for('update');
+  return and(theirs, gt(packageLeftovers.removedAt, sql`clock_timestamp()`));
+}
+
+/** Extend an active upload only while the sweep cannot have started removing it. */
+export const renewExpectedFiles = (db: Database, organisationId: string, prefix: string) =>
+  db.transaction(async (tx) => {
+    const active = await unexpired(tx, organisationId, [prefix]);
+    const renewed = await tx
+      .update(packageLeftovers)
+      .set({ removedAt: sql`clock_timestamp() + ${TIME_TO_STORE}` })
+      .where(active)
+      .returning({ storagePrefix: packageLeftovers.storagePrefix });
+    return renewed.length === 1;
+  });
+
+/** With the rows that name them. False when it took so long that the sweep may have come. */
+export async function keepFiles(
+  tx: Transaction,
+  organisationId: string,
+  storagePrefixes: readonly string[],
+): Promise<boolean> {
+  if (storagePrefixes.length === 0) {
+    return true;
+  }
+  const active = await unexpired(tx, organisationId, storagePrefixes);
   const kept = await tx
     .delete(packageLeftovers)
-    .where(and(theirs, gt(packageLeftovers.removedAt, sql`clock_timestamp()`)))
+    .where(active)
     .returning({ storagePrefix: packageLeftovers.storagePrefix });
   return kept.length === storagePrefixes.length;
 }
@@ -90,6 +110,7 @@ export const isStillExpected = (
         and(
           eq(packageLeftovers.organisationId, organisationId),
           eq(packageLeftovers.storagePrefix, storagePrefix),
+          unusedPackageFiles(tx),
         ),
       )
       .for('update');

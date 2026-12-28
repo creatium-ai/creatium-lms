@@ -1,6 +1,13 @@
 import type { Page, Request } from '@playwright/test';
 import { handOvers } from './hand-over.ts';
 
+const expectedAborts = new WeakSet<Request>();
+
+/** Only the exact requests a journey cancels on purpose. */
+export function expectAbort(request: Request): void {
+  expectedAborts.add(request);
+}
+
 const FIRST_ERROR_STATUS = 400;
 
 const aborted = (url: string): string => `request failed: ${url} (net::ERR_ABORTED)`;
@@ -36,7 +43,10 @@ export function collectPageProblems(page: Page): string[] {
   page.on('requestfailed', (request) => {
     const problem = `request failed: ${request.url()} (${request.failure()?.errorText})`;
     const mayAbort = () =>
-      downloads.has(request.url()) || isTabIcon(request) || left.mayAbort(request);
+      expectedAborts.has(request) ||
+      downloads.has(request.url()) ||
+      isTabIcon(request) ||
+      left.mayAbort(request);
     if (problem !== aborted(request.url()) || !mayAbort()) {
       problems.push(problem);
     }

@@ -11,7 +11,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import * as schema from '../../schema.js';
 import { createCourse, findCourse, setPublished, updateCourse } from '../authoring.js';
 import { listCourseCategories } from '../categories.js';
-import { listCourses, type CourseListKey } from '../course-list.js';
+import { countCourses, listCourses, type CourseListKey } from '../course-list.js';
 import { deleteCourse } from '../delete.js';
 import { removeEnrolment } from '../enrolments.js';
 
@@ -59,6 +59,43 @@ describe('the category of a course', () => {
     ]);
     expect(found.map(({ count }) => count)).toEqual([1, 3, 1]);
     expect(titlesOf(found[1].courses)).toEqual(['a', 'B']);
+  });
+
+  it('pages and counts only the selected branch, including its own courses', async () => {
+    const mine = await seedOrganisation(t.db);
+    await file(mine, 'Basics', 'Sales');
+    await file(mine, 'East', 'Sales / East');
+    await file(mine, 'West', 'sales / West');
+    await file(mine, 'West coast', 'Sales / West / Coast');
+    await file(mine, 'Unrelated', 'Salesforce / East');
+    await file(mine, 'Other', 'Sales training');
+    await file(mine, 'Plain', null);
+    await file(other, 'Private', 'Sales / East');
+    const filter = {
+      organisationId: mine,
+      category: 'SALES',
+      includeSubcategories: true,
+      limit: 2,
+    };
+    const first = await listCourses(t.db, filter);
+    const last = await listCourses(t.db, { ...filter, after: first.next ?? undefined });
+    expect(titlesOf(first.items)).toEqual(['Basics', 'East']);
+    expect(titlesOf(last.items)).toEqual(['West', 'West coast']);
+    expect(last.next).toBeNull();
+    expect(await countCourses(t.db, filter)).toBe(4);
+    expect(await countCourses(t.db, { ...filter, category: 'Sales / West' })).toBe(2);
+    expect(await countCourses(t.db, { ...filter, includeSubcategories: false })).toBe(1);
+    expect(await countCourses(t.db, { ...filter, category: '' })).toBe(1);
+  });
+
+  it('matches literal path segments even when the parent has no courses', async () => {
+    const mine = await seedOrganisation(t.db);
+    await file(mine, 'One', '100%_ / East');
+    await file(mine, 'Two', '1000 / East');
+    await file(mine, 'Three', '100%_ / Eastern');
+    const filter = { organisationId: mine, includeSubcategories: true };
+    expect(await countCourses(t.db, { ...filter, category: '100%_' })).toBe(2);
+    expect(await countCourses(t.db, { ...filter, category: '100%_ / East' })).toBe(1);
   });
 
   it('narrows the list to one, or to the courses without', async () => {

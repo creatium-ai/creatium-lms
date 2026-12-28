@@ -29,6 +29,7 @@ const OPENED: BrandView = {
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 const THEMES = [
@@ -45,7 +46,8 @@ const screenOf = (current: BrandView) => (
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const waits = () => screen.getByRole('status', { name: COPY.state }).textContent;
-const canPublish = () => screen.queryByRole('button', { name: COPY.publish }) !== null;
+const canPublish = () =>
+  !screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled;
 const logo = () =>
   screen.getByText(COPY.yourLogo).closest('[data-over]')?.querySelector('img')?.getAttribute('src');
 const chooseLogo = async () => {
