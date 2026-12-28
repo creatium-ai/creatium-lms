@@ -127,6 +127,7 @@ export const WRITE_COPY = {
   removeLink: 'Remove link',
   remove: 'Remove',
   describe: 'Describe the picture',
+  decorative: 'This picture is decorative',
   caption: 'Caption',
   size: 'Size',
   small: 'Small',

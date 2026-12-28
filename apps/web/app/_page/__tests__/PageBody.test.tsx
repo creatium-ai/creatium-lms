@@ -244,6 +244,12 @@ describe('a page as it is read', () => {
     expect(screen.getByRole('img', { name: 'A desk' }).getAttribute('src')).toBe('/pictures/one');
   });
 
+  it('renders a decorative picture with empty alt even if it has a saved description', () => {
+    show({ type: 'image', attrs: { pictureId: 'one', alt: 'A desk', decorative: true } });
+    expect(screen.getByRole('figure').querySelector('img')?.getAttribute('alt')).toBe('');
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
   it('draws the words under a picture, and its size', () => {
     show({
       type: 'image',
