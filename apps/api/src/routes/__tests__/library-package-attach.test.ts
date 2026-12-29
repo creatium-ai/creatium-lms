@@ -1,0 +1,324 @@
+import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import {
+  CourseModules,
+  ErrorBody,
+  ItemLaunchResponse,
+  MAX_MODULE_ITEMS,
+} from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
+import {
+  openRealPostgres,
+  seedCourse,
+  seedItem,
+  seedLibraryItem,
+  seedModule,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '@open-lms/db/testing';
+import { and, eq } from 'drizzle-orm';
+import request from 'supertest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
+import { COMPLETED, courseXml, start } from '../../cmi5/__tests__/cmi5-world.js';
+import { CMI5_MANIFEST } from '../../cmi5/course-structure.js';
+import {
+  commit,
+  openPlayerWorld,
+  sessionOf,
+  type PlayerWorld,
+} from '../../scorm/__tests__/player-world.js';
+import { manifest12 } from '../../scorm/package/__tests__/packages.js';
+import { DEFAULT_LIMITS } from '../../scorm/package/limits.js';
+import { SCORM_MANIFEST } from '../../scorm/package/manifest.js';
+import { registerLibraryPackageAttach } from '../library-package-attach.js';
+
+let fixture: PlayerWorld;
+beforeAll(async () => {
+  const url = process.env.TEST_POSTGRES_URL;
+  const on = url
+    ? ((await openRealPostgres(url, 'library_package_attach')) as unknown as OpenTestDb)
+    : undefined;
+  fixture = await openPlayerWorld(undefined, undefined, { on });
+});
+afterAll(() => fixture.close());
+
+const titles = ['Zebra first', 'Apple second'];
+type Kind = 'scorm' | 'cmi5';
+
+const scormFixture = SCORM_MANIFEST.read(manifest12(), DEFAULT_LIMITS);
+const cmi5Fixture = CMI5_MANIFEST.read(courseXml(), DEFAULT_LIMITS);
+
+async function seedPackage(org: string, kind: Kind) {
+  const db = fixture.db;
+  const libraryItemId = await seedLibraryItem(db, org, {
+    kind,
+    title: 'Safety training',
+    contentUrl: null,
+    completionRule: 'content_reports',
+  });
+  const storagePrefix = `${kind}/${org}/${libraryItemId}/${randomUUID()}/`;
+  await fixture.store.put(`${storagePrefix}index.html`, Readable.from(['0123456789']), {
+    length: 10,
+    contentType: 'text/html',
+  });
+  for (const [index, title] of titles.entries()) {
+    const values = {
+      id: randomUUID(),
+      organisationId: org,
+      libraryItemId,
+      libraryKind: kind,
+      title,
+      version: index + 1,
+      fileCount: 1,
+      totalBytes: 10,
+      storagePrefix,
+    };
+    const file = {
+      packageId: values.id,
+      path: 'index.html',
+      pathKey: 'index.html',
+      size: 10,
+      contentType: 'text/html',
+    };
+    if (kind === 'scorm') {
+      await db.insert(schema.scormPackages).values({
+        ...values,
+        scormVersion: scormFixture.settings.scormVersion,
+        launchHref: scormFixture.launchHref,
+        settings: scormFixture.settings,
+      });
+      await db.insert(schema.scormPackageFiles).values(file);
+    } else {
+      await db.insert(schema.cmi5Packages).values({ ...values, structure: cmi5Fixture.course });
+      await db.insert(schema.cmi5PackageFiles).values(file);
+    }
+  }
+  return { libraryItemId, storagePrefix };
+}
+
+async function target(org: string) {
+  const courseId = await seedCourse(fixture.db, org, {
+    published: false,
+    kind: null,
+    contentUrl: null,
+    completionRule: null,
+  });
+  const { id: moduleId } = await seedModule(fixture.db, { courseId, organisationId: org });
+  return { courseId, moduleId };
+}
+
+async function sender(org: string, permitted = true, available = true) {
+  const id = await seedPerson(fixture.db, org, { status: 'active' });
+  const { app } = testApp(
+    (api) =>
+      registerLibraryPackageAttach(api, () => fixture.db, available ? fixture.store : undefined),
+    signedInAs({
+      ...PERSON,
+      organisationId: org,
+      id,
+      permissions: permitted ? ['courses.manage'] : [],
+    }),
+  );
+  return ({ courseId, moduleId }: Awaited<ReturnType<typeof target>>, body: object) =>
+    request(app).post(`/courses/${courseId}/modules/${moduleId}/library-package`).send(body);
+}
+
+const bodyFor = (libraryItemId: string) => ({ libraryItemId, revision: 0, wasPublished: false });
+
+async function completeFirst(
+  kind: Kind,
+  learner: Awaited<ReturnType<PlayerWorld['actor']>>,
+  courseId: string,
+  itemId: string,
+) {
+  if (kind === 'cmi5') {
+    const au = await start(fixture, { courseId, learner, itemId });
+    expect((await au.post(au.says('initialized'), au.says('completed', COMPLETED))).status).toBe(
+      200,
+    );
+    return;
+  }
+  const launched = ItemLaunchResponse.parse(
+    (await learner.call('post', `/me/courses/${courseId}/items/${itemId}/launch`)).body,
+  );
+  const { pathname: path, hostname: host } = new URL(launched.scorm?.playerUrl ?? '');
+  const played = { attemptId: launched.attempt.attemptId, path, host, page: 0 };
+  expect((await sessionOf(fixture, played)).status).toBe(200);
+  expect((await commit(fixture, played, 0, { 'cmi.core.lesson_status': 'completed' })).status).toBe(
+    200,
+  );
+}
+
+it.each(['scorm', 'cmi5'] as const)(
+  'attaches %s entries in manifest order with separate course owners',
+  async (kind) => {
+    const db = fixture.db;
+    const org = fixture.org;
+    const packageItem = await seedPackage(org, kind);
+    const attach = await sender(org);
+    const first = await target(org);
+    const second = await target(org);
+    const body = bodyFor(packageItem.libraryItemId);
+    const dormant = await fixture.author.call(
+      'post',
+      `/courses/${first.courseId}/modules/${first.moduleId}/library-package`,
+      body,
+    );
+    expect(dormant.status).toBe(404);
+
+    const items = [];
+    for (const each of [first, second]) {
+      const response = await attach(each, body);
+      expect(response.status).toBe(200);
+      const saved = CourseModules.parse(response.body);
+      expect(saved.revision).toBe(1);
+      expect(saved.modules[0].items.map(({ title }) => title)).toEqual(titles);
+      expect(saved.modules[0].items.map(({ content }) => content.kind)).toEqual([kind, kind]);
+      items.push(saved.modules[0].items[0].id);
+    }
+    const retry = await attach(first, body);
+    expect(retry.status).toBe(409);
+    expect(ErrorBody.parse(retry.body).error.code).toBe('modules_changed');
+
+    const table = kind === 'scorm' ? schema.scormPackages : schema.cmi5Packages;
+    const rows = await db
+      .select()
+      .from(table)
+      .where(eq(table.storagePrefix, packageItem.storagePrefix));
+    expect(rows).toHaveLength(6);
+    expect(rows.filter(({ courseId }) => courseId === null)).toHaveLength(2);
+    expect(rows.filter(({ courseId }) => courseId === first.courseId)).toHaveLength(2);
+    expect(rows.filter(({ courseId }) => courseId === second.courseId)).toHaveLength(2);
+    expect(new Set(rows.map(({ id }) => id)).size).toBe(6);
+    expect(new Set(rows.map(({ storagePrefix }) => storagePrefix))).toEqual(
+      new Set([packageItem.storagePrefix]),
+    );
+    expect(
+      [...fixture.store.objects.keys()].filter((key) => key.startsWith(packageItem.storagePrefix)),
+    ).toEqual([`${packageItem.storagePrefix}index.html`]);
+
+    const learner = await fixture.actor();
+    for (const { courseId } of [first, second]) {
+      expect((await fixture.author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+      await db
+        .insert(schema.enrolments)
+        .values({ organisationId: org, userId: learner.id, courseId });
+    }
+    await completeFirst(kind, learner, first.courseId, items[0]);
+    const firstOutline = await learner.call('get', `/me/courses/${first.courseId}/outline`);
+    const secondOutline = await learner.call('get', `/me/courses/${second.courseId}/outline`);
+    expect(firstOutline.body).toMatchObject({ itemCounts: { completed: 1 } });
+    expect(secondOutline.body).toMatchObject({ itemCounts: { completed: 0 } });
+  },
+);
+
+it('refuses forbidden, foreign, archived and stale attachments without course changes', async () => {
+  const db = fixture.db;
+  const org = await seedOrganisation(db);
+  const other = await seedOrganisation(db);
+  const localPackage = await seedPackage(org, 'scorm');
+  const foreignPackage = await seedPackage(other, 'cmi5');
+  const destination = await target(org);
+  const foreignDestination = await target(other);
+  const otherModule = await target(org);
+  const attach = await sender(org);
+  const [before] = await db
+    .select()
+    .from(schema.courses)
+    .where(eq(schema.courses.id, destination.courseId));
+  const auditCount = () =>
+    db.$count(schema.auditEvents, eq(schema.auditEvents.organisationId, org));
+  const auditsBefore = await auditCount();
+
+  expect(
+    (await (await sender(org, false))(destination, bodyFor(localPackage.libraryItemId))).status,
+  ).toBe(403);
+  const disabled = await (
+    await sender(org, true, false)
+  )(destination, bodyFor(localPackage.libraryItemId));
+  expect(ErrorBody.parse(disabled.body).error.code).toBe('content_unavailable');
+  expect((await attach(destination, bodyFor(foreignPackage.libraryItemId))).status).toBe(404);
+  expect((await attach(foreignDestination, bodyFor(localPackage.libraryItemId))).status).toBe(404);
+  for (const moduleId of [randomUUID(), otherModule.moduleId, foreignDestination.moduleId]) {
+    expect(
+      (await attach({ ...destination, moduleId }, bodyFor(localPackage.libraryItemId))).status,
+    ).toBe(404);
+  }
+  expect(
+    (await attach(destination, { ...bodyFor(localPackage.libraryItemId), revision: 1 })).status,
+  ).toBe(409);
+  await db
+    .update(schema.libraryItems)
+    .set({ archivedAt: new Date() })
+    .where(eq(schema.libraryItems.id, localPackage.libraryItemId));
+  expect((await attach(destination, bodyFor(localPackage.libraryItemId))).status).toBe(404);
+
+  expect(await auditCount()).toBe(auditsBefore);
+  expect(
+    await db.$count(schema.courseItems, eq(schema.courseItems.courseId, destination.courseId)),
+  ).toBe(0);
+  expect(
+    await db.select().from(schema.courses).where(eq(schema.courses.id, destination.courseId)),
+  ).toEqual([before]);
+});
+
+it('requires fresh confirmation if the course was published after the author read it', async () => {
+  const db = fixture.db;
+  const org = fixture.org;
+  const { courseId, moduleId } = await target(org);
+  const source = await seedPackage(org, 'scorm');
+  await seedItem(db, { id: moduleId, courseId, organisationId: org });
+  const body = bodyFor(source.libraryItemId);
+  const published = await fixture.author.call('post', `/courses/${courseId}/publish`);
+  expect(published.status).toBe(200);
+  const [before] = await db.select().from(schema.courses).where(eq(schema.courses.id, courseId));
+  const auditCount = () => db.$count(schema.auditEvents, eq(schema.auditEvents.targetId, courseId));
+  const auditsBefore = await auditCount();
+  const attach = await sender(org);
+  const refused = await attach({ courseId, moduleId }, body);
+  expect(refused.status).toBe(409);
+  expect(ErrorBody.parse(refused.body).error.details).toMatchObject([{ path: 'wasPublished' }]);
+  expect(await auditCount()).toBe(auditsBefore);
+  expect(await db.select().from(schema.courses).where(eq(schema.courses.id, courseId))).toEqual([
+    before,
+  ]);
+  expect(await db.$count(schema.courseItems, eq(schema.courseItems.courseId, courseId))).toBe(1);
+  expect(await db.$count(schema.scormPackages, eq(schema.scormPackages.courseId, courseId))).toBe(
+    0,
+  );
+  expect((await attach({ courseId, moduleId }, { ...body, wasPublished: true })).status).toBe(200);
+});
+
+it('refuses a package that cannot fit without copying any of its entries', async () => {
+  const db = fixture.db;
+  const org = await seedOrganisation(db);
+  const destination = await target(org);
+  const item = await seedPackage(org, 'cmi5');
+  await db.insert(schema.courseItems).values(
+    Array.from({ length: MAX_MODULE_ITEMS - 1 }, (_, position) => ({
+      kind: 'link' as const,
+      title: 'Read the guide',
+      contentUrl: 'https://example.test/guide',
+      completionRule: 'on_confirm' as const,
+      ...destination,
+      organisationId: org,
+      position,
+    })),
+  );
+  const response = await (await sender(org))(destination, bodyFor(item.libraryItemId));
+  expect(ErrorBody.parse(response.body).error.code).toBe('module_full');
+  expect(
+    await db.$count(schema.courseItems, eq(schema.courseItems.courseId, destination.courseId)),
+  ).toBe(MAX_MODULE_ITEMS - 1);
+  expect(
+    await db.$count(
+      schema.cmi5Packages,
+      and(
+        eq(schema.cmi5Packages.organisationId, org),
+        eq(schema.cmi5Packages.courseId, destination.courseId),
+      ),
+    ),
+  ).toBe(0);
+});
