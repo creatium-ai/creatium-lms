@@ -81,7 +81,9 @@ describe('the library', () => {
   it('has a place of its own in the menu, so no tabs', () => {
     show(rows());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Library');
-    expect(screen.getByText('Videos, pages, coaches and roleplays for your courses.')).toBeTruthy();
+    expect(
+      screen.getByText('Videos, pages, files, coaches and roleplays for your courses.'),
+    ).toBeTruthy();
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 

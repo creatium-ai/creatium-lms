@@ -16,10 +16,10 @@ const EVERY_MS = 15 * 60 * 1000;
 const ID = '[0-9a-f-]{36}';
 
 // What is deleted is everything below the prefix, so it has to be one package of that company. Or
-// one video: a course that comes from a file notes that here too, until it plays it.
+// one video or lesson file: a course that comes from a file notes those here too, until it has them.
 const isOnePackage = ({ storagePrefix, organisationId }: PackageLeftover): boolean =>
   new RegExp(`^(scorm|cmi5)/${organisationId}/${ID}/${ID}/$`).test(storagePrefix) ||
-  new RegExp(`^videos/${organisationId}/${ID}$`).test(storagePrefix);
+  new RegExp(`^(videos|lesson-files)/${organisationId}/${ID}$`).test(storagePrefix);
 
 async function removeOne(db: Database, store: ObjectStore, left: PackageLeftover): Promise<void> {
   if (!isOnePackage(left)) {

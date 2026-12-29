@@ -7,7 +7,7 @@ import {
 } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
 import { z } from 'zod';
-import { type TakenHere } from '../course-file/check-file.js';
+import { type TakenHere } from '../course-file/check-videos.js';
 import { type Stores } from '../course-file/entries.js';
 import { type Asked, sendCourse } from '../course-file/export.js';
 import { importCourse } from '../course-file/import.js';
@@ -65,9 +65,9 @@ function registerCourseExport(
 function registerCourseImport(
   api: Api,
   db: () => Database,
-  { maxVideoBytes, settings, ...stores }: CourseFileOptions,
+  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
 ): void {
-  const here = { maxVideoBytes };
+  const here = { maxVideoBytes, maxLessonFileBytes };
   api.route({
     method: 'post',
     path: '/courses/import',

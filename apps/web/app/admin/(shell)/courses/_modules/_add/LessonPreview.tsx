@@ -5,11 +5,18 @@ import * as S from '../../_library/pick/styles';
 import { Thumbnail } from '../../_library/pick/Thumbnail';
 import { TILE } from './add-copy';
 import { LessonIcon } from './ChooseStep';
-import type { LinkedKind } from './choices';
+import type { Tiled } from './choices';
 
-/** A link is never opened to make a preview. */
-export function LessonPreview({ kind, title }: { kind: LinkedKind; title: string }): JSX.Element {
-  const type = TILE[kind].name;
+interface LessonPreviewProps {
+  kind: Tiled;
+  title: string;
+  /** What it is, where that says more than its tile. */
+  type?: string;
+}
+
+/** A link is never opened to make a preview, and neither is a file. */
+export function LessonPreview(props: LessonPreviewProps): JSX.Element {
+  const { kind, title, type = TILE[kind].name } = props;
   return (
     <div aria-hidden="true">
       <S.PreviewTitle>How it will look</S.PreviewTitle>

@@ -28,6 +28,8 @@ export const COURSE_KINDS = [
   'cmi5',
   'lti',
   'page',
+  // Neither can be a whole course, which the table refuses: only an item of one.
+  'file',
 ] as const;
 /**
  * `on_result`: a coach or roleplay runs on its own server, so only what it reports can finish it.
@@ -132,8 +134,8 @@ export const courses = pgTable(
 );
 
 /**
- * An uploaded video file and the upload that brings it in. A file is in use while a course
- * points at it; any other row that is not uploading is removed with its file by the sweep.
+ * An uploaded video file and the upload that brings it in. A file is in use while a course or an
+ * item points at it; any other row that is not uploading is removed with its file by the sweep.
  */
 export const videos = pgTable(
   'videos',
@@ -146,6 +148,18 @@ export const videos = pgTable(
     courseId: uuid('course_id').references((): AnyPgColumn => courses.id, {
       onDelete: 'set null',
     }),
+    /**
+     * Where in the course it goes: a new item at the end of a module, or in place of what an item
+     * plays. Without either it is the course's own. No key: when the place goes, the upload has to
+     * be refused, and not taken for the course's own.
+     */
+    moduleId: uuid('module_id'),
+    itemId: uuid('item_id'),
+    /**
+     * What that item held when the upload began, as `contentHeld` writes it. When it holds something
+     * else by the end, the upload is refused: it would undo a change its author never saw.
+     */
+    replaces: text('replaces'),
     uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
     state: text('state', { enum: VIDEO_STATES }).notNull().default('uploading'),
     storageKey: text('storage_key').notNull().unique(),
@@ -171,6 +185,7 @@ export const videos = pgTable(
       'videos_state_known',
       sql`${t.state} in ('uploading', 'completing', 'ready', 'deleting')`,
     ),
+    check('videos_one_place', sql`${t.moduleId} is null or ${t.itemId} is null`),
     check('videos_type_known', sql`${t.contentType} in ('video/mp4', 'video/webm')`),
     check('videos_file_name_length', sql`char_length(${t.fileName}) between 1 and 255`),
     check('videos_byte_size_positive', sql`${t.byteSize} >= 1`),

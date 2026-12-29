@@ -206,6 +206,7 @@ describe('loading', () => {
       // None yet: an author adds what the organisation has.
       library_items: 0,
       // None, as for library items: an author writes a page in the LMS.
+      lesson_files: 0,
       lesson_pages: 0,
       lesson_page_versions: 0,
       lesson_pictures: 0,

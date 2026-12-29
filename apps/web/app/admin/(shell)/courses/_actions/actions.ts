@@ -16,6 +16,7 @@ import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
 import { setBulkDue, setDates, type DatesResult, type DueAnswer } from './dates';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
+import { markLearner, unmarkLearner, type MarkResult } from './mark';
 import {
   enrolRound,
   removeLearner,
@@ -138,6 +139,22 @@ export async function changeOwnDueAction(
   was: unknown,
 ): Promise<DueResult> {
   return setOwnDue(courseId, userId, due, was);
+}
+
+export async function markLearnerAction(
+  courseId: string,
+  userId: string,
+  mark: unknown,
+): Promise<MarkResult> {
+  return markLearner(courseId, userId, mark);
+}
+
+export async function unmarkLearnerAction(
+  courseId: string,
+  userId: string,
+  was: unknown,
+): Promise<MarkResult> {
+  return unmarkLearner(courseId, userId, was);
 }
 
 export async function changeRuleDueAction(

@@ -7,6 +7,7 @@ import { useFocusKept } from '../../../_ui/useFocusKept';
 import { enrolRoundAction, removeLearnerAction } from '../_actions/actions';
 import { failureText } from '../_copy/reasons';
 import { outcomeText } from '../_enrol/enrol-copy';
+import { useMarks, type Markable } from '../_mark/useMarks';
 import { LEARNERS_COPY } from './learners-copy';
 import type { LearnerRow } from './model';
 
@@ -52,9 +53,11 @@ export interface LearnersShown {
 function useOpened({ view, list }: LearnersShown) {
   const [asking, setAsking] = useState<LearnerRow | null>(null);
   const [dating, setDating] = useState<LearnerRow | null>(null);
+  const [marking, mark] = useState<Markable | null>(null);
+  const [undoing, undo] = useState<Markable | null>(null);
   const rowMayLeave = useFocusKept({
     shown: view,
-    asking: asking !== null || dating !== null,
+    asking: [asking, dating, marking, undoing].some((who) => who !== null),
     list: useCallback(() => list.current, [list]),
   });
   const answered = () => {
@@ -65,16 +68,23 @@ function useOpened({ view, list }: LearnersShown) {
     rowMayLeave();
     setDating(null);
   };
-  return { asking, setAsking, answered, dating, setDating, datesSaved };
+  const close = () => {
+    rowMayLeave();
+    mark(null);
+    undo(null);
+  };
+  const dialogs = { marking, undoing, mark, undo, close };
+  return { asking, setAsking, answered, dating, setDating, datesSaved, dialogs };
 }
 
 /** Removing a learner (asked first) and enrolling them again, one change at a time. */
 export function useLearnerActions(courseId: string, shown: LearnersShown) {
   const router = useRouter();
-  const { asking, setAsking, answered, dating, setDating, datesSaved } = useOpened(shown);
+  const { asking, setAsking, answered, dating, setDating, datesSaved, dialogs } = useOpened(shown);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<LearnerMessage | null>(null);
   const sending = useRef(false);
+  const marks = useMarks(courseId, setMessage, dialogs);
 
   const run = async (change: typeof removed, row: LearnerRow) => {
     if (sending.current) {
@@ -95,6 +105,7 @@ export function useLearnerActions(courseId: string, shown: LearnersShown) {
     /** Whose due date is being changed. */
     dating,
     changeDue: setDating,
+    marks,
     datesSaved,
     say: (text: string) => setMessage({ ok: true, text }),
     busy,

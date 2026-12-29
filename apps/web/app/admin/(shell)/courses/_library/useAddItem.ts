@@ -10,7 +10,7 @@ import { addItemAction } from './actions';
 import { MOST_TRIES } from './tries';
 import type { AddItemResult } from './add-item';
 import type { ChangeItemResult } from './change/change-item';
-import { ITEM_FIELDS, type ItemField, type LinkedKind } from './copy';
+import { ITEM_FIELDS, type FormKind, type ItemField } from './copy';
 import { checkItem, EMPTY_ITEM, type ItemErrors, type ItemValues } from './item-form';
 
 export const itemFieldId = (field: ItemField): string => `library-item-${field}`;
@@ -104,7 +104,7 @@ export function useItemForm(options: ItemFormOptions) {
 export type ItemForm = ReturnType<typeof useItemForm>;
 
 export function useAddItem(
-  kind: LinkedKind,
+  kind: FormKind,
   onAdded: (title: string) => void,
   onMoved: (latest: Moved['latest'], typed: ItemValues) => void,
 ): ItemForm {

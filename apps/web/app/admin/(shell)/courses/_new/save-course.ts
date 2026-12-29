@@ -12,13 +12,14 @@ import type { SaveResult } from '../_actions/change';
 import type { FoundResult } from '../_actions/modules';
 import type { Failure } from '../_actions/outcome';
 import { withPhoto } from '../_cover/picture';
-import { changeOfMet, shownOfMet } from '../_form/course-met';
+import { shownOfMet } from '../_form/course-met';
 import type { FieldErrors, FormValues } from '../_form/course-form';
 import type { SeenForm } from '../_form/seen-form';
 import type { TheirChanges } from '../_form/their-changes';
-import { asNew, editOf, isStored, type Edit } from '../_modules/edit';
+import { asNew, editOf, isStored, lostWith, type Edit } from '../_modules/edit';
 import type { Clashes } from '../_modules/merge';
 import { saveEdit } from '../_modules/save-edit';
+import { detailsOf, keepSeen } from './details-sent';
 import { keyedTry } from './kept-course';
 import type { KeptCourseState } from './useKeptCourse';
 import type { NewCourseState } from './useNewCourse';
@@ -45,11 +46,15 @@ export type CourseEnd =
   /** The course of an earlier try was changed by somebody else: it is shown, and not saved. */
   | { kind: 'met'; theirs: TheirChanges; published?: true }
   /** `made`: the course is there, and only what is in it is not saved. */
-  | { kind: 'refused'; failure: Failure; made: boolean };
+  | {
+      kind: 'refused';
+      failure: Failure;
+      made: boolean;
+      /** The lessons whose files went with the course that is gone, by name. */
+      lost?: readonly string[];
+    };
 
 const LOST = { kind: 'unreachable' } as const;
-/** The course has its name and description here. What it opens is in its modules. */
-const RULES = { contentOptional: true, contentFixed: true } as const;
 
 const isRefusal = ({ kind }: SaveResult): boolean =>
   ['invalid', 'conflict', 'forbidden', 'signed_out'].includes(kind);
@@ -127,21 +132,6 @@ async function createOrRetry(course: CourseToSave): Promise<Made> {
   return result;
 }
 
-/** What the page now takes as shown of a met course: what it has just saved. */
-function keepSeen(course: CourseToSave, met: SeenForm, updatedAt = met.course.updatedAt): void {
-  const coverVersion =
-    course.values.coverPhoto && !course.picturePending ? null : met.course.coverVersion;
-  const seen = { ...met.course, updatedAt, coverVersion };
-  course.met.current = { ...met, course: seen, initial: course.values };
-}
-
-function detailsOf({ values, picturePending }: CourseToSave, met: SeenForm | null) {
-  const typed = picturePending ? { ...values, coverPhoto: '' } : values;
-  return met
-    ? { ...changeOfMet(typed, met), rules: RULES }
-    : { values: picturePending ? typed : withPhoto(typed, typed.title), rules: RULES };
-}
-
 /** The details of a course that was met, or made before there was a key, as the form says now. */
 async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd | null> {
   const met = course.met.current;
@@ -166,7 +156,7 @@ async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd 
   course.met.current = null;
   if (result.kind === 'gone') {
     startAnew(course);
-    return { kind: 'refused', failure: result, made: false };
+    return { kind: 'refused', failure: result, made: false, lost: lostWith(course.edit) };
   }
   const failure = result.kind === 'changed_meanwhile' ? LOST : result;
   return { kind: 'refused', failure, made: true };
@@ -221,8 +211,10 @@ function notMade(course: CourseToSave, result: Exclude<Made, { id: string }>): C
   if (result.kind === 'invalid') {
     return result;
   }
-  const isThere = course.courseId !== null && result.kind !== 'gone';
-  return { kind: 'refused', failure: result, made: isThere };
+  if (result.kind === 'gone') {
+    return { kind: 'refused', failure: result, made: false, lost: lostWith(course.edit) };
+  }
+  return { kind: 'refused', failure: result, made: course.courseId !== null };
 }
 
 /**

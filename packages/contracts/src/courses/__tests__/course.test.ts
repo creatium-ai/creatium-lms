@@ -152,6 +152,14 @@ describe('a progress report', () => {
     expect(ProgressReportBody.safeParse({ launchId, ...body }).success).toBe(false);
   });
 
+  it('may say which file the player shows', () => {
+    const body = { launchId, positionSeconds: 1, watchedSeconds: 1 };
+    expect(ProgressReportBody.parse({ ...body, videoId: launchId })).toMatchObject({
+      videoId: launchId,
+    });
+    expect(ProgressReportBody.safeParse({ ...body, videoId: 'x' }).success).toBe(false);
+  });
+
   it('accepts only positive integer report sequences when supplied', () => {
     const body = { launchId, positionSeconds: 20, watchedSeconds: 60 };
     expect(ProgressReportBody.parse({ ...body, reportSequence: 2 }).reportSequence).toBe(2);
