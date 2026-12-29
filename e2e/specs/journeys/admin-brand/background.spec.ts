@@ -74,7 +74,7 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
     const buffer = await photo(page);
     const file = { name: 'office.png', mimeType: 'image/png', buffer };
     await fileOf(page, 'Learner home').setInputFiles(file);
-    await expect(page.getByRole('button', { name: /^Reset.*Learner home$/ })).toBeVisible();
+    await expect(page.locator('img[data-kind="background"]')).toHaveAttribute('src', /^data:/);
     await expectNoHorizontalOverflow(page);
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByText('Published. People see it')).toBeVisible();
@@ -99,6 +99,7 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
   await test.step('the standard picture comes back', async () => {
     await signInAs('it-admin');
     await page.goto('/admin/brand');
+    await page.getByRole('button', { name: 'Change learner home picture' }).click();
     await page.getByRole('button', { name: /^Reset.*Learner home$/ }).click();
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByText('Published. People see it')).toBeVisible();

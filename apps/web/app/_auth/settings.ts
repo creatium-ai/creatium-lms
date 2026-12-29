@@ -23,7 +23,7 @@ function httpUrl(value: string | undefined): URL | null {
 }
 
 // Keycloak's own LMS_WEB_URL setting takes a bare host too, and Render supplies the address itself.
-function webAddress(): URL | null {
+export function webAddress(): URL | null {
   const { LMS_WEB_URL, RENDER_EXTERNAL_URL, NODE_ENV } = process.env;
   const value = LMS_WEB_URL?.trim() || RENDER_EXTERNAL_URL;
   if (!value) {

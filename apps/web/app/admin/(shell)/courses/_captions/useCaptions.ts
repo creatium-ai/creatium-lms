@@ -3,6 +3,7 @@
 import { CAPTIONS_MAX_BYTES, type CaptionLanguage, type CaptionsList } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import type { SectionMessage } from '../_course/section-parts';
 import { afterLost, isLost, type Settled } from './after-lost';
@@ -13,6 +14,7 @@ import {
   movedText,
   perhapsOwnText,
   problemText,
+  timingWarning,
   type Change,
 } from './captions-copy';
 import { useSeen, type SeenCaptions } from './useSeen';
@@ -53,7 +55,10 @@ interface Asked {
 
 function settledBy(answer: CaptionsAnswer, { language, change, isPerhapsOwn }: Asked): Settled {
   if (answer.ok) {
-    return { list: answer.list, message: { ok: true, text: doneText(language, change) } };
+    const { warningLine, ...list } = answer.list;
+    const done = doneText(language, change);
+    const text = warningLine === undefined ? done : `${done} ${timingWarning(warningLine)}`;
+    return { list, message: { ok: true, text } };
   }
   if (isMoved(answer.problem)) {
     const text = (isPerhapsOwn ? perhapsOwnText : movedText)(language, change);
@@ -99,7 +104,7 @@ function useChange(videoId: string, found: CaptionsList) {
     }
     if (settled.list || settled.isOld) {
       // Refresh the server list as well, so Back cannot restore an out-of-date picker.
-      router.refresh();
+      refreshAfterChange(router);
     } else if (isLost(given)) {
       leaveStale();
     }

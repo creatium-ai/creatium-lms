@@ -20,10 +20,12 @@ function writeBelow(tr: Transaction): void {
 }
 
 /** Puts a picture or a video after what is chosen, and never in its place. */
-export function putBlock(editor: Editor, block: JSONContent): void {
-  editor
-    .chain()
-    .focus()
+export function putBlock(editor: Editor, block: JSONContent, { focus = true } = {}): void {
+  const chain = editor.chain();
+  if (focus) {
+    chain.focus();
+  }
+  chain
     .insertContentAt(editor.state.selection.to, block)
     .command(({ tr }) => {
       writeBelow(tr);

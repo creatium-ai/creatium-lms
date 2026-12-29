@@ -1,10 +1,16 @@
-import { type ItemContentInput, type LibraryContentInput } from '@open-lms/contracts';
+import {
+  type CourseContent,
+  type ItemContentInput,
+  type LibraryContentInput,
+} from '@open-lms/contracts';
 import { type LinkShown } from '@open-lms/db';
 
 type SentLink = Pick<
   Extract<ItemContentInput, { kind: 'link' }>,
   'activity' | 'openIn' | 'mayRecord'
 >;
+
+type Selection = LinkShown & { skillIds?: string[] };
 
 const pick = ({ activity, openIn, mayRecord }: SentLink): LinkShown => ({
   activity,
@@ -13,8 +19,12 @@ const pick = ({ activity, openIn, mayRecord }: SentLink): LinkShown => ({
 });
 
 /** What an item's link is, and where it opens, as an author sent it. */
-export const linkShown = (content: ItemContentInput | LibraryContentInput): LinkShown =>
-  content.kind === 'link' ? pick(content) : {};
+export function linkShown(content: ItemContentInput | LibraryContentInput): Selection {
+  if (content.kind === 'lti' && content.activity === 'assessment') {
+    return { activity: content.activity, skillIds: content.skillIds };
+  }
+  return content.kind === 'link' ? pick(content) : {};
+}
 
 /** The same as it is answered: only what a plain web page in a new tab does not have. */
 export const toLinkShown = ({ activity, openIn, mayRecord }: LinkShown): SentLink => ({
@@ -22,3 +32,18 @@ export const toLinkShown = ({ activity, openIn, mayRecord }: LinkShown): SentLin
   ...(openIn === 'frame' ? { openIn } : {}),
   ...(mayRecord ? { mayRecord } : {}),
 });
+
+export function toolContent(
+  { ltiToolId: toolId, activity, skillIds }: Selection & { ltiToolId?: string | null },
+  url: string,
+): CourseContent | null {
+  if (!toolId) {
+    return null;
+  }
+  return {
+    kind: 'lti',
+    toolId,
+    url,
+    ...(activity === 'assessment' && { activity, ...(skillIds?.length && { skillIds }) }),
+  };
+}

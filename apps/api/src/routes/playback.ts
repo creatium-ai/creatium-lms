@@ -1,7 +1,8 @@
-import { z } from 'zod';
+import { z, type ZodType } from 'zod';
 import {
   AttemptParams,
   CourseParams,
+  ItemParams,
   Playback,
   PlaybackBody,
   VideoType,
@@ -68,16 +69,23 @@ async function preview(db: Database, asked: PreviewRequest): Promise<PreviewAnsw
   return { ...(file as MediaAnswer), organisationId: asked.organisationId };
 }
 
-function registerPreview(api: Api, { db, store }: VideoOptions): void {
-  /**
-   * The uploaded file of one of my courses, for the page to draw a still picture from before I
-   * start it. It is no launch: no attempt starts, and nothing counts as watched.
-   */
+type Previewed = Pick<PreviewRequest, 'courseId' | 'itemId'>;
+
+/**
+ * The uploaded file of one of my courses, or of an item of one, for the page to draw a still
+ * picture from before I start it. It is no launch: no attempt starts, and nothing counts as watched.
+ */
+function registerPreview<P extends Previewed>(
+  api: Api,
+  { db, store }: VideoOptions,
+  path: string,
+  shape: ZodType<P>,
+): void {
   api.route({
     method: 'get',
-    path: '/me/courses/:courseId/video-preview',
+    path: `${path}/video-preview`,
     access: 'signed-in',
-    params: CourseParams,
+    params: shape,
     response: PreviewAnswer,
     statuses: [200, 206, 416],
     sends: VideoType.options,
@@ -89,8 +97,8 @@ function registerPreview(api: Api, { db, store }: VideoOptions): void {
     },
     send: (file, req, res) => {
       const { organisationId, userId } = file;
-      const { courseId } = CourseParams.parse(req.params);
-      const check = () => preview(db(), { organisationId, userId, courseId });
+      const asked = shape.parse(req.params);
+      const check = () => preview(db(), { organisationId, userId, ...asked });
       return sendMedia({ store: store(), file, check }, req, res);
     },
   });
@@ -123,5 +131,6 @@ function registerMedia(api: Api, { db, store }: VideoOptions): void {
 export function registerPlaybackRoutes(api: Api, options: VideoOptions): void {
   registerRenewal(api, options);
   registerMedia(api, options);
-  registerPreview(api, options);
+  registerPreview(api, options, '/me/courses/:courseId', CourseParams);
+  registerPreview(api, options, '/me/courses/:courseId/items/:itemId', ItemParams);
 }

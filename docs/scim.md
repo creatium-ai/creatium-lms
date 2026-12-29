@@ -134,7 +134,9 @@ many seconds to wait. Nothing was changed, so the directory can send the request
 Each API instance counts for itself.
 
 A `400 invalidValue` for a value the LMS cannot take names the attribute, for example
-`emails.value`. The answer never repeats the value.
+`emails.value`. The answer never repeats the value. An incomplete character in a person's name
+becomes � so a directory can still deactivate the person. Unused attributes are ignored.
+Usernames, addresses, external IDs and unique group names must contain complete characters.
 
 Supply one equality expression in the URL-encoded `filter` query parameter. Only `externalId`
 is case-sensitive. An unsupported expression returns `400 invalidFilter`.

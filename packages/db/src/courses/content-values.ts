@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { ChoiceExpiredError, readChoice } from '../lti/choices.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { courses, type courseItems } from '../schema.js';
 
@@ -18,6 +19,8 @@ export interface CourseContentValues {
   durationSeconds?: number | null;
   /** For a course or a lesson that is a tool; `contentUrl` empty means the tool's own target link. */
   ltiToolId?: string | null;
+  choiceId?: string;
+  ltiParams?: string | null;
   /** Only a coach or roleplay has one: the id its own server knows it by. */
   launchTargetId?: string | null;
 }
@@ -25,7 +28,7 @@ export interface CourseContentValues {
 export type LinkActivityName = NonNullable<(typeof courseItems.$inferSelect)['activity']>;
 export type LinkOpeningName = (typeof courseItems.$inferSelect)['openIn'];
 
-/** What only a link that is an item has, of a course or of the library. */
+/** How an item opens. A tool may have the assessment activity. */
 export interface LinkShown {
   /** What someone does there. Without one it is a web page. */
   activity?: LinkActivityName | null;
@@ -56,6 +59,7 @@ export const placedColumns = (content: PlacedContent) => ({
   videoId: null,
   durationSeconds: content.durationSeconds ?? null,
   ltiToolId: content.ltiToolId ?? null,
+  ltiParams: content.ltiParams ?? null,
   launchTargetId: content.launchTargetId ?? null,
 });
 
@@ -68,6 +72,7 @@ export const NO_CONTENT = {
   durationSeconds: null,
   launchTargetId: null,
   ltiToolId: null,
+  ltiParams: null,
 } as const;
 
 export const CONTENT_COLUMNS = [
@@ -77,6 +82,7 @@ export const CONTENT_COLUMNS = [
   'completionPercent',
   'durationSeconds',
   'ltiToolId',
+  'ltiParams',
   'launchTargetId',
   'videoId',
 ] as const satisfies (keyof ReturnType<typeof placedColumns>)[];
@@ -101,6 +107,8 @@ export async function withLiveTool<T extends CourseContentValues>(
   tx: Transaction,
   organisationId: string,
   content: T,
+  userId?: string | null,
+  previous?: { ltiToolId: string | null; contentUrl: string | null; ltiParams?: string | null },
 ): Promise<T | undefined> {
   if (content.kind !== 'lti') {
     return { ...content, ltiToolId: null };
@@ -108,7 +116,17 @@ export async function withLiveTool<T extends CourseContentValues>(
   const tool = content.ltiToolId
     ? await holdLiveLtiTool(tx, organisationId, content.ltiToolId)
     : undefined;
-  return tool && { ...content, contentUrl: content.contentUrl || tool.targetLinkUri };
+  if (!tool) {
+    return undefined;
+  }
+  const contentUrl = content.contentUrl || tool.targetLinkUri;
+  const same = previous?.ltiToolId === tool.id && previous.contentUrl === contentUrl;
+  const saved = same ? previous.ltiParams : undefined;
+  const owner = { organisationId, userId };
+  const ltiParams = content.choiceId
+    ? await choiceFor(tx, owner, content.choiceId, { toolId: tool.id, url: contentUrl, saved })
+    : (saved ?? content.ltiParams);
+  return { ...content, contentUrl, ltiParams };
 }
 
 /** Whether it can be opened as it is: a video at an address needs its length. */
@@ -122,3 +140,22 @@ export const launchable = or(
   inArray(courses.kind, ['link', 'scorm', 'cmi5', 'coach', 'roleplay', 'lti']),
   and(eq(courses.kind, 'video'), isNotNull(courses.durationSeconds)),
 );
+
+async function choiceFor(
+  tx: Transaction,
+  owner: { organisationId: string; userId?: string | null },
+  id: string,
+  { toolId, url, saved }: { toolId: string; url: string; saved?: string | null },
+) {
+  const { organisationId, userId } = owner;
+  const found = userId && (await readChoice(tx, id, { organisationId, userId }));
+  // A draft may still carry its last reference after the temporary row was pruned.
+  if (!found && saved && (JSON.parse(saved) as { choiceId?: string }).choiceId === id) {
+    return saved;
+  }
+  const choice = found && found.choice;
+  if (!choice || choice.toolId !== toolId || choice.outcome !== 'chosen' || choice.url !== url) {
+    throw new ChoiceExpiredError();
+  }
+  return choice.params;
+}

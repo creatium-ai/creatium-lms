@@ -9,18 +9,18 @@ import { AndAccess } from '../_courses/AccessLine';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
-import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
-import { AfterItem, Steps } from './AfterItem';
+import { AfterItem, CompletionNotice, Steps } from './AfterItem';
+import { useCalls } from './calls';
 import { ClosedNotice } from './ClosedNotice';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { LockedLesson } from './LockedLesson';
-import { useLessonFrame } from './look';
+import { Under, useLessonFrame } from './look';
 import { isSingle, itemsOf, placeOf, playableOf, type Place } from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
-import { playerOf } from './players';
+import { OpenedPlayer } from './players';
 import { useItem, useOutline } from './use-item';
 import type { Midway } from './midway';
 import type { Live } from './use-live';
@@ -41,7 +41,13 @@ export interface ItemViewProps {
 /** For a course of one lesson: with that done, the course is, also before the server is asked again. */
 const dueOf = (outline: MyOutline, { item }: Place) =>
   dueOfCourse(outline, [outline.state, item.state].includes('completed'));
-const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(courseId) });
+
+/** Where a lesson was opened from: its course, or, where it is all of it, what is around that. */
+function useBack(outline: MyOutline): { title: string; href: string } {
+  const { coursePath, home } = useCalls();
+  const { title, courseId } = outline;
+  return isSingle(outline) ? home : { title, href: coursePath(courseId) };
+}
 
 /** Under the title: where it is in the course. Alone, what it is. */
 function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
@@ -66,7 +72,8 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
 
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
-  return outline.state === 'completed' && place.item.state !== 'completed' ? (
+  const isFinished = outline.state === 'completed' && !outline.completedByHand;
+  return isFinished && place.item.state !== 'completed' ? (
     <Notice tone="info">
       You have completed this course. This item was added later, and your course stays completed.
     </Notice>
@@ -87,8 +94,6 @@ interface OpenItemProps extends Pick<ItemViewProps, 'paths'> {
   openFailed: boolean;
 }
 
-const TO_COURSES = { title: MY_COURSES_TITLE, href: MY_COURSES_PATH };
-
 type StageProps = Pick<OpenItemProps, 'live' | 'place' | 'paths'>;
 
 /** The player of the lesson, or why there is none to show. */
@@ -102,8 +107,7 @@ function Stage({ live, place, paths }: StageProps): JSX.Element {
   if (item.opensAfter) {
     return <LockedLesson outline={outline} after={item.opensAfter.title} />;
   }
-  const Player = playerOf(item);
-  return <Player live={played} paths={paths} />;
+  return <OpenedPlayer key={`${item.id}:${item.kind}`} item={item} live={played} paths={paths} />;
 }
 
 /** A closed course or a locked lesson says why in place of the player: another try cannot help. */
@@ -114,6 +118,7 @@ const canRetry = (outline: MyOutline, item: MyItem): boolean =>
 function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element {
   const Frame = useLessonFrame();
   const outline = live.now;
+  const back = useBack(outline);
   const single = isSingle(outline);
   const { item } = place;
   const player = (
@@ -132,9 +137,14 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       title={title}
       lesson={playableOf(outline, item)}
       due={single ? dueOf(outline, place) : null}
-      back={single ? TO_COURSES : linkTo(outline)}
+      back={back}
     >
       {player}
+      {outline.state === 'completed' && outline.completedByHand ? (
+        <Under>
+          <CompletionNotice outline={outline} place={place} />
+        </Under>
+      ) : null}
     </Frame>
   );
 }
@@ -143,6 +153,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const { live, place, about } = props;
   const outline = live.now;
   const { item } = place;
+  const back = useBack(outline);
   const single = isSingle(outline);
   const text = about ?? item.description;
   // What is played has its title under it. What is read, or still locked, begins with it.
@@ -150,7 +161,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column>
-      {single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
+      <BackLink {...back} />
       {isRead ? title : null}
       <Opened {...props} />
       <TitleRow>
@@ -170,6 +181,7 @@ interface ItemPageProps extends OpenItemProps {
 
 /** What stands beside the player: the whole course, which can be this one lesson. */
 function Beside({ outline, item }: { outline: MyOutline; item: MyItem }): JSX.Element {
+  const { coursePath } = useCalls();
   const { title, courseId } = outline;
   if (isSingle(outline)) {
     return <OneLesson lesson={{ ...item, title }} href={coursePath(courseId)} />;
@@ -197,12 +209,14 @@ function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
 /** One item of a course made of modules: its player, what comes next, and the whole course. */
 export function ItemView(props: ItemViewProps): JSX.Element {
   const { outline: source, itemId, about = null, paths, openFailed = false } = props;
+  const { coursePath } = useCalls();
   const live = useOutline(source);
   const outline = live.now;
   const place = placeOf(outline, itemId);
   if (live.midway !== null || place === null) {
     const midway = live.midway ?? GONE;
-    const back = midway.kind === GONE.kind ? linkTo(outline) : undefined;
+    const { title, courseId } = outline;
+    const back = midway.kind === GONE.kind ? { title, href: coursePath(courseId) } : undefined;
     return <MidwayMessage {...{ midway, paths }} course={back} endsAt={source.endsAt} />;
   }
   const failed = openFailed && outline === source;

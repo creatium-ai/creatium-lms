@@ -7,7 +7,7 @@ import { STANDARD_LOOK } from '../../../../../_brand/palette';
 import { changeLookAction, changePictureAction, changeThemeAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
 import type { BrandResult } from '../change';
-import { COPY, resetNameOf } from '../copy';
+import { COPY, PICTURE_NAMES, resetNameOf } from '../copy';
 import { shrinkFor } from '../shrink';
 import { whyNot } from '../why-not';
 
@@ -23,7 +23,7 @@ vi.mock('../actions', () => ({
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
 vi.mock('../why-not', () => ({ whyNot: vi.fn() }));
 
-const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
+const PICTURELESS = { logo: null, background: null, signIn: null, icon: null, adminHome: null };
 const NONE: BrandView = { name: null, look: null, theme: null, ...PICTURELESS };
 const WITH_A: BrandView = { ...NONE, logo: '/logo?v=a' };
 const THEMES = [
@@ -134,7 +134,9 @@ it.each([
   ['another was in use', { ...NONE, logo: '/logo?v=0' }],
 ])('goes back to no logo when Reset was pressed meanwhile and %s', async (_when, current) => {
   const answer = await publishingA(current);
+  await press('Change Logo');
   await press(resetNameOf('logo'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect([logo(), waits()]).toEqual(['/original.svg', LOGO_WAITS]);
   await answer.give({ kind: 'done', brand: WITH_A });
   expect([logo(), waits(), marks()]).toEqual(['/original.svg', LOGO_WAITS, 1]);
@@ -144,7 +146,9 @@ it.each([
 
 it('has nothing left to publish when Reset was pressed and the logo was not saved', async () => {
   const answer = await publishingA();
+  await press('Change Logo');
   await press(resetNameOf('logo'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await answer.give({ kind: 'failed' });
   expect([logo(), waits(), marks()]).toEqual(['/original.svg', '', 0]);
   expect(canPublish()).toBe(false);
@@ -160,28 +164,125 @@ it('has the later logo when the first could not be published', async () => {
   await publishesNext(B, { ...NONE, logo: '/logo?v=b' });
 });
 
-const BLACK = { ...STANDARD_LOOK, mainColor: '#1D2424' };
+it.each(['failed', 'unreachable'] as const)(
+  'waits for the replacement logo when retrying a publish (%s)',
+  async (kind) => {
+    const answer = await publishingA();
+    const read = later<typeof B>();
+    vi.mocked(shrinkFor).mockReturnValueOnce(read.answer);
+    await choose();
+    expect(shrinkFor).toHaveBeenCalledTimes(2);
+    await answer.give({ kind });
+
+    vi.mocked(changePictureAction).mockResolvedValueOnce({
+      kind: 'done',
+      brand: { ...NONE, logo: '/logo?v=b' },
+    });
+    expect(canPublish()).toBe(true);
+    await press(COPY.publish);
+    expect(sent()).toEqual([['logo', A]]);
+    const pending = screen.getByRole('button', { name: COPY.publishing });
+    expect(pending.getAttribute('aria-busy')).toBe('true');
+    await userEvent.click(pending);
+    expect(sent()).toEqual([['logo', A]]);
+
+    await read.give(B);
+    await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
+    expect(sent()).toEqual([
+      ['logo', A],
+      ['logo', B],
+    ]);
+    expect(logo()).toBe('/logo?v=b');
+    expect([waits(), marks(), canPublish()]).toEqual(['', 0, false]);
+  },
+);
+
+it('keeps an unrelated picture as a draft when its read finishes during a retry', async () => {
+  const answer = await publishingA();
+  const logoRead = later<typeof B>();
+  const homeRead = later<typeof A>();
+  vi.mocked(shrinkFor).mockReturnValueOnce(logoRead.answer).mockReturnValueOnce(homeRead.answer);
+  await choose();
+  await userEvent.upload(
+    screen.getByLabelText('Change ' + PICTURE_NAMES.background, { selector: 'input' }),
+    new File(['home'], 'home.png', { type: 'image/png' }),
+  );
+  await answer.give({ kind: 'failed' });
+
+  const withB = { ...NONE, logo: '/logo?v=b' };
+  vi.mocked(changePictureAction)
+    .mockResolvedValueOnce({ kind: 'done', brand: withB })
+    .mockResolvedValueOnce({ kind: 'done', brand: { ...withB, background: '/home?v=a' } });
+  await press(COPY.publish);
+  await homeRead.give(A);
+  await logoRead.give(B);
+
+  expect(sent()).toEqual([
+    ['logo', A],
+    ['logo', B],
+  ]);
+  expect(logo()).toBe('/logo?v=b');
+  expect(canPublish()).toBe(true);
+  expect(waits()).toContain(PICTURE_NAMES.background);
+});
+
+it('does not retry with a stale logo when the replacement cannot be read', async () => {
+  const answer = await publishingA();
+  const read = later<null>();
+  vi.mocked(shrinkFor).mockReturnValueOnce(read.answer);
+  vi.mocked(whyNot).mockResolvedValueOnce('unreadable');
+  await choose();
+  await answer.give({ kind: 'failed' });
+  await press(COPY.publish);
+
+  await read.give(null);
+  expect(screen.getByText(COPY.unreadable)).toBeTruthy();
+  expect(sent()).toEqual([['logo', A]]);
+  expect([waits(), canPublish()]).toEqual([LOGO_WAITS, true]);
+});
+
+it('keeps edits made during the retry as drafts', async () => {
+  const answer = await publishingA();
+  const read = later<typeof B>();
+  vi.mocked(shrinkFor).mockReturnValueOnce(read.answer);
+  await choose();
+  await answer.give({ kind: 'failed' });
+  await press(COPY.publish);
+  await userEvent.click(radio('Navy and orange'));
+
+  await read.give(B);
+  expect(screen.getByText(COPY.publishAgain)).toBeTruthy();
+  expect(sent()).toEqual([['logo', A]]);
+  expect(changeLookAction).not.toHaveBeenCalled();
+  expect(logo()).toBe(chosen(B));
+  expect(canPublish()).toBe(true);
+});
+
+const NAVY = { mainColor: '#1F3A68', accentColor: '#E07A3F' };
 
 it.each([
-  ['another color', 'Gold', '#E0A63A'],
-  ['the color that was in use', 'Teal', STANDARD_LOOK.mainColor],
+  ['another color', 'Plum and coral', '#6B2D5C'],
+  ['the color that was in use', 'Teal and gold', STANDARD_LOOK.mainColor],
 ])('keeps %s that was chosen while one was published', async (_which, name, mainColor) => {
   const answer = later<BrandResult>();
   vi.mocked(changeLookAction).mockReturnValueOnce(answer.answer);
   show();
-  await userEvent.click(radio('Black'));
+  await userEvent.click(radio('Navy and orange'));
   await press(COPY.publish);
   await userEvent.click(radio(name));
   const words = `1 change is not live yet: ${COPY.color}`;
   expect(waits()).toBe(words);
-  await answer.give({ kind: 'done', brand: { ...NONE, look: BLACK } });
+  await answer.give({ kind: 'done', brand: { ...NONE, look: NAVY } });
   expect([radio(name).checked, waits(), marks()]).toEqual([true, words, 1]);
 
-  const look = { ...STANDARD_LOOK, mainColor };
+  const look = {
+    mainColor,
+    accentColor: mainColor === STANDARD_LOOK.mainColor ? STANDARD_LOOK.accentColor : '#E88D7D',
+  };
   vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand: { ...NONE, look } });
   await press(COPY.publish);
   expect(vi.mocked(changeLookAction).mock.calls).toEqual([
-    [BLACK],
+    [NAVY],
     [expect.objectContaining({ mainColor })],
   ]);
   await waitFor(() => expect(canPublish()).toBe(false));

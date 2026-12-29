@@ -6,6 +6,8 @@ export interface CaughtMail {
   recipients: string[];
   sender: string;
   subject: string;
+  /** The line that keeps out-of-office answers away, or nothing. */
+  autoSubmitted: string;
   /** Each part by its type, decoded: `text/plain`, `text/html`. */
   parts: Record<string, string>;
 }
@@ -79,6 +81,7 @@ export async function startCatcher(port = 0, options: SMTPServerOptions = {}): P
             recipients: session.envelope.rcptTo.map((to) => to.address),
             sender: session.envelope.mailFrom ? session.envelope.mailFrom.address : '',
             subject: headerOf(headers, 'Subject'),
+            autoSubmitted: headerOf(headers, 'Auto-Submitted'),
             parts: partsOf(headers, body),
           });
           done();

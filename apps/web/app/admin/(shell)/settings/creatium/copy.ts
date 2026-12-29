@@ -5,10 +5,11 @@ export const TITLE = 'Creatium';
 export const FACT = 'Connect your company’s Creatium account, which makes courses with AI.';
 export const CARD_TITLE = 'Connection';
 export const HINT =
-  'From your Creatium account. It is encrypted, and never shown again. It starts with sk_live_.';
+  'From your Creatium account. It is encrypted, and never shown again. It starts with sk_live_ or ck_live_.';
 export const UNREADABLE = 'The Creatium settings could not be read. Reload to try again.';
 export const LOST_KEY = 'This key can no longer be read. Replace it to use Creatium.';
-export const KEY_ERROR = 'Paste the whole Creatium key, with no spaces. It starts with sk_live_.';
+export const KEY_ERROR =
+  'Paste the whole Creatium key, with no spaces. It starts with sk_live_ or ck_live_.';
 
 type NotReady = Exclude<CreatiumSettings['status'], 'ready'>;
 
@@ -27,8 +28,10 @@ export const CHECKED: Readonly<Record<CreatiumCheckResult['result'], string>> = 
   key_refused:
     'Creatium refused this key. Check that it is whole and still active, and that your plan includes API access.',
   no_access: 'Creatium knows this key, but its account may not be used this way.',
-  limit_reached: 'The Creatium account has reached a limit. Wait a minute, then try again.',
-  unreachable: 'Creatium did not answer. Check that the server can reach it, then try again.',
+  limit_reached:
+    'The Creatium account is out of tokens or has reached a limit. Look at the account, or wait a minute and try again.',
+  unreachable:
+    'No usable answer from Creatium. Check that the server can reach it at the right address, then try again.',
 };
 
 export const FAILURES: Readonly<Record<CreatiumFailure, string>> = {

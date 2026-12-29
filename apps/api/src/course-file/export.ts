@@ -8,12 +8,12 @@ import { noSuchCourse } from '../routes/course-shapes.js';
 import { contentOff } from '../scorm/off.js';
 import { limitStreams } from '../storage/stream-limits.js';
 import { entriesOf, type Source } from './entries.js';
+import { fileNameOf } from './names.js';
 import { exportLimits } from './size.js';
 import { zipOf } from './zip-writer.js';
 
 /** Someone who takes nothing for this long is cut off, and can ask again. */
 const IDLE_MS = 60_000;
-const FILE_NAME = 'course.zip';
 const sendFiles = limitStreams(2);
 
 export interface Asked {
@@ -23,15 +23,16 @@ export interface Asked {
 
 /** Reads what goes in the file, and refuses it while that can still be said in words. */
 async function takeCourse(
-  { db, stores }: Omit<Source, 'gone'>,
+  { db, stores, toolKey }: Omit<Source, 'gone'>,
   { actor, courseId }: Asked,
 ): Promise<CourseContents> {
-  const { take, check } = exportLimits();
+  const { take, check } = exportLimits(toolKey);
   const contents = await readCourseContents(db, actor, courseId, {
     take,
     check: (found) => {
       check(found);
-      if ((found.uploads.length > 0 && !stores.packages) || (found.video && !stores.videos)) {
+      const inMedia = found.videos.length + found.lessonFiles.length;
+      if ((found.uploads.length > 0 && !stores.packages) || (inMedia > 0 && !stores.videos)) {
         throw contentOff('Uploaded');
       }
     },
@@ -49,7 +50,7 @@ async function send(source: Source, contents: CourseContents, res: Response): Pr
   const first = await bytes.next().catch(async (err: unknown) => {
     throw (await findCourse(source.db, organisationId, id)) ? err : noSuchCourse();
   });
-  res.attachment(FILE_NAME).type(COURSE_FILE_TYPE);
+  res.attachment(fileNameOf(contents.course.title)).type(COURSE_FILE_TYPE);
   res.setTimeout(IDLE_MS, () => res.destroy());
   const all = async function* () {
     yield first.value as Buffer;

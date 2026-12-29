@@ -29,6 +29,19 @@ describe('direct course links', () => {
     expect(accepted.every((item) => !item.libraryItemId)).toBe(true);
     expect(remaining).toMatchObject([{ raw: 'wrong', issue: expect.any(String) }]);
   });
+  it('takes an address without its https://, and names and kinds it like any other', () => {
+    const rows = readEntries('example.org/first-steps\nyoutube.com/watch?v=abcDEF123_-', []);
+    expect(rows.map(({ kind, title }) => [kind, title])).toEqual([
+      ['link', 'First steps'],
+      ['video', 'Watch'],
+    ]);
+    expect(
+      checkedEntries(rows, FIRST_DRAFT, 2).accepted.map(({ content }) => content),
+    ).toMatchObject([
+      { url: 'https://example.org/first-steps' },
+      { url: 'https://youtube.com/watch?v=abcDEF123_-' },
+    ]);
+  });
   it('honors the available space in the selected module', () => {
     const rows = readEntries('https://guide.example.org/one\nhttps://guide.example.org/two', []);
     const { accepted, remaining } = checkedEntries(rows, FIRST_DRAFT, 1);

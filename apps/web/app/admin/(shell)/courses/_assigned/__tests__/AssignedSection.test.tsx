@@ -258,8 +258,21 @@ describe('taking the course from a group or team', () => {
     expect(unassignCourseAction).not.toHaveBeenCalled();
     confirm();
     await screen.findByText('Group 1 no longer has this course.');
-    expect(unassignCourseAction).toHaveBeenCalledWith('c1', 'r1');
+    expect(unassignCourseAction).toHaveBeenCalledWith('c1', 'r1', NO_DUE);
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it('keeps the assignment and refreshes after a due-date conflict', async () => {
+    const due = { kind: 'relative', days: 14 } as const;
+    vi.mocked(unassignCourseAction).mockResolvedValue({ kind: 'due_moved' });
+    show({ view: { kind: 'assigned', rows: [{ ...row(1), due }], more: false } });
+    choose('Remove');
+    confirm();
+    await screen.findByText('The due date changed. Review the assignment before removing it.');
+    expect(unassignCourseAction).toHaveBeenCalledWith('c1', 'r1', due);
+    expect(screen.getByRole('button', { name: 'Actions for Group 1' })).toBeTruthy();
+    expect(screen.queryByText(/no longer has this course/)).toBeNull();
+    expect(router.refresh).toHaveBeenCalledOnce();
   });
 
   it('claims nothing when it was refused', async () => {

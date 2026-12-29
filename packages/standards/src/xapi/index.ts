@@ -13,6 +13,7 @@ export type {
 } from './statement/validate.js';
 export type { XapiProblem, XapiProblemCode, XapiVersion } from './statement/problems.js';
 export { isVoidingStatement, voidedStatementId, voidingAppliesTo } from './statement/voiding.js';
+export { statementIdentifiers } from './statement/identifiers.js';
 export { SIGNATURE_USAGE } from './statement/parts.js';
 export type {
   Account,

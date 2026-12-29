@@ -12,18 +12,22 @@ import { useAdding } from './useAdding';
 import { nameOfNew } from './adding';
 import { ModuleField } from '../ModuleField';
 import type { PackageHost } from '../usePackageItem';
+import type { VideoItem } from '../useVideoItem';
 import { Actions } from './Actions';
 import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
 import { isLinked, type Choice } from './choices';
+import { FileStep } from './FileStep';
 import { LessonFields } from './LessonFields';
 import { LessonPreview } from './LessonPreview';
 import { PackageStep } from './PackageStep';
 import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
+import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
+import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 import type { Steps } from './useSteps';
 
@@ -38,7 +42,7 @@ export interface AddDialogProps {
   /** Another module was chosen, or this one got its id. */
   onInto: (moduleKey: string) => void;
   /**
-   * A package was uploaded, and is stored as this item, or as so many of which this is the first.
+   * A file was uploaded, and is stored as this item, or as so many of which this is the first.
    * `into`: what its module is called.
    */
   onUploaded: (item: DraftItem, into: string, count: number) => void;
@@ -52,6 +56,8 @@ interface BodyProps extends AddDialogProps {
   steps: Steps;
   form: AddForm;
   upload: PackageUpload;
+  video: VideoItem;
+  file: NewFile;
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
@@ -64,7 +70,7 @@ const intoOf = ({ draft, module, onInto }: BodyProps): JSX.Element | null =>
 
 /** What belongs to the step that is open. */
 function Step(props: BodyProps): JSX.Element | null {
-  const { packages, steps, form, upload, limit } = props;
+  const { packages, steps, form, upload, video, limit } = props;
   const { choice } = steps;
   const into = intoOf(props);
   if (choice === null) {
@@ -75,16 +81,25 @@ function Step(props: BodyProps): JSX.Element | null {
       </>
     );
   }
+  const isFull = limit !== null;
+  const uploading = { into, note: packages.note, isFull };
   if (choice === 'package') {
-    return <PackageStep {...{ upload, into }} note={packages.note} isFull={limit !== null} />;
+    return <PackageStep {...uploading} upload={upload} />;
+  }
+  if (choice === 'file') {
+    return <FileStep adding={props.file} into={into} isFull={isFull} />;
   }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;
   }
   return isLinked(choice) ? (
     <S.WithPreview>
-      <LessonFields form={form} into={into} />
-      <LessonPreview kind={form.kind} title={nameOfNew(form.values)} />
+      <LessonFields
+        {...{ form, into }}
+        upload={<UploadStep {...uploading} video={video} />}
+        isSending={video.state.stage.kind !== 'choosing'}
+      />
+      {form.isUpload ? null : <LessonPreview kind={form.kind} title={nameOfNew(form.values)} />}
     </S.WithPreview>
   ) : null;
 }
@@ -118,9 +133,9 @@ const labelOf = ({ draft, module }: AddDialogProps): string =>
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
-  const { formId, upload, closing, direct, steps } = adding;
+  const { formId, closing, direct, steps } = adding;
   const { choice } = steps;
-  const canGoBack = choice !== null && upload.stage.kind === 'choosing';
+  const canGoBack = choice !== null && adding.isChoosing;
   const hasFoot = closing.isIdle;
   const into = choice === null ? labelOf(props) : calledIn(props.draft, props.module);
   const goBack = direct.review ? direct.back : adding.toStart;
