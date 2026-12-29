@@ -234,32 +234,54 @@ describe('the three steps of a new course', () => {
     fireEvent.change(picker, { target: { files: [file] } });
   };
 
-  it('saves a draft for a package, and goes on with the same course after it', async () => {
-    const added = anAddedPackage();
-    const item = anItem(9, added.title, { content: { kind: 'scorm' } });
-    const module = { id: moduleId(101), title: 'Untitled', items: [item] };
-    const course = theModules({ courseId: ID, revision: 2, modules: [module] });
-    vi.mocked(sendPackage).mockResolvedValue({
-      ok: true,
-      added,
-      stored: { itemId: item.id, course },
-    });
-    await toContent();
-    await choosePackage();
-    await screen.findByRole('heading', { name: PACKAGE_COPY.doneTitle });
-    expect(vi.mocked(addCourseAction).mock.calls[0]?.[0]).toMatchObject({ url: '' });
-    const place = { kind: 'module', id: moduleId(101) };
-    expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({ courseId: ID, place });
-    await press(EDITOR_COPY.done);
-    expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();
-    await press(NEW_COPY.toPreview);
-    await press(NEW_COPY.publish);
-    await waitFor(() => expect(publishCourseAction).toHaveBeenCalledWith(ID, true, 2));
-    // Asked for again under its key, and not written over.
-    expect(addCourseAction).toHaveBeenCalledTimes(2);
-    expect(changeCourseAction).not.toHaveBeenCalled();
-    expect(saveModulesAction).toHaveBeenCalledTimes(1);
-  });
+  it.each([false, true])(
+    'keeps the package draft and pending cover on the same course (pending: %s)',
+    async (own) => {
+      const added = anAddedPackage();
+      const item = anItem(9, added.title, { content: { kind: 'scorm' } });
+      const module = { id: moduleId(101), title: 'Untitled', items: [item] };
+      const course = theModules({ courseId: ID, revision: 2, modules: [module] });
+      vi.mocked(sendPackage).mockResolvedValue({
+        ok: true,
+        added,
+        stored: { itemId: item.id, course },
+      });
+      if (own) {
+        Element.prototype.scrollIntoView = vi.fn();
+        const { container } = renderInTheme(<NewCourse owner={ADMIN} />);
+        fill('Course name', 'Price talk');
+        fireEvent.click(screen.getByRole('button', { name: COVER_COPY.changeLabel }));
+        vi.mocked(shrink).mockResolvedValue({ contentType: 'image/png', data: 'AAAA' });
+        await userEvent.upload(
+          container.querySelector<HTMLInputElement>('input[type=file]')!,
+          new File(['x'], 'own.png', { type: 'image/png' }),
+        );
+        await press(NEW_COPY.toContent);
+      } else {
+        await toContent();
+      }
+      await choosePackage();
+      await screen.findByRole('heading', { name: PACKAGE_COPY.doneTitle });
+      expect(vi.mocked(addCourseAction).mock.calls[0]?.[0]).toMatchObject({ url: '' });
+      if (own) {
+        expect(vi.mocked(addCourseAction).mock.calls[0]?.[3]).toBe(true);
+        expect(sendPictureAction).not.toHaveBeenCalled();
+        vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: ID });
+      }
+      const place = { kind: 'module', id: moduleId(101) };
+      expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({ courseId: ID, place });
+      await press(EDITOR_COPY.done);
+      expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();
+      await press(NEW_COPY.toPreview);
+      await press(NEW_COPY.publish);
+      await waitFor(() => expect(publishCourseAction).toHaveBeenCalledWith(ID, true, 2));
+      // Asked for again under its key, and not written over.
+      expect(addCourseAction).toHaveBeenCalledTimes(2);
+      expect(changeCourseAction).not.toHaveBeenCalled();
+      expect(saveModulesAction).toHaveBeenCalledTimes(1);
+      expect(sendPictureAction).toHaveBeenCalledTimes(own ? 1 : 0);
+    },
+  );
 
   it('says that learners get a package at once after someone published the draft', async () => {
     vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
@@ -1076,6 +1098,33 @@ describe('the cover picture of a new course', () => {
     expect(earlier).toEqual([first]);
     expect(changeCourseAction).not.toHaveBeenCalled();
     expect(sendPictureAction).toHaveBeenCalledTimes(2);
+    expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('asks to review a different stored cover before replacing it with the chosen upload', async () => {
+    const coverVersion = crypto.randomUUID();
+    const theirs = aCourse({
+      id: ID,
+      title: 'Price talk',
+      published: false,
+      coverPhoto: null,
+      coverVersion,
+    });
+    vi.mocked(sendPictureAction)
+      .mockResolvedValueOnce({ kind: 'changed_meanwhile', now: seenFormOf(theirs) })
+      .mockResolvedValueOnce({ kind: 'saved', id: ID });
+    const { container } = start();
+    await upload(container);
+    await saveDraft();
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Cover picture is now an uploaded picture',
+    );
+    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE);
+    expect(router.push).not.toHaveBeenCalled();
+
+    await press(NEW_COPY.draft.full);
+    expect(sendPictureAction).toHaveBeenLastCalledWith(ID, { ...PICTURE, coverVersion });
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });
 

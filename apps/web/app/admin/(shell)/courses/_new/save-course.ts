@@ -31,6 +31,8 @@ export interface CourseToSave extends Omit<KeptCourseState, 'restored' | 'startA
   isLive: boolean;
   /** The person's own picture. Null: a photo of ours, which goes with the details. */
   picture: PictureBody | null;
+  /** The upload is reserved even while saving a package's preliminary draft. */
+  picturePending: boolean;
   /** The course of an earlier try that somebody else has changed, once one was found. */
   met: { current: SeenForm | null };
 }
@@ -57,7 +59,7 @@ type Made = { id: string; isSaved: boolean } | Exclude<SaveResult, { kind: 'save
 
 /** Puts what somebody else has made of the course into the wizard, to be looked over. */
 function meet(course: CourseToSave, now: SeenForm): CourseEnd {
-  const theirs = shownOfMet(course.values, now);
+  const theirs = shownOfMet(course.values, now, course.picturePending);
   course.met.current = now;
   course.markMade(now.course.id);
   course.set(theirs.values);
@@ -66,11 +68,14 @@ function meet(course: CourseToSave, now: SeenForm): CourseEnd {
 
 /** The try is kept before it is sent: without an answer it may have arrived all the same. */
 function sendTry(course: CourseToSave): Promise<SaveResult> {
-  const { values, picture } = course;
+  const { values, picturePending } = course;
   // The API must leave the cover alone when the person's own picture is on its way.
-  const sent = picture === null ? values : withPhoto(values, values.title);
+  const sent = picturePending ? withPhoto(values, values.title) : values;
   const { key, earlier } = course.markSent(sent);
-  return addCourseAction(sent, key, earlier).catch((): SaveResult => LOST);
+  const request = picturePending
+    ? addCourseAction(sent, key, earlier, true)
+    : addCourseAction(sent, key, earlier);
+  return request.catch((): SaveResult => LOST);
 }
 
 /** The course of an earlier try was deleted since: the next one starts anew. */
@@ -124,9 +129,17 @@ async function createOrRetry(course: CourseToSave): Promise<Made> {
 
 /** What the page now takes as shown of a met course: what it has just saved. */
 function keepSeen(course: CourseToSave, met: SeenForm, updatedAt = met.course.updatedAt): void {
-  const coverVersion = course.values.coverPhoto ? null : met.course.coverVersion;
+  const coverVersion =
+    course.values.coverPhoto && !course.picturePending ? null : met.course.coverVersion;
   const seen = { ...met.course, updatedAt, coverVersion };
   course.met.current = { ...met, course: seen, initial: course.values };
+}
+
+function detailsOf({ values, picturePending }: CourseToSave, met: SeenForm | null) {
+  const typed = picturePending ? { ...values, coverPhoto: '' } : values;
+  return met
+    ? { ...changeOfMet(typed, met), rules: RULES }
+    : { values: picturePending ? typed : withPhoto(typed, typed.title), rules: RULES };
 }
 
 /** The details of a course that was met, or made before there was a key, as the form says now. */
@@ -135,9 +148,7 @@ async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd 
   if (keyedTry(course.sent)) {
     course.markSent(course.values);
   }
-  const input = met
-    ? { ...changeOfMet(course.values, met), rules: RULES }
-    : { values: withPhoto(course.values, course.values.title), rules: RULES };
+  const input = detailsOf(course, met);
   const result = await changeCourseAction(id, input).catch((): SaveResult => LOST);
   if (result.kind === 'saved') {
     if (met) {
@@ -186,12 +197,17 @@ async function savePicture(end: Saved, course: CourseToSave): Promise<CourseEnd>
   if (course.picture === null) {
     return end;
   }
-  const result = await sendPictureAction(end.id, course.picture).catch((): SaveResult => LOST);
+  const coverVersion = course.met.current?.course.coverVersion;
+  const picture = coverVersion ? { ...course.picture, coverVersion } : course.picture;
+  const result = await sendPictureAction(end.id, picture).catch((): SaveResult => LOST);
   if (result.kind === 'saved') {
     return end;
   }
   if (end.modules) {
     course.markEdit(editOf(end.modules));
+  }
+  if (result.kind === 'changed_meanwhile' && result.now) {
+    return meet(course, result.now);
   }
   const failure = result.kind === 'no_picture' ? result : ({ kind: 'no_picture' } as const);
   return { kind: 'refused', failure, made: true };

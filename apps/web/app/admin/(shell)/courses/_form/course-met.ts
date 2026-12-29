@@ -20,9 +20,9 @@ export function changeOfMet(values: FormValues, met: SeenForm) {
 }
 
 /** What to show of a course found changed. Its picture and the like may be all that differs. */
-export function shownOfMet(typed: FormValues, now: SeenForm): TheirChanges {
+export function shownOfMet(typed: FormValues, now: SeenForm, picturePending = false): TheirChanges {
   const shown = metCourse(typed, now) ?? { values: typed, clashes: [], hasOthers: false };
-  if (!typed.coverPhoto || !now.course.coverVersion) {
+  if ((!typed.coverPhoto && !picturePending) || !now.course.coverVersion) {
     return shown;
   }
   const cover = { label: MEANWHILE_COPY.picture, theirs: 'an uploaded picture' };

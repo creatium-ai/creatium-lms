@@ -16,7 +16,12 @@ import { atFields } from './refused-save';
 const TryKey = z.guid().optional();
 /** Forms that the page sent under the same key before this one. */
 const Earlier = z.array(Values).max(MOST_TRIES).default([]);
-const Sent = z.object({ values: Values, key: TryKey, earlier: Earlier });
+const Sent = z.object({
+  values: Values,
+  key: TryKey,
+  earlier: Earlier,
+  picturePending: z.boolean().default(false),
+});
 
 /** Automatic artwork may replace only the stock photo the form chose on its own. */
 function coverOf(values: z.infer<typeof Values>) {
@@ -30,10 +35,17 @@ function coverOf(values: z.infer<typeof Values>) {
  * Puts the words of the form on the course that an earlier try made, as a change that is checked
  * against what the course has. A picture of its own stays where no photo was chosen.
  */
-async function saveOver(course: Course, values: z.infer<typeof Values>): Promise<SaveResult> {
+async function saveOver(
+  course: Course,
+  values: z.infer<typeof Values>,
+  picturePending: boolean,
+): Promise<SaveResult> {
   const now = seenFormOf(course);
   const hasOwnPicture = !values.coverPhoto && Boolean(course.coverVersion);
-  const typed = { ...values, coverPhoto: hasOwnPicture ? '' : (photoFor(values) ?? '') };
+  const typed = {
+    ...values,
+    coverPhoto: picturePending || hasOwnPicture ? '' : (photoFor(values) ?? ''),
+  };
   const isOfLessons = course.moduleCounts !== undefined && values.url.trim() === '';
   const asked = { contentOptional: true, contentFixed: isOfLessons };
   const rules = rulesToSave(asked, [now.initial], values as FormValues);
@@ -48,17 +60,25 @@ async function addedAs(
   course: Course,
   values: z.infer<typeof Values>,
   earlier: readonly z.infer<typeof Values>[],
+  picturePending: boolean,
 ): Promise<SaveResult> {
-  if (isAsForm(values as FormValues, course)) {
+  const typed = picturePending ? { ...values, coverPhoto: '' } : values;
+  const changed = { kind: 'changed_meanwhile', now: seenFormOf(course) } as const;
+  if (course.published && picturePending) {
+    return changed;
+  }
+  if (isAsForm(typed as FormValues, course)) {
     return done(course.id);
   }
-  const changed = { kind: 'changed_meanwhile', now: seenFormOf(course) } as const;
-  if (course.published || (values.coverPhoto && course.coverVersion)) {
+  if (course.published || (typed.coverPhoto && course.coverVersion)) {
     return changed;
   }
   // As this page sent it before: only the words here were changed since.
-  return earlier.some((said) => isAsSent(said as FormValues, course))
-    ? saveOver(course, values)
+  const same = picturePending ? isAsForm : isAsSent;
+  return earlier.some((said) =>
+    same((picturePending ? { ...said, coverPhoto: '' } : said) as FormValues, course),
+  )
+    ? saveOver(course, values, picturePending)
     : changed;
 }
 
@@ -67,20 +87,29 @@ export async function addCourse(
   input: unknown,
   sentKey?: unknown,
   before?: unknown,
+  pending?: unknown,
 ): Promise<SaveResult> {
-  const sent = Sent.safeParse({ values: input, key: sentKey, earlier: before });
+  const sent = Sent.safeParse({
+    values: input,
+    key: sentKey,
+    earlier: before,
+    picturePending: pending,
+  });
   if (!sent.success) {
     return BROKEN;
   }
-  const { values, key, earlier } = sent.data;
+  const { values, key, earlier, picturePending } = sent.data;
   const checked = checkForm(values, { contentOptional: true });
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const body = { ...checked.body, ...coverOf(values) };
+  const cover = picturePending ? { coverPhoto: photoFor(values) } : coverOf(values);
+  const body = { ...checked.body, ...cover };
   const answer = await createCourse(key ? { ...body, key } : body);
   if (answer.ok) {
-    return key === undefined ? done(answer.data.id) : addedAs(answer.data, values, earlier);
+    return key === undefined
+      ? done(answer.data.id)
+      : addedAs(answer.data, values, earlier, picturePending);
   }
   // The limit of categories is a conflict too, so it is looked at first.
   const atField = atFields(answer);

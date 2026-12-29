@@ -65,6 +65,12 @@ const problemOf = (end: Exclude<CourseEnd, Saved>): SaveProblem => {
 const NOTHING = () => undefined;
 type Ended = { ok: true; end: Saved } | { ok: false; tell: () => void };
 
+/** A package needs a draft, but sends the reserved picture only with the last save. */
+const pictureFor = ({ picture }: NewCourseState, how: Saving) => ({
+  picture: how === 'package' ? null : picture,
+  picturePending: picture !== null,
+});
+
 /** Saves the new course with what is in it, one save at a time. */
 function useSaving(course: NewCourseState) {
   const [saving, setSaving] = useState<Saving | null>(null);
@@ -86,9 +92,8 @@ function useSaving(course: NewCourseState) {
     setSaving(how);
     setFailed(null);
     const hasContent = how === 'package' || isChanged(course.edit) || course.edit.sent.length > 0;
-    // Before a package only the draft is needed: the picture goes with the last save.
-    const picture = how === 'package' ? null : course.picture;
-    const end = await saveCourse({ ...course, picture, met, isLive }, hasContent);
+    const picture = pictureFor(course, how);
+    const end = await saveCourse({ ...course, ...picture, met, isLive }, hasContent);
     if (end.kind === 'saved') {
       return { ok: true, end };
     }

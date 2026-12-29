@@ -62,6 +62,44 @@ describe('a new course that an earlier try made, with other words in the form by
     expect(updateCourse).not.toHaveBeenCalled();
   });
 
+  it('lets a pending picture retry reach the upload without treating its placeholder as a choice', async () => {
+    const coverPhoto = photo(FIRST.title);
+    const sent = { ...FIRST, coverPhoto };
+    const coverVersion = crypto.randomUUID();
+    there(made({ coverPhoto: null, coverVersion }));
+
+    expect(await addCourse(sent, KEY, [sent], true)).toMatchObject({
+      kind: 'saved',
+      id: COURSE_ID,
+    });
+    expect(createCourse).toHaveBeenCalledWith(expect.objectContaining({ key: KEY, coverPhoto }));
+    expect(vi.mocked(createCourse).mock.calls[0]?.[0]).not.toHaveProperty('coverIsDefault');
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+
+  it('changes only the details of a recovered draft while its picture is pending', async () => {
+    there(made({ coverPhoto: null, coverVersion: crypto.randomUUID() }));
+    const sent = { ...FIRST, coverPhoto: photo(FIRST.title) };
+    const revised = { ...LATER, coverPhoto: photo(LATER.title) };
+
+    expect(await addCourse(revised, KEY, [sent], true)).toMatchObject({
+      kind: 'saved',
+      id: COURSE_ID,
+    });
+    expect(changed()).toMatchObject({ title: LATER.title, was: { title: FIRST.title } });
+    expect(changed()?.coverPhoto).toBeUndefined();
+    expect(changed()?.was).not.toHaveProperty('coverVersion');
+  });
+
+  it('asks for review before uploading to a recovered published course', async () => {
+    there(made({ published: true }));
+    expect(await addCourse(FIRST, KEY, [FIRST], true)).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { published: true },
+    });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+
   it('returns an unseen uploaded cover for review before replacing it with a stock photo', async () => {
     const coverVersion = crypto.randomUUID();
     there(made({ coverPhoto: null, coverVersion }));
