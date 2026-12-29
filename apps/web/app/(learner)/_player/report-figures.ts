@@ -1,7 +1,7 @@
 import type { AttemptProgress, ProgressReportBody } from '@open-lms/contracts';
 
 /** What a report says; the session adds which launch it comes from. */
-export type ReportFigures = Omit<ProgressReportBody, 'launchId'>;
+export type ReportFigures = Omit<ProgressReportBody, 'launchId' | 'reportSequence'>;
 
 export interface PlayerReading {
   positionSeconds: number;

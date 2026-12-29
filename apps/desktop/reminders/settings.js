@@ -13,9 +13,29 @@ function refresh() {
   problem.textContent = '';
 }
 
+function showHome(name) {
+  form.hidden = true;
+  field('address').classList.remove('sr');
+  field('address').textContent = 'Reminders are for ' + name + '.';
+  field('home').textContent = 'Open ' + name;
+  field('home').hidden = false;
+  field('home').onclick = () => window.reminders.home();
+}
+
 async function setup() {
   const saved = await window.reminders.read();
-  field('address').textContent = saved.name || 'Your LMS';
+  if (!saved) {
+    form.hidden = true;
+    field('address').classList.remove('sr');
+    field('address').textContent = 'Open this app from your LMS.';
+    return;
+  }
+  if (saved.away) {
+    return showHome(saved.name);
+  }
+  form.hidden = false;
+  field('address').textContent = saved.name;
+  form.setAttribute('aria-label', saved.name);
   for (const key of options) {
     input(key).checked = saved.options[key];
   }
@@ -25,7 +45,10 @@ async function setup() {
   refresh();
 }
 
-form.addEventListener('change', refresh);
+form.addEventListener('change', () => {
+  refresh();
+  form.classList.add('changed');
+});
 form.querySelector('[type=button]').addEventListener('click', () => window.close());
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -40,10 +63,12 @@ form.addEventListener('submit', async (event) => {
       start: input('start').value || '21:00',
       end: input('end').value || '08:00',
     });
-    if (error) {
+    if (!error) {
+      window.close();
+    } else if (typeof error === 'string') {
       problem.textContent = error;
     } else {
-      window.close();
+      showHome(error.name);
     }
   } catch {
     problem.textContent = 'Could not save notifications. Please try again.';
@@ -51,4 +76,7 @@ form.addEventListener('submit', async (event) => {
     submit.disabled = false;
   }
 });
-setup();
+setup().catch(() => {
+  field('address').classList.remove('sr');
+  field('address').textContent = 'Could not load notifications. Try again.';
+});
