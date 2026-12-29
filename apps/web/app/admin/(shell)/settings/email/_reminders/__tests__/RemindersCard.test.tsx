@@ -321,7 +321,7 @@ it('keeps nonstandard saved days and offers three days before and after', async 
 
 it('previews sample courses without links or a settings change', async () => {
   show();
-  const see = screen.getByRole('button', { name: 'See the email' });
+  const see = screen.getByRole('button', { name: 'See the learner email' });
   see.focus();
   fireEvent.click(see);
   const dialog = await screen.findByRole('dialog', { name: 'Reminder email preview' });

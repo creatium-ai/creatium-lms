@@ -1,6 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
-import { GROUP_SIGN_IN_HOURS, mappingSource } from '../sign-in-groups.js';
+import { mappingSource } from '../sign-in-groups.js';
 import { peopleByUnit } from '../unit-scope.js';
 import { TEAM_LATE } from './settings.js';
 
@@ -8,6 +8,9 @@ const MONDAY = sql`date_trunc('week', now(), 'UTC')`;
 export const MANAGERS_ON = sql`s.enabled and s.managers_since is not null and s.managers_since <= ${MONDAY}`;
 // A Sunday restore sets the start of the next look to exactly Monday midnight.
 export const FIRST_LOOK = sql`${MANAGERS_ON} and s.looked_at <= ${MONDAY}`;
+// Nothing tells the LMS that somebody left a sign-in group before they sign in again. A day, as for an
+// AI assistant, would leave out nearly everybody: this is sent once a week, as Monday begins.
+const GROUP_SIGN_IN_HOURS = 7 * 24;
 export const TEAM_MANAGER = sql`r.role = 'manager' and r.org_unit_id is not null and m.status = 'active'
   and (r.source not like ${mappingSource('%')}
     or r.signed_in_at > now() - make_interval(hours => ${GROUP_SIGN_IN_HOURS}))`;

@@ -11,10 +11,14 @@ import { TEAM_LATE } from './settings.js';
 import { MANAGERS_ON, TEAM_MANAGER, weeklyKey } from './weekly.js';
 
 const PEOPLE_SHOWN = 20;
+/** Of each person. Somebody new can be late with a hundred, and the email would be cut off. */
+const COURSES_SHOWN = 5;
 
 interface LatePerson {
   name: string | null;
+  /** The first five late courses, starting with the one furthest behind. */
   courses: { title: string; daysLate: number }[];
+  moreCourses: number;
 }
 
 export interface ManagerLetter extends Pick<DueLetter, 'to' | 'name' | 'company'> {
@@ -48,7 +52,7 @@ const recipient = (db: Database, { claim, organisationId, userId }: TakenEmail) 
       group by m.id, o.id`,
   );
 
-/** Count people before the limit. Only then fetch names and all their late courses. */
+/** Counts people, and the courses of each, before the limits. Titles only of those people. */
 const latePeople = (db: Database, scope: UnitScope, manager: string) =>
   rowsOf<LatePerson & { total: number }>(
     db,
@@ -63,13 +67,17 @@ const latePeople = (db: Database, scope: UnitScope, manager: string) =>
       ), people as (
         select user_id, max(days) as longest, count(*) over ()::int as total
         from late group by user_id order by longest desc, user_id limit ${PEOPLE_SHOWN}
+      ), theirs as (
+        select l.user_id, l.days, c.title,
+          row_number() over (partition by l.user_id order by l.days desc, c.title, c.id) as place
+        from people p join late l on l.user_id = p.user_id
+        join courses c on c.id = l.course_id and ${notDeletedIn('c')}
       )
       select u.display_name as name, p.total,
-        jsonb_agg(jsonb_build_object('title', c.title, 'daysLate', l.days)
-          order by l.days desc, c.title, c.id) as courses
-      from people p join users u on u.id = p.user_id
-      join late l on l.user_id = p.user_id
-      join courses c on c.id = l.course_id and ${notDeletedIn('c')}
+        jsonb_agg(jsonb_build_object('title', t.title, 'daysLate', t.days) order by t.place)
+          filter (where t.place <= ${COURSES_SHOWN}) as courses,
+        greatest(0, count(*) - ${COURSES_SHOWN})::int as "moreCourses"
+      from people p join users u on u.id = p.user_id join theirs t on t.user_id = p.user_id
       group by u.id, p.total, p.longest order by p.longest desc, u.id`,
   );
 
@@ -88,7 +96,7 @@ export function readManagerLetter(
     if (!rows.length) {
       return undefined;
     }
-    const people = rows.map(({ name, courses }) => ({ name, courses }));
+    const people = rows.map(({ total: _total, ...person }) => person);
     return { to: email, name, company: { name: companyName, slug }, total: rows[0].total, people };
   });
 }

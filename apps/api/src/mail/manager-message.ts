@@ -6,6 +6,7 @@ import { button, DETAIL_TYPE, layout, type MailLinks, type MailWords } from './i
 import { inviteColours } from './invite-message.js';
 import { type MailMessage } from './mailer.js';
 import { plainName, withPlainTitles } from './names.js';
+import { sentenceText } from './sentence.js';
 
 interface ManagerLinks extends MailLinks {
   primaryColor?: string;
@@ -26,23 +27,28 @@ function lateBy(days: number): string {
   return `${days} ${days === 1 ? 'day' : 'days'} late`;
 }
 
-/** The reader has already picked the twenty people furthest behind, with every late course. */
+const andMore = (count: number, one: string, many: string): string[] =>
+  count > 0 ? [`And ${count} more ${count === 1 ? one : many}`] : [];
+
+/** The reader has already picked the people furthest behind, and the first late courses of each. */
 function listOf({ people, total }: ManagerLetter) {
   const text: string[] = [];
   const html: string[] = [];
   for (const person of people) {
     const name = learnerName(person.name);
-    const courses = withPlainTitles(person.courses).map(
-      ({ title, daysLate }) => `${title} · ${lateBy(daysLate)}`,
-    );
+    const courses = [
+      ...withPlainTitles(person.courses).map(
+        ({ title, daysLate }) => `${title} · ${lateBy(daysLate)}`,
+      ),
+      ...andMore(person.moreCourses, 'course', 'courses'),
+    ];
     text.push([name, ...courses].join('\n'));
-    html.push(headingWithNotes(name, courses));
+    // The button needs more room above it than the next name.
+    html.push(headingWithNotes(name, courses, person === people.at(-1) ? 24 : 12));
   }
-  const more = total - people.length;
-  if (more > 0) {
-    const rest = `and ${more} more`;
+  for (const rest of andMore(total - people.length, 'person', 'people')) {
     text.push(rest);
-    html.push(`<p class="ink" style="${DETAIL_TYPE}margin:0 0 16px">${rest}</p>`);
+    html.push(`<p class="ink" style="${DETAIL_TYPE}margin:0 0 24px">${rest}</p>`);
   }
   return { text, html };
 }
@@ -56,7 +62,7 @@ export function managerMessage(letter: ManagerLetter, links: ManagerLinks): Mail
   const words: MailWords = {
     ...frame,
     preheader: `Late courses at ${frame.title}.`,
-    message: { before: `${subject}.` },
+    message: { before: `${subject} with courses at `, strong: frame.title, after: '.' },
     details: [],
   };
   const listed = listOf(letter);
@@ -68,7 +74,7 @@ export function managerMessage(letter: ManagerLetter, links: ManagerLinks): Mail
     html: layout(words, colours, actions, links.logo),
     text: [
       words.greeting,
-      words.message.before,
+      sentenceText(words.message),
       ...listed.text,
       `${OPEN}:\n${links.url}`,
       words.footer.join(' '),

@@ -12,7 +12,7 @@ const source = mappingSource(crypto.randomUUID());
 const expire = () =>
   t.db
     .update(roleAssignments)
-    .set({ signedInAt: sql`now() - interval '24 hours'` })
+    .set({ signedInAt: sql`now() - interval '7 days'` })
     .where(eq(roleAssignments.source, source));
 
 beforeAll(async () => {
@@ -24,11 +24,11 @@ beforeEach(async () => {
   w = await team(t.db);
   await t.db
     .update(roleAssignments)
-    .set({ source, signedInAt: sql`now() - interval '23 hours'` })
+    .set({ source, signedInAt: sql`now() - interval '6 days'` })
     .where(eq(roleAssignments.userId, w.manager));
 });
 
-it('skips a manager whose sign-in group was last confirmed a day ago', async () => {
+it('skips a manager whose sign-in group was last confirmed a week ago', async () => {
   await expire();
   expect(await w.look()).toBe(0);
 });

@@ -135,8 +135,9 @@ Move or remove its mapping before deleting the unit.
 3. For Claude and ChatGPT, a mapped role counts for 24 hours after the person last signed in on the
    web. Your Keycloak has to send `auth_time`, which the `basic` client scope of `lms-web` adds.
    Without it a mapped role never counts there. See [the assistant guide](architecture/mcp-server.md#roles-and-sign-in-groups).
-4. [Weekly manager emails](due-reminders.md#weekly-emails-to-team-managers) use the same 24-hour
-   limit. The LMS checks each team's role when it queues the email and again before it sends it.
+4. For [weekly manager emails](due-reminders.md#weekly-emails-to-team-managers), a mapped role counts
+   for 7 days after the person last signed in on the web. This needs `auth_time` too. Someone who
+   left the group can get one more email if they have not signed in since.
 
 A missing, empty or malformed claim gives no memberships from that source. Valid memberships
 from the other source still count. Each mapping has its own

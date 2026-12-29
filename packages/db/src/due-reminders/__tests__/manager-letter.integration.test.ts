@@ -32,6 +32,7 @@ const member = async (displayName: string, days: number, unit = w.unit) => {
 const firstAid = (daysLate: number) => ({
   name: null,
   courses: [{ title: 'First aid', daysLate }],
+  moreCourses: 0,
 });
 const changeEnrolment = (values: Partial<typeof enrolments.$inferInsert>) =>
   t.db.update(enrolments).set(values).where(eq(enrolments.courseId, w.course));
@@ -67,10 +68,11 @@ it('combines all teams and those below, without widening the role or repeating p
         { title: 'Safety', daysLate: 40 },
         { title: 'Art', daysLate: 2 },
       ],
+      moreCourses: 0,
     },
     firstAid(30),
-    { name: 'Morgan', courses: [{ title: 'Safety', daysLate: 25 }] },
-    { name: 'Jo', courses: [{ title: 'Safety', daysLate: 20 }] },
+    { name: 'Morgan', courses: [{ title: 'Safety', daysLate: 25 }], moreCourses: 0 },
+    { name: 'Jo', courses: [{ title: 'Safety', daysLate: 20 }], moreCourses: 0 },
   ]);
 });
 
@@ -92,7 +94,7 @@ it('uses the role, people, names, address and courses as they are at send time',
     name: 'New name',
     company: { name: 'Oak', slug: 'oak' },
     total: 1,
-    people: [{ name: 'New member', courses: [{ title: 'Safety', daysLate: 12 }] }],
+    people: [{ name: 'New member', courses: [{ title: 'Safety', daysLate: 12 }], moreCourses: 0 }],
   });
 });
 
@@ -103,7 +105,7 @@ it('keeps a claim within its company and manager', async () => {
   expect(await readManagerLetter(t.db, { ...email, userId: other.manager })).toBeUndefined();
 });
 
-it('counts people, even with identical names, and keeps every course of the first 20', async () => {
+it('counts people, even with identical names, and names the first 20', async () => {
   for (let days = 1; days <= 21; days++) {
     const person = await member('Lee', days);
     await w.give(person, 'Art', 1);
@@ -115,6 +117,16 @@ it('counts people, even with identical names, and keeps every course of the firs
     { title: 'Safety', daysLate: 3 },
     { title: 'Art', daysLate: 1 },
   ]);
+});
+
+it('names the five courses of a person that are the most days late, and counts the others', async () => {
+  for (const days of [3, 9, 1, 7, 5, 8]) {
+    await w.give(w.someone, `Course ${days}`, days);
+  }
+  const letter = await readManagerLetter(t.db, await w.take());
+  expect(letter?.total).toBe(1);
+  expect(letter?.people[0].courses.map(({ daysLate }) => daysLate)).toEqual([30, 9, 8, 7, 5]);
+  expect(letter?.people[0].moreCourses).toBe(2);
 });
 
 it('uses the earlier date from a rule, even with a later date by hand', async () => {

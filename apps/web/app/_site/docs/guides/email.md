@@ -68,11 +68,11 @@ A day ends at midnight UTC, so an email can arrive in the evening of the day bef
 
 With **Due date reminders** on, check **Also email team managers once a week**. This option starts off unchecked. Turning reminders off stops both emails and keeps your choices.
 
-Both settings must be on when the week starts on Monday at midnight UTC. Each manager gets one email for all the teams they manage and the teams below them. Managers never appear on their own lists. If no one else is late, they get no email.
+Both settings must be on when the week starts on Monday at midnight UTC. In America that is Sunday evening. Each manager gets one email for all the teams they manage and the teams below them. Managers never appear on their own lists. If no one else is late, they get no email.
 
-If a sign-in group gives someone a manager role, that team counts for 24 hours after a web sign-in confirms their membership. A role given directly still counts.
+If a sign-in group makes someone a manager, they get the email if they signed in on the web in the last 7 days. A manager role given directly always counts.
 
-The email lists up to 20 people with overdue courses, starting with those who are furthest behind, and links to **Analytics**. A learning path's due date counts even if the course has no due date of its own.
+The email lists up to 20 people with overdue courses, starting with those who are furthest behind, and up to 5 courses for each. It links to **Analytics**. A learning path's due date counts even if the course has no due date of its own.
 
 ## If an email does not arrive
 

@@ -28,9 +28,9 @@ function action(course: ListedCourse, colours: InviteColours, first: boolean): s
 }
 
 /** A course with its due date, or a person with a line for each late course. */
-export const headingWithNotes = (title: string, notes: readonly string[]): string =>
+export const headingWithNotes = (title: string, notes: readonly string[], below = 12): string =>
   `<p class="ink" style="${DETAIL_TYPE}margin:0"><strong>${escapeHtml(title)}</strong></p>
-<p class="muted" style="${HELPER_TYPE}margin:0 0 12px">${notes.map(escapeHtml).join('<br>')}</p>`;
+<p class="muted" style="${HELPER_TYPE}margin:0 0 ${below}px">${notes.map(escapeHtml).join('<br>')}</p>`;
 
 const listed = (colours: InviteColours, course: ListedCourse, first: boolean): string =>
   `${headingWithNotes(course.title, [course.note])}

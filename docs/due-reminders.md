@@ -47,15 +47,16 @@ down on Monday, it can still send that week's email. It skips emails left over f
 
 - The email covers all the manager's teams and the teams below them. It leaves out the manager.
   A company-wide role alone gets no weekly email.
-- A role from a [sign-in group](group-role-mappings.md) counts for 24 hours after a web sign-in
-  confirms the membership. A role given directly still counts.
+- A role from a [sign-in group](group-role-mappings.md) counts for 7 days after the person last signed
+  in on the web. A role given directly always counts.
 - The earliest due date counts, even if it comes from a [learning path](learning-paths.md) and the
   course has no date of its own. A person can still be late after learner reminders end.
+  **Analytics** goes by the course's own dates, so it can show fewer people as late.
 - Before each send, the LMS checks the manager's role and team members again. It skips closed
   companies, deactivated accounts, unpublished or deleted courses, completed courses, and courses
   people can no longer take. If no one is late, it sends nothing.
-- The email lists up to 20 people, starting with those who are the most days late. It shows their
-  overdue courses, how many more people are late, and a link to **Analytics**.
+- The email lists up to 20 people, starting with those who are the most days late, and up to 5 late
+  courses for each. It says how many more there are and links to **Analytics**.
 
 A manager can also get a separate learner reminder on the same day.
 
