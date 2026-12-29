@@ -9,23 +9,11 @@
   WriteRegStr HKCU "Software\Classes\yourlms\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
 !macroend
 
-!macro removeCompanyLinks folder
-  FindFirst $0 $1 "${folder}\* (Your LMS Test).lnk"
-  ${While} $1 != ""
-    ShellLink::GetShortCutTarget "${folder}\$1"
-    Pop $2
-    ${If} $2 == "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
-      Delete "${folder}\$1"
-    ${EndIf}
-    FindNext $0 $1
-  ${EndWhile}
-  FindClose $0
-!macroend
-
 !macro customUnInstall
   ${IfNot} ${isUpdated}
-    !insertmacro removeCompanyLinks "$DESKTOP"
-    !insertmacro removeCompanyLinks "$SMPROGRAMS"
+    ; Only this app ends a shortcut's name this way.
+    Delete "$DESKTOP\* (Your LMS Test).lnk"
+    Delete "$SMPROGRAMS\* (Your LMS Test).lnk"
     ReadRegStr $0 HKCU "Software\Classes\yourlms\shell\open\command" ""
     ${If} $0 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
       DeleteRegKey HKCU "Software\Classes\yourlms"

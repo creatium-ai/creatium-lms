@@ -18,8 +18,9 @@ import { titleBar } from '../chrome/frame.mjs';
 const output = resolve(process.env.DESKTOP_EVIDENCE || 'dist/shots');
 const file = (part) => join(import.meta.dirname, '..', part);
 async function settle(page) {
-  if (!page.getURL() || page.isLoadingMainFrame()) {
-    await once(page, 'did-finish-load');
+  // Waiting for the event could miss it, and then never end.
+  while (!page.getURL() || page.isLoading()) {
+    await delay(50);
   }
   await page.executeJavaScript(`(async()=>{
     await document.fonts.ready;
@@ -169,6 +170,9 @@ if (process.versions.electron) {
       '--user-data-dir=' + profile,
       '--disable-background-networking',
       '--force-device-scale-factor=1',
+      // Windows stops painting windows it cannot see, and these are off screen.
+      '--disable-features=CalculateNativeWinOcclusion',
+      '--disable-renderer-backgrounding',
     ],
     { stdio: 'inherit' },
   );
