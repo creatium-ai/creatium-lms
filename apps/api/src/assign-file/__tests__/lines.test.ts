@@ -48,6 +48,14 @@ describe('reading a file of assignments', () => {
     },
   );
 
+  it('reads a very wide first line in a moment', () => {
+    const wide = 'user name,'.repeat(200_000);
+    const started = performance.now();
+    const { lines } = read(`${wide}course,email\n${','.repeat(200_000)}Fire,a@example.test\n`);
+    expect(performance.now() - started).toBeLessThan(4_000);
+    expect(lines[0].typed).toMatchObject({ email: 'a@example.test', course: 'Fire' });
+  });
+
   it('counts the lines as a spreadsheet does, past empty ones and breaks in quotes', () => {
     const { lines } = read('email,course\n\na@example.test,"Fire\nsafety"\nb@example.test,Fire\n');
     expect(lines.map(({ line }) => line)).toEqual([3, 5]);
