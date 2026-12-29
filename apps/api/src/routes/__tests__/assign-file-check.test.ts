@@ -368,6 +368,27 @@ describe('checking a file', () => {
     ]);
   });
 
+  it('does not learn how dates are written from a line with cells out of place', async () => {
+    await person('ana@example.test');
+    await seedCourse(w.db, org, { title: 'Fire' });
+    await seedCourse(w.db, org, { title: 'Water, part 2' });
+    const unclear = 'ana@example.test,Fire,3/4/2090,';
+    expect(
+      said(
+        await check(
+          csv(
+            unclear,
+            'ana@example.test,Smoke, first aid,14/1/2090,',
+            'ana@example.test,Water, part 2,14/1/2090',
+          ),
+        ),
+      ),
+    ).toEqual({ 2: 'unclear_date', 3: 'unknown_course', 4: 'extra_cells' });
+    // One whose cells are in their places does tell, also when it is refused.
+    const told = csv(unclear, 'nobody@example.test,Fire,14/1/2090,');
+    expect(said(await check(told))).toEqual({ 2: 'new', 3: 'unknown_person' });
+  });
+
   it('counts the first good line, not one that is refused', async () => {
     await person('ana@example.test');
     await seedCourse(w.db, org, { title: 'Fire' });
