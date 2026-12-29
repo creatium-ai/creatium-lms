@@ -40,11 +40,16 @@ describe('learner course reads over MCP', () => {
   it('pages through only my enrolments using the same cursor as HTTP', async () => {
     const first = await call('list_my_courses', { limit: 1 });
     const page = MyCourseList.parse(JSON.parse(first.text));
-    expect(page).toEqual((await learner.call('get', '/me/courses?limit=1')).body);
+    const http = MyCourseList.parse((await learner.call('get', '/me/courses?limit=1')).body);
+    // Separate first pages have their own sort clocks. The cursors must work across transports.
+    expect(page).toEqual({ ...http, nextCursor: expect.any(String) });
+    expect(http.nextCursor).toEqual(expect.any(String));
     expect(page.items).toHaveLength(1);
     const second = MyCourseList.parse(
-      JSON.parse((await call('list_my_courses', { limit: 1, cursor: page.nextCursor })).text),
+      JSON.parse((await call('list_my_courses', { limit: 1, cursor: http.nextCursor })).text),
     );
+    const fromMcp = await learner.call('get', `/me/courses?limit=1&cursor=${page.nextCursor}`);
+    expect(fromMcp.body).toEqual(second);
     expect(second.nextCursor).toBeNull();
     expect(second.items[0].course.id).not.toBe(page.items[0].course.id);
   });
