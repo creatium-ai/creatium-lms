@@ -115,6 +115,7 @@ function Editing({ course: drawn, owner, modules }: EditingProps): JSX.Element {
         <Notices {...content} undo={undo} />
         <LessonsInOrder.Provider value={course.inOrder}>
           <ModulesEditor
+            base={edit.base}
             draft={edit.draft}
             apply={content.apply}
             packages={content.packages}

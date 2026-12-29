@@ -7,6 +7,8 @@ export const VERSION_COPY = {
   back: 'Back to editing',
   restore: 'Restore this version',
   now: 'Now',
+  saved: 'Last saved with the course',
+  savedRestored: 'Last saved course version restored.',
   current: 'The page as it is',
   unknown: 'Unknown author',
   today: 'Today',

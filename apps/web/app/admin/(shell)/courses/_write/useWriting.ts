@@ -29,6 +29,7 @@ export interface WritingOptions {
   title: string;
   /** The page as it is now. Null: the first words make one. */
   page: LessonPage | null;
+  savedPageId?: string | null;
   /** The page is that of something else, such as the library: a change goes into a new one. */
   isCopy: boolean;
   onWritten: (written: Written) => void;
@@ -112,14 +113,15 @@ const useKeep = (saver: Saver, { now, tell }: Now) =>
   );
 
 function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage | null) {
-  // The versions stay with the page that was opened until the course takes over a copy of it.
   const current = () => {
     const page = original ?? saver.saved;
     if (!page) {
       return null;
     }
-    const isCopy = saver.saved?.id !== page.id;
-    return { ...page, ...(!isCopy && saver.saved), doc: now.current.doc, isCopy };
+    const { doc, options } = now.current;
+    const isCopy = saver.saved?.id !== (options.savedPageId ?? page.id);
+    const savedPageId = isCopy ? options.savedPageId : null;
+    return { ...page, ...(!isCopy && saver.saved), doc, isCopy, savedPageId };
   };
   const restored = ({ id, revision, doc }: LessonPage) => {
     saver.restored({ id, revision });

@@ -17,6 +17,8 @@ export interface PageWriterProps {
   title: string;
   /** The page to go on with. Null: the first words make a new one. */
   pageId: string | null;
+  /** Where the course's history stays until its next save. */
+  savedPageId?: string | null;
   /** The page is that of something else, such as the library: a change goes into a new one. */
   isCopy?: boolean;
   renamed?: Renamed;
@@ -51,11 +53,11 @@ function useOpened(pageId: string | null, round: number): Opened {
 type OpenProps = PageWriterProps & { page: LessonPage | null; onReread: () => void };
 
 function Open(props: OpenProps): JSX.Element {
-  const { title, isCopy = false, packing, onWritten } = props;
+  const { title, isCopy = false, packing, onWritten, savedPageId } = props;
   const [page] = useState(
     () => props.page && { ...props.page, doc: placed(props.page.doc, packing?.has === true) },
   );
-  const writing = useWriting({ title, page, isCopy, onWritten });
+  const writing = useWriting({ title, page, savedPageId, isCopy, onWritten });
   const hasSavedPage = page !== null && !isCopy && writing.title === title;
   return <WritingScreen {...props} writing={writing} hasSavedPage={hasSavedPage} />;
 }

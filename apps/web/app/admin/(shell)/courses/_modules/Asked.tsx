@@ -18,6 +18,7 @@ import type { Editor } from './useEditor';
 import type { PackageHost } from './usePackageItem';
 
 export interface AskedProps {
+  base?: Draft;
   draft: Draft;
   editor: Editor;
   packages: PackageHost;
@@ -43,12 +44,15 @@ function usePacking({ draft, editor, packages, itemKey }: WriteProps): Packing {
 function WritePage(props: WriteProps): JSX.Element {
   const { draft, editor, module, itemKey } = props;
   const item = itemAt(draft, itemKey);
+  // The saved lesson stays in the base even when its draft moves or gets a new page.
+  const saved = item?.id && props.base ? itemAt(props.base, item.id) : undefined;
   const packing = usePacking(props);
   const stop = () => editor.stopWriting(itemKey, module.key);
   return (
     <Writer
       title={item?.title ?? ''}
       pageId={item ? pageOf(item.content) : null}
+      savedPageId={saved && pageOf(saved.content)}
       isCopy={item?.libraryItemId !== undefined}
       packing={packing}
       onWritten={(written) => editor.written(itemKey, module, written)}
@@ -138,7 +142,7 @@ function AboutModule(props: ModuleProps): JSX.Element {
   const { asking, close, back } = editor;
   switch (asking?.kind) {
     case 'write':
-      return <WritePage {...{ draft, editor, module, packages }} itemKey={asking.key} />;
+      return <WritePage {...props} itemKey={asking.key} />;
     case 'add':
       return (
         <AddDialog

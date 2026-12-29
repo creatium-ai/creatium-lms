@@ -1,7 +1,18 @@
-import type { PageVersions } from '@open-lms/contracts';
+import type { PageDoc, PageVersions } from '@open-lms/contracts';
 import { VERSION_COPY as C } from '../../_copy/course-page';
 
-export type Version = PageVersions['versions'][number];
+export type Version = PageVersions['versions'][number] | { id: 'saved'; doc: PageDoc };
+
+export function restoredMessage(version: Version) {
+  return 'doc' in version ? C.savedRestored : C.restored(versionDate(version.writtenAt));
+}
+
+export function versionLabel(version: Version | null) {
+  if (!version) {
+    return C.now;
+  }
+  return 'doc' in version ? C.saved : versionDate(version.writtenAt, true);
+}
 
 function dayOf(date: Date, today: Date, relative: boolean) {
   const yesterday = new Date(today);

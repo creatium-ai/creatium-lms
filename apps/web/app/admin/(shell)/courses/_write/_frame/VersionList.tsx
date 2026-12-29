@@ -6,7 +6,7 @@ import { VERSION_COPY as C } from '../../_copy/course-page';
 import { WRITE_COPY } from '../write-copy';
 import { Quiet } from '../write-styles';
 import { List } from './history-styles';
-import { versionDate, type Version } from './version-date';
+import { versionLabel, type Version } from './version-date';
 
 export function LoadFailure({ retry }: { retry: () => void }) {
   return (
@@ -63,8 +63,9 @@ export function VersionList({ versions, selected, choose, retry, busy }: Props) 
         disabled={busy}
         onClick={() => choose(version)}
       >
-        {version ? versionDate(version.writtenAt, true) : C.now}
-        <span>{version ? version.authorName || C.unknown : C.current}</span>
+        {versionLabel(version)}
+        {version && 'authorName' in version && <span>{version.authorName || C.unknown}</span>}
+        {!version && <span>{C.current}</span>}
       </button>
     );
   };

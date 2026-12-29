@@ -120,6 +120,28 @@ it('knows its own restore when the answer was lost, at once or on the next try',
   expect(screen.getByRole('status').textContent).toBe(restored);
 });
 
+it('recognizes its restore after both answers were lost and typing resumed', async () => {
+  const { write } = await show();
+  await choose();
+  send.mockRejectedValueOnce(new TypeError('offline'));
+  send.mockRejectedValueOnce(new TypeError('still offline'));
+  press(restore);
+  await screen.findByText('This version could not be restored. Try again.');
+  press('Back to editing');
+  await body();
+  write();
+  answer({ error: { code: 'page_changed' } }, 409);
+  answer({ id, revision: 4, doc: doc('Earlier words') });
+  answer({ id, revision: 5 });
+  press('Done');
+  await waitFor(() =>
+    expect(send.mock.lastCall?.[1]?.body).toBe(
+      JSON.stringify({ revision: 4, doc: doc('Just typed') }),
+    ),
+  );
+  expect(screen.queryByText(/Someone else changed this page/)).toBeNull();
+});
+
 it('says so when someone saved right after the restore', async () => {
   await show();
   await choose();

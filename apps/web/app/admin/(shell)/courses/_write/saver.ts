@@ -40,6 +40,10 @@ export class Saver {
     return this.page;
   }
 
+  rememberUnanswered(doc: PageDoc): void {
+    this.unanswered = [...this.unanswered, JSON.stringify(doc)].slice(-MAX_UNANSWERED);
+  }
+
   /** The restore route already confirmed the source is live. Never write back to it. */
   startCopy(): void {
     this.page = null;
@@ -174,7 +178,7 @@ export class Saver {
     if (answer.ok) {
       this.unanswered = [];
     } else if (answer.passes) {
-      this.unanswered = [...this.unanswered, JSON.stringify(doc)].slice(-MAX_UNANSWERED);
+      this.rememberUnanswered(doc);
     }
     return answer;
   }
