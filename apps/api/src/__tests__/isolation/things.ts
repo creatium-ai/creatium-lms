@@ -60,6 +60,7 @@ export interface Things {
   /** One that was deleted, and can be brought back. */
   deletedCourse: string;
   ltiTool: string;
+  ltiChoice: string;
   lineItem: string;
   scimToken: string;
 }
@@ -123,6 +124,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     attempt: attempt.id,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
+    ltiChoice: (await first(schema.ltiChoices)).id,
     scimToken: (await first(schema.scimTokens)).id,
   };
 }
@@ -130,6 +132,14 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
 /** `seedEveryTable` leaves these apart. Joined, a request that parts them has work to do. */
 async function join(db: Db, organisationId: string, things: Found): Promise<void> {
   const { lead, person, unit, group, scimGroup, dividedCourse } = things;
+  await db
+    .update(schema.ltiTools)
+    .set({ deepLinkUrl: schema.ltiTools.targetLinkUri })
+    .where(eq(schema.ltiTools.id, things.ltiTool));
+  await db
+    .update(schema.ltiChoices)
+    .set({ userId: lead, expiresAt: new Date(Date.now() + 3_600_000) })
+    .where(eq(schema.ltiChoices.id, things.ltiChoice));
   const held = { organisationId, userId: person };
   await db.insert(schema.orgUnitMembers).values({ ...held, orgUnitId: unit });
   await db.insert(schema.groupMembers).values([
