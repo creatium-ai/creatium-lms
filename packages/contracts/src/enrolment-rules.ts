@@ -48,6 +48,22 @@ export type CourseRulesParams = z.infer<typeof CourseRulesParams>;
 export const EnrolmentRuleParams = z.object({ courseId: Id, ruleId: Id });
 export type EnrolmentRuleParams = z.infer<typeof EnrolmentRuleParams>;
 
+const DueSeen = z
+  .string()
+  .max(128)
+  .transform((value, context): unknown => {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      context.addIssue({ code: 'custom', message: 'Send a JSON due date' });
+      return z.NEVER;
+    }
+  })
+  .pipe(DueDate);
+
+/** `dueWas` is the JSON due date last seen, or absent for callers that do not check it. */
+export const DeleteEnrolmentRuleQuery = z.object({ dueWas: DueSeen.optional() });
+
 export const EnrolmentRulesQuery = PageQuery;
 export type EnrolmentRulesQuery = z.infer<typeof EnrolmentRulesQuery>;
 

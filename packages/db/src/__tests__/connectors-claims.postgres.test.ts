@@ -2,8 +2,9 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MIGRATIONS_FOLDER } from './test-db.js';
-import { claimDueConnection } from '../connectors/index.js';
+import { eq } from 'drizzle-orm';
+import { MIGRATIONS_FOLDER, seedOrganisation, seedPerson, type TestDb } from './test-db.js';
+import { claimDueConnection, saveSync, type DueConnection } from '../connectors/index.js';
 import * as schema from '../schema.js';
 
 // The in-process database has one connection, so only a real Postgres can show two servers at
@@ -50,5 +51,28 @@ describe.skipIf(!url)('servers looking for work at once, on real Postgres', () =
     const taken = (await Promise.all(looks)).flatMap((due) => (due ? [due.id] : []));
     expect(new Set(taken).size).toBe(taken.length);
     expect(taken.length).toBeGreaterThan(1);
+  });
+
+  it('do not wait for each other to say that the app works again', async () => {
+    const { connectorApps: apps, connectorConnections: accounts } = schema;
+    await db.delete(accounts);
+    const organisationId = await seedOrganisation(db as unknown as TestDb);
+    const same = { organisationId, provider: 'jira', sealedKey: 'sealed', sealedWith: 'k1' };
+    await db.insert(apps).values({ ...same, clientId: 'app' });
+    for (const problem of ['app_refused', 'app_refused'] as const) {
+      const userId = await seedPerson(db as unknown as TestDb, organisationId, {
+        status: 'active',
+      });
+      await db.insert(accounts).values({ ...same, userId, problem });
+    }
+    const one = (await claimDueConnection(db)) as DueConnection;
+    const two = (await claimDueConnection(db)) as DueConnection;
+    await db.transaction(async (other) => {
+      await other.select().from(accounts).where(eq(accounts.id, two.id)).for('update');
+      expect(await saveSync(db, one, [])).toBe(true);
+    });
+    expect(await saveSync(db, two, [])).toBe(true);
+    const rows = await db.select({ problem: accounts.problem }).from(accounts);
+    expect(rows).toEqual([{ problem: null }, { problem: null }]);
   });
 });

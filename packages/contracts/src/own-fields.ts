@@ -91,6 +91,8 @@ export const NewOwnFieldBody = z
     /**
      * Send the same one again after a lost answer, and the answer is the field already made. When it
      * was deleted since, or the field is asked for otherwise than before, nothing is made (409).
+     * All of it is compared until the field is changed for the first time, and after that only the
+     * kind: another name can then be somebody else's change, and the answer is the field as it is.
      */
     key: z.guid().optional(),
   })
