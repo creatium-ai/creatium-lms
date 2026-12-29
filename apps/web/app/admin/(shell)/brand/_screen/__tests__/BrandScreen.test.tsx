@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -79,7 +79,11 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(shrinkFor).mockResolvedValue(BODY);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('the Brand page', () => {
   it('keeps the optional company font preview independent of publishing', async () => {
@@ -459,12 +463,40 @@ describe('what is not live yet', () => {
   });
 });
 
+/** Every picture is read, and has this size. */
+const pictureSize = (naturalWidth: number, naturalHeight: number) => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  vi.stubGlobal(
+    'Image',
+    class extends Image {
+      override decode = async () => {};
+    },
+  );
+  const picture = HTMLImageElement.prototype;
+  vi.spyOn(picture, 'naturalWidth', 'get').mockReturnValue(naturalWidth);
+  vi.spyOn(picture, 'naturalHeight', 'get').mockReturnValue(naturalHeight);
+};
+
+it.each([
+  ['a wide', 300, 60],
+  ['a high', 60, 300],
+])('shows the default tab icon beside %s logo, as the tab does', async (_shape, width, height) => {
+  pictureSize(width, height);
+  show({ logo: '/wordmark' });
+  await act(async () => {});
+  expect(sourceOf(COPY.icon)).toBe('/maker-icon.svg');
+  await choose(COPY.yourLogo);
+  await waitFor(() => expect(sourceOf(COPY.yourLogo)).toBe(PICKED));
+  expect(sourceOf(COPY.icon)).toBe('/maker-icon.svg');
+});
+
 it('keeps the icon in the Logo card and previews the draft logo again on reset', async () => {
+  pictureSize(64, 60);
   show({ logo: '/wordmark', icon: '/own' });
   expect(within(card('Brand settings')).getByText('Tab icon')).toBeTruthy();
   expect(sourceOf(COPY.icon)).toBe('/own');
   await goBack('icon');
-  expect(sourceOf(COPY.icon)).toBe('/wordmark');
+  await waitFor(() => expect(sourceOf(COPY.icon)).toBe('/wordmark'));
   expect(bar()).toBe('1 change is not live yet: Tab icon');
   await choose(COPY.yourLogo);
   await waitFor(() => expect(sourceOf(COPY.icon)).toBe(PICKED));

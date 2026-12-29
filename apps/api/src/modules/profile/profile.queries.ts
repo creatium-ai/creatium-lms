@@ -1,5 +1,5 @@
 import { schema, type Database } from '@open-lms/db';
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import { type LevelRow, type NamedRef, type TargetRow } from './profile-builder.js';
 
 const { jobRoles, learnerProfiles, learnerSkillLevels, orgUnitMembers, orgUnits } = schema;
@@ -48,7 +48,9 @@ export async function findProfileRow(
 ): Promise<ProfileRow | undefined> {
   const [row] = await db
     .select({
-      updatedAt: learnerProfiles.updatedAt,
+      updatedAt: sql`greatest(${learnerProfiles.updatedAt}, ${jobRoles.updatedAt})`.mapWith(
+        learnerProfiles.updatedAt,
+      ),
       jobRoleId: jobRoles.id,
       jobRoleName: jobRoles.name,
     })

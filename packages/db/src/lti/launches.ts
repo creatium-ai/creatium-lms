@@ -31,14 +31,17 @@ export interface OpenedLaunch {
   lineItemId: string;
 }
 
-async function subjectOf(tx: Transaction, launch: NewLaunch): Promise<string> {
+export async function subjectOf(
+  tx: Transaction,
+  launch: Pick<NewLaunch, 'organisationId' | 'toolId' | 'userId'>,
+): Promise<string> {
   await tx.execute(sql`insert into lti_subjects (tool_id, user_id, organisation_id)
     values (${launch.toolId}, ${launch.userId}, ${launch.organisationId})
     on conflict (tool_id, user_id) do nothing`);
   const [row] = await rowsIn<{ subject: string }>(
     tx,
     sql`select subject::text as "subject" from lti_subjects
-        where tool_id = ${launch.toolId} and user_id = ${launch.userId}`,
+        where tool_id = ${launch.toolId} and user_id = ${launch.userId} and organisation_id = ${launch.organisationId}`,
   );
   return row.subject;
 }

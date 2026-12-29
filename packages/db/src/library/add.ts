@@ -48,7 +48,7 @@ export const addLibraryItem = (
   { content: sent, key, ...values }: NewLibraryItem & { key?: string },
 ): Promise<LibraryItemRecord | 'no_such_tool' | 'no_such_page'> =>
   db.transaction(async (tx) => {
-    const content = await withLiveTool(tx, actor.organisationId, sent);
+    const content = await withLiveTool(tx, actor.organisationId, sent, actor.id);
     if (!content) {
       return 'no_such_tool';
     }

@@ -166,6 +166,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.created': ['unit', {}],
   'job_role.created': ['job_role', {}],
   'job_role.renamed': ['job_role', {}],
+  'job_role.targets_updated': ['job_role', {}],
+  'person.job_title_changed': ['person', {}],
   'own_field.created': ['own_field', {}],
   'own_field.updated': ['own_field', { changed: ['name', 'managersSee', 'isUnique', 'options'] }],
   'own_field.deleted': ['own_field', { name: 'Cost center' }],

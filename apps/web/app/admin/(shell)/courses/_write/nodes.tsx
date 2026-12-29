@@ -16,7 +16,7 @@ const VIDEO = 'data-video';
 const BUTTON = 'data-button';
 
 const VideoView = (view: ReactNodeViewProps): JSX.Element => (
-  <Frame view={view}>
+  <Frame view={view} printName={String(view.node.attrs.url)}>
     <PageVideo url={String(view.node.attrs.url)} isStill />
   </Frame>
 );

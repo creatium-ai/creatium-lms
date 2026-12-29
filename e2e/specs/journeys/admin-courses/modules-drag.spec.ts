@@ -13,6 +13,15 @@ const START = [
 
 test.skip(noMockApi, 'signs in through the mock API');
 
+/**
+ * The page's frame works before the page in it does, and may still show it as loading. The mouse and
+ * a finger do not wait for a handle as a click waits for a button, so its menus are waited for.
+ */
+async function openCourse(modules: ModulesPage): Promise<void> {
+  await modules.open(COURSES.divided);
+  await expect(modules.itemMenu(D.welcome)).toBeEnabled();
+}
+
 async function boxOf(target: Locator) {
   const box = await target.boundingBox();
   if (!box) {
@@ -41,7 +50,7 @@ test('modules and items are dragged into order with the mouse', async ({
   // High enough for the whole course, so that nothing scrolls while it is dragged.
   await page.setViewportSize({ width: 1280, height: 1100 });
   await signInAs('author');
-  await modules.open(COURSES.divided);
+  await openCourse(modules);
 
   await test.step('Escape puts it back', async () => {
     const grip = modules.grip(modules.item(D.welcome), 'item');
@@ -83,7 +92,7 @@ test.describe('on a tablet', () => {
     test.skip(isMobile, NO_GRIPS);
     const modules = new ModulesPage(page);
     await signInAs('author');
-    await modules.open(COURSES.divided);
+    await openCourse(modules);
     const touch = await page.context().newCDPSession(page);
     const from = await boxOf(modules.grip(modules.item(D.tour), 'item'));
     const to = await boxOf(modules.item(D.welcome));
