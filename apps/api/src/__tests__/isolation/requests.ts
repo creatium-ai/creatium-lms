@@ -160,6 +160,20 @@ const requests: Record<string, With | With[]> = {
     (a) => `/job-roles/${a.jobRole}`,
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
+  'GET /own-fields': at(() => '/own-fields'),
+  'POST /own-fields': at(
+    () => '/own-fields',
+    () => ({ name: 'New field', kind: 'text' }),
+  ),
+  'PUT /own-fields/order': at(
+    () => '/own-fields/order',
+    (a) => ({ seenOrder: '0'.repeat(16), ids: [a.ownField] }),
+  ),
+  'PATCH /own-fields/:id': at(
+    (a) => `/own-fields/${a.ownField}`,
+    () => ({ revision: 0, name: 'Updated field' }),
+  ),
+  'DELETE /own-fields/:id': at((a) => `/own-fields/${a.ownField}?revision=0`),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
   'POST /org-units': at(
@@ -317,6 +331,12 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
   'GET /courses/:courseId/content': at((a) => `/courses/${a.dividedCourse}/content`),
+  'GET /courses/:courseId/preview/outline': at(
+    (a) => `/courses/${a.dividedCourse}/preview/outline`,
+  ),
+  'POST /courses/:courseId/preview/items/:itemId/open': at(
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/open`,
+  ),
   'PUT /courses/:courseId/modules': [
     at(
       (a) => `/courses/${a.dividedCourse}/modules`,

@@ -229,6 +229,9 @@ describe('loading', () => {
       org_unit_members: counts['unit members'],
       org_units: counts.units,
       organisation_setups: counts['completed setup'],
+      // None: a field is what a company wants to know besides what the LMS keeps itself.
+      own_fields: 0,
+      own_field_options: 0,
       // The sample is loaded directly, without a public sign-up or an emailed code.
       company_sign_ups: 0,
       company_arrivals: 0,

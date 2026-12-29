@@ -1,7 +1,7 @@
 import './instrument.js';
-import { createServer } from 'node:http';
 import { companyLimits, createDb, ping } from '@open-lms/db';
 import { createApp } from './app.js';
+import { drainingHttp } from './draining-http.js';
 import { startSignIn } from './auth/authenticate.js';
 import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
 import { askTiedTo } from './auth/tied-to.js';
@@ -11,7 +11,6 @@ import { reasonOf } from './errors.js';
 import { ensureFirstAdmin } from './first-admin.js';
 import { startFirstAdminPage } from './first-admin-page.js';
 import { logTo } from './http/request-context.js';
-import { closeMailer } from './invites/setup.js';
 import { startInvites, type StartedInvites } from './invites/start.js';
 import { ltiSettings } from './lti/settings.js';
 import { logger } from './logger.js';
@@ -35,8 +34,10 @@ import { queueMail } from './mail-queue/writers.js';
 import { storageAnswers } from './readiness.js';
 import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
+import { runningWork } from './running-work.js';
 import { scimBaseUrl } from './scim/settings.js';
 import { startScorm } from './scorm/start.js';
+import { stopApi } from './stopping.js';
 import { ensureBucket, prepareBucket } from './storage/bucket.js';
 import { moveInDeps } from './move-in/settings.js';
 import { startMovingIn } from './move-in/worker.js';
@@ -119,8 +120,10 @@ if (!storage) {
 }
 const sampleCourses = await loadSampleCourses(process.env, logTo(logger));
 const moveIn = moveInDeps(process.env, { db, aiProviders, media, mailer, log: logTo(logger) });
+const running = runningWork();
 const app = createApp({
   db,
+  running,
   moveIn,
   readiness: {
     database: () => ping(db),
@@ -154,24 +157,25 @@ const app = createApp({
 });
 
 const port = Number(process.env.PORT ?? 4000);
-const server = createServer(withContent(app));
+const http = drainingHttp(withContent(app));
+const { server } = http;
 // A 512 MB course package over a slow line takes longer than Node's five minutes.
 server.requestTimeout = 60 * 60 * 1000;
 server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
+const { on: enabled } = connectors;
+const stopSync = enabled && startConnectorSync(db, enabled, logTo(logger));
 const stopMovingIn = moveIn && startMovingIn(moveIn);
 const stopMail = startMailQueue({
   db,
   ...queueMail(mailer, invites.webOrigin),
   log: logTo(logger),
 });
-// The connections kept open to the mail server are ended with the API.
 process.once('SIGTERM', () => {
-  void stopMovingIn?.();
-  // An email that is on its way gets the time to end.
-  void stopMail().finally(() => closeMailer(mailer));
-  server.close();
+  logger.info('api stopping');
+  const stopped = stopApi({ http, running, stopMovingIn, stopSync, stopMail, mailer });
+  void stopped.then(() => logger.info('api stopped'));
 });
 
 startPageSweep(db, logTo(logger));
@@ -180,9 +184,6 @@ startMailSweep(db, logTo(logger));
 startPreviewSweep(db, logTo(logger));
 if (sampleCourses) {
   startReadyCourses(db, sampleCourses, logTo(logger));
-}
-if (connectors.on) {
-  startConnectorSync(db, connectors.on, logTo(logger));
 }
 startMoveLimit(db, pauseHours, logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));

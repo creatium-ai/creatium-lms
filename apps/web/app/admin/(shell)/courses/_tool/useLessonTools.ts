@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isPageOld } from '../../../../_update/old-page';
 import type { LessonTools } from './load';
 import { lessonToolsAction } from './tools-action';
 
@@ -30,7 +31,11 @@ export function useLessonTools(isWanted: boolean) {
       return undefined;
     }
     // Back from Settings, in the other tab: there may be one now.
-    const lookAgain = () => void load();
+    const lookAgain = () => {
+      if (!isPageOld()) {
+        void load();
+      }
+    };
     window.addEventListener('focus', lookAgain);
     return () => window.removeEventListener('focus', lookAgain);
   }, [isWanted, isNone, load]);

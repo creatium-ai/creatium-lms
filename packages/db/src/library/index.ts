@@ -1,3 +1,4 @@
+export { addLibraryItem } from './add.js';
 export * from './change.js';
 export {
   findLibraryItem,
