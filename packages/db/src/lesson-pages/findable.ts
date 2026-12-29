@@ -20,9 +20,12 @@ export const pageCanBeFound: SQL = sql`(${isInCourse(notDeleted)} or ${IS_IN_LIB
 /** Earlier versions are kept for 90 days after they were replaced. */
 export const VERSIONS_SINCE = sql`now() - interval '2160 hours'`;
 
-const shown = sql`(select id as page_id, organisation_id, picture_ids from lesson_pages
-  union all select page_id, organisation_id, picture_ids from lesson_page_versions
-    where kept_at >= ${VERSIONS_SINCE}) shown`;
+// An expired version opens no picture, but until it is swept the picture still belongs to its page.
+const shown = sql`(select id as page_id, organisation_id, picture_ids, true as is_kept from lesson_pages
+  union all select page_id, organisation_id, picture_ids, kept_at >= ${VERSIONS_SINCE}
+    from lesson_page_versions where kept_at is not null) shown`;
+
+const opensPictures = sql`(shown.is_kept and ${pageCanBeFound})`;
 
 const isOnPage = (which: SQL): SQL =>
   sql`exists (select 1 from ${shown} join ${lessonPages} on ${lessonPages.id} = shown.page_id
@@ -30,7 +33,7 @@ const isOnPage = (which: SQL): SQL =>
       and ${lessonPictures.id} = any(shown.picture_ids) and ${which})`;
 
 /** The same for `lesson_pictures`. Copied pages show the same ones, so one such page is enough. */
-export const pictureCanBeFound: SQL = sql`(${isOnPage(pageCanBeFound)}
+export const pictureCanBeFound: SQL = sql`(${isOnPage(opensPictures)}
   or not ${isOnPage(sql`true`)})`;
 
 /** The same for many at once, with one look through the pages: those only on hidden pages are out. */
@@ -40,4 +43,4 @@ export const picturesCanBeFound = (organisationId: string, ids: readonly string[
       unnest(shown.picture_ids) picture
     where shown.organisation_id = ${organisationId}
       and shown.picture_ids && ${sql.param(ids)}::uuid[] and ${inArray(sql`picture`, [...ids])}
-    group by picture having not bool_or(${pageCanBeFound}))`;
+    group by picture having not bool_or(${opensPictures}))`;

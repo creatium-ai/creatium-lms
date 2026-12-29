@@ -119,6 +119,23 @@ it('keeps pictures for authors only, then sweeps them with the expired version',
   expect(await picture()).toBeUndefined();
 });
 
+it('keeps a picture of a deleted course hidden when its only version expires', async () => {
+  await deleteCourse(t.db, unnamed(org), courseId);
+  await t.db.update(lessonPictures).set({ createdAt: new Date(0) });
+  await t.db
+    .update(lessonPageVersions)
+    .set({ keptAt: sql`now() - interval '91 days'` })
+    .where(eq(lessonPageVersions.id, versionId));
+  expect(await picture()).toBeUndefined();
+  await sweepPages(t.db);
+  expect(await picture()).toBeUndefined();
+  const next = (await seedPage(t.db, org)).pageId;
+  const page = { doc: pageDoc('Again', [pictureId]), pictureIds: [pictureId] };
+  expect(await savePage(t.db, org, { id: next, revision: 1 }, page)).toEqual({
+    status: 'no_such_picture',
+  });
+});
+
 it('shows no picture of a deleted course through an expired version of another page', async () => {
   await t.db
     .update(lessonPages)

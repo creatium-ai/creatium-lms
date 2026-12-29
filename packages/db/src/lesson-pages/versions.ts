@@ -1,9 +1,9 @@
-import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
-import { openOrganisation } from '../company-access.js';
+import { isHeldOpen } from '../company-access.js';
 import { lessonPages, lessonPageVersions, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { VERSIONS_SINCE as cutoff } from './findable.js';
+import { pageCanBeFound, VERSIONS_SINCE as cutoff } from './findable.js';
 import { ofOrganisation } from './read.js';
 
 const LIMIT = 50;
@@ -11,13 +11,31 @@ const { id, pageId, writtenAt, keptAt, authorId, doc } = lessonPageVersions;
 const recent = gte(keptAt, cutoff);
 
 /** Count from when the page was replaced, so even a long unchanged page can be brought back. */
-export async function pruneVersions(db: Database, page?: string) {
-  const scope = page ? eq(pageId, page) : openOrganisation(lessonPageVersions.organisationId);
-  await db.execute(sql`delete from lesson_page_versions where id in (
+async function prune(tx: Transaction, scope: SQL) {
+  await tx.execute(sql`delete from lesson_page_versions where id in (
     select id from (
       select id, kept_at, row_number() over (partition by page_id order by kept_at desc, written_at desc, id desc) as place
       from lesson_page_versions where kept_at is not null and ${scope}
     ) ranked where kept_at < ${cutoff} or place > ${LIMIT})`);
+}
+
+export const pruneVersions = (tx: Transaction, page: string) => prune(tx, eq(pageId, page));
+
+/**
+ * Each company is held open while its versions go, so a move counts what stays. Those of a page
+ * nobody can find go with that page: their pictures must not look unused before.
+ */
+export async function sweepVersions(db: Database): Promise<void> {
+  const { organisationId } = lessonPageVersions;
+  const companies = await db.selectDistinct({ organisationId }).from(lessonPageVersions);
+  for (const company of companies) {
+    await db.transaction(async (tx) => {
+      if (await isHeldOpen(tx, company.organisationId)) {
+        const found = sql`${pageId} in (select id from lesson_pages where ${pageCanBeFound})`;
+        await prune(tx, sql`${eq(organisationId, company.organisationId)} and ${found}`);
+      }
+    });
+  }
 }
 
 export async function startVersion(

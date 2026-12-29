@@ -8,7 +8,7 @@ import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgr
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { partOf, untilOneWaits, whileChanging } from '../../__tests__/while-changing.js';
 import { copyCourse } from '../../courses/copy/index.js';
-import { lessonPages, lessonPictures } from '../../schema.js';
+import { lessonPages, lessonPageVersions, lessonPictures, organisations } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { addPage, savePage, sweepPages } from '../index.js';
 
@@ -54,6 +54,25 @@ describe.skipIf(!url)(
         () => sweepPages(db),
       );
       expect(await isThere()).toBe(true);
+    });
+
+    it('waits for a company that is closing, and then leaves its old versions there', async () => {
+      await db.insert(lessonPages).values({ organisationId: org, doc: pageDoc('Now') });
+      const [page] = await db.select().from(lessonPages).where(eq(lessonPages.organisationId, org));
+      const keptAt = sql`now() - interval '91 days'`;
+      await db
+        .insert(lessonPageVersions)
+        .values({ organisationId: org, pageId: page.id, doc: pageDoc('Old'), keptAt });
+      await whileChanging(
+        pg,
+        (other) =>
+          partOf(other)
+            .update(organisations)
+            .set({ closedAt: sql`now()` })
+            .where(eq(organisations.id, org)),
+        () => sweepPages(db),
+      );
+      expect(await db.$count(lessonPageVersions, eq(lessonPageVersions.pageId, page.id))).toBe(1);
     });
 
     /** A course with a lesson that shows these pictures. */

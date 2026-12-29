@@ -111,7 +111,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/captions.ts isPlayedBy',
     // One can come back, and be published, before the page of it is written.
     'lesson-pages/change.ts holdCourseOf',
-    'lesson-pages/versions.ts pruneVersions',
+    'lesson-pages/versions.ts prune',
+    'lesson-pages/versions.ts sweepVersions',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',
     'move/files.ts packageFiles',

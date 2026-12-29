@@ -2,7 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { openOrganisation } from '../company-access.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
-import { pruneVersions } from './versions.js';
+import { sweepVersions } from './versions.js';
 
 // 30 days in hours: a day is 23 or 25 of them when the clocks change where the database is.
 const KEPT = sql`interval '720 hours'`;
@@ -65,6 +65,6 @@ const sweep = (db: Database, { held, remove }: Unused): Promise<number> =>
  */
 export async function sweepPages(db: Database): Promise<{ pages: number; pictures: number }> {
   const pages = await sweep(db, unusedPages);
-  await pruneVersions(db);
+  await sweepVersions(db);
   return { pages, pictures: await sweep(db, unusedPictures) };
 }
