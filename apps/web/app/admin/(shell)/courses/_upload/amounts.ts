@@ -31,6 +31,13 @@ export const percentOf = ({ sentBytes, totalBytes }: Sent): number =>
 export const sentText = ({ sentBytes, totalBytes }: Sent): string =>
   `${readableSize(sentBytes)} of ${readableSize(totalBytes)}`;
 
+const TENTH = 10;
+/** For a screen reader, which is told of each tenth of the way and not of each percent. */
+export function tenthsText(sent: Sent): string {
+  const percent = percentOf(sent);
+  return `${percent - (percent % TENTH)}% sent`;
+}
+
 const MINUTE = 60;
 export function timeLeft(seconds: number | null): string {
   if (seconds === null) {

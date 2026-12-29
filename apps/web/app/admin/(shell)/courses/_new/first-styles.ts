@@ -34,9 +34,21 @@ export const First = styled('div')(({ theme }) => ({
   marginInline: 'auto',
   [theme.breakpoints.down('sm')]: {
     gap: 16,
-    '& > button': { width: '100%', height: 44 },
   },
-  [SHORT_SCREEN]: { gap: 16, '& > button': { height: 44 } },
+  [SHORT_SCREEN]: { gap: 16 },
+}));
+
+/** The ways to start that need no link. Side by side, on a phone too. */
+export const Others = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  justifyContent: 'center',
+  gap: 12,
+  [theme.breakpoints.down('sm')]: {
+    width: '100%',
+    '& > button': { flex: '1 1 auto', height: 44 },
+  },
+  [SHORT_SCREEN]: { '& > button': { height: 44 } },
 }));
 
 export const Choices = styled('div')(({ theme }) => ({

@@ -81,7 +81,11 @@ describe('an action of the section', () => {
 
   it('names the fields that are wrong, before and after asking the API', async () => {
     const short = { do: 'save', provider: 'openai', body: { model: 'a b', key: 'x' } };
-    expect(await runAiProvider(short)).toEqual({ kind: 'invalid', fields: ['key', 'model'] });
+    expect(await runAiProvider(short)).toEqual({
+      kind: 'invalid',
+      fields: ['key', 'model'],
+      feedback: { key: 'too_short' },
+    });
     expect(api.saveAiProvider).not.toHaveBeenCalled();
     vi.mocked(api.saveAiProvider).mockResolvedValue({
       ok: false,
@@ -94,11 +98,56 @@ describe('an action of the section', () => {
     });
   });
 
+  it.each(['save', 'check'] as const)(
+    'reports safe field feedback when asked to %s',
+    async (what) => {
+      expect(
+        await runAiProvider({
+          do: what,
+          provider: 'openai',
+          body: { model: ' ', key: 'x'.repeat(11) },
+        }),
+      ).toEqual({
+        kind: 'invalid',
+        fields: ['key', 'model'],
+        feedback: { key: 'too_short', model: 'required' },
+      });
+      expect(
+        await runAiProvider({
+          do: what,
+          provider: 'openai',
+          body: { model: 'x'.repeat(129), key: 'y'.repeat(1001) },
+        }),
+      ).toEqual({
+        kind: 'invalid',
+        fields: ['key', 'model'],
+        feedback: { key: 'too_long', model: 'too_long' },
+      });
+      expect(api.checkAiProvider).not.toHaveBeenCalled();
+      expect(api.saveAiProvider).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([null, {}, { do: 'other', provider: 'openai' }, { do: 'use', provider: '../people' }])(
     'does nothing with %o',
     async (input) => {
       expect(await runAiProvider(input)).toEqual({ kind: 'invalid', fields: [] });
       expect(api.chooseAiProvider).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([12, 1000])(
+    'checks a trimmed key of length %s and a model at the limit',
+    async (length) => {
+      const key = 'x'.repeat(length);
+      const model = 'm'.repeat(128);
+      const answer = await runAiProvider({
+        do: 'check',
+        provider: 'openai',
+        body: { key: ` ${key} `, model: ` ${model} ` },
+      });
+      expect(answer).toEqual({ kind: 'checked', result: 'ok' });
+      expect(api.checkAiProvider).toHaveBeenCalledWith('openai', { key, model });
     },
   );
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { DesktopLink } from '../../../_desktop/DesktopLink';
 import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import { RememberEmpty } from '../known-empty';
@@ -23,7 +24,13 @@ function Apps(own: SettingsProps): JSX.Element {
 }
 
 /** The person's own account and calendar, then the accounts they connect, if there are any to connect. */
-export function Settings({ lms, google, calendar, ...own }: SettingsProps): JSX.Element {
+export function Settings({
+  lms,
+  google,
+  calendar,
+  desktopApp,
+  ...own
+}: SettingsProps): JSX.Element {
   const showsApps = useShowsApps(own.connectors.length);
   return (
     <div className={ui.pane}>
@@ -31,9 +38,10 @@ export function Settings({ lms, google, calendar, ...own }: SettingsProps): JSX.
       <div className={styles.columns}>
         <div className={styles.own}>
           <Profile />
-          <GoogleSignIn linked={Boolean(google)} />
+          <GoogleSignIn since={google} />
           {lms ? <MyLms items={lms} /> : null}
           <CalendarCard calendar={calendar} />
+          {desktopApp ? <DesktopLink /> : null}
         </div>
         {showsApps ? <Apps {...own} /> : null}
       </div>

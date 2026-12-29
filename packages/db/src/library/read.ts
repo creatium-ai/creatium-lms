@@ -10,11 +10,13 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
+import { type AuditActor, type Transaction } from '../audit.js';
+import { librarySkillIds } from '../assessment-skills.js';
 import { hasText } from '../search-text.js';
 import { notDeletedIn } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
-import { libraryItems } from '../schema.js';
+import { lessonFiles, libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type LibraryItemRecord, type LibraryKindName } from './types.js';
 
@@ -44,14 +46,15 @@ const usedInCourses = sql<number>`(
   join courses c on c.id = used.course_id and ${notDeletedIn('c')}
   where used.library_item_id = library_items.id and used.removed_at is null)`;
 
-const record = { ...getTableColumns(libraryItems), usedInCourses };
+const record = { ...getTableColumns(libraryItems), usedInCourses, skillIds: librarySkillIds };
+const itsFile = eq(lessonFiles.id, libraryItems.fileId);
 
 const LABELLED = ['video', 'coach', 'roleplay'] as const;
 
 /** A link counts as what it is labelled; one with a label no kind has stays with the links. */
 function isShownAs(kind: LibraryKindName) {
   const isKind = eq(libraryItems.kind, kind);
-  if (kind === 'page' || kind === 'lti' || kind === 'scorm' || kind === 'cmi5') {
+  if (kind === 'page' || kind === 'file' || kind === 'lti' || kind === 'scorm' || kind === 'cmi5') {
     return isKind;
   }
   return kind === 'link'
@@ -62,16 +65,54 @@ function isShownAs(kind: LibraryKindName) {
     : or(isKind, eq(libraryItems.activity, kind));
 }
 
-export const inLibrary = (organisationId: string, id: string) =>
-  and(eq(libraryItems.id, id), eq(libraryItems.organisationId, organisationId));
+export const inLibrary = (organisationId: string, id: string, kinds?: readonly LibraryKindName[]) =>
+  and(
+    eq(libraryItems.id, id),
+    eq(libraryItems.organisationId, organisationId),
+    kinds ? inArray(libraryItems.kind, [...kinds]) : undefined,
+  );
+
+/** The item as it is, held until the transaction ends. */
+export async function held(
+  tx: Transaction,
+  actor: AuditActor,
+  id: string,
+  kinds?: readonly LibraryKindName[],
+) {
+  const [item] = await tx
+    .select()
+    .from(libraryItems)
+    .where(inLibrary(actor.organisationId, id, kinds))
+    .for('update');
+  if (!item) {
+    return undefined;
+  }
+  // The lock may have waited for an edit. Read its committed skill links in a fresh statement.
+  const skillIds =
+    item.kind === 'lti' && item.activity === 'assessment' ? await heldSkillIds(tx, id) : [];
+  return { ...item, skillIds };
+}
+
+async function heldSkillIds(tx: Transaction, id: string) {
+  const [row] = await tx
+    .select({ skillIds: librarySkillIds })
+    .from(libraryItems)
+    .where(eq(libraryItems.id, id));
+  return row.skillIds;
+}
 
 export async function findLibraryItem(
   db: Database,
   organisationId: string,
   id: string,
+  kinds?: readonly LibraryKindName[],
 ): Promise<LibraryItemRecord | undefined> {
-  const [item] = await db.select(record).from(libraryItems).where(inLibrary(organisationId, id));
-  return item;
+  const [found] = await db
+    .select({ item: record, file: lessonFiles })
+    .from(libraryItems)
+    .leftJoin(lessonFiles, itsFile)
+    .where(inLibrary(organisationId, id, kinds));
+  return found && { ...found.item, file: found.file };
 }
 
 export interface LibraryPage extends Page<LibraryItemRecord, LibraryListKey> {
@@ -94,12 +135,13 @@ export async function libraryRows(db: Database, filter: LibraryFilter) {
     : undefined;
   const total = await db.$count(libraryItems, fits);
   const rows = await db
-    .select({ item: record, at: timeText(sql`${libraryItems.createdAt}`) })
+    .select({ item: record, file: lessonFiles, at: timeText(sql`${libraryItems.createdAt}`) })
     .from(libraryItems)
+    .leftJoin(lessonFiles, itsFile)
     .where(and(fits, further))
     .orderBy(desc(libraryItems.createdAt), desc(libraryItems.id))
     .limit(filter.limit + 1);
-  return { rows, total };
+  return { rows: rows.map(({ item, file, at }) => ({ item: { ...item, file }, at })), total };
 }
 
 /** Newest first, searched by title. */
