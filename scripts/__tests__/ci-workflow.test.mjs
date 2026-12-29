@@ -60,3 +60,17 @@ test('only the private-name check sees the list of names', () => {
     [steps[position('check-private-names.sh')]],
   );
 });
+
+test('the SAML broker builds the token verifier dependencies before signing in', () => {
+  const saml = readFileSync('.github/workflows/saml.yml', 'utf8').split(/^ {6}- /m);
+  const broker = saml.findIndex((step) => step.includes('saml-broker-test.py'));
+  for (const dependency of ['contracts', 'connectors']) {
+    const build = saml.findIndex(
+      (step) =>
+        step.startsWith('run: pnpm ') &&
+        step.includes(`--filter @open-lms/${dependency}`) &&
+        / build\s*$/.test(step),
+    );
+    assert.ok(build > 0 && build < broker, `Build ${dependency} before the broker test`);
+  }
+});

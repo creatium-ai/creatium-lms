@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc }
       - run: pnpm --filter open-lms --filter @open-lms/api... install --frozen-lockfile
-      - run: pnpm --filter @open-lms/contracts build
+      - run: pnpm --filter @open-lms/contracts --filter @open-lms/connectors build
       - name: Test SAML sign-in and refresh for two linked schools before and after a realm upgrade
         shell: bash
         run: |
