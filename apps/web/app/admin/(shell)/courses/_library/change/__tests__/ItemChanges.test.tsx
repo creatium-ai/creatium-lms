@@ -6,6 +6,7 @@ import { navigation, resetNavigation } from '../../../../../../../test/next-navi
 import { renderInTheme } from '../../../../../../../test/render';
 import type { PageWriterProps } from '../../../_write/PageWriter';
 import { LibraryScreen } from '../../LibraryScreen';
+import type { KeepPageResult } from '../../add-item';
 import type { LibraryCard, LibraryView } from '../../load';
 
 const actions = vi.hoisted(() => ({ changeItemAction: vi.fn(), archiveItemAction: vi.fn() }));
@@ -150,7 +151,13 @@ describe('writing a new title over a page that a search found', () => {
     const library = searched([written, { ...PAGE, id: '2', title: 'Pricing in brief' }]);
     pages.keepPageAction.mockImplementation(async ({ id, title }: Renamed & { id: string }) => {
       library.rename(id, { title });
-      return { kind: 'kept', id };
+      return {
+        kind: 'kept',
+        id,
+        title,
+        pageId: 'page-1',
+        updatedAt: PAGE.updatedAt,
+      } satisfies KeepPageResult;
     });
     navigation.refresh.mockImplementationOnce(library.readAgain);
     await choose('Edit');

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import type { CourseModules } from '../../../../_api/course-shape';
 import { readModulesAction, saveModulesAction } from '../_actions/actions';
 import type { Failure } from '../_actions/outcome';
@@ -178,7 +179,7 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
   // A course that was never divided has no module to upload to before it is saved with one.
   const [isDivided, setDivided] = useState(modules.modules.every(({ title }) => title !== null));
   const isReady = isDivided && isStored(kept.edit);
-  const packages: PackageHost = {
+  return {
     // With nothing to save first nothing asks, so the last thing known is said.
     note: packageNote(isReady, saving.isLive || (isReady && options.isLive)),
     ready: async () => {
@@ -193,11 +194,10 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
       setDivided(true);
       kept.take(stored);
       // Pages kept for Back were made before this.
-      router.refresh();
+      refreshAfterChange(router);
     },
     read: readStored,
-  };
-  return packages;
+  } satisfies PackageHost;
 }
 
 export type ContentState = ReturnType<typeof useContent>;

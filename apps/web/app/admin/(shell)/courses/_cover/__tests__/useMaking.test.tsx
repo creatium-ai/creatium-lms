@@ -1,6 +1,7 @@
 import type { MadePicture } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetOldPage, markOld } from '../../../../../_update/old-page';
 import { renderInTheme } from '../../../../../../test/render';
 import { askPictureAction, makePictureAction } from '../../_actions/actions';
 import { COVER_COPY as C, MAKING_PROBLEMS } from '../cover-copy';
@@ -59,7 +60,18 @@ beforeEach(() => {
   });
   vi.mocked(askPictureAction).mockResolvedValue({ kind: 'making' });
 });
+it('stops asking for artwork once the page is old', async () => {
+  show();
+  await press();
+  await wait();
+  expect(askPictureAction).toHaveBeenCalledTimes(1);
+  markOld();
+  await wait();
+  expect(askPictureAction).toHaveBeenCalledTimes(1);
+});
+
 afterEach(() => {
+  forgetOldPage();
   cleanup();
   vi.useRealTimers();
 });
