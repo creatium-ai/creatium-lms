@@ -25,9 +25,7 @@ const person = { schemas: [USER], userName: 'ada@example.test' };
 
 describe('half a character from a directory', () => {
   it.each([
-    ['name.givenName', '/Users', { ...person, name: { givenName: HALF, familyName: 'L' } }],
-    ['name.familyName', '/Users', { ...person, name: { givenName: 'Ada', familyName: HALF } }],
-    ['displayName', '/Users', { ...person, displayName: HALF }],
+    ['userName', '/Users', { ...person, userName: HALF }],
     ['externalId', '/Users', { ...person, externalId: HALF }],
     ['displayName', '/Groups', { schemas: [GROUP], displayName: HALF }],
   ])('is an invalid value of %s at %s', async (attribute, path, body) => {
@@ -39,14 +37,42 @@ describe('half a character from a directory', () => {
     expect(found).toMatchObject({ status: 200, body: { totalResults: 0 } });
   });
 
-  it('is one in a change too, without the place in the list', async () => {
+  it('does not prevent disabling a person or updating their name', async () => {
     const made = await client.call('post', '/Users', person);
     const { id } = made.body as { id: string };
+    const path = '/Users/' + id;
+    const name = { givenName: HALF, familyName: 'L🌿\udfff' };
+    const update = { ...person, active: false, displayName: HALF, name };
+    expect(await client.call('put', path, update)).toMatchObject({ status: 200 });
+    expect(await client.call('get', path)).toMatchObject({
+      body: {
+        active: false,
+        displayName: 'bad � end',
+        name: { givenName: 'bad � end', familyName: 'L🌿�' },
+      },
+    });
     const change = { op: 'replace', value: { displayName: HALF } };
     const Operations = [{ op: 'replace', path: 'active', value: true }, change];
     const sent = { schemas: [PATCH], Operations };
-    expect(await client.call('patch', `/Users/${id}`, sent)).toMatchObject(
-      refusedFor(': Operations.value.displayName$'),
-    );
+    expect(await client.call('patch', `/Users/${id}`, sent)).toMatchObject({
+      status: 200,
+      body: { active: true, displayName: 'bad � end' },
+    });
+  });
+
+  it('ignores broken unused attributes and lets a directory remove a member', async () => {
+    const input = { ...person, userName: 'member@example.test', title: HALF };
+    const made = await client.call('post', '/Users', input);
+    expect(made.status).toBe(201);
+    const member = { value: (made.body as { id: string }).id };
+    const group = { schemas: [GROUP], displayName: 'Team', members: [member] };
+    const saved = await client.call('post', '/Groups', group);
+    expect(saved.status).toBe(201);
+    const path = '/Groups/' + (saved.body as { id: string }).id;
+    const remove = { op: 'remove', path: 'members', value: [{ ...member, display: HALF }] };
+    expect(
+      await client.call('patch', path, { schemas: [PATCH], Operations: [remove] }),
+    ).toMatchObject({ status: 200 });
+    expect(await client.call('get', path)).toMatchObject({ body: { members: [] } });
   });
 });

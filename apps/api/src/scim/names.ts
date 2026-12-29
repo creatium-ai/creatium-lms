@@ -10,7 +10,10 @@ import { attributes } from './protocol.js';
 const sentName = (value: unknown): unknown =>
   typeof value === 'string' && value.trim() !== '' && !canBeSeen(value) ? undefined : value;
 
-const { displayName } = NewPersonBody.shape;
+// Repair a damaged label so the directory can still deactivate a person.
+const displayName = NewPersonBody.shape.displayName.overwrite((name) =>
+  name.replace(/\p{Cs}/gu, '�'),
+);
 /** For one that has to be there. */
 export const PersonName = z.preprocess(sentName, displayName);
 export const PersonNameIfAny = z.preprocess(sentName, displayName.nullish()).nullish();

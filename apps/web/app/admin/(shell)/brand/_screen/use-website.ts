@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { WebsiteLogo, WebsitePictures } from '@open-lms/contracts';
-import { websiteChoice, websiteFile } from './site-choice';
+import type { BrandLook, WebsiteLogo } from '@open-lms/contracts';
+import { usableSecond, websiteChoice, websiteFile } from './site-choice';
 import type { BrandDraft } from './use-brand';
 import { suggestBrand, suggestPictures } from './website';
+import { withSecond } from './palettes';
+import { summary, type Found } from './website-summary';
 import { failureOf } from './copy';
 
 const problems = {
@@ -17,16 +19,6 @@ const problems = {
   signed_out: 'Sign in again to look up a website.',
   failed: 'We could not read this website. Check the address, or add your logo below.',
 };
-
-interface Found extends WebsitePictures {
-  colors: string[];
-  errors: string[];
-  addedLogo: boolean;
-  addedIcon: boolean;
-  previousIcon: BrandDraft['unsaved']['pictures']['icon'];
-  previousLogo: BrandDraft['unsaved']['pictures']['logo'];
-  main: string | null;
-}
 
 const failed = () => ({ kind: 'failed' }) as const;
 async function search(address: string, signal: AbortSignal) {
@@ -44,34 +36,36 @@ async function search(address: string, signal: AbortSignal) {
   };
 }
 
-function summary(found: Found, brand: BrandDraft): string {
-  const { logo, icon } = brand.unsaved.pictures;
-  const parts = [
-    found.addedLogo && logo && logo !== found.previousLogo && 'logo',
-    found.addedIcon && icon && icon !== found.previousIcon && 'tab icon',
-    found.main === brand.unsaved.look?.mainColor && 'color',
-  ].filter((part): part is string => typeof part === 'string');
-  if (!parts.length) {
-    return choices(found);
+type Turns = Record<'icon' | 'logo' | keyof BrandLook, number> & { main?: string };
+
+function startLookup(draft: BrandDraft, edits: Turns) {
+  if (!draft.unsaved.look) {
+    edits.mainColor = 0;
+    edits.accentColor = draft.explicitGold ? 1 : 0;
+    delete edits.main;
   }
-  const what = new Intl.ListFormat('en-US').format(parts);
-  return what.charAt(0).toUpperCase() + what.slice(1) + ' added';
+  return { ...edits };
 }
 
-function choices(found: Found) {
-  if (found.colors.length) {
-    return 'Choose a color';
+function applyColors(result: ReturnType<typeof websiteChoice>, draft: BrandDraft, edits: Turns) {
+  const added: Partial<BrandLook> = {};
+  if (result.look) {
+    const { mainColor, accentColor } = result.look;
+    if (!edits.mainColor && mainColor !== draft.look.mainColor) {
+      added.mainColor = mainColor;
+    }
+    const main = added.mainColor ?? edits.main ?? draft.look.mainColor;
+    if (
+      !edits.accentColor &&
+      result.second &&
+      usableSecond(main, accentColor) &&
+      accentColor !== draft.look.accentColor
+    ) {
+      added.accentColor = withSecond(main, accentColor).accentColor;
+    }
+    draft.suggestLook(added);
   }
-  if (found.photos.length) {
-    return 'Photos found';
-  }
-  return found.errors.length || found.logos.length || found.icon ? '' : 'Nothing found.';
-}
-
-interface Turns {
-  icon: number;
-  logo: number;
-  color: number;
+  return added;
 }
 
 async function lookup(
@@ -80,38 +74,36 @@ async function lookup(
   edits: Turns,
   signal: AbortSignal,
 ): Promise<Found | undefined> {
-  const before = { ...edits };
-  const current = () => !signal.aborted;
+  const before = startLookup(draft, edits);
   const result = await search(address.trim(), signal);
-  if (!current()) {
+  if (signal.aborted) {
     return;
-  }
-  const main = before.color === edits.color ? result.main : null;
-  if (main) {
-    draft.suggestColor(main);
   }
   async function suggest(kind: 'logo' | 'icon', picture: WebsiteLogo | undefined) {
     if (!picture || before[kind] !== edits[kind]) {
-      return false;
+      return;
     }
-    await draft.pick(kind, websiteFile(picture), () => current() && before[kind] === edits[kind]);
-    return true;
+    return draft.prepare(kind, websiteFile(picture));
   }
-  const [addedLogo, addedIcon] = await Promise.all([
+  const [preparedLogo, preparedIcon] = await Promise.all([
     suggest('logo', result.logos[0]),
     suggest('icon', result.icon),
   ]);
-  if (!current()) {
+  if (signal.aborted) {
     return;
   }
-  return {
-    ...result,
-    main: before.color === edits.color ? main : null,
-    addedLogo: addedLogo && before.logo === edits.logo,
-    addedIcon: addedIcon && before.icon === edits.icon,
-    previousIcon: draft.unsaved.pictures.icon,
-    previousLogo: draft.unsaved.pictures.logo,
-  };
+  const logo = before.logo === edits.logo ? preparedLogo : undefined;
+  const icon = before.icon === edits.icon ? preparedIcon : undefined;
+  const invalid = [logo, icon].find((picture) => picture?.problem);
+  const previousIcon = draft.unsaved.pictures.icon;
+  const previousLogo = draft.unsaved.pictures.logo;
+  const found = { ...result, previousIcon, previousLogo };
+  if (invalid) {
+    invalid.apply();
+    return { ...found, added: {}, addedLogo: false, addedIcon: false };
+  }
+  const added = applyColors(result, draft, edits);
+  return { ...found, added, addedLogo: !!logo?.apply(), addedIcon: !!icon?.apply() };
 }
 
 function useRunning(setLoading: (loading: boolean) => void) {
@@ -139,7 +131,7 @@ export function useWebsite(draft: BrandDraft) {
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [found, setFound] = useState<Found>();
-  const turns = useRef({ logo: 0, icon: 0, color: 0 });
+  const turns = useRef<Turns>({ logo: 0, icon: 0, mainColor: 0, accentColor: 0 });
   const running = useRunning(setLoading);
   function edit(value: string) {
     running.current?.abort();
@@ -190,9 +182,15 @@ function manualDraft(
   }
   return {
     ...draft,
-    setColor(value) {
-      edits.current.color++;
-      draft.setColor(value);
+    setLook(look, colors) {
+      if (!colors || colors.mainColor !== undefined) {
+        edits.current.mainColor++;
+        edits.current.main = look.mainColor;
+      }
+      if (!colors || colors.accentColor !== undefined) {
+        edits.current.accentColor++;
+      }
+      draft.setLook(look, colors);
     },
     pick(kind, file) {
       manual(kind);
@@ -204,6 +202,7 @@ function manualDraft(
     },
     undo() {
       clear();
+      edits.current = { logo: 0, icon: 0, mainColor: 0, accentColor: 0 };
       draft.undo();
     },
   };

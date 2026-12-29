@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NewPersonBody } from '@open-lms/contracts';
+import { NewPersonBody, wholeCharacters } from '@open-lms/contracts';
 import { type ScimAttributes } from '@open-lms/db';
 import { attributeValue } from './invalid-values.js';
 import { type NameCheck, NameParts, patchedName, PersonName, PersonNameIfAny } from './names.js';
@@ -12,9 +12,11 @@ import {
   USER_SCHEMA,
 } from './protocol.js';
 
-const Address = NewPersonBody.shape.email;
+// Identifiers are never repaired, since that could combine distinct accounts.
+const Address = NewPersonBody.shape.email.refine(wholeCharacters);
 const UserName = z
   .string()
+  .refine(wholeCharacters)
   .trim()
   .min(1)
   .max(512)
