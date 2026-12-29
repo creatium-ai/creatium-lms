@@ -1,3 +1,4 @@
+import { Blob } from 'node:buffer';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
@@ -78,6 +79,38 @@ it('copies selected text and cuts only after a successful write', async () => {
   open(body);
   await user.click(item('Cut'));
   expect(editor.getText()).toBe('One  six');
+});
+
+it('cuts and pastes a table with an equation and a footnote alone in separate cells', async () => {
+  const user = clipboard();
+  vi.stubGlobal('Blob', Blob);
+  vi.stubGlobal(
+    'ClipboardItem',
+    class {
+      constructor(private data: Record<string, Blob>) {}
+      get types() {
+        return Object.keys(this.data);
+      }
+      async getType(type: string) {
+        return this.data[type];
+      }
+    },
+  );
+  const { editor, body } = await openEditor();
+  act(() => {
+    editor.commands.setContent(
+      '<table><tr><td><p><span data-tex="x^2"></span></p></td>' +
+        '<td><p><sup data-note="Source"></sup></p></td></tr></table>',
+    );
+    editor.commands.selectAll();
+  });
+  const table = editor.getJSON().content![0];
+  open(body);
+  await user.click(item('Cut'));
+  expect(body.querySelector('table')).toBeNull();
+  open(body);
+  await user.click(item('Paste'));
+  expect(editor.getJSON().content![0]).toEqual(table);
 });
 
 it('cleans rich paste through the page editor and pastes plain text literally', async () => {

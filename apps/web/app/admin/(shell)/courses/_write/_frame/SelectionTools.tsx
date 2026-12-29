@@ -7,7 +7,7 @@ import type { Editor } from '@tiptap/core';
 import { AllSelection, TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
-import type { useDesk } from '../Desk';
+import type { Panel, useDesk } from '../Desk';
 import { Toolbar } from '../tool-styles';
 import { glass } from '../write-styles';
 import { Marks, Panels } from './TextTools';
@@ -117,13 +117,19 @@ function watch(editor: Editor, card: HTMLElement, dismiss: () => void) {
   };
 }
 
-function SelectionCard({ desk }: Props): JSX.Element | null {
-  const { editor } = desk;
+function useSelectionCard({ editor, setPanel }: Props['desk']) {
   const card = useRef<HTMLDivElement>(null);
+  const palette = useRef<'color' | 'highlight' | null>(null);
   const [closed, close] = useState(false);
   useLayoutEffect(() => {
     if (card.current) {
       place(editor, card.current);
+    } else if (palette.current) {
+      editor.view.dom
+        .closest('[role="dialog"]')
+        ?.querySelector<HTMLButtonElement>(`header button[data-kind="${palette.current}"]`)
+        ?.focus();
+      palette.current = null;
     }
   });
   useEffect(() => {
@@ -131,6 +137,22 @@ function SelectionCard({ desk }: Props): JSX.Element | null {
       return watch(editor, card.current, () => close(true));
     }
   }, [editor, closed]);
+  const onPanel = (name: Panel) => {
+    // A keyboard press removes the focused button. A click leaves focus in the page.
+    if (
+      card.current?.contains(document.activeElement) &&
+      (name === 'color' || name === 'highlight')
+    ) {
+      palette.current = name;
+    }
+    close(true);
+    setPanel(name);
+  };
+  return { card, closed, onPanel };
+}
+
+function SelectionCard({ desk }: Props): JSX.Element | null {
+  const { card, closed, onPanel } = useSelectionCard(desk);
   return closed ? null : (
     <Card
       ref={card}
@@ -139,15 +161,8 @@ function SelectionCard({ desk }: Props): JSX.Element | null {
       aria-keyshortcuts="Alt+F10"
       onMouseDown={(event) => event.preventDefault()}
     >
-      <Marks editor={editor} />
-      <Panels
-        desk={desk}
-        names={['color', 'highlight', 'link']}
-        onPanel={(name) => {
-          close(true);
-          desk.setPanel(name);
-        }}
-      />
+      <Marks editor={desk.editor} />
+      <Panels desk={desk} names={['color', 'highlight', 'link']} onPanel={onPanel} />
     </Card>
   );
 }

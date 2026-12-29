@@ -12,8 +12,12 @@ export interface Roller {
 
 const formatting = (mark: Mark) => FORMAT_MARKS.some((name) => name === mark.type.name);
 
-function wholeLine(selection: Selection) {
+function chosenLine(selection: Selection) {
   const { $from, $to } = selection;
+  const { type, attrs } = $from.parent;
+  if (selection.empty) {
+    return type.name === 'heading' ? { type, attrs } : null;
+  }
   if (
     !$from.sameParent($to) ||
     $from.parentOffset !== 0 ||
@@ -21,12 +25,11 @@ function wholeLine(selection: Selection) {
   ) {
     return null;
   }
-  const { type, attrs } = $from.parent;
-  return !selection.empty && ['heading', 'paragraph'].includes(type.name) ? { type, attrs } : null;
+  return ['heading', 'paragraph'].includes(type.name) ? { type, attrs } : null;
 }
 
 function chosenMarks(selection: Selection) {
-  if (selection instanceof TextSelection) {
+  if (selection.empty) {
     return selection.$head.marks();
   }
   let first: readonly Mark[] | undefined;
@@ -42,7 +45,7 @@ function chosenMarks(selection: Selection) {
 export function sample(editor: Editor, repeat: boolean): Roller {
   const { storedMarks, selection } = editor.state;
   const marks = (storedMarks ?? chosenMarks(selection)).filter(formatting);
-  return { marks, line: wholeLine(selection), repeat };
+  return { marks, line: chosenLine(selection), repeat };
 }
 
 function paintWords(tr: Transaction, from: number, to: number, marks: readonly Mark[]) {

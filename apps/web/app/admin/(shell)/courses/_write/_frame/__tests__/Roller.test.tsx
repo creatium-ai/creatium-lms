@@ -62,7 +62,32 @@ it('paints just the selected cells across rows and samples a cell selection', as
   expect(editor.isActive('bold')).toBe(true);
 });
 
-it('takes the heading level, alignment and spacing only from a whole paragraph', async () => {
+it.each([
+  [5, 12],
+  [12, 5],
+])('samples the first selected word from %i to %i', async (anchor, head) => {
+  const { editor, select } = await openEditor();
+  select(anchor, head);
+  expect(editor.state.selection.head).toBe(head);
+  await paint();
+  select(1, 4);
+  expect(editor.isActive('italic')).toBe(true);
+  expect(editor.isActive('bold')).toBe(false);
+});
+
+it('copies the heading style and marks from a cursor inside a heading', async () => {
+  const { editor, body, select } = await openEditor();
+  act(() => {
+    editor.commands.setContent('<h2 data-align="center"><em>One</em></h2><p>two</p>');
+  });
+  select(2);
+  expect(editor.state.selection.empty).toBe(true);
+  await paint();
+  select(6, 9);
+  expect(body.querySelector('h2:nth-of-type(2)[data-align="center"] em')?.textContent).toBe('two');
+});
+
+it('takes the heading level, alignment and spacing from a whole line but skips partial text', async () => {
   const { editor, body, select } = await openEditor();
   act(() => {
     editor.commands.setContent(

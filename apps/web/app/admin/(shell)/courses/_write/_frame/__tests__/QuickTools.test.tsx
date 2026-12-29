@@ -122,24 +122,29 @@ it('leaves touch selections alone even with a fine pointer', async () => {
   await user.pointer({ target: body, keys: '[/TouchA]' });
 });
 
-it.each(['Link', 'Text color', 'Highlight'])(
-  'returns the selection on Escape from %s',
-  async (name) => {
-    const { body, editor, select } = await openEditor(true);
-    select(5, 8);
-    await userEvent.click(within(bar()!).getByRole('button', { name }));
-    const panel =
-      name === 'Link'
-        ? screen.getByRole('textbox', { name: 'Link address' })
-        : screen.getByRole('group', { name });
-    (panel.querySelector('button') ?? panel).focus();
-    await userEvent.keyboard('{Escape}');
-    expect(panel.isConnected).toBe(false);
-    expect(document.activeElement).toBe(body);
-    expect(editor.state.selection).toMatchObject({ from: 5, to: 8 });
-    expect(window.getSelection()?.toString()).toBe('two');
-  },
-);
+it.each([
+  ['Text color', 3],
+  ['Highlight', 4],
+  ['Link', 5],
+] as const)('opens %s by keyboard and returns the selection on Escape', async (name, tabs) => {
+  const user = userEvent.setup();
+  const { body, editor, select } = await openEditor(true);
+  select(5, 8);
+  await user.keyboard('{Alt>}{F10}{/Alt}');
+  await user.keyboard('{Tab}'.repeat(tabs));
+  expect(document.activeElement).toBe(within(bar()!).getByRole('button', { name }));
+  await user.keyboard('{Enter}');
+  const panel =
+    name === 'Link'
+      ? screen.getByRole('textbox', { name: 'Link address' })
+      : screen.getByRole('group', { name });
+  expect(document.activeElement).toBe(panel.querySelector('button') ?? panel);
+  await user.keyboard('{Escape}');
+  expect(panel.isConnected).toBe(false);
+  expect(document.activeElement).toBe(body);
+  expect(editor.state.selection).toMatchObject({ from: 5, to: 8 });
+  expect(window.getSelection()?.toString()).toBe('two');
+});
 
 it('dismisses the palette when clicking the selection bar kept focus in the page', async () => {
   const { body, select } = await openEditor(true);

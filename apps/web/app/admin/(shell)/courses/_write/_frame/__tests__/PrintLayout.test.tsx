@@ -5,11 +5,16 @@ import { openEditor } from './openEditor';
 const before = () => fireEvent(window, new Event('beforeprint'));
 const after = () => fireEvent(window, new Event('afterprint'));
 
-function printRule(selector: string) {
+function printRules() {
   const style = document.querySelector<HTMLStyleElement>('style[data-page-print]')!;
   const media = style.sheet!.cssRules[0] as CSSMediaRule;
-  const rules = Array.from(media.cssRules) as CSSStyleRule[];
-  const match = rules.find((rule) => rule.selectorText === '[data-lesson-sheet] ' + selector);
+  return Array.from(media.cssRules) as CSSStyleRule[];
+}
+
+function printRule(selector: string) {
+  const match = printRules().find(
+    (rule) => rule.selectorText === '[data-lesson-sheet] ' + selector,
+  );
   expect(match, selector).toBeDefined();
   return match!.style;
 }
@@ -91,6 +96,42 @@ it('uses a repeating header and proportional widths without editing the live tab
   expect(table.tHead).toBeNull();
   expect(table.rows).toHaveLength(2);
   expect(editor.state.doc).toBe(doc);
+});
+
+it('keeps a header spanning two rows in the same body as the values beside it', async () => {
+  const { editor, body } = await openEditor();
+  act(() => {
+    editor.commands.setContent(
+      '<table><tr><th>Amount</th><th rowspan="2">Unit</th></tr><tr><td>3</td></tr></table>',
+    );
+  });
+  before();
+  const printed = body.querySelector<HTMLTableElement>('[data-print-table]')!;
+  expect(printed.tHead).toBeNull();
+  expect(printed.tBodies[0]?.rows).toHaveLength(2);
+  expect(printed.rows[0]?.cells[1]?.rowSpan).toBe(2);
+  expect(printed.rows[1]?.cells[0]?.textContent).toBe('3');
+  after();
+});
+
+it('prints the dividing line on the repeating header itself only once', async () => {
+  const { editor, body } = await openEditor();
+  act(() => {
+    editor.commands.setContent('<table><tr><th>A</th></tr><tr><td>B</td></tr></table>');
+  });
+  before();
+  const header = body.querySelector('[data-print-table] thead th')!;
+  const value = body.querySelector('[data-print-table] tbody td')!;
+  const borders = (cell: Element, side: string) =>
+    printRules().filter(
+      (rule) => rule.style?.getPropertyValue(side) && cell.matches(rule.selectorText),
+    );
+  const line = borders(header, 'border-bottom')[0]?.style;
+  expect(line?.getPropertyValue('border-bottom')).toBe('1px solid #ccc');
+  expect(line?.getPropertyPriority('border-bottom')).toBe('important');
+  expect(borders(header, 'border-top')).toHaveLength(1);
+  expect(borders(value, 'border-top')).toHaveLength(0);
+  after();
 });
 
 it('suppresses the caret, gap cursor and space for the background-only note icon', async () => {

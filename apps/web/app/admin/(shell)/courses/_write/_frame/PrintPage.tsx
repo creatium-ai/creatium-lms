@@ -65,10 +65,10 @@ const print = `@media print {
     border-spacing: 0;
   }
   [data-lesson-sheet] col { min-width: 0 !important; }
-  [data-lesson-sheet] tr:first-child > :is(th, td) { border-top: 1px solid #ccc; }
+  [data-lesson-sheet] table > :not(thead + tbody) > tr:first-child > * { border-top: 1px solid #ccc; }
   [data-lesson-sheet] tr > :first-child { border-inline-start: 1px solid #ccc; }
   [data-lesson-sheet] tr > :last-child { border-inline-end: 1px solid #ccc; }
-  [data-lesson-sheet] tbody tr:last-child > * { border-bottom: 1px solid #ccc !important; }
+  [data-lesson-sheet] :is(thead, tbody) tr:last-child > * { border-bottom: 1px solid #ccc !important; }
   [data-lesson-sheet] :is(th, td) {
     padding: 4pt !important;
     min-width: 0 !important;

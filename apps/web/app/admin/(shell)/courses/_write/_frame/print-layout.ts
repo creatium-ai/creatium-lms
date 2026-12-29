@@ -22,7 +22,11 @@ function printTable(table: HTMLTableElement) {
   copy.contentEditable = 'false';
   sizeColumns(table, copy);
   const first = copy.rows[0];
-  if (first && Array.from(first.cells).every((cell) => cell.tagName === 'TH')) {
+  // A rowspan cannot cross from the header group into the body.
+  if (
+    first &&
+    Array.from(first.cells).every((cell) => cell.tagName === 'TH' && cell.rowSpan === 1)
+  ) {
     copy.createTHead().append(first);
   }
   table.after(copy);

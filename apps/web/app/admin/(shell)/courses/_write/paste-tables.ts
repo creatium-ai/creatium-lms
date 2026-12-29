@@ -29,6 +29,10 @@ function gridOf(table: HTMLTableElement): (Element | undefined)[][] {
 
 const BLOCKS = 'p, div, ul, ol, table, h1, h2, h3, h4, h5, h6, pre, blockquote';
 
+// Equations and footnotes store their content in attributes, leaving textContent empty.
+const hasContent = (line: Element) =>
+  line.textContent.trim() || line.querySelector('br, span[data-tex], sup[data-note]');
+
 function appendRow(body: DocumentFragment, row: HTMLTableRowElement): void {
   let line = row.ownerDocument.createElement('p');
   for (const cell of row.cells) {
@@ -38,7 +42,7 @@ function appendRow(body: DocumentFragment, row: HTMLTableRowElement): void {
         line = row.ownerDocument.createElement('p');
       }
       body.append(...cell.childNodes);
-    } else if (cell.textContent.trim()) {
+    } else if (hasContent(cell)) {
       line.append(...(line.hasChildNodes() ? [' | '] : []), ...cell.childNodes);
     }
   }
@@ -69,7 +73,7 @@ function paragraphsIn(cell: Element): void {
   const body = cell.ownerDocument.createDocumentFragment();
   let line = cell.ownerDocument.createElement('p');
   function flush() {
-    if (line.textContent.trim() || line.querySelector('br')) {
+    if (hasContent(line)) {
       body.append(line);
       line = cell.ownerDocument.createElement('p');
     }
