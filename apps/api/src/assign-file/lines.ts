@@ -38,7 +38,7 @@ export interface AssignLine {
   typed: Record<AssignFileColumn, string>;
   /** More cells than the first line names: nobody can say which of them is which. */
   extra: boolean;
-  /** The course and all cells after it, for a title that was not in quotes. */
+  /** The course and all cells after it. None for a course in quotes, which is whole. */
   fromCourse: readonly string[];
 }
 
@@ -54,7 +54,8 @@ export function readFile(bytes: Buffer): AssignFile {
   const { text, encoding } = decodeFile(bytes);
   const { separator, places, width, ignored, records } = readTable(text, COLUMNS);
   const lines: AssignLine[] = [];
-  for (const { line, cells } of records) {
+  const coursePlace = places.get('course') ?? 0;
+  for (const { line, cells, quoted } of records) {
     if (lines.length === ASSIGN_FILE_LIMITS.lines) {
       throw fileFault('file.lines', `A file can hold at most ${ASSIGN_FILE_LIMITS.lines} lines`);
     }
@@ -63,7 +64,7 @@ export function readFile(bytes: Buffer): AssignFile {
       cells[places.get(column) ?? -1]?.trim() ?? '',
     ]);
     const extra = cells.slice(width).some((more) => more.trim() !== '');
-    const fromCourse = cells.slice(places.get('course') ?? cells.length);
+    const fromCourse = quoted.includes(coursePlace) ? [] : cells.slice(coursePlace);
     lines.push({
       ...{ line, typed: Object.fromEntries(typed) as AssignLine['typed'], extra, fromCourse },
     });

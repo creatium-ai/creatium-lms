@@ -63,6 +63,16 @@ describe('reading a file of assignments', () => {
     expect(ignoredColumns).toEqual([]);
   });
 
+  it('takes a course in quotes as it is, without the cells after it', () => {
+    const { lines } = read(
+      'email,course,notes\na@example.test,"Fire","part 2"\na@example.test,Fire,part 2\n',
+    );
+    expect(lines.map(({ typed, fromCourse }) => [typed.course, fromCourse])).toEqual([
+      ['Fire', []],
+      ['Fire', ['Fire', 'part 2']],
+    ]);
+  });
+
   it('says when a line has more cells than the first one names', () => {
     const { lines } = read('email,course\na@example.test,Fire, first aid\n');
     expect(lines[0].extra).toBe(true);

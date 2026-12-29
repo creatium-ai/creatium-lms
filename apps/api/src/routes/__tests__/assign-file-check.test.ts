@@ -389,6 +389,19 @@ describe('checking a file', () => {
     expect(said(await check(told))).toEqual({ 2: 'new', 3: 'unknown_person' });
   });
 
+  it('lets quotes tell a course and its notes from a title with a comma', async () => {
+    await person('ana@example.test');
+    await person('ben@example.test');
+    await seedCourse(w.db, org, { title: 'Fire' });
+    await seedCourse(w.db, org, { title: 'Fire, part 2' });
+    const file = [
+      'email,course,notes',
+      'ana@example.test,"Fire","part 2"',
+      'ben@example.test,Fire,part 2',
+    ].join('\n');
+    expect(said(await check(file))).toEqual({ 2: 'new', 3: 'extra_cells' });
+  });
+
   it('counts the first good line, not one that is refused', async () => {
     await person('ana@example.test');
     await seedCourse(w.db, org, { title: 'Fire' });
