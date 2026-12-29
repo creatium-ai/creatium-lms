@@ -76,25 +76,14 @@ function session(origin: string) {
     return !!url && (url.origin === origin || (now < until && url.origin === hosted));
   }
 
-  // The notice that a page started comes late, often after the next page was let through. So it can
-  // begin a sign-in but never end one, and the server just left is not opened in the browser.
-  function started(value: string, now = Date.now()): Route {
-    const url = webUrl(value);
-    if (url?.origin === origin) {
-      if (now >= until && url.pathname.startsWith('/auth/sign-')) {
-        record(url.pathname, now);
-      }
-      return 'inside';
-    }
-    const known = trusted(value, now) || (!!url && url.origin === left.host && now < left.until);
-    return known ? 'inside' : destination(origin, value);
-  }
-  return { record, allows, trusted, started };
+  const begun = (now: number) => now < until;
+  const justLeft = (host: string, now: number) => host === left.host && now < left.until;
+  return { record, allows, trusted, begun, justLeft };
 }
 
 export function navigation(address: string) {
   const origin = new URL(address).origin;
-  const { record, allows, trusted, started } = session(origin);
+  const { record, allows, trusted, begun, justLeft } = session(origin);
   function visit(value: string, top?: boolean, now = Date.now(), postFrom?: string): Route {
     const route = destination(origin, value, top);
     if (top === false || route === 'blocked') {
@@ -106,6 +95,17 @@ export function navigation(address: string) {
       return route;
     }
     return allows(url, now, postFrom) ? 'inside' : 'browser';
+  }
+
+  // The notice that a page started comes late, often after the next page was let through. So it can
+  // begin a sign-in but never end one, and the server just left is not opened in the browser.
+  function started(value: string, now = Date.now()): Route {
+    const url = webUrl(value);
+    if (url?.origin === origin && !begun(now) && url.pathname.startsWith('/auth/sign-')) {
+      record(url.pathname, now);
+    }
+    const known = trusted(value, now) || (!!url && justLeft(url.origin, now));
+    return known ? 'inside' : destination(origin, value);
   }
   return { visit, trusted, started, origin };
 }
