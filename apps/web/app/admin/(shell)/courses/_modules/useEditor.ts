@@ -111,7 +111,7 @@ function moduleActions({ draft, apply, act, ask, close }: Desk) {
   };
 }
 
-function itemActions({ draft, act, tell, ask, close }: Desk) {
+function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
   const removeItem = (item: DraftItem) => {
     const home = draft.find(({ key }) => key === placeOf(draft, item.key)?.moduleKey);
     const focus = menuOf(neighbour(home?.items ?? [], item.key, home?.key ?? ''));
@@ -124,6 +124,9 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
       const change = { do: 'add_item', home, item } as const;
       act(change, SAID.added(item.title, calledIn(draft, home)), menuOf(item.key));
     },
+    /** Without a word about it: whoever types the name sees it. */
+    renameItem: (item: DraftItem, { key, title }: DraftModule) =>
+      apply({ do: 'change_item', home: { key, title }, item }),
     /** The module the next item goes to. */
     addInto: (moduleKey: string) => ask({ kind: 'add', moduleKey }),
     /** Its file went in with the upload, so it is in the draft already. */
