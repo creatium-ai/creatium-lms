@@ -39,11 +39,15 @@ type Read<T> = { is: T } | ImportReason;
 
 function readName(typed: string, before?: string | null): Read<string | null> {
   // A name typed by hand and one from a sync can write the same letter in two ways.
-  if (typed === '' || typed.normalize('NFC') === before?.normalize('NFC')) {
+  const current = before?.normalize('NFC');
+  if (typed === '' || typed.normalize('NFC') === current) {
     return { is: null };
   }
   const name = DisplayName.safeParse(typed);
-  return name.success ? { is: name.data } : 'invalid_name';
+  if (!name.success) {
+    return 'invalid_name';
+  }
+  return { is: name.data.normalize('NFC') === current ? null : name.data };
 }
 
 export const isAdmin = (role: string): boolean => (ADMIN_ROLES as readonly string[]).includes(role);
