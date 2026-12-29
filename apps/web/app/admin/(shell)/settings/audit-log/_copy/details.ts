@@ -8,6 +8,7 @@ import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
+import { PACKAGE_DETAILS } from './package-details';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 
@@ -147,11 +148,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   from: ([day = '']) => `Before: ${endDay(day)}`,
   to: ([day = '']) => `Access ends: ${endDay(day)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
-  version: ([version]) => `Package version ${version}`,
   fontSlot: ([slot]) => `Font file ${slot}`,
-  prerequisite: ([result]) =>
-    result === 'followed' ? 'Lesson rule followed' : 'Lesson rule not supported',
-  scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
   ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
@@ -161,6 +158,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
   ...MEMBERSHIP_DETAILS,
+  ...PACKAGE_DETAILS,
   ...TOOL_GROUP_DETAILS,
 };
 
