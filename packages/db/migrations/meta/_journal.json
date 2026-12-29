@@ -670,8 +670,22 @@
     {
       "idx": 97,
       "version": "7",
-      "when": 1798554022288,
-      "tag": "0097_directory_group_path",
+      "when": 1798553456067,
+      "tag": "0097_module_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798554258729,
+      "tag": "0098_lesson_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798558308123,
+      "tag": "0099_directory_group_path",
       "breakpoints": true
     }
   ]

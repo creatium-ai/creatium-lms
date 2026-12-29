@@ -10,6 +10,7 @@ import { GROUP_FIELDS, MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-de
 import { MODULE_COUNTS, moduleLines } from './module-details';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
+import { VIDEO_REFUSED } from './video-refused';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -95,13 +96,6 @@ const DUE: Readonly<Record<string, string>> = {
   none: 'No due date',
   fixed: 'Due on a fixed date',
   relative: 'Due a number of days after it starts',
-};
-const VIDEO_REFUSED: Readonly<Record<string, string>> = {
-  not_a_video: 'it is not an MP4 or WebM video',
-  codec: 'browsers cannot play it',
-  duration: 'its length cannot be read',
-  too_long: 'it is longer than a day',
-  unreadable: 'the file is damaged',
 };
 const ORGANISATION = 'organisation';
 /** Today's names of the teams and divisions the records are about, by id. */

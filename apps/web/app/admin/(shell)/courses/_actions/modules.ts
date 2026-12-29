@@ -14,7 +14,7 @@ import type { CourseModules } from '../../../../_api/course-shape';
 import { fetchCourses } from '../../../../_api/courses';
 import { coursePath } from '../_course/model';
 import { COURSES_PATH } from '../_list/list-state';
-import { expiredChoice, failureOf, type Failure } from './outcome';
+import { expiredChoice, failureOf, goneFile, type Failure } from './outcome';
 
 export type ModulesAnswer =
   | { kind: 'modules'; modules: CourseModules }
@@ -54,11 +54,15 @@ function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer 
   if (result.ok) {
     return { kind: 'modules', modules: result.data };
   }
-  if (result.kind === 'not_in_library' || result.kind === 'tools_off') {
-    return { kind: result.kind, title: titleAt(result.path, sent) };
-  }
   if (result.kind === 'modules_changed' || result.kind === 'published_meanwhile') {
     return { kind: result.kind };
+  }
+  if ('path' in result) {
+    return { kind: result.kind, title: titleAt(result.path, sent) };
+  }
+  const file = goneFile(result);
+  if (file !== undefined) {
+    return { kind: 'file_gone', title: titleAt(file, sent) };
   }
   if (missingSkill(result)) {
     return { kind: 'no_such_skill' };

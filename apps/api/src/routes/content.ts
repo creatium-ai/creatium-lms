@@ -31,6 +31,8 @@ import { registerPackagesStatusRoute } from './packages-status.js';
 import { registerPathAssignmentRoutes } from './path-assignments.js';
 import { registerPathReportRoutes } from './path-reports.js';
 import { registerProgressReportRoutes } from './progress-report.js';
+import { type LessonFileOptions } from './lesson-files.js';
+import { lessonFileMaxBytes } from '../lesson-files/settings.js';
 import { registerProgressSummaryRoutes } from './progress-summary.js';
 import { registerSampleCourseRoute, type SampleOptions } from './sample-course.js';
 import { registerScormPackageRoutes } from './scorm-packages.js';
@@ -56,21 +58,19 @@ export function registerContentRoutes(
   api: Api,
   db: () => Database,
   lti: () => LtiContext,
-  {
-    media,
-    maker,
-    scorm,
-    videoLimits = defaultLimits(),
-    ...sample
-  }: Uploads & SampleOptions & { maker: PictureMaker },
+  options: Uploads & LessonFileOptions & SampleOptions & { maker: PictureMaker },
 ): void {
+  const { media, maker, scorm, videoLimits = defaultLimits(), ...sample } = options;
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
   registerMadePictureRoutes(api, db, maker);
   registerCoursePictureRoutes(api, db);
+  const { maxBytes: maxVideoBytes } = videoLimits;
+  const { lessonFileMaxBytes: maxLessonFileBytes = lessonFileMaxBytes() } = options;
+  const here = { maxVideoBytes, maxLessonFileBytes };
   const settings = toolsAreOff(lti) ? undefined : lti().settings;
-  const stores = { packages: scorm?.store, videos: media, maxVideoBytes: videoLimits.maxBytes };
-  registerCourseFileRoutes(api, db, { ...stores, settings });
+  const stores = { packages: scorm?.store, videos: media };
+  registerCourseFileRoutes(api, db, { ...stores, ...here, settings });
   registerCourseModuleRoutes(api, db, lti);
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);
