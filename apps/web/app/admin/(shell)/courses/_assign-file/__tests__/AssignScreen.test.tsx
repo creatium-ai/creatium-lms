@@ -7,6 +7,7 @@ import {
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
+import { forgetOldPage, markOld } from '../../../../../_update/old-page';
 import { saveCsv } from '../../../people/_import/csv-file';
 import { refusal, type SendEnd } from '../../../people/_import/send';
 import * as C from '../../_copy/assign-file';
@@ -261,6 +262,19 @@ it('puts the focus on the first step again when another file is asked for', asyn
   cleanup();
   renderInTheme(<AssignScreen />);
   expect(document.activeElement).toBe(document.body);
+});
+
+it('keeps what is typed on a page that is older than the LMS: it does not read the page anew', async () => {
+  vi.mocked(sendAssign).mockResolvedValue(saved({ assigned: 1 }));
+  markOld();
+  try {
+    await checked(checkOf([row(2)]));
+    fireEvent.click(button('Save 1 assignment'));
+    await heading('1 assignment saved');
+    expect(router.refresh).not.toHaveBeenCalled();
+  } finally {
+    forgetOldPage();
+  }
 });
 
 describe('saving', () => {

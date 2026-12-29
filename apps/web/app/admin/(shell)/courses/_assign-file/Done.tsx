@@ -4,6 +4,7 @@ import type { AssignFileCheckResponse, AssignFileResponse } from '@open-lms/cont
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import * as S from '../../people/_import/styles';
 import * as C from '../_copy/assign-file';
 import { COURSES_PATH } from '../_list/list-state';
@@ -38,7 +39,7 @@ export function Done(props: DoneProps): JSX.Element {
   useEffect(() => {
     title.current?.focus();
     // The lists kept for Back were made before these people had the courses.
-    router.refresh();
+    refreshAfterChange(router);
   }, [router]);
   const { title: said, about, rest } = resultOf(props);
   const others = C.restText(rest);
