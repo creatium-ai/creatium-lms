@@ -176,6 +176,13 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
     expect(screen.queryByText(said)).toBeNull();
   });
 
+  it('never says that items were added to a course that somebody marked as completed', () => {
+    const marked = { finishedOn: '2026-12-08', marked: true };
+    renderInTheme(<theme.Course course={{ ...SAMPLE_COURSES[0]!, ...marked }} />);
+    expect(screen.getByText('8 Dec 2026')).toBeTruthy();
+    expect(screen.queryByText(/added since/)).toBeNull();
+  });
+
   it('lists what helps with a skill by kind, and says when there is none', () => {
     renderInTheme(<theme.Upskill upskill={{ ...SAMPLE_UPSKILL[0]!, assessments: [] }} />);
     expect(screen.getByRole('link', { name: 'Start Sales onboarding' })).toBeTruthy();

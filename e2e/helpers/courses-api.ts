@@ -2,6 +2,7 @@ import type {
   DueDate,
   EnrolmentRulesPage,
   EnrolmentRuleTarget,
+  MarkCompleteBody,
   UpdateCourseBody,
 } from '@open-lms/contracts';
 import { expect, type APIRequestContext } from '@playwright/test';
@@ -87,6 +88,20 @@ export async function redateElsewhere(
     data: { due },
   });
   expect(response.ok(), 'mock API saved the due date').toBe(true);
+}
+
+/** Someone else marks a course as completed for a person, whatever is there. */
+export async function markElsewhere(
+  request: APIRequestContext,
+  token: string,
+  { course, person, mark }: { course: string; person: string; mark: MarkCompleteBody },
+): Promise<void> {
+  const path = `/courses/${course}/enrolments/${person}/completion`;
+  const response = await request.put(`${MOCK_API_URL}${path}`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: mark,
+  });
+  expect(response.ok(), 'mock API marked it').toBe(true);
 }
 
 /** Someone else gives the one group or team that has a course another due date. */

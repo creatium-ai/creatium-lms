@@ -48,6 +48,10 @@ export interface MockEnrolment {
   enrolmentId: string;
   enrolledAt: string;
   completedAt: string | null;
+  /** An admin marked the course as completed. */
+  completedByHand?: true;
+  /** The day it was marked for. */
+  completedDay?: string;
   removed: boolean;
   dueAt: string | null;
   /** The day the person's access ends, where an admin set one. */
