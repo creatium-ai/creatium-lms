@@ -20,7 +20,7 @@ const COPY = {
   darker: 'Made a little darker so text is easy to read.',
   done: 'Done',
 } as const;
-const LABELS = {
+export const COLOR_LABELS = {
   shade: COPY.shade,
   hue: COPY.hue,
   hex: COPY.code,
@@ -95,21 +95,30 @@ export interface ColorCardProps {
   onClose: () => void;
 }
 
-/** Any color at all. The page follows along; Escape puts back the color there was. */
-export function ColorCard(props: ColorCardProps): JSX.Element {
-  const { anchor, label, value, logo, onChange, onClose } = props;
-  const [before] = useState(value);
+export function useDone(onClose: () => void) {
   const card = useRef<HTMLDivElement>(null);
-  const place = usePlace(anchor, label);
-  const done = () => {
+  const valid = () => {
     const wrong = card.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     // A code that is no color must be seen, not quietly dropped.
-    if (wrong) {
-      wrong.focus();
-    } else {
+    wrong?.focus();
+    return !wrong;
+  };
+  const done = () => {
+    if (valid()) {
       onClose();
     }
   };
+  return { card, done, valid };
+}
+
+/** Any color at all. The page follows along; Escape puts back the color there was. */
+export function ColorCard(props: ColorCardProps): JSX.Element {
+  const { anchor, label, value, logo, onChange, onClose } = props;
+  const logoColors = useLogoColors(logo);
+  const [before] = useState(value);
+  const { card, done } = useDone(onClose);
+  const place = usePlace(anchor, label);
+
   return (
     <Popover
       open
@@ -124,9 +133,9 @@ export function ColorCard(props: ColorCardProps): JSX.Element {
       <S.Card ref={card}>
         <ColorPicker
           label={label}
-          labels={LABELS}
+          labels={COLOR_LABELS}
           value={value}
-          palette={useLogoColors(logo)}
+          palette={logoColors}
           onChange={onChange}
           onConfirm={onClose}
         />

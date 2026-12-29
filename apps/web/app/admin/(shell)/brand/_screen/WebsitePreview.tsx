@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, SectionCard, Spinner, TextField } from '@open-lms/maker-ui';
+import { Button, Spinner, TextField } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import { COPY } from './copy';
 import type { Website } from './use-website';
@@ -14,11 +14,12 @@ export function WebsitePreview({ site }: { site: Website }): JSX.Element {
   };
 
   return (
-    <SectionCard title={COPY.website}>
+    <>
       {site.found ? (
         <SearchResult site={site} change={change} />
       ) : (
         <Form
+          aria-label={COPY.website}
           aria-busy={site.loading || undefined}
           onSubmit={(event) => {
             event.preventDefault();
@@ -26,12 +27,16 @@ export function WebsitePreview({ site }: { site: Website }): JSX.Element {
           }}
         >
           <Address site={site} editing={editing} />
-          <Button type="submit" startIcon={site.loading ? <Spinner size="xs" /> : undefined}>
+          <Button
+            variant="secondary"
+            type="submit"
+            startIcon={site.loading ? <Spinner size="xs" /> : undefined}
+          >
             {site.loading ? 'Reading the website...' : 'Get my brand'}
           </Button>
         </Form>
       )}
-    </SectionCard>
+    </>
   );
 }
 
@@ -44,18 +49,16 @@ function SearchResult({ site, change }: { site: Website; change: () => void }) {
   }, []);
   return (
     <Result>
-      <div>
-        {site.address.trim()}
-        <Detail role="status">{site.summary}</Detail>
-        {site.found?.errors.map((error) => (
-          <Detail role="alert" key={error}>
-            {error}
-          </Detail>
-        ))}
-      </div>
-      <Button ref={button} variant="secondary" aria-label="Change website" onClick={change}>
+      <span>From {site.address.trim()}</span>
+      <Button ref={button} variant="tertiary" aria-label="Change website" onClick={change}>
         Change
       </Button>
+      <Detail role="status">{site.summary}</Detail>
+      {site.found?.errors.map((error) => (
+        <Detail role="alert" key={error}>
+          {error}
+        </Detail>
+      ))}
     </Result>
   );
 }

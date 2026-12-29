@@ -64,6 +64,26 @@ it('keeps the default if the new logo fails and the previous request finishes la
   expect(icons()).toEqual(['/maker-icon.svg']);
 });
 
+it('restores the installation icon on reset even when the logo fails to decode', async () => {
+  vi.stubGlobal(
+    'Image',
+    class extends Image {
+      override decode = () =>
+        this.src.endsWith('/logo') ? Promise.reject(new Error('broken')) : Promise.resolve();
+    },
+  );
+  const shell = (icon: string | null) => (
+    <TabIcon install="/site">
+      <OrganizationIcon logo="/logo" icon={icon} />
+    </TabIcon>
+  );
+  const view = render(shell('/own'));
+  await act(async () => {});
+  expect(icons()).toEqual(['/own']);
+  await act(async () => view.rerender(shell(null)));
+  expect(icons()).toEqual(['/site']);
+});
+
 it('prefers a decoded company icon, ignores a late install and falls back on failure', async () => {
   const install = Promise.withResolvers<void>();
   vi.stubGlobal(

@@ -168,7 +168,8 @@ function changedText(fields: string[], subject: AuditParty): string {
   return `Changed: ${fields.map((field) => words[field] ?? field).join(', ')}`;
 }
 
-const TAKEN_ALONG: readonly string[] = ['ruleIds', 'pathIds'];
+/** Lists that say nothing when nothing is in them. */
+const CAN_BE_EMPTY: readonly string[] = ['ruleIds', 'pathIds', 'changed'];
 
 // A count of nobody and nothing says nothing.
 const isSaid = (details: AuditEvent['details'], key: string): boolean =>
@@ -176,7 +177,7 @@ const isSaid = (details: AuditEvent['details'], key: string): boolean =>
   !MODULE_COUNTS.has(key) &&
   !isUnchanged(details, key) &&
   !(PEOPLE_COUNTS.includes(key) && details[key] === NONE) &&
-  !(TAKEN_ALONG.includes(key) && details[key]?.length === 0);
+  !(CAN_BE_EMPTY.includes(key) && details[key]?.length === 0);
 
 export function detailLines(
   { details, subject, within }: Pick<AuditEvent, 'details' | 'subject' | 'within'>,
