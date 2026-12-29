@@ -3,7 +3,7 @@
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { TextField } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX } from 'react';
-import type { DraftItem } from '../draft';
+import { oneLine, type DraftItem } from '../draft';
 import { ADD_COPY as C } from './add-copy';
 
 export interface UploadedNameProps {
@@ -15,7 +15,7 @@ export interface UploadedNameProps {
 export function UploadedName({ item, onRename }: UploadedNameProps): JSX.Element {
   const [title, setTitle] = useState(item.title);
   const keep = () => {
-    const name = title.trim();
+    const name = oneLine(title);
     if (name !== '' && name !== item.title) {
       onRename({ ...item, title: name });
     }

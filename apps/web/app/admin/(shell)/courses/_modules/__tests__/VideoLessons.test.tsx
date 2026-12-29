@@ -184,6 +184,29 @@ describe('a new lesson from an uploaded video', () => {
     expect(last).toMatchObject({ id: NEW.id, title: 'Climb a ladder safely' });
   });
 
+  it.each([
+    ['Unit 1\tSafety', 'Unit 1 Safety'],
+    ['   ', 'ladders'],
+  ])('is sent under a name that can be stored when %j is pasted', async (pasted, stored) => {
+    vi.mocked(browserApi.complete).mockResolvedValue({ ok: true, data: withNew() });
+    show();
+    await startNew();
+    choose();
+    await isDone();
+    const name = within(dialog()).getByRole('textbox', { name: ADD_COPY.name });
+    await userEvent.clear(name);
+    await userEvent.paste(pasted);
+    await press(E.done);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(row(stored)).toContain(stored);
+    // With a blank name there is nothing to save yet.
+    await press(E.newModule);
+    await press('Save changes');
+    const [, body] = vi.mocked(saveModulesAction).mock.calls[0] ?? [];
+    const last = (body as SaveModulesBody).modules[1]?.items.at(-1);
+    expect(last).toMatchObject({ id: NEW.id, title: stored });
+  });
+
   it('saves a new module first, as it needs an id to send to', async () => {
     show();
     await press(E.newModule);
