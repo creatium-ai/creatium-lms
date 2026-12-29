@@ -73,3 +73,25 @@ export function savedModules({ revision, modules }: SaveModulesBody): CourseModu
     })),
   });
 }
+
+type Film = Extract<ShownContent, { kind: 'video' }>;
+
+/** An uploaded video, as a lesson plays it. */
+export const aFilm = (
+  changes: Partial<Film> = {},
+  videoId = '77777777-7777-4777-8777-777777777701',
+): Film => ({
+  kind: 'video',
+  url: null,
+  file: {
+    videoId,
+    fileName: 'ladders.mp4',
+    byteSize: 48_000_000,
+    contentType: 'video/mp4',
+    durationSeconds: 754,
+    uploadedAt: '2026-11-02T09:00:00.000Z',
+  },
+  durationSeconds: 754,
+  completionPercent: 90,
+  ...changes,
+});

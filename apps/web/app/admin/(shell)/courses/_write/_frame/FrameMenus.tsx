@@ -7,14 +7,12 @@ import type { useDesk } from '../Desk';
 import { WRITE_COPY as C, countText } from '../write-copy';
 import { wordsBetween } from '../word-count';
 import { VERSION_COPY } from '../../_copy/course-page';
-import { usePrint } from './PrintPage';
 import type { FrameView } from './EditorFrame';
 import * as S from './styles';
 
 interface Props {
   desk: ReturnType<typeof useDesk>;
   view: FrameView;
-  title: string;
   onHistory: (() => void) | null;
 }
 
@@ -77,7 +75,6 @@ function countFor({ desk: { editor } }: Props) {
 
 function useGroups(props: Props, count: string): Record<string, MenuEntry[]> {
   const { desk, view } = props;
-  const print = usePrint(desk.editor, props.title);
   const rename = () => {
     view.title.current?.focus();
     view.title.current?.select();
@@ -86,7 +83,7 @@ function useGroups(props: Props, count: string): Record<string, MenuEntry[]> {
     File: [
       item('Rename lesson', rename),
       item(VERSION_COPY.history, () => props.onHistory?.(), !props.onHistory),
-      item('Print or save as PDF', print),
+      item('Print or save as PDF', view.printPage),
     ],
     Edit: useEdit(props),
     View: viewItems(view),

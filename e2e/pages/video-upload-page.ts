@@ -32,6 +32,17 @@ export class VideoUploadPage {
     }).toPass();
   }
 
+  /** Goes on with an open upload, which asks for its file again. */
+  carryOn(fileName: string): Locator {
+    return this.openUploads.getByRole('button', { name: `Carry on: ${fileName}`, exact: true });
+  }
+
+  async goOn(fileName: string, path: string): Promise<void> {
+    const picker = this.page.waitForEvent('filechooser');
+    await this.carryOn(fileName).click();
+    await (await picker).setFiles(path);
+  }
+
   get bar(): Locator {
     return this.page.getByRole('progressbar');
   }

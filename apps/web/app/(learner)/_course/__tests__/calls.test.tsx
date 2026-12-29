@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { bookDoc } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attemptProgress, LAUNCH_ID, playback, uploadedLaunch } from '../../../../test/learning';
@@ -121,6 +122,39 @@ describe('lessons with calls that are not a learner’s own', () => {
     expect(addresses()).toContainEqual(expect.stringMatching(`/pictures/${PICTURE}$`));
   });
 
+  it('uses the other site for later book pictures and only offers completion at the end', async () => {
+    const calls = others();
+    const page = bookDoc([
+      { id: 'start', title: 'Start', level: 1, content: [] },
+      {
+        id: 'map',
+        title: 'Map',
+        level: 2,
+        content: [{ type: 'image', attrs: { pictureId: PICTURE, alt: 'A map' } }],
+      },
+    ]);
+    vi.mocked(calls.launchItem).mockResolvedValue({
+      ok: true,
+      data: itemAnswer({ attempt, page }),
+    });
+    await show(
+      calls,
+      as(ITEMS.pricing, { kind: 'page', state: 'in_progress', attempt }),
+      ITEMS.pricing,
+    );
+    const finish = 'I have finished';
+    expect(screen.queryByRole('button', { name: finish })).toBeNull();
+    expect(screen.queryByAltText('A map')).toBeNull();
+    await press('Next: 1.1 Map');
+    const src = screen.getByAltText('A map').getAttribute('src');
+    expect(src).toBe(
+      ELSEWHERE + '/' + outline().courseId + '/items/' + ITEMS.pricing + '/pictures/' + PICTURE,
+    );
+    await press(finish);
+    expect(calls.confirmFinished).toHaveBeenCalledExactlyOnceWith(attempt.attemptId);
+    window.history.replaceState(null, '', '/');
+  });
+
   it('plays an uploaded video from them, with its captions', async () => {
     const calls = others();
     const answer = uploadedLaunch({ playback: playback({ captions: ['en'] }) });
@@ -201,12 +235,14 @@ it('leaves a learner’s own lessons where they were', () => {
     LEARNER_CALLS.openAddress(at),
     LEARNER_CALLS.pictureAddress(at, 'one'),
     LEARNER_CALLS.stillAddress('course'),
+    LEARNER_CALLS.stillAddress(at),
     LEARNER_CALLS.itemPath('course', 'item'),
     LEARNER_CALLS.home.href,
   ]).toEqual([
     `/learner-api/me/courses/${at}/open`,
     `/learner-api/me/courses/${at}/pictures/one`,
     '/learner-api/media/courses/course/preview',
+    `/learner-api/media/courses/${at}/preview`,
     '/courses/course/items/item',
     '/courses',
   ]);

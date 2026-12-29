@@ -7,7 +7,7 @@ import { isMainButton, stepsShown } from '../../../../../../test/last-step';
 import { renderInTheme } from '../../../../../../test/render';
 import { aCourse, anAddedPackage } from '../../../../../../test/courses';
 import { seenFormOf } from '../../_form/seen-form';
-import { anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
+import { aFilm, anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
 import {
   addCourseAction,
   changeCourseAction,
@@ -24,7 +24,7 @@ import { choicesOf, defaultPictureOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
 import { ADD_COPY, ADD_LABEL, TITLE } from '../../_modules/_add/add-copy';
-import { NEW_EDIT } from '../../_modules/edit';
+import { editOf, NEW_EDIT, withChange } from '../../_modules/edit';
 import { EDITOR_COPY } from '../../_modules/editor-copy';
 import { lookAt } from '../../_package/look';
 import { PACKAGE_COPY } from '../../_package/package-copy';
@@ -156,7 +156,7 @@ const openDialog = async (tile: RegExp) => {
 };
 
 async function addPage(address = PAGE): Promise<void> {
-  await openDialog(/^Web page or PDF/);
+  await openDialog(/^Web page/);
   fill('Link', address);
   await press(ADD_LABEL.link);
   await press(EDITOR_COPY.done);
@@ -337,7 +337,7 @@ describe('a new course with nothing in it', () => {
     await userEvent.click(inDialog(ADD_COPY.back));
     expect(asks(ADD_COPY.ask)).toBeTruthy();
     expect(document.activeElement).toBe(inDialog(new RegExp(`^${name}`)));
-    expect(document.querySelectorAll('[data-choice]')).toHaveLength(10);
+    expect(document.querySelectorAll('[data-choice]')).toHaveLength(11);
   });
 
   it('opens the library, and nothing changes when it is closed again', async () => {
@@ -644,6 +644,29 @@ describe('saving a new course', () => {
     expect(again).toBe(first);
     expect(findUnansweredAction).not.toHaveBeenCalled();
     expect(changeCourseAction).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('can be made again after someone deleted the draft, and says which videos went with it', async () => {
+    const items = [anItem(1, 'Why price comes up'), anItem(2, 'Ladders', { content: aFilm() })];
+    const modules = [{ id: moduleId(1), title: 'The basics', items }];
+    const values = { ...EMPTY_FORM, title: 'Price talk' };
+    const edit = withChange(editOf(theModules({ courseId: ID, modules })), {
+      do: 'rename_module',
+      key: moduleId(1),
+      title: 'First steps',
+    });
+    keepCourse(ADMIN, { step: 'preview', values, edit, courseId: ID });
+    vi.mocked(changeCourseAction).mockResolvedValueOnce({ kind: 'gone' });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    await press(/^Save/);
+    expect(screen.getByRole('alert').textContent).toMatch(/Upload again: “Ladders”\.$/);
+    await press(/^Save/);
+    expect(addCourseAction).toHaveBeenCalledTimes(1);
+    const sent = saved().at(-1) as SaveModulesBody;
+    expect(sent.modules).toMatchObject([
+      { title: 'First steps', items: [{ title: 'Why price comes up' }] },
+    ]);
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
   });
 

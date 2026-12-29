@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { PageVersion, PageVersions, SavedPage } from '@open-lms/contracts';
+import { bookDoc, PageVersion, PageVersions, SavedPage } from '@open-lms/contracts';
 import { lessonPageAnswer } from '../../mock-api/lesson-pages.ts';
 
 const doc = { type: 'doc', content: [] };
@@ -40,4 +40,19 @@ test('isolates pages by caller and checks access and restore bodies', () => {
   const [version] = ask('GET', path + '/versions').body.versions;
   const restore = path + '/versions/' + version.id + '/restore';
   assert.equal(ask('POST', restore, { revision: 2, doc }).status, 400);
+});
+
+test('a plain save or restore cannot replace a book or add a version', () => {
+  const ask = caller('author');
+  const { id } = ask('POST', '', { doc }).body;
+  const path = '/' + id;
+  const book = bookDoc([{ id: 'a', level: 1, title: 'Start', content: edited.content }]);
+  assert.equal(ask('PUT', path, { revision: 1, doc: book }).status, 200);
+  const list = () => ask('GET', path + '/versions').body.versions;
+  const [plain] = list();
+  const restore = path + '/versions/' + plain.id + '/restore';
+  assert.equal(ask('PUT', path, { revision: 2, doc }).body.error.code, 'validation_failed');
+  assert.equal(ask('POST', restore, { revision: 2 }).body.error.code, 'validation_failed');
+  assert.deepEqual(ask('GET', path).body, { id, revision: 2, doc: book });
+  assert.deepEqual(list(), [plain]);
 });

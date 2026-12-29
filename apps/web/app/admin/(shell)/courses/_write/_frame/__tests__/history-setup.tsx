@@ -1,3 +1,4 @@
+import type { PageDoc } from '@open-lms/contracts';
 import type { Editor } from '@tiptap/core';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -15,7 +16,7 @@ export const older = {
   authorName: null,
   writtenAt: new Date(2024, 11, 23, 8, 1).toISOString(),
 };
-export const doc = (text: string) => ({
+export const doc = (text: string): PageDoc => ({
   type: 'doc',
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 });
@@ -42,9 +43,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-export async function show(isCopy = false, pageId: string | null = id) {
+export async function show(isCopy = false, pageId: string | null = id, initial = page.doc) {
   if (pageId) {
-    answer(page);
+    answer({ ...page, doc: initial });
   }
   const onWritten = vi.fn();
   renderInTheme(

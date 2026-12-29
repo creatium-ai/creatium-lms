@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, lte, notExists, sql } from 'drizzle-orm';
 import { openOrganisation } from '../company-access.js';
-import { cmi5Packages, packageLeftovers, scormPackages, videos } from '../schema.js';
+import { cmi5Packages, lessonFiles, packageLeftovers, scormPackages, videos } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
 export interface PackageLeftover {
@@ -24,12 +24,18 @@ export function unusedPackageFiles(db: Database) {
         .from(videos)
         .where(eq(videos.storageKey, packageLeftovers.storagePrefix)),
     ),
+    notExists(
+      db
+        .select({ id: lessonFiles.id })
+        .from(lessonFiles)
+        .where(eq(lessonFiles.storageKey, packageLeftovers.storagePrefix)),
+    ),
   );
 }
 
 /**
  * Where up to `limit` deleted packages of open companies still have files. A company that is
- * closed keeps everything. Not a place some package or video uses: a company that moves in brings
+ * closed keeps everything. Not a place some package, video or lesson file uses: a company that moves in brings
  * its own. Nor one whose time is still to come: files are being stored there. One that somebody
  * holds is left for the next round: the record of its files may be on its way.
  */

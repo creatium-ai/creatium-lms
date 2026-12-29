@@ -52,13 +52,16 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
   );
   const out = (
     <S.Out>
-      <Button loading={isClosing} onClick={() => void done()}>
+      <Button disabled={pictures.isAdding} loading={isClosing} onClick={() => void done()}>
         {C.done}
       </Button>
     </S.Out>
   );
   return editor ? (
-    <Page {...{ editor, pictures, writing, note, out, history }} onPackage={pack.start}>
+    <Page
+      {...{ editor, pictures, writing, note, out, history }}
+      onPackage={writing.book.current ? null : pack.start}
+    >
       {pack.dialog}
     </Page>
   ) : (

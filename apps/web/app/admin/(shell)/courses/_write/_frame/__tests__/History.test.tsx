@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   answer,
   body,
@@ -122,4 +122,33 @@ it('ignores late answers after another choice and disables restore while loading
   expect(screen.queryByText('Late')).toBeNull();
   press('Back to editing');
   await waitFor(() => expect(document.activeElement).toBe(button('File')));
+});
+
+it('keeps wide columns, zoom and a single print command across history', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 1280px)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const print = vi.fn(() => document.title);
+  vi.stubGlobal('print', print);
+  await show();
+  press('View');
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Zoom in' }));
+  const columns = () =>
+    document.querySelector<HTMLElement>('[style*="grid-template-columns"]')?.style
+      .gridTemplateColumns;
+  expect(columns()).toBe('minmax(0,1fr) 897.6px minmax(0,1fr)');
+  answer(versions);
+  await open();
+  const list = await screen.findByRole('navigation', { name: 'Version history' });
+  expect(
+    list.closest<HTMLElement>('[style*="--sheet-zoom"]')?.style.getPropertyValue('--sheet-zoom'),
+  ).toBe('1.1');
+  press('Back to editing');
+  const editor = await body();
+  expect(columns()).toContain('897.6px');
+  fireEvent.keyDown(editor, { key: 'p', ctrlKey: true });
+  expect(print).toHaveBeenCalledOnce();
+  expect(print).toHaveReturnedWith('Climbing');
 });

@@ -4,14 +4,14 @@ A few services on your own infrastructure. People only ever see one web address.
 
 ## The parts
 
-| Part       | What it does                             |
-| ---------- | ---------------------------------------- |
-| Web app    | The pages learners and admins open       |
-| API        | The rules, the data and every connection |
-| Postgres   | Courses, people and progress             |
-| File store | Uploaded videos and course packages      |
-| Keycloak   | Sign-in, passwords and one-time codes    |
-| Valkey     | A cache for short-lived data             |
+| Part       | What it does                                      |
+| ---------- | ------------------------------------------------- |
+| Web app    | The pages learners and admins open                |
+| API        | The rules, the data and every connection          |
+| Postgres   | Courses, people and progress                      |
+| File store | Uploaded videos, lesson files and course packages |
+| Keycloak   | Sign-in, passwords and one-time codes             |
+| Valkey     | A cache for short-lived data                      |
 
 ## Two areas, one install
 

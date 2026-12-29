@@ -57,6 +57,7 @@ function Page({ start }: { start: DraftItem }) {
       setDraft(draftOf(stored));
     },
     read,
+    refresh: vi.fn(),
   };
   const item = itemAt(draft, start.key) ?? itemAt(draft, itemId(2));
   const about = { onAdded: vi.fn(), onRefused: vi.fn(), onClose: vi.fn() };
@@ -120,7 +121,7 @@ it('shows the package that someone else put into the page, and replaces it on pu
 });
 
 it('names what it opened on, also when the course is read again behind it', async () => {
-  const host = { note: null, take: vi.fn(), read };
+  const host = { note: null, take: vi.fn(), read, refresh: vi.fn() };
   const packages: PackageHost = {
     ...host,
     ready: async () => ({ ok: true, courseId: COURSE_ID, saved: null }),

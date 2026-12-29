@@ -9,6 +9,7 @@ import type {
   UpdateLibraryItemBody,
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
+import { withFile } from './lesson-files.ts';
 import { LIBRARY_ITEMS, manyLinks } from './library-data.ts';
 import { madeOnce } from './made-once.ts';
 import { withAddress } from './lti-tools.ts';
@@ -48,7 +49,12 @@ function stateFor(token: string): State {
   return fresh;
 }
 
-let uploadedNow: (token: string) => Course[] = () => [];
+/** An uploaded video, and how many courses have it in a module. */
+interface UploadedCourse {
+  course: Course;
+  usedInCourses: number;
+}
+let uploadedNow: (token: string) => UploadedCourse[] = () => [];
 /** The courses hand over how to read them: they already import from here. */
 export const readUploadsWith = (read: typeof uploadedNow): void => {
   uploadedNow = read;
@@ -56,7 +62,7 @@ export const readUploadsWith = (read: typeof uploadedNow): void => {
 
 /** The uploaded videos as the real list has them: each is a course of its own. */
 const uploads = (token: string): LibraryItem[] =>
-  uploadedNow(token).map((course) => ({
+  uploadedNow(token).map(({ course, usedInCourses }) => ({
     id: course.id,
     courseId: course.id,
     title: course.title,
@@ -65,7 +71,7 @@ const uploads = (token: string): LibraryItem[] =>
     thumbnailUrl: course.thumbnailUrl,
     coverPhoto: course.coverPhoto,
     coverVersion: course.coverVersion,
-    usedInCourses: 0,
+    usedInCourses,
     archivedAt: null,
     createdAt: course.createdAt,
     updatedAt: course.updatedAt,
@@ -84,13 +90,13 @@ function list({ items, empty }: State, token: string, query: URLSearchParams): A
   const forCourse = query.get('forCourse') === 'true';
   const archived = query.get('archived') === 'true';
   const kept = items.filter((item) => (item.archivedAt !== null) === archived);
-  const listed = [...kept, ...(forCourse || archived || empty ? [] : uploads(token))];
+  const listed = [...kept, ...(archived || empty ? [] : uploads(token))];
   const newest = listed.sort((one, other) => other.createdAt.localeCompare(one.createdAt));
   const found = newest.filter(
     ({ title, content }) =>
       title.toLowerCase().includes(search) &&
       (kind === null || shownAs(content) === kind) &&
-      (!forCourse || ['link', 'video', 'lti'].includes(content.kind)),
+      (!forCourse || ['link', 'video', 'file', 'lti'].includes(content.kind)),
   );
   const start = Number(query.get('cursor') ?? 0);
   const end = start + Number(query.get('limit') ?? DEFAULT_LIMIT);
@@ -103,22 +109,33 @@ function list({ items, empty }: State, token: string, query: URLSearchParams): A
 
 /** What an item of a course copies from the library, or undefined when it is not there. */
 export const libraryContent = (token: string, id: string): LibraryItem['content'] | undefined =>
-  stateFor(token).items.find((item) => item.id === id && item.archivedAt === null)?.content;
+  [...stateFor(token).items, ...uploads(token)].find(
+    (item) => item.id === id && item.archivedAt === null,
+  )?.content;
 
 type NewContent = AddLibraryItemBody['content'];
-function stored(content: NewContent): LibraryItem['content'] {
+/** Undefined for a file this company does not have. */
+function stored(token: string, content: NewContent): LibraryItem['content'] | undefined {
   if (content.kind === 'lti') {
     return withAddress(content);
   }
-  return content.kind === 'video' ? { ...content, file: null } : content;
+  return content.kind === 'video'
+    ? { ...content, file: null }
+    : (withFile(token, content) as LibraryItem['content'] | undefined);
 }
+const goneFile = (): Answer =>
+  failure('not_found', [{ path: 'content.fileId', message: 'mock: no such file' }]);
 
 function add(state: State, token: string, { key, ...body }: AddLibraryItemBody): Answer {
+  const content = stored(token, body.content);
+  if (!content) {
+    return goneFile();
+  }
   const item = madeOnce(state.items, key && `${token} ${key}`, () => {
     const now = new Date().toISOString();
     const made: LibraryItem = {
       ...body,
-      content: stored(body.content),
+      content,
       id: randomUUID(),
       usedInCourses: 0,
       archivedAt: null,
@@ -139,8 +156,16 @@ function read({ items }: State, pathname: string): Answer {
   return item ? { status: 200, body: item } : failure('not_found');
 }
 
+const stateNow = (action: string | undefined, now: string): Partial<LibraryItem> =>
+  action ? { archivedAt: action === 'archive' ? now : null } : {};
+
 /** Changes one item in place: its fields, or whether it is offered. */
-async function change(state: State, req: IncomingMessage, pathname: string): Promise<Answer> {
+async function change(
+  state: State,
+  token: string,
+  req: IncomingMessage,
+  pathname: string,
+): Promise<Answer> {
   const [, id, action] = ONE.exec(pathname) ?? [];
   const at = state.items.findIndex((item) => item.id === id);
   const item = state.items[at];
@@ -154,11 +179,15 @@ async function change(state: State, req: IncomingMessage, pathname: string): Pro
   if (isStale(item, seenUpdatedAt)) {
     return failure('conflict');
   }
+  const kept = content ? stored(token, content) : item.content;
+  if (!kept) {
+    return goneFile();
+  }
   const next: LibraryItem = {
     ...item,
     ...fields,
-    ...(content ? { content: stored(content) } : {}),
-    ...(action ? { archivedAt: action === 'archive' ? now : null } : {}),
+    content: kept,
+    ...stateNow(action, now),
     updatedAt: now,
   };
   state.items[at] = next;
@@ -181,7 +210,7 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
     if (req.method === 'GET') {
       return read(state, url.pathname);
     }
-    return change(state, req, url.pathname);
+    return change(state, caller.token, req, url.pathname);
   }
   return req.method === 'POST'
     ? add(state, caller.token, (await readJson(req)) as AddLibraryItemBody)

@@ -2,13 +2,14 @@
 
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { Chapters } from '../Chapters';
 import { Desk, type useDesk } from '../Desk';
 import { Sheet, WriterTitle } from '../Sheet';
 import type { Writing } from '../useWriting';
 import { FrameMenus } from './FrameMenus';
 import { FrameToolbar } from './FrameToolbar';
 import { Outline } from './Outline';
-import { PrintPage } from './PrintPage';
+import { PrintPage, usePrint } from './PrintPage';
 import type { useHistory } from './useHistory';
 import { PageMenu } from './PageMenu';
 import { SelectionTools } from './SelectionTools';
@@ -22,7 +23,8 @@ interface Props {
   out: ReactNode;
 }
 
-function useFrameView() {
+function useFrameView({ editor }: Props['desk'], lessonTitle: string) {
+  const printPage = usePrint(editor, lessonTitle);
   const wide = useMediaQuery('(min-width: 1280px)');
   const [zoom, setZoom] = useState(100);
   const [outline, setOutline] = useState<boolean>();
@@ -30,6 +32,7 @@ function useFrameView() {
   const title = useRef<HTMLTextAreaElement>(null);
   return {
     title,
+    printPage,
     wide,
     zoom,
     setZoom,
@@ -66,8 +69,16 @@ function Ruler(): JSX.Element {
   );
 }
 
+function columns(view: FrameView): CSSProperties {
+  return {
+    gridTemplateColumns: view.wide
+      ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
+      : undefined,
+  };
+}
+
 export function EditorFrame({ desk, writing, note, out, history }: Props): JSX.Element {
-  const view = useFrameView();
+  const view = useFrameView(desk, writing.title);
   if (history.screen) {
     return history.screen(view.zoom);
   }
@@ -80,12 +91,7 @@ export function EditorFrame({ desk, writing, note, out, history }: Props): JSX.E
           <WriterTitle editor={editor} writing={writing} inputRef={view.title} />
           {note}
           {out}
-          <FrameMenus
-            desk={desk}
-            view={view}
-            title={writing.title}
-            onHistory={desk.isAdding ? null : history.show}
-          />
+          <FrameMenus desk={desk} view={view} onHistory={desk.isAdding ? null : history.show} />
         </S.Top>
         <Desk {...desk}>
           <FrameToolbar desk={desk} view={view} />
@@ -102,14 +108,8 @@ export function EditorFrame({ desk, writing, note, out, history }: Props): JSX.E
 function Workspace({ desk, writing, view }: Pick<Props, 'desk' | 'writing'> & { view: FrameView }) {
   const { editor, menu } = desk;
   return (
-    <S.Workspace
-      data-lesson-print
-      style={{
-        gridTemplateColumns: view.wide
-          ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
-          : undefined,
-      }}
-    >
+    <S.Workspace data-lesson-print style={columns(view)}>
+      <Chapters book={writing.book} editor={editor} isAdding={desk.isAdding} />
       {view.outline && (
         <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
       )}

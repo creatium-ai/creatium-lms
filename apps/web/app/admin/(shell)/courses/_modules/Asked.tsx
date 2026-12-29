@@ -5,17 +5,29 @@ import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
 import { itemAt, placeOf } from './changes';
-import { calledIn, isPackage, pageOf, type Draft, type DraftItem, type DraftModule } from './draft';
+import {
+  calledIn,
+  changedTo,
+  isPackage,
+  isUploadedVideo,
+  needsUpload,
+  pageOf,
+  type Draft,
+  type DraftItem,
+  type DraftModule,
+} from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
+import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
 import { MoveDialog } from './MoveDialog';
 import { PackInPage } from './PackInPage';
 import { ReplaceDialog } from './ReplaceDialog';
 import type { PackageAsk, Packing } from '../_write/packing';
 import { ToolItemDialog } from './ToolItemDialog';
+import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
-import type { PackageHost } from './usePackageItem';
+import { atItem, type PackageHost } from './usePackageItem';
 
 export interface AskedProps {
   base?: Draft;
@@ -78,6 +90,7 @@ function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
       message={inOneLine([
         started && C.openedItem,
         isPackage(content) && C.removePackage(takesPackages),
+        needsUpload(item) && isUploadedVideo(content) && C.removeVideo,
       ])}
       confirmLabel={C.remove}
       onClose={editor.close}
@@ -106,8 +119,29 @@ function AskRemoveModule({ draft, editor, module }: ModuleProps): JSX.Element {
   );
 }
 
+/** Puts another package, video or file in the place of the one the lesson has. */
+function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
+  const dialog = { onClose: editor.close, returnFocus: editor.back };
+  const onReplaced = () => editor.replaced(item);
+  if (isUploadedVideo(item.content)) {
+    return <VideoDialog {...{ packages, ...dialog }} place={atItem(item)} onAdded={onReplaced} />;
+  }
+  if (item.content.kind !== 'file') {
+    return <ReplaceDialog {...{ item, packages, onReplaced, ...dialog }} />;
+  }
+  return (
+    <ReplaceFileDialog
+      lead={C.replaceFileLead(item.title)}
+      onReplace={(file) =>
+        editor.changeItem(changedTo(item, { ...item, content: { kind: 'file', file } }), module)
+      }
+      {...dialog}
+    />
+  );
+}
+
 function AboutItem(props: ItemProps): JSX.Element {
-  const { draft, editor, item, module, packages } = props;
+  const { draft, editor, item, module } = props;
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
@@ -126,14 +160,7 @@ function AboutItem(props: ItemProps): JSX.Element {
     case 'remove_item':
       return <AskRemoveItem {...props} />;
     default:
-      return (
-        <ReplaceDialog
-          {...{ item, packages }}
-          onReplaced={() => editor.replaced(item)}
-          onClose={editor.close}
-          returnFocus={editor.back}
-        />
-      );
+      return <Replace {...props} />;
   }
 }
 

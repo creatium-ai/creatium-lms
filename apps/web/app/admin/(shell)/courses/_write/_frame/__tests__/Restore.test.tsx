@@ -36,7 +36,7 @@ it('keeps recent typing, posts once with its revision, rereads and keeps editing
   expect(send.mock.calls.filter(([url]) => url === target)).toEqual([
     [target, expect.objectContaining({ method: 'POST', body: '{"revision":4}' })],
   ]);
-  expect(screen.getByRole('status').textContent).toBe(restored);
+  expect(screen.getByText(restored).getAttribute('role')).toBe('status');
   expect(document.activeElement).toBe(button('File'));
   write();
   expect(screen.queryByText(restored)).toBeNull();
@@ -117,7 +117,7 @@ it('knows its own restore when the answer was lost, at once or on the next try',
   answer({ id, revision: 4, doc: doc('Earlier words') });
   press(restore);
   expect((await body()).textContent).toBe('Earlier words');
-  expect(screen.getByRole('status').textContent).toBe(restored);
+  expect(screen.getByText(restored).getAttribute('role')).toBe('status');
 });
 
 it('recognizes its restore after both answers were lost and typing resumed', async () => {

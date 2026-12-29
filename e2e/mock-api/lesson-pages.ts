@@ -45,6 +45,9 @@ function add(token: string, actorId: string, body: unknown): Answer {
 // Each mock edit represents a separate writing session.
 function save(record: RecordOfPage, revision: number, doc: PageDoc): Answer {
   const { page, versions, writtenAt, authorName } = record;
+  if (page.doc.book && !doc.book) {
+    return failure('validation_failed');
+  }
   if (page.revision !== revision) {
     return failure('page_changed');
   }

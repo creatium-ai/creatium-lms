@@ -11,19 +11,23 @@ import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
 import { AfterItem, Steps } from './AfterItem';
 import { useCalls } from './calls';
-import { ClosedNotice } from './ClosedNotice';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
-import { LockedLesson } from './LockedLesson';
-import { useLessonFrame } from './look';
-import { isSingle, itemsOf, placeOf, playableOf, type Place } from './outline-model';
+import { LessonStage, type StageProps } from './LessonStage';
+import { Under, useLessonFrame } from './look';
+import {
+  isMarkedSingle,
+  isSingle,
+  itemsOf,
+  placeOf,
+  playableOf,
+  type Place,
+} from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
-import { OpenedPlayer } from './players';
-import { useItem, useOutline } from './use-item';
+import { useOutline } from './use-item';
 import type { Midway } from './midway';
-import type { Live } from './use-live';
 import { PlayedContext } from './words';
 
 const GONE: Midway = { kind: 'item_not_found', requestId: null };
@@ -72,7 +76,8 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
 
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
-  return outline.state === 'completed' && place.item.state !== 'completed' ? (
+  const isFinished = outline.state === 'completed' && !outline.completedByHand;
+  return isFinished && place.item.state !== 'completed' ? (
     <Notice tone="info">
       You have completed this course. This item was added later, and your course stays completed.
     </Notice>
@@ -86,27 +91,9 @@ const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JS
   </Title>
 );
 
-interface OpenItemProps extends Pick<ItemViewProps, 'paths'> {
-  live: Live<MyOutline>;
-  place: Place;
+interface OpenItemProps extends StageProps {
   about: string | null;
   openFailed: boolean;
-}
-
-type StageProps = Pick<OpenItemProps, 'live' | 'place' | 'paths'>;
-
-/** The player of the lesson, or why there is none to show. */
-function Stage({ live, place, paths }: StageProps): JSX.Element {
-  const outline = live.now;
-  const { item } = place;
-  const played = useItem(live, item);
-  if (!outline.available) {
-    return <ClosedNotice endsAt={outline.endsAt} ended={outline.ended} />;
-  }
-  if (item.opensAfter) {
-    return <LockedLesson outline={outline} after={item.opensAfter.title} />;
-  }
-  return <OpenedPlayer key={`${item.id}:${item.kind}`} item={item} live={played} paths={paths} />;
 }
 
 /** A closed course or a locked lesson says why in place of the player: another try cannot help. */
@@ -116,6 +103,7 @@ const canRetry = (outline: MyOutline, item: MyItem): boolean =>
 /** The player and what has to be said before it, in the frame of a theme that has one. */
 function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element {
   const Frame = useLessonFrame();
+  const { noteOn } = useCalls();
   const outline = live.now;
   const back = useBack(outline);
   const single = isSingle(outline);
@@ -124,17 +112,21 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
     <>
       <AddedLater outline={outline} place={place} />
       {openFailed && canRetry(outline, item) ? <OpenFailed /> : null}
-      <Stage live={live} place={place} paths={paths} />
+      {noteOn ? <Under>{noteOn(place)}</Under> : null}
+      <LessonStage live={live} place={place} paths={paths} />
     </>
   );
   if (Frame === null) {
     return player;
   }
   const title = single ? outline.title : item.title;
+  const lesson = playableOf(outline, item);
+  // The frame shows the course's completion. The player still uses the lesson's own attempt.
+  const { state, completedAt, completedDay } = outline;
   return (
     <Frame
       title={title}
-      lesson={playableOf(outline, item)}
+      lesson={isMarkedSingle(outline) ? { ...lesson, state, completedAt, completedDay } : lesson}
       due={single ? dueOf(outline, place) : null}
       back={back}
     >

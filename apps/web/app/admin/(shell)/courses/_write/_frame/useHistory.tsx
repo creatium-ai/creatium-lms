@@ -125,11 +125,11 @@ export function useHistory(props: WritingScreenProps, editor: Editor | null) {
     const next = placed(result === 'copy' ? doc : result.doc, packing?.has === true);
     if (result === 'copy') {
       writing.history.startCopy(open.page);
-    }
-    editor.commands.setContent(next.content.length ? next : '', { emitUpdate: result === 'copy' });
-    if (result !== 'copy') {
+    } else {
       writing.history.restored({ ...result, doc: next });
     }
+    const part = writing.load(next, result === 'copy');
+    editor.commands.setContent(part.content.length ? part : '', { emitUpdate: false });
     setNote(restoredMessage(version));
     close();
     return null;

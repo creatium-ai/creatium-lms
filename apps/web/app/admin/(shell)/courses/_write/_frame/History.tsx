@@ -15,7 +15,7 @@ import { versionLabel, type Version } from './version-date';
 import { VersionList } from './VersionList';
 import { VersionSheet } from './VersionSheet';
 
-type Trouble = 'changed' | 'failed';
+type Trouble = 'changed' | 'failed' | 'plain';
 
 interface Props {
   page: HistoryPage;
@@ -88,8 +88,9 @@ function useRestore(props: Props, { selected, doc }: ReturnType<typeof useVersio
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const blocked = Boolean(props.page.doc.book && typeof doc === 'object' && !doc.book);
   const restore = async () => {
-    if (lock.current || !selected || typeof doc !== 'object') {
+    if (blocked || lock.current || !selected || typeof doc !== 'object') {
       return;
     }
     lock.current = true;
@@ -99,7 +100,8 @@ function useRestore(props: Props, { selected, doc }: ReturnType<typeof useVersio
     setBusy(false);
     lock.current = false;
   };
-  return { busy, trouble, restore, clear: () => setTrouble(null) };
+  const problem: Trouble | null = blocked ? 'plain' : trouble;
+  return { busy, trouble: problem, restore, clear: () => setTrouble(null) };
 }
 
 function HistoryBar({
@@ -123,7 +125,7 @@ function HistoryBar({
       </Button>
       <span>{props.title}</span>
       <Button
-        disabled={disabled || action.busy}
+        disabled={disabled || action.busy || action.trouble === 'plain'}
         loading={action.busy}
         onClick={() => void action.restore()}
       >
@@ -134,9 +136,10 @@ function HistoryBar({
 }
 
 function Problem({ trouble, onReread }: { trouble: Trouble; onReread: () => void }) {
+  const message = { plain: C.plain, failed: C.lost, changed: STATE_TEXT.changed };
   return (
     <State role="alert" style={{ gridArea: 'auto', justifyContent: 'center' }}>
-      {trouble === 'failed' ? C.lost : STATE_TEXT.changed}
+      {message[trouble]}
       {trouble === 'changed' && (
         <Quiet type="button" onClick={onReread}>
           {CHANGED_COPY.theirs}

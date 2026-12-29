@@ -1,7 +1,10 @@
 import { MAX_COURSE_ITEMS, MAX_COURSE_MODULES, MAX_MODULE_ITEMS } from '@open-lms/contracts';
+import type { ShownContent } from '../../../../_api/course-shape';
 import {
   changedTo,
   isPackage,
+  isUploadedVideo,
+  needsUpload,
   pageOf,
   sameItem,
   type Draft,
@@ -97,10 +100,23 @@ function addItem(draft: Draft, home: Home, item: DraftItem): Draft {
     : [...draft, { key: home.key, id: null, title: home.title, items: [item] }];
 }
 
-/** An item that is gone, as a new one. A package's files went with it, and its page is kept. */
+/**
+ * What an item opens after a change to it. What was uploaded there stays: only an upload changes
+ * it, and here it may be another one than the change was made on. Of a package only the page
+ * around it changes here.
+ */
+function contentAfter(now: ShownContent, change: ShownContent): ShownContent {
+  if (isUploadedVideo(now) && change.kind === 'video') {
+    return { ...now, completionPercent: change.completionPercent };
+  }
+  const isFixed = isPackage(now) && pageOf(now) === null;
+  return isFixed || isUploadedVideo(now) || isUploadedVideo(change) ? now : change;
+}
+
+/** An item that is gone, as a new one. What was uploaded went with it, and its page is kept. */
 function goneItem(draft: Draft, home: Home, item: DraftItem): Draft {
   const pageId = pageOf(item.content);
-  if (isPackage(item.content) && pageId === null) {
+  if (needsUpload(item) && pageId === null) {
     return draft;
   }
   const content = pageId === null ? item.content : ({ kind: 'page', pageId } as const);
@@ -112,9 +128,7 @@ function changeItem(draft: Draft, home: Home, item: DraftItem): Draft {
   if (!now) {
     return goneItem(draft, home, item);
   }
-  // Of a package only the page around it changes here.
-  const isFixed = isPackage(now.content) && pageOf(now.content) === null;
-  const content = isFixed ? now.content : item.content;
+  const content = contentAfter(now.content, item.content);
   const changed = changedTo(now, { ...item, content });
   return draft.map((module) => ({
     ...module,
