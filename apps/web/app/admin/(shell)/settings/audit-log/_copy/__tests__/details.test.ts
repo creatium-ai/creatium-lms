@@ -96,6 +96,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.font_removed': ['organisation', { fontSlot: '1', fontVersion: ID }],
   'brand.logo_changed': ['organisation', {}],
   'brand.logo_removed': ['organisation', {}],
+  'brand.icon_changed': ['organisation', {}],
+  'brand.icon_removed': ['organisation', {}],
   'brand.background_changed': ['organisation', {}],
   'brand.background_removed': ['organisation', {}],
   'brand.sign_in_picture_changed': ['organisation', {}],
@@ -163,6 +165,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.created': ['unit', {}],
   'job_role.created': ['job_role', {}],
   'job_role.renamed': ['job_role', {}],
+  'own_field.created': ['own_field', {}],
+  'own_field.updated': ['own_field', { changed: ['name', 'managersSee', 'isUnique', 'options'] }],
+  'own_field.deleted': ['own_field', { name: 'Cost center' }],
+  'own_field.reordered': ['organisation', {}],
   'unit.updated': ['unit', { changed: ['name', 'kind', 'parentId'] }],
   'unit.deleted': ['unit', { name: 'Field sales' }],
   'unit.member_added': ['person', { unitId: ID }],
@@ -231,6 +237,9 @@ describe('the details of a record', () => {
 
   it('names changed fields, roles and statuses in plain words', () => {
     expect(linesOf({ changed: ['displayName', 'email'] })).toEqual(['Changed: name, email']);
+    expect(linesOf({ changed: ['isUnique'] }, {}, 'own_field')).toEqual([
+      'Changed: whether two people can have the same value',
+    ]);
     expect(linesOf({ role: 'it_admin' })).toEqual(['Role: Admin']);
     expect(linesOf({ provider: 'hubspot' })).toEqual(['Connector: HubSpot']);
     expect(linesOf({ provider: 'google', changed: ['key'] })).toEqual([
@@ -440,6 +449,7 @@ describe('the details of a record', () => {
     expect(linesOf(details, {}, 'organisation')).toEqual([
       'Changed: organization name, sign-in, people, content',
     ]);
+    expect(linesOf({ changed: [] }, {}, 'organisation')).toEqual([]);
   });
 
   it('says what a rule for a sign-in group was before, for what changed only', () => {

@@ -1,29 +1,31 @@
 'use client';
 
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
-import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useRef, useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
-import { sameLook } from '../../../../_brand/palette';
+import { STANDARD_LOOK } from '../../../../_brand/palette';
 import { useFontDraft, type FontDraft } from '../_font/use-font-draft';
 import {
   changedPictures,
+  changesIn,
+  stateOf,
+  lookFor,
   choiceAfter,
   choiceOf,
-  lookFor,
   partsOf,
   picturesAfter,
   picturesOf,
-  sendAll,
   type Choice,
   type OnSaved,
   type Part,
   type Picked,
 } from './brand-parts';
-import type { PictureFailure } from './change';
-import { COPY, wordsFor } from './copy';
+import { COPY } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
+import { previewLook, type ColorEdits } from './palettes';
 import { usePictures, type Say } from './use-pictures';
+import { usePublish, usePublishEdits } from './use-publish';
 
 /** What was changed here and not saved. */
 export interface Unsaved {
@@ -38,6 +40,7 @@ export interface BrandDraft {
   theme: LearnerThemeId;
   /** What the page shows: the picture just chosen, else the one in use. */
   pictures: Record<PictureKind, string | null>;
+  reading: readonly PictureKind[];
   changed: boolean;
   /** What was changed here and not published. */
   changes: readonly PartOf[];
@@ -46,20 +49,21 @@ export interface BrandDraft {
   unsaved: Unsaved;
   busy: boolean;
   message: Message;
-  /** Going back to the color in use brings back the accent in use with it. */
+  /** Setup still offers one color. */
   setColor: (mainColor: string) => void;
+  explicitGold?: boolean;
+  setLook: (look: BrandLook, edits?: ColorEdits) => void;
+  suggestLook: (colors: Partial<BrandLook>) => void;
   setTheme: (theme: LearnerThemeId) => void;
-  pick: (kind: PictureKind, file: File) => Promise<void>;
+  pick: ReturnType<typeof usePictures>['pick'];
+  prepare: ReturnType<typeof usePictures>['prepare'];
   /**
    * Watches the files that are read from now on. What it gives waits for them, also for those that
    * are chosen meanwhile, and says false when one could not be read.
    */
   watchReads: () => () => Promise<boolean>;
   remove: (kind: PictureKind) => void;
-  /**
-   * True once nothing that was read is left to save. It does not wait for a file that is still
-   * being read: what is live is said at once.
-   */
+  /** True once nothing that was read is left to save. */
   publish: () => Promise<boolean>;
   /** As of now, also for a function that began before the last change. */
   isAllLive: () => boolean;
@@ -84,79 +88,21 @@ function useChoice(first: Choice, say: Say) {
     say(null);
     change({ ...now.current, ...part });
   };
-  return { choice, now, change, edit };
+  const setLook: BrandDraft['setLook'] = (look, edits) => {
+    const mainOnly = edits && edits.accentColor === undefined;
+    const explicitGold = mainOnly
+      ? now.current.explicitGold
+      : edits?.accentColor === STANDARD_LOOK.accentColor;
+    edit({ look, explicitGold });
+  };
+  const suggestLook = (colors: Partial<BrandLook>) => {
+    const current = now.current;
+    change({ ...current, look: previewLook(current.look, colors, current.explicitGold) });
+  };
+  return { choice, now, change, edit, setLook, suggestLook };
 }
 
 type PartsNow = () => readonly Part[];
-
-const messageOf = (failure: PictureFailure, someSaved: boolean): NonNullable<Message> => ({
-  tone: 'failed',
-  text: wordsFor(failure, someSaved),
-  reload: failure.kind === 'company_changed',
-  unsure: failure.kind === 'unreachable',
-});
-
-/** Sends the changes and tells what came of it. */
-function usePublish(
-  setMessage: Dispatch<SetStateAction<Message>>,
-  partsNow: PartsNow,
-  onSaved: OnSaved,
-) {
-  const [busy, setBusy] = useState(false);
-  /** Sent, and the answer is not here: not live yet, whatever was chosen since. */
-  const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
-  /** That an answer was lost. Until another one comes, nobody here knows what is live. */
-  const [unsure, setUnsure] = useState<Message>(null);
-  const publish = async (): Promise<boolean> => {
-    const parts = partsNow();
-    setBusy(true);
-    setOnWay(parts.map(({ of }) => of));
-    setMessage(null);
-    let someSaved = false;
-    const result = await sendAll(parts, (part, brand, sent) => {
-      someSaved = true;
-      setUnsure(null);
-      setOnWay((before) => before.filter((of) => of !== part.of));
-      onSaved(part, brand, sent);
-    });
-    setBusy(false);
-    setOnWay([]);
-    if (result?.kind === 'done') {
-      // Why another file could not be read, said meanwhile, is not lost.
-      setMessage((before) => before ?? { tone: 'done', text: COPY.published });
-      return partsNow().length === 0;
-    }
-    if (result) {
-      const failed = messageOf(result, someSaved);
-      setMessage(failed);
-      setUnsure((before) => (failed.unsure ? failed : before));
-    }
-    return result === null;
-  };
-  return { busy, onWay, unsure, publish };
-}
-
-/** What was sent and has no answer yet, and what was changed here. */
-const changesIn = (onWay: readonly PartOf[], waiting: readonly Part[]): readonly PartOf[] => [
-  ...new Set([...onWay, ...waiting.map(({ of }) => of)]),
-];
-
-type State = Pick<BrandDraft, 'changes' | 'changed' | 'liveTheme' | 'unsaved'>;
-
-/** What was changed here and is not live, beside what is. */
-function stateOf(
-  { look }: Choice,
-  inUse: Choice,
-  pictures: Picked,
-  changes: readonly PartOf[],
-): State {
-  return {
-    changes,
-    changed: changes.length > 0,
-    liveTheme: inUse.theme,
-    unsaved: { look: sameLook(look, inUse.look) ? null : look, pictures },
-  };
-}
 
 /** The brand in use, and what was chosen here since. */
 function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
@@ -166,7 +112,7 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
   const pictures = usePictures(say);
   const font = useFontDraft(live, () => say(null));
   const partsIn = (choice: Choice, picked: Picked, inUse: BrandView) =>
-    partsOf(choice, choiceOf(inUse, fallback), changedPictures(picked, inUse));
+    partsOf(choice, choiceOf(inUse, fallback), changedPictures(picked, inUse), inUse.iconVersion);
   const onSaved: OnSaved = ({ picture, of }, brand, sent) => {
     if (of === 'font') {
       return;
@@ -174,6 +120,10 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
     const [before, now] = [choiceOf(live.current, fallback), choiceOf(brand, fallback)];
     chosen.change(choiceAfter(chosen.now.current, before, now, sent));
     pictures.change(picturesAfter(pictures.now.current, live.current, sent));
+    // A different save must not silently rebase an unsaved icon, even on a retry.
+    if (of !== 'icon' && pictures.editingIcon()) {
+      brand = { ...brand, icon: live.current.icon, iconVersion: live.current.iconVersion };
+    }
     live.current = brand;
     setSaved(brand);
     if (picture) {
@@ -196,41 +146,62 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
  * The brand in use, what was changed here and not published, and what came of publishing.
  * `fallback` is the theme learners see while none was picked.
  */
-export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDraft {
+export function useBrand(
+  current: BrandView,
+  fallback: LearnerThemeId,
+  waitForPictures = false,
+): BrandDraft {
   const [message, setMessage] = useState<Message>(null);
-  const draft = useChosen(current, fallback, setMessage);
+  const edits = usePublishEdits(setMessage);
+  const draft = useChosen(current, fallback, edits.say);
   const { saved, chosen, pictures, waiting, partsNow, onSaved, font } = draft;
-  const { busy, onWay, unsure, publish } = usePublish(setMessage, partsNow, onSaved);
-  const { choice, edit } = chosen;
+  const { busy, onWay, unsure, publish } = usePublish({
+    setMessage,
+    partsNow,
+    onSaved,
+    beforeSend: waitForPictures ? edits.waitFor(pictures.pendingReads) : undefined,
+  });
   const inUse = choiceOf(saved, fallback);
+  return {
+    ...chosen.choice,
+    font,
+    busy,
+    ...stateOf(chosen.choice, inUse, pictures.picked, changesIn(onWay, waiting)),
+    message: message ?? unsure,
+    pictures: picturesOf(pictures.picked, saved),
+    ...brandActions(draft, edits, inUse, unsure),
+    publish,
+    isAllLive: () => partsNow().length === 0,
+  };
+}
+
+function brandActions(
+  { chosen, pictures, font, saved }: ReturnType<typeof useChosen>,
+  edits: ReturnType<typeof usePublishEdits>,
+  inUse: Choice,
+  unsure: Message,
+) {
   const goBack = (next: Message) => {
     chosen.change(inUse);
     pictures.clear();
     font.clear();
-    setMessage(next);
+    edits.track(edits.say)(next);
   };
-  const state = stateOf(choice, inUse, pictures.picked, changesIn(onWay, waiting));
   return {
-    ...choice,
-    font,
-    busy,
-    ...state,
-    message: message ?? (state.changed ? null : unsure),
-    pictures: picturesOf(pictures.picked, saved),
-    setColor: (mainColor) => edit({ look: lookFor(mainColor, saved) }),
-    setTheme: (theme) => edit({ theme }),
+    setColor: (mainColor: string) => chosen.edit({ look: lookFor(mainColor, saved) }),
+    reading: pictures.reading,
+    setLook: chosen.setLook,
+    suggestLook: edits.track(chosen.suggestLook),
+    setTheme: (theme: LearnerThemeId) => chosen.edit({ theme }),
     pick: pictures.pick,
+    prepare: (kind: PictureKind, file: File) =>
+      edits.prepare(pictures.prepare(kind, file, saved.iconVersion ?? 'none')),
     watchReads: pictures.watchReads,
-    remove: (kind) => {
-      setMessage(null);
-      pictures.remove(kind);
-    },
-    publish,
-    isAllLive: () => partsNow().length === 0,
+    remove: pictures.remove,
     reset: () => goBack(null),
     undo: () => goBack(unsure ?? { tone: 'done', text: COPY.undone }),
-    putBack: (unsaved) => {
-      edit(unsaved.look ? { look: unsaved.look } : {});
+    putBack: (unsaved: Unsaved) => {
+      chosen.edit(unsaved.look ? { look: unsaved.look } : {});
       pictures.putBack(unsaved.pictures);
     },
   };

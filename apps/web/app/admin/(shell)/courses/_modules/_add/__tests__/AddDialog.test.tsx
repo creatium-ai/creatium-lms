@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,17 @@ import { applyChange } from '../../changes';
 import { draftOf, FIRST_DRAFT, type Draft } from '../../draft';
 import { EDITOR_COPY, LIMIT_COPY } from '../../editor-copy';
 import { ModulesEditor } from '../../ModulesEditor';
-import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, ROW, TILE, TITLE } from '../add-copy';
+import { AddDialog } from '../AddDialog';
+import {
+  ADD_COPY as C,
+  ADD_LABEL,
+  ADDRESS_ERRORS,
+  ROW,
+  SETTINGS_TEXT,
+  TILE,
+  TITLE,
+} from '../add-copy';
+import { EMPTY_ITEM } from '../../item-form';
 import type { LinkedKind, Tiled } from '../choices';
 
 const item = vi.hoisted(() => ({ addItemAction: vi.fn() }));
@@ -49,7 +59,7 @@ const lessons = () => latest.flatMap(({ items }) => items);
 const focused = () => document.activeElement;
 const told = () => screen.getByRole('dialog').textContent;
 
-async function open(start: Draft = FIRST_DRAFT, module = 'Untitled'): Promise<void> {
+async function open(start: Draft = FIRST_DRAFT, module = 'Module 1'): Promise<void> {
   renderInTheme(<Held start={start} />);
   await press(EDITOR_COPY.addItemTo(module));
 }
@@ -69,6 +79,8 @@ describe('the first step', () => {
     await open();
     expect(screen.getByRole('dialog', { name: C.ask })).toBeTruthy();
     expect(focused()?.textContent).toBe(C.ask);
+    // Its module has no name, so its place is said once.
+    expect(screen.getByText('Module 1')).toBeTruthy();
     const tiles = [...document.querySelectorAll('[data-choice]')].map((one) => one.textContent);
     expect(tiles).toEqual([
       TILE.link.name,
@@ -84,6 +96,27 @@ describe('the first step', () => {
     ]);
     expect(screen.queryByRole('textbox', { name: C.link })).toBeNull();
     expect(screen.queryByRole('button', { name: C.back })).toBeNull();
+  });
+
+  it('knows the place of its module after a save, which makes every module anew', () => {
+    const [basics, practice] = theModules().modules;
+    const stored = { modules: [basics!, { ...practice!, title: 'Untitled' }] };
+    const nothing = vi.fn();
+    renderInTheme(
+      <AddDialog
+        draft={draftOf(stored)}
+        module={draftOf(stored)[1]!}
+        packages={packages}
+        onSave={nothing}
+        onInto={nothing}
+        onUploaded={nothing}
+        onWrite={nothing}
+        onClose={nothing}
+        returnFocus={{ current: null }}
+      />,
+    );
+    expect(screen.getByText('Module 2')).toBeTruthy();
+    expect(screen.queryByText('Module 0')).toBeNull();
   });
 
   it('calls every card by all that is written on it, so it can be asked for by voice', async () => {
@@ -116,6 +149,43 @@ describe('the first step', () => {
     expect(item.addItemAction).not.toHaveBeenCalled();
     expect(lessons()[0]?.content).toMatchObject({ kind: 'link', activity: 'coach' });
   });
+
+  it.each(['tile', 'paste'] as const)(
+    'adds once when six %s add clicks arrive before React renders',
+    async (flow) => {
+      const field = flow === 'tile' ? C.link : 'Paste a link or embed code';
+      const name = flow === 'tile' ? ADD_LABEL.link : 'Add lesson';
+      if (flow === 'tile') {
+        await openAt('link');
+      } else {
+        await open();
+      }
+      type(field, 'https://example.org/guide');
+      if (flow === 'paste') {
+        await press('Add');
+      }
+      const submit = button(name);
+      act(() => {
+        for (let n = 0; n < 6; n += 1) {
+          submit.click();
+        }
+      });
+      expect(lessons()).toHaveLength(1);
+      expect(screen.queryByRole('alert')).toBeNull();
+      if (flow === 'tile') {
+        expect(focused()).toBe(box(C.link));
+      }
+      type(field, 'https://example.org/another');
+      if (flow === 'paste') {
+        await press('Add');
+      }
+      await press(flow === 'tile' ? EDITOR_COPY.added : name);
+      expect(lessons()).toMatchObject([
+        { content: { url: 'https://example.org/guide' } },
+        { content: { url: 'https://example.org/another' } },
+      ]);
+    },
+  );
 
   it('only saves a requested copy and keeps both forms intact if the library refuses', async () => {
     item.addItemAction
@@ -166,7 +236,7 @@ describe('a lesson by its link or embed code', () => {
       type(C.link, CALL);
       type(C.name, 'First call');
       expect(told()).toContain(`${TILE[kind].name}, link`);
-      expect(told()).toContain('First call, in Untitled');
+      expect(told()).toContain('First call, in Module 1');
       await press(ADD_LABEL[kind]);
       expect(lessons()).toMatchObject([
         {
@@ -252,7 +322,7 @@ describe('a lesson by its link or embed code', () => {
 
   it.each<[LinkedKind, string, string]>([
     ['coach', '', ADDRESS_ERRORS.link],
-    ['link', 'learn.example.org', ADDRESS_ERRORS.scheme],
+    ['link', 'guide', ADDRESS_ERRORS.scheme],
     ['roleplay', '<iframe title="A roleplay"></iframe>', ADDRESS_ERRORS.code],
   ])('is not added as a %s at "%s", which says what to do', async (kind, address, words) => {
     await openAt(kind);
@@ -267,6 +337,36 @@ describe('a lesson by its link or embed code', () => {
     expect(screen.queryByText(words)).toBeNull();
   });
 });
+
+it('says what was wrong with an address until another one is typed', async () => {
+  await openAt('coach');
+  await press(ADD_LABEL.coach);
+  expect(screen.getByText(ADDRESS_ERRORS.link)).toBeTruthy();
+  type(C.name, 'First call');
+  expect(screen.getByText(ADDRESS_ERRORS.link)).toBeTruthy();
+  type(C.link, CALL);
+  expect(screen.queryByText(ADDRESS_ERRORS.link)).toBeNull();
+});
+
+it('takes an address without its https://, and plays a video in the course all the same', async () => {
+  await openAt('video');
+  type(C.link, WATCH.replace('https://', ''));
+  await press(ADD_LABEL.video);
+  expect(lessons()[0]?.content).toMatchObject({ url: WATCH, openIn: 'frame' });
+});
+
+it.each(['', 'https://'])(
+  'has the settings of a video file at an address with "%s"',
+  async (scheme) => {
+    await openAt('video');
+    type(C.link, `${scheme}files.example.org/talk.mp4`);
+    expect(told()).toContain(SETTINGS_TEXT.file(EMPTY_ITEM.percent));
+    expect(box(C.link)).toHaveProperty('value', `${scheme}files.example.org/talk.mp4`);
+    await press(ADD_LABEL.video);
+    const content = { kind: 'video', url: 'https://files.example.org/talk.mp4' };
+    expect(lessons()[0]?.content).toMatchObject(content);
+  },
+);
 
 describe('"Change"', () => {
   it('sets where it opens, when it is done and what is said about it', async () => {
@@ -362,7 +462,7 @@ describe('one after the other', () => {
     expect(screen.queryByText(ADDRESS_ERRORS.link)).toBeNull();
     expect(button(EDITOR_COPY.added)).toBeTruthy();
     expect([focused(), box(C.link).value, box(C.name).value]).toEqual([box(C.link), '', '']);
-    expect(told()).toContain('First call added to Untitled.');
+    expect(told()).toContain('First call added to Module 1.');
     type(C.link, `${CALL}/2`);
     expect(told()).not.toContain('First call added');
     await press(EDITOR_COPY.added);
@@ -385,7 +485,7 @@ describe('one after the other', () => {
     type(C.link, CALL);
     await press(ADD_LABEL.coach);
     await press(C.back);
-    expect(told()).toContain('coach.example.org/call added to Untitled.');
+    expect(told()).toContain('coach.example.org/call added to Module 1.');
     await press(EDITOR_COPY.done);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });

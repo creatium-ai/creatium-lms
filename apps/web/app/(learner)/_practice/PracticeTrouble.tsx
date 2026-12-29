@@ -2,8 +2,8 @@
 
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode } from 'react';
+import { useCalls } from '../_course/calls';
 import { NewTabLink } from '../_course/Video.styles';
-import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { Steps } from './Practice.styles';
 import type { Saving } from './refused-result';
 import type { PracticeResult } from './use-result';
@@ -17,8 +17,8 @@ interface PracticeTroubleProps {
 }
 
 /** Comes back to the list, not to this course: starting it there would replace this session. */
-const signInAddress = (path: string): string =>
-  `${path}?${new URLSearchParams({ returnTo: MY_COURSES_PATH }).toString()}`;
+const signInAddress = (path: string, returnTo: string): string =>
+  `${path}?${new URLSearchParams({ returnTo }).toString()}`;
 
 function InNewTab({ href, children }: { href: string; children: ReactNode }): JSX.Element {
   return (
@@ -42,13 +42,14 @@ interface HeldProps {
 }
 
 function SignedOut({ signInPath, onSave }: HeldProps): JSX.Element {
+  const { home } = useCalls();
   return (
     <Notice tone="warning">
       Your sign-in ended before your result was saved. Keep this page open, sign in again in a new
       tab, then save it here.
       <Steps>
         {signInPath === null ? null : (
-          <InNewTab href={signInAddress(signInPath)}>Sign in in a new tab</InNewTab>
+          <InNewTab href={signInAddress(signInPath, home.href)}>Sign in in a new tab</InNewTab>
         )}
         <SaveAgain onClick={onSave} />
       </Steps>
@@ -57,12 +58,13 @@ function SignedOut({ signInPath, onSave }: HeldProps): JSX.Element {
 }
 
 function Unsure({ onSave }: Pick<HeldProps, 'onSave'>): JSX.Element {
+  const { home } = useCalls();
   return (
     <Notice tone="warning">
       Either somebody else is signed in now, or this course was started again since. If it is
       somebody else, sign out in a new tab, sign in as yourself, then save it here.
       <Steps>
-        <InNewTab href={MY_COURSES_PATH}>Open {MY_COURSES_TITLE} in a new tab</InNewTab>
+        <InNewTab href={home.href}>Open {home.title} in a new tab</InNewTab>
         <SaveAgain onClick={onSave} />
       </Steps>
     </Notice>

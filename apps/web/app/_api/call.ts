@@ -42,6 +42,7 @@ export interface ApiCall<T> {
   shape: z.ZodType<T>;
   /** For a call the API works on for longer before it answers; eight seconds otherwise. */
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 /** A call whose answer is read some other way than as JSON. */
 export type ApiAsk = Omit<ApiCall<unknown>, 'shape'>;
@@ -112,12 +113,13 @@ function requestOf(token: string, call: ApiAsk, company: ApiCallContext['company
   } else if (json !== undefined) {
     headers['content-type'] = 'application/json';
   }
+  const timeout = AbortSignal.timeout(call.timeoutMs ?? TIMEOUT_MS);
   return {
     method: call.method,
     headers,
     body: call.file?.bytes ?? json,
     cache: 'no-store',
-    signal: AbortSignal.timeout(call.timeoutMs ?? TIMEOUT_MS),
+    signal: call.signal ? AbortSignal.any([timeout, call.signal]) : timeout,
   };
 }
 

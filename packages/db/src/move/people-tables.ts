@@ -36,6 +36,7 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('organisation_id main_color accent_color updated_at'),
   },
   { table: schema.brandLogos, moves: PICTURE },
+  { table: schema.brandIcons, moves: PICTURE },
   { table: schema.learnerBackgrounds, moves: PICTURE },
   { table: schema.signInPictures, moves: PICTURE },
   { table: schema.adminHomePictures, moves: PICTURE },
@@ -89,6 +90,17 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.jobRoles,
     moves: columns('id organisation_id name source source_id created_at updated_at'),
+  },
+  {
+    table: schema.ownFields,
+    moves: columns(
+      `id organisation_id about name kind position is_unique managers_see revision created_at
+       updated_at`,
+    ),
+  },
+  {
+    table: schema.ownFieldOptions,
+    moves: columns('id organisation_id field_id field_kind name position created_at'),
   },
   {
     table: schema.roleSkillTargets,

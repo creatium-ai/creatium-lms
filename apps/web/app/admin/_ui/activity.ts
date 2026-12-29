@@ -123,6 +123,7 @@ const ENDS = new Set([
   'course.deleted',
   'course.deleted_for_good',
   'learning_path.deleted',
+  'own_field.deleted',
   'lti_tool.removed',
   'video_upload.cancelled',
   'video_upload.refused',

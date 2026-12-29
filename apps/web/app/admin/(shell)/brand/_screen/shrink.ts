@@ -1,4 +1,5 @@
 import {
+  ICON_MAX_EDGE,
   PICTURE_MAX_BYTES,
   PictureType,
   type BrandPictureKind,
@@ -24,6 +25,7 @@ const TRIES = {
     { edge: 1200, quality: 0.75 },
     { edge: 900, quality: 0.6 },
   ],
+  icon: [{ edge: ICON_MAX_EDGE, quality: 0.95 }],
   logo: [
     { edge: 640, quality: 0.95 },
     { edge: 320, quality: 0.9 },
@@ -41,14 +43,18 @@ const SVG = 'image/svg+xml';
 
 type Picture = ImageBitmap | HTMLImageElement;
 
-function draw(picture: Picture, edge: number): HTMLCanvasElement {
+function draw(picture: Picture, edge: number, square: boolean): HTMLCanvasElement {
   const longest = Math.max(picture.width, picture.height);
   // A drawing has no size of its own to lose, so a small one is drawn larger.
   const scale = picture instanceof HTMLImageElement ? edge / longest : Math.min(1, edge / longest);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(picture.width * scale));
-  canvas.height = Math.max(1, Math.round(picture.height * scale));
-  canvas.getContext('2d')?.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const width = Math.max(1, Math.round(picture.width * scale));
+  const height = Math.max(1, Math.round(picture.height * scale));
+  canvas.width = square ? Math.max(width, height) : width;
+  canvas.height = square ? canvas.width : height;
+  canvas
+    .getContext('2d')
+    ?.drawImage(picture, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
   return canvas;
 }
 
@@ -98,7 +104,7 @@ function base64Of(blob: Blob): Promise<string> {
 
 /** A photo may be as wide as a window; a logo never is. */
 export const shrinkFor = (kind: BrandPictureKind, file: File): Promise<PictureBody | null> =>
-  shrink(file, kind === 'logo' ? 'logo' : 'background');
+  shrink(file, kind === 'logo' || kind === 'icon' ? kind : 'background');
 
 /**
  * A chosen file as a picture small enough to send. Drawing it again also drops what a photo
@@ -108,7 +114,7 @@ export async function shrink(file: File, kind: ShrinkKind): Promise<PictureBody 
   try {
     const picture = await open(file);
     for (const { edge, quality } of TRIES[kind]) {
-      const blob = await encode(draw(picture, edge), kind, quality);
+      const blob = await encode(draw(picture, edge, kind === 'icon'), kind, quality);
       const type = PictureType.safeParse(blob?.type);
       if (blob && type.success && blob.size <= PICTURE_MAX_BYTES) {
         return { contentType: type.data, data: await base64Of(blob) };

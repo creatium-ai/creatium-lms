@@ -79,7 +79,7 @@ test('on a phone, the admin saves a video course as a draft, changes it and publ
   const courses = new CoursesPage(admin);
   await admin.setViewportSize(P.PHONE);
   await courses.startCourse('Product tour');
-  await courses.startItem('Untitled', 'Video');
+  await courses.startItem('Module 1', 'Video');
   await courses.dialogField('Link').fill(`${C.SITE}/tour.webm`);
   await courses.dialogField('Minutes').fill('0');
   await courses.dialogField('Seconds').fill('20');
@@ -93,7 +93,7 @@ test('on a phone, the admin saves a video course as a draft, changes it and publ
   await expect(courses.main.getByText(/Course saved as a draft/)).toBeVisible();
   await picture(admin, 'draft-phone');
   await courses.openTab('Details');
-  await courses.link(/^(Change|Edit details)$/).click();
+  await courses.editCourseDetails();
   await courses.field('Course name').fill(VIDEO);
   await courses.button('Save changes').click();
   await expect(courses.heading(VIDEO)).toBeVisible();

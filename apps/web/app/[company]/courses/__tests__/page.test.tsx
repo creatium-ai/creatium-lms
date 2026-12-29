@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
   vi.mocked(readCompany).mockResolvedValue({
     ok: true,
-    data: { name: 'Example School', look: null, logo: null, signIn: null },
+    data: { name: 'Example School', look: null, logo: null, icon: null, signIn: null },
   });
 });
 afterEach(() => {

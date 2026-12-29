@@ -3,8 +3,6 @@ import { cache } from 'react';
 import type { ApiResult } from '../../_api/call';
 import { listMyCourses } from '../../_api/learning';
 import type { MyCourse } from '../../_api/my-course';
-import { groupCourses } from '../_courses/path-groups';
-import { loadPaths } from '../_learning/paths';
 import { loadCourses, loadProfile } from '../_learning/load';
 import { skillsOf } from '../_learning/totals';
 import { findCourse, homeCourseOf } from './active-course';
@@ -34,7 +32,8 @@ async function readCourses(): Promise<Read | null> {
   let cursor: string | undefined;
   let kept: Read['kept'];
   for (let page = 0; page < MOST_PAGES; page += 1) {
-    const result = cursor === undefined ? await loadCourses() : await listMyCourses(cursor);
+    const result =
+      cursor === undefined ? await loadCourses(true) : await listMyCourses(cursor, undefined, true);
     if (!result.ok) {
       return null;
     }
@@ -52,23 +51,23 @@ async function readCourses(): Promise<Read | null> {
 }
 
 // One read per request, shared by Home and the independently streamed reminders.
-const homeInputs = cache(() => Promise.all([readCourses(), loadPaths()]));
+const homeInputs = cache(readCourses);
 
 /** Look past the picker without adding hundreds of cards to the browser payload.
  * A failed later page must not take the visible courses off Home. */
 export async function loadOlderDue() {
-  const [read, paths] = await homeInputs();
+  const read = await homeInputs();
   let cursor = read?.nextCursor ?? null;
   const seen = new Set<string>();
   let due: CourseCard[] = [];
   while (cursor !== null && !seen.has(cursor) && seen.size < MOST_PAGES) {
     seen.add(cursor);
-    const page = await listMyCourses(cursor);
+    const page = await listMyCourses(cursor, undefined, true);
     if (!page.ok) {
       break;
     }
     const { items, nextCursor } = page.data;
-    const cards = courseCards(items, groupCourses(items, paths).groups);
+    const cards = courseCards(items);
     due = earliestDue([...due, ...cards]);
     cursor = nextCursor;
   }
@@ -86,18 +85,17 @@ interface HomeChoice {
 
 /** The course asked for, else the one they picked before, else the last one, else a started one. */
 async function homeCourses({ asked, bySoonest, last }: HomeChoice): Promise<HomeCourses> {
-  const [read, paths] = await homeInputs();
+  const read = await homeInputs();
   if (read === null) {
     return { courses: null, hasMore: false, hasFinishedAll: false, active: null };
   }
   const { items, nextCursor, kept } = read;
   const hasMore = nextCursor !== null;
-  const { groups } = groupCourses(items, paths);
   const wanted = asked ?? kept ?? (await last);
   const found = wanted === undefined ? null : await findCourse(wanted, items);
-  const chosen = found ?? firstOf(items, bySoonest, groups);
+  const chosen = found ?? firstOf(items, bySoonest);
   return {
-    courses: courseCards(items, groups),
+    courses: courseCards(items),
     hasHistory: items.length > 0,
     hasMore,
     hasFinishedAll: !hasMore && isAllFinished(items),

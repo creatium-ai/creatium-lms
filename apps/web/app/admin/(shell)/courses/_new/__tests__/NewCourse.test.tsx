@@ -381,6 +381,7 @@ describe('saving a new course', () => {
     expect(details.getByRole('heading', { name: 'Price talk' })).toBeTruthy();
     const curriculum = within(screen.getByRole('region', { name: 'Curriculum' }));
     expect(curriculum.getByText('learn.example.org/price-talk')).toBeTruthy();
+    expect(curriculum.getByRole('heading', { level: 3 }).textContent).toBe('Module 11 lesson');
     await press(/^Publish/);
     expect(addCourseAction).toHaveBeenCalledWith(expect.objectContaining({ title: 'Price talk' }));
     const content = { kind: 'link', url: PAGE, completionRule: 'on_confirm' };
@@ -457,10 +458,16 @@ describe('saving a new course', () => {
     await toContent();
     await addPage();
     await press(NEW_COPY.toPreview);
+    expect(screen.getByText('Draft', { exact: true })).toBeTruthy();
     await press(/^Save/);
     expect(screen.getByRole('alert').textContent).toMatch(/published this course in the meantime/);
+    expect(screen.getByText('Published', { exact: true })).toBeTruthy();
+    expect(screen.queryByText('Draft', { exact: true })).toBeNull();
     expect(router.push).not.toHaveBeenCalled();
-    await press(/^Save/);
+    expect(screen.queryByRole('button', { name: /^Publish/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Save as draft/ })).toBeNull();
+    await press('Save live changes');
+    expect(publishCourseAction).not.toHaveBeenCalled();
     expect(saved()).toMatchObject([{ wasPublished: false }, { wasPublished: true }]);
     expect(router.push).toHaveBeenCalledTimes(1);
   });
@@ -531,16 +538,32 @@ describe('saving a new course', () => {
     expect(title()).toBe('Review and publish');
   });
 
-  it('goes back to the name when the server refuses it', async () => {
+  it.each([
+    ['title', 'Course name', 'Description'],
+    ['description', 'Description', 'Course name'],
+  ] as const)('returns to Details when the server refuses the %s', async (key, label, other) => {
+    const name = 'Price talk';
+    const description = 'How to talk about price.';
     vi.mocked(addCourseAction).mockResolvedValue({
       kind: 'invalid',
-      errors: { title: FIELD_ERRORS.title },
+      errors: { [key]: FIELD_ERRORS[key] },
     });
-    await toContent();
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    fill('Course name', name);
+    fill('Description', description);
+    await press(NEW_COPY.toContent);
     await press(STEP_NAME.preview);
     await press(/^Save/);
+
+    const error = await screen.findByText(FIELD_ERRORS[key]);
     expect(title()).toBe(NEW_COPY.detailsTitle);
-    expect(screen.getByText(FIELD_ERRORS.title)).toBeTruthy();
+    expect(field('Course name')).toHaveProperty('value', name);
+    expect(field('Description')).toHaveProperty('value', description);
+    expect(field(label).getAttribute('aria-invalid')).toBe('true');
+    const describedBy = field(label).getAttribute('aria-describedby')?.split(/\s+/);
+    expect(describedBy?.some((id) => document.getElementById(id)?.contains(error))).toBe(true);
+    expect(field(other).getAttribute('aria-invalid')).not.toBe('true');
+    expect(router.push).not.toHaveBeenCalled();
   });
 });
 
@@ -719,6 +742,22 @@ describe('a new course that was left unfinished', () => {
       expect(notice()).not.toBeNull();
     },
   );
+
+  it('starts a fresh draft after a restored course was published elsewhere', async () => {
+    await toContent();
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    leaveAndReturn();
+    vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
+    await press(/^Save/);
+    expect(screen.getByText('Published')).toBeTruthy();
+    await press(NEW_COPY.startAgain);
+    fill('Course name', 'Another course');
+    await press(NEW_COPY.toContent);
+    await press(STEP_NAME.preview);
+    expect(screen.getByText('Draft')).toBeTruthy();
+    expect(screen.queryByText('Published')).toBeNull();
+  });
 
   it('cannot be started again while it is being saved', async () => {
     let answer: (result: SaveResult) => void = () => undefined;

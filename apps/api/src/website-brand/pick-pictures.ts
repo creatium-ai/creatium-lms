@@ -12,7 +12,9 @@ export const SVG = 'image/svg+xml';
 
 /** What a website sent. */
 export interface Fetched {
-  logos: readonly ({ svg: string } | { type: string; bytes: Uint8Array } | undefined)[];
+  logos: readonly (
+    { svg: string } | { type: string; bytes: Uint8Array; icon?: boolean } | undefined
+  )[];
   photos: readonly Uint8Array[];
 }
 
@@ -35,17 +37,25 @@ const bufferOf = (bytes: Uint8Array): Buffer =>
 const drawing = (svg: string | undefined): WebsiteLogo | undefined =>
   svg === undefined ? undefined : { contentType: SVG, data: Buffer.from(svg).toString('base64') };
 
-function logoOf(logo: Fetched['logos'][number]): WebsiteLogo | undefined {
+function fits({ width, height }: Measured, forIcon: boolean): boolean {
+  return (
+    width * height <= MOST_PIXELS &&
+    (forIcon ? width === height && width >= 32 : width >= LEAST_LOGO)
+  );
+}
+
+function logoOf(logo: Fetched['logos'][number], forIcon = false): WebsiteLogo | undefined {
   if (!logo || 'svg' in logo) {
     return drawing(logo?.svg);
   }
   const bytes = bufferOf(logo.bytes);
   if (logo.type === SVG) {
-    return drawing(cleanSvgFile(bytes.toString('utf8')));
+    return drawing(cleanSvgFile(bytes.toString('utf8'), forIcon));
   }
   const size = measured(bytes);
-  const isUseful = size && size.width >= LEAST_LOGO && size.width * size.height <= MOST_PIXELS;
-  return isUseful ? { contentType: size.contentType, data: bytes.toString('base64') } : undefined;
+  return size && fits(size, forIcon)
+    ? { contentType: size.contentType, data: bytes.toString('base64') }
+    : undefined;
 }
 
 function isPhoto({ width, height, isGraphic }: Measured, bytes: number): boolean {
@@ -65,6 +75,18 @@ function photoOf(given: Uint8Array): WebsitePhoto | undefined {
   return { contentType, width, height, data: bytes.toString('base64') };
 }
 
+function iconOf(logos: Fetched['logos']): WebsiteLogo | undefined {
+  for (const logo of logos) {
+    if (logo && 'icon' in logo && logo.icon) {
+      const icon = logoOf(logo, true);
+      if (icon) {
+        return icon;
+      }
+    }
+  }
+  return undefined;
+}
+
 /** The logos and photos that will do, from what a website sent. No picture is opened here. */
 export function pickPictures({ logos, photos }: Fetched): WebsitePictures {
   const kept: WebsitePhoto[] = [];
@@ -77,9 +99,10 @@ export function pickPictures({ logos, photos }: Fetched): WebsitePictures {
     }
   }
   const useful = logos
-    .map(logoOf)
+    .map((logo) => logoOf(logo))
     .filter((logo) => logo !== undefined)
     // A page often has its logo twice, for wide and for narrow screens.
     .filter(({ data }, at, all) => all.findIndex((other) => other.data === data) === at);
-  return { logos: useful.slice(0, MOST_WEBSITE_LOGOS), photos: kept };
+  const icon = iconOf(logos);
+  return { ...(icon && { icon }), logos: useful.slice(0, MOST_WEBSITE_LOGOS), photos: kept };
 }

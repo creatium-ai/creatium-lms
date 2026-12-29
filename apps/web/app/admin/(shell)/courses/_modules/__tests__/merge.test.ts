@@ -104,7 +104,7 @@ describe('doing it again on what someone else saved in between', () => {
   });
 
   it('puts an item added to a course that was empty into a module of its own', () => {
-    const first = { key: 'new-1', title: 'Untitled' };
+    const first = { key: 'new-1', title: '' };
     const mine = again(STORED, [{ do: 'add_item', home: first, item: item('new-2') }]);
     expect(shape(mine)).toBe('m1: a b | m2: c | new-1: new-2');
     expect(shape(again(FIRST_DRAFT, []))).toBe('new-1: ');
@@ -148,6 +148,12 @@ describe('doing it again on what someone else saved in between', () => {
       ...NO_CLASHES,
       shown: ['Mine', 'Mine too', 'Kept'],
     });
+  });
+
+  it('names a module that lost its name by its place', () => {
+    const sides = { base: STORED, stored: theirs(rename('m2', 'Theirs')) };
+    const { draft } = redo(sides, [rename('m2', '')]);
+    expect(clashesOf(sides, draft, draft)).toEqual({ ...NO_CLASHES, shown: ['Module 2'] });
   });
 
   it('names what was typed here in something they removed', () => {

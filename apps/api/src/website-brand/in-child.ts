@@ -1,6 +1,6 @@
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { type Given, type Found, type Job } from './jobs.js';
+import { type Given, type Found, type Job, type RunJob } from './jobs.js';
 import { TookTooLong, turns } from './turns.js';
 
 /** What the website may cost: the time to read it, and the memory. */
@@ -29,11 +29,17 @@ const start = () =>
   });
 
 /** One job in a process of its own, which is ended with it. */
-function runOne(job: Job, given: unknown, maxMs: number): Promise<unknown> {
+function runOne(job: Job, given: unknown, maxMs: number, signal?: AbortSignal): Promise<unknown> {
+  if (signal?.aborted) {
+    throw new TookTooLong();
+  }
   const child = start();
   let timer: NodeJS.Timeout | undefined;
+  let stop: () => void;
   const found = new Promise<unknown>((resolve, reject) => {
     const late = () => reject(new TookTooLong());
+    stop = late;
+    signal?.addEventListener('abort', stop, { once: true });
     // Before it is ready, what goes wrong is ours. This changes nothing once it was.
     let fail = () => reject(new Error('The process that reads websites did not start'));
     child.on('error', () => fail());
@@ -49,6 +55,7 @@ function runOne(job: Job, given: unknown, maxMs: number): Promise<unknown> {
   });
   return found.finally(() => {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
     child.kill('SIGKILL');
   });
 }
@@ -58,6 +65,14 @@ export async function inChild<J extends Job>(
   job: J,
   given: Given<J>,
   maxMs = MOST_MS,
+  signal?: AbortSignal,
 ): Promise<Found<J> | undefined> {
-  return (await inTurn({}, () => runOne(job, given, maxMs))) as Found<J> | undefined;
+  return (await inTurn({}, () => runOne(job, given, maxMs, signal), signal)) as
+    Found<J> | undefined;
 }
+
+/** Cancel waiting and running parsers as soon as the caller leaves. */
+export const jobsUntil =
+  (gone: AbortSignal): RunJob =>
+  (job, given) =>
+    inChild(job, given, MOST_MS, gone);

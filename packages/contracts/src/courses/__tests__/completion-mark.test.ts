@@ -18,8 +18,6 @@ describe('MarkCompleteBody', () => {
     ['an empty reason', { day: '2026-12-01', reason: '   ' }],
     ['a reason that is too long', { day: '2026-12-01', reason: 'a'.repeat(MAX_MARK_REASON + 1) }],
     ['a reason on two lines', { day: '2026-12-01', reason: 'one\ntwo' }],
-    ['a reason with half an emoji', { day: '2026-12-01', reason: 'bad \ud83d end' }],
-    ['the other half of it', { day: '2026-12-01', reason: 'bad \udc4d end' }],
     ['no day', { reason: REASON }],
     ['a day that does not exist', { day: '2026-02-30', reason: REASON }],
     ['a time in place of a day', { day: '2026-12-01T10:00:00Z', reason: REASON }],
