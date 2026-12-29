@@ -58,7 +58,7 @@ async function creatium(): Promise<string | null> {
     return null;
   }
   const { status, key } = answer.data;
-  return status === 'ready' && key && !key.unreadable ? 'Connected' : NOT_SET_UP;
+  return status === 'ready' && key && !key.unreadable ? 'Key saved' : NOT_SET_UP;
 }
 
 async function connectors(): Promise<string | null> {

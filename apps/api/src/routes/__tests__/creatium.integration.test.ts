@@ -111,6 +111,7 @@ describe('checking a key', () => {
   it.each([
     [401, 'key_refused'],
     [403, 'no_access'],
+    [402, 'limit_reached'],
     [429, 'limit_reached'],
     [503, 'unreachable'],
   ])('says what a %i means', async (status, result) => {

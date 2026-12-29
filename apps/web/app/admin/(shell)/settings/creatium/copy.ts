@@ -28,8 +28,10 @@ export const CHECKED: Readonly<Record<CreatiumCheckResult['result'], string>> = 
   key_refused:
     'Creatium refused this key. Check that it is whole and still active, and that your plan includes API access.',
   no_access: 'Creatium knows this key, but its account may not be used this way.',
-  limit_reached: 'The Creatium account has reached a limit. Wait a minute, then try again.',
-  unreachable: 'Creatium did not answer. Check that the server can reach it, then try again.',
+  limit_reached:
+    'The Creatium account is out of tokens or has reached a limit. Look at the account, or wait a minute and try again.',
+  unreachable:
+    'No usable answer from Creatium. Check that the server can reach it at the right address, then try again.',
 };
 
 export const FAILURES: Readonly<Record<CreatiumFailure, string>> = {
