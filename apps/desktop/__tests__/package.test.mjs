@@ -63,6 +63,7 @@ test('the staged app includes the shared codec and the button-free waiting page'
   const manifest = JSON.parse(await readFile(join(source, 'package.json'), 'utf8'));
   assert.equal(manifest.main, 'apps/desktop/packaging/entry.mjs');
   const desktop = join(source, 'apps', 'desktop');
+  await import(pathToFileURL(join(desktop, 'background', 'reader.mjs')).href);
   const html = await readFile(join(desktop, 'waiting.html'), 'utf8');
   assert.doesNotMatch(html, /<button|<input/);
   const { downloadName } = await import(

@@ -13,6 +13,12 @@ export const companyCookie =
 const firstCookies = 'fictional=one; lms_company=' + company;
 export const companyPage = '<script>localStorage.setItem("lms_open","' + company + '")</script>';
 
+export function accountList(request) {
+  const path = request.headers.cookie?.includes('fictional=one') ? '/one' : '/two';
+  return `<a href="/account/lms/open?id=${company}"><strong>Art school</strong>
+    <span data-address="wide">${request.headers.host}${path}</span></a>`;
+}
+
 export function serveCourses(request, response) {
   requests.push([request.url, request.headers['sec-fetch-site'], request.headers.cookie]);
   response.setHeader('Content-Type', 'application/json');

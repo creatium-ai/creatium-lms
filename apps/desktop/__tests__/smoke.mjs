@@ -10,7 +10,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect as check } from '@playwright/test';
 import { executablePath, port, openFixture, siteWindow } from './runtime.mjs';
-import { checkReminderSettings, companyCookie, companyPage, serveCourses } from './settings.mjs';
+import {
+  checkReminderSettings,
+  companyCookie,
+  companyPage,
+  serveCourses,
+  accountList,
+} from './settings.mjs';
 import { checkToday } from './today.mjs';
 
 const output = process.env.DESKTOP_EVIDENCE;
@@ -23,6 +29,8 @@ const server = createServer((request, response) => {
   response.setHeader('Content-Type', 'text/html');
   if (request.url.startsWith('/learner-api/me/courses?')) {
     serveCourses(request, response);
+  } else if (request.url === '/account/lms') {
+    response.end(accountList(request));
   } else if (request.url === '/entry/sample.html') {
     response.end(lesson);
   } else if (request.url === '/entry/sample.webp') {

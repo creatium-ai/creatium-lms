@@ -7,6 +7,7 @@ import { fromPage } from './frame.mjs';
 import { pageOf } from './page.mjs';
 import { navigate, shortcuts, state } from './actions.mjs';
 import { today } from '../background/panels.mjs';
+import { reminderCompany } from '../background/reader.mjs';
 import { show } from '../quick/desktop.mjs';
 
 const file = path.join(import.meta.dirname, 'bar.html');
@@ -18,9 +19,9 @@ function switcher(win, site, background) {
     type: /** @type {const} */ ('radio'),
     checked: address === site.data.address,
     click: async () => {
-      const error = await background.connect(address);
-      if (error) {
-        await background.warn(error);
+      const target = background.find(address);
+      if (target) {
+        await background.openHome(target);
       }
     },
   }));
@@ -61,7 +62,7 @@ export function attachBar(win, site, background) {
     }
     switch (action) {
       case 'state':
-        return current();
+        return checkedState(site, current);
       case 'retry':
         site.retry();
         return;
@@ -83,12 +84,28 @@ export function attachBar(win, site, background) {
   return win.loadFile(file);
 }
 
+async function checkedState(site, current) {
+  const state = current();
+  if (state.due) {
+    const company = await reminderCompany(site).catch(() => undefined);
+    state.due = company?.id === site.data.id && Boolean(site.data.id);
+  }
+  return state;
+}
+
 function watchBar(win, site, current) {
   const page = pageOf(win);
   const bar = win.webContents;
-  const update = () => {
-    if (!bar.isDestroyed() && !page.isDestroyed() && bar.getURL()) {
-      bar.send('bar-state', current());
+  let revision = 0;
+  const live = () => !bar.isDestroyed() && !page.isDestroyed() && bar.getURL();
+  const update = async () => {
+    const pending = ++revision;
+    if (!live()) {
+      return;
+    }
+    const state = await checkedState(site, current);
+    if (pending === revision && live()) {
+      bar.send('bar-state', state);
     }
   };
   for (const name of [
@@ -114,7 +131,7 @@ function watchDeadlines(win, site) {
     if (!win.isVisible() || destination(origin, page.getURL()) !== 'inside') {
       return;
     }
-    if (!site.data.signedOut && !site.data.options?.enabled) {
+    if (site.data.id && !site.data.signedOut && !site.data.options?.enabled) {
       void site.monitor.refresh().catch(() => {});
     }
   };

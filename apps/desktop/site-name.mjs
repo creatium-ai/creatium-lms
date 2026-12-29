@@ -1,4 +1,5 @@
 import { pageOf } from './chrome/page.mjs';
+import { name as fallback } from './brand.mjs';
 import { URL } from 'node:url';
 
 export function cleanName(value) {
@@ -69,13 +70,35 @@ export function watchName(win, data, commit) {
   const page = pageOf(win);
   const changed = () => {
     const name = updateTitle(win, data);
-    if (!data.publicName && name && !data.name) {
-      data.name = name;
-      commit();
+    if (!data.name && page.getURL() === data.address) {
+      saveName(data, name, commit);
     }
   };
   page.on('did-finish-load', changed);
   page.on('did-navigate-in-page', changed);
   page.on('page-title-updated', changed);
   changed();
+}
+
+export function saveName(data, name, renamed) {
+  if (!data.publicName && name && name !== fallback && name !== data.name) {
+    data.name = name;
+    renamed?.();
+  }
+}
+
+export function pageLabel({ win, saved }) {
+  if (!win) {
+    return saved?.label();
+  }
+  const name = pageName(pageOf(win), saved.data);
+  return name && name === saved.data.name ? saved.label() : name || siteDetails(saved.data).host;
+}
+
+export function consistentName(data, id, name) {
+  const home = data.homeId ?? data.id;
+  if (!name || !data.name || !home) {
+    return true;
+  }
+  return (id === home) === (name === data.name);
 }

@@ -3,8 +3,8 @@ import path from 'node:path';
 import { URL } from 'node:url';
 import { app, Menu, clipboard, dialog, shell } from 'electron';
 import { pageOf } from '../chrome/page.mjs';
-import { pageName } from '../site-name.mjs';
-import { pageCompany } from '../background/open.mjs';
+import { consistentName, pageName } from '../site-name.mjs';
+import { companyCookie, confirmPage, pageCompany } from '../background/company.mjs';
 import { destination } from '../address.mjs';
 import { learningTime } from './event.mjs';
 import { Subscription, learner } from './link.mjs';
@@ -87,17 +87,18 @@ function bindCalendar(win, owner, page, snapshot, data) {
   const { origin, title, name, live } = snapshot;
   const company = { title, id: undefined };
   let disposed = false;
-  const current = async () => {
-    const id = company.id && !disposed && live() && (await verifiedCompany(page, origin));
+  const current = async (checkServer = true) => {
+    const id =
+      company.id && !disposed && live() && (await verifiedCompany(page, origin, checkServer));
     if (!id || id !== company.id || !live() || disposed) {
       company.id = undefined;
       return false;
     }
     return true;
   };
-  const link = new Subscription(origin, learner(page, origin, company, current), (url) =>
-    clipboard.writeText(url),
-  );
+  // Each link operation already makes its own scoped API call.
+  const call = learner(page, origin, company, () => current(false));
+  const link = new Subscription(origin, call, (url) => clipboard.writeText(url));
   const unwatch = watchOwner(win, owner, link);
   const ready = verifiedCompany(page, origin).then((id) => {
     if (id && !disposed && live() && consistentName(data, id, name)) {
@@ -116,22 +117,19 @@ function bindCalendar(win, owner, page, snapshot, data) {
   };
 }
 
-function consistentName(data, id, name) {
-  if (!data.publicName || !data.homeId) {
-    return true;
-  }
-  return (id === data.homeId) === (name === data.name);
-}
-
-async function verifiedCompany(page, origin) {
+async function verifiedCompany(page, origin, checkServer = true) {
   try {
     const url = origin + '/learner-api/me/calendar-link';
-    const [cookies, id] = await Promise.all([
-      page.session.cookies.get({ url, name: 'lms_company' }),
-      pageCompany(page),
-    ]);
-    if (cookies.length === 1 && cookies[0].value === id) {
+    const [cookie, id] = await Promise.all([companyCookie(page.session, url), pageCompany(page)]);
+    if (!id || cookie !== undefined) {
+      return cookie === id ? id : undefined;
+    }
+    if (!checkServer) {
       return id;
+    }
+    if (await confirmPage(page, origin, id, true)) {
+      const latest = await companyCookie(page.session, url);
+      return latest === undefined || latest === id ? id : undefined;
     }
   } catch {
     return;
@@ -147,9 +145,8 @@ function watchOwner(win, owner, link) {
   };
   function changed(_event, cookie, cause, removed) {
     if (
-      removed &&
-      (cookie.name === 'lms_company' ||
-        (cookie.name === 'lms_refresh_token' && cause !== 'overwrite'))
+      cookie.name === 'lms_company' ||
+      (removed && cookie.name === 'lms_refresh_token' && cause !== 'overwrite')
     ) {
       close();
     }

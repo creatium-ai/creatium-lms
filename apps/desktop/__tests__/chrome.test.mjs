@@ -9,9 +9,8 @@ import { due, navigate, shortcuts, state, viewActions } from '../chrome/actions.
 import { restore } from '../background/restore.mjs';
 import { name, icon } from '../brand.mjs';
 
-function fixture() {
-  const calls = [];
-  const page = Object.assign(new EventEmitter(), {
+function learnerPage(calls) {
+  return Object.assign(new EventEmitter(), {
     isDestroyed: () => false,
     close: (options) => calls.push(options),
     focus: () => calls.push('focus'),
@@ -23,11 +22,16 @@ function fixture() {
     reload: () => calls.push('reload'),
     navigationHistory: {
       canGoBack: () => true,
-      canGoForward: () => false,
+      canGoForward: () => true,
       goBack: () => calls.push('back'),
       goForward: () => calls.push('forward'),
     },
   });
+}
+
+function fixture() {
+  const calls = [];
+  const page = learnerPage(calls);
   const bar = Object.assign(new EventEmitter(), {
     isFocused: () => false,
     focus: () => calls.push('bar'),
@@ -81,9 +85,12 @@ test('title bar actions cannot go forward or reload during a pending load', () =
   for (const action of ['back', 'forward', 'reload', 'other']) {
     navigate(page, action, enabled);
   }
+  assert.deepEqual(calls.slice(2), ['back', 'forward', 'reload']);
   Object.assign(page, { isLoadingMainFrame: () => true });
-  navigate(page, 'reload', state(page, site));
-  assert.deepEqual(calls.slice(2), ['back', 'reload']);
+  const loading = state(page, site);
+  navigate(page, 'forward', loading);
+  navigate(page, 'reload', loading);
+  assert.deepEqual(calls.slice(2), ['back', 'forward', 'reload']);
   viewActions()[2].click(null, win);
   assert.equal(page.zoomLevel, 1);
   Object.assign(page, { getURL: () => 'https://login.example.org/' });

@@ -2,6 +2,7 @@ import { beginPoll, defer, firstCheck, readForMonitor } from './poll.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
 import { visit, reminderDetails, scheduleRows } from './presentation.mjs';
 import { wantsReminders } from './account.mjs';
+import { saveName } from '../site-name.mjs';
 import {
   activeRows,
   collect,
@@ -105,6 +106,7 @@ export class Monitor {
     this.site.signedOut = false;
     this.site.homeId = result.id;
     this.site.id = result.id;
+    saveName(this.site, result.name, this.actions.renamed);
     this.site.signInNeeded = false;
     this.site.failures = 0;
     this.#firstCheck = 0;

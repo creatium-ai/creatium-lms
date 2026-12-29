@@ -52,17 +52,21 @@ async function readPage(pick, cursor, withTitles, expected, options) {
   options.signal = AbortSignal.timeout(15000);
   const validPage = (rows) =>
     Array.isArray(rows) && rows.length <= 500 && localStorage.getItem('lms_open') === id;
-  let query = '';
-  for (;;) {
-    const response = await fetch('/learner-api/me/courses?lms=' + id + query, options);
+  function failure(response) {
     if ([429, 503].includes(response.status)) {
       return { retryAfter: response.headers?.get('retry-after') };
     }
     if (response.status >= 500) {
       throw new Error('Unavailable');
     }
-    if (!response.ok || localStorage.getItem('lms_open') !== id) {
-      return null;
+    // A company conflict is not a sign-out.
+    return response.status === 409 ? undefined : null;
+  }
+  let query = '';
+  for (;;) {
+    const response = await fetch('/learner-api/me/courses?lms=' + id + query, options);
+    if (!response.ok) {
+      return failure(response);
     }
     const { items: rows, nextCursor } = await response.json();
     if (!validPage(rows)) {

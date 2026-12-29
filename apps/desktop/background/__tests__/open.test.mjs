@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { openSaved } from '../open.mjs';
 import { signOut } from '../planner.mjs';
 
@@ -156,4 +157,32 @@ test('the loaded course cannot switch companies automatically and My LMSs still 
   assert.equal(state.warnings, 1);
   page.emit('did-navigate');
   assert.equal(page.listenerCount('will-navigate'), 0);
+});
+
+test('a reminder without a company cookie checks the server before navigating', async () => {
+  for (const closed of [true, false]) {
+    const { state, site, win, page, open, actions } = setup();
+    state.cookie = null;
+    if (closed) {
+      delete site.window;
+      actions.connect = () => {
+        site.window = win;
+      };
+    }
+    page.isDestroyed = () => false;
+    page.executeJavaScriptInIsolatedWorld = async (_, [script]) =>
+      runInNewContext(script.code, {
+        location: { origin },
+        localStorage: { getItem: () => first },
+        AbortSignal: globalThis.AbortSignal,
+        fetch: async (url) => {
+          assert.equal(url, '/learner-api/me/courses?lms=' + first);
+          state.checked = true;
+          return { ok: true, json: async () => ({ items: [] }) };
+        },
+      });
+    await open(course, first);
+    assert.equal(state.checked, true);
+    assert.deepEqual(state.opened, [origin + course]);
+  }
 });

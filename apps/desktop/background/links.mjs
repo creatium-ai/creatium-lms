@@ -3,6 +3,17 @@ import process from 'node:process';
 import { app, dialog, shell } from 'electron';
 import { emailLink, fromArguments } from './link.mjs';
 
+function registerProtocol() {
+  if (
+    app.isPackaged &&
+    !process.argv.includes('--sample-lesson') &&
+    !process.argv.includes('--hidden') &&
+    !process.env.PORTABLE_EXECUTABLE_FILE
+  ) {
+    app.setAsDefaultProtocolClient('yourlms');
+  }
+}
+
 // macOS can issue open-url before ready. Windows passes the link to either
 // the initial process or the one already holding the profile lock.
 export function installLinks() {
@@ -25,14 +36,7 @@ export function installLinks() {
     receive(args, portable);
   });
   return (actions) => {
-    if (
-      app.isPackaged &&
-      !process.argv.includes('--sample-lesson') &&
-      !process.argv.includes('--hidden') &&
-      !process.env.PORTABLE_EXECUTABLE_FILE
-    ) {
-      app.setAsDefaultProtocolClient('yourlms');
-    }
+    registerProtocol();
     dispatch = (args, portable) => dispatchLaunch(args, portable, actions);
     const initial = fromArguments(process.argv) || shortcut(process.argv);
     if (initial) {
@@ -45,24 +49,32 @@ export function installLinks() {
   };
 }
 
+function openLink(raw, actions) {
+  const address = setupLink(raw, !app.isPackaged);
+  if (address) {
+    if (!actions.addresses().length) {
+      void actions.open();
+    }
+    const open = (home) => {
+      const site = actions.find(home);
+      return site ? actions.openHome(site) : actions.connect(home);
+    };
+    return confirmSetup(address, (options) => dialog.showMessageBox(options), open);
+  }
+  return actions.addresses().length ? follow(raw, actions) : actions.open();
+}
+
 async function dispatchLaunch(args, portable, actions) {
   const raw = fromArguments(args);
   if (raw) {
-    const address = setupLink(raw, !app.isPackaged);
-    if (address) {
-      if (!actions.addresses().length) {
-        void actions.open();
-      }
-      return confirmSetup(address, (options) => dialog.showMessageBox(options), actions.connect);
-    }
-    if (!emailLink(raw, actions.addresses()) && !actions.addresses().length) {
-      return actions.open();
-    }
-    return follow(raw, actions);
+    return openLink(raw, actions);
   }
   const link = shortcut(args);
   if (link) {
-    return actions.shortcut(link.slice('--lms-id='.length));
+    const id = link.slice('--lms-id='.length);
+    const saved = actions.data.sites.find((entry) => entry.partition === id);
+    const site = saved && actions.find(saved.address);
+    return site ? actions.openHome(site) : false;
   }
   if (app.isPackaged && process.platform === 'win32') {
     const address = windowsHome(process.execPath, portable);
@@ -75,7 +87,7 @@ async function dispatchLaunch(args, portable, actions) {
 
 async function follow(raw, actions) {
   const target = emailLink(raw, actions.addresses());
-  if (!target || (await actions.visit(target))) {
+  if (!target || (await actions.open(actions.find(target.address), target.route))) {
     return;
   }
   if (!emailLink(raw, actions.addresses())) {

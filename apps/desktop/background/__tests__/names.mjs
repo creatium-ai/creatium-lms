@@ -1,7 +1,7 @@
 /* global document */
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
-import { profile, courseReads, launch, open } from './recovery.mjs';
+import { profile, courseReads, courseSession, firstId, launch, open } from './recovery.mjs';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
@@ -52,6 +52,10 @@ async function verifyNames(origin, first, second) {
     // Hidden windows remove their temporary sites when closed.
     saved = await readFile(join(profile, 'background.json'), 'utf8');
   });
+  await verifySavedNames(saved, first, second);
+}
+
+async function verifySavedNames(saved, first, second) {
   await launch(saved, async (app, initialWindow) => {
     const labels = await app.evaluate(({ app }) => app.testLabels());
     assert.deepEqual(
@@ -70,7 +74,7 @@ async function verifyNames(origin, first, second) {
   });
 }
 
-export async function checkCourseLists(app, initialWindow, origin) {
+export async function checkCourseLists(origin) {
   const now = Date.now();
   const rows = Array.from({ length: 1251 }, () => ({
     enrolmentId: randomUUID(),
@@ -80,21 +84,35 @@ export async function checkCourseLists(app, initialWindow, origin) {
     available: true,
   }));
   rows.at(-1).dueAt = new Date(now + 86400000).toISOString();
-  await verifyPages({ app, initialWindow, origin, rows, now });
+  for (const withCookie of [true, false]) {
+    await courseSession(withCookie, (app, initialWindow) =>
+      verifyPages({ app, initialWindow, origin, rows, now, withCookie }),
+    );
+  }
 }
-async function verifyPages({ app, initialWindow, origin, rows, now }) {
+
+function queueCourses(rows, withCookie) {
+  for (let start = 0; start < rows.length; start += 25) {
+    const items = rows.slice(start, start + 25);
+    const nextCursor = start + 25 < rows.length ? String(start + 25) : null;
+    courseReads.push((response, request) => {
+      const query = new URL(request.url, 'http://localhost').searchParams;
+      const cookie = request.headers.cookie
+        ?.split('; ')
+        .find((part) => part.startsWith('lms_company='));
+      assert.equal(cookie, withCookie ? 'lms_company=' + firstId : undefined);
+      assert.deepEqual(query.getAll('lms'), [firstId]);
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ items, nextCursor }));
+    });
+  }
+}
+
+async function verifyPages({ app, initialWindow, origin, rows, now, withCookie }) {
   const notices = [];
   for (const path of ['/learner', '/courses']) {
     await open(app, initialWindow, origin + path);
-    for (let start = 0; start < rows.length; start += 25) {
-      const items = rows.slice(start, start + 25);
-      const nextCursor = start + 25 < rows.length ? String(start + 25) : null;
-      courseReads.push((response) =>
-        response
-          .writeHead(200, { 'Content-Type': 'application/json' })
-          .end(JSON.stringify({ items, nextCursor })),
-      );
-    }
+    queueCourses(rows, withCookie);
     const result = await app.evaluate(async ({ app }, time) => {
       const monitor = app.activeMonitor();
       monitor.clock = () => time;

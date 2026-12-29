@@ -84,9 +84,7 @@ try {
     },
     true,
   );
-  await launch('{"sites":[]}', (app, initialWindow) =>
-    checkCourseLists(app, initialWindow, origin),
-  );
+  await checkCourseLists(origin);
   const one = { ...newSite(origin + '/one'), id: firstId };
   const two = { ...newSite(origin + '/two'), id: secondId };
   await launch(

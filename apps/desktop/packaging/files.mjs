@@ -41,6 +41,7 @@ const desktop = [
   'address.mjs',
   'auth.mjs',
   'background/account.mjs',
+  'background/company.mjs',
   'background/badge.mjs',
   'background/base.css',
   'background/book-dark.png',
