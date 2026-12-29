@@ -122,6 +122,70 @@ describe('a whole move from one LMS to another', () => {
     expect(await isOpenHere()).toBe(true);
   });
 
+  it('does not count an interrupted import as a success, but counts its resumed completion', async () => {
+    const previous = new Date('2000-01-01T00:00:00.000Z');
+    const job = 'company-import';
+    const previousRun = await startJob(deps.db, job);
+    if (!previousRun) {
+      throw new Error('Could not start the previous import run');
+    }
+    await finishJob(deps.db, job, previousRun, { outcome: 'worked', failures: 0 });
+    await deps.db
+      .update(schema.backgroundJobs)
+      .set({ lastSuccess: previous })
+      .where(eq(schema.backgroundJobs.name, job));
+    const readImport = async () => {
+      const run = (await readJobs(deps.db)).find(({ name }) => name === job);
+      if (!run) {
+        throw new Error('Import job row is missing');
+      }
+      return run;
+    };
+
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const put = deps.store.put.bind(deps.store);
+    const held = vi.spyOn(deps.store, 'put').mockImplementationOnce(async (...args) => {
+      await put(...args);
+      reached.resolve();
+      await release.promise;
+    });
+    const stop = startMovingIn(deps);
+    let running;
+    try {
+      await reached.promise;
+      running = await readImport();
+    } finally {
+      const stopped = stop();
+      release.resolve();
+      await stopped;
+      held.mockRestore();
+    }
+    const interrupted = await readImport();
+    const pending = await arrival();
+
+    const stopResumed = startMovingIn(deps);
+    let resumed;
+    try {
+      resumed = await vi.waitFor(async () => {
+        const run = await readImport();
+        expect(run.runId).not.toBe(interrupted.runId);
+        expect(run.outcome).toBe('worked');
+        return run;
+      }, 30_000);
+    } finally {
+      await stopResumed();
+    }
+    expect(running).toMatchObject({ outcome: 'running', lastSuccess: previous });
+    expect(pending).toMatchObject({ step: 'copying', worker: null, trouble: null });
+    expect(pending?.copiedRows).toBeGreaterThan(0);
+    expect(await isOpenHere()).toBe(true);
+    expect(await lmses.isClosed()).toBe(true);
+    expect(await arrival()).toBeUndefined();
+    expect(resumed.lastSuccess?.getTime()).toBeGreaterThan(previous.getTime());
+    expect(interrupted).toMatchObject({ outcome: 'failed', failures: 1, lastSuccess: previous });
+  });
+
   it('opens here even when the yes of the old LMS was lost', async () => {
     const { server } = lmses;
     let lost = 0;
