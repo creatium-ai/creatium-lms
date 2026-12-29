@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import { CellSelection } from '@tiptap/pm/tables';
+import { TextSelection } from '@tiptap/pm/state';
 
 const HTML = 'text/html';
 const TEXT = 'text/plain';
@@ -42,20 +42,14 @@ export function protectPackage(editor: Editor) {
   return () => dom.removeEventListener('cut', cut, true);
 }
 
-// A text selection inside a cell can still be cut. A cell selection needs HTML.
 function fitsText({ doc, selection }: Editor['state']) {
-  const { from, to } = selection;
-  let fits = !(selection instanceof CellSelection);
-  doc.slice(from, to).content.descendants((node) => {
-    if (
-      !['text', 'paragraph', 'heading', 'hardBreak'].includes(node.type.name) ||
-      node.marks.length > 0
-    ) {
-      fits = false;
-    }
-    return fits;
-  });
-  return fits;
+  const { $from, $to, from, to } = selection;
+  return (
+    selection instanceof TextSelection &&
+    $from.sameParent($to) &&
+    to - from < $from.parent.content.size &&
+    doc.slice(from, to).content.content.every((node) => node.isText && !node.marks.length)
+  );
 }
 
 export async function copy(editor: Editor, cut: boolean) {

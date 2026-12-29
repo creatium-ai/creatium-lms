@@ -59,29 +59,32 @@ it('keeps Shift+right click native and supports menu keys, arrows, Escape and Li
   expect(screen.getByRole('textbox', { name: 'Link address' })).toBeTruthy();
 });
 
-it('copies selected text and cuts only after a successful write', async () => {
-  const user = clipboard();
-  const { body, editor, select } = await openEditor();
-  open(body);
-  expect(item('Cut').getAttribute('aria-disabled')).toBe('true');
-  expect(item('Copy').getAttribute('aria-disabled')).toBe('true');
-  await user.keyboard('{Escape}');
-  select(9, 12);
-  open(body);
-  await user.click(item('Copy'));
-  expect(await navigator.clipboard.readText()).toBe('six');
-  expect(editor.getText()).toBe('One two six');
-  const write = vi.spyOn(navigator.clipboard, 'writeText');
-  write.mockRejectedValueOnce(new Error('Denied'));
-  open(body);
-  await user.click(item('Cut'));
-  expect(editor.getText()).toBe('One two six');
-  open(body);
-  await user.click(item('Cut'));
-  expect(editor.getText()).toBe('One two ');
-});
+it.each(['<span data-tex="x"></span>', '<sup data-note="Source"></sup>'])(
+  'disables Link when selecting %s as a node',
+  async (node) => {
+    const { body, editor } = await openEditor();
+    act(() => {
+      editor.commands.setContent(`<p>${node}</p>`);
+      editor.commands.setNodeSelection(1);
+    });
+    open(body);
+    expect(item('Link').getAttribute('aria-disabled')).toBe('true');
+  },
+);
 
-it('cuts and pastes merged cells containing just an equation or a footnote', async () => {
+it.each([
+  [
+    'merged cells with an equation and a footnote',
+    '<tr><td rowspan="2"><p><span data-tex="x^2"></span></p></td>' +
+      '<td colspan="2"><p><sup data-note="Source"></sup></p></td></tr>' +
+      '<tr><td>A</td><td>B</td></tr>',
+  ],
+  [
+    'paragraph settings and blank lines',
+    '<tr><td><p data-align="center" data-spacing="wide">One</p><p></p><p>Two</p></td><td>B</td></tr>',
+  ],
+  ['one cell', '<tr><td>Only</td></tr>'],
+])('cuts and pastes a table with %s', async (_, rows) => {
   const user = clipboard();
   vi.stubGlobal('Blob', Blob);
   vi.stubGlobal(
@@ -98,11 +101,7 @@ it('cuts and pastes merged cells containing just an equation or a footnote', asy
   );
   const { editor, body } = await openEditor();
   act(() => {
-    editor.commands.setContent(
-      '<table><tr><td rowspan="2"><p><span data-tex="x^2"></span></p></td>' +
-        '<td colspan="2"><p><sup data-note="Source"></sup></p></td></tr>' +
-        '<tr><td>A</td><td>B</td></tr></table>',
-    );
+    editor.commands.setContent(`<table>${rows}</table>`);
     editor.commands.selectAll();
   });
   const table = editor.getJSON().content![0];

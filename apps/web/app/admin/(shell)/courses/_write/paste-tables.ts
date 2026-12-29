@@ -123,13 +123,12 @@ function evenOut(table: HTMLTableElement, fromEditor: boolean): boolean {
   }
   const grid = gridOf(table);
   const width = Math.max(0, ...grid.map((line) => line.length));
+  if (fromEditor && width > 0 && width <= MAX_TABLE_COLUMNS && validSpans(table)) {
+    return false;
+  }
   if (width > MAX_TABLE_COLUMNS || (width <= 1 && grid.length <= 1)) {
     unwrap(table);
     return width > MAX_TABLE_COLUMNS;
-  }
-  if (fromEditor && validSpans(table)) {
-    table.querySelectorAll('td, th').forEach(paragraphsIn);
-    return false;
   }
   grid.forEach((line, at) => {
     const places = Array.from({ length: width }, (_, place) => {

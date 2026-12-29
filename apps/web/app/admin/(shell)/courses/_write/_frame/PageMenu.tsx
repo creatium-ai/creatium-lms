@@ -4,7 +4,7 @@ import { styled } from '@mui/material/styles';
 import { Menu, makerTokens as t, type MenuEntry } from '@open-lms/maker-ui';
 import type { Editor } from '@tiptap/core';
 import { GapCursor } from '@tiptap/pm/gapcursor';
-import { Selection } from '@tiptap/pm/state';
+import { NodeSelection, Selection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { useDesk } from '../Desk';
@@ -39,6 +39,7 @@ const Anchor = styled('button')({
 
 function actions({ editor, setPanel }: Desk, warn: (hint: string) => void): MenuEntry[] {
   const empty = editor.state.selection.empty;
+  const linkDisabled = editor.state.selection instanceof NodeSelection;
   const run = (action: () => Promise<void>, key: string) => () => {
     const modifier = navigator.platform.startsWith('Mac') ? 'Cmd' : 'Ctrl';
     void action().catch(() => warn(`Use ${modifier}+${key}.`));
@@ -57,7 +58,7 @@ function actions({ editor, setPanel }: Desk, warn: (hint: string) => void): Menu
       label: 'Paste without formatting',
       onSelect: run(() => paste(editor, true), 'Shift+V'),
     },
-    { id: 'link', label: C.link, onSelect: () => setPanel('link') },
+    { id: 'link', label: C.link, disabled: linkDisabled, onSelect: () => setPanel('link') },
   ];
   if (editor.isActive('table')) {
     items.push({ kind: 'divider', id: 'table' });
@@ -86,9 +87,8 @@ function pointAt(editor: Editor, point: Point, target: Element) {
   }
 }
 
-function nativeMenu(event: MouseEvent) {
-  return 'pointerType' in event && Boolean(event.pointerType) && event.pointerType !== 'mouse';
-}
+const nativeMenu = (event: MouseEvent) =>
+  'pointerType' in event && Boolean(event.pointerType) && event.pointerType !== 'mouse';
 
 function listen(editor: Editor, show: (point: Point) => void) {
   const { dom } = editor.view;
