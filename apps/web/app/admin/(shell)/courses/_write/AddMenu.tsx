@@ -34,12 +34,14 @@ function usePlace(
       }
     };
     measure();
-    if (typeof ResizeObserver === 'undefined') {
-      return undefined;
-    }
-    const watcher = new ResizeObserver(measure);
-    watcher.observe(editor.view.dom);
-    return () => watcher.disconnect();
+    // A short page keeps its height when a line becomes a table, or a table gets a row.
+    editor.on('update', measure);
+    const watcher = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    watcher?.observe(editor.view.dom);
+    return () => {
+      editor.off('update', measure);
+      watcher?.disconnect();
+    };
   }, [editor, at, mark, zoom]);
   return place;
 }

@@ -12,7 +12,10 @@ import type { BrandResult } from './change';
 import type { PartOf } from './unpublished';
 
 /** A picture chosen here and not published. Null: go back to having none. */
-export type Picked = Partial<Record<PictureKind, PictureBody | null>>;
+export type Picked = Partial<Record<PictureKind, PictureBody | null>> & {
+  /** The icon seen when a website lookup started, even if another save has finished since. */
+  iconVersion?: string;
+};
 
 const addressOf = (picked: PictureBody | null): string | null =>
   picked && `data:${picked.contentType};base64,${picked.data}`;
@@ -40,6 +43,12 @@ export interface Part {
   send: () => Promise<BrandResult>;
 }
 
+/** Parts awaiting an answer and changes still in the draft. */
+export const changesIn = (
+  onWay: readonly PartOf[],
+  waiting: readonly Part[],
+): readonly PartOf[] => [...new Set([...onWay, ...waiting.map(({ of }) => of)])];
+
 /** What is chosen, and not a picture. */
 export interface Choice {
   look: BrandLook;
@@ -57,20 +66,33 @@ export const lookFor = (mainColor: string, { look }: BrandView): BrandLook =>
 
 /** Without the kinds that go back to none where none is in use: nothing changes there. */
 export function changedPictures(picked: Picked, saved: BrandView): Picked {
-  const isChanged = (kind: PictureKind) => picked[kind] !== null || saved[kind] !== null;
-  return Object.fromEntries(
-    BRAND_PICTURE_KINDS.filter(isChanged).map((kind) => [kind, picked[kind]]),
-  );
+  const changed = { ...picked };
+  for (const kind of BRAND_PICTURE_KINDS) {
+    if (picked[kind] === null && saved[kind] === null) {
+      delete changed[kind];
+    }
+  }
+  return changed;
 }
 
 /** Only what changed is sent, one part at a time. */
-export function partsOf(choice: Choice, inUse: Choice, picked: Picked): Part[] {
+export function partsOf(
+  choice: Choice,
+  inUse: Choice,
+  picked: Picked,
+  iconVersion?: string,
+): Part[] {
   const { look, theme } = choice;
   const pictures = BRAND_PICTURE_KINDS.flatMap((kind): Part[] => {
     const body = picked[kind];
-    return body === undefined
-      ? []
-      : [{ of: kind, picture: { kind, body }, send: () => changePictureAction(kind, body) }];
+    if (body === undefined) {
+      return [];
+    }
+    const send = () =>
+      kind === 'icon'
+        ? changePictureAction(kind, body, picked.iconVersion ?? iconVersion ?? 'none')
+        : changePictureAction(kind, body);
+    return [{ of: kind, picture: { kind, body }, send }];
   });
   const parts: Part[] = [];
   if (theme !== inUse.theme) {

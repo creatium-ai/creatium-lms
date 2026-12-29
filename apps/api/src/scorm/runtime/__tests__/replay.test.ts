@@ -253,4 +253,24 @@ describe('what the browser says', () => {
     // Bytes count, not characters.
     expect(status(5_000)).toBe('too_large');
   });
+
+  it('allows the exact serialized byte budget and leaves earlier state intact on refusal', () => {
+    const { state: live } = ran(session(ITEM_2004), {
+      'cmi.suspend_data': 'previous',
+      'cmi.location': 'page 1',
+    });
+    const opened = session(ITEM_2004, { live });
+    const before = structuredClone(opened);
+    const values = { 'cmi.suspend_data': 'é漢🌿', 'cmi.location': 'page 2' };
+    const expected = ran(opened, values).state;
+    expect(expected).toMatchObject({ suspendData: values['cmi.suspend_data'], location: 'page 2' });
+    const serialized = JSON.stringify(expected);
+    const bytes = Buffer.byteLength(serialized, 'utf8');
+    expect(bytes).toBeGreaterThan(serialized.length);
+
+    const commit = (maxBytes: number) => replay(opened, calls(values), { finish: false, maxBytes });
+    expect(commit(bytes - 1)).toEqual({ status: 'too_large' });
+    expect(opened).toEqual(before);
+    expect(commit(bytes)).toMatchObject({ status: 'ran', state: expected, refusedCalls: 0 });
+  });
 });
