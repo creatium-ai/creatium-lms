@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../_update/old-page';
 import { endCalendarLink, makeCalendarLink, readCalendarLink } from '../../_client/calendar-link';
 import { isTransient, type ClientFailure } from '../../_client/learner-api';
 import {
@@ -110,7 +111,7 @@ export function useCalendarLink(since: string | null): CalendarLinkState {
     setBusy(false);
     running.current = false;
     // The browser keeps pages it has shown, and this one would still say what was before.
-    router.refresh();
+    refreshAfterChange(router);
   }
 
   // The link may have been replaced or turned off in another window while this one stayed open.
