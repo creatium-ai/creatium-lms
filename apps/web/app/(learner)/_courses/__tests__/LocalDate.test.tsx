@@ -28,4 +28,9 @@ describe('a date on a page', () => {
     // Already the next year where the reader is.
     expect(said(NEW_YEAR, { short: true })).toBe('Jan 1, 2027');
   });
+
+  it('has the day first in the admin area', () => {
+    expect(said('2026-11-02T10:00:00.000Z', { dayFirst: true })).toBe('2 Nov 2026');
+    expect(said('2026-11-02T10:00:00.000Z', { short: true, dayFirst: true })).toBe('2 Nov');
+  });
 });

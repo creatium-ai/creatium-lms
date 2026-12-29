@@ -28,7 +28,7 @@ const Reached = ({ row }: { row: LearnerRow }): JSX.Element => (
     {row.completedAt === null ? null : (
       <>
         {' '}
-        <LocalDate iso={row.completedAt} />
+        <LocalDate iso={row.completedAt} dayFirst />
       </>
     )}
   </>
@@ -89,11 +89,11 @@ function Facts({ row }: { row: LearnerRow }): JSX.Element {
         {row.end?.at ? readableDate(row.end.at) : null}
       </Fact>
       <Fact name={C.lastActive}>
-        {lastActiveAt === null ? C.nothingYet : <LocalDate iso={lastActiveAt} />}
+        {lastActiveAt === null ? C.nothingYet : <LocalDate iso={lastActiveAt} dayFirst />}
       </Fact>
       <Fact name={C.timeSpent}>{row.watched}</Fact>
       <Fact name={C.enrolled}>
-        <LocalDate iso={row.enrolledAt} />
+        <LocalDate iso={row.enrolledAt} dayFirst />
       </Fact>
     </S.Facts>
   );

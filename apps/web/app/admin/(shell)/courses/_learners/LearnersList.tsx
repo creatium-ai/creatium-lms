@@ -47,7 +47,7 @@ function Progress({ row }: { row: LearnerRow }): JSX.Element {
 
 const LastActive = ({ row }: { row: LearnerRow }): JSX.Element => (
   <LastFact>
-    {row.lastActiveAt === null ? C.nothingYet : <LocalDate iso={row.lastActiveAt} brief />}
+    {row.lastActiveAt === null ? C.nothingYet : <LocalDate iso={row.lastActiveAt} short dayFirst />}
     <ChevronRightIcon size={16} />
   </LastFact>
 );
