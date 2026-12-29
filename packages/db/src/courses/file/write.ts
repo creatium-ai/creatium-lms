@@ -1,5 +1,4 @@
 import { eq } from 'drizzle-orm';
-import { importCourseSkills } from '../../assessment-skills.js';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { holdCompanyStorage } from '../../company-storage.js';
 import { courseItems, courseModules, courses, videos } from '../../schema.js';
@@ -76,11 +75,6 @@ async function addModules(
   );
   if (items.length > 0) {
     await tx.insert(courseItems).values(items);
-    await importCourseSkills(
-      tx,
-      organisationId,
-      modules.flatMap((module) => module.items),
-    );
   }
 }
 

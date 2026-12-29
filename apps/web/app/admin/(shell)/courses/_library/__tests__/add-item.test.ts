@@ -2,17 +2,14 @@
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLibraryItem } from '../../../../../../test/library';
-import { addLibraryItem, changeLibraryItem, type LibraryItem } from '../../../../../_api/library';
+import { addLibraryItem, type LibraryItem } from '../../../../../_api/library';
 import { FIELD_ERRORS } from '../../_form/form-copy';
 import { addItem } from '../add-item';
 import { ITEM_ERRORS, SERVER_URL_ERROR } from '../copy';
 import { EMPTY_ITEM } from '../item-form';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('../../../../../_api/library', () => ({
-  addLibraryItem: vi.fn(),
-  changeLibraryItem: vi.fn(),
-}));
+vi.mock('../../../../../_api/library', () => ({ addLibraryItem: vi.fn() }));
 
 const PAGE = { ...EMPTY_ITEM, title: ' Price talk ', url: 'https://learn.example.org/p' };
 const VIDEO = { ...PAGE, kind: 'video' as const };
@@ -71,32 +68,10 @@ describe('adding to the library', () => {
   });
 });
 
-it('keeps saved skills when retrying a link with a corrected address under the same key', async () => {
-  const key = crypto.randomUUID();
-  const skillIds = [crypto.randomUUID()];
-  const before = { ...PAGE, activity: 'assessment' as const, skillIds };
-  const content = {
-    kind: 'link',
-    url: PAGE.url,
-    activity: before.activity,
-    skillIds,
-    completionRule: 'on_confirm',
-  } as const;
-  const data = aLibraryItem({ title: 'Price talk', description: null, content });
-  vi.mocked(addLibraryItem).mockResolvedValue({ ok: true, data });
-  vi.mocked(changeLibraryItem).mockResolvedValue({ ok: true, data });
-  expect(await addItem({ ...before, key })).toEqual({ kind: 'added', title: data.title });
-  expect(sent()).toMatchObject({ key, content });
-  const same = { ...PAGE, activity: before.activity, key };
-  expect(await addItem(same, [before])).toEqual({ kind: 'added', title: data.title });
-  expect(changeLibraryItem).not.toHaveBeenCalled();
-  const url = PAGE.url + '/new';
-  const retry = { ...same, url };
-  expect(await addItem(retry, [before])).toEqual({ kind: 'added', title: data.title });
-  expect(changeLibraryItem).toHaveBeenCalledWith(data.id, {
-    seenUpdatedAt: data.updatedAt,
-    content: { ...content, url },
-  });
+it('accepts an empty skill list from an older link form without sending it', async () => {
+  const form = { ...PAGE, activity: 'assessment', skillIds: [] };
+  expect(await addItem(form, [form])).toMatchObject({ kind: 'added' });
+  expect(sent()?.content).not.toHaveProperty('skillIds');
 });
 
 describe('content fields', () => {

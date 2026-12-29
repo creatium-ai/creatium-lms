@@ -39,7 +39,8 @@ export async function checkedContent(
 /** An edit can omit the skill picker. An explicit empty selection still clears the assessment. */
 function keepSelection(item: LibraryItemRow & Selection, content: LibraryContentValues) {
   if (
-    content.kind === item.kind &&
+    content.kind === 'lti' &&
+    item.kind === 'lti' &&
     content.activity === 'assessment' &&
     content.skillIds === undefined
   ) {

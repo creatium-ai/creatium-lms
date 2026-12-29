@@ -7,13 +7,12 @@ import { type LinkShown } from '@open-lms/db';
 
 type SentLink = Pick<
   Extract<ItemContentInput, { kind: 'link' }>,
-  'activity' | 'openIn' | 'mayRecord' | 'skillIds'
+  'activity' | 'openIn' | 'mayRecord'
 >;
 
 type Selection = LinkShown & { skillIds?: string[] };
 
-const pick = ({ activity, openIn, mayRecord, skillIds }: SentLink): Selection => ({
-  ...(skillIds && { skillIds }),
+const pick = ({ activity, openIn, mayRecord }: SentLink): LinkShown => ({
   activity,
   openIn,
   mayRecord,
@@ -28,8 +27,7 @@ export function linkShown(content: ItemContentInput | LibraryContentInput): Sele
 }
 
 /** The same as it is answered: only what a plain web page in a new tab does not have. */
-export const toLinkShown = ({ activity, openIn, mayRecord, skillIds }: Selection): SentLink => ({
-  ...(activity === 'assessment' && skillIds?.length && { skillIds }),
+export const toLinkShown = ({ activity, openIn, mayRecord }: LinkShown): SentLink => ({
   ...(activity ? { activity } : {}),
   ...(openIn === 'frame' ? { openIn } : {}),
   ...(mayRecord ? { mayRecord } : {}),

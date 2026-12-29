@@ -2,9 +2,6 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, assert, beforeAll, expect, it } from 'vitest';
 import { copyCourse } from '../courses/copy/index.js';
 import { deleteCourse } from '../courses/delete.js';
-import { bareCourse } from '../courses/file/__tests__/new-course.js';
-import { readCourseContents } from '../courses/file/read.js';
-import { addCourseFromFile } from '../courses/file/write.js';
 import { findCourseModules, saveCourseModules, type SentModule } from '../courses/modules/index.js';
 import { restoreCourse } from '../courses/restore.js';
 import { addScormPackage } from '../courses/scorm/index.js';
@@ -13,6 +10,7 @@ import { assessmentSkills, skills } from '../schema.js';
 import { listSkills } from '../skills.js';
 import { LINK_CONTENT, seedCourse, unnamed } from './course-seeds.js';
 import { seedLtiTool } from './lti-seeds.js';
+import { toolItem } from './module-seeds.js';
 import { newPackage } from './scorm-seeds.js';
 import {
   openTestDb,
@@ -26,11 +24,13 @@ import {
 let t: OpenTestDb;
 let org: string;
 let other: string;
+let toolId: string;
 
 beforeAll(async () => {
   t = await openTestDb();
   org = await seedOrganisation(t.db);
   other = await seedOrganisation(t.db);
+  toolId = (await seedLtiTool(t.db, org)).id;
 });
 afterAll(() => t.close());
 
@@ -40,7 +40,7 @@ const quiz = (skillIds: string[]) => ({
   title: 'Quiz',
   description: null,
   thumbnailUrl: null,
-  content: { ...LINK_CONTENT, activity: 'assessment' as const, skillIds },
+  content: { ...toolItem(toolId), activity: 'assessment' as const, skillIds },
 });
 const save = (courseId: string, items: SentModule['items'], revision = 0) =>
   saveCourseModules(t.db, unnamed(org), {
@@ -48,8 +48,8 @@ const save = (courseId: string, items: SentModule['items'], revision = 0) =>
     revision,
     modules: [{ title: 'Part', items }],
   });
-const first = async (courseId: string, organisationId = org) =>
-  (await findCourseModules(t.db, organisationId, courseId))?.modules[0]?.items[0];
+const first = async (courseId: string) =>
+  (await findCourseModules(t.db, org, courseId))?.modules[0]?.items[0];
 const count = async (id: string) =>
   (await listSkills(t.db, org, 100)).items.find((item) => item.id === id)?.assessmentCount;
 
@@ -64,7 +64,7 @@ it('replaces both activity checks without scanning existing lessons during migra
   ]);
 });
 
-it('copies the selection independently into a course and its duplicate', async () => {
+it('copies tool assessment skills independently into a course and its duplicate', async () => {
   const skill = await seedSkill(t.db, org);
   const library = await addLibraryItem(t.db, unnamed(org), quiz([skill]));
   assert(typeof library === 'object');
@@ -118,18 +118,8 @@ it('rejects a foreign skill on both paths and enforces the tenant keys in SQL', 
 
 it('keeps an assessment tool through deletion and restore, excluding it while deleted', async () => {
   const skill = await seedSkill(t.db, org);
-  const ltiToolId = (await seedLtiTool(t.db, org)).id;
   const courseId = await draft();
-  const content = {
-    kind: 'lti',
-    ltiToolId,
-    contentUrl: '',
-    completionRule: 'tool_reports',
-    activity: 'assessment',
-  } as const;
-  await save(courseId, [
-    { title: 'Test', description: null, content: { ...content, skillIds: [skill] } },
-  ]);
+  await save(courseId, [quiz([skill])]);
   expect(await count(skill)).toBe(1);
   await deleteCourse(t.db, unnamed(org), courseId);
   expect(await count(skill)).toBe(0);
@@ -154,30 +144,27 @@ it('counts only active assessments after archival and package replacement', asyn
   expect((await first(courseId))?.skillIds).toEqual([]);
 });
 
+it('ignores old skill associations on plain assessment links', async () => {
+  const skillId = await seedSkill(t.db, org);
+  const content = { ...LINK_CONTENT, activity: 'assessment' as const };
+  const library = await addLibraryItem(t.db, unnamed(org), { ...quiz([]), content });
+  assert(typeof library === 'object');
+  const courseId = await draft();
+  await save(courseId, [{ libraryItemId: library.id }]);
+  const item = await first(courseId);
+  assert(item);
+  await t.db.insert(assessmentSkills).values([
+    { organisationId: org, skillId, libraryItemId: library.id },
+    { organisationId: org, skillId, courseItemId: item.id },
+  ]);
+  expect(await count(skillId)).toBe(0);
+  expect((await first(courseId))?.skillIds).toEqual([]);
+});
+
 it('removes links when a skill goes away', async () => {
   const skill = await seedSkill(t.db, org);
   const courseId = await draft();
   await save(courseId, [quiz([skill])]);
   await t.db.delete(skills).where(eq(skills.id, skill));
   expect((await first(courseId))?.skillIds).toEqual([]);
-});
-
-it('exports names and restores only matches in the receiving company', async () => {
-  const skill = await seedSkill(t.db, org, 'Writing');
-  const target = await seedSkill(t.db, other, 'WRITING');
-  const courseId = await draft();
-  await save(courseId, [quiz([skill])]);
-  const contents = await readCourseContents(t.db, unnamed(org), courseId, {
-    take: () => undefined,
-    check: () => undefined,
-  });
-  const skillNames = contents?.items[0].skillNames;
-  expect(skillNames).toEqual(['Writing']);
-  expect(contents?.items[0]).not.toHaveProperty('skillIds');
-  const { skillIds: _ids, ...link } = quiz([]).content;
-  const content = { ...link, skillNames: [...(skillNames ?? []), 'Missing'] };
-  const item = { id: crypto.randomUUID(), title: 'Quiz', description: null, content };
-  const file = bareCourse({ modules: [{ title: 'Part', items: [item] }] });
-  await addCourseFromFile(t.db, unnamed(other), file);
-  expect((await first(file.id, other))?.skillIds).toEqual([target]);
 });

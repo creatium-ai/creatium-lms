@@ -13,8 +13,6 @@ import {
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
-  SKILL_IDS_MAX,
-  SkillNameBody,
   Title,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -29,7 +27,6 @@ export const COURSE_JSON = 'course.json';
 const FORMAT = 'creatium-lms-course';
 /** One more with each change that an older LMS could not read. */
 export const WRAPPED_SCORM_VERSION = 2;
-export const ASSESSMENT_SKILLS_VERSION = 3;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -96,21 +93,11 @@ export type ComingAlong = Exclude<ContentInFile | ItemContentInFile, Tool | { ki
 export const isTool = (content: ContentInFile | ItemContentInFile): content is Tool =>
   content.kind === 'tool';
 
-const Lesson = z
-  .strictObject({
-    title: Title,
-    description: ItemDescription,
-    content: ItemContent,
-    skillNames: z.array(SkillNameBody.shape.name).min(1).max(SKILL_IDS_MAX).optional(),
-  })
-  .refine(({ content }) => !('skillIds' in content), 'Use skill names in a course file')
-  .refine(
-    ({ content, skillNames }) =>
-      !skillNames ||
-      isTool(content) ||
-      (content.kind === 'link' && content.activity === 'assessment'),
-    'Only an assessment can check skills',
-  );
+const Lesson = z.strictObject({
+  title: Title,
+  description: ItemDescription,
+  content: ItemContent,
+});
 const Module = z.strictObject({ title: Title, lessons: z.array(Lesson).max(MAX_MODULE_ITEMS) });
 const Modules = z
   .array(Module)
@@ -130,7 +117,7 @@ const Cover = z.union([
 export const CourseFile = z
   .strictObject({
     format: z.literal(FORMAT),
-    version: z.literal([1, WRAPPED_SCORM_VERSION, ASSESSMENT_SKILLS_VERSION]),
+    version: z.literal([1, WRAPPED_SCORM_VERSION]),
     title: Title,
     description: Description,
     objectives: CreateCourseBody.shape.objectives.unwrap(),

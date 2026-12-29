@@ -24,31 +24,50 @@ it('lets an author choose company skills without access to the admin list', asyn
   expect((await learner.call('get', '/assessment-skills')).status).toBe(403);
 });
 
-it.each(['link', 'lti'])(
-  'keeps a %s assessment selection through library and course saves',
-  async (kind) => {
-    const data =
-      kind === 'link'
-        ? { url: 'https://example.test/quiz' }
-        : { toolId: (await seedLtiTool(w.db, w.org)).id };
-    const content = { kind, ...data, activity: 'assessment', skillIds: [skillId] };
-    const item = { title: 'Quiz', content };
-    const library = await author.call('post', '/library-items', item);
-    expect(library.status, JSON.stringify(library.body)).toBe(201);
-    expect(LibraryItem.parse(library.body).content).toMatchObject(content);
-    const course = Course.parse((await author.call('post', '/courses', { title: 'Course' })).body);
-    const path = `/courses/${course.id}/modules`;
-    const modules = [{ title: 'Module', items: [item] }];
-    const saved = await author.call('put', path, { revision: 0, modules });
-    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
-    const read = await author.call('get', path);
-    expect(CourseModules.parse(read.body).modules[0].items[0].content).toMatchObject(content);
-  },
-);
+it('refuses skills on assessment links in the library and in courses', async () => {
+  const content = {
+    kind: 'link',
+    url: 'https://example.test/quiz',
+    activity: 'assessment',
+    skillIds: [skillId],
+  };
+  const item = { title: 'Quiz', content };
+  const library = await author.call('post', '/library-items', item);
+  const course = Course.parse((await author.call('post', '/courses', { title: 'Course' })).body);
+  const modules = [{ title: 'Module', items: [item] }];
+  const saved = await author.call('put', `/courses/${course.id}/modules`, { revision: 0, modules });
+  const invalid = (path: string) => ({
+    status: 400,
+    body: { error: { code: 'validation_failed', details: [{ path }] } },
+  });
+  expect(library).toMatchObject(invalid('body.content.skillIds'));
+  expect(saved).toMatchObject(invalid('body.modules.0.items.0.content.skillIds'));
+});
 
-it.each(['link', 'lti'])('keeps %s skills across keyed retries and edits', async (kind) => {
-  const tool = kind === 'lti' ? { toolId: (await seedLtiTool(w.db, w.org)).id } : {};
-  const content = { kind, ...tool, activity: 'assessment', url: 'https://example.test/start' };
+it('keeps tool assessment skills through library and course saves', async () => {
+  const toolId = (await seedLtiTool(w.db, w.org)).id;
+  const content = { kind: 'lti', toolId, activity: 'assessment', skillIds: [skillId] };
+  const item = { title: 'Quiz', content };
+  const library = await author.call('post', '/library-items', item);
+  expect(library.status, JSON.stringify(library.body)).toBe(201);
+  expect(LibraryItem.parse(library.body).content).toMatchObject(content);
+  const course = Course.parse((await author.call('post', '/courses', { title: 'Course' })).body);
+  const path = `/courses/${course.id}/modules`;
+  const modules = [{ title: 'Module', items: [item] }];
+  const saved = await author.call('put', path, { revision: 0, modules });
+  expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+  const read = await author.call('get', path);
+  expect(CourseModules.parse(read.body).modules[0].items[0].content).toMatchObject(content);
+});
+
+it('keeps tool skills across keyed retries and edits', async () => {
+  const toolId = (await seedLtiTool(w.db, w.org)).id;
+  const content = {
+    kind: 'lti',
+    toolId,
+    activity: 'assessment',
+    url: 'https://example.test/start',
+  };
   const item = {
     key: crypto.randomUUID(),
     title: 'Quiz',
@@ -91,8 +110,8 @@ it('reports a missing skill separately from a missing course', async () => {
 it('refuses to attach a skill from another company', async () => {
   const id = await seedSkill(w.db, w.otherOrg, 'Accuracy');
   const content = {
-    kind: 'link',
-    url: 'https://example.test/quiz',
+    kind: 'lti',
+    toolId: (await seedLtiTool(w.db, w.org)).id,
     activity: 'assessment',
     skillIds: [id],
   };

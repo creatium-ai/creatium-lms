@@ -7,8 +7,8 @@ import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
-import { seedEveryLtiTable } from './lti-seeds.js';
-import { LINK_ITEM, seedItem, seedModule } from './module-seeds.js';
+import { seedEveryLtiTable, seedLtiTool } from './lti-seeds.js';
+import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
 import { PAGE_ITEM, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
@@ -157,7 +157,8 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ organisationId: org, title: 'Real course of modules' })
     .returning();
   const module = await seedModule(db, { organisationId: org, courseId: divided.id });
-  const itemId = await seedItem(db, module);
+  const tool = await seedLtiTool(db, org);
+  const itemId = await seedItem(db, module, 0, { ...toolItem(tool.id), activity: 'assessment' });
   const { pageId } = await seedPage(db, org);
   await seedItem(db, module, 1, { ...PAGE_ITEM, pageId });
   await db.insert(schema.libraryItems).values({ ...LINK_ITEM, organisationId: org });

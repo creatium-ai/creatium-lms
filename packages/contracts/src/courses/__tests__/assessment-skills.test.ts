@@ -7,14 +7,16 @@ const url = 'https://example.test/check';
 const link = { kind: 'link', url, completionRule: 'on_confirm' };
 const tool = { kind: 'lti', url, toolId: crypto.randomUUID() };
 
-it.each([link, tool])('only an assessment item can name skills ($kind)', (input) => {
-  const assessment = { ...input, activity: 'assessment', skillIds: [id] };
+it('only an LTI assessment item can name skills', () => {
+  const linked = { ...link, activity: 'assessment', skillIds: [id] };
+  const assessment = { ...tool, activity: 'assessment', skillIds: [id] };
   for (const schema of [ItemContentInput, LibraryContentInput, CourseContent]) {
     expect(schema.parse(assessment)).toEqual(assessment);
   }
   expect(CourseContentInput.safeParse(assessment).success).toBe(false);
   for (const schema of [ItemContentInput, LibraryContentInput]) {
-    expect(schema.safeParse({ ...input, skillIds: [id] }).success).toBe(false);
+    expect(schema.safeParse(linked).success).toBe(false);
+    expect(schema.safeParse({ ...tool, skillIds: [id] }).success).toBe(false);
     expect(schema.safeParse({ ...assessment, skillIds: [] }).success).toBe(true);
     for (const skillIds of [
       [id, id],

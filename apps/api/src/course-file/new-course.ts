@@ -95,14 +95,10 @@ function contentOf({ content }: CourseFile, lessons: Lessons): CourseContentValu
 const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['modules'] =>
   modules?.map(({ title, lessons: all }) => ({
     title,
-    items: all.flatMap(({ content, title, description, skillNames }): NewCourseItem[] => {
-      if (isTool(content)) {
-        return [];
-      }
+    items: all.flatMap(({ content, title, description }): NewCourseItem[] => {
       const id = randomUUID();
       const about = { id, title, description: description || null };
-      const values = lessons.valuesOf(content, id);
-      return [{ ...about, content: { ...values, ...(skillNames && { skillNames }) } }];
+      return isTool(content) ? [] : [{ ...about, content: lessons.valuesOf(content, id) }];
     }),
   })) ?? null;
 

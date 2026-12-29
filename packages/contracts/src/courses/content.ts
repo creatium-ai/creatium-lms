@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { assessmentOnly, ltiAssessment, skillIds, validSkills } from './assessment.js';
+import { ltiAssessment } from './assessment.js';
 
 export { COURSE_KINDS, CourseKind } from './course-kind.js';
 
@@ -49,7 +49,6 @@ export type LinkOpening = z.infer<typeof LinkOpening>;
 
 /** What only a link that is an item has: of a course, or of the library. */
 const linkShown = {
-  skillIds,
   activity: LinkActivity.optional(),
   /** Left out, it opens in a new tab. */
   openIn: LinkOpening.optional(),
@@ -87,6 +86,7 @@ export type VideoFile = z.infer<typeof VideoFile>;
 const LinkInput = z.strictObject({
   kind: z.literal('link'),
   url: ContentUrl,
+  skillIds: z.never().optional(),
   completionRule: LinkCompletionRule.default('on_confirm'),
 });
 
@@ -95,7 +95,6 @@ const LinkInput = z.strictObject({
  * frame without a word to this page, so opening one never completes it.
  */
 export const ItemLinkInput = LinkInput.extend(linkShown)
-  .refine(validSkills, assessmentOnly)
   .refine(({ url, openIn }) => openIn !== 'frame' || url.startsWith('https:'), {
     path: ['url'],
     message: 'Give an https address to show it inside the course page',
@@ -125,7 +124,10 @@ const CourseTool = z.strictObject({
   url: ContentUrl.optional(),
 });
 
-export const LtiInput = CourseTool.extend(ltiAssessment).refine(validSkills, assessmentOnly);
+export const LtiInput = CourseTool.extend(ltiAssessment).refine(
+  ({ activity, skillIds }) => skillIds === undefined || activity === 'assessment',
+  { path: ['skillIds'], message: 'Only assessments can check skills' },
+);
 
 const CourseVideoInput = VideoInput.extend({
   /** Left out to keep the course's uploaded file, and change only the share to watch. */

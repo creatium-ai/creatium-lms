@@ -39,12 +39,6 @@ const CONTENT: readonly Part[] = [
     say: ({ activity }) => ACTIVITY_OPTIONS.find(({ value }) => value === activity)?.label ?? '',
   },
   {
-    label: 'Skills it checks',
-    fields: ['skillIds'],
-    say: ({ skillIds }) => String(skillIds?.length ?? 0),
-    isSame: (a, b) => (a.skillIds ?? []).join() === (b.skillIds ?? []).join(),
-  },
-  {
     label: 'Shown inside the course page',
     fields: ['openIn'],
     say: ({ openIn }) => yesNo(openIn === 'frame'),

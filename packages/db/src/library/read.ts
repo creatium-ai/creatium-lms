@@ -78,7 +78,8 @@ export async function held(tx: Transaction, actor: AuditActor, id: string) {
     return undefined;
   }
   // The lock may have waited for an edit. Read its committed skill links in a fresh statement.
-  const skillIds = item.activity === 'assessment' ? await heldSkillIds(tx, id) : [];
+  const skillIds =
+    item.kind === 'lti' && item.activity === 'assessment' ? await heldSkillIds(tx, id) : [];
   return { ...item, skillIds };
 }
 

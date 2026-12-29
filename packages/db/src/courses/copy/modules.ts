@@ -58,12 +58,12 @@ export async function copyModules(
   { id: courseId, organisationId }: CourseRow,
 ): Promise<CopiedItems> {
   const modules = await addModules(tx, from, courseId);
-  const items = await itemsIn(tx, from, 'copy');
+  const items = await itemsIn(tx, from, true);
   const ids = newIds(items);
   if (items.length > 0) {
     const rows = await withOwnPages(
       tx,
-      items.map(({ checked: _skills, ...item }) => item),
+      items.map(({ skillIds: _skills, ...item }) => item),
     );
     await tx.insert(courseItems).values(
       rows.map((item) => ({
@@ -73,13 +73,11 @@ export async function copyModules(
         moduleId: modules.get(item.moduleId ?? ''),
       })),
     );
-    const links = items.map(({ checked, id, kind, activity }) => ({
-      id: ids.get(id) ?? '',
-      kind,
-      activity,
-      skillIds: checked,
-    }));
-    await addCourseSkills(tx, organisationId, links);
+    await addCourseSkills(
+      tx,
+      organisationId,
+      items.map((item) => ({ ...item, id: ids.get(item.id) ?? '' })),
+    );
   }
   return new Map(items.map(({ id, kind }) => [id, { id: ids.get(id) ?? '', kind }]));
 }

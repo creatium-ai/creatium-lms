@@ -6,7 +6,6 @@ import { assessmentSkills } from '../../_form/assessment-skills';
 import { EditAssessmentDialog } from '../../_library/change/EditAssessmentDialog';
 import { EditItemDialog } from '../../_library/change/EditItemDialog';
 import { changeItemAction } from '../../_library/change/actions';
-import { changesOf, itemValuesOf } from '../../_library/change/item-values';
 import { lessonToolsAction } from '../../_tool/tools-action';
 import { LessonFields } from '../_add/LessonFields';
 import { useAddForm } from '../_add/useAddForm';
@@ -20,7 +19,7 @@ const editing = { id: crypto.randomUUID(), name: 'Editing' };
 const toolId = crypto.randomUUID();
 const url = 'https://test.example.org/';
 const link = { kind: 'link', url, completionRule: 'on_confirm' } as const;
-const assessment = { ...link, activity: 'assessment' as const, skillIds: [writing.id] };
+const assessment = { ...link, activity: 'assessment' as const };
 const tool = { kind: 'lti' as const, toolId, url };
 const toolAssessment = { ...tool, activity: 'assessment' as const, skillIds: [writing.id] };
 const item = { title: 'Test', description: null, content: assessment };
@@ -71,7 +70,7 @@ it('does not offer skills when adding an assessment by link', () => {
   expect(assessmentSkills).not.toHaveBeenCalled();
 });
 
-it('keeps saved skills without offering them when editing a linked lesson', async () => {
+it('saves a linked assessment without skills', async () => {
   const save = edit(assessment);
   expect(screen.queryByText('Skills it checks')).toBeNull();
   expect(assessmentSkills).not.toHaveBeenCalled();
@@ -82,7 +81,7 @@ it('keeps saved skills without offering them when editing a linked lesson', asyn
   );
 });
 
-it('keeps hidden skills when changing a library link', async () => {
+it('changes a library assessment link without skills', async () => {
   const user = userEvent.setup();
   const opened = { ...item, id: crypto.randomUUID(), updatedAt: new Date().toISOString() };
   vi.mocked(changeItemAction).mockResolvedValueOnce({ kind: 'changed', title: item.title });
@@ -178,18 +177,5 @@ it('removes the last skill from a library tool assessment without changing the t
   expect(changeItemAction).toHaveBeenCalledWith(card.id, {
     seenUpdatedAt: card.updatedAt,
     content: { ...toolAssessment, skillIds: [] },
-  });
-});
-
-it('sends skill-only changes in the library and drops them for a plain link', () => {
-  const form = itemValuesOf(item);
-  expect(changesOf(item, form)).toEqual({ ok: true, body: null });
-  expect(changesOf(item, { ...form, skillIds: [editing.id] })).toMatchObject({
-    ok: true,
-    body: { content: { ...assessment, skillIds: [editing.id] } },
-  });
-  expect(changesOf(item, { ...form, activity: 'page' })).toEqual({
-    ok: true,
-    body: { content: link },
   });
 });

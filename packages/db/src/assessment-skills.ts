@@ -1,6 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
-import { type NewCourseItem } from './courses/file/new-course.js';
 import { notDeletedIn } from './courses/not-deleted.js';
 import { assessmentSkills, skills } from './schema.js';
 
@@ -11,16 +10,13 @@ export interface Selection {
 // Qualify the outer table explicitly so the subquery never compares against its own id.
 export const courseSkillIds = sql<string[]>`(
   select coalesce(json_agg(skill_id order by skill_id), '[]')
-  from assessment_skills where course_item_id = course_items.id)`;
-
-export const courseSkillNames = sql<string[]>`(
-  select coalesce(json_agg(s.name order by s.name), '[]')
-  from assessment_skills a join skills s on s.id = a.skill_id
-  where a.course_item_id = course_items.id)`;
+  from assessment_skills where course_item_id = course_items.id
+    and course_items.kind = 'lti' and course_items.activity = 'assessment')`;
 
 export const librarySkillIds = sql<string[]>`(
   select coalesce(json_agg(skill_id order by skill_id), '[]')
-  from assessment_skills where library_item_id = library_items.id)`;
+  from assessment_skills where library_item_id = library_items.id
+    and library_items.kind = 'lti' and library_items.activity = 'assessment')`;
 
 export const assessmentCount = sql<number>`(
   select count(*)::int from assessment_skills a
@@ -28,19 +24,19 @@ export const assessmentCount = sql<number>`(
   left join courses c on c.id = i.course_id
   left join library_items l on l.id = a.library_item_id
   where a.skill_id = skills.id and (
-    (i.activity = 'assessment' and i.removed_at is null and c.id is not null and ${notDeletedIn('c')})
-    or (l.activity = 'assessment' and l.archived_at is null)))`;
+    (i.kind = 'lti' and i.activity = 'assessment' and i.removed_at is null
+      and c.id is not null and ${notDeletedIn('c')})
+    or (l.kind = 'lti' and l.activity = 'assessment' and l.archived_at is null)))`;
 
 interface Assessment extends Selection {
   kind: string;
   activity?: string | null;
 }
 
-const eligible = (item: Assessment) =>
-  (item.kind === 'link' || item.kind === 'lti') && item.activity === 'assessment';
-
 export function selected(item: Assessment): string[] {
-  return eligible(item) ? [...new Set(item.skillIds?.map((id) => id.toLowerCase()))].sort() : [];
+  return item.kind === 'lti' && item.activity === 'assessment'
+    ? [...new Set(item.skillIds?.map((id) => id.toLowerCase()))].sort()
+    : [];
 }
 
 /** Hold the selected skills until their links are written, including when a skill is being removed. */
@@ -83,25 +79,6 @@ export async function addCourseSkills(
       select s.organisation_id, a.item, s.id
       from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as a(item uuid, skill uuid)
       join skills s on s.id = a.skill and s.organisation_id = ${organisationId}
-    `);
-  }
-}
-
-/** Portable files name skills. Never create a new one or borrow another company's id. */
-export async function importCourseSkills(
-  tx: Transaction,
-  organisationId: string,
-  items: NewCourseItem[],
-) {
-  const rows = items.flatMap(({ id, content }) =>
-    eligible(content) ? (content.skillNames ?? []).map((name) => ({ item: id, name })) : [],
-  );
-  if (rows.length) {
-    await tx.execute(sql`
-      insert into assessment_skills (organisation_id, course_item_id, skill_id)
-      select distinct s.organisation_id, a.item, s.id
-      from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as a(item uuid, name text)
-      join skills s on lower(s.name) = lower(a.name) and s.organisation_id = ${organisationId}
     `);
   }
 }
