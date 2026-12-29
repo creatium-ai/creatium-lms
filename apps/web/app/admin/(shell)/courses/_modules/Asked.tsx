@@ -172,6 +172,7 @@ function AboutModule(props: ModuleProps): JSX.Element {
           {...{ draft, module, packages }}
           start={asking.as}
           onSave={editor.addItem}
+          onRename={editor.renameItem}
           onInto={editor.addInto}
           onUploaded={editor.uploaded}
           onWrite={() => editor.write(module.key)}

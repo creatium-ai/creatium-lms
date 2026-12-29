@@ -162,6 +162,28 @@ describe('a new lesson from an uploaded video', () => {
     expect(row('ladders')).toContain(LIBRARY_COPY.uploaded);
   });
 
+  it.each([
+    ['the button', () => press(E.done)],
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+  ])('gets a name for learners before the dialog closes with %s', async (_how, close) => {
+    vi.mocked(browserApi.complete).mockResolvedValue({ ok: true, data: withNew() });
+    show();
+    await startNew();
+    choose();
+    await isDone();
+    const name = within(dialog()).getByRole<HTMLInputElement>('textbox', { name: ADD_COPY.name });
+    expect(name.value).toBe('ladders');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Climb a ladder safely');
+    await close();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(row('Climb a ladder safely')).toContain('Climb a ladder safely');
+    await press('Save changes');
+    const [, body] = vi.mocked(saveModulesAction).mock.calls[0] ?? [];
+    const last = (body as SaveModulesBody).modules[1]?.items.at(-1);
+    expect(last).toMatchObject({ id: NEW.id, title: 'Climb a ladder safely' });
+  });
+
   it('saves a new module first, as it needs an id to send to', async () => {
     show();
     await press(E.newModule);
