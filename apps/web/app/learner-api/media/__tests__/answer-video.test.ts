@@ -138,7 +138,7 @@ it('names the file an author’s player began with, and never two of them', asyn
     const cookies = { lms_access_token: 'theirs' };
     const address = await listen((req, res) => {
       const from = Object.assign(req, { cookies, query: { courseId, itemId, ...query } });
-      void sendLessonVideo(from as NextApiRequest, res as NextApiResponse);
+      void sendLessonVideo(from as unknown as NextApiRequest, res as NextApiResponse);
     });
     return (await fetch(address, { headers: { range: 'bytes=0-1' } })).status;
   };
