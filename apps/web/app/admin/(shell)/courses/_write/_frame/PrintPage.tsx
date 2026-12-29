@@ -36,6 +36,10 @@ const print = `@media print {
   [data-lesson-sheet] a { text-decoration: underline; color: inherit; }
   [data-lesson-sheet] a[href]:not([href^="#"])::after { content: " (" attr(href) ")"; }
   [data-lesson-sheet] .ProseMirror { min-height: 0; caret-color: transparent !important; }
+  /* The line to go on writing after a package or a picture would get a page of its own. */
+  [data-lesson-sheet] .ProseMirror > p:last-child:has(> .ProseMirror-trailingBreak:only-child) {
+    display: none !important;
+  }
   [data-lesson-sheet] .ProseMirror-gapcursor { display: none !important; }
   [data-lesson-sheet] aside::before { display: none !important; }
   [data-lesson-sheet] aside { padding-inline-start: 20px !important; }
