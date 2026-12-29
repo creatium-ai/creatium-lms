@@ -275,6 +275,7 @@ describe('uploading a package into a module', () => {
     show();
     await choosePackage('Practice');
     await screen.findByRole('heading', { name: P.doneTitle });
+    expect(screen.getByRole('dialog').textContent).toContain(`${NEW.title} added to Practice.`);
     expect(saveModulesAction).not.toHaveBeenCalled();
     const place = { kind: 'module', id: moduleId(2) };
     expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({ place, kind: 'scorm' });

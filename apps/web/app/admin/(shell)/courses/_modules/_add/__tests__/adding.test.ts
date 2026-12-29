@@ -11,6 +11,7 @@ import {
   startOf,
   switchedTo,
   typedIn,
+  withScheme,
   type Adding,
 } from '../adding';
 
@@ -114,11 +115,33 @@ describe('the microphone and camera', () => {
   );
 });
 
+describe('an address without its https://', () => {
+  it.each(['example.org', 'www.example.org/a?b=1', 'example.org:8080/a', 'example.org#top'])(
+    'is made whole: %s',
+    (typed) => expect(withScheme(` ${typed} `)).toBe(`https://${typed}`),
+  );
+
+  it.each([
+    'https://example.org',
+    'ftp://example.org',
+    'javascript:alert(1)',
+    'the guide',
+    'me@example.org',
+    'guide.pdf',
+    'talk.mp4',
+    'localhost:3000/a',
+    '<iframe src="example.org"></iframe>',
+    '',
+  ])('is left as it was typed where it is something else: %s', (typed) =>
+    expect(withScheme(typed)).toBe(typed),
+  );
+});
+
 describe('the words about it', () => {
   it.each([
     [startOf('coach'), E.link],
     [startOf('coach', 'embed'), E.embed],
-    [typed('coach', 'coach.example.org/call'), E.scheme],
+    [typed('coach', 'the call'), E.scheme],
     [typed('coach', '<iframe title="A coach"></iframe>'), E.code],
     [typed('coach', 'ftp://coach.example.org'), 'as it was'],
   ])('say what to do about an address that will not do', (adding, words) => {

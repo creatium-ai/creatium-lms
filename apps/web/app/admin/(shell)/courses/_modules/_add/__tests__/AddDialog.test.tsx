@@ -313,7 +313,7 @@ describe('a lesson by its link or embed code', () => {
 
   it.each<[LinkedKind, string, string]>([
     ['coach', '', ADDRESS_ERRORS.link],
-    ['link', 'learn.example.org', ADDRESS_ERRORS.scheme],
+    ['link', 'the guide', ADDRESS_ERRORS.scheme],
     ['roleplay', '<iframe title="A roleplay"></iframe>', ADDRESS_ERRORS.code],
   ])('is not added as a %s at "%s", which says what to do', async (kind, address, words) => {
     await openAt(kind);
@@ -322,11 +322,23 @@ describe('a lesson by its link or embed code', () => {
     expect(screen.getByText(words)).toBeTruthy();
     await waitFor(() => expect(focused()?.id).toBe('course-url'));
     expect(lessons()).toEqual([]);
+    // Another address is not wrong yet, and the first one still is.
+    type(C.link, CALL);
+    expect(screen.queryByText(words)).toBeNull();
+    type(C.link, address);
+    expect(screen.getByText(words)).toBeTruthy();
     // What was wrong is about this step, not about the next one.
     await press(C.back);
     await userEvent.click(tile('assessment'));
     expect(screen.queryByText(words)).toBeNull();
   });
+});
+
+it('takes an address without its https://, and plays a video in the course all the same', async () => {
+  await openAt('video');
+  type(C.link, WATCH.replace('https://', ''));
+  await press(ADD_LABEL.video);
+  expect(lessons()[0]?.content).toMatchObject({ url: WATCH, openIn: 'frame' });
 });
 
 describe('"Change"', () => {

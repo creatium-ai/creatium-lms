@@ -78,6 +78,22 @@ export function canBeFile({ kind, filled }: Adding): boolean {
 export const isFileOf = (adding: Adding): boolean =>
   canBeFile(adding) && (adding.isFile ?? isVideoFile(adding.filled.values.url));
 
+const BARE = /^(?:[a-z\d-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$/i;
+const FILE_NAME = /^[^/?#:]+\.(?:pdf|docx?|pptx?|xlsx?|html?|txt|zip)$/i;
+
+/** "example.org/guide", as copied from a browser that leaves out the https:// it opens it with. */
+export const withScheme = (typed: string): string => {
+  const url = typed.trim();
+  return BARE.test(url) && !FILE_NAME.test(url) ? `https://${url}` : typed;
+};
+
+/** The same lesson, its address made whole. */
+export const completed = (adding: Adding): Adding => {
+  const { url } = adding.filled.values;
+  const whole = withScheme(url);
+  return whole === url ? adding : typedIn(adding, { url: whole });
+};
+
 /** The lesson as it goes in: a video file plays here, and a video that can be shown is. */
 export function shownOf(adding: Adding): ItemValues {
   const { kind, filled, isPlaceChosen } = adding;
