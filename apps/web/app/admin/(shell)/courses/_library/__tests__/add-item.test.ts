@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FILE_ID, fileContent } from '../../../../../../test/lesson-files';
 import { aLibraryItem } from '../../../../../../test/library';
 import { addLibraryItem, type LibraryItem } from '../../../../../_api/library';
 import { FIELD_ERRORS } from '../../_form/form-copy';
@@ -93,6 +94,29 @@ describe('content fields', () => {
     });
   });
 
+  it('sends a file by its id', async () => {
+    const data = aLibraryItem({ title: 'Price talk', description: null, content: fileContent() });
+    vi.mocked(addLibraryItem).mockResolvedValue({ ok: true, data });
+    const added = await addItem({ ...PAGE, kind: 'file', fileId: FILE_ID });
+    expect(added).toEqual({ kind: 'added', title: 'Price talk' });
+    expect(sent()?.content).toEqual({ kind: 'file', fileId: FILE_ID });
+  });
+
+  it('says when another file is there since an earlier try', async () => {
+    const content = fileContent({ fileId: '99999999-9999-4999-8999-999999999902' });
+    const data = aLibraryItem({ title: 'Price talk', description: null, content });
+    vi.mocked(addLibraryItem).mockResolvedValue({ ok: true, data });
+    const added = await addItem({ ...PAGE, kind: 'file', fileId: FILE_ID });
+    expect(added).toMatchObject({ kind: 'moved', latest: { content } });
+  });
+
+  it('says when the file is no longer kept', async () => {
+    const paths = ['content.fileId'];
+    vi.mocked(addLibraryItem).mockResolvedValue({ ok: false, kind: 'not_found', paths });
+    const result = await addItem({ ...PAGE, kind: 'file', fileId: FILE_ID });
+    expect(result).toEqual({ kind: 'file_gone', title: null });
+  });
+
   it('leaves out what was typed for another type', async () => {
     await addItem({ ...PAGE, targetId: 'sales-1', minutes: 'x' });
     expect(sent()?.content).not.toHaveProperty('targetId');
@@ -124,6 +148,14 @@ describe('invalid library items', () => {
   ])('refuses %s and sends nothing', async (_, values, errors) => {
     expect(await addItem(values)).toEqual({ kind: 'invalid', errors });
     expect(addLibraryItem).not.toHaveBeenCalled();
+  });
+
+  it('still takes a form that was opened before files could be added', async () => {
+    const { fileId: _none, ...before } = PAGE;
+    expect(await addItem(before)).toMatchObject({ kind: 'added' });
+    const file = { ...before, kind: 'file' };
+    expect(await addItem(file)).toMatchObject({ kind: 'invalid' });
+    expect(addLibraryItem).toHaveBeenCalledOnce();
   });
 
   it('refuses input that is not the form', async () => {

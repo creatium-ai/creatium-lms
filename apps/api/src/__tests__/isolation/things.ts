@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
@@ -46,10 +46,15 @@ export interface Things {
   /** Kept in the library, so nobody is reading it. */
   page: string;
   pagePicture: string;
+  /** An uploaded file that is in storage, and the item of the divided course that it is. */
+  file: string;
+  fileItem: string;
   pageVersion: string;
   /** A page in the divided course, and the picture in it. */
   pageItem: string;
   itemPicture: string;
+  /** An item of the divided course that plays a file in storage. */
+  videoItem: string;
   attempt: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
@@ -93,6 +98,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
+  const fileItem = await first(schema.courseItems, ({ kind }) => kind === 'file');
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
@@ -114,8 +120,11 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     lineItem: lineItem.id,
     module: module.id,
     item: (await first(schema.courseItems, ({ kind }) => kind === 'link')).id,
+    file: fileItem.fileId as string,
+    fileItem: fileItem.id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
+    videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,
     page: kept.pageId as string,
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
@@ -202,18 +211,32 @@ async function videoToWatch(
   return { playedCourse: course.id, playedVideo: video.id };
 }
 
-/** Puts the bytes of `playedCourse` in storage. */
+/** Puts the bytes of `playedCourse` in storage, and of `videoItem` when the course of that is named. */
 export async function storeVideo(
   db: Db,
   media: ObjectStore,
-  things: Pick<Things, 'playedCourse'>,
+  { playedCourse, dividedCourse }: Pick<Things, 'playedCourse'> & Partial<Things>,
 ): Promise<void> {
-  const isIts = eq(schema.videos.courseId, things.playedCourse);
+  const courseIds = [playedCourse, ...(dividedCourse ? [dividedCourse] : [])];
   const bytes = Buffer.from('video');
-  const [{ storageKey }] = await db
+  const files = await db
     .update(schema.videos)
     .set({ byteSize: bytes.length })
-    .where(isIts)
+    .where(inArray(schema.videos.courseId, courseIds))
+    .returning();
+  const contentType = 'application/octet-stream';
+  for (const { storageKey } of files) {
+    await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+  }
+}
+
+/** Puts the bytes of `file` in storage. */
+export async function storeFile(db: Db, media: ObjectStore, { file }: Things): Promise<void> {
+  const bytes = Buffer.from('%PDF-1.7 %%EOF');
+  const [{ storageKey }] = await db
+    .update(schema.lessonFiles)
+    .set({ byteSize: bytes.length })
+    .where(eq(schema.lessonFiles.id, file))
     .returning();
   const contentType = 'application/octet-stream';
   await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });

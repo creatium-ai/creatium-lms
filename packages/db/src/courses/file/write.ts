@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { holdLiveLtiTool } from '../../lti/tools.js';
 import { holdCompanyStorage } from '../../company-storage.js';
@@ -8,18 +8,10 @@ import { holdCategories, requireRoom } from '../category-limit.js';
 import { contentColumns, type CourseRow } from '../content-values.js';
 import { madeBefore } from '../made-once.js';
 import { itemColumns } from '../modules/values.js';
-import { type CourseFromFile, type CourseFromFileResult, type NewVideoFile } from './new-course.js';
+import { type CourseFromFile, type CourseFromFileResult } from './new-course.js';
+import { addLessonFiles } from './lesson-files.js';
 import { keepFiles } from './new-files.js';
-import { addPackages, addPages, addPictures, addVideo } from './write-files.js';
-
-const videoColumns = ({ id, durationSeconds, completionPercent }: NewVideoFile) =>
-  ({
-    kind: 'video',
-    videoId: id,
-    durationSeconds,
-    completionRule: 'watched_share',
-    completionPercent,
-  }) as const;
+import { addPackages, addPages, addPictures, addVideos } from './write-files.js';
 
 /** Nothing is written: they say so to the caller of the transaction. */
 class FilesGone extends Error {}
@@ -31,13 +23,12 @@ async function addCourse(
   made: CourseFromFile,
 ): Promise<CourseRow> {
   const { id, title, description, objectives, category, thumbnailUrl, coverPhoto } = made;
-  const { content, cover, modules, inOrder, video } = made;
+  const { content, cover, modules, inOrder } = made;
   const [course] = await tx
     .insert(courses)
     .values({
       ...{ id, organisationId, title, description, objectives, category, thumbnailUrl, coverPhoto },
-      ...(content && contentColumns(content)),
-      ...(video && videoColumns(video)),
+      ...(content && { ...contentColumns(content), videoId: content.videoId ?? null }),
       hasModules: modules !== null,
       inOrder,
       coverVersion: cover?.id ?? null,
@@ -49,8 +40,9 @@ async function addCourse(
   if (!course) {
     throw new MadeBefore();
   }
-  if (video) {
-    await tx.update(videos).set({ courseId: id }).where(eq(videos.id, video.id));
+  if (made.videos.length > 0) {
+    const ids = made.videos.map((video) => video.id);
+    await tx.update(videos).set({ courseId: id }).where(inArray(videos.id, ids));
   }
   return course;
 }
@@ -79,12 +71,10 @@ async function addModules(
   }
 }
 
-const countsOf = ({ modules, content, video }: CourseFromFile) => ({
+const countsOf = ({ modules, content }: CourseFromFile) => ({
   modules: String(modules?.length ?? 0),
   lessons: String(
-    modules
-      ? modules.reduce((sum, { items }) => sum + items.length, 0)
-      : Number(content !== null || video !== undefined),
+    modules ? modules.reduce((sum, { items }) => sum + items.length, 0) : Number(content !== null),
   ),
 });
 
@@ -111,14 +101,13 @@ async function write(tx: Transaction, actor: AuditActor, file: CourseFromFile): 
   await holdTools(tx, organisationId, made);
   const places = [
     ...new Set(made.packages.map(({ storagePrefix }) => storagePrefix)),
-    ...(made.video ? [made.video.storageKey] : []),
+    ...[...made.videos, ...made.lessonFiles].map(({ storageKey }) => storageKey),
   ];
   if (!(await keepFiles(tx, organisationId, places))) {
     throw new FilesGone();
   }
-  if (made.video) {
-    await addVideo(tx, actor, made.video);
-  }
+  await addVideos(tx, actor, made.videos);
+  await addLessonFiles(tx, actor, made.lessonFiles);
   const course = await addCourse(tx, organisationId, made);
   await addPictures(tx, course, made);
   await addPages(tx, organisationId, made.pages);

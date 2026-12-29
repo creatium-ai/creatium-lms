@@ -75,10 +75,10 @@ function UploadedStill({ src, picture }: { src: string; picture: string }): JSX.
  */
 export function VideoStill({ live }: { live: LivePlayable }): JSX.Element {
   const { stillAddress } = useCalls();
-  const { id, video, durationSeconds } = live.course.course;
+  const { video, durationSeconds } = live.course.course;
   return video?.uploaded === true ? (
     <UploadedStill
-      src={`${stillAddress(id)}#t=${momentOf(durationSeconds)}`}
+      src={`${stillAddress(live.at)}#t=${momentOf(durationSeconds)}`}
       picture={live.picture}
     />
   ) : (

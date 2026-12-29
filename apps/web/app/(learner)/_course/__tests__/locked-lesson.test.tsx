@@ -50,6 +50,36 @@ describe('a locked lesson opened by its address', () => {
   });
 });
 
+describe('a file lesson that is locked', () => {
+  const asFile = (source: MyOutline) =>
+    changed(source, (item) =>
+      item.id === ITEMS.pricing
+        ? ({ ...item, kind: 'file', completion: { rule: 'on_confirm' } } as typeof item)
+        : item,
+    );
+  const expectNoWayIn = () => {
+    expect(screen.getByText('This lesson is not open yet')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /open|download|finished/i })).toBeNull();
+    expect(document.querySelector('iframe, a[href*="/file"]')).toBeNull();
+  };
+
+  it('says what it opens after, and gives no way to the file', () => {
+    show(ITEMS.pricing, asFile(inOrder()));
+    expectNoWayIn();
+    expect(launchItem).not.toHaveBeenCalled();
+  });
+
+  it('turns into the message when the order was set just before it was opened', async () => {
+    vi.mocked(launchItem).mockResolvedValue({
+      ok: false,
+      failure: { code: 'opens_after', status: 409, requestId: null },
+    });
+    vi.mocked(readOutline).mockResolvedValue({ ok: true, data: asFile(inOrder()) });
+    await act(async () => void show(ITEMS.pricing, asFile(outline())));
+    expectNoWayIn();
+  });
+});
+
 describe('a lesson that got locked while its page stood open', () => {
   it('turns into the message when the server refuses to start it', async () => {
     vi.mocked(launchItem).mockResolvedValue({

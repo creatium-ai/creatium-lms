@@ -5,6 +5,10 @@ import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseKindName, type CourseRow } from '../authoring.js';
 import { linkColumns } from '../content-values.js';
+import { lessonFilesById } from '../../lesson-files/read.js';
+import { type LessonFileRow } from '../../lesson-files/upload.js';
+import { videoFiles } from '../../videos/files.js';
+import { type VideoRow } from '../../videos/uploads.js';
 import { notDeleted } from '../not-deleted.js';
 import { isCourseStarted } from '../started.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
@@ -19,7 +23,6 @@ export interface ReadItem extends StoredItem {
 /** An item as it is read: the only one of a course that was never divided can be of any kind. */
 export type ShownItem = Omit<ReadItem, 'kind'> & {
   kind: CourseKindName;
-  videoId?: string | null;
 };
 
 export interface ReadModule {
@@ -29,11 +32,18 @@ export interface ReadModule {
   items: ShownItem[];
 }
 
+/** The uploaded files that the items name, by id. */
+export interface ItemFiles {
+  videos: ReadonlyMap<string, VideoRow>;
+  lessonFiles: ReadonlyMap<string, LessonFileRow>;
+}
+
 export interface ReadModules {
   courseId: string;
   revision: number;
   modules: ReadModule[];
   canChange: boolean;
+  files: ItemFiles;
 }
 
 /** The items of a course with the module each is in, without the removed ones. */
@@ -43,6 +53,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
       moduleId: courseItems.moduleId,
       item: {
         id: courseItems.id,
+        position: courseItems.position,
         skillIds: courseSkillIds,
         kind: courseItems.kind,
         title: courseItems.title,
@@ -58,6 +69,8 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         openIn: courseItems.openIn,
         mayRecord: courseItems.mayRecord,
         pageId: courseItems.pageId,
+        fileId: courseItems.fileId,
+        videoId: courseItems.videoId,
         started: exists(
           tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id)),
         ).mapWith(Boolean),
@@ -65,7 +78,8 @@ const itemsOf = (tx: Transaction, courseId: string) =>
     })
     .from(courseItems)
     .where(and(eq(courseItems.courseId, courseId), isNull(courseItems.removedAt)))
-    .orderBy(asc(courseItems.position));
+    // Two at one place, as an API from before a kind of lesson can leave them, keep one order.
+    .orderBy(asc(courseItems.position), asc(courseItems.id));
 
 async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModule[]> {
   const modules = await tx
@@ -89,27 +103,41 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const { contentUrl, completionPercent, durationSeconds, launchTargetId } = course;
   const { ltiToolId, videoId } = course;
   // What only a whole course has yet.
-  const own = {
-    ltiToolId,
-    ...(course.ltiParams && { ltiParams: course.ltiParams }),
-    ...(videoId && { videoId }),
-  };
+  const own = { ltiToolId, videoId, ...(course.ltiParams && { ltiParams: course.ltiParams }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
-  const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null };
+  const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null, fileId: null };
   const item = { id, title, description: null, ...shown, started };
   return [{ id, title: null, items: [item] }];
+}
+
+/** Read with the items: a file could be gone a moment later, when nothing names it any more. */
+async function filesOf(
+  tx: Transaction,
+  { organisationId }: CourseRow,
+  modules: readonly ReadModule[],
+): Promise<ItemFiles> {
+  const items = modules.flatMap((module) => module.items);
+  const videoIds = items.flatMap(({ videoId }) => videoId ?? []);
+  const fileIds = items.flatMap(({ fileId }) => fileId ?? []);
+  return {
+    videos: await videoFiles(tx, organisationId, videoIds),
+    lessonFiles: await lessonFilesById(tx, organisationId, fileIds),
+  };
 }
 
 /** The modules of a course, for a transaction in which its row and theirs stay as they are. */
 export async function readModules(tx: Transaction, course: CourseRow): Promise<ReadModules> {
   const { id: courseId, modulesRevision: revision } = course;
   if (course.hasModules) {
-    return { courseId, revision, modules: await dividedInto(tx, courseId), canChange: true };
+    const modules = await dividedInto(tx, courseId);
+    const files = await filesOf(tx, course, modules);
+    return { courseId, revision, modules, canChange: true, files };
   }
   const started = await isCourseStarted(tx, courseId);
   const modules = asOneModule(course, started);
   const canDivide = modules.every(({ items }) => items.every(canBeFirstItem));
-  return { courseId, revision, modules, canChange: canDivide && !started };
+  const files = await filesOf(tx, course, modules);
+  return { courseId, revision, modules, canChange: canDivide && !started, files };
 }
 
 export const findCourseModules = (

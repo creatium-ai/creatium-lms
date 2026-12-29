@@ -1,10 +1,12 @@
 import { type ItemLaunchResponse, PageDoc } from '@open-lms/contracts';
 import {
   findPage,
+  lessonFilesById,
   REPORT_EVERY_SECONDS,
   videoFiles,
   type Database,
   type LaunchResult,
+  type PlaybackRequest,
 } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
 import { playbackFor } from '../videos/playback.js';
@@ -19,6 +21,26 @@ async function writtenIn(db: Database, { organisationId }: Owner, pageId: string
   return page ? { page: PageDoc.parse(page.doc) } : {};
 }
 
+/** The PDF, Word file or slide deck that an item is. */
+async function fileOf(db: Database, { organisationId }: Owner, item: Launched['item']) {
+  const fileId = item?.fileId;
+  return fileId ? (await lessonFilesById(db, organisationId, [fileId])).get(fileId) : undefined;
+}
+
+/** Undefined when the file was replaced since the launch: the answer is about the one from before. */
+async function playbackOf(
+  db: Database,
+  request: PlaybackRequest,
+  videoId: string | null,
+  log: Log,
+) {
+  if (videoId === null) {
+    return null;
+  }
+  const playback = await playbackFor(db, request, log);
+  return playback.videoId === videoId ? playback : undefined;
+}
+
 /** What a player needs, less what only a package has. Undefined when the course changed since the launch. */
 export async function launchAnswer(
   db: Database,
@@ -26,14 +48,19 @@ export async function launchAnswer(
   { attempt, course, item, launchId }: Launched,
   log: Log,
 ): Promise<Omit<ItemLaunchResponse, 'scorm' | 'cmi5' | 'lti'> | undefined> {
-  const { videoId } = course;
+  const opened = item ?? course;
+  const { videoId } = opened;
   const files = videoId ? await videoFiles(db, owner.organisationId, [videoId]) : undefined;
-  const content = toContent({ ...course, ...item }, files?.get(videoId ?? ''));
+  const lessonFile = await fileOf(db, owner, item);
+  const content = toContent({ ...course, ...item }, files?.get(videoId ?? ''), lessonFile);
   if (!content) {
     return undefined;
   }
-  const opened = item ?? course;
   const request = { ...owner, attemptId: attempt.id, launchId };
+  const playback = await playbackOf(db, request, videoId, log);
+  if (playback === undefined) {
+    return undefined;
+  }
   return {
     attempt: toAttemptProgress(attempt),
     course: { id: course.id, title: course.title },
@@ -44,6 +71,6 @@ export async function launchAnswer(
     ...(content.kind === 'video' && { supportsReportSequence: true as const }),
     launchId,
     ...(await writtenIn(db, owner, item?.pageId ?? null)),
-    playback: videoId ? await playbackFor(db, request, log) : null,
+    playback,
   };
 }
