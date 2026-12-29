@@ -111,10 +111,44 @@ it('uses the existing color and link panels', async () => {
   expect(screen.getByRole('textbox', { name: 'Link address' })).toBeTruthy();
 });
 
-it('leaves touch selections alone', async () => {
-  const { select } = await openEditor();
+it('leaves touch selections alone even with a fine pointer', async () => {
+  const { body, select } = await openEditor(true);
+  const user = userEvent.setup();
   select(1, 4);
+  expect(bar()).toBeTruthy();
+  await user.pointer({ target: body, keys: '[TouchA>]' });
+  select(5, 8);
   expect(bar()).toBeNull();
+  await user.pointer({ target: body, keys: '[/TouchA]' });
+});
+
+it.each(['Link', 'Text color', 'Highlight'])(
+  'returns the selection on Escape from %s',
+  async (name) => {
+    const { body, editor, select } = await openEditor(true);
+    select(5, 8);
+    await userEvent.click(within(bar()!).getByRole('button', { name }));
+    const panel =
+      name === 'Link'
+        ? screen.getByRole('textbox', { name: 'Link address' })
+        : screen.getByRole('group', { name });
+    (panel.querySelector('button') ?? panel).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(panel.isConnected).toBe(false);
+    expect(document.activeElement).toBe(body);
+    expect(editor.state.selection).toMatchObject({ from: 5, to: 8 });
+    expect(window.getSelection()?.toString()).toBe('two');
+  },
+);
+
+it('dismisses the palette when clicking the selection bar kept focus in the page', async () => {
+  const { body, select } = await openEditor(true);
+  select(5, 8);
+  await userEvent.click(within(bar()!).getByRole('button', { name: 'Highlight' }));
+  expect(document.activeElement).toBe(body);
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('group', { name: 'Highlight' })).toBeNull();
+  expect(window.getSelection()?.toString()).toBe('two');
 });
 
 it('cancels painting and leaves the native menu on read-only pages', async () => {

@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { CellSelection } from '@tiptap/pm/tables';
 
 const HTML = 'text/html';
 const TEXT = 'text/plain';
@@ -13,9 +14,53 @@ function unchanged(editor: Editor, { doc, selection }: Editor['state']) {
   );
 }
 
+export function canCut(editor: Editor) {
+  const { selection } = editor.state;
+  return editor.isEditable && !selection.empty && !containsPackage(editor);
+}
+
+function containsPackage(editor: Editor) {
+  let found = false;
+  editor.state.selection.content().content.descendants((node) => {
+    if (node.type.name === 'package') {
+      found = true;
+    }
+    return !found;
+  });
+  return found;
+}
+
+export function protectPackage(editor: Editor) {
+  const { dom } = editor.view;
+  const cut = (event: ClipboardEvent) => {
+    if (containsPackage(editor)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  };
+  dom.addEventListener('cut', cut, true);
+  return () => dom.removeEventListener('cut', cut, true);
+}
+
+// A text selection inside a cell can still be cut. A cell selection needs HTML.
+function fitsText({ doc, selection }: Editor['state']) {
+  const { from, to } = selection;
+  let fits = !(selection instanceof CellSelection);
+  doc.slice(from, to).content.descendants((node) => {
+    if (
+      !['text', 'paragraph', 'heading', 'hardBreak'].includes(node.type.name) ||
+      node.marks.some((mark) => mark.type.name === 'link')
+    ) {
+      fits = false;
+    }
+    return fits;
+  });
+  return fits;
+}
+
 export async function copy(editor: Editor, cut: boolean) {
   const before = editor.state;
-  if (before.selection.empty || (cut && !editor.isEditable)) {
+  if (cut ? !canCut(editor) : before.selection.empty) {
     return;
   }
   const { dom, text } = editor.view.serializeForClipboard(before.selection.content());
@@ -26,6 +71,9 @@ export async function copy(editor: Editor, cut: boolean) {
     });
     await navigator.clipboard.write([item]);
   } else {
+    if (cut && (!text || !fitsText(before))) {
+      throw new Error('Cut needs the rich clipboard.');
+    }
     await navigator.clipboard.writeText(text);
   }
   if (cut && unchanged(editor, before)) {

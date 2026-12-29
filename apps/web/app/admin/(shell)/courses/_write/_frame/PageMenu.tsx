@@ -10,7 +10,7 @@ import type { useDesk } from '../Desk';
 import { tableActions } from '../TableTools';
 import { glass } from '../write-styles';
 import { WRITE_COPY as C } from '../write-copy';
-import { copy, paste } from './clipboard';
+import { canCut, copy, paste, protectPackage } from './clipboard';
 
 type Desk = ReturnType<typeof useDesk>;
 interface Point {
@@ -42,10 +42,16 @@ const Anchor = styled('button')({
 function actions({ editor, setPanel }: Desk, warn: (hint: string) => void): MenuEntry[] {
   const empty = editor.state.selection.empty;
   const run = (action: () => Promise<void>, key: string) => () => {
-    void action().catch(() => warn(`Use Ctrl+${key}.`));
+    const modifier = navigator.platform.startsWith('Mac') ? 'Cmd' : 'Ctrl';
+    void action().catch(() => warn(`Use ${modifier}+${key}.`));
   };
   const items: MenuEntry[] = [
-    { id: 'cut', label: 'Cut', disabled: empty, onSelect: run(() => copy(editor, true), 'X') },
+    {
+      id: 'cut',
+      label: 'Cut',
+      disabled: !canCut(editor),
+      onSelect: run(() => copy(editor, true), 'X'),
+    },
     { id: 'copy', label: 'Copy', disabled: empty, onSelect: run(() => copy(editor, false), 'C') },
     { id: 'paste', label: 'Paste', onSelect: run(() => paste(editor, false), 'V') },
     {
@@ -76,11 +82,16 @@ function pointAt(editor: Editor, point: Point, target: Element) {
   }
 }
 
+function nativeMenu(event: MouseEvent) {
+  return 'pointerType' in event && Boolean(event.pointerType) && event.pointerType !== 'mouse';
+}
+
 function listen(editor: Editor, show: (point: Point) => void) {
   const { dom } = editor.view;
   const sheet = dom.closest<HTMLElement>('[data-lesson-sheet]') ?? dom;
   const context = (event: MouseEvent) => {
     if (
+      nativeMenu(event) ||
       event.shiftKey ||
       !editor.isEditable ||
       !(event.target instanceof Element) ||
@@ -105,9 +116,11 @@ function listen(editor: Editor, show: (point: Point) => void) {
       show({ left, top: bottom });
     }
   };
+  const release = protectPackage(editor);
   sheet.addEventListener('contextmenu', context);
   dom.addEventListener('keydown', key);
   return () => {
+    release();
     sheet.removeEventListener('contextmenu', context);
     dom.removeEventListener('keydown', key);
   };

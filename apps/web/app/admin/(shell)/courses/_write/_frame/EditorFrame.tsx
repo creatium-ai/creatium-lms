@@ -8,7 +8,7 @@ import type { Writing } from '../useWriting';
 import { FrameMenus } from './FrameMenus';
 import { FrameToolbar } from './FrameToolbar';
 import { Outline } from './Outline';
-import { PrintPage } from './PrintPage';
+import { PrintPage, usePrint } from './PrintPage';
 import { PageMenu } from './PageMenu';
 import { SelectionTools } from './SelectionTools';
 import * as S from './styles';
@@ -20,7 +20,8 @@ interface Props {
   out: ReactNode;
 }
 
-function useFrameView() {
+function useFrameView({ editor }: Props['desk'], lessonTitle: string) {
+  const printPage = usePrint(editor, lessonTitle);
   const wide = useMediaQuery('(min-width: 1280px)');
   const [zoom, setZoom] = useState(100);
   const [outline, setOutline] = useState<boolean>();
@@ -28,6 +29,7 @@ function useFrameView() {
   const title = useRef<HTMLTextAreaElement>(null);
   return {
     title,
+    printPage,
     wide,
     zoom,
     setZoom,
@@ -65,7 +67,7 @@ function Ruler(): JSX.Element {
 }
 
 export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
-  const view = useFrameView();
+  const view = useFrameView(desk, writing.title);
   const { editor } = desk;
   return (
     <S.Frame data-lesson-print style={{ '--sheet-zoom': view.zoom / 100 } as CSSProperties}>

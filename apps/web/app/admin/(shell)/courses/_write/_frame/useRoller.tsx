@@ -1,34 +1,10 @@
 'use client';
 
 import type { Editor } from '@tiptap/core';
-import type { Mark } from '@tiptap/pm/model';
-import { AllSelection, TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { useEffect, useState, type JSX } from 'react';
 import { Tool } from '../Tool';
-
-interface Roller {
-  marks: readonly Mark[];
-  repeat: boolean;
-}
-
-function paint(editor: Editor, marks: readonly Mark[]): boolean {
-  const { selection, tr } = editor.state;
-  if (
-    !editor.isEditable ||
-    selection.empty ||
-    !(selection instanceof TextSelection || selection instanceof AllSelection)
-  ) {
-    return false;
-  }
-  const { from, to } = selection;
-  tr.removeMark(from, to);
-  for (const mark of marks) {
-    tr.addMark(from, to, mark);
-  }
-  editor.view.dispatch(tr);
-  return true;
-}
+import { paint, sample, type Roller } from './formatting';
 
 // Dragging and Shift+Arrow each produce a sequence of partial selections.
 function track(editor: Editor, roller: Roller, stop: () => void) {
@@ -36,7 +12,7 @@ function track(editor: Editor, roller: Roller, stop: () => void) {
   let changed = false;
   const finish = () => {
     choosing = false;
-    if (changed && paint(editor, roller.marks) && !roller.repeat) {
+    if (changed && paint(editor, roller) && !roller.repeat) {
       stop();
     }
     changed = false;
@@ -90,8 +66,7 @@ export function useRoller(editor: Editor): JSX.Element {
     }
   }, [editor, editable, roller]);
   const start = (repeat: boolean) => {
-    const { storedMarks, selection } = editor.state;
-    setRoller({ marks: storedMarks ?? selection.$head.marks(), repeat });
+    setRoller(sample(editor, repeat));
     editor.view.focus();
   };
   return (
