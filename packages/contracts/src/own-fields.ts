@@ -158,7 +158,11 @@ export const OwnField = z.object({
 });
 export type OwnField = z.infer<typeof OwnField>;
 
-export const OwnFieldList = z.object({ items: z.array(OwnField), order: FieldOrder });
+export const OwnFieldList = z.object({
+  items: z.array(OwnField),
+  /** Left out for whoever may not see every field. */
+  order: FieldOrder.optional(),
+});
 export type OwnFieldList = z.infer<typeof OwnFieldList>;
 
 // What the LMS keeps about a person by itself, and what a file of people calls it. A second place
