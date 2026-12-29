@@ -1,4 +1,5 @@
 import { pageOf, navigateTo } from '../chrome/page.mjs';
+import { homeUrl } from '../background/company.mjs';
 import { pageLabel } from '../site-name.mjs';
 import { lockPage } from '../chrome/frame.mjs';
 import { search, watchQuickWindows } from './windows.mjs';
@@ -28,10 +29,10 @@ function signIn() {
   const site = selected;
   dismiss();
   if (!site?.win || site.win.isDestroyed()) {
-    return background.open(site?.saved);
+    return background.openHome(site?.saved);
   }
   reveal(site.win);
-  void navigateTo(site.win, site.saved.data.address).catch(() => {});
+  void navigateTo(site.win, homeUrl(site.saved.data)).catch(() => {});
 }
 
 function resultAt(index) {
@@ -47,7 +48,7 @@ async function visit(index) {
   const { win, origin, saved } = selected;
   if (!win) {
     dismiss();
-    return background.open(saved);
+    return background.openHome(saved);
   }
   const access = await search(selected, '', { ...hit, id: answer.id });
   if (answer !== latest.answer) {

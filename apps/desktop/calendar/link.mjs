@@ -4,11 +4,8 @@ import { webUrl } from '../address.mjs';
 // Isolated world in the signed-in learner's main frame. The write uses the same
 // optimistic replacement check as the learner settings page.
 async function request(origin, company, replaces) {
-  const { id, title } = company;
-  const matches = () =>
-    location.origin === origin &&
-    id === localStorage.getItem('lms_open') &&
-    title === globalThis.document.title;
+  const { id } = company;
+  const matches = () => location.origin === origin && id === localStorage.getItem('lms_open');
   if (!id || !matches()) {
     return { error: 'window' };
   }

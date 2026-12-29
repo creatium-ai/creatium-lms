@@ -18,6 +18,23 @@ const { Background } = await import('../desktop.mjs');
 const { attachBar } = await import('../../chrome/bar.mjs');
 hooks.deregister();
 
+test('an explicit launch address returns a switched window to its verified company', async () => {
+  const bg = new Background(() => {});
+  bg.startTray = () => {};
+  bg.start(null);
+  const data = { ...newSite(address), homeId: home };
+  bg.data.sites.push(data);
+  bg.track(data);
+  const { state, site } = fixture();
+  state.page = state.cookie = other;
+  const visits = [];
+  site.window.loadURL = async (url) => visits.push(url);
+  Object.assign(bg.find(address), { window: site.window, session: site.session });
+  bg.launch(address);
+  await setImmediate();
+  assert.deepEqual(visits, [address]);
+});
+
 test('an approved setup link returns the saved window to its company', async (t) => {
   const opened = [];
   const bg = new Background((value) => {
@@ -96,7 +113,7 @@ test('the overdue dot follows the company in the window', async () => {
   assert.equal(await dot(), true);
   state.title = 'Home · Second school';
   page.emit('page-title-updated');
-  assert.equal(await dot(), false);
+  assert.equal(await dot(), true);
   state.title = 'Home · First school';
   state.page = other;
   page.emit('did-navigate');

@@ -12,7 +12,7 @@ import { clearPartition, openStore, newSite } from './store.mjs';
 import { rememberSize, trackSite } from './track.mjs';
 import { watchWindow } from './account.mjs';
 import { watchBadge } from './badge.mjs';
-import { installLinks } from './links.mjs';
+import { installLinks, openAddress } from './links.mjs';
 import { shortcut } from '../provision.mjs';
 import { stillRunning } from './notice.mjs';
 
@@ -81,7 +81,7 @@ export class Background {
     const linked = this.#links(this);
     const login = process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin;
     if (address && !shortcut(process.argv)) {
-      void this.connect(address);
+      void openAddress(this, address);
     } else if (!linked && !process.argv.includes('--background') && !login) {
       void this.open();
     }

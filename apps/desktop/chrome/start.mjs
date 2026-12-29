@@ -1,3 +1,4 @@
+import { homeUrl } from '../background/company.mjs';
 import { pageOf, visiblePage } from './page.mjs';
 
 // The site and its partition already exist. A failed request only changes
@@ -8,7 +9,7 @@ export function firstLoad(site, load, refresh) {
     site.phase = 'loading';
     site.refreshBar();
     void refresh();
-    const phase = await load(win, site.data.address);
+    const phase = await load(win, homeUrl(site.data));
     if (win.isDestroyed()) {
       return false;
     }

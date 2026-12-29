@@ -1,3 +1,4 @@
+import { webUrl } from './address.mjs';
 import { pageOf } from './chrome/page.mjs';
 import { name as fallback } from './brand.mjs';
 import { URL } from 'node:url';
@@ -12,17 +13,21 @@ export function cleanName(value) {
   }
 }
 
-// Learner tabTitle() chooses the company or LMS_NAME. Account pages can show a different name.
+export function companyPage(url, address) {
+  const page = webUrl(url);
+  if (
+    page &&
+    page.origin === URL.parse(address)?.origin &&
+    !/^\/(?:account|auth|sign-in|sign-up)(?:\/|$)/.test(page.pathname)
+  ) {
+    return page;
+  }
+}
+
+// Only learner titles carry a company name. Admin titles describe the admin area.
 export function siteName(title, url, address) {
-  try {
-    const page = new URL(url);
-    if (
-      page.origin !== new URL(address).origin ||
-      /^\/(?:admin|account|auth|sign-in|sign-up)(?:\/|$)/.test(page.pathname)
-    ) {
-      return;
-    }
-  } catch {
+  const page = companyPage(url, address);
+  if (!page || /^\/admin(?:\/|$)/.test(page.pathname)) {
     return;
   }
   if (typeof title !== 'string' || !title.includes(' · ')) {
@@ -38,16 +43,9 @@ export function siteDetails({ address, name }) {
 }
 
 export function siteLabel(data, sites) {
-  const { name, host } = siteDetails(data);
-  const duplicates = sites.filter((other) => other !== data && siteDetails(other).name === name);
-  if (duplicates.some((other) => siteDetails(other).host === host)) {
-    return name + ' · ' + new URL(data.address).pathname;
-  }
-  if (name !== host && duplicates.length) {
-    // Put the host first where a narrow panel or notification can shorten the label.
-    return host + ' · ' + name;
-  }
-  return name;
+  const { name } = siteDetails(data);
+  const shared = sites.some((other) => other !== data && siteDetails(other).name === name);
+  return shared ? name + ' · ' + data.address : name;
 }
 
 // A saved company owns its shortcuts, but a learner can switch companies in the same view.
@@ -92,13 +90,5 @@ export function pageLabel({ win, saved }) {
     return saved?.label();
   }
   const name = pageName(pageOf(win), saved.data);
-  return name && name === saved.data.name ? saved.label() : name || siteDetails(saved.data).host;
-}
-
-export function consistentName(data, id, name) {
-  const home = data.homeId ?? data.id;
-  if (!name || !data.name || !home) {
-    return true;
-  }
-  return (id === home) === (name === data.name);
+  return name || siteDetails(saved.data).host;
 }

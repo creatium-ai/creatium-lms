@@ -14,6 +14,7 @@ const installed =
   process.platform === 'win32' &&
   app.isPackaged &&
   !process.env.PORTABLE_EXECUTABLE_FILE &&
+  !process.argv.includes('--hidden') &&
   !process.argv.includes('--sample-lesson');
 const original = app.name;
 
@@ -45,7 +46,6 @@ function saveIcon(site, png) {
   if (png === null) {
     site.image = undefined;
     rmSync(site.file, { force: true });
-    rmSync(site.iconFile, { force: true });
     return;
   }
   const image = nativeImage.createFromBuffer(png);
@@ -138,11 +138,13 @@ function removeIcon(removed) {
   }
 }
 let previousLinks;
-function syncLinks(sites) {
+function syncLinks(sites, store) {
   const signature = JSON.stringify(
     sites.map((site) => [site.data.partition, site.label(), site.picture]),
   );
-  if (signature !== previousLinks) {
+  if (sites.length && signature !== previousLinks) {
+    // A shortcut can only launch a partition the next process can restore.
+    store.commit();
     shortcuts(app, sites, shell, process.execPath);
     previousLinks = signature;
   }
@@ -159,7 +161,7 @@ export function updateIdentity(background, makeMenu, removed) {
   try {
     removeIcon(removed);
     if (installed) {
-      syncLinks(sites);
+      syncLinks(sites, background.store);
     }
   } catch {
     // A read-only desktop must not prevent sign-in.

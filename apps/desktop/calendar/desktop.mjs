@@ -3,9 +3,8 @@ import path from 'node:path';
 import { URL } from 'node:url';
 import { app, Menu, clipboard, dialog, shell } from 'electron';
 import { pageOf } from '../chrome/page.mjs';
-import { consistentName, pageName } from '../site-name.mjs';
+import { companyPage, pageName, siteDetails } from '../site-name.mjs';
 import { companyCookie, confirmPage, pageCompany } from '../background/company.mjs';
-import { destination } from '../address.mjs';
 import { learningTime } from './event.mjs';
 import { Subscription, learner } from './link.mjs';
 
@@ -58,34 +57,29 @@ export function subscription(win, site) {
     return;
   }
   const page = pageOf(owner);
-  const origin = new URL(site.data.address).origin;
+  const { data } = site;
   if (
     page.isDestroyed() ||
     page.isLoadingMainFrame() ||
-    destination(origin, page.getURL()) !== 'inside'
+    !companyPage(page.getURL(), data.address)
   ) {
     return;
   }
-  const name = pageName(page, site.data);
-  if (!name) {
-    return;
-  }
   const frame = page.mainFrame;
-  const title = page.getTitle();
   const live = () =>
     site.window === owner &&
     !owner.isDestroyed() &&
     !page.isDestroyed() &&
     page.mainFrame === frame &&
     !page.isLoadingMainFrame() &&
-    page.getTitle() === title &&
-    pageName(page, site.data) === name;
-  return bindCalendar(win, owner, page, { origin, title, name, live }, site.data);
+    companyPage(page.getURL(), data.address);
+  return bindCalendar(win, owner, page, live, site);
 }
 
-function bindCalendar(win, owner, page, snapshot, data) {
-  const { origin, title, name, live } = snapshot;
-  const company = { title, id: undefined };
+function bindCalendar(win, owner, page, live, site) {
+  const { data } = site;
+  const origin = new URL(data.address).origin;
+  const company = { id: undefined };
   let disposed = false;
   const current = async (checkServer = true) => {
     const id =
@@ -101,9 +95,12 @@ function bindCalendar(win, owner, page, snapshot, data) {
   const link = new Subscription(origin, call, (url) => clipboard.writeText(url));
   const unwatch = watchOwner(win, owner, link);
   const ready = verifiedCompany(page, origin).then((id) => {
-    if (id && !disposed && live() && consistentName(data, id, name)) {
+    if (id && !disposed && live()) {
       company.id = id;
-      return name;
+      if (id === (data.homeId ?? data.id) && data.name) {
+        return data.name;
+      }
+      return pageName(page, data) || siteDetails(data).host;
     }
   });
   return {

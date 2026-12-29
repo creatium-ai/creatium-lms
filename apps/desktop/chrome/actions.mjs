@@ -13,11 +13,6 @@ export function due(data, now) {
   );
 }
 
-function visibleDeadline(data, name, inside, loading) {
-  const sameName = !name || !data.name || name === data.name;
-  return inside && !loading && sameName && due(data, Date.now());
-}
-
 export function state(page, site) {
   const current = URL.parse(page.getURL());
   const inside = current?.origin === new URL(site.data.address).origin;
@@ -25,11 +20,11 @@ export function state(page, site) {
   const name = inside && pageName(page, site.data);
   const loading = page.isLoadingMainFrame();
   return {
-    name: name && name === site.data.name ? site.label() : name || current?.host,
+    name: name || current?.host,
     back: history.canGoBack(),
     forward: !loading && history.canGoForward(),
     reload: Boolean(current) && !loading,
-    due: visibleDeadline(site.data, name, inside, loading),
+    due: inside && !loading && due(site.data, Date.now()),
   };
 }
 

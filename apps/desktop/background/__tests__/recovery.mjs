@@ -14,11 +14,18 @@ const course = '/courses/' + firstId;
 const requests = [];
 const courseReads = [];
 let courseCookie = false;
+const homes = new Map([
+  ['/account/lms/open?id=' + firstId, '/one'],
+  ['/account/lms/open?id=' + secondId, '/two'],
+]);
 const server = createServer((request, response) => {
   requests.push(request.url);
   if (request.url.startsWith('/learner-api/me/courses?')) {
     const send = courseReads.shift();
     return send ? send(response, request) : response.writeHead(401).end();
+  }
+  if (homes.has(request.url)) {
+    return response.writeHead(302, { Location: homes.get(request.url) }).end();
   }
   if (request.url === '/admin/people') {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -34,6 +41,10 @@ const server = createServer((request, response) => {
     response.writeHead(307, { Location: '/account/lms/open?address=two&course=' + firstId }).end();
     return;
   }
+  sendHome(request, response);
+});
+
+function sendHome(request, response) {
   const id = request.url === '/two' ? secondId : firstId;
   const learner = ['/learner', '/courses'].includes(request.url);
   if (['/one', '/two'].includes(request.url) || (learner && courseCookie)) {
@@ -43,7 +54,7 @@ const server = createServer((request, response) => {
   response.end(
     '<script>localStorage.setItem("lms_open","' + id + '")</script><h1>Course list</h1>',
   );
-});
+}
 
 async function launch(text, check, background = false) {
   if (text !== undefined) {
