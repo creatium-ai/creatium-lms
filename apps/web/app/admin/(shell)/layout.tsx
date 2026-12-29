@@ -44,7 +44,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
   const connect = connectWay(me);
   const [preferences, brand] = await Promise.all([readPreferences(), loadBrand()]);
   const { look } = brand;
-  const { logo, icon, background } = companyPictures(brand, me.organisationId);
+  const { logo, icon } = companyPictures(brand, me.organisationId);
   const data = shellData(me, { ...preferences, signOutPath: SIGN_OUT_PATH });
   return companyFrame(
     me.organisationId,
@@ -54,9 +54,9 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
       <AdminShell
         data={data}
         logo={logo}
+        icon={icon}
         brand={entryBrand()}
         look={look}
-        background={background}
         connect={connect}
       >
         {twoStep === 'notice' ? (

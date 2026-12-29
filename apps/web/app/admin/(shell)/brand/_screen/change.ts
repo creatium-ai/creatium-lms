@@ -2,6 +2,7 @@ import 'server-only';
 import {
   BRAND_PICTURES,
   BrandLookChange,
+  COMPANY_HEADERS,
   LearnerThemeChoice,
   PictureBody,
   type Brand,
@@ -21,11 +22,12 @@ import {
   saveLook,
   savePicture,
   saveTheme,
-  viewOf,
+  viewFor,
   type BrandView,
   type PictureKind,
 } from '../../../../_api/brand';
 import { STANDARD_LOOK } from '../../../../_brand/palette';
+import { companyHeaders } from '../../../../_lms/open-lms';
 import { mayBeDone } from '../../../../_api/may-be-done';
 
 export type ChangeFailure =
@@ -79,7 +81,7 @@ export function pictureFailure(answer: ApiFailure): PictureFailure {
   return { kind: mayBeDone(answer) ? 'unreachable' : WHY[answer.kind] };
 }
 
-function outcomeOf(answer: ApiResult<Brand>, kind?: PictureKind): BrandResult {
+async function outcomeOf(answer: ApiResult<Brand>, kind?: PictureKind): Promise<BrandResult> {
   if (!answer.ok) {
     if (kind === 'icon' && answer.kind === 'conflict' && !answer.companyLimit) {
       return { kind: 'icon_changed' };
@@ -88,7 +90,8 @@ function outcomeOf(answer: ApiResult<Brand>, kind?: PictureKind): BrandResult {
   }
   // Every page the browser keeps was drawn in the old look.
   revalidatePath('/', 'layout');
-  return { kind: 'done', brand: viewOf(answer.data) };
+  const page = (await companyHeaders())[COMPANY_HEADERS.page] ?? null;
+  return { kind: 'done', brand: viewFor(answer.data, page) };
 }
 
 const isKind = (kind: unknown): kind is PictureKind =>

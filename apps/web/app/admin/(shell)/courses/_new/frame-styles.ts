@@ -2,7 +2,7 @@
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { SHORT_SCREEN, WINDOW_TOP } from '@open-lms/maker-ui';
-import { companyGround, companyPhoto, paperGround } from '../../../_look/ground';
+import { companyGround, paperGround } from '../../../_look/ground';
 import { desk } from '../_outline/desk';
 
 const ROW = 60;
@@ -50,7 +50,6 @@ export const fadingBar = (theme: Theme): CSSObject => ({
     WebkitMaskImage: FADE,
   },
   '[data-company-look] &::before': companyGround,
-  '[data-company-photo] &::before': companyPhoto,
   pointerEvents: 'none',
   '& > *': { pointerEvents: 'auto' },
   // The arrow stands in for "Back" on a phone; beside the word it says nothing more.
