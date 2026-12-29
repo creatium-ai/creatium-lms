@@ -3,5 +3,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('notice', {
   read: () => ipcRenderer.invoke('notice-text'),
-  open: () => ipcRenderer.invoke('notice-open'),
+  open: (later) => ipcRenderer.invoke('notice-open', later),
+  size: (height) => ipcRenderer.invoke('notice-size', height),
 });

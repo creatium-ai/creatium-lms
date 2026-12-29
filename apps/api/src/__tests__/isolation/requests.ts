@@ -59,6 +59,11 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/desktop-link': at(() => '/me/desktop-link'),
+  'POST /me/desktop-link': at(
+    () => '/me/desktop-link',
+    () => ({ admin: false }),
+  ),
   'POST /me/calendar-link': at(() => '/me/calendar-link'),
   'DELETE /me/calendar-link': at(() => '/me/calendar-link'),
   'GET /me/sign-in': at(() => '/me/sign-in'),
@@ -252,6 +257,10 @@ const requests: Record<string, With | With[]> = {
   'PUT /admin/brand/look': at(
     () => '/admin/brand/look',
     () => ({ mainColor: '#123456', accentColor: '#654321' }),
+  ),
+  'PUT /admin/desktop-app': at(
+    () => '/admin/desktop-app',
+    () => ({ visible: true }),
   ),
   'PUT /admin/brand/theme': at(
     () => '/admin/brand/theme',

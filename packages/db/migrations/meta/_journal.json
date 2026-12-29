@@ -652,6 +652,13 @@
       "when": 1798546349948,
       "tag": "0094_assessment_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798548790102,
+      "tag": "0095_desktop_app",
+      "breakpoints": true
     }
   ]
 }
