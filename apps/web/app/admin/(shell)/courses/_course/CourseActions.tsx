@@ -12,6 +12,7 @@ import type { Abilities } from './abilities';
 import { CourseMenu } from './CourseMenu';
 import { CopyMessage } from './CopyCourse';
 import { DeleteCourse, DeleteMessage, type DeleteRequest } from './DeleteCourse';
+import { DownloadCourse, DownloadMessage, useDownloadCourse } from './DownloadCourse';
 import * as S from './hero-styles';
 import type { CourseState } from './model';
 import { PublishMessage, UnpublishQuestion } from './PublishControl';
@@ -32,18 +33,29 @@ export interface CourseActionsProps {
 
 type Question = 'unpublish' | DeleteRequest | null;
 
+function useCourseQuestion(title: string, published: boolean) {
+  const [question, ask] = useState<Question>(null);
+  const close = () => ask(null);
+  // Keep what was shown when the question opened, even if the course is read again.
+  return {
+    unpublishDialog: { open: question === 'unpublish', close },
+    deleting: question === 'unpublish' ? null : question,
+    close,
+    unpublish: () => ask('unpublish'),
+    remove: () => ask({ title, published }),
+  };
+}
+
 export function CourseActions(props: CourseActionsProps & { children: ReactNode }): JSX.Element {
   const { course, state, abilities, tools, publishing } = props;
+  const manage = abilities.manageCourses;
   const router = useRouter();
-  const [question, ask] = useState<Question>(null);
   const deleting = useDeleteCourse(course, props.onLeaving);
+  const question = useCourseQuestion(course.title, deleting.published);
   const copying = useCopyCourse(course);
+  const downloading = useDownloadCourse(course.id);
   // A changed tool needs a fresh copy. Publishing alone does not change what is copied.
   const changing = useChangeTool(course, props.learners, copying.startAnew);
-  const close = () => ask(null);
-  const asked = question === 'unpublish' ? null : question;
-  // Keep what was shown when the question opened, even if the course is read again.
-  const remove = () => ask({ title: course.title, published: deleting.published });
   const audit = () => router.push(auditHref({ ...NO_FILTERS, course: course.id }));
   return (
     <>
@@ -52,23 +64,26 @@ export function CourseActions(props: CourseActionsProps & { children: ReactNode 
         <CourseMenu
           title={course.title}
           busy={copying.busy}
-          manage={abilities.manageCourses}
+          manage={manage}
           onCopy={() => void copying.start()}
+          onDownload={() => downloading.ask(true)}
           onChangeTool={tools ? changing.open : undefined}
-          onUnpublish={state === 'published' ? () => ask('unpublish') : undefined}
+          onUnpublish={state === 'published' ? question.unpublish : undefined}
           onAudit={abilities.readAudit ? audit : undefined}
-          onDelete={remove}
+          onDelete={question.remove}
         />
       </S.Actions>
       <Messages data-course-messages>
         <PublishMessage outcome={publishing.outcome} state={state} />
         {tools ? <ToolChanged isDone={changing.isDone} tool={toolNameOf(course, tools)} /> : null}
         <CopyMessage refused={copying.refused} />
+        <DownloadMessage started={downloading.started} />
         <DeleteMessage refused={deleting.refused} state={state} />
       </Messages>
       {tools ? <ChangeTool view={tools} changing={changing} /> : null}
-      <UnpublishQuestion publishing={publishing} open={question === 'unpublish'} close={close} />
-      <DeleteCourse asked={asked} deleting={deleting} close={close} />
+      <UnpublishQuestion publishing={publishing} {...question.unpublishDialog} />
+      <DeleteCourse asked={question.deleting} deleting={deleting} close={question.close} />
+      {manage ? <DownloadCourse course={course} downloading={downloading} /> : null}
     </>
   );
 }

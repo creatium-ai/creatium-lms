@@ -10,7 +10,7 @@ import type { PlayerProps } from './players';
 import type { LivePlayable } from './use-course';
 
 /** The words. Reading them starts nothing: a package starts only where the learner presses it. */
-function useWordsAround({ at, fail }: LivePlayable) {
+function useWordsAround({ at, fail, refresh }: LivePlayable, hasPage: boolean) {
   const { readItemPage } = useCalls();
   const [doc, setDoc] = useState<PageDoc | null>(null);
   const [failed, setFailed] = useState(false);
@@ -18,14 +18,23 @@ function useWordsAround({ at, fail }: LivePlayable) {
     setFailed(false);
     const result = await readItemPage(at);
     if (result.ok) {
-      setDoc(result.data.page);
+      setDoc((current) => current ?? result.data.page);
+    } else if (result.failure.code === 'not_found' && result.failure.status === 404) {
+      // The page, course access, or lesson order may have changed since the outline was read.
+      await refresh();
+      setFailed(true);
     } else if (isTransient(result.failure)) {
       setFailed(true);
     } else {
       fail(result.failure);
     }
-  }, [readItemPage, at, fail]);
-  useEffect(() => void again(), [again]);
+  }, [readItemPage, at, fail, refresh]);
+  useEffect(() => {
+    // A different package position would remount the live frame and discard its state.
+    if (hasPage && doc === null) {
+      void again();
+    }
+  }, [again, doc, hasPage]);
   return { doc, failed, again: () => void again() };
 }
 
@@ -35,8 +44,15 @@ const withPlace = (doc: PageDoc): PageDoc =>
 
 /** A lesson with words around a package. It is done when the package says so. */
 export function PackedPage(props: PlayerProps): JSX.Element {
-  const { live } = props;
-  const { doc, failed, again } = useWordsAround(live);
+  const { live, hasPage = true } = props;
+  const [withoutWords, setWithoutWords] = useState(false);
+  const { doc, failed, again } = useWordsAround(live, hasPage && !withoutWords);
+  if (!withoutWords && !hasPage && doc === null) {
+    setWithoutWords(true);
+  }
+  if (withoutWords) {
+    return <PackagePlayer {...props} />;
+  }
   return doc === null ? (
     <NotOpen failed={failed} again={again} />
   ) : (

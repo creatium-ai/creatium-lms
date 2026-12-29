@@ -31,6 +31,13 @@ describe('SkillNameBody', () => {
   it.each(['  ', 'a'.repeat(121), 'a\nb', 'a\u0000b'])('rejects an invalid name %j', (name) => {
     expect(SkillNameBody.safeParse({ name }).success).toBe(false);
   });
+
+  it.each(['\u200b', '\u200d', '\u2800', '\u200b \u2800'])(
+    'rejects a name with no visible characters (%j)',
+    (name) => {
+      expect(SkillNameBody.safeParse({ name }).success).toBe(false);
+    },
+  );
 });
 
 describe('RoleSkillTarget', () => {

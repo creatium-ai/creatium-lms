@@ -20,7 +20,7 @@ import { isSingle, itemsOf, placeOf, playableOf, type Place } from './outline-mo
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
-import { playerOf } from './players';
+import { OpenedPlayer } from './players';
 import { useItem, useOutline } from './use-item';
 import type { Midway } from './midway';
 import type { Live } from './use-live';
@@ -106,8 +106,7 @@ function Stage({ live, place, paths }: StageProps): JSX.Element {
   if (item.opensAfter) {
     return <LockedLesson outline={outline} after={item.opensAfter.title} />;
   }
-  const Player = playerOf(item);
-  return <Player live={played} paths={paths} />;
+  return <OpenedPlayer key={`${item.id}:${item.kind}`} item={item} live={played} paths={paths} />;
 }
 
 /** A closed course or a locked lesson says why in place of the player: another try cannot help. */

@@ -1,5 +1,5 @@
 import { Editor } from '@tiptap/core';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
 import { putBlock } from '../put-block';
@@ -32,6 +32,18 @@ it('writes below a new video, and not in its place', () => {
   putBlock(editor, video);
   type('After');
   expect(kept()).toEqual([video, line('After')]);
+});
+
+it.each([
+  { label: 'by default', options: undefined, focused: true },
+  { label: 'while a dialog owns focus', options: { focus: false }, focused: false },
+])('inserts and handles focus $label', async ({ options, focused }) => {
+  const focus = vi.spyOn(editor.view, 'focus');
+  putBlock(editor, video, options);
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+  expect(kept()).toEqual([video]);
+  expect(focus).toHaveBeenCalledTimes(focused ? 1 : 0);
 });
 
 it('adds after a picture that is chosen, and writes between the two', () => {
