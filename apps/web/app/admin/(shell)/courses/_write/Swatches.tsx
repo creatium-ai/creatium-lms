@@ -37,7 +37,7 @@ export function Swatches({ kind, now, choose }: SwatchesProps): JSX.Element {
   const shown = kind === 'color' ? ownWords : ownGround;
   return (
     <>
-      {NAMED.map(({ value, label }) => (
+      {[...NAMED, ...MORE].map(({ value, label }) => (
         <S.Swatch
           key={value}
           type="button"
@@ -46,18 +46,7 @@ export function Swatches({ kind, now, choose }: SwatchesProps): JSX.Element {
           aria-pressed={now === value}
           data-kind={kind}
           data-name={value}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => choose(value)}
-        />
-      ))}
-      {MORE.map(({ value, label }) => (
-        <S.Swatch
-          key={value}
-          type="button"
-          aria-label={label}
-          title={label}
-          aria-pressed={now === value}
-          style={{ background: shown(value).light }}
+          style={value.startsWith('#') ? { background: shown(value).light } : undefined}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => choose(value)}
         />
