@@ -83,7 +83,9 @@ export function TablePanel({ editor, onClose }: TablePanelProps): JSX.Element {
             tabIndex={placeOf(one) === placeOf(size) ? 0 : -1}
             data-in={one.columns <= size.columns && one.rows <= size.rows}
             onFocus={() => setSize(one)}
-            onPointerEnter={() => setSize(one)}
+            // Enter takes the cell with the focus, so it goes along. A mouse that was there before
+            // the panel opened chooses nothing.
+            onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
             onClick={() => choose(one)}
           />
         ))}

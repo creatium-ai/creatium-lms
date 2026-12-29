@@ -20,6 +20,7 @@ export const Cell = styled('button')(({ theme }) => ({
   '&[data-in="true"]': {
     borderColor: theme.maker.scale.teal['700'],
     background: theme.maker.scale.teal['100'],
+    '@media (forced-colors: active)': { background: 'Highlight' },
   },
   ...ring(theme),
 }));

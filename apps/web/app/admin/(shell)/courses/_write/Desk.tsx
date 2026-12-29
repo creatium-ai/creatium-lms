@@ -68,7 +68,7 @@ function usePanel(editor: Editor) {
   const [panel, showPanel] = useState<Panel | null>(null);
   const setPanel = (next: Panel | null) => {
     if (
-      (next === 'math' || next === 'footnote' || next === 'accessibility') &&
+      (next === 'math' || next === 'footnote' || next === 'accessibility' || next === 'table') &&
       chosenPart(editor)
     ) {
       editor.commands.setTextSelection(editor.state.selection.to);
