@@ -139,6 +139,18 @@ describe('connecting an app', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Client ID').value).toBe('two words');
   });
 
+  it('warns while another client ID is typed that people have to connect again', async () => {
+    answer(added);
+    await open();
+    choose('Google Drive', 'Edit');
+    const warning = () => screen.queryByText(/everyone who is connected has to connect again/);
+    expect(warning()).toBeNull();
+    type('Client ID', 'another');
+    expect(warning()).toBeTruthy();
+    type('Client ID', ' client ');
+    expect(warning()).toBeNull();
+  });
+
   it('says it may have been saved when no answer came back', async () => {
     answer();
     vi.mocked(turnOnAction).mockRejectedValue(new Error('offline'));

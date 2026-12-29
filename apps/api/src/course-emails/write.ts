@@ -15,7 +15,7 @@ export async function linksFor(
   return {
     courseUrl: (id) => `${home}/courses/${id}`,
     coursesUrl: company ? home : `${webOrigin}/courses`,
-    logoUrl: company?.logoUrl,
+    logo: company?.logo,
     primaryColor: company?.color,
   };
 }
