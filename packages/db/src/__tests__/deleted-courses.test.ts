@@ -111,11 +111,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-files/upload.ts finishLessonFile',
   ],
   'the audit log says what a thing was called, also after it is gone': [
-    'audit-log/parties.ts uploadsOf',
-    // These read other tables, which have the same name in them.
-    'audit-log/parties.ts namesOf',
-    'audit-log/parties.ts providersOf',
-    'audit-log/parties.ts titlesOf',
+    'audit-log/uploads.ts uploadsOf',
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
