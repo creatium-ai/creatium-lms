@@ -23,6 +23,7 @@ export async function findGroupToChange(
   const [group] = await db
     .select({
       ...groupColumns,
+      directoryPath: groups.directoryPath,
       memberCount: memberCountOf(ownId),
       membersHash: membersHashOf(ownId),
     })

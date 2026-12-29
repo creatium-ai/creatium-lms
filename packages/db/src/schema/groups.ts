@@ -27,6 +27,8 @@ export const groups = pgTable(
     /** Who created the group (`manual`, a sync, a rule) and its id there. */
     source: text('source').notNull().default('manual'),
     sourceId: text('source_id'),
+    /** The exact Keycloak path that also supplies members to this group. Null until linked. */
+    directoryPath: text('directory_path'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
@@ -39,6 +41,14 @@ export const groups = pgTable(
     // One name per organisation whoever made the group; also the order of the list.
     uniqueIndex('groups_org_name').on(t.organisationId, sql`lower(${t.name})`),
     uniqueIndex('groups_org_source_source_id').on(t.organisationId, t.source, t.sourceId),
+    uniqueIndex('groups_org_directory_path')
+      .on(t.organisationId, t.directoryPath)
+      .where(sql`${t.directoryPath} is not null`),
+    check(
+      'groups_directory_path',
+      sql`${t.directoryPath} is null or (${t.source} = 'manual' and
+        char_length(${t.directoryPath}) between 2 and 512 and ${t.directoryPath} like '/%')`,
+    ),
     check('groups_name_length', sql`char_length(${t.name}) between 1 and 200`),
     check('groups_name_trimmed', sql`${t.name} !~ '^\\s' and ${t.name} !~ '\\s$'`),
     check('groups_description_length', sql`char_length(${t.description}) <= 2000`),

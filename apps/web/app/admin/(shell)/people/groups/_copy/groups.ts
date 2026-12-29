@@ -36,6 +36,8 @@ export const MEMBERS_MOVED =
 
 /** Why a change to a group did not happen, in plain words. */
 export const GROUP_REASONS = {
+  path_taken:
+    'Another group already uses this directory path. Check the path or unlink that group first.',
   name_taken: 'Another group already has this name. Choose a different one.',
   synced: 'A sync keeps this group now, so it cannot be changed here.',
   in_use:
@@ -93,6 +95,8 @@ export const ADD_COPY = {
 /** What became of removing one person. */
 export const REMOVE_COPY = {
   removed: (name: string) => `${name} was removed from this group.`,
+  directory: (name: string) =>
+    `The manual membership was removed. ${name} still belongs through the directory.`,
   still: (name: string) =>
     `${name} is no longer added by hand, but a sync still keeps them in this group. Remove them in your identity provider.`,
   absent: (name: string) => `${name} was not in this group any more.`,

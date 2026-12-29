@@ -1,7 +1,10 @@
 import { z } from 'zod';
+import { GroupPath, NO_INVISIBLE_CHARACTERS } from './group-path.js';
 import { AskTotal, ListTotal } from './list-total.js';
 import { oneSpelling } from './one-spelling.js';
 import { searchText } from './search-text.js';
+
+export { NO_INVISIBLE_CHARACTERS };
 
 export const GROUP_LIMITS = {
   name: 200,
@@ -17,10 +20,6 @@ export const GROUP_LIMITS = {
 // The database cannot store a NUL, and nobody means a line break in a name.
 const NO_CONTROL_CHARACTERS = /^[^\p{Cc}]*$/u;
 const NO_CONTROL_CHARACTERS_BUT_LINES = /^(?:[^\p{Cc}]|[\t\n\r])*$/u;
-// Characters nobody sees: two names that look the same must be the same. The joiners U+200C and
-// U+200D stay, because Persian words and joined emoji are written with them.
-export const NO_INVISIBLE_CHARACTERS =
-  /^[^\u00AD\u061C\u200B\u200E\u200F\u2060\u202A-\u202E\u2066-\u2069]*$/u;
 const CONTROL_MESSAGE = 'Control characters are not allowed';
 
 // A name is told apart by eye in a picker, so it is stored one way. Only white space is then
@@ -85,15 +84,33 @@ export const GroupChangesBody = z
   .strictObject({
     name: GroupName.optional(),
     description: GroupDescription.optional(),
+    directoryPath: GroupPath.nullable()
+      .optional()
+      .describe(
+        'Exact Keycloak path or null to unlink. Include was.directoryPath when changing it.',
+      ),
     /** What the sender saw. A field sent with it is refused (409) when someone else changed it. */
     was: z
-      .strictObject({ name: z.string(), description: z.string().nullable() })
+      .strictObject({
+        name: z.string(),
+        description: z.string().nullable(),
+        directoryPath: GroupPath.nullable(),
+      })
       .partial()
       .optional(),
   })
-  .refine((changes) => changes.name !== undefined || changes.description !== undefined, {
-    message: 'Give a name or a description to change',
-  });
+  .refine(
+    ({ name, description, directoryPath }) =>
+      name !== undefined || description !== undefined || directoryPath !== undefined,
+    { message: 'Give a name, description or directory path to change' },
+  )
+  .refine(
+    ({ directoryPath, was }) => directoryPath === undefined || was?.directoryPath !== undefined,
+    {
+      path: ['was', 'directoryPath'],
+      message: 'Include the previous directory path or null if there was none',
+    },
+  );
 export type GroupChangesBody = z.infer<typeof GroupChangesBody>;
 
 const page = {
@@ -144,6 +161,9 @@ export const Group = z.object({
   memberCount: z.number().int().nonnegative(),
   /** Stands for exactly these people. Only when one group is asked for. */
   membersHash: MembersHash.optional(),
+  directoryPath: GroupPath.nullable()
+    .optional()
+    .describe('Only for people managers viewing one group made by hand. Null means no link.'),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

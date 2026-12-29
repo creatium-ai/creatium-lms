@@ -24,7 +24,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'group_role_mapping.deleted': ['group_role_mapping', MAPPING],
   'group.created': ['group', {}],
-  'group.updated': ['group', { changed: ['name', 'description', 'externalId'] }],
+  'group.updated': ['group', { changed: ['name', 'description', 'externalId', 'directoryPath'] }],
   'group.deleted': ['group', { name: 'Field sales', members: '3' }],
   'group.members_added': ['group', { people: '3' }],
   'group.members_removed': ['group', { people: '1' }],
@@ -375,8 +375,8 @@ describe('the details of a record', () => {
     expect(linesOf({ people: '3' }, {}, 'group')).toEqual(['3 people']);
     expect(linesOf({ name: 'Wardens', members: '1' }, {}, 'group')).toEqual(['Had 1 person in it']);
     expect(linesOf({ name: 'Wardens', members: '0' }, {}, 'group')).toEqual([]);
-    expect(linesOf({ changed: ['name', 'externalId'] }, {}, 'group')).toEqual([
-      'Changed: name, directory id',
+    expect(linesOf({ changed: ['name', 'externalId', 'directoryPath'] }, {}, 'group')).toEqual([
+      'Changed: name, directory id, directory group path',
     ]);
     const subject = { type: 'person', id: ID, name: 'Li Wei', status: 'active' } as const;
     const within = { ...subject, type: 'group', name: null, status: 'deleted' as const };

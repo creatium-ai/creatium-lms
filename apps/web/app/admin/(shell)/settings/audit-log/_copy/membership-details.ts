@@ -1,3 +1,9 @@
+export const GROUP_FIELDS: Readonly<Record<string, string>> = {
+  name: 'name',
+  externalId: 'directory id',
+  directoryPath: 'directory group path',
+};
+
 const KEPT_BY: Readonly<Record<string, string>> = {
   rule: 'an enrollment rule',
   path: 'a learning path',

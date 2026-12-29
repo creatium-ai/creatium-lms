@@ -6,7 +6,7 @@ import { CATEGORY_DETAILS } from './category-details';
 import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
-import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
+import { GROUP_FIELDS, MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
@@ -37,7 +37,6 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   withNames: 'whether answers show names',
   questions: 'feedback questions',
 };
-const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
 const PATH_FIELDS: Readonly<Record<string, string>> = { title: 'name' };
 // The first setup, what an assistant may connect to, and the AI coach.

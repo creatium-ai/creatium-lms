@@ -187,8 +187,13 @@ history. To restore it, send `POST /Users` again. If the account had an `externa
 that same directory ID. Otherwise, omit `externalId` and send both the original `userName`
 and the original email.
 
-SCIM can manage its own memberships in any group. A person added manually or by a rule can
-still appear after SCIM removes them. `PUT` replaces the SCIM membership list, so
+SCIM can manage its own memberships in any group. In a group made by hand,
+[a directory link](sign-in-ldap.md#give-courses-to-a-directory-group) can add people
+at sign-in too. Removing one source leaves the others in place. For a group SCIM
+created, assign courses to the group directly. Its members can get them before sign-in.
+
+A person added by hand or by a rule can still appear after SCIM removes them.
+`PUT` replaces the SCIM membership list, so
 omitting `members` clears that list. Only groups created by SCIM can be renamed or deleted by SCIM,
 or have an `externalId`. For any other group, `PATCH` refuses an `externalId` with `403 mutability`,
 and `PUT` leaves it out and still replaces the members. Deleting a group removes all of its

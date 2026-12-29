@@ -5,7 +5,8 @@ Keycloak checks passwords against the directory. The apps still use OIDC with th
 
 Before the first sign-in, [provision the person](scim.md) or add them in the LMS. The verified
 email in the token must match exactly one enabled, unlinked person. Keycloak groups can
-[grant LMS roles through mappings](group-role-mappings.md).
+[grant LMS roles through mappings](group-role-mappings.md) or
+[give courses through an LMS group](#give-courses-to-a-directory-group).
 
 ## Connect the directory
 
@@ -76,7 +77,7 @@ action. Change the password in AD before trying again.
 The read-only group mapper uses `cn` for the group name and looks up direct membership by
 user DN in `member`. Groups appear at the realm root. Two groups with the same `cn` under
 `LDAP_GROUPS_DN` count as one group, even in different OUs. Anyone who can add members to
-either can grant its mapped role. Keep the base narrow and import only the groups you map.
+either can grant its roles and courses. Keep the base narrow and import only the groups you map.
 
 To verify setup, inspect a synced user's profile and groups under
 **Users**, then sign in to the web app with their directory username and password.
@@ -95,6 +96,75 @@ existing groups in place when they disappear from LDAP. Use **Sync all users** o
 after changing attribute mappings. If a person moves between OUs within the users search
 base, run a full sync. The same AD `objectGUID` keeps the same Keycloak user ID. Check sync
 results for failed imports.
+
+## Give courses to a directory group
+
+This is off until an admin links a group. It uses the same
+[Keycloak Group Membership mapper](group-role-mappings.md#configure-keycloak) as roles.
+Check that `groups` in a test user's **access token** lists full paths. Use a group whose
+membership you trust. The token does not say which Keycloak groups came from LDAP.
+A local Keycloak member of the same group gets the same courses.
+
+1. In **People → Groups**, open a group made by hand or create one. Check its current
+   members first. Everyone in the LMS group will get the courses.
+2. Choose **Link directory group**, enter the exact path, such as `/Support`, and choose
+   **Save link**. One path can link to one group per company. Each group can have one link.
+3. Choose **Give a course**. Repeat for other courses. Learning paths already assigned
+   to this LMS group work too.
+4. Have a test member sign in. Check for **From the directory** on the member list and
+   check their courses. Remove them in the directory, check the new token and try again.
+   Test leaving the last group too. The mapper needs to send an empty list in that case.
+
+### When courses change
+
+Keycloak's scheduled sync does not write to the LMS. On each authenticated web API
+request, the LMS checks the verified token for **one person in the company they opened**.
+After a directory change, the person needs a token that shows it. With the shipped realm
+a token lasts five minutes, so a change arrives within about that time while they use the
+LMS. A list from a token older than the one applied last is ignored, so a second browser
+cannot bring an old list back. Assistant requests never update memberships.
+
+Until an admin links a group, this costs nothing. In a company with a link, each request
+reads once, and writes only when the person's list has changed. If another large change is
+running in the company, the person gets in after at most a few seconds and their next
+request tries again. The API log then says `directory groups left for the next request`.
+
+People who never sign in get nothing through the link. People who stop signing in keep
+their last memberships. Use [SCIM](scim.md) to send changes without waiting for sign-in,
+or assign courses by hand. To stop all access for someone who leaves, deactivate their LMS account.
+
+- Paths match exactly, including case and spaces, up to 512 characters. `/Sales/West`
+  does not match `/Sales`. The LMS never expands nested groups. The shipped LDAP mapper
+  reads direct members. School group names in `saml_groups` do not count.
+- An explicit `"groups": []` clears that person's memberships from these links. A missing
+  claim, a non-list, even one invalid path or more than 500 entries leaves them unchanged.
+  Duplicates count toward the limit. A large token may hit the 16 KiB request header limit
+  first. Send the full list every time. A shortened list of valid paths looks complete.
+- The member list shows each person once. The link writes its own membership with source
+  `directory` and source ID `keycloak`. Adding or removing someone by hand or through
+  SCIM changes only that source. A course stays if assigned by hand or still given by
+  another rule or path. Removed courses keep their progress.
+- Renaming the LMS group keeps the link. If the directory group changes its name or
+  disappears, check what Keycloak still sends. It can keep old groups.
+  Choose **Edit directory link** to replace the path or **Unlink** to stop using it. Either action
+  removes the old link's memberships immediately, even for absent people. A new path
+  takes effect as each person returns. Unlink an old path before reusing its name.
+- Groups created by SCIM stay under SCIM control. Assign courses to those groups directly.
+
+### Manage the link by API
+
+With `people.manage` across the company, read `GET /groups/{id}`. On a group made by
+hand, `directoryPath` is the path or `null`. Lists and other readers omit it. Send
+`PATCH /groups/{id}` with the value you saw in `was.directoryPath`. For a first link, send
+
+```json
+{ "directoryPath": "/Support", "was": { "directoryPath": null } }
+```
+
+To unlink, send `{"directoryPath":null,"was":{"directoryPath":"/Support"}}`.
+A stale value, a path in use or a group kept by a sync returns 409. Read the group
+again before changing it. Repeating an edit that already succeeded is safe.
+An unknown group or one in another company returns 404.
 
 ## Test without a live directory
 

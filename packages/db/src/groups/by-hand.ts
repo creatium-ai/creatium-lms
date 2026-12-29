@@ -2,15 +2,17 @@ import { type AuditActor, type AuditEvent, recordAudit, type Transaction } from 
 import { type GroupField } from '../audit-groups.js';
 import { inSmallLetters, sameId } from '../same-id.js';
 import { groups } from '../schema.js';
-import { movedFields } from '../moved-since.js';
+import { movedFields, movedSince } from '../moved-since.js';
 import { type Database } from '../sign-in.js';
 import { createGroup, deleteGroup, updateGroup } from './change.js';
+import { withdrawDirectory } from './directory.js';
 import { retryOnDeadlock } from './failures.js';
 import { addMembersFrom, removeMembersFrom } from './member-changes.js';
-import { lockMembers } from './people-seen.js';
+import { findGroupToChange, lockMembers } from './people-seen.js';
 import { findGroup, inOrganisation } from './read.js';
 import {
   type AddedMembers,
+  type GroupChanges,
   type GroupDeletion,
   type GroupEdit,
   type GroupEditOutcome,
@@ -50,15 +52,41 @@ export const createGroupByHand = (
 // Nobody can change the group, or put people in it, until the transaction ends.
 async function locked(tx: Transaction, organisationId: string, id: string) {
   const [row] = await tx
-    .select({ name: groups.name, description: groups.description, source: groups.source })
+    .select({
+      name: groups.name,
+      description: groups.description,
+      source: groups.source,
+      directoryPath: groups.directoryPath,
+    })
     .from(groups)
     .where(inOrganisation(organisationId, id))
     .for('update');
   return row;
 }
 
-/** Changes a group's name or description. The record says which, if either really changed. */
+// Directory paths are exact. The usual comparison of trimmed text would miss a trailing space.
+function conflicts(
+  before: Awaited<ReturnType<typeof locked>>,
+  changes: GroupChanges,
+  { directoryPath, ...was }: GroupChanges = {},
+): (keyof GroupChanges)[] {
+  const fields: (keyof GroupChanges)[] = movedFields(before, changes, was);
+  const at = changes.directoryPath;
+  if (at !== undefined && movedSince(Object.is, before.directoryPath, { at, was: directoryPath })) {
+    fields.push('directoryPath');
+  }
+  return fields;
+}
+
+/** Changes the group's details. Only a change to the exact link releases its memberships. */
 export const updateGroupByHand = (
+  db: Database,
+  actor: AuditActor,
+  id: string,
+  changes: GroupEdit,
+): Promise<GroupEditOutcome> => retryOnDeadlock(() => editOnce(db, actor, id, changes));
+
+const editOnce = (
   db: Database,
   actor: AuditActor,
   id: string,
@@ -66,15 +94,19 @@ export const updateGroupByHand = (
 ): Promise<GroupEditOutcome> =>
   db.transaction(async (tx) => {
     const before = await locked(tx, actor.organisationId, id);
-    const fields = before?.source === MANUAL ? movedFields(before, changes, was) : [];
+    const fields = before?.source === MANUAL ? conflicts(before, changes, was) : [];
     if (fields.length > 0) {
       return { ok: false, refused: 'changed_meanwhile', fields };
     }
     const outcome = await updateGroup(tx, actor.organisationId, id, changes);
     if (outcome.ok) {
-      const changed = (['name', 'description'] satisfies GroupField[]).filter(
+      const changed = (['name', 'description', 'directoryPath'] satisfies GroupField[]).filter(
         (field) => outcome.group[field] !== before?.[field],
       );
+      if (changed.includes('directoryPath') && before.directoryPath !== null) {
+        await withdrawDirectory(tx, actor, id);
+        outcome.group = (await findGroupToChange(tx, actor.organisationId, id)) ?? outcome.group;
+      }
       if (changed.length > 0) {
         await recordAudit(tx, actor, {
           action: 'group.updated',

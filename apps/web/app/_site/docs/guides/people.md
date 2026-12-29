@@ -51,6 +51,8 @@ Each new part of your company is a team. Existing divisions stay in place.
 
 Both can be given a course, and people who join later get it too.
 
+For LDAP or Active Directory, [link a directory group](ldap.md#give-courses-to-a-directory-group) to a group you made here. Its members get the same courses and learning paths when they sign in.
+
 ## Give someone a copy of their data
 
 1. Open **People** and choose the person.

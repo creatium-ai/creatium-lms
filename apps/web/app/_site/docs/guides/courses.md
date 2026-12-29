@@ -31,6 +31,8 @@ Open the course and choose one of these.
 - **Enroll people** adds the people you pick.
 - **Assign** gives it to a team, a group or everyone. People who join later get it too. It can also give the course to people who finish another course, now and later.
 
+To use LDAP or Active Directory, [link the directory group](ldap.md#give-courses-to-a-directory-group) and assign the course to the linked LMS group.
+
 ## Change a published course
 
 Learners get a change as soon as you save it. What they have done is kept. A video needs its length before the course can be published.

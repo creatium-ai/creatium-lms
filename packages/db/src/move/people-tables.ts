@@ -47,7 +47,7 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
        scim_name scim_deleted_at created_at updated_at`,
     ),
     // The id of an account on the old sign-in server. People get a new account on the new one.
-    leaves: columns('external_id linked_at'),
+    leaves: columns('external_id linked_at directory_groups_at'),
   },
   {
     table: schema.learnerActivity,
@@ -77,7 +77,9 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.groups,
-    moves: columns('id organisation_id name description source source_id created_at updated_at'),
+    moves: columns(
+      'id organisation_id name description source source_id directory_path created_at updated_at',
+    ),
   },
   {
     table: schema.groupMembers,

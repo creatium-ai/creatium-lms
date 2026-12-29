@@ -34,13 +34,26 @@ function schoolGroups({ saml_idp: alias, saml_groups }: JWTPayload): string[] {
   return keys.every((key) => SamlGroupKey.safeParse(key).success) ? keys : [];
 }
 
-export function groupClaims(payload: JWTPayload): string[] | undefined {
-  const paths = strings(payload.groups)
-    ? payload.groups.filter((path) => GroupPath.safeParse(path).success)
-    : undefined;
+const MAX_DIRECTORY_GROUPS = 500;
+
+export interface GroupClaims {
+  /** For roles, including school keys. A missing claim withdraws previous grants. */
+  groups?: string[];
+  /** Only a complete list from Keycloak can replace directory memberships. */
+  directoryGroups?: string[];
+}
+
+export function groupClaims(payload: JWTPayload): GroupClaims {
+  const raw = strings(payload.groups) ? payload.groups : undefined;
+  const paths = raw?.filter((path) => GroupPath.safeParse(path).success);
   const school = schoolGroups(payload);
   if (!paths && !school.length) {
-    return undefined;
+    return {};
   }
-  return [...new Set([...(paths ?? []), ...school])];
+  // An empty list says that the person left every group. A partial one must never say it.
+  const complete = raw && paths?.length === raw.length && raw.length <= MAX_DIRECTORY_GROUPS;
+  return {
+    groups: [...new Set([...(paths ?? []), ...school])],
+    ...(complete && { directoryGroups: [...new Set(paths)] }),
+  };
 }

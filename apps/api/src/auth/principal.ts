@@ -21,9 +21,10 @@ import {
 import { ApiError } from '../errors.js';
 import { silentLog, type Log } from '../http/request-context.js';
 import { checkInvite, checkPage, whichOrganisation, type Asked } from './asked.js';
+import { applyDirectoryGroups } from './directory-groups.js';
 import { forAssistant, reachOf, tiesOf, type Reach } from './reach.js';
 import { adminMfaRequired } from './settings.js';
-import { keepSignIn } from './signed-in-at.js';
+import { keepSignIn, pastTime } from './signed-in-at.js';
 import { cannotTell, type TiedTo } from './tied-to.js';
 import { type TokenClaims } from './token.js';
 
@@ -41,6 +42,8 @@ export interface Principal {
   adminNeedsCode?: AdminNeedsCode;
   /** Set when the same sign-in account is a person in another organisation they may open. Never answered. */
   elsewhere?: true;
+  /** Set when a group of the organisation is linked to a directory group. Never answered. */
+  followsDirectory?: true;
   /**
    * For an AI assistant: a role from a sign-in group is left out, as the person did not sign in and
    * open this LMS in a browser in the last day, or nobody can tell.
@@ -162,10 +165,6 @@ function principalOf(person: SignedInPerson, claims: TokenClaims): Principal {
   };
 }
 
-/** Never in the future: the sign-in server's clock may be ahead of ours. */
-const signInTime = (authTime: number | undefined): Date | undefined =>
-  authTime === undefined ? undefined : new Date(Math.min(authTime * 1000, Date.now()));
-
 /** Nobody is linked, invited or changed on the way: whoever is not in the company yet stays out. */
 async function pausedPrincipal(
   db: Database,
@@ -184,8 +183,8 @@ async function pausedPrincipal(
 }
 
 /**
- * For a web token: the person's mapped roles are brought in line with the token's groups. `asked`
- * says which of the account's LMSs was meant.
+ * For a web token: the person's mapped roles and directory groups are brought in line with the
+ * token's groups. `asked` says which of the account's LMSs was meant.
  */
 export async function loadPrincipal(
   db: Database,
@@ -200,10 +199,11 @@ export async function loadPrincipal(
   }
   const which = await whichOrganisation(db, claims, reach, { asked, log });
   const find: FindPerson = (store, { subject, groups, authTime }) =>
-    findPersonForSignIn(store, subject, groups, which, signInTime(authTime));
+    findPersonForSignIn(store, subject, groups, which, pastTime(authTime));
   const principal = await principalFor(db, claims, { reach, find }, log);
   await checkInvite(db, principal, asked);
   checkPage(principal, asked);
+  await applyDirectoryGroups(db, principal, claims, log);
   return principal;
 }
 

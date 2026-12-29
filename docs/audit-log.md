@@ -15,6 +15,8 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Roles: given and removed, for the whole organization or for one unit. That includes the
   [first admin](deploy.md#create-the-first-admin) of an install, and a role taken back with that setting
 - Sign-in groups that give a role
+- Who linked, changed or unlinked a directory group. The record names the field and the LMS group.
+  Membership changes at sign-in appear under "The system" with a count. The sign-in list stays private
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
   or removed. Each person added or removed by hand has a record too, so you can find it by person
 - Teams and divisions, and the people placed in them
