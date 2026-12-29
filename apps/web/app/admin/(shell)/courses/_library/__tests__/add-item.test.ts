@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FILE_ID } from '../../../../../../test/lesson-files';
+import { FILE_ID, fileContent } from '../../../../../../test/lesson-files';
 import { aLibraryItem } from '../../../../../../test/library';
 import { addLibraryItem, type LibraryItem } from '../../../../../_api/library';
 import { FIELD_ERRORS } from '../../_form/form-copy';
@@ -86,8 +86,19 @@ describe('adding to the library', () => {
   });
 
   it('sends a file by its id', async () => {
-    await addItem({ ...PAGE, kind: 'file', fileId: FILE_ID });
+    const data = aLibraryItem({ title: 'Price talk', description: null, content: fileContent() });
+    vi.mocked(addLibraryItem).mockResolvedValue({ ok: true, data });
+    const added = await addItem({ ...PAGE, kind: 'file', fileId: FILE_ID });
+    expect(added).toEqual({ kind: 'added', title: 'Price talk' });
     expect(sent()?.content).toEqual({ kind: 'file', fileId: FILE_ID });
+  });
+
+  it('says when another file is there since an earlier try', async () => {
+    const content = fileContent({ fileId: '99999999-9999-4999-8999-999999999902' });
+    const data = aLibraryItem({ title: 'Price talk', description: null, content });
+    vi.mocked(addLibraryItem).mockResolvedValue({ ok: true, data });
+    const added = await addItem({ ...PAGE, kind: 'file', fileId: FILE_ID });
+    expect(added).toMatchObject({ kind: 'moved', latest: { content } });
   });
 
   it('says when the file is no longer kept', async () => {

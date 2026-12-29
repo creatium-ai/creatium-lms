@@ -86,6 +86,10 @@ function begun(isDone: boolean): ItemLaunchResponse['attempt'] {
 
 function toOpened({ course, item }: Found, page: PageDoc | undefined): ItemLaunchResponse {
   const opened = item ?? course;
+  // Before its content is read: a file has none without its row, and is no missing lesson for that.
+  if (opened.kind !== null && !OPENS[opened.kind]) {
+    throw notOpened();
+  }
   const content = toContent({ ...course, ...item });
   if (content === null) {
     throw noSuchItem();
