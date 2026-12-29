@@ -5,7 +5,7 @@ import { useId, useState, type JSX } from 'react';
 import type { MyModule, MyOutline } from '../../_api/my-outline';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { percentOf } from '../_courses/course-row';
-import { itemPath } from '../_ui/routes';
+import { useCalls } from './calls';
 import { Aside, ModuleTitle, Name, Number, Rows } from './Curriculum.styles';
 import { CurriculumRow, type Lesson } from './CurriculumRow';
 import { CurriculumSheet } from './CurriculumSheet';
@@ -49,6 +49,7 @@ function ModuleName({ module, number }: Pick<ModuleProps, 'module' | 'number'>):
 }
 
 function Module({ module, number, courseId, currentId, alone }: ModuleProps): JSX.Element {
+  const { itemPath } = useCalls();
   const list = useId();
   const [open, setOpen] = useState(module.items.some(({ id }) => id === currentId));
   const name = <ModuleName module={module} number={number} />;
