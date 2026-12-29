@@ -56,6 +56,7 @@ describe('adding a course that opens an outside tool', () => {
     expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'saved', id: aToolCourse().id });
     expect(createToolCourse).toHaveBeenCalledWith({
       coverPhoto: PHOTO,
+      coverIsDefault: true,
       title: 'Price talk',
       description: null,
       objectives: [],
@@ -96,6 +97,7 @@ describe('adding a course', () => {
     expect(await addCourse(VALUES)).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(createCourse).toHaveBeenCalledWith({
       coverPhoto: PHOTO,
+      coverIsDefault: true,
       title: 'Price talk',
       description: null,
       objectives: [],
@@ -118,6 +120,7 @@ describe('adding a course', () => {
     expect(await addCourse({ ...VALUES, url: '' })).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(createCourse).toHaveBeenCalledWith({
       coverPhoto: PHOTO,
+      coverIsDefault: true,
       title: 'Price talk',
       description: null,
       objectives: [],
@@ -130,17 +133,21 @@ describe('adding a course', () => {
     expect(await addCourse({ ...VALUES, extra: 1 })).toMatchObject({ kind: 'failed' });
   });
 
-  it('puts the API refusals on the fields they name', async () => {
-    vi.mocked(createCourse).mockResolvedValue({
-      ok: false,
-      kind: 'invalid',
-      paths: ['body.title'],
-    });
-    expect(await addCourse(VALUES)).toEqual({
-      kind: 'invalid',
-      errors: { title: FIELD_ERRORS.title },
-    });
-  });
+  it.each(['title', 'description'] as const)(
+    'puts the API refusal on the %s field',
+    async (field) => {
+      vi.mocked(createCourse).mockResolvedValue({
+        ok: false,
+        kind: 'invalid',
+        paths: [`body.${field}`],
+      });
+      expect(await addCourse({ ...VALUES, description: 'How to talk about price.' })).toEqual({
+        kind: 'invalid',
+        errors: { [field]: FIELD_ERRORS[field] },
+      });
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
 
   it('says a role taken away is a refusal, and no answer may have saved it', async () => {
     vi.mocked(createCourse).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
@@ -163,6 +170,14 @@ describe('the picture of a course', () => {
     await addCourse(VALUES);
     const sent = vi.mocked(createCourse).mock.calls.map(([body]) => body.coverPhoto);
     expect(sent).toEqual(['team-table', PHOTO]);
+  });
+
+  it('is told to be the default, which may be replaced, only when nobody chose it', async () => {
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aCourse() });
+    await addCourse({ ...VALUES, coverPhoto: 'team-table' });
+    await addCourse(VALUES);
+    const told = vi.mocked(createCourse).mock.calls.map(([body]) => body.coverIsDefault);
+    expect(told).toEqual([undefined, true]);
   });
 
   it('is changed only when one was chosen', async () => {
@@ -194,6 +209,22 @@ describe('the picture of a course', () => {
     const companyLimit = { kind: 'company_limit', message: 'Full.' } as const;
     vi.mocked(saveCoursePicture).mockResolvedValue({ ok: false, kind: 'conflict', companyLimit });
     expect(await sendPicture(COURSE_ID, PICTURE)).toEqual({ kind: 'no_picture', why: 'Full.' });
+  });
+
+  it('reads the saved course after a picture conflict', async () => {
+    const picture = { ...PICTURE, coverVersion: null };
+    vi.mocked(saveCoursePicture).mockResolvedValue({
+      ok: false,
+      kind: 'conflict',
+      paths: ['coverVersion'],
+    });
+    const data = aCourse({ coverVersion: crypto.randomUUID() });
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data });
+    expect(await sendPicture(COURSE_ID, picture)).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { course: { coverVersion: data.coverVersion } },
+    });
+    expect(saveCoursePicture).toHaveBeenCalledWith(COURSE_ID, picture);
   });
 
   it('is sent as a file, unless it is not a picture', async () => {

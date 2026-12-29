@@ -3,6 +3,7 @@ import {
   claimDueConnection,
   CompanyClosedError,
   failSync,
+  isStillClaimed,
   personPrincipal,
   removeLeftBehind,
   requireOpenCompany,
@@ -20,6 +21,7 @@ import { forgetEnded } from './forget-ended.js';
 import { openOwn } from './personal.js';
 import { type Connectors } from './settings.js';
 
+const DROPPED = 'connector sync dropped: the connection changed';
 const LOOK_EVERY_MS = 60_000;
 // Ends well before the lease does, so two servers never read for the same connection.
 const SYNC_MS = (SYNC_LEASE_MINUTES - 10) * 60_000;
@@ -96,12 +98,16 @@ async function syncOne(db: Database, connectors: Connectors, due: DueConnection,
   if (typeof connector === 'string') {
     return fail(connector);
   }
+  // The app was read after the token. Changed in between, it must not be shown a token of the other.
+  if (!(await isStillClaimed(db, due))) {
+    return log({ level: 'info', msg: DROPPED, ...about });
+  }
   try {
     const rows = await readAll(connector, due.userId, () =>
       requireOpenCompany(db, due.organisationId),
     );
     const saved = await saveSync(db, due, rows);
-    const msg = saved ? 'connector synced' : 'connector sync dropped: the connection changed';
+    const msg = saved ? 'connector synced' : DROPPED;
     log({ level: 'info', msg, ...about, records: rows.length });
   } catch (err) {
     if (err instanceof CompanyClosedError) {

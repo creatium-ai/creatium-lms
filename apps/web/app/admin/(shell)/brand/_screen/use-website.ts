@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { WebsitePictures } from '@open-lms/contracts';
+import type { WebsiteLogo, WebsitePictures } from '@open-lms/contracts';
 import { websiteChoice, websiteFile } from './site-choice';
 import type { BrandDraft } from './use-brand';
 import { suggestBrand, suggestPictures } from './website';
@@ -22,6 +22,8 @@ interface Found extends WebsitePictures {
   colors: string[];
   errors: string[];
   addedLogo: boolean;
+  addedIcon: boolean;
+  previousIcon: BrandDraft['unsaved']['pictures']['icon'];
   previousLogo: BrandDraft['unsaved']['pictures']['logo'];
   main: string | null;
 }
@@ -43,16 +45,17 @@ async function search(address: string, signal: AbortSignal) {
 }
 
 function summary(found: Found, brand: BrandDraft): string {
-  const { logo: picture } = brand.unsaved.pictures;
-  const logo = found.addedLogo && picture && picture !== found.previousLogo;
-  const color = found.main && found.main === brand.unsaved.look?.mainColor;
-  if (logo) {
-    return color ? 'Logo and color added' : 'Logo added';
+  const { logo, icon } = brand.unsaved.pictures;
+  const parts = [
+    found.addedLogo && logo && logo !== found.previousLogo && 'logo',
+    found.addedIcon && icon && icon !== found.previousIcon && 'tab icon',
+    found.main === brand.unsaved.look?.mainColor && 'color',
+  ].filter((part): part is string => typeof part === 'string');
+  if (!parts.length) {
+    return choices(found);
   }
-  if (color) {
-    return 'Color added';
-  }
-  return choices(found);
+  const what = new Intl.ListFormat('en-US').format(parts);
+  return what.charAt(0).toUpperCase() + what.slice(1) + ' added';
 }
 
 function choices(found: Found) {
@@ -62,10 +65,11 @@ function choices(found: Found) {
   if (found.photos.length) {
     return 'Photos found';
   }
-  return found.errors.length || found.logos.length ? '' : 'Nothing found.';
+  return found.errors.length || found.logos.length || found.icon ? '' : 'Nothing found.';
 }
 
 interface Turns {
+  icon: number;
   logo: number;
   color: number;
 }
@@ -76,30 +80,39 @@ async function lookup(
   edits: Turns,
   signal: AbortSignal,
 ): Promise<Found | undefined> {
-  const { logo, color } = edits;
-  const current = () => !signal.aborted;
+  const before = { ...edits };
   const result = await search(address.trim(), signal);
-  if (!current()) {
+  if (signal.aborted) {
     return;
   }
-  const first = result.logos[0];
-  const main = color === edits.color ? result.main : null;
+  async function suggest(kind: 'logo' | 'icon', picture: WebsiteLogo | undefined) {
+    if (!picture || before[kind] !== edits[kind]) {
+      return;
+    }
+    return draft.prepare(kind, websiteFile(picture));
+  }
+  const [preparedLogo, preparedIcon] = await Promise.all([
+    suggest('logo', result.logos[0]),
+    suggest('icon', result.icon),
+  ]);
+  if (signal.aborted) {
+    return;
+  }
+  const logo = before.logo === edits.logo ? preparedLogo : undefined;
+  const icon = before.icon === edits.icon ? preparedIcon : undefined;
+  const invalid = [logo, icon].find((picture) => picture?.problem);
+  const previousIcon = draft.unsaved.pictures.icon;
+  const previousLogo = draft.unsaved.pictures.logo;
+  const found = { ...result, previousIcon, previousLogo };
+  if (invalid) {
+    invalid.apply();
+    return { ...found, main: null, addedLogo: false, addedIcon: false };
+  }
+  const main = before.color === edits.color ? result.main : null;
   if (main) {
     draft.suggestColor(main);
   }
-  const addedLogo = !!first && logo === edits.logo;
-  if (addedLogo) {
-    await draft.pick('logo', websiteFile(first), current);
-  }
-  if (!current()) {
-    return;
-  }
-  return {
-    ...result,
-    main: color === edits.color ? main : null,
-    addedLogo: addedLogo && logo === edits.logo,
-    previousLogo: draft.unsaved.pictures.logo,
-  };
+  return { ...found, main, addedLogo: !!logo?.apply(), addedIcon: !!icon?.apply() };
 }
 
 function useRunning(setLoading: (loading: boolean) => void) {
@@ -127,7 +140,7 @@ export function useWebsite(draft: BrandDraft) {
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [found, setFound] = useState<Found>();
-  const turns = useRef({ logo: 0, color: 0 });
+  const turns = useRef({ logo: 0, icon: 0, color: 0 });
   const running = useRunning(setLoading);
   function edit(value: string) {
     running.current?.abort();
@@ -155,7 +168,8 @@ export function useWebsite(draft: BrandDraft) {
     draft,
     turns,
     () => edit(''),
-    () => setFound((old) => old && { ...old, addedLogo: false }),
+    (kind) =>
+      setFound((old) => old && { ...old, [kind === 'logo' ? 'addedLogo' : 'addedIcon']: false }),
   );
   return {
     brand,
@@ -165,13 +179,15 @@ export function useWebsite(draft: BrandDraft) {
 
 function manualDraft(
   draft: BrandDraft,
-  edits: React.RefObject<{ logo: number; color: number }>,
+  edits: React.RefObject<Turns>,
   clear: () => void,
-  forgetLogo: () => void,
+  forget: (kind: 'logo' | 'icon') => void,
 ): BrandDraft {
-  function manualLogo() {
-    edits.current.logo++;
-    forgetLogo();
+  function manual(kind: string) {
+    if (kind === 'logo' || kind === 'icon') {
+      edits.current[kind]++;
+      forget(kind);
+    }
   }
   return {
     ...draft,
@@ -180,15 +196,11 @@ function manualDraft(
       draft.setColor(value);
     },
     pick(kind, file) {
-      if (kind === 'logo') {
-        manualLogo();
-      }
+      manual(kind);
       return draft.pick(kind, file);
     },
     remove(kind) {
-      if (kind === 'logo') {
-        manualLogo();
-      }
+      manual(kind);
       draft.remove(kind);
     },
     undo() {
