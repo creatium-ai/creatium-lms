@@ -39,13 +39,9 @@ const people = (count: number): string => `${count} ${count === 1 ? 'person' : '
 export const usedBy = ({ people: count }: Source): string =>
   count === 0 ? 'Nobody yet' : people(count);
 
-/** What is wrong with the app of one that is on, or null. A ready-made one has no secret here. */
-export function notWorkingText(source: Source): string | null {
-  if (source.refused && source.uses === 'own') {
-    return 'Not working: check the secret';
-  }
-  return source.refused || isLost(source) ? 'Not working' : null;
-}
+/** The admin can put it right with a new secret. A ready-made app has none that they can change. */
+export const secretText = ({ refused, uses }: Source): string | null =>
+  refused && uses === 'own' ? 'Check the secret' : null;
 
 /** Said once a change to one that was on already is saved. */
 export const savedText = ({ name, refused }: Source): string =>

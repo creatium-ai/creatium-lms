@@ -3,11 +3,11 @@
 import { Button, Lozenge, Menu } from '@open-lms/maker-ui';
 import { useEffect, useState, type JSX } from 'react';
 import { timeAgo } from '../../../../_ui/time-ago';
-import { notWorkingText, readsText, usedBy } from './copy';
+import { readsText, secretText, usedBy } from './copy';
 import { Logo } from './logos';
 import { Problem } from './Problem';
 import * as S from './styles';
-import type { Source } from './sources';
+import { isLost, type Source } from './sources';
 import { cardId } from './useCardFocus';
 
 const LOGO_SIZE = 28;
@@ -39,12 +39,14 @@ function LastSync({ at }: { at: string | null }): JSX.Element {
 }
 
 function Added({ source }: { source: Source }): JSX.Element {
-  const problem = notWorkingText(source);
+  const isBroken = source.refused || isLost(source);
+  const advice = secretText(source);
   return (
     <S.Facts>
-      <Lozenge tone={problem === null ? 'success' : 'warning'} dot>
-        {problem ?? 'Open to learners'}
+      <Lozenge tone={isBroken ? 'warning' : 'success'} dot>
+        {isBroken ? 'Not working' : 'Open to learners'}
       </Lozenge>
+      {advice === null ? null : <span>{advice}</span>}
       <span>{usedBy(source)}</span>
       <LastSync at={source.lastSyncedAt} />
     </S.Facts>

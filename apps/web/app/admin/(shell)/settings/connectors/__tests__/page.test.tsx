@@ -83,19 +83,22 @@ describe('what the page shows', () => {
     expect(card('Jira').queryByRole('button', { name: /^Actions/ })).toBeNull();
   });
 
-  it.each<[string, Partial<ConnectorAppState>, string]>([
-    ['its own app', { ...added, refused: true }, 'Not working: check the secret'],
+  it.each<[string, Partial<ConnectorAppState>, boolean]>([
+    ['its own app', { ...added, refused: true }, true],
     [
       'the ready-made app',
       { ...added, uses: 'ready_made', clientId: null, readyMade: true, refused: true },
-      'Not working',
+      false,
     ],
-  ])('says so when the provider refuses %s', async (_, state, text) => {
+  ])('says so when the provider refuses %s', async (_, state, canFix) => {
     answer(state, added);
     await open();
-    expect(card('Google Drive').getByText(text)).toBeTruthy();
-    expect(card('Google Drive').queryByText('Open to learners')).toBeNull();
+    const refusedOne = card('Google Drive');
+    expect(refusedOne.getByText('Not working')).toBeTruthy();
+    expect(refusedOne.queryByText('Open to learners')).toBeNull();
+    expect(refusedOne.queryByText('Check the secret') !== null).toBe(canFix);
     expect(card('Jira').getByText('Open to learners')).toBeTruthy();
+    expect(card('Jira').queryByText('Check the secret')).toBeNull();
   });
 
   it('is named after its tab, and says the sources only read', async () => {

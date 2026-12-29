@@ -65,8 +65,8 @@ When an app is saved, the LMS asks the service whether it knows it. Google, Line
 Salesforce say when it does not, and then nothing is saved. Jira, HubSpot and Microsoft do not say, and
 no service tells whether the return address is right. So connect your own account once to check.
 
-When a service refuses the app later, such as for a secret that expired, its card says **Not working:
-check the secret** after the next read. Enter a new one with **Edit**, and people are read again within
+When a service refuses the app later, such as for a secret that expired, its card says **Not
+working** and **Check the secret** after the next read. Enter a new one with **Edit**, and people are read again within
 a minute.
 
 Learners see only the connectors that were added there, and the API refuses every other one.
