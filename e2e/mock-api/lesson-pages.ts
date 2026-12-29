@@ -25,6 +25,10 @@ function keep(pages: Pages, page: LessonPage): SavedPage {
 }
 
 function save(pages: Pages, page: LessonPage, { revision, doc }: SavePageBody): Answer {
+  // A plain page cannot replace a book.
+  if (page.doc.book && !doc.book) {
+    return failure('validation_failed');
+  }
   return revision === page.revision
     ? { status: 200, body: keep(pages, { ...page, revision: revision + 1, doc }) }
     : failure('page_changed');

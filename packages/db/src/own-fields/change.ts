@@ -14,7 +14,8 @@ import {
   placeOptions,
   replaceOptions,
 } from './options.js';
-import { findOwnField, listOwnFields, wasDeleted } from './read.js';
+import { findOwnField, isField, listOwnFields, wasDeleted } from './read.js';
+import { areAsSeen, counted, holdLostChoices } from './use.js';
 import {
   type NewOwnField,
   type OwnFieldAboutName,
@@ -30,9 +31,6 @@ const idFor = ({ organisationId, id }: AuditActor, key: string | undefined): str
   key === undefined
     ? randomUUID()
     : sameId('own-field', organisationId, id ?? '', inSmallLetters(key));
-
-const isField = (organisationId: string, id: string) =>
-  and(eq(ownFields.organisationId, organisationId), eq(ownFields.id, id));
 
 async function saved(tx: Transaction, organisationId: string, id: string) {
   const field = await findOwnField(tx, organisationId, id);
@@ -140,6 +138,10 @@ export const changeOwnField = (
       return refused(reason);
     }
     const { name, managersSee, isUnique } = changes;
+    const lost = await holdLostChoices(tx, before, options ?? before.options);
+    if (!areAsSeen(lost, changes.seenPeopleHash)) {
+      return refused('option_in_use', lost);
+    }
     await tx
       .update(ownFields)
       .set({ name, managersSee, isUnique, revision: before.revision + 1 })
@@ -147,8 +149,8 @@ export const changeOwnField = (
     if (options && changed.includes('options')) {
       await replaceOptions(tx, { organisationId, fieldId: id }, options);
     }
-    const event = { action: 'own_field.updated', targetId: id, details: { changed } } as const;
-    await recordAudit(tx, actor, event);
+    const details = { changed, ...counted(lost) };
+    await recordAudit(tx, actor, { action: 'own_field.updated', targetId: id, details });
     return saved(tx, organisationId, id);
   });
 
@@ -195,29 +197,3 @@ export const orderOwnFields = (
     });
     return { ok: true, ...(await listOwnFields(tx, organisationId, about)) };
   });
-
-export type OwnFieldDeletion = 'deleted' | OwnFieldRefusal;
-
-/** Deletes a field with its choices. `seen` is the revision the sender saw. */
-export async function deleteOwnField(
-  db: Database,
-  actor: AuditActor,
-  id: string,
-  seen: number,
-): Promise<OwnFieldDeletion> {
-  const { organisationId } = actor;
-  const outcome = await changingFields<OwnFieldDeletion>(db, organisationId, async (tx) => {
-    const field = await findOwnField(tx, organisationId, id);
-    if (!field) {
-      return 'not_found';
-    }
-    if (seen !== field.revision) {
-      return 'changed';
-    }
-    await tx.delete(ownFields).where(isField(organisationId, id));
-    const details = { name: field.name };
-    await recordAudit(tx, actor, { action: 'own_field.deleted', targetId: id, details });
-    return 'deleted';
-  });
-  return typeof outcome === 'string' ? outcome : outcome.refused;
-}

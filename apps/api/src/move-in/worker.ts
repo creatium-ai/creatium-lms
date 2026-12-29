@@ -12,6 +12,7 @@ import {
   type Worker,
 } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
+import { pollJob, trackJob } from '../jobs/track.js';
 import { clearFiles } from './clear-files.js';
 import { FileStopped } from './copy-files.js';
 import { type MoveInDeps } from './deps.js';
@@ -19,6 +20,8 @@ import { moveIn, MoveStopped, type MoveInRun } from './move-in.js';
 import { OldLmsTrouble } from './old-lms.js';
 
 const LOOK_EVERY_MS = 5_000;
+const REPORT_CLAIM_FAILURE_EVERY_MS = 60_000;
+const JOB = 'company-import';
 /** Well within the minute after which another server may take over. */
 const KEEP_EVERY_MS = 15_000;
 
@@ -87,59 +90,102 @@ async function clearUp({ db, store }: MoveInDeps, { arrivingId }: Arrival, who: 
   await forgetArrival(db, who);
 }
 
-async function work(deps: MoveInDeps, arrival: Arrival, worker: string, stop: AbortSignal) {
+async function moveClaimed(run: Omit<MoveInRun, 'read'>, who: Worker, stop: AbortSignal) {
+  const { deps, arrival, signal } = run;
   const { db, log } = deps;
+  try {
+    await (who.clearing ? clearUp(deps, arrival, who) : bring(run));
+    return { succeeded: 1, failed: 0 };
+  } catch (err) {
+    if (err instanceof LostArrival || signal.aborted || stop.aborted) {
+      // Only now nothing is written any more, so what was canceled can be cleared up.
+      await letGoOfArrival(db, who);
+      return { succeeded: 0, failed: 1 };
+    }
+    const trouble = troubleOf(err);
+    const msg = who.clearing ? 'files of a canceled move are still in storage' : 'a move stopped';
+    log({ level: 'error', msg, trouble, error: reasonOf(err) });
+    await letGoOfArrival(db, who, trouble, await fileOf(db, arrival.organisationId, err));
+    return { succeeded: 0, failed: 1 };
+  }
+}
+
+type Track = ReturnType<typeof trackJob>;
+
+async function work(
+  deps: MoveInDeps,
+  arrival: Arrival,
+  worker: string,
+  stop: AbortSignal,
+  track?: Track,
+) {
   const { organisationId } = arrival;
-  const clearing = arrival.step === 'canceling';
-  const who = { organisationId, worker, clearing };
+  const who = { organisationId, worker, clearing: arrival.step === 'canceling' };
   const lost = new AbortController();
   const signal = AbortSignal.any([stop, lost.signal]);
   const keeping = keepSaying(deps, who, () => lost.abort());
+  const move = () => moveClaimed({ deps, arrival, worker, signal }, who, stop);
   try {
-    await (clearing ? clearUp(deps, arrival, who) : bring({ deps, arrival, worker, signal }));
-  } catch (err) {
-    if (err instanceof LostArrival || lost.signal.aborted || stop.aborted) {
-      // Only now nothing is written any more, so what was canceled can be cleared up.
-      await letGoOfArrival(db, who);
-      return;
-    }
-    const trouble = troubleOf(err);
-    const msg = clearing ? 'files of a canceled move are still in storage' : 'a move stopped';
-    log({ level: 'error', msg, trouble, error: reasonOf(err) });
-    await letGoOfArrival(db, who, trouble, await fileOf(db, organisationId, err));
+    return await (track ? track(move) : move());
   } finally {
     clearInterval(keeping);
   }
 }
 
+interface ImportTracking {
+  claimed: Track;
+  claimFailed: () => Promise<void>;
+}
+
 /** Looks for a company that is on its way and brings it here, if no other server does. */
-export async function lookForArrival(deps: MoveInDeps, stop: AbortSignal): Promise<void> {
+export async function lookForArrival(
+  deps: MoveInDeps,
+  stop: AbortSignal,
+  tracking?: ImportTracking,
+) {
   const worker = randomUUID();
-  const arrival = await claimArrival(deps.db, worker);
+  const arrival = await claimArrival(deps.db, worker).catch(async (error: unknown) => {
+    await tracking?.claimFailed();
+    throw error;
+  });
   if (arrival) {
-    await work(deps, arrival, worker, stop);
+    return work(deps, arrival, worker, stop, tracking?.claimed);
   }
 }
 
 /** Looks now and then every few seconds. Stopping it lets another server go on at once. */
 export function startMovingIn(deps: MoveInDeps): () => Promise<void> {
   const stop = new AbortController();
-  let working: Promise<void> | undefined;
-  const look = () => {
-    working ??= lookForArrival(deps, stop.signal)
-      .catch((err: unknown) =>
-        deps.log({ level: 'error', msg: 'could not look for a move', error: reasonOf(err) }),
-      )
-      .finally(() => {
-        working = undefined;
-      });
+  const track = trackJob(deps.db, JOB, deps.log);
+  const trackClaimed = trackJob(deps.db, JOB, deps.log, true);
+  let lastClaimFailure = -Infinity;
+  const tracking: ImportTracking = {
+    claimed: (move) => {
+      lastClaimFailure = -Infinity;
+      return trackClaimed(move);
+    },
+    claimFailed: async () => {
+      if (Date.now() - lastClaimFailure >= REPORT_CLAIM_FAILURE_EVERY_MS) {
+        lastClaimFailure = Date.now();
+        await track(async () => ({ succeeded: 0, failed: 1 }));
+      }
+    },
   };
-  look();
-  const timer = setInterval(look, LOOK_EVERY_MS);
-  timer.unref();
+  const look = async () => {
+    try {
+      await lookForArrival(deps, stop.signal, tracking);
+    } catch (err) {
+      deps.log({ level: 'error', msg: 'could not look for a move', error: reasonOf(err) });
+    }
+  };
+  const stopLooking = pollJob({
+    name: JOB,
+    log: deps.log,
+    work: look,
+    everyMs: LOOK_EVERY_MS,
+  });
   return async () => {
-    clearInterval(timer);
     stop.abort();
-    await working;
+    await stopLooking();
   };
 }

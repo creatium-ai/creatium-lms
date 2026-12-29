@@ -81,6 +81,8 @@ export const getLeftOut = (count: number): string =>
 export const lineLabel = (line: number): string => `Line ${number(line)}`;
 export const showMore = (count: number): string => `Show ${number(count)} more`;
 export const notShown = (count: number): string => `${number(count)} more in the file, not shown.`;
+/** For a list none of whose lines came. */
+export const noneShown = (count: number): string => `${lines(count)}, not shown here.`;
 export const EMPTY_LINE = 'No email';
 
 export const REASONS: Readonly<Record<ImportReason, string>> = {

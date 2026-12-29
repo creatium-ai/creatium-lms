@@ -3,16 +3,19 @@ import { type Transaction } from '../audit.js';
 import { changeByHand, isBusy } from '../change-by-hand.js';
 import { faultOf } from '../db-fault.js';
 import { type Database } from '../sign-in.js';
-import { type OwnFieldRefusal, type OwnFieldRefused } from './types.js';
+import { type Lost, type OwnFieldRefusal, type OwnFieldRefused } from './types.js';
 
-export const refused = (reason: OwnFieldRefusal): OwnFieldRefused => ({
+export const refused = (reason: OwnFieldRefusal, lost?: Lost): OwnFieldRefused => ({
   ok: false,
   refused: reason,
+  ...(lost && { lost }),
 });
 
 const TAKEN: ReadonlyMap<string | undefined, OwnFieldRefusal> = new Map([
   ['own_fields_org_about_lower_name', 'name_taken'],
   ['own_field_options_field_lower_name', 'option_taken'],
+  // Somebody was given the choice while it was being deleted.
+  ['person_field_values_option_field_fk', 'option_in_use'],
 ] as const);
 
 /**

@@ -67,12 +67,30 @@ beforeEach(() => void vi.stubGlobal('matchMedia', () => new EventTarget()));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 const wordsOf = (screen: JSX.Element): string => {
   renderInTheme(screen);
   return document.body.textContent;
 };
+
+it.each(THEMES)('shows the marked day in $name even west of UTC', ({ Panel }) => {
+  vi.stubEnv('TZ', 'Pacific/Honolulu');
+  const course = myCourse({
+    state: 'completed',
+    completedAt: '2026-12-31T10:05:00.000Z',
+    completedDay: '2027-01-01',
+  });
+  renderInTheme(
+    <Panel>
+      <CourseView course={course} paths={PATHS} />
+    </Panel>,
+  );
+  const date = document.querySelector('[role="status"] time');
+  expect(date?.textContent).toBe('1 Jan 2027');
+  expect(date?.getAttribute('datetime')).toBe('2027-01-01');
+});
 
 describe.each(SCREENS)('$name', ({ draw }) => {
   it('says when it is due', () => {
