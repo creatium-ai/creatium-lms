@@ -53,6 +53,7 @@ async function refresh() {
   try {
     const data = await api.read();
     startup.closest('label').hidden = !data.supported;
+    find('#support').hidden = data.supported;
     startup.checked = data.startup;
     startup.disabled = !data.supported;
     find('#status').textContent = data.addresses.length ? '' : 'Add an LMS to set reminders.';

@@ -1,3 +1,4 @@
+import { pageOf, navigateTo } from '../chrome/page.mjs';
 import { URL } from 'node:url';
 import { destination, siteAddress } from '../address.mjs';
 import { learner } from './link.mjs';
@@ -14,7 +15,7 @@ async function matchesCookie(site, url, company) {
 }
 
 async function matchesWindow(site, win, target, company) {
-  const page = win.webContents;
+  const page = pageOf(win);
   if (destination(target.origin, page.getURL()) !== 'inside' || page.isLoadingMainFrame()) {
     return false;
   }
@@ -83,7 +84,7 @@ async function follow(sites, site, target, expected, actions) {
 
 // The LMS can send a course to another company by HTTP or from the loaded page.
 async function navigate(win, target, company, warn) {
-  const page = win.webContents;
+  const page = pageOf(win);
   let blocked;
   const redirect = (event) => {
     const url = new URL(event.url);
@@ -102,7 +103,7 @@ async function navigate(win, target, company, warn) {
   page.on('will-navigate', course);
   try {
     // Let the LMS check the requested company again when it receives the request.
-    await win.loadURL(target.href, { extraHeaders: 'x-lms-page-company: ' + company + '\r\n' });
+    await navigateTo(win, target.href, { extraHeaders: 'x-lms-page-company: ' + company + '\r\n' });
     page.once('did-navigate', clear);
     return blocked ?? true;
   } catch {

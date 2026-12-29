@@ -1,3 +1,4 @@
+import { name as product, icon } from '../brand.mjs';
 import console from 'node:console';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -11,7 +12,7 @@ const metadata = JSON.parse(await readFile('package.json', 'utf8'));
 const output = resolve('dist', new Date().toISOString().replaceAll(':', '-'));
 const source = join(output, 'source');
 const id = 'org.openlms.yourlms.test';
-const name = 'Your LMS Test';
+const name = product + ' Test';
 
 /** @type {import('electron-builder').Configuration} */
 const config = {
@@ -39,7 +40,7 @@ const config = {
   },
   win: {
     target: ['nsis', 'portable'],
-    icon: 'icon.png',
+    icon: resolve(icon),
     requestedExecutionLevel: 'asInvoker',
     signExecutable: false,
   },
@@ -62,7 +63,7 @@ const config = {
     identity: null,
     notarize: false,
     hardenedRuntime: false,
-    icon: 'icon.png',
+    icon: resolve(icon),
     category: 'public.app-category.education',
     artifactName: 'Your-LMS-Test-Mac-${version}-${arch}.${ext}',
   },

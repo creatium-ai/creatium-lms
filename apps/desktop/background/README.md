@@ -2,7 +2,7 @@
 
 Closing the last window leaves the app running. Click the book by the clock or in the Mac menu bar for **Today and next**. Right-click for **Open LMS**, **Pause notifications for 1 hour**, **Settings** or **Quit**. On Mac you can also use Command-Q.
 
-**Settings** lists the LMSs on this computer. On installed Windows and Mac apps, **Open when the computer starts** is off until you turn it on. **Remove** clears that LMS's reminders and browser data on this computer. It leaves the server account alone.
+**Settings → Your LMSs** lists the LMSs on this computer. On installed Windows and Mac apps, **Open when the computer starts** is off until you turn it on. **Remove** clears that LMS's reminders and browser data on this computer. It leaves the server account alone.
 
 **Course notifications** starts off for each LMS. Turning it off stops automatic reminders. Personal times set with **Remind me** are independent. Both use local quiet hours and the tray pause. Due days use UTC. The app groups simultaneous events and checks course access again when you click. Signing out cancels reminders for that account. Open the learner home and sign in to resume checks.
 
@@ -37,4 +37,4 @@ pnpm --filter @open-lms/desktop test:desktop
 pnpm --filter @open-lms/desktop test:background
 ```
 
-The last check opens visible windows using a temporary profile, a loopback LMS and the uninstalled Windows reminder window. It waits for real timers and clicks through to the sample lesson. Set `DESKTOP_EVIDENCE` to a folder to capture the local windows. Installed Windows builds and macOS use system notifications. Verify notification permissions, startup and protocol activation on those systems separately.
+The last check opens visible windows using a temporary profile, a loopback LMS and the uninstalled Windows reminder window. It waits for real timers and clicks through to the sample lesson. Set `DESKTOP_EVIDENCE` to a folder to capture the local windows. Check the local notices, startup and protocol activation on installed Windows and macOS builds separately.

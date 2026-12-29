@@ -7,32 +7,22 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
     />
-    <title>Your LMS</title>
+    <title>Open your LMS</title>
     <link rel="stylesheet" href="./launcher.css" />
-    <script defer src="./launcher.js"></script>
+    <script type="module" src="./launcher.js"></script>
   </head>
   <body>
+    <header class="title" id="app-name"></header>
     <main>
-      <header>
-        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-          <rect width="40" height="40" rx="11" class="brand-background" />
-          <path
-            d="M9 12q5-1.6 10 1.5V29c-3.5-2-6.7-2.2-10-1.5zM31 12q-5-1.6-10 1.5V29c3.5-2 6.7-2.2 10-1.5z"
-            class="brand-mark"
-          />
-        </svg>
-        <span id="app-name">Your LMS</span>
-      </header>
       <section>
+        <img width="40" height="40" alt="" />
         <h1>Open your LMS</h1>
-        <p>Enter the address your team shared with you.</p>
         <form>
           <label for="address">LMS address</label>
           <div class="field">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <ellipse cx="12" cy="12" rx="4" ry="9" />
-              <path d="M3 12h18" />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" />
+              <path d="M4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16" />
             </svg>
             <input
               id="address"
@@ -48,12 +38,7 @@
             />
           </div>
           <p id="problem" role="alert"></p>
-          <button id="open" type="submit">
-            <span>Continue</span>
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12h14m-6-6 6 6-6 6" />
-            </svg>
-          </button>
+          <button id="open" class="btn primary" type="submit"><span>Continue</span></button>
         </form>
         <button class="help" type="button" aria-expanded="false" aria-controls="help-text">
           Where do I find this?
@@ -67,7 +52,7 @@
           <ul></ul>
         </aside>
       </section>
+      <div class="picture" aria-hidden="true"></div>
     </main>
-    <div class="picture" aria-hidden="true"></div>
   </body>
 </html>

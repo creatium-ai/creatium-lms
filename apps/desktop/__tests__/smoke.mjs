@@ -1,3 +1,4 @@
+import { checkBar } from './bar.mjs';
 /* global document, window, localStorage, Event */
 import assert from 'node:assert/strict';
 import { info } from 'node:console';
@@ -8,7 +9,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect as check } from '@playwright/test';
-import { executablePath, port } from './runtime.mjs';
+import { executablePath, port, nextSite, siteWindow } from './runtime.mjs';
 import { checkReminderSettings, companyCookie, companyPage, serveCourses } from './settings.mjs';
 import { checkToday } from './today.mjs';
 
@@ -59,9 +60,13 @@ async function screenshot(page, name) {
     return;
   }
   await mkdir(output, { recursive: true });
-  const win = await app.browserWindow(page);
+  const win = page.url().startsWith('file:')
+    ? await app.browserWindow(page)
+    : await siteWindow(app, page);
   const png = await win.evaluate(async (window) => {
-    const image = await window.webContents.capturePage();
+    const image = await (
+      window.contentView.children[0]?.webContents ?? window.webContents
+    ).capturePage();
     return image.toPNG().toString('base64');
   });
   assert.ok(png.length > 0);
@@ -92,31 +97,12 @@ async function checkErrors(page) {
 async function openSite(app, page, value, heading = 'Northwind Learning') {
   const input = page.getByLabel('LMS address');
   await input.fill(value);
-  const opened = app.waitForEvent('window', { timeout: 25000 });
+  const opened = nextSite(app, 25000);
   await input.press('Enter');
   const win = await opened;
   await expect(win.getByRole('heading', { level: 1 })).toHaveText(heading);
   await expect(input).toHaveValue('');
   return win;
-}
-
-async function checkRemote(page) {
-  await expect(page.frameLocator('iframe').getByText('Embedded lesson')).toBeVisible();
-  for (const frame of page.frames()) {
-    assert.ok(
-      await frame.evaluate(
-        () => !('desktop' in window || 'require' in window || 'process' in window),
-      ),
-    );
-  }
-  await page.getByText('Open lesson').click();
-  await expect(page).toHaveURL(address + '/lesson');
-  await page.getByText('Local file').click();
-  await page.getByText('Redirect').click();
-  await expect(page).toHaveURL(address + '/lesson');
-  await page.evaluate(() => {
-    localStorage.setItem('test', 'first');
-  });
 }
 
 async function checkSessions(app, launcher) {
@@ -126,14 +112,17 @@ async function checkSessions(app, launcher) {
     address + '/entry/sample.html',
     'Welcome to your LMS',
   );
-  const remote = await app.browserWindow(sample);
-  assert.equal(await remote.evaluate((win) => win.webContents.session.isPersistent()), false);
+  const remote = await siteWindow(app, sample);
+  assert.equal(
+    await remote.evaluate((win) => win.contentView.children[0].webContents.session.isPersistent()),
+    false,
+  );
   await sample.locator('img').evaluate((image) => image.decode());
   await screenshot(sample, '02-sample-lesson');
   info('The desktop app loaded the local Open LMS sample lesson.');
   await sample.close();
   const first = await openSite(app, launcher, address + '/one');
-  await checkRemote(first);
+  await checkBar(app, first, address);
   const second = await openSite(app, launcher, address + '/two');
   assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);
   await checkReminderSettings(app, first, second, screenshot);
@@ -142,7 +131,8 @@ async function checkSessions(app, launcher) {
   await expect(launcher.locator('li')).toHaveCount(2);
   await launcher.getByRole('button', { name: /Art school/ }).click();
   await expect(launcher.getByRole('button', { name: 'Continue' })).toBeEnabled();
-  assert.equal(app.windows().length, 3);
+  assert.equal(app.windows().length, 5);
+  assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 3);
   assert.equal(await first.evaluate(() => localStorage.getItem('test')), 'first');
   await second.close();
   await first.close();

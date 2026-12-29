@@ -10,35 +10,38 @@
     <title>Notifications</title>
     <link rel="stylesheet" href="preferences.css" />
     <script src="../reminders/settings.js" defer></script>
+    <link rel="stylesheet" href="../chrome/settings.css" />
+    <script type="module" src="../chrome/settings.js"></script>
   </head>
   <body>
     <main>
       <h1>Notifications</h1>
-      <p id="address"></p>
+      <p id="address" class="sr"></p>
       <form>
         <label class="master">
-          <span>Show notifications<small>Also when the window is closed</small></span>
+          Show notifications
           <input id="enabled" type="checkbox" role="switch" disabled />
         </label>
         <fieldset disabled>
-          <legend>Tell me about</legend>
+          <legend class="sr">Tell me about</legend>
           <div class="choices">
             <label>New courses<input id="assigned" type="checkbox" role="switch" /></label>
             <label
-              ><span>Due dates<small>3 days before and the day before</small></span
+              ><span>Upcoming due dates<small>Three days before and the day before</small></span
               ><input id="upcoming" type="checkbox" role="switch"
             /></label>
-            <label>Late courses<input id="overdue" type="checkbox" role="switch" /></label>
+            <label>Overdue courses<input id="overdue" type="checkbox" role="switch" /></label>
           </div>
           <section>
-            <label
-              ><span>Quiet hours<small>No notifications</small></span
-              ><input id="quiet" type="checkbox" role="switch"
-            /></label>
+            <label for="quiet">Quiet hours</label>
             <div id="times">
               <input id="start" aria-label="Start of quiet hours" type="time" required />
               to
-              <input id="end" aria-label="End of quiet hours" type="time" required />
+              <input id="end" aria-label="End of quiet hours" type="time" required /><input
+                id="quiet"
+                type="checkbox"
+                role="switch"
+              />
             </div>
           </section>
         </fieldset>

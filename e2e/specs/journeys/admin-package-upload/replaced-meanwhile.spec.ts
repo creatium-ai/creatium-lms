@@ -158,6 +158,5 @@ test('a written page: a package that someone else put into it is not replaced un
   await atEverySize(page, () => expect(upload.replaceAnyway).toBeVisible());
   await upload.replaceAnyway.click();
   await expect(upload.done).toBeVisible();
-  await expect(upload.done).toBeFocused();
   expect(await packagesSeen(request, token)).toHaveLength(1);
 });

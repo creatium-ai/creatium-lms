@@ -1,4 +1,5 @@
 /* global window, navigator */
+import { checkGoogle } from './google.mjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp } from 'node:fs/promises';
@@ -7,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { URL, URLSearchParams } from 'node:url';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, port } from '../../__tests__/runtime.mjs';
+import { executablePath, port, nextSite, siteWindow } from '../../__tests__/runtime.mjs';
 
 const home = `
   <h1>Sign in</h1>
@@ -117,8 +118,24 @@ async function listen(server) {
   return 'http://127.0.0.1:' + port(server);
 }
 
+async function deniedDownload(app, win, page) {
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = async (_win, options) => {
+      dialog.downloadMessage = options.message;
+    };
+  });
+  await win.evaluate((w) => {
+    w.contentView.children[0].webContents.session.once('will-download', (event) => {
+      w.downloadCanceled = event.defaultPrevented;
+    });
+  });
+  await page.getByText('File').click();
+  await expect.poll(() => win.evaluate((w) => w.downloadCanceled)).toBe(true);
+  assert.match(await app.evaluate(({ dialog }) => dialog.downloadMessage), /this LMS/);
+}
+
 async function checkFlows(app, page) {
-  const win = await app.browserWindow(page);
+  const win = await siteWindow(app, page);
   const title = await win.evaluate((w) => w.getTitle());
   for (const method of ['Code', 'Password', 'OIDC', 'SAML']) {
     await page.getByText(method, { exact: true }).click();
@@ -133,19 +150,7 @@ async function checkFlows(app, page) {
     );
     assert.equal(await page.evaluate((url) => window.open(url) === null, origin), true);
     if (method === 'Code') {
-      await app.evaluate(({ dialog }) => {
-        dialog.showMessageBox = async (_win, options) => {
-          dialog.downloadMessage = options.message;
-        };
-      });
-      await win.evaluate((w) => {
-        w.webContents.session.once('will-download', (event) => {
-          w.downloadCanceled = event.defaultPrevented;
-        });
-      });
-      await page.getByText('File').click();
-      await expect.poll(() => win.evaluate((w) => w.downloadCanceled)).toBe(true);
-      assert.match(await app.evaluate(({ dialog }) => dialog.downloadMessage), /this LMS/);
+      await deniedDownload(app, win, page);
     }
     await page.getByText('Continue').click();
     await expect(page).toHaveURL(origin + '/courses');
@@ -157,38 +162,6 @@ async function checkFlows(app, page) {
   await page.getByText('Other').click();
   await expect(page).toHaveURL(origin + '/signed-out');
   assert.ok(!visits.includes('/other'));
-}
-
-async function checkGoogle(app, page) {
-  const win = await app.browserWindow(page);
-  await app.evaluate(({ dialog }) => {
-    dialog.messages = [];
-    dialog.showMessageBox = async (_win, options) => {
-      dialog.messages.push(options);
-      return { response: 0 };
-    };
-  });
-  const labels = ['Direct Google', 'Google provider'];
-  // Locate both buttons before Electron cancels the first navigation.
-  const buttons = await Promise.all(
-    labels.map((name) => page.getByRole('button', { name }).boundingBox()),
-  );
-  for (const [index, box] of buttons.entries()) {
-    assert.ok(box, labels[index]);
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect.poll(() => app.evaluate(({ dialog }) => dialog.messages.length)).toBe(index + 1);
-    await expect
-      .poll(() => win.evaluate((w) => w.webContents.getURL()))
-      .toBe(origin + '/signed-out');
-    const heading = await page.evaluate(() => window.document.querySelector('h1')?.innerText);
-    assert.equal(heading, 'Sign in');
-  }
-  const messages = await app.evaluate(({ dialog }) => dialog.messages);
-  assert.equal(messages.length, 2);
-  for (const options of messages) {
-    assert.match(options.message, /Google/);
-    assert.match(options.buttons[0], /another/);
-  }
 }
 
 let app, origin, host;
@@ -204,12 +177,12 @@ try {
   const launcher = await app.firstWindow();
   const address = launcher.getByLabel('LMS address');
   await address.fill(origin);
-  const opened = app.waitForEvent('window', { timeout: 20000 });
+  const opened = nextSite(app, 20000);
   await address.press('Enter');
   const page = await opened;
   await expect(address).toHaveValue('');
   await checkFlows(app, page);
-  await checkGoogle(app, page);
+  await checkGoogle(app, page, origin);
 } finally {
   lms.close();
   provider.close();

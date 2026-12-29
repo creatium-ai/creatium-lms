@@ -1,4 +1,5 @@
 /* global window */
+import { siteWindow } from './runtime.mjs';
 import assert from 'node:assert/strict';
 import { expect as check } from '@playwright/test';
 
@@ -21,7 +22,9 @@ export function serveCourses(request, response) {
 }
 
 export async function openTool(app, site, menuId) {
-  const windowId = await (await app.browserWindow(site)).evaluate((win) => win.id);
+  const windowId = await (
+    await (site.url().startsWith('file:') ? app.browserWindow(site) : siteWindow(app, site))
+  ).evaluate((win) => win.id);
   const opened = app.waitForEvent('window', { timeout: 20000 });
   await app.evaluate(
     ({ BrowserWindow, Menu, app }, { id, menuId }) => {
@@ -40,6 +43,14 @@ export async function openTool(app, site, menuId) {
 
 async function edit(app, site) {
   const editor = await openTool(app, site, 'course-notifications');
+  await expected(editor.locator('nav button')).toHaveText([
+    'General',
+    'Notifications',
+    'Calendar',
+    'Shortcut',
+    'Your LMSs',
+  ]);
+  await expected(editor.locator('nav [aria-current]')).toHaveText('Notifications');
   await expected(editor.locator('#enabled')).toBeEnabled();
   return editor;
 }
@@ -76,7 +87,11 @@ export async function checkReminderSettings(app, first, second, capture) {
   ]);
   const other = await edit(app, second);
   await expected(other.locator('#enabled')).not.toBeChecked();
+  await other.locator('#enabled').check();
   await other.getByText('Cancel').click();
+  const canceled = await edit(app, second);
+  await expected(canceled.locator('#enabled')).not.toBeChecked();
+  await canceled.close();
   const original = await edit(app, first);
   await expected(original.locator('#enabled')).toBeChecked();
   await original.locator('#enabled').uncheck();

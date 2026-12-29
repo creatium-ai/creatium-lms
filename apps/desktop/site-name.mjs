@@ -1,3 +1,4 @@
+import { pageOf } from './chrome/page.mjs';
 import { URL } from 'node:url';
 
 export function cleanName(value) {
@@ -45,7 +46,7 @@ export function siteLabel(data, sites) {
 }
 
 export function watchName(win, data, commit) {
-  const page = win.webContents;
+  const page = pageOf(win);
   const { origin, host } = new URL(data.address);
   const changed = () => {
     const url = page.getURL();

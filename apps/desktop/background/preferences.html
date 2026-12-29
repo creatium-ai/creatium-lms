@@ -11,21 +11,26 @@
 
     <link rel="stylesheet" href="preferences.css" />
     <script defer src="preferences.js"></script>
+    <link rel="stylesheet" href="../chrome/settings.css" />
+    <script type="module" src="../chrome/settings.js"></script>
   </head>
   <body>
-    <main>
-      <h1>Settings</h1>
+    <main data-pane="general" hidden>
+      <h1>General</h1>
+      <p id="support">Open when the computer starts is unavailable on this computer.</p>
       <label class="master" hidden
         >Open when the computer starts<input type="checkbox" role="switch" id="startup" disabled
       /></label>
+    </main>
+    <main data-pane="sites" hidden>
       <header>
-        <h2>Your LMSs</h2>
+        <h1>Your LMSs</h1>
         <button id="connectSite">Add LMS</button>
       </header>
       <p id="status" role="status">Loading…</p>
       <ul></ul>
-      <p id="error" role="alert"></p>
     </main>
+    <p id="error" role="alert"></p>
     <template>
       <li>
         <strong></strong><small></small>

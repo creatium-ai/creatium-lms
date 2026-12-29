@@ -12,9 +12,9 @@ pnpm --filter @open-lms/desktop start
 
 Enter the site address from your organization, such as `learn.example.org/team`. A bare host uses HTTPS. Include `https://` for single-label intranet hosts. Local development also allows `http://localhost:3000` and loopback IP addresses. Use a site address without credentials, a query or a fragment.
 
-Use **File → Open or switch LMS** (Ctrl+L on Windows, Cmd+L on Mac) to open another site or return to an open window. Each saved address has a separate Chromium profile. Closing its window keeps the session and reminders on this computer. Choose **Settings → Remove** to clear that site's local data, or **Quit** to stop the background app. See [Background settings and email links](background/README.md).
+Use the LMS menu in the title bar (Ctrl+L on Windows, Cmd+L on Mac) to open another site or return to an open window. Each saved address has a separate Chromium profile. Closing its window keeps the session and reminders on this computer. Choose **Settings → Your LMSs → Remove** to clear that site's local data, or **Quit** to stop the background app. See [Background settings and email links](background/README.md).
 
-The launcher uses the app's product name. Site labels use the learner tab title, which reflects the server's `LMS_NAME` and company settings. The window title also shows the host. The website supplies its own theme. Local panels use the shared Maker design tokens.
+Set the build name and icon in `brand.mjs`. Press F6 to move between the LMS and title bar, or Ctrl+K (Cmd+K on Mac) to find a course or lesson. Site labels use the learner tab title, which reflects the server's `LMS_NAME` and company settings. The window title also shows the host. The website supplies its own theme. Local panels use the shared Maker design tokens.
 
 ## Verify
 
@@ -25,11 +25,13 @@ pnpm --filter @open-lms/desktop typecheck
 pnpm --filter @open-lms/desktop test:desktop
 ```
 
+Run `node packaging/shots.mjs` from the desktop folder to capture the bundled pages with sample data in `dist/shots`.
+
 The desktop check needs a graphical session and the Electron runtime. It starts an ephemeral loopback server, serves the LMS sample lesson from this repository, and checks navigation, bad addresses, unreachable pages, embedded frames and session isolation. Set `DESKTOP_EVIDENCE` to a folder to save launcher and lesson screenshots.
 
 ## Today and next
 
-Choose **File → Today and next** from a signed-in LMS window. The schedule opens on demand and shows overdue and upcoming courses with due dates. Open a course by choosing its title. Use Refresh to see changes. Completed courses and courses without access stay out of the list.
+Choose the calendar button in the title bar from a signed-in LMS window. The schedule opens on demand and shows overdue and upcoming courses with due dates. Open a course by choosing its title. Use Refresh to see changes. Completed courses and courses without access stay out of the list.
 
 Use **Remind me** to choose a local time for a course. Use **Change** to edit or remove the reminder. Closing the window keeps it set. Signing out stops reminders. Nothing is scheduled by default.
 
@@ -37,11 +39,11 @@ Course due days follow the LMS in UTC. Personal reminders are independent of aut
 
 ## Course reminders
 
-From a signed-in LMS window, choose **File → Course notifications**. Enable desktop notifications, select the events and quiet hours, then save. Notifications start off for each site. The app saves your preferences locally.
+From a signed-in LMS window, choose **Settings → Notifications**. Enable desktop notifications, select the events and quiet hours, then save. Notifications start off for each site. The app saves your preferences locally.
 
 The app checks the learner course list using the site's own session and LMS identifier. Background checks work with the window closed. These requests are read-only and redirects are disabled.
 
-New enrollments after opt-in, deadlines three days away or tomorrow, and the first day overdue are supported. Due days follow the LMS in UTC. Quiet hours follow this computer's clock. One notification groups changes, without course names. Clicking it rechecks access before opening the course or course list. The computer's own notification permissions still apply.
+New enrollments after opt-in, deadlines three days away or tomorrow, and the first day overdue are supported. Due days follow the LMS in UTC. Quiet hours follow this computer's clock. Single-course reminders show the course name when available. Grouped changes show a count. Clicking it rechecks access before opening the course or course list. Use **Remind me later** to pick a new time.
 
 The smoke test uses an isolated loopback site, a stub notification sink and the local settings window. No system notification is sent. Unit tests use a fake clock and scheduler.
 

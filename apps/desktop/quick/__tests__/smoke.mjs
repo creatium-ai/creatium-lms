@@ -7,7 +7,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { info } from 'node:console';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, port } from '../../__tests__/runtime.mjs';
+import { executablePath, port, nextSite } from '../../__tests__/runtime.mjs';
 import { openTool } from '../../__tests__/settings.mjs';
 import { fixture, other } from './fixture.mjs';
 
@@ -57,7 +57,7 @@ try {
   const launcher = await app.firstWindow();
   const address = launcher.getByLabel('LMS address');
   await address.fill('http://127.0.0.1:' + port(server));
-  const opened = app.waitForEvent('window');
+  const opened = nextSite(app);
   await address.press('Enter');
   const site = await opened;
   await expect(site.locator('h1')).toBeVisible();
@@ -102,7 +102,7 @@ try {
   state.offline = false;
   state.signedOut = false;
   await address.fill('http://127.0.0.1:' + port(server) + '/other');
-  const secondOpened = app.waitForEvent('window');
+  const secondOpened = nextSite(app);
   await address.press('Enter');
   const second = await secondOpened;
   await expect(address).toHaveValue('');

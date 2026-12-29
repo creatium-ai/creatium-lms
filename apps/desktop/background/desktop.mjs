@@ -1,25 +1,23 @@
 import path from 'node:path';
 import process from 'node:process';
 import { setInterval } from 'node:timers';
-import { app, dialog, net, powerMonitor, session } from 'electron';
+import { app, dialog, powerMonitor, session } from 'electron';
 import { isQuitting } from '../windows.mjs';
 import { siteDetails, siteLabel, watchName } from '../site-name.mjs';
 import { openSaved } from './open.mjs';
 import { createTray } from './tray.mjs';
-import { closePanels, owner, registerPanels, today } from './panels.mjs';
+import { owner, registerPanels, today } from './panels.mjs';
 import { preferences } from './preferences.mjs';
 import { clearPartition, openStore, newSite } from './store.mjs';
-import { Monitor } from './monitor.mjs';
-import { watchAccount, watchWindow } from './account.mjs';
-import { read } from './reader.mjs';
-import { courseRequest } from './request.mjs';
+import { rememberSize, trackSite } from './track.mjs';
+import { watchWindow } from './account.mjs';
+
 import { watchBadge } from './badge.mjs';
 import { installLinks } from './links.mjs';
-import { notify } from './notice.mjs';
+import { stillRunning } from './notice.mjs';
 
 const temporary = process.argv.includes('--hidden');
 const partition = (id) => (temporary ? '' : 'persist:') + 'lms-' + id;
-const power = () => ({ battery: powerMonitor.isOnBatteryPower(), offline: !net.isOnline() });
 
 export class Background {
   #links = installLinks();
@@ -46,10 +44,12 @@ export class Background {
     this.badge();
     registerPanels();
     this.data.sites.forEach((data) => this.track(data));
+    this.find = (address) => this.#sites.get(address);
     this.settings = preferences({
+      active: () => this.active(),
       add: this.select,
       commit: this.store.commit,
-      find: (address) => this.#sites.get(address),
+      find: this.find,
       labels: () => this.labels(),
       remove: (address) => this.remove(address),
     });
@@ -63,7 +63,7 @@ export class Background {
     this.tray = createTray({
       open: (site) => this.open(site),
       sites: () => [...this.#sites.values()],
-      settings: this.settings,
+      settings: () => this.settings(),
       today: (bounds) => (this.active() ? today(this.active(), bounds) : this.select()),
       isPaused: () => this.data.pause > Date.now(),
       pause: (paused) => {
@@ -94,12 +94,7 @@ export class Background {
     if (!isQuitting() && this.tray && !this.data.explained) {
       this.data.explained = true;
       this.store.remember();
-      const icon = process.platform === 'darwin' ? 'menu bar' : 'tray';
-      this.hint = notify(
-        app.name + ' is still running',
-        'Use the ' + icon + ' icon to open it or quit.',
-        () => this.open(),
-      );
+      this.hint = stillRunning(() => this.open());
     }
   }
 
@@ -156,7 +151,9 @@ export class Background {
     const site = this.#sites.get(address);
     site.window = win;
     watchName(win, data, this.store.remember);
+    rememberSize(win, this.store);
     owner(win, site);
+    site.settings = (pane) => this.settings(pane, site);
     const focus = () => {
       this.data.active = address;
       this.store.remember();
@@ -182,22 +179,7 @@ export class Background {
       label: () => siteLabel(data, this.data.sites),
     };
     this.#sites.set(data.address, site);
-    site.monitor = new Monitor(data, {
-      power,
-      sites: this.data.sites,
-      read: (automatic) => read(site, automatic, courseRequest),
-      commit: () => {
-        if (!this.store.readOnly) {
-          this.store.commit();
-        }
-        this.badge();
-      },
-      pause: () => this.data.pause,
-      close: () => closePanels(site),
-      open: (route, company) => this.open(site, route, company),
-      show: (title, click) => notify(title, site.label(), click),
-    });
-    site.unsubscribe = watchAccount(site);
+    trackSite(site, this);
   }
 
   async remove(address) {

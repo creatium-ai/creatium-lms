@@ -1,3 +1,4 @@
+import { pageOf } from '../chrome/page.mjs';
 // Exercise the installed Test binary without opening a debugging port or accepting
 // an external site, script, path or credential from the command line.
 import assert from 'node:assert/strict';
@@ -57,13 +58,13 @@ async function verify() {
   );
   step = 12;
   assert.equal(error, null);
-  const site = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === address);
+  const site = BrowserWindow.getAllWindows().find((w) => pageOf(w).getURL() === address);
   step = 13;
   assert.ok(site);
-  assert.notEqual(site.webContents.session, page.session);
+  assert.notEqual(pageOf(site).session, page.session);
   step = 14;
   assert.equal(
-    await site.webContents.executeJavaScript(
+    await pageOf(site).executeJavaScript(
       "document.querySelector('h1').textContent === 'Welcome to your LMS' && document.images[0].naturalWidth > 0 && typeof require === 'undefined' && !window.desktop",
     ),
     true,

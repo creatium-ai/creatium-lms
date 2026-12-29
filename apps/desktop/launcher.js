@@ -1,4 +1,7 @@
 /* global document, window */
+import { icon } from './brand.mjs';
+document.querySelector('img').src = icon;
+document.body.classList.toggle('mac', window.desktop.mac);
 const form = document.querySelector('form');
 const input = document.querySelector('input');
 const button = /** @type {HTMLButtonElement} */ (document.getElementById('open'));

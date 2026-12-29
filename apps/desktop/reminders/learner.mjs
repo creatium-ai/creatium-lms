@@ -1,7 +1,7 @@
 /* global localStorage, fetch, AbortSignal */
 import { destination } from '../address.mjs';
 
-// Only the schedule asks for titles. Reminders never need course content.
+// Display metadata is transient. The saved snapshot contains only identifiers and dates.
 export function fields(row, withTitles) {
   const { enrolmentId, enrolledAt, dueAt, endsAt, ended, state, countedAs, available } = row;
   return {
@@ -16,7 +16,12 @@ export function fields(row, withTitles) {
     course: {
       id: row.course?.id,
       ...(withTitles && typeof row.course?.title === 'string'
-        ? { title: row.course.title.slice(0, 160) }
+        ? {
+            title: row.course.title.slice(0, 160),
+            ...(typeof row.course.coverPhoto === 'string'
+              ? { coverPhoto: row.course.coverPhoto.slice(0, 64) }
+              : {}),
+          }
         : {}),
     },
   };

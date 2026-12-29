@@ -1,18 +1,22 @@
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+import { name } from './brand.mjs';
+import { fromPage, titleBar } from './chrome/frame.mjs';
+import { siteWindow } from './chrome/site.mjs';
+import { attachBar } from './chrome/bar.mjs';
+import { viewActions } from './chrome/actions.mjs';
 import { app, dialog, ipcMain, Menu } from 'electron';
 import { checkUpdates } from './updates/desktop.mjs';
 import { attachQuick, quickMenu, registerQuick } from './quick/desktop.mjs';
 import { siteAddress } from './address.mjs';
-import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
+import { loadSite, localWindow, reveal } from './windows.mjs';
 import { calendarMenu, registerCalendar } from './calendar/desktop.mjs';
 import { Background } from './background/desktop.mjs';
 import { notificationMenu, todayMenu } from './background/panels.mjs';
 
 app.enableSandbox();
 if (!app.isPackaged) {
-  app.setName('Your LMS');
+  app.setName(name);
 }
 
 const launcher = path.join(import.meta.dirname, 'launcher.html');
@@ -26,7 +30,13 @@ function selectSite() {
     reveal(chooser);
     return;
   }
-  const win = localWindow(app.name, path.join(import.meta.dirname, 'preload.cjs'));
+  const win = localWindow(app.name, path.join(import.meta.dirname, 'preload.cjs'), {
+    width: 1040,
+    height: 520,
+    minWidth: 320,
+    minHeight: 320,
+    ...titleBar(),
+  });
   chooser = win;
   win.once('closed', () => {
     chooser = undefined;
@@ -45,7 +55,7 @@ async function connect(value) {
   }
   let win = sites.get(address);
   if (!win) {
-    win = createWindow(app.name, undefined, {}, background.prepare(address));
+    win = siteWindow(background.prepare(address), background.data.size);
     pending = win;
     const success = await loadSite(win, address);
     pending = undefined;
@@ -59,6 +69,7 @@ async function connect(value) {
     sites.set(address, win);
     const site = background.attach(win, address);
     attachQuick(win, site);
+    await attachBar(win, site, background);
     win.once('closed', () => sites.delete(address));
   }
   reveal(win);
@@ -73,12 +84,7 @@ async function connect(value) {
 function fromLauncher(channel, handler) {
   ipcMain.handle(channel, (event, ...args) => {
     const page = chooser?.webContents;
-    if (
-      !page ||
-      event.sender !== page ||
-      event.senderFrame !== page.mainFrame ||
-      event.senderFrame.url !== pathToFileURL(launcher).href
-    ) {
+    if (!fromPage(event, page, launcher)) {
       throw new Error('Only the site selector can use this action.');
     }
     return handler(...args);
@@ -106,13 +112,7 @@ function makeMenu() {
     { role: 'editMenu' },
     {
       label: 'View',
-      submenu: [
-        { role: 'reload' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
-        { role: 'togglefullscreen' },
-      ],
+      submenu: [...viewActions(), { role: 'togglefullscreen' }],
     },
     { role: 'windowMenu' },
   ]);
@@ -126,7 +126,7 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     Menu.setApplicationMenu(makeMenu());
-    registerCalendar(sites);
+    registerCalendar(sites, (address) => background.settings('calendar', background.find(address)));
     fromLauncher('app-name', () => app.name);
     fromLauncher('connect', connect);
     fromLauncher('addresses', () => background.labels());

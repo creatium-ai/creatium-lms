@@ -1,10 +1,13 @@
+import { pageOf, navigateTo } from '../chrome/page.mjs';
+import { lockPage } from '../chrome/frame.mjs';
+import { watchQuickWindows } from './windows.mjs';
 import process from 'node:process';
 import { URL } from 'node:url';
-import { app, BrowserWindow, screen } from 'electron';
+import { app, screen } from 'electron';
 import { createWindow, isQuitting, reveal } from '../windows.mjs';
 import { Latest } from './shortcut.mjs';
 import { search } from './search.mjs';
-import { bindShortcut, configure, file, local } from './settings.mjs';
+import { bindShortcut, file, local } from './settings.mjs';
 
 const sites = new Set();
 const latest = new Latest();
@@ -29,7 +32,7 @@ function signIn() {
     return background.select();
   }
   reveal(site.win);
-  void site.win.loadURL(site.origin + '/auth/sign-in').catch(() => {});
+  void navigateTo(site.win, site.origin + '/auth/sign-in').catch(() => {});
 }
 
 function resultAt(index) {
@@ -57,7 +60,7 @@ async function visit(index) {
   const route = '/courses/' + hit.courseId + (hit.itemId ? '/items/' + hit.itemId : '');
   dismiss();
   reveal(win);
-  void win.loadURL(origin + route).catch(() => {});
+  void navigateTo(win, origin + route).catch(() => {});
 }
 
 async function find(value) {
@@ -92,16 +95,14 @@ function prepare() {
       dismiss();
     }
   });
-  win.webContents.on('will-navigate', (event) => event.preventDefault());
-  win.webContents.on('will-redirect', (event) => event.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  lockPage(win.webContents);
   win.on('blur', dismiss);
   win.once('closed', () => {
     panel = undefined;
     dismiss();
   });
-  win.webContents.on('render-process-gone', () => win.destroy());
-  win.webContents.on('did-finish-load', () => {
+  pageOf(win).on('render-process-gone', () => win.destroy());
+  pageOf(win).on('did-finish-load', () => {
     if (requested) {
       reset();
     }
@@ -113,12 +114,13 @@ function reset() {
   panel.webContents.send('reset', selected.saved?.label() || app.name);
 }
 
-function show() {
+export function show(owner = undefined) {
   requested = true;
   if (!panel) {
     prepare();
   }
-  selected = active ?? { saved: background.active() };
+  selected = [...sites].find(({ win }) => win === owner) ??
+    active ?? { saved: background.active() };
   latest.clear();
   const { workArea: area } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const width = Math.min(650, area.width - 16);
@@ -149,7 +151,7 @@ export function attachQuick(win, saved) {
   win.on('focus', () => {
     active = site;
   });
-  const cookies = win.webContents.session.cookies;
+  const cookies = pageOf(win).session.cookies;
   function changed(_event, cookie, cause, removed) {
     if (
       removed &&
@@ -160,7 +162,7 @@ export function attachQuick(win, saved) {
     }
   }
   cookies.on('changed', changed);
-  win.webContents.on('did-start-navigation', (event) => {
+  pageOf(win).on('did-start-navigation', (event) => {
     if (event.isMainFrame) {
       dismissQuick(win);
     }
@@ -176,33 +178,19 @@ export function attachQuick(win, saved) {
 }
 
 export const quickMenu = [
-  { id: 'quick-open', label: 'Quick open', click: show },
-  { id: 'shortcut-settings', label: 'Shortcut settings…', click: configure },
+  { id: 'quick-open', label: 'Quick open', click: () => show() },
+  {
+    id: 'shortcut-settings',
+    label: 'Shortcut settings…',
+    click: () => background.settings('shortcut'),
+  },
 ];
-
-function closeIfAlone() {
-  const alone = BrowserWindow.getAllWindows().every((win) => win === panel);
-  if (panel && !panel.isDestroyed() && alone) {
-    panel.destroy();
-  }
-}
 
 export function registerQuick(appBackground, chooser) {
   background = appBackground;
   if (process.argv.includes('--hidden')) {
     return;
   }
-  // Tray and deep-link starts do not create a launcher.
-  bindShortcut(show);
-  chooser?.once('ready-to-show', () => {
-    if (!panel) {
-      prepare();
-    }
-  });
-  app.on('browser-window-created', (_event, win) => {
-    if (win !== panel) {
-      win.once('closed', closeIfAlone);
-    }
-  });
-  chooser?.once('closed', closeIfAlone);
+  bindShortcut(show, () => background.settings('shortcut'));
+  watchQuickWindows(chooser, () => panel, prepare);
 }

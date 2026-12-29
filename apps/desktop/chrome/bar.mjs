@@ -1,0 +1,102 @@
+import path from 'node:path';
+import process from 'node:process';
+import { Menu } from 'electron';
+import { destination } from '../address.mjs';
+import { URL } from 'node:url';
+import { fromPage } from './frame.mjs';
+import { pageOf } from './page.mjs';
+import { navigate, shortcuts, state } from './actions.mjs';
+import { today } from '../background/panels.mjs';
+import { show } from '../quick/desktop.mjs';
+
+const file = path.join(import.meta.dirname, 'bar.html');
+const mac = process.platform === 'darwin';
+
+function switcher(win, site, background) {
+  const items = background.labels().map(({ address, name, host }) => ({
+    label: (name === host ? host : name + ' (' + host + ')').replaceAll('&', '&&'),
+    type: /** @type {const} */ ('radio'),
+    checked: address === site.data.address,
+    click: async () => {
+      const error = await background.connect(address);
+      if (error) {
+        await background.warn(error);
+      }
+    },
+  }));
+  Menu.buildFromTemplate([
+    ...items,
+    { type: 'separator' },
+    { label: 'Add LMS', click: background.select },
+  ]).popup({ window: win, x: mac ? 80 : 12, y: 44 });
+}
+
+export function attachBar(win, site, background) {
+  const page = pageOf(win);
+  const bar = win.webContents;
+  const find = () => show(win);
+  shortcuts(win, find, mac);
+  const current = () => ({ ...state(page, site), mac });
+  bar.ipc.handle('bar-action', (event, action) => {
+    if (!fromPage(event, bar, file) || site.window !== win || page.isDestroyed()) {
+      throw new Error('Invalid title bar sender');
+    }
+    switch (action) {
+      case 'state':
+        return current();
+      case 'switch':
+        return switcher(win, site, background);
+      case 'find':
+        return find();
+      case 'today':
+        return today(site, undefined, win);
+      case 'settings':
+        background.settings('general', site);
+        return;
+      default:
+        navigate(page, action, current());
+    }
+  });
+  watchBar(win, site, current);
+  watchDeadlines(win, site);
+  return win.loadFile(file);
+}
+
+function watchBar(win, site, current) {
+  const page = pageOf(win);
+  const bar = win.webContents;
+  const update = () => {
+    if (!bar.isDestroyed() && !page.isDestroyed() && bar.getURL()) {
+      bar.send('bar-state', current());
+    }
+  };
+  for (const name of [
+    'did-start-loading',
+    'did-stop-loading',
+    'did-navigate',
+    'did-navigate-in-page',
+    'page-title-updated',
+  ]) {
+    page.on(name, update);
+  }
+  site.refreshBar = update;
+  win.once('closed', () => {
+    site.refreshBar = undefined;
+  });
+}
+
+function watchDeadlines(win, site) {
+  const page = pageOf(win);
+  const { origin } = new URL(site.data.address);
+  // A visible learner page needs a current dot even without background reminders.
+  const refresh = () => {
+    if (!win.isVisible() || destination(origin, page.getURL()) !== 'inside') {
+      return;
+    }
+    if (!site.data.signedOut && !site.data.options?.enabled) {
+      void site.monitor.refresh().catch(() => {});
+    }
+  };
+  win.once('show', refresh);
+  page.on('did-finish-load', refresh);
+}

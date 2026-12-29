@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>LMS</title>
+    <link rel="stylesheet" href="bar.css" />
+    <script type="module" src="bar.js"></script>
+  </head>
+  <body>
+    <header aria-label="LMS controls">
+      <div>
+        <button id="switch" aria-haspopup="menu">
+          <img alt="" width="22" height="22" /><span></span
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+        </button>
+        <button id="back" aria-label="Back" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+        </button>
+        <button id="forward" aria-label="Forward" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+        </button>
+        <button id="reload" aria-label="Reload" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6" />
+          </svg>
+        </button>
+      </div>
+      <button id="find" aria-label="Find a course or lesson">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4 4" /></svg
+        ><span>Find a course or lesson</span><kbd>Ctrl K</kbd>
+      </button>
+      <div class="end">
+        <button id="today" aria-label="Today and next" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+            <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+          </svg>
+        </button>
+        <button id="settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+            <circle cx="15" cy="7" r="2" />
+            <circle cx="9" cy="17" r="2" />
+          </svg>
+        </button>
+      </div>
+    </header>
+  </body>
+</html>

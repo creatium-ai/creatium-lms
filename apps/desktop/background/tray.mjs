@@ -5,10 +5,14 @@ import { app, Menu, nativeImage, nativeTheme, screen, Tray } from 'electron';
 
 const mac = process.platform === 'darwin';
 
+export function trayTone(mac, dark) {
+  return !mac && dark ? 'light' : 'dark';
+}
+
 function icon() {
-  const light = !mac && nativeTheme.shouldUseDarkColorsForSystemIntegratedUI;
+  const tone = trayTone(mac, nativeTheme.shouldUseDarkColorsForSystemIntegratedUI);
   if (app.isPackaged) {
-    const asset = path.join(process.resourcesPath, light ? 'tray-light.png' : 'tray-dark.png');
+    const asset = path.join(process.resourcesPath, 'tray-' + tone + '.png');
     if (existsSync(asset)) {
       const image = nativeImage.createFromPath(asset);
       if (!image.isEmpty()) {
@@ -19,7 +23,7 @@ function icon() {
       }
     }
   }
-  const name = light ? 'book-light.png' : 'book-dark.png';
+  const name = 'book-' + tone + '.png';
   const image = nativeImage.createFromPath(path.join(import.meta.dirname, name));
   if (mac) {
     image.setTemplateImage(true);

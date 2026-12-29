@@ -1,6 +1,6 @@
 import { beginPoll, defer, firstCheck, readForMonitor } from './poll.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
-import { courseTitles } from './reader.mjs';
+import { visit, reminderDetails, scheduleRows } from './presentation.mjs';
 import { wantsReminders } from './account.mjs';
 import {
   activeRows,
@@ -55,7 +55,7 @@ export class Monitor {
     this.#notices.clear();
   }
 
-  deliver(verified = false) {
+  deliver(verified = false, items = []) {
     if (this.#removed) {
       return;
     }
@@ -69,29 +69,17 @@ export class Monitor {
       return event.needsCheck;
     }
     const generation = this.#generation;
-    const notice = this.actions.show(event.title, () => {
-      if (generation === this.#generation) {
-        return this.visit(event);
-      }
-    });
+    const notice = this.actions.show(
+      event.title,
+      () => {
+        if (generation === this.#generation) {
+          return visit(this, event);
+        }
+      },
+      reminderDetails(event, items, this.clock()),
+    );
     this.#notices.add(notice);
     notice.once('close', () => this.#notices.delete(notice));
-  }
-
-  async visit(event) {
-    if (event.signIn) {
-      this.actions.open();
-      return;
-    }
-    const result = await this.refresh().catch(() => null);
-    if (!result) {
-      return;
-    }
-    const accessible = new Set(activeRows(this.site, this.clock()).map((item) => item.course.id));
-    const ids = event.ids.filter((id) => accessible.has(id));
-    if (ids.length) {
-      this.actions.open(ids.length === 1 ? '/courses/' + ids[0] : '/courses', result.id);
-    }
   }
 
   async refresh(automatic = false) {
@@ -120,7 +108,7 @@ export class Monitor {
     const now = this.clock();
     updateCourses(this.site, result.items, now);
     this.site.next = nextCheck(now, this.actions.power());
-    this.deliver(true);
+    this.deliver(true, result.items);
     return result;
   }
 
@@ -174,19 +162,7 @@ export class Monitor {
     if (!batch) {
       return null;
     }
-    const titles = courseTitles(batch.items);
-    const reminders = new Map(this.site.alarms.map(({ key, at }) => [key, at]));
-    const rows = activeRows(this.site, this.clock()).filter((item) => item.dueAt);
-    const dated = new Map(rows.map((row) => [row.enrolmentId, row]));
-    return [...dated.values()]
-      .map((item) => ({
-        key: item.enrolmentId,
-        title: titles.get(item.enrolmentId) || 'Untitled course',
-        due: Date.parse(item.dueAt),
-        started: item.state === 'in_progress',
-        reminder: reminders.get(item.enrolmentId) ?? null,
-      }))
-      .sort((a, b) => a.due - b.due);
+    return scheduleRows(this.site, batch.items, this.clock());
   }
 
   async choose(key, at) {
