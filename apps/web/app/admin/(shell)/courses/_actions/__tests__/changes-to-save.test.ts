@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import type { Course } from '../../../../../_api/course-shape';
@@ -62,6 +63,7 @@ describe('a change of a course, with what its form opened with', () => {
   ])('sends only %o', async (typed, body) => {
     expect(await change(typed)).toEqual(SAVED);
     expect(sent()).toEqual(body);
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
   });
 
   it.each<[string, Partial<FormValues>[], boolean | undefined]>([
@@ -158,9 +160,10 @@ describe('a change of a course, with what its form opened with', () => {
     expect(await change({ title: 'Mine' })).toEqual({ kind: 'failed', requestId: null });
   });
 
-  it('sends nothing when nothing was changed', async () => {
+  it('neither sends nor reloads unchanged details before a picture can be sent', async () => {
     expect(await change({})).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(updateCourse).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it.each([[VERSION], [null]])(
@@ -254,6 +257,7 @@ describe('a change after a save that got no answer', () => {
   it('answers with when it was stored once nothing is left to send', async () => {
     stored(landed);
     expect(await change(lost, lost)).toEqual({ ...SAVED, updatedAt: LATER });
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
   });
 
   it('takes nobody else for its own later save, when a try found all of it stored', async () => {

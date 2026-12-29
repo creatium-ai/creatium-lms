@@ -55,7 +55,7 @@ describe('how a settings page stands', () => {
     ['ai-coach', { isOn: true }, 'On'],
     ['ai-coach', { isOn: false }, 'Off'],
     ['connectors', { items: [app('own'), app(null), app('ready_made')] }, '2 connected'],
-    ['creatium', { status: 'ready', key: { unreadable: false } }, 'Connected'],
+    ['creatium', { status: 'ready', key: { unreadable: false } }, 'Key saved'],
     ['creatium', { status: 'ready', key: { unreadable: true } }, 'Not set up'],
     ['creatium', { status: 'ready', key: null }, 'Not set up'],
     ['connectors', { items: [app(null)] }, 'None'],

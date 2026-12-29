@@ -7,7 +7,7 @@ import type { PackageAsk } from '../_write/packing';
 import { WRITE_COPY as W } from '../_write/write-copy';
 import { isPackage, type Draft, type DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
-import { useClosing } from './PackagePart';
+import { usePackageClosing } from './PackagePart';
 import { ReplacingPart } from './ReplacingPart';
 import type { Editor } from './useEditor';
 import { inPlaceOf, usePackageItem, type PackageHost } from './usePackageItem';
@@ -60,7 +60,7 @@ function useUpload(props: PackInPageProps) {
 export function PackInPage(props: PackInPageProps): JSX.Element {
   const { packages, onClose } = props;
   const upload = useUpload(props);
-  const { close, question, isIdle, isSaving } = useClosing(upload, onClose);
+  const { close, question, isIdle, isSaving } = usePackageClosing(upload, onClose);
   const isDone = upload.stage.kind === 'done';
   const button = (
     <Button variant={isDone ? 'primary' : 'tertiary'} onClick={close}>

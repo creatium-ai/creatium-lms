@@ -15,12 +15,8 @@ import { type CourseFromFile, type NewPackageRow, type NewVideoFile } from './ne
 
 const uploaderOf = (actor: AuditActor) => (actor.type === 'scim_token' ? null : actor.id);
 
-export async function addVideo(
-  tx: Transaction,
-  actor: AuditActor,
-  video: NewVideoFile,
-): Promise<void> {
-  const { captions, completionPercent: _percent, ...row } = video;
+async function addVideo(tx: Transaction, actor: AuditActor, video: NewVideoFile): Promise<void> {
+  const { captions, ...row } = video;
   const { organisationId } = actor;
   const now = new Date();
   await tx.insert(videos).values({
@@ -31,9 +27,20 @@ export async function addVideo(
     expiresAt: now,
     readyAt: now,
   });
-  if (captions.length > 0) {
-    const all = captions.map((one) => ({ ...one, organisationId, videoId: video.id }));
-    await tx.insert(videoCaptions).values(all);
+  for (const { language, read } of captions) {
+    const vtt = await read();
+    await tx.insert(videoCaptions).values({ language, vtt, organisationId, videoId: video.id });
+  }
+}
+
+/** Before the course and its lessons, which name them. */
+export async function addVideos(
+  tx: Transaction,
+  actor: AuditActor,
+  all: readonly NewVideoFile[],
+): Promise<void> {
+  for (const video of all) {
+    await addVideo(tx, actor, video);
   }
 }
 

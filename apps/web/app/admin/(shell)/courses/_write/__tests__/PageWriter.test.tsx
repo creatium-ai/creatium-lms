@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { PageBody } from '../../../../../_page/PageBody';
 import PageWriter, { type PageWriterProps } from '../PageWriter';
-import { STATE_TEXT, WRITE_COPY as C } from '../write-copy';
+import { CHANGED_COPY, STATE_TEXT, WRITE_COPY as C } from '../write-copy';
 
 const ONE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
 const calls = vi.hoisted(() => ({ read: vi.fn(), add: vi.fn(), save: vi.fn() }));
@@ -257,6 +257,60 @@ describe('the writing screen', () => {
     await press(C.done);
     await waitFor(() => expect(told.onClose).toHaveBeenCalled());
     expect(told.onWritten).toHaveBeenCalledWith({ title: 'Safety first', pageId: ONE });
+  });
+
+  it('says so when only the title could not be kept', async () => {
+    told.onClose.mockResolvedValue(false);
+    show({ title: 'Kept', pageId: ONE });
+    await body();
+    await press(C.done);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(C.notKept));
+  });
+
+  it.each([
+    [CHANGED_COPY.theirs, 'Theirs', ['Theirs']],
+    [CHANGED_COPY.mine, 'Mine', []],
+  ])('asks whose name a page keeps: %s', async (choice, title, settled) => {
+    const settle = vi.fn();
+    show({ title: 'Mine', pageId: ONE, renamed: { title: 'Theirs', settle } });
+    await body();
+    expect(screen.getByRole('status').textContent).toContain('“Theirs”');
+    await press(choice);
+    expect(settle.mock.calls).toEqual([settled]);
+    expect(screen.getByRole('textbox', { name: C.title })).toHaveProperty('value', title);
+  });
+
+  it('reports a heading-derived title without trailing whitespace at the title limit', async () => {
+    const title = 'x'.repeat(199);
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: {
+        id: ONE,
+        revision: 3,
+        doc: {
+          type: 'doc',
+          content: [
+            {
+              type: 'heading',
+              attrs: { level: 2 },
+              content: [{ type: 'text', text: `${title} beyond` }],
+            },
+          ],
+        },
+      },
+    });
+    show({ pageId: ONE });
+    await body();
+    await press(C.done);
+    await waitFor(() => expect(told.onWritten).toHaveBeenCalledWith({ title, pageId: ONE }));
+  });
+
+  it('cuts a long title between two characters', async () => {
+    show({ title: `${'a'.repeat(199)}🧗`, pageId: ONE });
+    await body();
+    await press(C.done);
+    const title = 'a'.repeat(199);
+    await waitFor(() => expect(told.onWritten).toHaveBeenCalledWith({ title, pageId: ONE }));
   });
 
   it('moves between matches with Enter in either field', async () => {

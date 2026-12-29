@@ -26,6 +26,7 @@ vi.mock('../brand', () => ({
     logo: null,
     background: null,
     signIn: null,
+    icon: null,
     adminHome: null,
     theme: null,
   }),
@@ -121,7 +122,11 @@ it.each(pages)('checks the current company on each visit to %s', async (name, pa
 const reads = routes.filter(([name]) => basename(name) === 'route.ts');
 it.each(reads)('refuses a closed company at %s, including exports', async (_name, path) => {
   const { GET } = (await import(path)) as { GET: (request: Request) => Promise<Response> };
-  const get = () => GET(new Request('https://lms.example.org/admin/'));
+  const url = new URL('https://lms.example.org/admin/');
+  if (path.endsWith(join('desktop', 'test', 'route.ts'))) {
+    url.searchParams.set('company', personWith().organisationId);
+  }
+  const get = () => GET(new Request(url));
   signedIn('acme');
   const refused = await get();
   expect(refused.status).toBe(403);

@@ -1,6 +1,7 @@
 // The course, enrolment and progress routes of the mock API: the same paths, statuses and error
 // codes as the real one. Each access token has its own copy, so tests do not see each other.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { IMPORT_MEDIA_TYPE } from '@open-lms/contracts';
 import type {
@@ -22,15 +23,18 @@ import {
   canOpen,
   copyModules,
   counted,
+  coursesPlaying,
   isDivided,
   publishedUnseen,
   readModules,
   saveModules,
   stored,
 } from './admin-modules.ts';
+import { hasOpenAiKey, wantsPictures } from './ai-provider.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
 import { categoriesToFill, categoryRefused } from './category-limit.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
+import { mark, takeBack } from './completion-mark.ts';
 import {
   changeDates,
   changeRuleDue,
@@ -135,6 +139,10 @@ interface State {
   /** The courses each import of a file made, by its key. */
   imports: Map<string, number>;
   failure: Extract<CoursesControl, { op: 'fail' }>['mode'];
+  /** Pictures being made, by course: how often each was asked about. */
+  making: Map<string, number>;
+  /** Manual previews are for one tab and never set the published cover. */
+  previews: Map<string, { courseId: string; asks: number }>;
   /** The uploaded pictures, by course. */
   pictures: Map<string, CoursePicture>;
   /** Every request served, as "METHOD path?query". */
@@ -146,7 +154,8 @@ interface Call {
   mine: ReadonlySet<string> | null;
   state: State;
   query: URLSearchParams;
-  body: Partial<Course> & DueSent & { endsAt?: string | null; endsAtWas?: string | null };
+  body: Partial<Course> &
+    DueSent & { endsAt?: string | null; endsAtWas?: string | null; coverIsDefault?: boolean };
   /** The body when it is a file. */
   text?: string;
 }
@@ -164,6 +173,14 @@ const CONTROL_PATH = '/__courses/control';
 const LOG_PATH = '/__courses/log';
 const CREATED = 201;
 const DEFAULT_LIMIT = 25;
+const ASKS_BEFORE_MADE = 2;
+/** What the mock "makes" for every course: one of the default photos. */
+const MADE = readFileSync(
+  new URL(
+    '../../apps/web/app/admin/(shell)/courses/_cover/photos/desk-forest.webp',
+    import.meta.url,
+  ),
+).toString('base64');
 const GRACE = { id: FIXTURES.plain, displayName: 'Grace Mbeki', email: 'grace.mbeki@example.org' };
 // Days from today, by place in the crowded course. The first two have not completed it.
 const DUE_IN: Readonly<Record<number, number>> = { 0: -4, 1: 19, 2: -4 };
@@ -220,6 +237,8 @@ function stateFor(token: string): State {
     loseNext: false,
     imports: new Map(),
     pictures: new Map(),
+    making: new Map(),
+    previews: new Map(),
     log: [],
   };
   states.set(token, fresh);
@@ -296,9 +315,15 @@ function withCourse(call: Call, id: string | undefined, run: (course: Course) =>
 export const courseNow = (token: string, id: string): Course | undefined =>
   stateFor(token).courses.find((course) => course.id === id);
 
+/** In how many courses a video is a lesson. A deleted one keeps its modules, and does not count. */
+const playedIn = (token: string, { content }: Course): number =>
+  coursesPlaying(token, content).filter((id) => courseNow(token, id)).length;
+
 // The courses that play an uploaded video are in the library too.
 readUploadsWith((token) =>
-  stateFor(token).courses.filter(({ content }) => content?.kind === 'video' && content.file),
+  stateFor(token)
+    .courses.filter(({ content }) => content?.kind === 'video' && content.file)
+    .map((course) => ({ course, usedInCourses: playedIn(token, course) })),
 );
 
 const isStarted = ({ state }: Call, { id }: Course): boolean =>
@@ -323,12 +348,58 @@ function readPicture({ state }: Call, { id, coverVersion }: Course): Answer {
   return picture && coverVersion !== null ? ok(picture) : failure('not_found');
 }
 
-function savePicture({ token, state, body }: Call, course: Course): Answer {
-  const { contentType, data } = body as unknown as PictureBody;
+const savePicture = (call: Call, course: Course): Answer =>
+  storePicture(call, course, call.body as unknown as PictureBody);
+
+function storePicture({ token, state }: Call, course: Course, picture: PictureBody): Answer {
+  const { contentType, data } = picture;
   const version = randomUUID();
   state.pictures.set(course.id, { version, contentType, data });
   const cover = { thumbnailUrl: null, coverPhoto: null, coverVersion: version };
   return ok(counted(token, Object.assign(course, cover)));
+}
+
+/** Where a made picture stands. The third time it is asked about, it is there. */
+function readMaking(call: Call, course: Course): Answer {
+  const { token, state } = call;
+  const available = hasOpenAiKey(token);
+  const orderId = call.query.get('orderId');
+  if (orderId) {
+    const order = state.previews.get(orderId);
+    if (!order || order.courseId !== course.id) {
+      return ok({ available, state: 'none', problem: null });
+    }
+    order.asks += 1;
+    return order.asks > ASKS_BEFORE_MADE
+      ? ok({
+          available,
+          state: 'made',
+          problem: null,
+          preview: { contentType: 'image/webp', data: MADE },
+        })
+      : ok({ available, state: 'making', problem: null });
+  }
+  const asks = state.making.get(course.id);
+  if (asks === undefined) {
+    return ok({ available, state: course.coverVersion ? 'made' : 'none', problem: null });
+  }
+  if (asks < ASKS_BEFORE_MADE) {
+    state.making.set(course.id, asks + 1);
+    return ok({ available, state: 'making', problem: null });
+  }
+  state.making.delete(course.id);
+  storePicture(call, course, { contentType: 'image/webp', data: MADE });
+  return ok({ available, state: 'made', problem: null });
+}
+
+/** Calls nobody: the picture it "makes" is one of the default photos. */
+function startMaking({ token, state }: Call, course: Course): Answer {
+  if (!hasOpenAiKey(token)) {
+    return ok({ available: false, state: 'failed', problem: 'not_set_up' });
+  }
+  const orderId = randomUUID();
+  state.previews.set(orderId, { courseId: course.id, asks: 0 });
+  return ok({ available: true, state: 'making', problem: null, orderId });
 }
 
 function change(call: Call, course: Course): Answer {
@@ -355,6 +426,11 @@ function change(call: Call, course: Course): Answer {
   return ok(counted(call.token, Object.assign(course, next)));
 }
 
+type AfterDelete = (token: string, id: string) => void;
+let afterDelete: AfterDelete | undefined;
+/** What else goes with a course. The uploads read this file, so it cannot read theirs. */
+export const whenDeleted = (run: AfterDelete): void => void (afterDelete = run);
+
 /** As in the real API: a course that anyone was ever enrolled in stays, also after they left it. */
 function deleteCourse({ token, state }: Call, course: Course): Answer {
   const { id } = course;
@@ -365,6 +441,7 @@ function deleteCourse({ token, state }: Call, course: Course): Answer {
   state.deleted.unshift(deletedOf(counted(token, course), rules));
   state.rules = state.rules.filter((rule) => rule.courseId !== id);
   state.courses = state.courses.filter((one) => one.id !== id);
+  afterDelete?.(token, id);
   return ok({ id });
 }
 
@@ -388,6 +465,7 @@ const enrolmentOf = ({
   email: _email,
   dueAt: _dueAt,
   overdue: _overdue,
+  completionMark: _mark,
   ...row
 }: Enrolled) => ({ id: enrolmentId, ...row }) satisfies Enrolment;
 
@@ -450,6 +528,18 @@ function redate(call: Call, course: Course, userId: string | undefined): Answer 
   return refused || !row ? (refused ?? failure('not_found')) : ok(enrolmentOf(shown(call, row)));
 }
 
+/** A change of the mark on one enrolment, and the enrolment after it. */
+const marking =
+  <Sent>(change: (row: Enrolled | undefined, body: Sent) => Answer | null) =>
+  (call: Call, [id, userId]: string[]): Answer =>
+    withCourse(call, id, (course) => {
+      const row = rowOf(call, course, userId);
+      const refused = change(row, call.body as unknown as Sent);
+      return refused || !row
+        ? (refused ?? failure('not_found'))
+        : ok(enrolmentOf(shown(call, row)));
+    });
+
 function newCourse(body: Call['body']): Course {
   const now = new Date().toISOString();
   return {
@@ -468,16 +558,47 @@ function newCourse(body: Call['body']): Course {
   };
 }
 
-function create({ state, body }: Call): Answer {
+function draftIn(state: State, body: Call['body']): Course {
+  const course = newCourse(body);
+  state.courses.push(course);
+  state.made.add(course.id);
+  return course;
+}
+
+// The course each key made, so that a try sent again makes no second one.
+const coursesMade = new Map<string, string>();
+
+/** As the API: a try sent again writes nothing and answers the course as it is. */
+function sentAgain(state: State, id: string): Answer {
+  const course = state.courses.find((known) => known.id === id);
+  return course ? ok(course, CREATED) : failure('conflict');
+}
+
+function create({ token, state, body }: Call): Answer {
+  const { key } = body as { key?: string };
+  const asked = key && `${token} ${key}`;
+  const before = asked ? coursesMade.get(asked) : undefined;
+  if (before) {
+    return sentAgain(state, before);
+  }
+  // Only a course that is new is counted: a try sent again writes nothing.
   const refused = categoryRefused(state.courses, body.category);
   if (refused) {
     return refused;
   }
-  const course = newCourse(body);
-  state.courses.push(course);
-  state.made.add(course.id);
+  const course = draftIn(state, body);
+  if (asked) {
+    coursesMade.set(asked, course.id);
+  }
+  if (body.coverIsDefault && wantsPictures(token)) {
+    state.making.set(course.id, 0);
+  }
   return ok(course, CREATED);
 }
+
+/** A draft of a company, made from outside of these routes. */
+export const draftNow = (token: string, body: Partial<Course>): Course =>
+  draftIn(stateFor(token), body);
 
 // The copy each key made, so that asking again with it makes no second one.
 const copiesMade = new Map<string, Course>();
@@ -567,6 +688,7 @@ function byCategory(call: Call): Answer {
 
 const ONE = String.raw`\/courses\/([^/]+)`;
 const RULES = String.raw`${ONE}\/enrolment-rules`;
+const MARK = String.raw`${ONE}\/enrolments\/([^/]+)\/completion`;
 const at = (path: string): RegExp => new RegExp(`^${path}$`);
 const MANAGE: Permission = 'courses.manage';
 const ENROL: Permission = 'enrolments.manage';
@@ -784,6 +906,18 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    pattern: at(`${ONE}\\/picture\\/make`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => readMaking(call, course)),
+  },
+  {
+    method: 'POST',
+    pattern: at(`${ONE}\\/picture\\/make`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => startMaking(call, course)),
+  },
+  {
+    method: 'GET',
     pattern: at(`${ONE}\\/modules`),
     access: MANAGE,
     run: (call, [id]) =>
@@ -837,6 +971,8 @@ const ROUTES: readonly Route[] = [
     access: ENROL,
     run: (call, [id, userId]) => withCourse(call, id, (course) => remove(call, course, userId)),
   },
+  { method: 'PUT', pattern: at(MARK), access: ENROL, run: marking(mark) },
+  { method: 'DELETE', pattern: at(MARK), access: ENROL, run: marking(takeBack) },
   {
     method: 'GET',
     pattern: at(RULES),

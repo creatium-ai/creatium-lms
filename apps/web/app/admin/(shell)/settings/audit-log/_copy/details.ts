@@ -10,6 +10,7 @@ import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
+import { VIDEO_REFUSED } from './video-refused';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -54,6 +55,12 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   coachLink: 'link',
   coachPicture: 'picture',
 };
+const OWN_FIELD_PARTS: Readonly<Record<string, string>> = {
+  name: 'name',
+  options: 'choices',
+  managersSee: 'whether team managers see it',
+  isUnique: 'whether two people can have the same value',
+};
 const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   unit: UNIT_FIELDS,
   course: COURSE_FIELDS,
@@ -62,6 +69,7 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   learning_path: PATH_FIELDS,
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
+  own_field: OWN_FIELD_PARTS,
   ai_provider: { endpoint: 'address' },
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
@@ -90,13 +98,6 @@ const DUE: Readonly<Record<string, string>> = {
   none: 'No due date',
   fixed: 'Due on a fixed date',
   relative: 'Due a number of days after it starts',
-};
-const VIDEO_REFUSED: Readonly<Record<string, string>> = {
-  not_a_video: 'it is not an MP4 or WebM video',
-  codec: 'browsers cannot play it',
-  duration: 'its length cannot be read',
-  too_long: 'it is longer than a day',
-  unreadable: 'the file is damaged',
 };
 const ORGANISATION = 'organisation';
 /** Today's names of the teams and divisions the records are about, by id. */
@@ -169,7 +170,8 @@ function changedText(fields: string[], subject: AuditParty): string {
   return `Changed: ${fields.map((field) => words[field] ?? field).join(', ')}`;
 }
 
-const TAKEN_ALONG: readonly string[] = ['ruleIds', 'pathIds'];
+/** Lists that say nothing when nothing is in them. */
+const CAN_BE_EMPTY: readonly string[] = ['ruleIds', 'pathIds', 'changed'];
 
 // A count of nobody and nothing says nothing.
 const isSaid = (details: AuditEvent['details'], key: string): boolean =>
@@ -177,7 +179,7 @@ const isSaid = (details: AuditEvent['details'], key: string): boolean =>
   !MODULE_COUNTS.has(key) &&
   !isUnchanged(details, key) &&
   !(PEOPLE_COUNTS.includes(key) && details[key] === NONE) &&
-  !(TAKEN_ALONG.includes(key) && details[key]?.length === 0);
+  !(CAN_BE_EMPTY.includes(key) && details[key]?.length === 0);
 
 export function detailLines(
   { details, subject, within }: Pick<AuditEvent, 'details' | 'subject' | 'within'>,

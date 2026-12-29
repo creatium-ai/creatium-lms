@@ -2,11 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import type { CourseModules } from '../../../../_api/course-shape';
 import { readModulesAction, saveModulesAction } from '../_actions/actions';
 import type { Failure } from '../_actions/outcome';
 import { coursePath } from '../_course/model';
-import { PACKAGE_COPY } from '../_package/package-copy';
 import type { Change } from './changes';
 import { EDITOR_COPY as E } from './editor-copy';
 import { editOf, isChanged, isStored, reconcile, withChange, type Edit } from './edit';
@@ -163,12 +163,12 @@ function useSaving({ courseId, isLive: wasLive }: ContentOptions, kept: Kept) {
   return { isLive, isSaving, isLeft, save, over, leave };
 }
 
-/** What a package does besides going in. It never waits for "Save changes". */
+/** What an upload does besides going in. It never waits for "Save changes". */
 export function packageNote(isReady: boolean, isLive: boolean): string | null {
   if (!isReady) {
     return E[isLive ? 'packageSavesLive' : 'packageSaves'];
   }
-  return isLive ? PACKAGE_COPY.published : null;
+  return isLive ? E.uploadLive : null;
 }
 
 /** Lets a package go in: the place for it is saved first. */
@@ -178,7 +178,7 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
   // A course that was never divided has no module to upload to before it is saved with one.
   const [isDivided, setDivided] = useState(modules.modules.every(({ title }) => title !== null));
   const isReady = isDivided && isStored(kept.edit);
-  const packages: PackageHost = {
+  return {
     // With nothing to save first nothing asks, so the last thing known is said.
     note: packageNote(isReady, saving.isLive || (isReady && options.isLive)),
     ready: async () => {
@@ -193,11 +193,11 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
       setDivided(true);
       kept.take(stored);
       // Pages kept for Back were made before this.
-      router.refresh();
+      refreshAfterChange(router);
     },
     read: readStored,
-  };
-  return packages;
+    refresh: () => refreshAfterChange(router),
+  } satisfies PackageHost;
 }
 
 export type ContentState = ReturnType<typeof useContent>;

@@ -10,6 +10,7 @@ import { silentLog } from '../../../http/request-context.js';
 import { openPlayerWorld, type PlayerWorld } from '../../../scorm/__tests__/player-world.js';
 import { inTurn } from '../../../scorm/content/at-once.js';
 import {
+  ageSession,
   askToken,
   type Au,
   COMPLETED,
@@ -47,6 +48,27 @@ async function verbsOf(au: Au): Promise<string[]> {
 }
 
 describe('a cmi5 course', () => {
+  it('credits abandoned cmi5 time on relaunch without waiting for another statement', async () => {
+    const at = await seat(w);
+    const first = await start(w, at);
+    const registration = first.opened.named('registration');
+    const { attemptId } = first.opened;
+    expect((await first.post(first.says('initialized'))).status).toBe(200);
+    await ageSession(w, first.opened, 12);
+
+    const second = await start(w, at);
+    expect(second.opened.attemptId).toBe(attemptId);
+    expect(second.opened.named('registration')).toBe(registration);
+    expect(second.opened.launchId).not.toBe(first.opened.launchId);
+    expect(await verbsOf(first)).toContain('abandoned');
+    const time = { timeSpentSeconds: 12, completedAt: null };
+    expect(second.opened.attempt).toMatchObject(time);
+    expect(await mine(at)).toMatchObject({ attempt: time, state: 'in_progress' });
+
+    expect((await second.post(second.says('initialized'))).status).toBe(200);
+    expect(await mine(at)).toMatchObject({ attempt: time, state: 'in_progress' });
+  });
+
   it('is launched, played and completed by what its content says', async () => {
     const at = await seat(w, { attributes: 'moveOn="CompletedAndPassed" masteryScore="0.8"' });
     const au = await start(w, at);
@@ -78,16 +100,37 @@ describe('a cmi5 course', () => {
     );
   });
 
-  it('opens a course that is done to look back at, and a second time stays done', async () => {
+  it('credits abandoned time in Review mode without changing completion or counting twice', async () => {
     const at = await seat(w);
     const au = await start(w, at);
-    await au.post(au.says('initialized'), au.says('completed', COMPLETED));
-    const { completedAt } = await mine(at);
+    expect((await au.post(au.says('initialized'), au.says('completed', COMPLETED))).status).toBe(
+      200,
+    );
+    const done = await mine(at);
+    expect(done).toMatchObject({
+      state: 'completed',
+      completedAt: expect.any(String),
+      attempt: { completedAt: expect.any(String), progress: 1, timeSpentSeconds: 0 },
+    });
+    await ageSession(w, au.opened, 12);
+
     const again = await start(w, at);
     expect((await launchData(again)).launchMode).toBe('Review');
     expect(again.opened.named('registration')).toBe(au.opened.named('registration'));
-    expect((await again.post(again.says('initialized'))).status).toBe(200);
-    expect((await mine(at)).completedAt).toBe(completedAt);
+    const attempt = {
+      attemptId: au.opened.attemptId,
+      completedAt: done.attempt?.completedAt,
+      progress: 1,
+      timeSpentSeconds: 12,
+    };
+    expect(again.opened.attempt).toMatchObject(attempt);
+    const expected = { state: 'completed', completedAt: done.completedAt, attempt };
+    expect(await mine(at)).toMatchObject(expected);
+
+    const initialized = again.says('initialized');
+    expect((await again.post(initialized)).status).toBe(200);
+    expect((await again.post(initialized)).status).toBe(200);
+    expect(await mine(at)).toMatchObject(expected);
   });
 
   it('is played by content that puts a slash of its own after the endpoint', async () => {

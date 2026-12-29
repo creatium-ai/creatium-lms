@@ -111,16 +111,16 @@ describe('granting playback', () => {
   it('forgets the place in a file that was replaced while the player was open, once', async () => {
     const { enrolment, request } = await watching();
     // Watched time is counted over the whole attempt, whichever file was playing.
-    const report = (watchedSeconds: number, positionSeconds: number) =>
-      reportProgress(t.db, { ...request, watchedSeconds, positionSeconds });
+    const report = (watchedSeconds: number, positionSeconds: number, videoId?: string) =>
+      reportProgress(t.db, { ...request, watchedSeconds, positionSeconds, videoId });
     const placeAtNextLaunch = async () => {
       const launched = await launchCourse(t.db, enrolment);
       return launched.status === 'launched' ? launched.attempt.positionSeconds : launched.status;
     };
     await report(100, 100);
-    await seedCourseFile(t.db, org, enrolment.courseId);
+    const next = await seedCourseFile(t.db, org, enrolment.courseId);
     await granted(request);
-    await report(140, 40);
+    await report(140, 40, next.id);
     await granted(request);
     expect(await placeAtNextLaunch()).toBe(40);
   });

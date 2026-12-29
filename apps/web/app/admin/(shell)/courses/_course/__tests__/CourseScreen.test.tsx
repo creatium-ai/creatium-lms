@@ -77,6 +77,7 @@ describe('one course', () => {
     const menu = openMore();
     expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Copy course',
+      'Download course',
       'Unpublish',
       'Audit log',
       'Delete course',
@@ -88,13 +89,13 @@ describe('one course', () => {
     expect(router.push).toHaveBeenCalledWith(`/admin/settings/audit-log?course=${COURSE_ID}`);
   });
 
-  it('offers only copy and delete for a draft without a tool or audit access', () => {
+  it('offers copy, download and delete for a draft without a tool or audit access', () => {
     show({ view: { kind: 'course', course: aCourse({ published: false }) }, abilities: AUTHOR });
     expect(
       openMore()
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Copy course', 'Delete course']);
+    ).toEqual(['Copy course', 'Download course', 'Delete course']);
   });
 
   it('omits More without rights, including when tools have been loaded', () => {

@@ -2,6 +2,8 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { allAiKeys } from '../ai-provider.js';
 import { allCreatiumKeys } from '../creatium.js';
+import { CompanyClosedError } from '../company-access.js';
+import { companyShown, showDesktopApp } from '../desktop-app.js';
 import { claimDueConnection, removeEndedConnections, saveSync } from '../connectors/index.js';
 import { setPublished } from '../courses/authoring.js';
 import { findCmi5File, findCmi5Session } from '../courses/cmi5/session.js';
@@ -31,6 +33,14 @@ afterAll(() => t.close());
 
 const close = (id: string) =>
   t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, id));
+
+it('keeps desktop visibility fixed after closure', async () => {
+  const id = await seedOrganisation(t.db);
+  await showDesktopApp(t.db, unnamed(id), true);
+  await close(id);
+  await expect(showDesktopApp(t.db, unnamed(id), false)).rejects.toThrow(CompanyClosedError);
+  expect((await companyShown(t.db, id)).desktopApp).toBe(true);
+});
 
 async function liveContent(org: string) {
   const { db } = t;

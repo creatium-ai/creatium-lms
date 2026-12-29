@@ -33,9 +33,10 @@ async function seedLearner(db: TestDb) {
   const person = await seedLegacyPerson(db, org);
   const skillId = await seedSkill(db, org);
   await db.insert(schema.learnerProfiles).values({ userId: person, organisationId: org });
-  await db
-    .insert(schema.learnerSkillLevels)
-    .values({ organisationId: org, userId: person, skillId, level: 2, source: 'assessment' });
+  // By hand, because the table had no `scored_at` yet.
+  await db.execute(sql`insert into learner_skill_levels
+    (organisation_id, user_id, skill_id, level, source)
+    values (${org}, ${person}, ${skillId}, 2, 'assessment')`);
   return { org, person };
 }
 

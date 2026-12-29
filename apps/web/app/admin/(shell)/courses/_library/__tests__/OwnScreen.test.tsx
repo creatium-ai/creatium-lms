@@ -114,7 +114,12 @@ describe('adding from the view of what is assigned on its own', () => {
   });
 
   it('writes a page here, and says that it is in the library', async () => {
-    actions.keepPageAction.mockResolvedValue({ kind: 'kept', id: 'item-1' });
+    actions.keepPageAction.mockImplementation(async ({ title, pageId }) => ({
+      kind: 'kept',
+      id: 'item-1',
+      title,
+      pageId,
+    }));
     renderInTheme(<OwnScreen view={NONE} />);
     await startPage();
     await userEvent.click(screen.getByRole('button', { name: 'Write' }));

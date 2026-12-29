@@ -93,6 +93,35 @@ describe('the captions an author adds', () => {
     expect((await learner.call('get', `/me${at()}`)).body).toEqual({ language: 'en', vtt: VTT });
   });
 
+  it('saves late captions and warns about the first affected line', async () => {
+    const vtt =
+      'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello\n\n' +
+      '99:00:00.000 --> 99:00:01.000\nToo late\n\n' +
+      '99:00:05.000 --> 99:00:06.000\nAlso late\n';
+    const reply = await put(Buffer.from(vtt));
+    expect(reply.status).toBe(200);
+    expect(reply.body).toMatchObject({ languages: ['en'], warningLine: 6 });
+    expect((await admin.call('get', `/videos/${videoId}/captions`)).body).not.toHaveProperty(
+      'warningLine',
+    );
+    const learner = await learnerOfIt();
+    expect((await learner.call('get', `/me${at()}`)).body).toEqual({ language: 'en', vtt });
+  });
+
+  it.each([
+    ['00:10:00.499', undefined],
+    ['00:10:00.500', 6],
+  ])(
+    'checks the rounded start boundary at %s without rejecting overlaps or final ends',
+    async (start, warningLine) => {
+      const vtt = `WEBVTT\n\n00:09:59.000 --> 00:10:02.000\nFinal\n\n${start} --> 00:10:03.000\nOverlap\n`;
+      const reply = await put(Buffer.from(vtt));
+      expect(reply.status).toBe(200);
+      expect(reply.body.warningLine).toBe(warningLine);
+      expect(reply.body.languages).toEqual(['en']);
+    },
+  );
+
   it.each([
     ['ends before it starts', '00:00:05,000 --> 00:00:02,000'],
     ['ends as it starts', '00:00:05,000 --> 00:00:05,000'],

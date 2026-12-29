@@ -7,11 +7,13 @@ export type PictureType = z.infer<typeof PictureType>;
 
 /** The largest picture kept. In base64 it still fits the API's 1 MB limit on a body. */
 export const PICTURE_MAX_BYTES = 600 * 1024;
+export const ICON_MAX_EDGE = 256;
 const BASE64_MAX = Math.ceil(PICTURE_MAX_BYTES / 3) * 4;
 
 /** Every picture an organisation can change, and the last part of its address in the API. */
 export const BRAND_PICTURES = {
   logo: 'logo',
+  icon: 'icon',
   /** Behind the learner screens. */
   background: 'background',
   /** On the company's own sign-in page. */
@@ -39,6 +41,12 @@ export const BrandColor = z
 export const BrandLook = z.strictObject({ mainColor: BrandColor, accentColor: BrandColor });
 export type BrandLook = z.infer<typeof BrandLook>;
 
+/** Older clients send both colors. A missing color keeps its current value. */
+export const BrandLookChange = BrandLook.partial().refine(
+  ({ mainColor, accentColor }) => mainColor !== undefined || accentColor !== undefined,
+  'Choose at least one color',
+);
+
 /** The looks the learner app can have. The first one is the default. */
 export const LEARNER_THEMES = ['atlas', 'paper', 'studio'] as const;
 export const LearnerThemeId = z.enum(LEARNER_THEMES);
@@ -50,14 +58,25 @@ export type LearnerThemeChoice = z.infer<typeof LearnerThemeChoice>;
 
 const PictureVersion = z.object({ version: z.uuid() });
 
+/** Whether learners may see the desktop downloads page. */
+export const DesktopChoice = z.strictObject({ visible: z.boolean() });
+
+/** The only choice is which settings page to open. The API supplies both addresses. */
+export const DesktopLinkChoice = z.strictObject({ admin: z.boolean() });
+export const DesktopLinkAccess = z.object({ admin: z.boolean(), learner: z.boolean() });
+export const DesktopLinkResult = z.object({ sent: z.boolean() });
+
 /** How the organisation looks. `version` is new each time a picture changes. */
 export const Brand = z.object({
+  desktopApp: z.literal(true).optional(),
   /** Null: nobody has named it yet. */
   name: z.string().nullable().default(null),
   /** Null: never chosen, so the standard look. */
   look: BrandLook.nullable(),
   /** Null: the name is written out. */
   logo: PictureVersion.nullable(),
+  /** Null uses the company logo or the installation icon. */
+  icon: PictureVersion.nullable().default(null),
   /** Null: the learner theme's own picture. */
   background: PictureVersion.nullable(),
   /** Null: the standard photo, as for the next one. */

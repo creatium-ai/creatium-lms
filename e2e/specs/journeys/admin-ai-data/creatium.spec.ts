@@ -82,5 +82,8 @@ test('a page opened earlier does not remove a newer key', async ({ page, context
 test('an author cannot open the Creatium settings', async ({ page, signInAs }) => {
   await signInAs('author');
   await page.goto(PATH);
+  await expect(
+    main(page).getByRole('heading', { name: 'You do not have access to this page' }),
+  ).toBeVisible();
   await expect(keyField(page)).toHaveCount(0);
 });
