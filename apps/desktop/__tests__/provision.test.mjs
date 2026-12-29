@@ -142,6 +142,24 @@ test('Windows installs consume only their fixed handoff file, portable uses its 
   );
 });
 
+test('a company shortcut leaves the installer handoff for the next ordinary launch', async () => {
+  const options = { packaged: true, platform: 'win32', saved: true, build: home };
+  let reads = 0;
+  const windows = () => {
+    reads++;
+    return home;
+  };
+  for (const arg of ['--lms-id=one', '--LMS-ID=removed', '--lms-id=']) {
+    assert.equal(
+      await initialHome({ ...options, args: ['app.exe', arg] }, assert.fail, windows),
+      null,
+    );
+  }
+  assert.equal(reads, 0);
+  assert.equal(await initialHome(options, assert.fail, windows), home);
+  assert.equal(reads, 1);
+});
+
 test('only the running volume can supply the Mac disk image name', async () => {
   const image = (mount, file) =>
     '<dict><key>system-entities</key><array><dict><key>mount-point</key><string>/Volumes/' +

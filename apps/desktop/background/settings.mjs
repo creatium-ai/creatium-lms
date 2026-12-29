@@ -15,14 +15,23 @@ const files = {
   shortcut: resolve('../quick/settings.html'),
 };
 
+async function paneInfo(host) {
+  const { site, pane } = host;
+  if (pane === 'calendar') {
+    host.calendar?.dispose();
+    host.calendar = subscription(host.settings, site);
+  }
+  return {
+    pane,
+    mac: process.platform === 'darwin',
+    name: pane === 'calendar' ? await host.calendar?.ready : site?.label(),
+    multiple: host.multiple(),
+  };
+}
+
 function register() {
   const all = Object.values(files);
-  localAction('settings-pane', all, (host) => ({
-    pane: host.pane,
-    mac: process.platform === 'darwin',
-    name: host.site?.label(),
-    multiple: host.multiple(),
-  }));
+  localAction('settings-pane', all, paneInfo);
   localAction('settings-open', all, (host, pane) => {
     if (typeof pane === 'string' && Object.hasOwn(files, pane)) {
       host.show(pane, host.site);
@@ -40,12 +49,13 @@ function register() {
   localAction('save-reminders', files.notifications, ({ site }, options) =>
     site.monitor.save(options),
   );
-  localAction('calendar-link', files.calendar, (host, action) => {
-    host.calendar ??= subscription(host.settings, host.site);
-    return host.calendar?.link.act(action) ?? 'auth';
-  });
-  localAction('learning-time', files.calendar, ({ settings }, fields) =>
-    download(settings, fields),
+  localAction(
+    'calendar-link',
+    files.calendar,
+    ({ calendar }, action) => calendar?.link.act(action) ?? 'window',
+  );
+  localAction('learning-time', files.calendar, ({ settings, calendar }, fields) =>
+    download(settings, fields, calendar),
   );
   for (const [channel, handler] of Object.entries(shortcutSettings())) {
     localAction(channel, files.shortcut, (_host, value) => handler(value));

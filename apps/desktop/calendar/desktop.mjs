@@ -3,10 +3,23 @@ import path from 'node:path';
 import { URL } from 'node:url';
 import { app, Menu, clipboard, dialog, shell } from 'electron';
 import { pageOf } from '../chrome/page.mjs';
+import { pageName } from '../site-name.mjs';
+import { pageCompany } from '../background/open.mjs';
+import { destination } from '../address.mjs';
 import { learningTime } from './event.mjs';
 import { Subscription, learner } from './link.mjs';
 
-export async function download(win, fields) {
+export async function download(win, fields, calendar) {
+  if (!calendar) {
+    return 'window';
+  }
+  return saveEvent(win, fields, calendar.current);
+}
+
+async function saveEvent(win, fields, current) {
+  if (!(await current())) {
+    return 'window';
+  }
   try {
     const event = learningTime(fields);
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
@@ -16,6 +29,9 @@ export async function download(win, fields) {
     });
     if (canceled || win.isDestroyed()) {
       return '';
+    }
+    if (!(await current())) {
+      return 'window';
     }
     if (path.extname(filePath).toLowerCase() !== '.ics') {
       return 'Choose a file ending in .ics.';
@@ -41,11 +57,85 @@ export function subscription(win, site) {
   if (!owner || owner.isDestroyed()) {
     return;
   }
+  const page = pageOf(owner);
   const origin = new URL(site.data.address).origin;
-  const link = new Subscription(origin, learner(pageOf(owner), origin), (url) =>
+  if (
+    page.isDestroyed() ||
+    page.isLoadingMainFrame() ||
+    destination(origin, page.getURL()) !== 'inside'
+  ) {
+    return;
+  }
+  const name = pageName(page, site.data);
+  if (!name) {
+    return;
+  }
+  const frame = page.mainFrame;
+  const title = page.getTitle();
+  const live = () =>
+    site.window === owner &&
+    !owner.isDestroyed() &&
+    !page.isDestroyed() &&
+    page.mainFrame === frame &&
+    !page.isLoadingMainFrame() &&
+    page.getTitle() === title &&
+    pageName(page, site.data) === name;
+  return bindCalendar(win, owner, page, { origin, title, name, live }, site.data);
+}
+
+function bindCalendar(win, owner, page, snapshot, data) {
+  const { origin, title, name, live } = snapshot;
+  const company = { title, id: undefined };
+  let disposed = false;
+  const current = async () => {
+    const id = company.id && !disposed && live() && (await verifiedCompany(page, origin));
+    if (!id || id !== company.id || !live() || disposed) {
+      company.id = undefined;
+      return false;
+    }
+    return true;
+  };
+  const link = new Subscription(origin, learner(page, origin, company, current), (url) =>
     clipboard.writeText(url),
   );
-  return watchOwner(win, owner, link);
+  const unwatch = watchOwner(win, owner, link);
+  const ready = verifiedCompany(page, origin).then((id) => {
+    if (id && !disposed && live() && consistentName(data, id, name)) {
+      company.id = id;
+      return name;
+    }
+  });
+  return {
+    link,
+    current,
+    ready,
+    dispose() {
+      disposed = true;
+      unwatch();
+    },
+  };
+}
+
+function consistentName(data, id, name) {
+  if (!data.publicName || !data.homeId) {
+    return true;
+  }
+  return (id === data.homeId) === (name === data.name);
+}
+
+async function verifiedCompany(page, origin) {
+  try {
+    const url = origin + '/learner-api/me/calendar-link';
+    const [cookies, id] = await Promise.all([
+      page.session.cookies.get({ url, name: 'lms_company' }),
+      pageCompany(page),
+    ]);
+    if (cookies.length === 1 && cookies[0].value === id) {
+      return id;
+    }
+  } catch {
+    return;
+  }
 }
 
 function watchOwner(win, owner, link) {
@@ -83,7 +173,7 @@ function watchOwner(win, owner, link) {
     }
   }
   win.once('closed', dispose);
-  return { link, dispose };
+  return dispose;
 }
 
 let sites, openSettings;

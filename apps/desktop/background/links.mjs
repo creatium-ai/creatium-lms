@@ -1,4 +1,4 @@
-import { confirmSetup, setupLink, windowsHome } from '../provision.mjs';
+import { confirmSetup, setupLink, shortcut, windowsHome } from '../provision.mjs';
 import process from 'node:process';
 import { app, dialog, shell } from 'electron';
 import { emailLink, fromArguments } from './link.mjs';
@@ -43,10 +43,6 @@ export function installLinks() {
     }
     return Boolean(initial || queue.length);
   };
-}
-
-export function shortcut(args) {
-  return args.find((arg) => /^--lms-id=/i.test(arg));
 }
 
 async function dispatchLaunch(args, portable, actions) {

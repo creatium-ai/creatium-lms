@@ -1,12 +1,16 @@
 /* global location, localStorage, fetch, AbortSignal */
-import { destination, webUrl } from '../address.mjs';
+import { webUrl } from '../address.mjs';
 
 // Isolated world in the signed-in learner's main frame. The write uses the same
 // optimistic replacement check as the learner settings page.
-async function request(origin, expected, replaces) {
-  const id = localStorage.getItem('lms_open');
-  if (location.origin !== origin || !/^[a-f\d-]{36}$/i.test(id) || (expected && id !== expected)) {
-    return { error: 'auth' };
+async function request(origin, company, replaces) {
+  const { id, title } = company;
+  const matches = () =>
+    location.origin === origin &&
+    id === localStorage.getItem('lms_open') &&
+    title === globalThis.document.title;
+  if (!id || !matches()) {
+    return { error: 'window' };
   }
   const write = replaces !== undefined;
   const response = await fetch('/learner-api/me/calendar-link?lms=' + id, {
@@ -29,27 +33,22 @@ async function request(origin, expected, replaces) {
     return { error: 'failed' };
   }
   const { since, url } = await response.json();
-  if (id !== localStorage.getItem('lms_open')) {
-    return { error: 'auth' };
+  if (!matches()) {
+    return { error: 'window' };
   }
   return { id, since, url };
 }
 
-export function learner(page, origin) {
+export function learner(page, origin, company, current) {
   return async (id, replaces) => {
-    if (page.isDestroyed() || destination(origin, page.getURL()) !== 'inside') {
-      return { error: 'auth' };
+    if ((id && id !== company.id) || !(await current())) {
+      return { error: 'window' };
     }
-    const frame = page.mainFrame;
-    const args = [origin, id, replaces].map((value) => JSON.stringify(value) ?? 'undefined');
+    const args = [origin, company, replaces].map((value) => JSON.stringify(value) ?? 'undefined');
     const code = '(' + request.toString() + ')(' + args.join(',') + ')';
     const result = await page.executeJavaScriptInIsolatedWorld(1003, [{ code }]);
-    if (
-      page.isDestroyed() ||
-      page.mainFrame !== frame ||
-      destination(origin, page.getURL()) !== 'inside'
-    ) {
-      return { error: 'auth' };
+    if (!(await current())) {
+      return { error: 'window' };
     }
     return result;
   };
@@ -149,7 +148,7 @@ export class Subscription {
     try {
       const previous = this.#since;
       const state = await this.#read();
-      if (action === 'read' || state === 'auth' || state === 'failed') {
+      if (action === 'read' || state === 'auth' || state === 'failed' || state === 'window') {
         return state;
       }
       if (previous !== this.#since || this.#closed) {

@@ -30,6 +30,8 @@ function switcher(win, site, background) {
   Menu.buildFromTemplate(items).popup({ window: win, x: mac ? 80 : 12, y: 44 });
 }
 
+const failures = { offline: 'You’re offline', error: 'This page could not be opened' };
+
 export function barState(page, site, background) {
   return {
     ...state(page, site),
@@ -39,7 +41,11 @@ export function barState(page, site, background) {
     company: site.data.name,
     color: site.data.color,
     picture: site.picture,
-    ...(site.phase === 'offline' && { name: site.label(), reload: false }),
+    ...(failures[site.phase] && {
+      message: failures[site.phase],
+      name: site.label(),
+      reload: false,
+    }),
   };
 }
 

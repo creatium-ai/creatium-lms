@@ -31,13 +31,10 @@ function render(state) {
   today.title = 'Today and next' + (state.due ? ', due today or overdue' : '');
   today.setAttribute(label, today.title);
   document.body.style.setProperty('--surface-action', state.color || '');
-  const offline = state.phase === 'offline';
   document.querySelector('main').hidden = state.phase === 'ready';
   document.querySelector('header').hidden = state.phase === 'loading';
-  document.querySelector('h1').textContent = offline
-    ? 'You’re offline'
-    : state.company || 'Loading…';
+  document.querySelector('h1').textContent = state.message || state.company || 'Loading…';
   document.querySelector('main img').toggleAttribute('hidden', !state.company);
-  button('retry').hidden = !offline;
+  button('retry').hidden = !state.message;
 }
 window.bar.subscribe(render, () => button('find').focus());

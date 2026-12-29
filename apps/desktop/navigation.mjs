@@ -122,14 +122,16 @@ export async function loadSite(win, address) {
   }, 20000);
   try {
     await navigateTo(win, address);
-    return (
+    if (status >= 400) {
+      return 'error';
+    }
+    const allowed =
       !win.isDestroyed() &&
       status >= 200 &&
-      status < 400 &&
-      (destination(origin, page.getURL()) === 'inside' || auth.isHosted(page.getURL()))
-    );
+      (destination(origin, page.getURL()) === 'inside' || auth.isHosted(page.getURL()));
+    return allowed ? 'ready' : 'offline';
   } catch {
-    return false;
+    return status >= 400 ? 'error' : 'offline';
   } finally {
     page.off(navigated, record);
     clearTimeout(timer);
