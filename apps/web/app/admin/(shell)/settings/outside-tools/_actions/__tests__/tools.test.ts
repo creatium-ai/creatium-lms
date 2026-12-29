@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createPublicKey } from 'node:crypto';
 import type { LtiField, LtiToolChange } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -66,6 +67,32 @@ describe('adding a tool', () => {
     expect(api.createLtiTool).toHaveBeenCalledWith({ ...INPUT, custom: {}, allowedFields: [] });
     expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
   });
+
+  it.each(['single line', 'indented', 'blank lines'])(
+    'recognizes the same SPKI key with %s',
+    async (layout) => {
+      const exported = createPublicKey({
+        key: JSON.parse(INPUT.key.key),
+        format: 'jwk',
+      })
+        .export({ format: 'pem', type: 'spki' })
+        .toString();
+      const lines = exported.trim().split('\n');
+      const body = lines.slice(1, -1);
+      const pem =
+        layout === 'single line'
+          ? lines.join('')
+          : [
+              lines[0],
+              ...body.map((line) => (layout === 'indented' ? `  ${line}` : `${line}\n`)),
+              lines.at(-1),
+            ].join('\n');
+      api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
+      expect(await addTool({ ...INPUT, key: { ...INPUT.key, key: pem }, addKey: TOOL_ID })).toEqual(
+        { kind: 'added', tool: aTool({ keyUrl: null }) },
+      );
+    },
+  );
 
   it('logs the id only', async () => {
     api.createLtiTool.mockResolvedValue(ok(anLtiTool()));

@@ -19,7 +19,7 @@ vi.mock('../../../../_guard/admin-page', () => ({
 }));
 
 const open = async () => renderInTheme(await (Page as unknown as () => Promise<ReactNode>)());
-const color = () => screen.queryByRole('button', { name: 'Your own color, #7A1F2B' });
+const color = () => screen.queryByRole('button', { name: 'Main color, #7A1F2B' });
 
 afterEach(cleanup);
 

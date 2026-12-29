@@ -53,7 +53,7 @@
 }
 
 .course .go:hover {
-  background: color-mix(in srgb, var(--gold-on-teal) 88%, var(--on-teal));
+  background: var(--gold-on-teal);
 }
 
 /* The lesson that comes next stands under a thin line. */

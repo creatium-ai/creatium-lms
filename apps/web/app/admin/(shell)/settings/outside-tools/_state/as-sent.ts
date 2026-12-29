@@ -6,13 +6,24 @@ const listed = (values: readonly string[]): string => JSON.stringify([...values]
 const lines = (custom: Record<string, string>): string =>
   listed(Object.entries(custom).map((line) => JSON.stringify(line)));
 
+/** Put the public SPKI body on its own lines for Node's PEM reader. */
+function publicPem(text: string): string {
+  const body = /^-----BEGIN PUBLIC KEY-----([\s\S]+)-----END PUBLIC KEY-----$/u.exec(text)?.[1];
+  const base64 = body?.replace(/\s/gu, '');
+  if (!base64 || !/^[A-Za-z0-9+/]+={0,2}$/u.test(base64)) {
+    return text;
+  }
+  const lines = base64.match(/.{1,64}/gu)?.join('\n');
+  return `-----BEGIN PUBLIC KEY-----\n${lines}\n-----END PUBLIC KEY-----`;
+}
+
 /** The API returns a JWK even when the admin pasted a PEM public key. */
 function samePublicKey(stored: Record<string, string>, pasted: string): boolean {
   try {
     const text = pasted.trim();
     const sent = text.startsWith('{')
       ? createPublicKey({ key: JSON.parse(text) as JsonWebKey, format: 'jwk' })
-      : createPublicKey(text);
+      : createPublicKey(publicPem(text));
     return sent.equals(createPublicKey({ key: stored, format: 'jwk' }));
   } catch {
     return false;
