@@ -76,6 +76,8 @@ export const CreateCourseBody = z
     coverPhoto: CoverPhoto.nullable().optional(),
     /** Its lessons open one after another. Says nothing about a course that is one thing. */
     inOrder: z.boolean().optional(),
+    /** Made by the page for one course. Sent again, no second course is made. */
+    key: z.guid().toLowerCase().optional(),
     /** Nobody chose that photo, so a picture made for the course may take its place. */
     coverIsDefault: z.boolean().optional(),
   })
@@ -129,7 +131,7 @@ export const Course = z.object({
 });
 export type Course = z.infer<typeof Course>;
 
-const YesOrNo = z.enum(['true', 'false']).transform((value) => value === 'true');
+export const YesOrNo = z.enum(['true', 'false']).transform((value) => value === 'true');
 /**
  * True for the courses that open one thing of their own, such as an uploaded package. False for
  * those made of modules, and those that have nothing in them yet.

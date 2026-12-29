@@ -47,6 +47,7 @@ import { videoLimits } from './videos/settings.js';
 import { startNextCourses } from './next-courses/look.js';
 import { startPreviewSweep } from './modules/course-picture/sweep.js';
 import { startPageSweep } from './lesson-pages/sweep.js';
+import { startOldUploadSweep } from './scorm/package/old-uploads.js';
 import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
 
@@ -186,6 +187,7 @@ if (sampleCourses) {
   startReadyCourses(db, sampleCourses, logTo(logger));
 }
 startMoveLimit(db, pauseHours, logTo(logger));
+startOldUploadSweep(logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 

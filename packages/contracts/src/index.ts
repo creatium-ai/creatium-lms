@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export * from './access.js';
+export * from './attempts.js';
 export * from './mcp-settings.js';
 export * from './mcp-tools.js';
 export * from './api.js';
@@ -9,6 +10,7 @@ export * from './wiki.js';
 export * from './audit.js';
 export * from './ai-coach.js';
 export * from './brand.js';
+export * from './desktop-release.js';
 export * from './website-brand.js';
 export * from './company-sign-in.js';
 export * from './company-sign-up.js';

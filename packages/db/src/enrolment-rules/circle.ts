@@ -16,8 +16,11 @@ export interface Circle {
 }
 
 const wayTo = (cameFrom: ReadonlyMap<string, string | undefined>, course: string): string[] => {
-  const before = cameFrom.get(course);
-  return before === undefined ? [course] : [...wayTo(cameFrom, before), course];
+  const reversed: string[] = [];
+  for (let at: string | undefined = course; at !== undefined; at = cameFrom.get(at)) {
+    reversed.push(at);
+  }
+  return reversed.reverse();
 };
 
 /** The shortest way over the rules, with both ends. Undefined when there is none. */

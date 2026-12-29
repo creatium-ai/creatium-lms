@@ -1,7 +1,8 @@
 import { beginPoll, defer, firstCheck, readForMonitor } from './poll.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
-import { courseTitles } from './reader.mjs';
+import { visit, reminderDetails, scheduleRows } from './presentation.mjs';
 import { wantsReminders } from './account.mjs';
+import { saveName } from '../site-name.mjs';
 import {
   activeRows,
   collect,
@@ -31,8 +32,12 @@ export class Monitor {
     this.resume();
   }
 
-  resume() {
+  invalidate() {
     this.#read += 1;
+  }
+
+  resume() {
+    this.invalidate();
     this.#firstCheck = firstCheck(this.clock(), this.actions.random);
   }
 
@@ -55,7 +60,7 @@ export class Monitor {
     this.#notices.clear();
   }
 
-  deliver(verified = false) {
+  deliver(verified = false, items = []) {
     if (this.#removed) {
       return;
     }
@@ -68,30 +73,16 @@ export class Monitor {
     if ('needsCheck' in event) {
       return event.needsCheck;
     }
+    const company = this.site.id;
     const generation = this.#generation;
-    const notice = this.actions.show(event.title, () => {
-      if (generation === this.#generation) {
-        return this.visit(event);
-      }
-    });
+    const current = () => generation === this.#generation;
+    const notice = this.actions.show(
+      event.title,
+      () => current() && visit(this, event, company, current),
+      reminderDetails(event, items, this.clock()),
+    );
     this.#notices.add(notice);
     notice.once('close', () => this.#notices.delete(notice));
-  }
-
-  async visit(event) {
-    if (event.signIn) {
-      this.actions.open();
-      return;
-    }
-    const result = await this.refresh().catch(() => null);
-    if (!result) {
-      return;
-    }
-    const accessible = new Set(activeRows(this.site, this.clock()).map((item) => item.course.id));
-    const ids = event.ids.filter((id) => accessible.has(id));
-    if (ids.length) {
-      this.actions.open(ids.length === 1 ? '/courses/' + ids[0] : '/courses', result.id);
-    }
   }
 
   async refresh(automatic = false) {
@@ -102,25 +93,27 @@ export class Monitor {
     const read = ++this.#read;
     const current = () => generation === this.#generation && read === this.#read;
     const result = await readForMonitor(this, automatic, current);
-    if (!current()) {
+    if (!current() || result === undefined) {
       return null;
     }
-    if (!result && !this.site.id) {
-      return null;
-    }
-    if (!result || (this.site.id && this.site.id !== result.id)) {
-      this.reset(false, !result);
+    const home = this.site.homeId ?? this.site.id;
+    if (!result || (home && home !== result.id)) {
+      if (this.site.id) {
+        this.reset(false, !result);
+      }
       return null;
     }
     this.site.signedOut = false;
+    this.site.homeId = result.id;
     this.site.id = result.id;
+    saveName(this.site, result.name, this.actions.renamed);
     this.site.signInNeeded = false;
     this.site.failures = 0;
     this.#firstCheck = 0;
     const now = this.clock();
     updateCourses(this.site, result.items, now);
     this.site.next = nextCheck(now, this.actions.power());
-    this.deliver(true);
+    this.deliver(true, result.items);
     return result;
   }
 
@@ -174,19 +167,7 @@ export class Monitor {
     if (!batch) {
       return null;
     }
-    const titles = courseTitles(batch.items);
-    const reminders = new Map(this.site.alarms.map(({ key, at }) => [key, at]));
-    const rows = activeRows(this.site, this.clock()).filter((item) => item.dueAt);
-    const dated = new Map(rows.map((row) => [row.enrolmentId, row]));
-    return [...dated.values()]
-      .map((item) => ({
-        key: item.enrolmentId,
-        title: titles.get(item.enrolmentId) || 'Untitled course',
-        due: Date.parse(item.dueAt),
-        started: item.state === 'in_progress',
-        reminder: reminders.get(item.enrolmentId) ?? null,
-      }))
-      .sort((a, b) => a.due - b.due);
+    return scheduleRows(this.site, batch.items, this.clock());
   }
 
   async choose(key, at) {
