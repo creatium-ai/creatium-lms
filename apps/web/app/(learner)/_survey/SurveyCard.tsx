@@ -2,6 +2,7 @@
 
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
+import { LEARNER_CALLS, useCalls } from '../_course/calls';
 import { Focused } from '../_course/Focused';
 import { SURVEY_COPY as C, TROUBLE, whoSees } from './copy';
 import { QuestionField } from './QuestionField';
@@ -52,7 +53,12 @@ function Questions({ survey }: { survey: Survey }): JSX.Element | null {
 }
 
 /** What the course asks once it is completed. It never stands in the way of anything. */
-export function SurveyCard({ courseId, isDone }: SurveyCardProps): JSX.Element | null {
+export function SurveyCard(props: SurveyCardProps): JSX.Element | null {
+  // A preview must never read or submit the signed-in person's answers.
+  return useCalls() === LEARNER_CALLS ? <LearnerSurvey {...props} /> : null;
+}
+
+function LearnerSurvey({ courseId, isDone }: SurveyCardProps): JSX.Element | null {
   const survey = useSurvey(courseId, isDone);
   return survey.end === null ? (
     <Questions survey={survey} />
