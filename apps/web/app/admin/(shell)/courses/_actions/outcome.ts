@@ -13,6 +13,7 @@ export type Failure =
   | { kind: 'conflict' }
   /** The page showed a draft, and learners would get what was sent at once by now. */
   | { kind: 'published_meanwhile' }
+  | { kind: 'no_such_skill' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
   /** What the author chose in the tool's own window can no longer be saved. */
@@ -40,6 +41,7 @@ export function failureOf(failure: ApiFailure): Exclude<
   {
     kind:
       | 'published_meanwhile'
+      | 'no_such_skill'
       | 'not_in_library'
       | 'choice_expired'
       | 'tool_refused'
