@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
   attempts,
   courseItems,
@@ -52,6 +52,21 @@ export const lessonsSearched = (learner: Learner, blocked: string[] = []): SQL =
   where ${openTo(learner)} and not courses.has_modules
     and courses.kind is not null`;
 
+function withRules(db: Database, learner: Learner) {
+  // An old version or a removed lesson cannot restrict the current course.
+  return db
+    .select({ id: scormPackages.courseId })
+    .from(scormPackages)
+    .innerJoin(courseItems, currentPackage)
+    .where(
+      and(
+        eq(scormPackages.organisationId, learner.organisationId),
+        isNull(courseItems.removedAt),
+        sql`${scormPackages.lessonOrder}->'rule' is not null`,
+      ),
+    );
+}
+
 // Evaluate each course in display order, including lessons without packages.
 export async function lockedPackages(db: Database, learner: Learner) {
   const rows = await db
@@ -74,7 +89,13 @@ export async function lockedPackages(db: Database, learner: Learner) {
       and(eq(attempts.enrolmentId, enrolments.id), eq(attempts.itemId, courseItems.id)),
     )
     .leftJoin(scormAttempts, ownRun)
-    .where(and(openTo(learner), isNull(courseItems.removedAt)))
+    .where(
+      and(
+        openTo(learner),
+        or(courses.inOrder, inArray(courses.id, withRules(db, learner))),
+        isNull(courseItems.removedAt),
+      ),
+    )
     .orderBy(courseModules.position, courseItems.position);
   const grouped = new Map<string, (OrderedLesson & { inOrder: boolean })[]>();
   for (const row of rows) {

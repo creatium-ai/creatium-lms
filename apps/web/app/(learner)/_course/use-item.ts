@@ -45,7 +45,8 @@ export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
   const { courseId } = now;
   const { launchItem, readOutline, coverOf } = useCalls();
   const itemId = item.id;
-  const checkOrder = needsOrderCheck(now);
+  // Package verdicts arrive with a fresh outline, including changes during review.
+  const checkOrder = item.state !== 'completed' && needsOrderCheck(now);
   const launch = useCallback(
     async (openIn?: LinkOpening) => launched(await launchItem(courseId, itemId, openIn)),
     [launchItem, courseId, itemId, launched],
