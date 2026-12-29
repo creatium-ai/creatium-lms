@@ -13,6 +13,17 @@ import { LearnerModulesPage } from '../../../pages/learner-modules-page';
 const PREVIEW = `/courses/${COURSES.divided}/preview`;
 const LOCKED = `${PREVIEW}/items/${LAB_ID}`;
 const NOTHING_SAVED = 'Preview. Nothing is saved.';
+// The page of a course in Studio. The other looks give it more.
+const NARROWEST = 720;
+
+/** The frame of a look centers its pages: one that says no width gets as narrow as its words. */
+async function expectFullWidth({ main }: LearnerModulesPage): Promise<void> {
+  const parts = [main, main.locator(':scope > *').first(), main.locator(':scope > *').last()];
+  const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
+  const [room, note, course] = boxes.map((box) => box!.width);
+  expect(course, 'width of the course').toBeGreaterThanOrEqual(Math.min(room, NARROWEST) - 1);
+  expect(Math.abs(note - course), `note ${note} px, course ${course} px`).toBeLessThanOrEqual(1);
+}
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -32,7 +43,10 @@ for (const look of ['studio', 'paper', 'atlas'] as const) {
     const anyway = learner.button('Open it anyway');
 
     await learner.open(PREVIEW);
-    await atEverySize(page, () => expect(note).toBeVisible());
+    await atEverySize(page, async () => {
+      await expect(note).toBeVisible();
+      await expectFullWidth(learner);
+    });
     await learner.open(LOCKED);
     await atEverySize(page, async () => {
       await expect(note).toBeVisible();
