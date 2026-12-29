@@ -34,6 +34,7 @@ const drive: ConnectorAppState = {
   savedAt: null,
   people: 0,
   lastSyncedAt: null,
+  refused: false,
 };
 const added = {
   uses: 'own',
@@ -80,6 +81,21 @@ describe('what the page shows', () => {
     expect(card('Google Drive').queryByRole('button', { name: /^Connect/ })).toBeNull();
     expect(card('Jira').getByRole('button', { name: 'Connect Jira' })).toBeTruthy();
     expect(card('Jira').queryByRole('button', { name: /^Actions/ })).toBeNull();
+  });
+
+  it.each<[string, Partial<ConnectorAppState>, string]>([
+    ['its own app', { ...added, refused: true }, 'Not working: check the secret'],
+    [
+      'the ready-made app',
+      { ...added, uses: 'ready_made', clientId: null, readyMade: true, refused: true },
+      'Not working',
+    ],
+  ])('says so when the provider refuses %s', async (_, state, text) => {
+    answer(state, added);
+    await open();
+    expect(card('Google Drive').getByText(text)).toBeTruthy();
+    expect(card('Google Drive').queryByText('Open to learners')).toBeNull();
+    expect(card('Jira').getByText('Open to learners')).toBeTruthy();
   });
 
   it('is named after its tab, and says the sources only read', async () => {

@@ -6,6 +6,8 @@ export interface Source {
   name: string;
   added: boolean;
   lastSyncedAt: string | null;
+  /** The provider refused the app itself at the latest read. */
+  refused: boolean;
   people: number;
   clientId: string | null;
   /** It can be turned on without entering anything. */

@@ -53,6 +53,7 @@ const savedOf = (app: ConnectorApp | undefined) => ({
   savedAt: app?.savedAt.toISOString() ?? null,
   people: app?.people ?? 0,
   lastSyncedAt: app?.lastSyncedAt?.toISOString() ?? null,
+  refused: app?.refused ?? false,
 });
 
 function registerList(api: Api, db: () => Database, { personal }: Connectors): void {

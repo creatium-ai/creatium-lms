@@ -3,11 +3,11 @@
 import { Button, Lozenge, Menu } from '@open-lms/maker-ui';
 import { useEffect, useState, type JSX } from 'react';
 import { timeAgo } from '../../../../_ui/time-ago';
-import { readsText, usedBy } from './copy';
+import { notWorkingText, readsText, usedBy } from './copy';
 import { Logo } from './logos';
 import { Problem } from './Problem';
 import * as S from './styles';
-import { isLost, type Source } from './sources';
+import type { Source } from './sources';
 import { cardId } from './useCardFocus';
 
 const LOGO_SIZE = 28;
@@ -38,21 +38,18 @@ function LastSync({ at }: { at: string | null }): JSX.Element {
   return <time dateTime={at}>{now === null ? null : `Synced ${timeAgo(at, now)}`}</time>;
 }
 
-const Added = ({ source }: { source: Source }): JSX.Element => (
-  <S.Facts>
-    {isLost(source) ? (
-      <Lozenge tone="warning" dot>
-        Not working
+function Added({ source }: { source: Source }): JSX.Element {
+  const problem = notWorkingText(source);
+  return (
+    <S.Facts>
+      <Lozenge tone={problem === null ? 'success' : 'warning'} dot>
+        {problem ?? 'Open to learners'}
       </Lozenge>
-    ) : (
-      <Lozenge tone="success" dot>
-        Open to learners
-      </Lozenge>
-    )}
-    <span>{usedBy(source)}</span>
-    <LastSync at={source.lastSyncedAt} />
-  </S.Facts>
-);
+      <span>{usedBy(source)}</span>
+      <LastSync at={source.lastSyncedAt} />
+    </S.Facts>
+  );
+}
 
 interface ActionProps extends CardActions {
   source: Source;

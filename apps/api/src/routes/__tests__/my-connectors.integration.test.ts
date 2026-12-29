@@ -313,6 +313,48 @@ describe('after connecting', () => {
     expect(await mine(ada)).toMatchObject([{ status: 'connected', problem: null }]);
   });
 
+  it('tells the admin that the app is refused, until a secret that works is saved', async () => {
+    const refused = async () => {
+      const { body } = await request(server.app).get(APPS).set(as(admin)).expect(200);
+      return body.items[0].refused;
+    };
+    const readAgain = async (by: Caller) => {
+      await request(server.app).post(`${DRIVE}/sync`).set(as(by)).expect(202);
+      await sync();
+    };
+    expect(await refused()).toBe(false);
+    await connect(ada, 'ada');
+    await connect(bo, 'bo');
+    await sync();
+    expect(await refused()).toBe(false);
+
+    google.app.clientSecret = 'new-at-google';
+    await readAgain(ada);
+    expect(await refused()).toBe(true);
+
+    await saveApp().expect(204);
+    expect(await refused()).toBe(false);
+    // Nobody has to ask for it: saving the app is enough.
+    await sync();
+    expect(await mine(ada)).toMatchObject([{ status: 'connected', problem: null, records: 3 }]);
+    expect(await refused()).toBe(false);
+  });
+
+  it('does not call the app refused for what is wrong with one account or with Google', async () => {
+    const refused = async () =>
+      (await request(server.app).get(APPS).set(as(admin)).expect(200)).body.items[0].refused;
+    await connect(ada, 'ada');
+    google.tokens.clear();
+    await sync();
+    expect(await mine(ada)).toMatchObject([{ problem: 'key_refused' }]);
+    expect(await refused()).toBe(false);
+    await connect(bo, 'bo');
+    google.fail = { status: 500, body: {} };
+    await sync();
+    expect(await mine(bo)).toMatchObject([{ problem: 'unavailable' }]);
+    expect(await refused()).toBe(false);
+  });
+
   it('deletes and revokes the account of someone who is deactivated, and nobody else’s', async () => {
     await connect(ada, 'ada');
     await connect(bo, 'bo');

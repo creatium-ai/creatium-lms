@@ -41,7 +41,7 @@ const held = ({ id, claim }: DueConnection) =>
   );
 
 // The account of someone who was deactivated is not read any more.
-const stillWanted = (db: Database) =>
+export const stillWanted = (db: Database) =>
   or(
     isNull(connectorConnections.userId),
     exists(

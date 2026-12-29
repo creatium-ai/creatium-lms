@@ -39,6 +39,14 @@ const people = (count: number): string => `${count} ${count === 1 ? 'person' : '
 export const usedBy = ({ people: count }: Source): string =>
   count === 0 ? 'Nobody yet' : people(count);
 
+/** What is wrong with the app of one that is on, or null. A ready-made one has no secret here. */
+export function notWorkingText(source: Source): string | null {
+  if (source.refused && source.uses === 'own') {
+    return 'Not working: check the secret';
+  }
+  return source.refused || isLost(source) ? 'Not working' : null;
+}
+
 export const addedText = ({ name }: Source): string =>
   `${name} is added. Connect your own account to check that it works.`;
 
