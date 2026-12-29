@@ -21,6 +21,7 @@ const invalid = (path: string, message: string) =>
 
 type Addresses = Pick<LtiToolInput, 'loginUrl' | 'redirectUris' | 'targetLinkUri'> & {
   'key.url'?: string;
+  deepLinkUrl?: string;
 };
 
 // Launches carry an id_token and tokens a bearer secret: in the clear, anyone on the way has them.
@@ -60,6 +61,7 @@ export async function toToolValues(
       loginUrl: rest.loginUrl,
       redirectUris: rest.redirectUris,
       targetLinkUri: rest.targetLinkUri,
+      deepLinkUrl: rest.deepLinkUrl ?? undefined,
       'key.url': key?.kind === 'jwks_url' ? key.url : undefined,
     },
     settings,
@@ -75,6 +77,7 @@ export function toLtiTool(row: LtiToolRow, settings: LtiSettings): LtiTool {
     loginUrl: row.loginUrl,
     redirectUris: row.redirectUris,
     targetLinkUri: row.targetLinkUri,
+    ...(row.deepLinkUrl && { deepLinkUrl: row.deepLinkUrl }),
     key: row.publicJwk
       ? { kind: 'public_key', key: row.publicJwk }
       : { kind: 'jwks_url', url: row.jwksUrl as string },

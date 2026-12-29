@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLibraryItem } from '../../../../../../test/library';
 import { addLibraryItem, type LibraryItem } from '../../../../../_api/library';
 import { FIELD_ERRORS } from '../../_form/form-copy';
+import { addTool } from '../add-tool-action';
 import { addItem } from '../add-item';
 import { ITEM_ERRORS, SERVER_URL_ERROR } from '../copy';
 import { EMPTY_ITEM } from '../item-form';
@@ -142,4 +143,24 @@ describe('adding to the library', () => {
     expect(await addItem(PAGE)).toEqual({ kind: 'unreachable' });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+});
+
+it('adds a verified choice by reference and refuses browser-supplied launch parameters', async () => {
+  const content = {
+    kind: 'lti',
+    toolId: crypto.randomUUID(),
+    choiceId: crypto.randomUUID(),
+    url: PAGE.url,
+  };
+  const item = { title: 'Maps', content };
+  expect(await addTool({ ...item, content: { ...content, custom: { activity: 'two' } } })).toBe(
+    false,
+  );
+  expect(addLibraryItem).not.toHaveBeenCalled();
+  expect(await addTool(item)).toBe(false);
+  const key = crypto.randomUUID();
+  expect(await addTool({ ...item, key })).toBe(true);
+  expect(sent()?.key).toBe(key);
+  expect(sent()?.content).toEqual(content);
+  expect(revalidatePath).toHaveBeenCalledWith('/admin/courses/library');
 });

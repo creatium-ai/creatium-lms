@@ -88,6 +88,7 @@ export interface ItemValues {
   launchTargetId: string | null;
   /** Only a tool has one: the tool its address belongs to. */
   ltiToolId: string | null;
+  ltiParams?: string | null;
   /** Only a link has one: what someone does there. */
   activity: LinkActivityName | null;
   /** Only a link can open in a frame. */

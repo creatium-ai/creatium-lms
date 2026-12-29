@@ -1,5 +1,6 @@
 import { type Database, readOnly, type UploadLimits } from '@open-lms/db';
 import { type Api } from '../http/route.js';
+import { toolsAreOff } from '../lti/opens-at.js';
 import { type LtiContext } from '../lti/context.js';
 import { type PictureMaker } from '../modules/course-picture/settings.js';
 import { type ScormContent } from '../scorm/launch.js';
@@ -66,8 +67,9 @@ export function registerContentRoutes(
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
   registerMadePictureRoutes(api, db, maker);
   registerCoursePictureRoutes(api, db);
-  const { maxBytes: maxVideoBytes } = videoLimits;
-  registerCourseFileRoutes(api, db, { packages: scorm?.store, videos: media, maxVideoBytes });
+  const settings = toolsAreOff(lti) ? undefined : lti().settings;
+  const stores = { packages: scorm?.store, videos: media, maxVideoBytes: videoLimits.maxBytes };
+  registerCourseFileRoutes(api, db, { ...stores, settings });
   registerCourseModuleRoutes(api, db, lti);
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);

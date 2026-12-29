@@ -724,6 +724,8 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /admin/lti/tools': at(() => '/admin/lti/tools'),
   'GET /lti-tools': at(() => '/lti-tools'),
+  'POST /lti-tools/:toolId/choices': at((a) => `/lti-tools/${a.ltiTool}/choices`),
+  'GET /lti-choices/:choiceId': at((a) => `/lti-choices/${a.ltiChoice}`),
   'GET /admin/lti/tools/:toolId': at((a) => `/admin/lti/tools/${a.ltiTool}`),
   'PATCH /admin/lti/tools/:toolId': at(
     (a) => `/admin/lti/tools/${a.ltiTool}`,

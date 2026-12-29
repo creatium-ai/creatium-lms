@@ -13,6 +13,7 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.companySignUps, is: 'sign_in', why: 'a sign-up that waits for its code' },
   { table: schema.companySignUpWrongCodes, is: 'sign_in', why: 'limits guessing of codes' },
   { table: schema.connectorSignIns, is: 'sign_in', why: 'somebody on their way to a service' },
+  { table: schema.ltiChoices, is: 'short_lived', why: OPENS },
   { table: schema.ltiLaunches, is: 'short_lived', why: OPENS },
   { table: schema.scormLaunches, is: 'short_lived', why: OPENS },
   { table: schema.cmi5Launches, is: 'short_lived', why: OPENS },
