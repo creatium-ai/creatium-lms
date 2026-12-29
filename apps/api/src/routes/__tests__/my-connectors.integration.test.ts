@@ -297,6 +297,18 @@ describe('after connecting', () => {
     expect(await mine(ada)).toMatchObject([{ status: 'connected' }]);
   });
 
+  it('asks me to connect again as soon as the company changes to another app', async () => {
+    await connect(ada, 'ada');
+    await sync();
+    await saveApp().expect(204);
+    expect(await mine(ada)).toMatchObject([{ status: 'connected', problem: null }]);
+    google.otherApp = { clientId: 'another-client', clientSecret: 'another-secret' };
+    await saveApp(google.otherApp).expect(204);
+    expect(await mine(ada)).toMatchObject([
+      { status: 'needs_reconnecting', problem: 'key_refused', records: 3 },
+    ]);
+  });
+
   it('recovers by itself once the admin fixes the app secret', async () => {
     await connect(ada, 'ada');
     await sync();

@@ -84,23 +84,19 @@ export async function findApp(
     : { provider, clientId, sealedKey, sealedWith };
 }
 
-// JavaScript keeps milliseconds and the database more, so the times are compared here.
-async function isAsSeen(
-  tx: Transaction,
-  organisationId: string,
-  provider: string,
-  seen: SeenApp,
-): Promise<boolean> {
-  if (seen === undefined) {
-    return true;
-  }
+/** The app that is there now, held until the change is made. */
+async function holdApp(tx: Transaction, organisationId: string, provider: string) {
   const [app] = await tx
-    .select({ savedAt: connectorApps.savedAt })
+    .select({ savedAt: connectorApps.savedAt, clientId: connectorApps.clientId })
     .from(connectorApps)
     .where(appOf(organisationId, provider))
     .for('update');
-  return app?.savedAt.getTime() === seen?.getTime();
+  return app as typeof app | undefined;
 }
+
+// JavaScript keeps milliseconds and the database more, so the times are compared here.
+const isAsSeen = (app: { savedAt: Date } | undefined, seen: SeenApp): boolean =>
+  seen === undefined || app?.savedAt.getTime() === seen?.getTime();
 
 /** Which app that is there already is written over. */
 function replaces({ clientId }: SavedApp, seen: SeenApp): SQL | undefined {
@@ -113,8 +109,8 @@ function replaces({ clientId }: SavedApp, seen: SeenApp): SQL | undefined {
 }
 
 /**
- * Saves the app, or replaces it. People stay connected when only its secret is new. Changing between
- * an own app and the ready-made one makes them connect again.
+ * Saves the app, or replaces it. People stay connected when only its secret is new. Changing to
+ * another app, an own one or the ready-made one, makes them connect again.
  */
 export function saveApp(
   db: Database,
@@ -129,7 +125,8 @@ export function saveApp(
     if (!(await openScene(tx, actor, policy))) {
       return 'not_allowed';
     }
-    if (!(await isAsSeen(tx, actor.organisationId, provider, seen))) {
+    const before = await holdApp(tx, actor.organisationId, provider);
+    if (!isAsSeen(before, seen)) {
       return 'changed';
     }
     const [saved] = await tx
@@ -144,7 +141,7 @@ export function saveApp(
     if (!saved) {
       return seen === null ? 'changed' : 'saved';
     }
-    await endOthers(tx, actor.organisationId, app);
+    await endOthers(tx, actor.organisationId, { ...app, before: before?.clientId });
     await recordAudit(tx, actor, {
       action: 'connector_app.saved',
       targetId: saved.id,
@@ -166,7 +163,7 @@ export function removeApp(
     if (!(await openScene(tx, actor, policy))) {
       return 'not_allowed';
     }
-    if (!(await isAsSeen(tx, actor.organisationId, provider, seen))) {
+    if (!isAsSeen(await holdApp(tx, actor.organisationId, provider), seen)) {
       return 'changed';
     }
     const [removed] = await tx

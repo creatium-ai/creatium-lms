@@ -71,6 +71,9 @@ and what was read, along with the client ID and secret. Adding it again brings n
 people connect again. When another admin changed one since the page was opened, nothing is saved and
 the page says so.
 
+A sign-in works only with the app it was made through. So with another client ID, everyone is asked
+to connect again at once. With only a new secret, people stay connected.
+
 ### Google Drive (`google_drive`)
 
 1. In a Google Cloud project of the company, turn on the Google Drive API. On the consent screen,
