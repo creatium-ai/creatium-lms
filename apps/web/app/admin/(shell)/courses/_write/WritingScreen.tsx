@@ -19,6 +19,8 @@ export interface WritingScreenProps {
   renamed?: Renamed;
   /** An existing lesson was loaded and the title still matches it. */
   hasSavedPage?: boolean;
+  /** False while the course does not have it yet: the words are kept, and the course is not. */
+  isInCourse?: boolean;
   packing?: Packing;
   /** Reads the page again, for what someone else saved. */
   onReread: () => void;
