@@ -1,19 +1,16 @@
-import type { Failure } from '../_actions/outcome';
 import type { FormValues } from '../_form/course-form';
 
-/** Advance only fields edited here. Other authors' unrelated changes must stay untouched. */
-export function nextBaseline(before: FormValues, typed: FormValues, failure: Failure) {
-  if (failure.kind === 'category_moved') {
-    return { ...before, category: failure.category };
-  }
-  if (failure.kind !== 'changed_meanwhile' || !failure.now) {
-    return undefined;
-  }
-  const next = { ...before };
-  for (const key of ['title', 'description', 'objectives', 'category'] as const) {
-    if (typed[key] !== before[key]) {
-      next[key] = failure.now.initial[key];
+/** Adopt a colleague's changes only where the wizard knows the original value and left it alone. */
+export function adoptUntouched(values: FormValues, now: FormValues, before?: FormValues) {
+  const next = { ...values };
+  let hasOthers = false;
+  if (before) {
+    for (const field of ['title', 'description', 'objectives', 'category'] as const) {
+      if (values[field] === before[field] && values[field] !== now[field]) {
+        next[field] = now[field];
+        hasOthers = true;
+      }
     }
   }
-  return next;
+  return { values: next, hasOthers };
 }

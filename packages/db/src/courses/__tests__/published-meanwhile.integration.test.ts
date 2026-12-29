@@ -108,8 +108,13 @@ describe('a picture of their own for a draft that is published by now', () => {
     const id = await seed(true);
     await send(id);
     const version = await versionOf(id);
-    expect(await send(id, false)).toEqual({ status: 'published_meanwhile' });
-    expect(await send(id, true)).toEqual({ status: 'changed_meanwhile', fields: ['coverVersion'] });
+    const replacement = { ...picture, bytes: Buffer.from('replacement') };
+    const replace = (wasPublished: boolean) =>
+      saveCoursePicture(t.db, unnamed(org), id, replacement, { coverVersion: null, wasPublished });
+
+    expect(await send(id, false)).toMatchObject({ id, coverVersion: version });
+    expect(await replace(false)).toEqual({ status: 'published_meanwhile' });
+    expect(await replace(true)).toEqual({ status: 'changed_meanwhile', fields: ['coverVersion'] });
     expect(await versionOf(id)).toBe(version);
     expect(await findCoursePicture(t.db, org, id)).toMatchObject({ version });
   });

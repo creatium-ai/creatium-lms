@@ -35,7 +35,7 @@ export const FirstHead = ({ at }: { at: RefObject<HTMLHeadingElement | null> }):
 
 export interface FirstLessonProps {
   busy: boolean;
-  /** Asks for a lesson: a link of that kind, or a pick from the library. */
+  /** Asks for a lesson: a link of that kind, a page to write, or a pick from the library. */
   onAdd: (lesson: Lesson) => void;
 }
 
@@ -58,9 +58,14 @@ export function FirstLesson({ busy, onAdd }: FirstLessonProps): JSX.Element {
           <ChoiceCard key={choice.kind} {...{ choice, busy, onAdd }} />
         ))}
       </S.Choices>
-      <Button variant="secondary" disabled={busy} onClick={() => onAdd('library')}>
-        {C.library}
-      </Button>
+      <S.Others>
+        <Button variant="secondary" disabled={busy} onClick={() => onAdd('page')}>
+          {C.write}
+        </Button>
+        <Button variant="secondary" disabled={busy} onClick={() => onAdd('library')}>
+          {C.library}
+        </Button>
+      </S.Others>
     </S.First>
   );
 }

@@ -139,11 +139,22 @@ export async function saveCoursePicture(
   let changed = false;
   const saved = await unlessLive(db, (tx) =>
     changeCoverIn(tx, actor, courseId, async (_, course) => {
-      refuseUnseen(course.published, wasPublished);
       if (coverVersion !== undefined && course.coverVersion !== coverVersion) {
+        // A replay after a lost answer changes nothing, even if the course is now live.
+        const stored = await findCoursePicture(tx, actor.organisationId, courseId);
+        if (
+          stored &&
+          stored.version === course.coverVersion &&
+          stored.contentType === picture.contentType &&
+          stored.bytes.equals(picture.bytes)
+        ) {
+          return {};
+        }
+        refuseUnseen(course.published, wasPublished);
         changed = true;
         return {};
       }
+      refuseUnseen(course.published, wasPublished);
       return putPicture(tx, actor.organisationId, courseId, picture);
     }),
   );

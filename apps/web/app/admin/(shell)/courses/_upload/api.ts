@@ -4,7 +4,10 @@ import { UploadRefusal } from '../../../../_api/upload-refusal';
 import { Course } from '../../../../_api/course-shape';
 import { putFile } from './put-file';
 
-/** One of the API's codes, or `unreachable`, `unexpected`, `blocked`, `over_limit` or `file_unreadable`. */
+/**
+ * One of the API's codes, or `unreachable`, `unexpected`, `blocked`, `over_limit`, `file_unreadable`
+ * or `published_meanwhile`.
+ */
 export interface UploadProblem {
   code: string;
   limit?: number;
@@ -13,7 +16,8 @@ export type Answer<T> = { ok: true; data: T } | ({ ok: false } & UploadProblem);
 
 export interface UploadApi {
   read: (uploadId: string) => Promise<Answer<VideoUpload>>;
-  complete: (uploadId: string) => Promise<Answer<Course>>;
+  /** `wasPublished`: whether the page showed a published course. */
+  complete: (uploadId: string, wasPublished?: boolean) => Promise<Answer<Course>>;
   /** Sends one part. `onSent` hears how many of its bytes have left so far. */
   send: (
     part: PartToSend,
@@ -33,6 +37,8 @@ const uploadPath = (id: string): string => `${ROOT}/video-uploads/${encodeURICom
 const coursePath = (id: string): string =>
   `${ROOT}/courses/${encodeURIComponent(id)}/video-uploads`;
 
+/** The course was a draft on the page. The video goes in once the person knows that it is live. */
+export const PUBLISHED_MEANWHILE = 'published_meanwhile';
 const UNREACHABLE = { ok: false, code: 'unreachable' } as const;
 
 const TOO_LARGE = 413;
@@ -44,8 +50,9 @@ const FOR_NOW = new Set([408, 429]);
 function problemOf(status: number, json: unknown): UploadProblem {
   const refusal = UploadRefusal.safeParse(json);
   if (refusal.success) {
-    const { code, limit } = refusal.data.error;
-    return { code, limit };
+    const { code, limit, paths } = refusal.data.error;
+    const isLive = code === 'conflict' && paths?.includes('wasPublished');
+    return { code: isLive ? PUBLISHED_MEANWHILE : code, limit };
   }
   return { code: status >= 400 && status < 500 && !FOR_NOW.has(status) ? 'blocked' : 'unexpected' };
 }
@@ -101,6 +108,9 @@ const send: UploadApi['send'] = async ({ uploadId, partNumber, bytes }, onSent, 
 
 export const browserApi: UploadApi = {
   read: (id) => call('GET', uploadPath(id), VideoUpload),
-  complete: (id) => call('POST', `${uploadPath(id)}/complete`, Course),
+  complete: (id, wasPublished) => {
+    const seen = wasPublished === undefined ? '' : `?wasPublished=${wasPublished}`;
+    return call('POST', `${uploadPath(id)}/complete${seen}`, Course);
+  },
   send,
 };

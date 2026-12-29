@@ -7,7 +7,6 @@ import {
   UpdateCourseBody,
 } from '@open-lms/contracts';
 import {
-  createCourse,
   deleteCourse,
   findCourse,
   updateCourse,
@@ -26,7 +25,6 @@ import {
   hasDefaultPicture,
   logChanged,
   logCreated,
-  noSuchTool,
   seenOf,
   valuesOf,
 } from './course-content.js';
@@ -34,6 +32,7 @@ import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
 import { notDeleted } from './course-not-deleted.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
+import { courseOfRequest } from './course-try.js';
 import { registerCoursePublishing } from './course-publishing.js';
 import { publishedMeanwhile, REFUSED, refusedChange } from './course-refused.js';
 import { noSuchCourse } from './course-shapes.js';
@@ -65,26 +64,18 @@ function registerCreate(api: Api, db: GetDb, lti: () => LtiContext, onNew?: OnNe
     body: CreateCourseBody,
     response: Course,
     status: 201,
-    errors: ['lti_unavailable', 'company_categories_limit'],
+    errors: ['conflict', 'lti_unavailable', 'company_categories_limit'],
     handler: async ({ principal, requestId, body, log }) => {
       if (body.content?.kind === 'video' && body.content.url === undefined) {
         throw new ApiError('conflict', REFUSED.no_file);
       }
-      const course = await createCourse(db(), actorOf(principal, requestId), {
-        title: body.title,
-        description: body.description || null,
-        objectives: body.objectives,
-        category: body.category || null,
-        content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
-        thumbnailUrl: body.thumbnailUrl,
-        coverPhoto: body.coverPhoto,
-        inOrder: body.inOrder,
-      });
-      if (!course) {
-        throw noSuchTool();
+      const content = body.content ? await valuesOf(db, principal, body.content, lti) : null;
+      const actor = actorOf(principal, requestId);
+      const { course, isNew } = await courseOfRequest(db(), actor, body, content);
+      if (isNew) {
+        logCreated(log, course);
+        onNew?.(course, { principal, requestId, log, isDefault: hasDefaultPicture(body) });
       }
-      logCreated(log, course);
-      onNew?.(course, { principal, requestId, log, isDefault: hasDefaultPicture(body) });
       return describeCourse(db(), course);
     },
   });

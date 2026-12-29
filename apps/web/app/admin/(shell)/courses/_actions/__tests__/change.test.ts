@@ -22,7 +22,8 @@ import { saveCoursePicture } from '../../../../../_api/course-pictures';
 import { defaultPhotoOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
-import { addCourse, addToolCourse, changeCourse, sendPicture } from '../change';
+import { addCourse, addToolCourse } from '../add-course';
+import { changeCourse, sendPicture } from '../change';
 import { publishCourse } from '../publish';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -75,6 +76,25 @@ describe('adding a course that opens an outside tool', () => {
     expect(createToolCourse).not.toHaveBeenCalled();
   });
 
+  it('passes the chosen activity through and reports an expired choice', async () => {
+    const content = {
+      kind: 'lti',
+      toolId: TOOL_ID,
+      choiceId: 'c1879d31-d319-45d5-b45c-7b433a27116c',
+      url: 'https://tool.example.org/launch',
+    };
+    vi.mocked(createToolCourse).mockResolvedValueOnce({ ok: true, data: aToolCourse() });
+    expect(await addToolCourse(VALUES, content)).toEqual({ kind: 'saved', id: aToolCourse().id });
+    expect(createToolCourse).toHaveBeenCalledWith(expect.objectContaining({ content }));
+
+    vi.mocked(createToolCourse).mockResolvedValueOnce({
+      ok: false,
+      kind: 'invalid',
+      paths: ['body.content.choiceId'],
+    });
+    expect(await addToolCourse(VALUES, content)).toEqual({ kind: 'choice_expired' });
+  });
+
   it('tells a tool that is gone from a field that is wrong', async () => {
     refuse(['content.url']);
     const link = { kind: 'lti', toolId: TOOL_ID, url: 'http://tool.example.org/' };
@@ -98,6 +118,41 @@ describe('adding a course that opens an outside tool', () => {
 });
 
 describe('adding a course', () => {
+  it('sends the key of the try, and takes a deleted one for a course that is gone', async () => {
+    const key = crypto.randomUUID();
+    vi.mocked(createCourse).mockResolvedValue({ ok: false, kind: 'conflict' });
+    expect(await addCourse(VALUES, key)).toEqual({ kind: 'gone' });
+    expect(createCourse).toHaveBeenCalledWith(expect.objectContaining({ key }));
+  });
+
+  const KEY = crypto.randomUUID();
+  const made = (changes: Parameters<typeof aCourse>[0] = {}) =>
+    aCourse({
+      title: 'Price talk',
+      description: null,
+      content: { kind: 'link', url: 'https://learn.example.org/p', completionRule: 'on_confirm' },
+      ...changes,
+    });
+
+  it('says a course sent with a key is saved when it has what was sent', async () => {
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: made() });
+    expect(await addCourse(VALUES, KEY)).toEqual({ kind: 'saved', id: COURSE_ID });
+  });
+
+  it.each([
+    ['name', { title: 'Theirs now' }],
+    ['description', { description: 'Their line.' }],
+    ['category', { category: 'Sales' }],
+    ['content', { content: null }],
+  ])('says it changed meanwhile when the %s is not what was sent', async (_name, changes) => {
+    const data = made(changes);
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data });
+    expect(await addCourse(VALUES, KEY)).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { course: { id: COURSE_ID, title: data.title } },
+    });
+  });
+
   it('creates it as the form says and goes to it', async () => {
     vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aCourse() });
     expect(await addCourse(VALUES)).toEqual({ kind: 'saved', id: COURSE_ID });

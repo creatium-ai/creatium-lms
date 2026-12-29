@@ -5,7 +5,9 @@ import {
   checkCompanyStorage,
   type AuditActor,
   type Database,
+  expectFiles,
   type LessonsRefusal,
+  renewExpectedFiles,
 } from '@open-lms/db';
 import { ApiError, reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
@@ -25,6 +27,8 @@ import { PackageRefused } from '../scorm/package/problems.js';
 import { MAX_UPLOADS_OF_ONE, receiveUpload, type UploadRules } from '../scorm/package/receive.js';
 import { type StoredFile } from '../scorm/package/store-files.js';
 import { type ObjectStore } from '../storage/object-store.js';
+import { tookTooLong } from '../storage/storage-errors.js';
+import { keepPackage } from './keep-package.js';
 import { type AskedPlace, type Place, refusedPlace } from './package-place.js';
 
 /** What the record of every package holds, of whichever kind. */
@@ -121,6 +125,12 @@ export const uploadRules = (owner: string): UploadRules => ({
   ...(companiesSignUp(process.env) ? { mostOfOwner: MAX_UPLOADS_OF_ONE } : {}),
 });
 
+async function renewPackage(db: Database, organisationId: string, prefix: string): Promise<void> {
+  if (!(await renewExpectedFiles(db, organisationId, prefix))) {
+    throw tookTooLong();
+  }
+}
+
 /** Unpacks an upload and puts it in its place. Files no record points to are removed. */
 async function addPackage<L extends Launchable, R extends PackageRow, S>(
   upload: PackageUpload<L, R, S>,
@@ -130,37 +140,34 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
 ): Promise<Taken<R>> {
   const { actor, courseId, deletionSeen, packageSeen, store, target } = into;
   const id = randomUUID();
-  const prefix = packagePrefix(upload.kind, actor.organisationId, courseId, id);
+  const { organisationId } = actor;
+  const prefix = packagePrefix(upload.kind, organisationId, courseId, id);
   const onLeftover = leftover(upload.kind, into, id);
-  const roomFor = (bytes: number) => checkCompanyStorage(db, actor.organisationId, bytes);
+  const roomFor = (bytes: number) => checkCompanyStorage(db, organisationId, bytes);
   await roomFor(body.length ?? 1);
-  const received = await receiveUpload(body, uploadRules(actor.organisationId));
+  const received = await receiveUpload(body, uploadRules(organisationId));
   const imported = await importPackage({
     zipPath: received.path,
     manifest: upload.manifest,
-    beforeStore: (found) => {
+    beforeStore: async (found) => {
       upload.check?.(found, into);
-      return roomFor(found.totalBytes);
+      await roomFor(found.totalBytes);
+      await expectFiles(db, organisationId, [prefix]);
     },
+    renew: () => renewPackage(db, organisationId, prefix),
     store,
     prefix,
     onLeftover,
   }).finally(() => received.discard());
-  let kept = false;
-  try {
+  return keepPackage(db, { store, organisationId, prefix, onLeftover }, async (tx) => {
     const ids = { id, courseId, deletionSeen, packageSeen, target, storagePrefix: prefix };
     const stored = storedAs(ids, imported);
-    const result = await upload.add(db, actor, stored, imported.launch);
+    const result = await upload.add(tx, actor, stored, imported.launch);
     if (result.status !== 'added') {
       throw refusedPlace(result.status);
     }
-    kept = true;
     return result;
-  } finally {
-    if (!kept) {
-      await store.deletePrefix(prefix).catch(onLeftover);
-    }
-  }
+  });
 }
 
 /** Adds the package, puts it in the log, and turns a refusal into an answer. */

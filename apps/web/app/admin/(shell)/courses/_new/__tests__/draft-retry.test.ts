@@ -1,17 +1,18 @@
 import { expect, it } from 'vitest';
 import { EMPTY_FORM } from '../../_form/course-form';
-import { nextBaseline } from '../draft-retry';
+import { adoptUntouched } from '../draft-retry';
 
-const before = { ...EMPTY_FORM, title: 'Course', category: 'Sales' };
-const edited = { ...before, category: 'Support' };
+const before = { ...EMPTY_FORM, title: 'Course', description: 'Original notes', category: 'Sales' };
+const edited = { ...before, title: 'My title', coverPhoto: 'desk-forest' } as const;
+const now = { ...before, title: 'Their title', description: 'Their notes', category: '' };
 
-it('uses the category just shown, including when it was removed', () => {
-  for (const category of ['Training', '']) {
-    const failure = { kind: 'category_moved', category } as const;
-    expect(nextBaseline(before, edited, failure)).toEqual({ ...before, category });
-  }
+it('keeps edits and picks up an untouched description and category removal', () => {
+  expect(adoptUntouched(edited, now, before)).toEqual({
+    values: { ...edited, description: 'Their notes', category: '' },
+    hasOthers: true,
+  });
 });
 
-it('keeps the original comparison when the current course could not be read', () => {
-  expect(nextBaseline(before, edited, { kind: 'changed_meanwhile', now: null })).toBeUndefined();
+it('keeps the form as typed when the original values are uncertain', () => {
+  expect(adoptUntouched(edited, now)).toEqual({ values: edited, hasOthers: false });
 });

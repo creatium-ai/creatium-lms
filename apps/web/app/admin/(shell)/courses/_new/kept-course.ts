@@ -9,20 +9,26 @@ import { STEPS, type Step } from './steps';
 /** Where this tab keeps a new course until it is saved. The number changes with the shape. */
 export const KEPT_COURSE_KEY = 'open-lms.new-course.v3';
 
-/** The name a course was first sent under, and when, by this computer's clock. */
-export interface SentCourse {
-  title: string;
-  at: number;
-}
+/** A try to make the course whose answer never came. */
+export type SentCourse =
+  | { title: string; at: number }
+  | {
+      /** The same for every try, so the course is made once. */
+      key: string;
+      /** What each try sent. Any of them may be what the course has. */
+      tries: FormValues[];
+    };
+
+/** Only keyed saves can be replayed directly. Older tabs need a draft lookup first. */
+export const keyedTry = (sent: SentCourse | null | undefined) =>
+  sent && 'key' in sent ? sent : undefined;
 
 /** A new course as far as it was typed, and the step it was left on. */
 export interface KeptCourse {
   step: Step;
   values: FormValues;
-  /** Details last saved or sent when creating the course, before any further edits. */
-  savedValues?: FormValues;
   edit: Edit;
-  /** Set when no answer came: a course of that name may be there. */
+  /** Set when no answer came: the course may be there. */
   sent?: SentCourse;
   /** Set once it is there. Saving again changes that course and makes no second one. */
   courseId?: string;
@@ -53,17 +59,21 @@ const Values = z.object({
   minutes: Typed,
   seconds: Typed,
   percent: Typed,
+  inOrder: z.boolean().optional(),
 });
 
 const Shape = z.object({
   owner: Typed,
-  sent: z.object({ title: Typed, at: z.number() }).optional(),
+  sent: z
+    .object({ key: z.guid(), tries: z.array(Values).default([]) })
+    .or(z.object({ title: Typed, at: z.number() }))
+    .optional()
+    .catch(undefined),
   courseId: Typed.optional(),
   hadPicture: z.boolean().optional(),
   step: z.enum(STEPS),
   edit: KeptEdit,
   values: Values,
-  savedValues: Values.optional(),
 }) satisfies z.ZodType<KeptCourse>;
 
 export const forgetKeptCourse = (): void => forgetKept(KEPT_COURSE_KEY);
@@ -74,7 +84,6 @@ export function keepCourse(owner: string, course: KeptCourse): void {
     owner,
     step,
     values,
-    savedValues: course.savedValues,
     edit,
     sent,
     courseId,

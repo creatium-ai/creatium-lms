@@ -41,6 +41,8 @@ export const NEW_COPY = {
   possiblySaved:
     'This course may already be in your list as a draft. Saving again goes on with that one.',
   halfSaved: 'This course is in your list as a draft. Saving again goes on with that one.',
+  publishedSinceAdded:
+    'This course was published since it was added. Learners will see your changes when you save.',
   viewCourses: 'View courses',
   restored: 'Your unfinished course is back as you left it.',
   pictureLost: 'The picture you uploaded could not be kept. Upload it again under Details.',
@@ -59,6 +61,7 @@ export const FIRST_COPY = {
   coach: { title: 'Coach', about: 'Someone to ask' },
   roleplay: { title: 'Roleplay', about: 'A safe place to try' },
   page: { title: 'Web page', about: 'Something to read' },
+  write: 'Write a page',
   library: 'Pick from library',
 } as const;
 
