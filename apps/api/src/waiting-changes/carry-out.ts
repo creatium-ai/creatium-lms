@@ -15,6 +15,7 @@ import { changesOf } from '../routes/course-content.js';
 import { changed } from '../routes/courses.js';
 import { noLongerFits } from './refusals.js';
 import { detailsOf } from './show/details.js';
+import { plainPageItems } from './show/pages.js';
 
 /** Whoever applies the change, with the transaction that also closes it. */
 export type Applying = By & { db: Transaction; mayChangePublished: true };
@@ -48,12 +49,11 @@ async function replacePage(by: Applying, change: ChangeOf<'page'>): Promise<void
   }
   const now = await readCourseNow(by, courseId);
   const { page, doc } = await rewritten(by, now, change);
+  const held = plainPageItems(now, page.id);
+  if (held === null) {
+    throw noLongerFits();
+  }
   const { pageId } = await keepPage(by, doc);
-  const held = new Set(
-    now.outline.modules.flatMap(({ items }) =>
-      items.filter((item) => item.pageId === page.id).map(({ id }) => id),
-    ),
-  );
   const content = { kind: 'page', pageId } as const;
   const modules = modulesOf(now).map((module) => ({
     ...module,
