@@ -190,7 +190,7 @@ describe('enrolling people', () => {
     expect(dialog.getByRole('alert').textContent).toContain('more people');
     expect(dialog.queryByRole('button', { name: 'Show more people' })).toBeNull();
     expect(document.activeElement).toBe(retry);
-    expect(more.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    await waitFor(() => expect(more.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
     fireEvent.click(retry);
 
     await dialog.findByRole('checkbox', { name: /Cam Lee/ });
