@@ -115,6 +115,8 @@ Open the course and choose how people get it.
 | **Enroll people** | A few people you pick by name                                        |
 | **Assign**        | A team, a group or everyone. Whoever joins later gets the course too |
 
+For many people and courses at once, use [a spreadsheet](assign-from-a-spreadsheet.md).
+
 You can add a due date. It is a day, or a number of days after each person gets the course. See
 [due dates](course-due-dates.md) for the exact rules.
 

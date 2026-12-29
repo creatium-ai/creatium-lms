@@ -6,6 +6,7 @@ const OPENS = 'opens something here for a while, and nothing on the new server';
 const MADE_AGAIN = 'made again';
 
 export const LEFT_TABLES: readonly LeftTable[] = [
+  { table: schema.backgroundJobs, is: 'stays', why: 'records work on this server' },
   { table: schema.aiProviderKeys, is: 'stays', why: SEALED },
   { table: schema.coursePictureSettings, is: 'stays', why: 'needs the AI key, which stays too' },
   { table: schema.madePictures, is: 'stays', why: 'counts what was made in the last days' },

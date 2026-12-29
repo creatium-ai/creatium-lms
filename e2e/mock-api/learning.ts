@@ -2,6 +2,7 @@
 // the same order, and the same rule for how much play time one report can add.
 import { randomUUID } from 'node:crypto';
 import {
+  bookDoc,
   type CourseCover,
   type AttemptProgress,
   type CourseContent,
@@ -49,6 +50,20 @@ const CONFLICT = refuse(409, 'conflict');
 const SUPERSEDED = refuse(409, 'launch_superseded');
 export const NOT_VALID = refuse(400, 'validation_failed');
 const BROKEN = refuse(500, 'internal');
+const guide = bookDoc(
+  ['Leaves', 'Needles', 'Bark'].map((title, index) => ({
+    id: title.toLowerCase(),
+    title,
+    level: index === 1 ? 2 : 1,
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Look closely at ' + title.toLowerCase() + '.' }],
+      },
+    ],
+  })),
+);
+
 const NOT_SET_UP = refuse(503, 'content_unavailable');
 
 export const ok = <T>(body: T): Answer => ({ ok: true, body });
@@ -67,6 +82,9 @@ export function shown(attempt: MockAttempt): AttemptProgress {
 export function completionOf(content: CourseContent | null): MyCourse['course']['completion'] {
   if (content === null) {
     return null;
+  }
+  if (content.kind === 'page') {
+    return { rule: 'on_confirm' };
   }
   if (content.kind === 'lti') {
     return { rule: 'tool_reports' };
@@ -321,7 +339,7 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
 
 // This launch plays these kinds. The real API refuses any other kind, and writes nothing.
 const isPlayedHere = (content: CourseContent): boolean =>
-  ['link', 'video', 'file', 'lti'].includes(content.kind) || isPackage(content);
+  ['link', 'video', 'file', 'lti', 'page'].includes(content.kind) || isPackage(content);
 
 type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
 
@@ -375,6 +393,7 @@ export function launchFound(session: Session, found: MockEnrolment): Answer {
     resumePositionSeconds: attempt.positionSeconds,
     reportEverySeconds: session.reportEverySeconds,
     playback,
+    ...(content.kind === 'page' && { page: guide }),
     ...openPackage(found.course, launchId, session.launchLastsSeconds),
     ...openTool(content, launchId),
   };

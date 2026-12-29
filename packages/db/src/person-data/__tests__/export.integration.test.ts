@@ -271,3 +271,22 @@ it('includes a personal connection even after it is gone, and no company changes
     details,
   );
 });
+
+it('says that own fields were changed, without the ids of the fields', async () => {
+  const id = await seedPerson(t.db, org, { status: 'active' });
+  const lists = [[randomUUID()], [randomUUID(), randomUUID()]];
+  await t.db.transaction((tx) =>
+    recordAudit(
+      tx,
+      admin,
+      lists.map((ownFields) => ({
+        action: 'person.updated' as const,
+        targetId: id,
+        details: { changed: ['ownFields' as const], ownFields },
+      })),
+    ),
+  );
+  const { data } = await readAs({ ...admin, id });
+  const details = { changed: ['ownFields'] };
+  expect(data.log.map((record) => record.details)).toEqual([details, details]);
+});
