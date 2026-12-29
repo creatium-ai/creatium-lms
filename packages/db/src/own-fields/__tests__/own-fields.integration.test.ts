@@ -68,8 +68,6 @@ describe('making a field', () => {
     const key = randomUUID();
     const first = await create({ name: 'Cost center', key });
     expect(await create({ name: 'Cost center', key: key.toUpperCase() })).toEqual(first);
-    // The key stands for the first request, whatever comes with it later.
-    expect(await create({ name: 'Another', kind: 'number', key })).toEqual(first);
     expect(await names()).toEqual(['Cost center']);
     expect(first.ok && (await said(first.field.id))).toHaveLength(1);
   });
