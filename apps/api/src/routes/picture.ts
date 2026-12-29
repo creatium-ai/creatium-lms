@@ -1,4 +1,4 @@
-import { measured } from '../website-brand/picture-size.js';
+import sharp from 'sharp';
 import {
   ICON_MAX_EDGE,
   PICTURE_MAX_BYTES,
@@ -30,7 +30,7 @@ const refused = (message: string) =>
   ]);
 
 /** The picture's bytes, once they are what the caller says they are. */
-export function pictureOf({ contentType, data }: PictureBody, kind?: BrandPictureKind) {
+export function pictureOf({ contentType, data }: PictureBody) {
   const bytes = Buffer.from(data, 'base64');
   if (bytes.length > PICTURE_MAX_BYTES) {
     throw refused('The picture is too large');
@@ -38,13 +38,22 @@ export function pictureOf({ contentType, data }: PictureBody, kind?: BrandPictur
   if (!looksLike(contentType, bytes)) {
     throw refused('The file is not a picture of that type');
   }
-  if (kind === 'icon') {
-    const size = measured(bytes);
-    if (!size || !size.width || size.width !== size.height || size.width > ICON_MAX_EDGE) {
-      throw refused(`The tab icon must be square and at most ${ICON_MAX_EDGE} pixels wide`);
-    }
-  }
   return { contentType, bytes };
+}
+
+/** Decode the pixels before replacing a working icon. A header alone can claim any size. */
+export async function checkIcon(bytes: Buffer) {
+  const decoded = await sharp(bytes, { limitInputPixels: ICON_MAX_EDGE ** 2, failOn: 'warning' })
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+    .catch(() => null);
+  if (
+    !decoded ||
+    decoded.info.width !== decoded.info.height ||
+    decoded.info.width > ICON_MAX_EDGE
+  ) {
+    throw refused(`Choose a readable square tab icon at most ${ICON_MAX_EDGE} pixels wide`);
+  }
 }
 
 /** The JSON envelope includes base64 padding. The write checks the decoded size. */

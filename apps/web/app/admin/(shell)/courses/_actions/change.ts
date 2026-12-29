@@ -65,9 +65,14 @@ async function send(
   if (!asked.ok) {
     return asked.refusal;
   }
-  const answer = asked.changes && (await updateCourse(courseId, asked.changes));
-  if (answer === null || answer.ok) {
-    return done(courseId, answer?.data.updatedAt ?? asked.readAt ?? readAt);
+  if (asked.changes === null) {
+    // Refresh a confirmed earlier save. Otherwise a failed refresh can discard a pending picture.
+    const storedAt = asked.readAt ?? readAt;
+    return storedAt ? done(courseId, storedAt) : { kind: 'saved', id: courseId };
+  }
+  const answer = await updateCourse(courseId, asked.changes);
+  if (answer.ok) {
+    return done(courseId, answer.data.updatedAt);
   }
   return atFields(answer) ?? refusalOf(courseId, answer);
 }

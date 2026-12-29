@@ -63,6 +63,37 @@ This is an automated message. Please do not reply. You're receiving this because
 });
 
 describe('a reminder of several', () => {
+  it('distinguishes yesterday from today across New Year in the subject and both parts', () => {
+    const courses = [
+      { ...course('today', 0), dueAt: new Date('2029-01-01T00:00:00Z') },
+      { ...course('late', -1), dueAt: new Date('2028-12-31T23:59:59Z') },
+    ];
+    const { subject, text, html } = reminderMessage(letter(courses), links);
+    expect(subject).toBe('You have 2 courses due soon or late');
+    for (const part of [text, html.replace(/<[^>]+>/g, '')]) {
+      expect(part).toMatch(/Course late\s+Was due yesterday · December 31, 2028/);
+      expect(part).toMatch(/Course today\s+Due today · January 1, 2029/);
+    }
+  });
+
+  it('keeps the most overdue course even when it comes after ten less urgent ones', () => {
+    const later = Array.from({ length: 10 }, (_, n) => course(`later-${n}`, n + 1));
+    const { text, html } = reminderMessage(letter([...later, course('urgent', -2)]), links);
+    for (const part of [text, html]) {
+      expect(part).toContain(links.courseUrl('urgent'));
+      expect(part).not.toContain('later-9');
+      expect(part).toContain('And 1 more');
+    }
+  });
+
+  it('counts a course due today even when the visible ten are all late', () => {
+    const late = Array.from({ length: 10 }, (_, n) => course(`late-${n}`, -1));
+    const { subject, html, text } = reminderMessage(letter([...late, course('today', 0)]), links);
+    expect(subject).toBe('You have 11 courses due soon or late');
+    expect(html).toContain('You have 11 courses to complete');
+    expect(text).toContain('You have 11 courses to complete');
+  });
+
   it.each([
     [[1, 7], 'You have 2 courses due soon'],
     [[-7, -1], 'You have 2 late courses'],
