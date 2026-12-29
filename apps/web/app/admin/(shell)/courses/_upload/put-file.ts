@@ -4,6 +4,8 @@ export interface FileToPut {
   url: string;
   type: string;
   bytes: Blob;
+  /** Left out for a file that takes the place its address names. */
+  method?: 'PUT' | 'POST';
 }
 
 export type PutEnd =
@@ -35,7 +37,7 @@ function parsed(text: string): unknown {
  * why this is XMLHttpRequest and not `fetch`: that cannot say.
  */
 export function putFile(
-  { url, type, bytes }: FileToPut,
+  { url, type, bytes, method = 'PUT' }: FileToPut,
   onSent: (bytes: number) => void,
   signal: AbortSignal,
 ): Promise<PutEnd> {
@@ -43,7 +45,7 @@ export function putFile(
     const request = new XMLHttpRequest();
     const lost = async () =>
       resolve({ kind: (await stillReadable(bytes)) ? 'lost' : 'file_unreadable' });
-    request.open('PUT', url);
+    request.open(method, url);
     request.setRequestHeader('content-type', type);
     for (const [name, value] of Object.entries(pageLmsHeaders())) {
       request.setRequestHeader(name, value);

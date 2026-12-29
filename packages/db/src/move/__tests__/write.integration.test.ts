@@ -1,5 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { sampleBook, seedPicture } from '../../__tests__/page-seeds.js';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { applyAll, joinGroup } from '../../__tests__/enrolment-rules.js';
 import { seedLibraryItem } from '../../__tests__/library-seeds.js';
@@ -77,6 +78,10 @@ beforeAll(async () => {
   await seedInModules(old.db, oak, [{ title: 'First call', ...FRAMED }]);
   await seedLibraryItem(old.db, oak, { title: 'First call', ...FRAMED });
   await seedToolLesson();
+  const pictureIds = [await seedPicture(old.db, oak)];
+  await old.db
+    .insert(schema.lessonPages)
+    .values({ organisationId: oak, doc: sampleBook(pictureIds), pictureIds });
   rules = await addRules(old.db, oak);
   copy = await copyOf(old.db, oak);
   counts = await countMovedRows(old.db, oak);
@@ -111,6 +116,7 @@ describe('writing a company into a new LMS', () => {
   it('gives back exactly what was read: no second enrollment and no new due date', async () => {
     await arrive(t.db, adminId, copy);
     const written = await copyOf(t.db, oak);
+    expect(JSON.stringify(written.lesson_pages)).toContain('chapters');
     for (const table of Object.keys(copy)) {
       expect(written[table], table).toEqual(copy[table]);
     }
@@ -123,6 +129,17 @@ describe('writing a company into a new LMS', () => {
     const shown = written.find(({ title }) => title === 'First call');
     expect(shown).toMatchObject({ activity: 'coach', open_in: 'frame' });
     expect(String(shown?.may_record)).toMatch(/^t/);
+  });
+
+  it('refuses a lesson file that is kept in another place than its own', async () => {
+    const [file] = copy.lesson_files;
+    const place = `lesson-files/${oak}/`;
+    expect(file.storage_key).toBe(`${place}${String(file.id)}`);
+    // With this one the clean-up would remove every file of the company.
+    const wrong = { ...copy, lesson_files: [{ ...file, storage_key: place }] };
+    await expect(arrive(t.db, adminId, wrong)).rejects.toMatchObject({
+      cause: { constraint: 'lesson_files_storage_key_own' },
+    });
   });
 
   it('keeps the tool of a lesson and of the library, and the score column of the lesson', async () => {

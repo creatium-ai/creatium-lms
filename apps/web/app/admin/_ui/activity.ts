@@ -21,7 +21,7 @@ import { ORGANISATION_DID } from './organisation-words';
 import { CALENDAR_LINK_DID, changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
-import { VIDEO_DID } from './video-words';
+import { UPLOAD_DID, UPLOAD_ENDS } from './upload-words';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
 export interface ActivityRow {
@@ -89,7 +89,7 @@ const DID: Readonly<Record<string, string>> = {
   'connector.own_disconnected': 'disconnected their own account at',
   'connector_app.saved': 'let people connect to',
   'connector_app.removed': 'stopped people connecting to',
-  ...VIDEO_DID,
+  ...UPLOAD_DID,
   'lti_tool.registered': 'added',
   'lti_tool.changed': 'changed',
   'lti_tool.removed': 'removed',
@@ -126,8 +126,7 @@ const ENDS = new Set([
   'own_field.deleted',
   'job_role.deleted',
   'lti_tool.removed',
-  'video_upload.cancelled',
-  'video_upload.refused',
+  ...UPLOAD_ENDS,
 ]);
 
 /** The provider a record is about, unless it is a person. Kept after the connector or key is gone. */

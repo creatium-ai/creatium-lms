@@ -36,6 +36,8 @@ export { useScrollLock } from './useScrollLock';
 export { useScrolledX } from './useScrolledX';
 export { useOutsideClick } from './useOutsideClick';
 export type { OutsideClickOptions } from './useOutsideClick';
+export { useFocusOutside } from './useFocusOutside';
+export type { FocusOutsideOptions } from './useFocusOutside';
 export { usePresence } from './usePresence';
 export { isTypeaheadKey, TYPEAHEAD_RESET_MS, useTypeahead } from './useTypeahead';
 export type { Typeahead } from './useTypeahead';

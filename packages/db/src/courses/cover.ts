@@ -81,7 +81,9 @@ export function changeCover(
     notDeleted,
   );
   return db.transaction(async (tx) => {
-    const [before] = await tx.select().from(courses).where(mine).for('update');
+    // No key update: whoever adds a person holds the company, which this asks for next, while the
+    // rules enrol them in this course.
+    const [before] = await tx.select().from(courses).where(mine).for('no key update');
     if (!before) {
       return undefined;
     }

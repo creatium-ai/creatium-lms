@@ -1,6 +1,12 @@
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
-import { moveRoving, useEscapeKey, useLayer, useOutsideClick } from '../../internal';
+import {
+  moveRoving,
+  useEscapeKey,
+  useFocusOutside,
+  useLayer,
+  useOutsideClick,
+} from '../../internal';
 import type { MenuEntry } from './Menu.types';
 import { isItem, menuMove, rovingItems, typeaheadMatch } from './menuModel';
 import { isTypeaheadKey, useTypeahead } from '../../internal';
@@ -60,6 +66,10 @@ function useItemKeys(items: readonly MenuEntry[], deps: ItemKeyDeps): MenuState[
       setActive(() => moveRoving(rovingItems(items), index, move));
     } else if (event.key === 'Tab') {
       close(true);
+    } else if (event.key === ' ' && event.currentTarget instanceof HTMLAnchorElement) {
+      // A link answers to Enter alone; every item of a menu answers to Space too.
+      event.preventDefault();
+      event.currentTarget.click();
     } else if (isTypeaheadKey(event)) {
       const match = typeaheadMatch(items, typeahead.push(event.key), index);
       setKeyboard(true);
@@ -83,7 +93,10 @@ export function useMenu(
     close(true);
   };
   useEscapeKey({ active: open, when: isTop, onEscape });
-  useOutsideClick({ active: open, inside: [paper, state.trigger], onOutside: () => close(false) });
+  const inside = [paper, state.trigger];
+  useOutsideClick({ active: open, inside, onOutside: () => close(false) });
+  // Such as a question that came instead of the page a link leads to. The menu would cover it.
+  useFocusOutside({ active: open, inside, onOutside: () => close(false) });
   const select = (index: number): void => {
     const entry = items[index];
     if (entry && isItem(entry) && !entry.disabled) {

@@ -16,8 +16,9 @@ import { type Places, placesFor, prefixesOf, storeUploads } from './store-upload
 
 /** What cannot be removed now stays on the list of the sweep, which comes for it later. */
 async function removeUploads({ db, stores, log }: ImportContext, places: Places): Promise<void> {
+  const packages = new Set(places.packages.values());
   for (const prefix of prefixesOf(places)) {
-    const store = prefix === places.video?.storageKey ? stores.videos : stores.packages;
+    const store = packages.has(prefix) ? stores.packages : stores.videos;
     try {
       await store?.deletePrefix(prefix);
       await forgetPackageLeftovers(db, [prefix]);

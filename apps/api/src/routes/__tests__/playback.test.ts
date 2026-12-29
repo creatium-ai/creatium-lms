@@ -200,15 +200,15 @@ describe('a new address', () => {
 it('logs a file that storage stops sending half way, and ends the answer', async () => {
   const { url } = await watching();
   const { get } = store;
-  store.get = () => {
+  store.get = (_key, range) => {
     const body = Readable.from(
       (function* broken() {
         yield Buffer.alloc(1000);
         throw new Error('read ECONNRESET');
       })(),
     );
-    const all = { length: FILE.length, totalLength: FILE.length, contentType: 'video/mp4' };
-    return Promise.resolve({ body, ...all });
+    const all = { length: STRETCH_BYTES, totalLength: FILE.length, contentType: 'video/mp4' };
+    return Promise.resolve({ body, range, ...all });
   };
   await expect(load(url)).rejects.toThrow();
   store.get = get;
@@ -225,7 +225,7 @@ describe('a player on a real connection', () => {
     const { url } = await watching();
     let body: Readable | undefined;
     const { get } = store;
-    store.get = () => {
+    store.get = (_key, range) => {
       body = Readable.from(
         (function* forever() {
           for (;;) {
@@ -233,8 +233,8 @@ describe('a player on a real connection', () => {
           }
         })(),
       );
-      const all = { length: FILE.length, totalLength: FILE.length, contentType: 'video/mp4' };
-      return Promise.resolve({ body, ...all });
+      const all = { length: STRETCH_BYTES, totalLength: FILE.length, contentType: 'video/mp4' };
+      return Promise.resolve({ body, range, ...all });
     };
     const before = w.logLines().length;
     await new Promise<void>((resolve) => {

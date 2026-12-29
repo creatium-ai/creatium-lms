@@ -11,11 +11,15 @@ import {
 import { schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  FILE_ITEM,
+  PAGE_ITEM,
   openRealPostgres,
   ROLEPLAY_ITEM,
   seedCourse,
   seedItem,
+  seedLessonFile,
   seedModule,
+  seedPage,
   type OpenTestDb,
   VIDEO_ITEM,
 } from '@open-lms/db/testing';
@@ -189,9 +193,11 @@ it.runIf(POSTGRES_URL)(
   },
 );
 
-describe('a course with one item, for every kind an item can be', () => {
+describe('a course with one item, for every kind that needs no outside tool', () => {
   const { courses, enrolments, ITEM_KINDS } = schema;
-  type Kind = (typeof ITEM_KINDS)[number];
+  type Kind = Exclude<(typeof ITEM_KINDS)[number], 'lti'>;
+  // A tool needs a server of its own to open: lti/__tests__/lesson.e2e.test.ts has that one.
+  const KINDS = ITEM_KINDS.filter((kind): kind is Kind => kind !== 'lti');
   const VALUES: Record<Kind, object | Buffer> = {
     link: {},
     video: VIDEO_ITEM,
@@ -199,7 +205,17 @@ describe('a course with one item, for every kind an item can be', () => {
     roleplay: ROLEPLAY_ITEM,
     scorm: packageZip(),
     cmi5: cmi5Zip(),
+    page: PAGE_ITEM,
+    file: FILE_ITEM,
   };
+
+  /** What a page and a file have in place of an address. */
+  async function partOf(kind: Kind) {
+    if (kind === 'page') {
+      return { pageId: (await seedPage(w.db, w.org)).pageId };
+    }
+    return kind === 'file' ? { fileId: await seedLessonFile(w.db, w.org) } : {};
+  }
 
   async function courseOf(kind: Kind) {
     const nothing = { published: false, kind: null, contentUrl: null, completionRule: null };
@@ -207,14 +223,15 @@ describe('a course with one item, for every kind an item can be', () => {
     const module = await seedModule(w.db, { organisationId: w.org, courseId });
     const values = VALUES[kind];
     if (!Buffer.isBuffer(values)) {
-      return { courseId, itemId: await seedItem(w.db, module, 0, values) };
+      const own = await partOf(kind);
+      return { courseId, itemId: await seedItem(w.db, module, 0, { ...values, ...own }) };
     }
     const path = `/courses/${courseId}/modules/${module.id}/${kind}-package`;
     const res = await w.author.upload(path, values, undefined, 'post');
     return { courseId, itemId: (res.body as { itemId: string }).itemId };
   }
 
-  it.each(ITEM_KINDS)('publishes a %s exactly when a learner can open it', async (kind) => {
+  it.each(KINDS)('publishes a %s exactly when a learner can open it', async (kind) => {
     const { courseId, itemId } = await courseOf(kind);
     const learner = await w.actor();
     const enrolment = { organisationId: w.org, userId: learner.id, courseId };
@@ -224,9 +241,12 @@ describe('a course with one item, for every kind an item can be', () => {
     // As if it had been published all the same.
     await w.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
     const path = `/me/courses/${courseId}/items/${itemId}/launch`;
-    const opened = (await learner.call('post', path)).status;
+    const { status: opened, body } = await learner.call('post', path);
 
     const canBeOpened = kind !== 'coach' && kind !== 'roleplay';
     expect([published, opened]).toEqual(canBeOpened ? [200, 200] : [409, 409]);
+    if (canBeOpened) {
+      expect(ItemLaunchResponse.parse(body).content.kind).toBe(kind);
+    }
   });
 });

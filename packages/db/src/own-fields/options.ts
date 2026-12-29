@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, notInArray, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { inSmallLetters, sameId } from '../same-id.js';
-import { ownFieldOptions } from '../schema.js';
+import { ownFieldOptions, personFieldValues as values } from '../schema.js';
 import { type OwnFieldChanges, type OwnFieldOption } from './types.js';
 
 const { id, fieldId, organisationId: owner } = ownFieldOptions;
@@ -54,7 +54,10 @@ export async function addOptions(
   }
 }
 
-/** Makes the list this one. A choice that stays keeps its id, and with it whoever has it. */
+/**
+ * Makes the list this one. A choice that stays keeps its id, and with it whoever has it. One that is
+ * left out is taken from whoever has it: the caller has asked for that.
+ */
 export async function replaceOptions(
   tx: Transaction,
   list: ListKey,
@@ -62,6 +65,15 @@ export async function replaceOptions(
 ): Promise<void> {
   const placed = given.map(({ id, name }, position) => ({ id, name, position }));
   const ids = placed.map((option) => option.id);
+  await tx
+    .delete(values)
+    .where(
+      and(
+        eq(values.organisationId, list.organisationId),
+        eq(values.fieldId, list.fieldId),
+        notInArray(values.optionId, ids),
+      ),
+    );
   await tx.delete(ownFieldOptions).where(and(ofList(list), notInArray(id, ids)));
   // Out of each other's way first: two choices can swap their names.
   const stayed = await tx
