@@ -8,3 +8,11 @@ const FORMULA_START = /(^|[;,"\t\r\n])([^\S\t\r\n]*)(?=[=+\-@\uff1d\uff0b\uff0d\
  * what could run as a formula, and it stays text. Every CSV file of the LMS goes through this.
  */
 export const spreadsheetText = (text: string): string => text.replaceAll(FORMULA_START, "$1$2'");
+
+const APOSTROPHE = /(^|[;,"\t\r\n])([^\S\t\r\n]*)'(?=[=+\-@\uff1d\uff0b\uff0d\uff20])/g;
+
+/**
+ * The text of a cell that `spreadsheetText` wrote, so that a file of the LMS can be used again. Any
+ * other apostrophe stays. One typed at just such a place looks the same, and goes too.
+ */
+export const textOfCell = (cell: string): string => cell.replaceAll(APOSTROPHE, '$1$2');

@@ -2,7 +2,7 @@
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { SHORT_SCREEN, WINDOW_TOP } from '@open-lms/maker-ui';
-import { companyGround, companyPhoto, paperGround } from '../../../_look/ground';
+import { companyGround, paperGround } from '../../../_look/ground';
 
 const ON_PHONE = '[data-layout="phone"] &';
 
@@ -54,7 +54,6 @@ export const Place = styled('header')(({ theme }) => ({
     background: paperGround(theme.maker.surface.page, 'var(--maker-ground-image)'),
     backgroundAttachment: 'fixed',
     '[data-company-look] &': companyGround,
-    '[data-company-photo] &': companyPhoto,
   },
   marginBottom: 26,
   marginTop: -2,

@@ -74,6 +74,7 @@ const print = `@media print {
     min-width: 0 !important;
     overflow-wrap: anywhere !important;
   }
+  [data-lesson-sheet] > [data-print-book] ~ * { display: none !important; }
 }`;
 
 function printing(editor: Editor, title: string) {

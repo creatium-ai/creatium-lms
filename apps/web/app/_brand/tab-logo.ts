@@ -9,9 +9,13 @@ type Size = Pick<HTMLImageElement, 'naturalWidth' | 'naturalHeight'>;
 export const fitsTab = ({ naturalWidth: width, naturalHeight: height }: Size): boolean =>
   width > 0 && height > 0 && Math.max(width, height) <= Math.min(width, height) * LONGEST;
 
-/** The logo when the tab shows it, for a company without an icon. Nothing until it is read. */
-export function useTabLogo(logo: string | null): string | null {
-  const [fitting, setFitting] = useState<string | null>(null);
+/** Whether a logo is so wide, or so tall, that a small square shows a speck. Not when unsure. */
+const isSpeck = (size: Size): boolean =>
+  size.naturalWidth > 0 && size.naturalHeight > 0 && !fitsTab(size);
+
+/** The logo when its size passes. Nothing until it is read, and when it cannot be. */
+function useLogoOf(logo: string | null, passes: (size: Size) => boolean): string | null {
+  const [passing, setPassing] = useState<string | null>(null);
   useEffect(() => {
     if (logo === null) {
       return undefined;
@@ -21,14 +25,26 @@ export function useTabLogo(logo: string | null): string | null {
       const image = new Image();
       image.src = logo;
       await image.decode();
-      return fitsTab(image);
+      return passes(image);
     };
     void read()
       .catch(() => false)
-      .then((fits) => (current ? setFitting(fits ? logo : null) : undefined));
+      .then((does) => (current ? setPassing(does ? logo : null) : undefined));
     return () => {
       current = false;
     };
-  }, [logo]);
-  return fitting === logo ? logo : null;
+  }, [logo, passes]);
+  return passing === logo ? logo : null;
+}
+
+/** The logo when the tab shows it, for a company without an icon. Nothing until it is read. */
+export const useTabLogo = (logo: string | null): string | null => useLogoOf(logo, fitsTab);
+
+/**
+ * What stands for the company in a small square: its logo, or its tab icon when the logo would be
+ * a speck there. Nothing when it has neither. The logo stays until its size is known.
+ */
+export function useSquareMark(logo: string | null, icon: string | null): string | null {
+  const speck = useLogoOf(logo, isSpeck);
+  return speck === null ? logo : icon;
 }

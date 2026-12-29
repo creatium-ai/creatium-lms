@@ -20,8 +20,8 @@ export interface MailQueue {
   mailer: Mailer;
   /** Who writes each kind of email. The kinds not in here are left in the queue. */
   writers: Readonly<Record<string, WriteEmail>>;
-  /** Adds what it is time for by now, before the round sends. It says itself when that fails. */
-  fill?: (queue: Pick<MailQueue, 'db' | 'log'>, stopping: AbortSignal) => Promise<void>;
+  /** Adds due mail before sending, logging failures and returning their count. */
+  fill?: (queue: Pick<MailQueue, 'db' | 'log'>, stopping: AbortSignal) => Promise<number | void>;
   log: Log;
   /** Whose email got no answer last, until the mail server answers for anybody. Kept between rounds. */
   unanswered?: string;
@@ -90,7 +90,7 @@ async function finish(queue: MailQueue, email: TakenEmail, result: MailResult): 
   }
 }
 
-async function sendOne(queue: MailQueue, email: TakenEmail): Promise<void> {
+async function sendOne(queue: MailQueue, email: TakenEmail): Promise<boolean> {
   const { db, mailer, writers, log } = queue;
   let message: MailMessage | undefined;
   try {
@@ -98,23 +98,27 @@ async function sendOne(queue: MailQueue, email: TakenEmail): Promise<void> {
   } catch (err) {
     await emailNotWritten(db, email);
     log({ level: 'error', msg: 'email not written', kind: email.kind, error: reasonOf(err) });
-    return;
+    return false;
   }
   if (!message) {
     await dropEmail(db, email);
-    return;
+    return true;
   }
-  await finish(queue, email, await mailer.send({ ...message, automatic: true }));
+  const result = await mailer.send({ ...message, automatic: true });
+  await finish(queue, email, result);
+  return result.outcome === 'sent';
 }
 
 /** Sends what waits, one after the other, until the round is full or `stopping` says so. */
-export async function sendWaiting(queue: MailQueue, stopping: AbortSignal): Promise<void> {
+export async function sendWaiting(queue: MailQueue, stopping: AbortSignal) {
   const kinds = Object.keys(queue.writers);
+  const counts = { succeeded: 0, failed: 0 };
   for (let sent = 0; sent < EMAILS_PER_ROUND && !stopping.aborted; sent += 1) {
     const email = await takeEmail(queue.db, { kinds });
     if (!email) {
-      return;
+      break;
     }
-    await sendOne(queue, email);
+    counts[(await sendOne(queue, email)) ? 'succeeded' : 'failed'] += 1;
   }
+  return counts;
 }
