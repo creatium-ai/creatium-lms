@@ -22,6 +22,7 @@ import { registerManyLms } from './my-lms/register.js';
 import { registerUploadRoutes, type LessonFileOptions } from './videos/register.js';
 import { registerWaysIn } from './my-lms/ways-in.js';
 import { type ReadinessChecks } from './readiness.js';
+import { type RunningWork } from './running-work.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { registerPageDraft } from './routes/page-draft.js';
 import { type MailAdmin } from './modules/mail-settings/settings.js';
@@ -107,6 +108,8 @@ export interface AppOptions extends LessonFileOptions {
   mail?: MailAdmin;
   /** The ready courses each new company is given. Unset: only the built-in sample, on request. */
   sampleCourses?: SampleCourses;
+  /** Counts what the routes run, so a stop can wait for it. */
+  running?: RunningWork;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
   firstAdminPage?: FirstAdminPage;
 }
@@ -203,7 +206,8 @@ export function createApp(given: AppOptions = {}): Express {
 
   const authenticate = checkCompany(options.db, options.authenticate ?? signInNotWired);
   const log = logger ? logTo(logger) : silentLog;
-  const api = createApi(app, authenticate, log, checkNoMoveFinishing(options.db));
+  const mayChange = checkNoMoveFinishing(options.db);
+  const api = createApi(app, authenticate, log, mayChange, options.running);
   registerStatusRoutes(api, options.readiness, notWorking(options));
   registerLaunchRoutes(api, options);
   const signUp = registerManyLms(api, databaseOf(options), options, log);

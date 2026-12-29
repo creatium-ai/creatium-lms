@@ -21,6 +21,7 @@ type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
 export interface Things {
+  iconVersion: string;
   lead: string;
   person: string;
   group: string;
@@ -28,6 +29,7 @@ export interface Things {
   scimGroup: string;
   mapping: string;
   jobRole: string;
+  ownField: string;
   unit: string;
   skill: string;
   course: string;
@@ -97,12 +99,14 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
+    iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
+    ownField: (await first(schema.ownFields)).id,
     unit: (await first(schema.orgUnits)).id,
     skill: (await first(schema.skills)).id,
     course: course.id,

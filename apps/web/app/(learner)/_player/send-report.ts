@@ -1,5 +1,6 @@
 import type { AttemptProgress, LaunchResponse } from '@open-lms/contracts';
-import { sendProgress, type ClientResult } from '../_client/learner-api';
+import type { ClientResult } from '../_client/learner-api';
+import type { LessonCalls } from '../_course/calls';
 import type { ReportFigures } from './report-figures';
 
 const BAD_REQUEST = 400;
@@ -19,7 +20,10 @@ const without = (report: ReportFigures, left: ReadonlySet<string>): ReportFigure
  * Once another file plays, its id is offered each time: without it the report could count for the
  * file before.
  */
-export function reportSender({ launchId, attempt, playback }: LaunchResponse) {
+export function reportSender(
+  { launchId, attempt, playback }: LaunchResponse,
+  { sendProgress }: Pick<LessonCalls, 'sendProgress'>,
+) {
   const unknown = new Set<string>();
   return async (report: ReportFigures): Promise<ClientResult<AttemptProgress>> => {
     const left = new Set(unknown);

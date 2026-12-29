@@ -20,6 +20,8 @@ export interface NewFilesOptions {
    * `into`: what its module is called.
    */
   onUploaded: (item: DraftItem, into: string, count: number) => void;
+  /** Says so where the next lesson is chosen. */
+  wentIn: (titles: readonly string[]) => void;
   onClose: () => void;
 }
 
@@ -34,7 +36,7 @@ export interface NewFiles {
 
 /** The uploads of a new lesson, a package or a video, and what closing the dialog does to them. */
 export function useNewFiles(options: NewFilesOptions): NewFiles {
-  const { draft, module, packages, onInto, onUploaded, onClose } = options;
+  const { draft, module, packages, onInto, onUploaded, wentIn, onClose } = options;
   const shared = {
     host: packages,
     place: inModule(draft, module),
@@ -45,6 +47,7 @@ export function useNewFiles(options: NewFilesOptions): NewFiles {
       const item = home?.items.find(({ id }) => id === itemId);
       if (item && home) {
         onUploaded(item, calledIn(saved, home), itemIds.length);
+        wentIn(itemIds.map(() => item.title));
       }
     },
     onClose,

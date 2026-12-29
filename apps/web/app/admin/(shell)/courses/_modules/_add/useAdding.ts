@@ -94,10 +94,10 @@ const submitOf =
 export function useAdding(props: AddDialogProps) {
   const { draft, module, start = null, onWrite } = props;
   const formId = useId();
-  const uploads = useNewFiles(props);
-  const { upload, video } = uploads;
   const save = (item: DraftItem) => props.onSave(item, module);
   const form = useAddForm({ draft, start, into: calledIn(draft, module), onSave: save });
+  const uploads = useNewFiles({ ...props, wentIn: form.wentIn });
+  const { upload, video } = uploads;
   const picking = usePicking({ draft, room: roomIn(draft, module), form, onSave: save });
   const direct = useDirectLessons({ draft, room: picking.room, save, report: form.wentIn });
   const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });

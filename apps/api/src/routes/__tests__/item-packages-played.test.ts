@@ -1,8 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CourseModules,
   ItemLaunchResponse,
+  MyOutline,
   UploadedCmi5Item,
   UploadedScormItem,
 } from '@open-lms/contracts';
@@ -20,7 +21,7 @@ import {
   VIDEO_ITEM,
 } from '@open-lms/db/testing';
 import { type Actor } from '../../__tests__/world.js';
-import { cmi5Zip } from '../../cmi5/__tests__/cmi5-world.js';
+import { cmi5Zip, COMPLETED, start } from '../../cmi5/__tests__/cmi5-world.js';
 import {
   commit,
   openPlayerWorld,
@@ -96,6 +97,50 @@ describe('a learner in a course with packages as items', () => {
       itemCounts: { total: 2, completed: 1 },
       modules: [{ items: [{ id: scormItem, state: 'completed' }, { state: 'not_started' }] }],
     });
+  });
+
+  it('adds the time from two terminated cmi5 sessions to the same lesson attempt', async () => {
+    const { courseId, learner, cmi5Item, scormItem } = await packagedCourse();
+    const seat = { courseId, learner, itemId: cmi5Item };
+    const outline = async () =>
+      MyOutline.parse((await learner.call('get', `/me/courses/${courseId}/outline`)).body);
+    const first = await start(w, seat);
+    const { attemptId } = first.opened;
+    // Model elapsed wall time so the attempt can credit both reported durations immediately.
+    await w.db
+      .update(schema.attempts)
+      .set({ startedAt: sql`now() - interval '1 minute'` })
+      .where(eq(schema.attempts.id, attemptId));
+    const firstStart = first.says('initialized');
+    const firstEnd = first.says('terminated', { duration: 'PT10S' });
+    expect((await first.post(firstStart, firstEnd)).status).toBe(200);
+    const before = (await outline()).modules[0].items.find(({ id }) => id === cmi5Item);
+    expect(before).toMatchObject({ state: 'in_progress', attempt: { timeSpentSeconds: 10 } });
+
+    const second = await start(w, seat);
+    expect(second.opened.launchId).not.toBe(first.opened.launchId);
+    expect(second.opened.attemptId).toBe(attemptId);
+    expect(second.opened.named('registration')).toBe(first.opened.named('registration'));
+    const secondStart = second.says('initialized');
+    const completed = second.says('completed', COMPLETED);
+    const secondEnd = second.says('terminated', { duration: 'PT12S' });
+    expect((await second.post(secondStart, completed, secondEnd)).status).toBe(200);
+    expect(await outline()).toMatchObject({
+      itemCounts: { total: 2, completed: 1 },
+      modules: [
+        {
+          items: [
+            { id: scormItem, state: 'not_started' },
+            { id: cmi5Item, state: 'completed', attempt: { timeSpentSeconds: 22 } },
+          ],
+        },
+      ],
+    });
+    const [stored] = await w.db
+      .select()
+      .from(schema.attempts)
+      .where(eq(schema.attempts.id, attemptId));
+    expect(stored.timeSpentSeconds).toBe(22);
   });
 });
 

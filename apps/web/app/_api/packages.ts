@@ -8,6 +8,7 @@ import {
   UploadedCmi5Item,
   UploadedScormItem,
 } from '@open-lms/contracts';
+import type { z } from 'zod';
 import type { ApiCallContext, ApiResult } from './call';
 import { CourseModules } from './course-shape';
 import { failed, forwardUpload } from './forward-upload';
@@ -66,6 +67,14 @@ function targetOf(to: PackageTo): Target | null {
   return params.success ? { path: `/courses/${params.data.courseId}`, method: 'PUT' } : null;
 }
 
+/** Passes a zip on to the API as it arrives, and waits while the API unpacks it. */
+export const forwardZip = <T>(
+  request: Request,
+  target: Target,
+  shape: z.ZodType<T>,
+  context?: ApiCallContext,
+): Promise<ApiResult<T>> => forwardUpload(request, { ...target, ...ZIP, shape }, context);
+
 type Given = PackageTo & { kind: string };
 
 const REFUSED = failed('validation_failed', 400);
@@ -82,8 +91,8 @@ export async function forwardPackage(
   if (!target || seen === null || !isPackageKind(kind) || request.body === null) {
     return REFUSED;
   }
-  const to = { ...target, ...ZIP, path: `${target.path}/${kind}-package${seen}` };
-  return forwardUpload<AddedPackage>(request, { ...to, shape: SHAPES[kind] }, context);
+  const to = { ...target, path: `${target.path}/${kind}-package${seen}` };
+  return forwardZip<AddedPackage>(request, to, SHAPES[kind], context);
 }
 
 /** A package for a place in a course: a module gets a new item, an item a new version. */
@@ -98,6 +107,6 @@ export async function forwardItemPackage(
   if (!target || seen === null || !isPackageKind(kind) || request.body === null) {
     return REFUSED;
   }
-  const to = { ...target, ...ZIP, path: `${target.path}/${kind}-package${seen}` };
-  return forwardUpload<AddedItem>(request, { ...to, shape: PLACED_SHAPES[kind] }, context);
+  const to = { ...target, path: `${target.path}/${kind}-package${seen}` };
+  return forwardZip<AddedItem>(request, to, PLACED_SHAPES[kind], context);
 }

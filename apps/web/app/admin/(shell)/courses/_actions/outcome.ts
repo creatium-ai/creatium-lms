@@ -31,9 +31,9 @@ export type Failure =
   /** The course has another category by now than the form showed, and nothing was saved. */
   | { kind: 'category_moved'; category: string }
   /** Someone else changed the same fields. `now`: the course as it is, null when it was not read. */
-  | { kind: 'changed_meanwhile'; now: SeenForm | null }
-  /** No answer came, so the change may or may not have been saved. */
-  | { kind: 'unreachable' }
+  | { kind: 'changed_meanwhile'; now: SeenForm | null; detailsSaved?: true }
+  /** No clear answer. A request ID (or null) means the reply could not be read. */
+  | { kind: 'unreachable'; requestId?: string | null }
   | { kind: 'failed'; requestId: string | null };
 
 type OfOneScreen =
@@ -67,8 +67,9 @@ export function failureOf(failure: ApiFailure): Exclude<Failure, { kind: OfOneSc
       return { kind: 'conflict' };
     case 'unavailable':
       return { kind: 'unreachable' };
-    case 'error':
     case 'unreadable':
+      return { kind: 'unreachable', requestId: failure.requestId };
+    case 'error':
       return { kind: 'failed', requestId: failure.requestId };
     default:
       return { kind: 'failed', requestId: null };

@@ -21,6 +21,7 @@ const {
   learningPaths,
   organisations,
   orgUnits,
+  ownFields,
   scimTokens,
   skills,
   users,
@@ -128,8 +129,10 @@ const platformKeys: Lookup = async (tx, _organisationId, ids) => {
   return rows.map((row) => [row.kid, { name: null, status: 'active' }]);
 };
 
+type NamedTable =
+  typeof groups | typeof orgUnits | typeof jobRoles | typeof skills | typeof ownFields;
 const namesOf =
-  (table: typeof groups | typeof orgUnits | typeof jobRoles | typeof skills): Lookup =>
+  (table: NamedTable): Lookup =>
   async (tx, organisationId, ids) => {
     const { id, name, organisationId: owner } = table;
     const rows = await tx
@@ -179,6 +182,7 @@ const LOOKUPS = new Map<string, Lookup>([
   ['skill', namesOf(skills)],
   ['unit', namesOf(orgUnits)],
   ['job_role', namesOf(jobRoles)],
+  ['own_field', namesOf(ownFields)],
   ['connector', providersOf(connectorConnections)],
   ['connector_app', providersOf(connectorApps)],
   ['ai_provider', providersOf(aiProviderKeys)],
@@ -196,7 +200,7 @@ function byType(parties: readonly PartyKey[]): Map<string, Set<string>> {
 
 /**
  * Names everyone and everything on a page, one query per kind, by primary key. A deleted course,
- * learning path, unit or group has the name its deletion kept.
+ * learning path, unit, group or field of the company's own has the name its deletion kept.
  */
 export async function nameParties(
   tx: Transaction,

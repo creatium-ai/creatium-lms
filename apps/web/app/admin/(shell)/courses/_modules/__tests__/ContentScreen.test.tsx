@@ -286,6 +286,14 @@ describe('uploading a package into a module', () => {
     expect(sent()[0]).toMatchObject({ revision: 5 });
   });
 
+  it('says that it went in where the next lesson is chosen', async () => {
+    show();
+    await choosePackage('Practice');
+    await screen.findByRole('heading', { name: P.doneTitle });
+    await press(E.another);
+    expect(screen.getByRole('dialog').textContent).toContain(`${NEW.title} added to Practice.`);
+  });
+
   it('says how many lessons a package became, and goes to the first', async () => {
     const more = anItem(10, 'Ladders', { content: { kind: 'scorm' } });
     const tools = { id: moduleId(3), title: 'Tools', items: [more] };

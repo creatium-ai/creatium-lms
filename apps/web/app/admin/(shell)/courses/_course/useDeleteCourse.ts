@@ -3,15 +3,18 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { deleteCourseAction } from '../_actions/actions';
 import type { DeleteResult } from '../_actions/delete';
 import { DELETE_COPY as C } from '../_copy/delete';
 import { failureText } from '../_copy/reasons';
 import { COURSES_PATH, OWN_PATH } from '../_list/list-state';
+import { useDeparture } from './useDeparture';
 
 /** The list a course is in: one that opens a single thing of its own has another. */
 const listOf = ({ content, moduleCounts }: Course): string =>
   content !== null && moduleCounts === undefined ? OWN_PATH : COURSES_PATH;
+const UNREACHABLE: DeleteResult = { kind: 'unreachable' };
 
 export interface Deleting {
   /** Whether the course is published, as far as the page knows. */
@@ -34,13 +37,28 @@ function useToldPublished(shown: Course) {
   return { course, learn: () => setIsTold(true) };
 }
 
+/** Opens the list the course was in, unless the person went elsewhere meanwhile. */
+function useBackToList(course: Course): () => () => void {
+  const router = useRouter();
+  const watchDeparture = useDeparture();
+  return () => {
+    const hasLeft = watchDeparture();
+    return () => {
+      if (!hasLeft()) {
+        router.push(`${listOf(course)}?deleted=1`);
+      }
+    };
+  };
+}
+
 /**
  * Deletes one course, then goes back to its list. `onLeaving` is told from the moment the delete is
  * sent: the page may then find no course before it leaves.
  */
 export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => void): Deleting {
   const { course, learn } = useToldPublished(shown);
-  const router = useRouter();
+  const watchBeforeReturning = useBackToList(course);
+  const leaveStale = useFreshAfterLeaving();
   const { id, published } = course;
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<{ text: string; published: boolean } | null>(null);
@@ -53,12 +71,11 @@ export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => 
     setBusy(true);
     setRefusal(null);
     onLeaving(true);
-    const result = await deleteCourseAction(id, wasPublished).catch((): DeleteResult => ({
-      kind: 'unreachable',
-    }));
+    const goBackToList = watchBeforeReturning();
+    const result = await deleteCourseAction(id, wasPublished).catch(() => UNREACHABLE);
     if (result.kind === 'deleted') {
       // Busy until the list is there.
-      router.push(`${listOf(course)}?deleted=1`);
+      goBackToList();
       return;
     }
     sending.current = false;
@@ -71,6 +88,9 @@ export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => 
     }
     const conflict = published ? C.keptPublished : C.keptDraft;
     setRefusal({ text: failureText(result, conflict), published });
+    if (result.kind === 'unreachable') {
+      leaveStale();
+    }
   };
   const refused = refusal?.published === published ? refusal.text : null;
   return { published, busy, refused, confirm };

@@ -25,6 +25,8 @@ export interface WritingScreenProps {
   onClose: () => void | Promise<boolean>;
   /** Goes away with what is kept so far. */
   onLeave: () => void;
+  /** What holds the page was changed by somebody else. */
+  meanwhile?: string | null;
 }
 
 /** A calm sheet to write a lesson on. It is kept while it is written. */
@@ -72,7 +74,11 @@ function usePack({ writing, packing }: WritingScreenProps, editor: Editor | null
     setAsking(await writing.keep(true));
   };
   const asked: PackageAsk = {
-    onAdded: () => (editor ? putPart(editor, { type: 'package' }) : undefined),
+    onAdded: () => {
+      if (editor) {
+        putPart(editor, { type: 'package' }, { focus: false });
+      }
+    },
     onRefused: () => setTold(C.packageRefused),
     onClose: () => setAsking(false),
   };

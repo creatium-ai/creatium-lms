@@ -1,6 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { wordsOn } from '../../../../_brand/color';
 import { beside } from '../../../../_page/beside';
 import { pageText } from '../../../../_page/page-styles';
 import { writtenBoxes } from './node-styles';
@@ -41,7 +42,10 @@ export const Words = styled('div')(({ theme }) => ({
       outlineOffset: 2,
     },
     '& .is-found': { background: theme.maker.scale.gold['100'] },
-    '& .is-now': { background: theme.maker.scale.gold['400'], color: '#1A1D1C' },
+    '& .is-now': {
+      background: theme.maker.scale.gold['400'],
+      color: wordsOn(theme.maker.scale.gold['400']),
+    },
     '& figure': { margin: '1.5em 0' },
     '& figure[data-side]': { [theme.breakpoints.up('sm')]: { margin: 0 } },
     '& figure[data-chosen] > :first-child': {

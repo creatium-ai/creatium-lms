@@ -38,6 +38,7 @@ export * from './library.js';
 export * from './one-spelling.js';
 export * from './org-unit-order.js';
 export * from './org-units.js';
+export * from './own-fields.js';
 export * from './overview.js';
 export * from './analytics.js';
 export * from './due-date.js';
@@ -45,6 +46,7 @@ export * from './enrolment-rules.js';
 export * from './learning-paths/index.js';
 export * from './scim-tokens.js';
 export * from './setup.js';
+export * from './whole-characters.js';
 
 export const HealthResponse = z.object({
   status: z.literal('ok'),

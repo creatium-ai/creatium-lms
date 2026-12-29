@@ -11,6 +11,7 @@ import type {
 import { failure, type Answer } from './answers.ts';
 import { withFile } from './lesson-files.ts';
 import { LIBRARY_ITEMS, manyLinks } from './library-data.ts';
+import { madeOnce } from './made-once.ts';
 import { withAddress } from './lti-tools.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
@@ -125,22 +126,25 @@ function stored(token: string, content: NewContent): LibraryItem['content'] | un
 const goneFile = (): Answer =>
   failure('not_found', [{ path: 'content.fileId', message: 'mock: no such file' }]);
 
-function add({ items }: State, token: string, body: AddLibraryItemBody): Answer {
+function add(state: State, token: string, { key, ...body }: AddLibraryItemBody): Answer {
   const content = stored(token, body.content);
   if (!content) {
     return goneFile();
   }
-  const now = new Date().toISOString();
-  const item: LibraryItem = {
-    ...body,
-    content,
-    id: randomUUID(),
-    usedInCourses: 0,
-    archivedAt: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-  items.unshift(item);
+  const item = madeOnce(state.items, key && `${token} ${key}`, () => {
+    const now = new Date().toISOString();
+    const made: LibraryItem = {
+      ...body,
+      content,
+      id: randomUUID(),
+      usedInCourses: 0,
+      archivedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.items.unshift(made);
+    return made;
+  });
   return { status: CREATED, body: item };
 }
 

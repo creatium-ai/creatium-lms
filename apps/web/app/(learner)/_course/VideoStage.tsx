@@ -3,12 +3,13 @@
 import type { CourseContent, LaunchResponse } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState, type JSX, type RefObject } from 'react';
+import { refreshAfterChange } from '../../_update/old-page';
 import { shareSoFar } from '../../admin/_ui/percent';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { mediaAddress } from '../_client/learner-api';
 import { UNAUTHENTICATED, type ReporterView, type Stopped } from '../_player/reporter';
 import { guardPlayback, openTabChannel } from '../_player/takeover';
 import { startVideoSession, type SessionFlags, type VideoSession } from '../_player/video-session';
+import { useCalls, type LessonCalls } from './calls';
 import { Quiet } from './CourseView.styles';
 import { ProgressBar } from './ProgressBar';
 import type { LivePlayable } from './use-course';
@@ -128,6 +129,7 @@ function useAnswers(
 function useStage(video: VideoRef, props: VideoStageProps) {
   const { launch, live, onTakenOver } = props;
   const router = useRouter();
+  const calls = useCalls();
   const session = useRef<VideoSession | null>(null);
   const refused = useRef(false);
   const [flags, setFlags] = useState(NO_FLAGS);
@@ -137,7 +139,9 @@ function useStage(video: VideoRef, props: VideoStageProps) {
   useInViewOnTurn(video);
   // Once the last stretch is saved, My courses and the pages kept for Back are fetched anew.
   // Not after a refusal: its message says the progress is kept, and a fresh page would replace it.
-  const pagesAreStale = useEffectEvent(() => (refused.current ? undefined : router.refresh()));
+  const pagesAreStale = useEffectEvent(() =>
+    refused.current ? undefined : refreshAfterChange(router),
+  );
   useEffect(() => {
     const element = video.current;
     if (element === null) {
@@ -145,6 +149,7 @@ function useStage(video: VideoRef, props: VideoStageProps) {
     }
     element.focus();
     const started = startVideoSession(element, launch, {
+      calls,
       show: setView,
       flag: (next) => setFlags((now) => merged(now, next)),
       serverTotal: () => total(),
@@ -156,7 +161,7 @@ function useStage(video: VideoRef, props: VideoStageProps) {
       session.current = null;
       void started.dispose().finally(pagesAreStale);
     };
-  }, [video, launch, live.at, setView]);
+  }, [video, launch, live.at, setView, calls]);
   const reload = () => {
     session.current?.reload();
     video.current?.focus();
@@ -165,12 +170,15 @@ function useStage(video: VideoRef, props: VideoStageProps) {
 }
 
 /** Only the first address of an uploaded video: the session moves the player to the next ones. */
-const firstAddress = ({ content, playback }: VideoLaunch): string | undefined =>
-  content.url ?? (playback ? mediaAddress(playback) : undefined);
+const firstAddress = (
+  { content, playback }: VideoLaunch,
+  { mediaAddress }: LessonCalls,
+): string | undefined => content.url ?? (playback ? mediaAddress(playback) : undefined);
 
 /** A launched video in the browser's own player, with the server's progress under it. */
 export function VideoStage(props: VideoStageProps): JSX.Element {
   const { launch, live, paths } = props;
+  const calls = useCalls();
   const video = useRef<HTMLVideoElement>(null);
   const { view, flags, session, reload } = useStage(video, props);
   const playback = flags.replacedBy ?? launch.playback;
@@ -194,7 +202,7 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
         controls
         playsInline
         preload="metadata"
-        src={firstAddress(launch)}
+        src={firstAddress(launch, calls)}
         tabIndex={0}
         aria-label={live.course.course.title}
       >

@@ -1,20 +1,11 @@
 'use client';
 
-import { useOneUpload, type OneUpload } from '../_upload/useOneUpload';
-import { PACKAGE_COPY } from './package-copy';
-import { runPackage, type PackageState, type PackageUse } from './run';
+import { runPackage, type PackageDone, type PackageUse } from './run';
 import { sendPackage } from './send';
+import { useUpload, type Upload } from './useUpload';
 
-const START: PackageState = { stage: { kind: 'choosing' }, refused: null };
+export type PackageUpload = Upload<PackageDone>;
 
-export type PackageUpload = PackageState & OneUpload;
-
-/** The upload of a package, looked into before it is sent. */
-export function usePackageUpload(use: PackageUse): PackageUpload {
-  const { state, ...upload } = useOneUpload<PackageState>({
-    start: START,
-    run: (run) => runPackage({ ...use, ...run, send: sendPackage }),
-    words: PACKAGE_COPY,
-  });
-  return { ...state, ...upload };
-}
+/** The upload of a package to one place. */
+export const usePackageUpload = (use: PackageUse): PackageUpload =>
+  useUpload((run) => runPackage({ ...use, ...run, send: sendPackage }));

@@ -1,8 +1,7 @@
 import type { LaunchResponse, Playback } from '@open-lms/contracts';
-import { mediaAddress, renewPlayback } from '../_client/learner-api';
 import type { PlayerReading } from './report-figures';
 import { resumeAt } from './resume-at';
-import type { SessionFlags } from './session-types';
+import type { SessionFlags, VideoCalls } from './session-types';
 import { keepUploadedVideo, type UploadedVideo } from './uploaded-video';
 
 /**
@@ -21,6 +20,7 @@ export const later = (run: () => void, ms: number): (() => void) => {
 };
 
 export interface LoaderHooks {
+  calls: VideoCalls;
   flag(flags: Partial<SessionFlags>): void;
   /** The player is about to load something else: count the play time up to now. */
   leaving(): void;
@@ -146,11 +146,12 @@ export class VideoLoader {
 
   private keepUploaded(): UploadedVideo | null {
     const { playback, attempt, launchId } = this.launch;
+    const { calls } = this.hooks;
     if (playback === null) {
       return null;
     }
     return keepUploadedVideo(playback, {
-      ask: () => this.hooks.saved().then(() => renewPlayback(attempt.attemptId, launchId)),
+      ask: () => this.hooks.saved().then(() => calls.renewPlayback(attempt.attemptId, launchId)),
       later,
       now: Date.now,
       playing: () => this.playing(),
@@ -181,7 +182,7 @@ export class VideoLoader {
       this.restartAt = 0;
     }
     this.hooks.flag({ broken: null });
-    this.video.src = mediaAddress(next);
+    this.video.src = this.hooks.calls.mediaAddress(next);
     this.watchLoading();
   }
 

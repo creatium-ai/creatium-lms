@@ -6,7 +6,7 @@ import { contextOfStream } from './stream-context';
 
 const WHOLE = /^\d{1,15}$/;
 /** As long as the API itself waits for an upload. */
-const HOUR_MS = 60 * 60 * 1000;
+export const HOUR_MS = 60 * 60 * 1000;
 
 export interface UploadTarget<T> {
   /** On the API, with its query. */

@@ -1,6 +1,7 @@
 import { MyNameBody } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { refreshAfterChange } from '../../../_update/old-page';
 import { saveMyName } from '../../_client/learner-api';
 import { mayBeSaved } from '../../_client/may-be-saved';
 import { NAME_COPY, whyInvalid, whyNotSaved } from './own-name-copy';
@@ -50,7 +51,7 @@ function useShownName(given: string): { name: string; said: string; took: Took }
   const took = (name: string): void => {
     setSaved({ over: given, name });
     // The name is on other pages too, and the browser keeps pages it has shown.
-    router.refresh();
+    refreshAfterChange(router);
   };
   return {
     name: saved?.over === given ? saved.name : given,

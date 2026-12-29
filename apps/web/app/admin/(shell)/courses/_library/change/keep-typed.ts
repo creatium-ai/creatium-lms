@@ -1,16 +1,15 @@
 import {
   keepParts,
   taken,
-  type Clash,
-  type Kept as KeptParts,
+  type Clash as FormClash,
   type Part as FormPart,
 } from '../../_form/keep-parts';
-import { ACTIVITY_OPTIONS } from '../../_form/link-shown';
+import { ACTIVITY_OPTIONS, siteOf } from '../../_form/link-shown';
 import { ITEM_COPY } from '../copy';
 import type { ItemValues } from '../item-form';
 
-export type { Clash };
-export type Kept = KeptParts<ItemValues>;
+export type Clash = FormClash | { consentReset: true };
+export type Kept = { values: ItemValues; clashes: Clash[] };
 type Part = FormPart<ItemValues>;
 
 const words = (label: string, field: 'url' | 'targetId' | 'title' | 'description'): Part => ({
@@ -64,7 +63,14 @@ function keepKind(typed: ItemValues, now: ItemValues): Kept {
 /** What was typed over `was`, put on the item as it is `now`. */
 export function keepTyped(was: ItemValues, typed: ItemValues, now: ItemValues): Kept {
   if (was.kind === now.kind) {
-    return keepParts(was, typed, now, [...TEXT, ...CONTENT]);
+    const kept = keepParts(was, typed, now, [...TEXT, ...CONTENT]);
+    if (kept.values.mayRecord && siteOf(typed.url) !== siteOf(now.url)) {
+      return {
+        values: { ...kept.values, mayRecord: false },
+        clashes: [...kept.clashes, { consentReset: true }],
+      };
+    }
+    return kept;
   }
   const text = keepParts(was, typed, now, TEXT);
   const link = keepKind(typed, text.values);

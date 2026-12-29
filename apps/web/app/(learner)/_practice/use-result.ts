@@ -3,8 +3,8 @@
 import type { ContextLaunchResponse } from '@open-lms/contracts';
 import { useCallback, useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
+import { useCalls } from '../_course/calls';
 import type { LivePlayable } from '../_course/use-course';
-import { sendLaunchResult } from '../_client/learner-api';
 import { useRefusal, type Saving } from './refused-result';
 
 export interface PracticeResult {
@@ -38,8 +38,17 @@ function useOneAtATime(save: () => Promise<void>): () => Promise<void> {
   }, [save]);
 }
 
+/** Tells the server that this launch is over, with its score where there is one. */
+function useReport({ launchId }: ContextLaunchResponse) {
+  const { sendLaunchResult } = useCalls();
+  return useCallback(
+    (score?: number) => sendLaunchResult(launchId, score === undefined ? {} : { score }),
+    [sendLaunchResult, launchId],
+  );
+}
+
 /** Saves what one launch reports. Safe to repeat: the server keeps the first score it gets. */
-export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayable): PracticeResult {
+export function useResult(launch: ContextLaunchResponse, live: LivePlayable): PracticeResult {
   const [saving, setSaving] = useState<Saving>('none');
   const [score, setScore] = useState<number | null>(null);
   const known = useRef<number | undefined>(undefined);
@@ -47,10 +56,10 @@ export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayabl
   const savingAfter = useRefusal();
   const { took, fail } = live;
   const leaveStale = useFreshAfterLeaving();
+  const report = useReport(launch);
   const save = useCallback(async () => {
-    const given = known.current;
     setSaving('saving');
-    const result = await sendLaunchResult(launchId, given === undefined ? {} : { score: given });
+    const result = await report(known.current);
     if (result.ok) {
       took(result.data.attempt);
       setScore((now) => result.data.score ?? now);
@@ -63,7 +72,7 @@ export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayabl
       return fail(result.failure);
     }
     setSaving(after);
-  }, [launchId, took, fail, leaveStale, savingAfter]);
+  }, [report, took, fail, leaveStale, savingAfter]);
   const send = useOneAtATime(save);
   const finish = useCallback(
     (given?: number) => {
