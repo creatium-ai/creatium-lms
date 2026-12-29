@@ -12,6 +12,8 @@ const WAY = 'Connect Claude or ChatGPT';
 const ALL_OFF = 'Your company has turned off everything your role could use here.';
 const NONE = 'Claude and ChatGPT are not available to you here.';
 
+const AGAIN = 'If you connected earlier, connect again so it can change draft courses.';
+
 test.skip(noMockApi, 'signs in through the mock API');
 
 test('a creator connects an assistant from their picture', async ({
@@ -69,6 +71,33 @@ test('a creator connects an assistant from their picture', async ({
     ]);
     await expectSound(page);
   });
+});
+
+test('who makes courses reads that an earlier connection has to be made again for drafts', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  const connect = new ConnectPage(page);
+  const token = await signInAs('author');
+  await chooseAssistants(request, token, BOTH);
+  await connect.shell.openShell(CONNECT_PATH);
+  await expect(connect.group('Courses')).toHaveText('3 tools');
+  await expect(page.getByText(AGAIN)).toHaveCount(0);
+
+  await chooseAssistants(request, token, { ...BOTH, write: true });
+  await page.reload();
+  await expect(connect.group('Courses')).toHaveText('11 tools');
+  await expect(connect.card('Connect once').getByText(AGAIN)).toBeVisible();
+  await expectSound(page);
+});
+
+test('who may not make courses reads nothing of drafts', async ({ page, request, signInAs }) => {
+  const connect = new ConnectPage(page);
+  await chooseAssistants(request, await signInAs('manager'), { ...BOTH, write: true });
+  await connect.shell.openShell(CONNECT_PATH);
+  await expect(connect.card('Connect once')).toBeVisible();
+  await expect(page.getByText(AGAIN)).toHaveCount(0);
 });
 
 test('with one assistant on, the page names that one only', async ({ page, request, signInAs }) => {
@@ -198,12 +227,13 @@ test('the card and an open group fit every window', async ({
   test.skip(isMobile, 'sets its own window size');
   test.slow();
   const connect = new ConnectPage(page);
-  await chooseAssistants(request, await signInAs('author'), BOTH);
+  await chooseAssistants(request, await signInAs('author'), { ...BOTH, write: true });
   await connect.shell.openShell(CONNECT_PATH);
   await connect.group('Courses').click();
   await atEverySize(page, async () => {
     await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
-    await expect(connect.toolsOf('Courses')).toHaveCount(3);
+    await expect(page.getByText(AGAIN)).toBeVisible();
+    await expect(connect.toolsOf('Courses')).toHaveCount(11);
   });
 });
 

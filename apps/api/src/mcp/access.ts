@@ -40,14 +40,15 @@ function resourceUrl(value: string | undefined): string {
   return value;
 }
 
-// A token may still carry a scope after its switch is turned off, so it is dropped here.
+// A token may still carry a scope after its switch is turned off, so it is dropped here. While the
+// switch is on, a token without it says so, since the person can then be asked.
 const within = (
   { writes, edits }: Changes,
   { assistantWrites, assistantEdits, ...claims }: TokenClaims,
 ): TokenClaims => ({
   ...claims,
-  ...(writes && assistantWrites && { assistantWrites }),
-  ...(edits && assistantEdits && { assistantEdits }),
+  ...(writes && { assistantWrites: assistantWrites === true }),
+  ...(edits && { assistantEdits: assistantEdits === true }),
 });
 
 /**

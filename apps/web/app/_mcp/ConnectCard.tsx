@@ -17,10 +17,13 @@ export interface ConnectCardProps {
   assistants: readonly McpProvider[];
   /** What they can be asked about. Left out by an older API. */
   groups?: readonly Pick<McpGroupTools, 'id'>[];
+  /** One more sentence for the reader, under the steps. */
+  note?: string;
 }
 
 /** The link that connects an assistant, and what to do with it. */
-export function ConnectCard({ view, url, assistants, groups }: ConnectCardProps): JSX.Element {
+export function ConnectCard(props: ConnectCardProps): JSX.Element {
+  const { view, url, assistants, groups, note } = props;
   const { title, lead } = CARD_WORDS[view];
   // With every group off there is nothing it could answer.
   const canAsk = groups?.length !== 0;
@@ -37,6 +40,7 @@ export function ConnectCard({ view, url, assistants, groups }: ConnectCardProps)
           assistants={assistants}
           example={askWith(groups)}
         />
+        {note ? <S.Note>{note}</S.Note> : null}
       </S.Body>
     </SectionCard>
   );

@@ -1,12 +1,12 @@
 import type { McpToolGroup } from '@open-lms/contracts';
 import type { JWTPayload } from 'jose';
 
-/** What a person agreed to beyond reading, as their token says. */
+/** What a person agreed to beyond reading. Each is left out where the installation allows none. */
 export interface AgreedChanges {
   /** This assistant may make new drafts for them. */
-  assistantWrites?: true;
+  assistantWrites?: boolean;
   /** It may change drafts that are there, those of other authors too. */
-  assistantEdits?: true;
+  assistantEdits?: boolean;
 }
 
 /** What an assistant may do: the person agreed, and their organisation and this installation allow it. */
@@ -19,6 +19,8 @@ export interface MayChange {
 
 export interface ActingAssistant extends MayChange {
   client: 'claude' | 'chatgpt';
+  /** What only the person's agreement is missing for, so they can be asked for it. */
+  mayAsk: MayChange;
 }
 
 /** New drafts, and changes to drafts that are there: allowed apart, by a server and by a person. */
@@ -42,7 +44,11 @@ export const actingAs = (
   toolsOff: settings.groupsOff,
   assistant: {
     client,
-    ...allowedBy(settings, { writes: !!assistantWrites, edits: !!assistantEdits }),
+    ...allowedBy(settings, { writes: assistantWrites === true, edits: assistantEdits === true }),
+    mayAsk: allowedBy(settings, {
+      writes: assistantWrites === false,
+      edits: assistantEdits === false,
+    }),
   },
 });
 

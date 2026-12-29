@@ -27,6 +27,7 @@ const on: McpConnection = {
     { id: 'courses', tools: [{ name: 'b', label: 'List courses', does: 'reads' }] },
   ],
 };
+const AGAIN = 'If you connected earlier, connect again so it can change draft courses.';
 const answer = (data: Partial<McpConnection> = {}) =>
   vi.mocked(loadMcpConnection).mockResolvedValue({ ok: true, data: { ...on, ...data } });
 const open = async () => renderInTheme(await ConnectPage());
@@ -85,6 +86,22 @@ describe('the page where a person connects an assistant of their own', () => {
     answer({ groups: undefined });
     await open();
     expect(cards()).toEqual(['Connect once']);
+  });
+
+  it('says how someone who connected earlier gets to change drafts too', async () => {
+    answer({ writes: true });
+    await open();
+    expect(screen.getByText(AGAIN)).toBeTruthy();
+  });
+
+  it.each([
+    ['they may not change drafts with one', false],
+    ['an older API does not say', undefined],
+  ])('says nothing of that where %s', async (_why, writes) => {
+    answer({ writes });
+    await open();
+    expect(screen.getByText('Connect once')).toBeTruthy();
+    expect(screen.queryByText(/connect again/i)).toBeNull();
   });
 
   it('says plainly that the company has turned off every group of theirs', async () => {

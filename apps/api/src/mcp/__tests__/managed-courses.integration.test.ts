@@ -203,6 +203,18 @@ describe('get_course_content', () => {
     expect(content.modules[1].lessons[0]).toMatchObject({ pageId, pageRevision: 3 });
   });
 
+  it('says what people do at a link, and nothing of it for a plain web page', async () => {
+    const { courseId } = await draft();
+    const module = await seedModule(w.db, { organisationId: w.org, courseId }, 2, 'Practice');
+    await seedItem(w.db, module, 0, { title: 'Try it', activity: 'roleplay' });
+    const [before, , practice] = (await contentOf(courseId)).modules;
+    expect(practice.lessons[0]).toMatchObject({ kind: 'link', activity: 'roleplay' });
+    expect(before.lessons[0].kind).toBe('link');
+    for (const lesson of before.lessons) {
+      expect(lesson).not.toHaveProperty('activity');
+    }
+  });
+
   it('gives another revision of the details once someone changed one of them', async () => {
     const { courseId } = await draft();
     const { detailsRevision } = await contentOf(courseId);

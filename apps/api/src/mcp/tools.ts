@@ -41,6 +41,17 @@ export function prepareTools(routes: readonly RouteTool[]): PreparedTool[] {
 export const isAllowed = ({ writes }: McpFlag, may?: MayChange): boolean =>
   !writes || (writes === 'edit' ? may?.mayEdit : may?.mayWrite) === true;
 
+/** What the person said yes to, or can still be asked for because everybody else allows it. */
+const orAsk = ({ assistant }: Principal): MayChange | undefined =>
+  assistant && {
+    mayWrite: assistant.mayWrite || assistant.mayAsk.mayWrite,
+    mayEdit: assistant.mayEdit || assistant.mayAsk.mayEdit,
+  };
+
+/** The person alone is missing for this tool: they did not agree to what it does. */
+export const needsConsent = ({ assistant }: Principal, { route }: PreparedTool): boolean =>
+  route.mcp.writes !== undefined && isAllowed(route.mcp, assistant?.mayAsk);
+
 /**
  * Whether a tool is there for this person: by the route's own access rule, and its group is on.
  * One that writes also needs the assistant to be allowed to.
@@ -55,9 +66,13 @@ export function isOffered(
   return !isOff && isAllowed(mcp, may) && allows(access, principal);
 }
 
-/** The tools this person may call. */
+/** The tools this person is offered: all that is in the list. */
 export const toolsFor = (principal: Principal, tools: readonly PreparedTool[]): PreparedTool[] =>
   tools.filter(({ route }) => isOffered(principal, route));
+
+/** Those, and the ones that answer a call by asking the person for their consent. */
+export const answering = (principal: Principal, tools: readonly PreparedTool[]): PreparedTool[] =>
+  tools.filter(({ route }) => isOffered(principal, route, orAsk(principal)));
 
 /**
  * The arguments of a read as a request would send them. The SDK has already read them with the

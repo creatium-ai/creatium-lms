@@ -256,6 +256,7 @@ const requests: Record<string, With | With[]> = {
     moduleId: a.draftModule,
     title: 'New',
     url: LINK.url,
+    activity: 'coach',
   })),
   'POST /courses/:courseId/draft/lessons/:lessonId': draft(
     (a) => `lessons/${a.draftItem}`,

@@ -32,18 +32,30 @@ const coursesOf = (world: DraftWorld, org: string) =>
 const scopesOf = async ({ app }: DraftWorld) =>
   (await request(app).get(METADATA).expect(200)).body.scopes_supported;
 
+type Sent = Awaited<ReturnType<Assistant['send']>>;
+const expectNotFound = ({ body }: Sent, name: string) =>
+  expect(body.result, name).toMatchObject({
+    isError: true,
+    content: [{ text: expect.stringContaining(`Tool ${name} not found`) }],
+  });
+const expectAsked = ({ status, headers }: Sent, name: string) => {
+  expect(status, name).toBe(403);
+  expect(headers['www-authenticate'], name).toContain(`scope="${NEW_GRANT}"`);
+};
+
 /** Calls each of the seven by its name and expects a refusal that leaves the course as it was. */
-async function expectNoneWorks(world: DraftWorld, assistant: Assistant): Promise<void> {
+async function expectNoneWorks(
+  world: DraftWorld,
+  assistant: Assistant,
+  expectRefused = expectNotFound,
+): Promise<void> {
   const draft = await world.draft();
   const before = await assistant.read(draft.courseId);
   const pageOf = () =>
     world.db.select().from(schema.lessonPages).where(eq(schema.lessonPages.id, draft.pageId));
   const page = await pageOf();
   for (const [name, args] of await callsOn(assistant, draft)) {
-    expect(await assistant.call(name, args), name).toMatchObject({
-      failed: true,
-      text: expect.stringContaining(`Tool ${name} not found`),
-    });
+    expectRefused(await assistant.send(name, args), name);
   }
   expect(await assistant.read(draft.courseId)).toEqual(before);
   expect(await pageOf()).toEqual(page);
@@ -56,7 +68,8 @@ describe('a person who agreed to new drafts only (the old grant)', () => {
   });
 
   it('old grant: calling one of them by name is refused and nothing is changed', async () => {
-    await expectNoneWorks(w, await w.assistantOf(w.org, { scope: OLD_GRANT }));
+    const old = await w.assistantOf(w.org, { scope: OLD_GRANT });
+    await expectNoneWorks(w, old, expectAsked);
   });
 
   it('old grant: still creates a draft', async () => {
@@ -84,7 +97,7 @@ describe('a person who agreed to changes too (the new grant)', () => {
     const org = await seedOrganisation(w.db);
     const editor = await w.assistantOf(org, { scope: 'mcp:read mcp:edit' });
     expect(await changing(editor)).toEqual([...EDIT_TOOLS].sort());
-    expect((await editor.call(CREATE, { title: 'Never' })).failed).toBe(true);
+    expectAsked(await editor.send(CREATE, { title: 'Never' }), CREATE);
     expect(await coursesOf(w, org)).toEqual([]);
   });
 });

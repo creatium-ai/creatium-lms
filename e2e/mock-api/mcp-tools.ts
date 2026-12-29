@@ -33,6 +33,18 @@ const MCP_TOOLS: Readonly<Record<McpToolGroup, McpTool[]>> = {
   }),
 };
 
+/** What the group of courses has too, once an organisation lets assistants work on drafts. */
+export const DRAFT_TOOLS = toolsOf('changes', {
+  create_draft_course: 'Create an empty draft course',
+  update_course_details: 'Change the details of a draft',
+  add_module: 'Add a module to a draft',
+  rename_or_move_module: 'Rename or move a module in a draft',
+  add_page_lesson: 'Add a written lesson to a draft',
+  update_page_lesson: 'Change a written lesson in a draft',
+  add_link_lesson: 'Add a link to a draft',
+  rename_or_move_lesson: 'Rename or move a lesson in a draft',
+});
+
 /** The permission that gives a group's tools; the first group is everyone's. */
 const NEEDS: Partial<Record<McpToolGroup, string>> = {
   courses: 'courses.manage',

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MAX_COURSE_MODULES } from '@open-lms/contracts';
+import { LINK_ACTIVITIES, MAX_COURSE_MODULES } from '@open-lms/contracts';
 import { deleteCourse, restoreCourse, schema } from '@open-lms/db';
 import { seedModule, seedOrganisation } from '@open-lms/db/testing';
 import { and, eq } from 'drizzle-orm';
@@ -17,7 +17,7 @@ beforeAll(async () => {
 });
 afterAll(() => w.close());
 
-const { courses, auditEvents, mcpSettings } = schema;
+const { courses, courseItems, auditEvents, mcpSettings } = schema;
 
 const done = async (name: string, args: object) => {
   const { failed, text, body } = await author.call(name, args);
@@ -46,6 +46,8 @@ describe('who can change a draft from a chat', () => {
       'update_course_details',
       'update_page_lesson',
     ]);
+    const link = tools.find(({ name }) => name === 'add_link_lesson');
+    expect(link?.description).toMatch(/coach.*roleplay.*assessment.*nothing is authored here/i);
     for (const { annotations, description } of tools) {
       expect(annotations).toMatchObject({ readOnlyHint: false });
       expect(description).toMatch(/not published/);
@@ -63,14 +65,14 @@ describe('who can change a draft from a chat', () => {
     expect(await outline(draft.courseId)).toEqual(UNTOUCHED);
   });
 
-  it('has none of them for who agreed to reading only', async () => {
+  it('has none of them for who agreed to reading only, and asks when one is called', async () => {
     const reader = await w.assistantOf(w.org, { scope: 'mcp:read' });
     const draft = await w.draft();
     const names = (await reader.tools()).map(({ name }) => name);
     expect(names).toContain('get_course_content');
     expect(names.filter((name) => EDIT_TOOLS.includes(name))).toEqual([]);
     for (const [name, args] of await callsOn(author, draft)) {
-      expect((await reader.call(name, args)).failed, name).toBe(true);
+      expect((await reader.send(name, args)).status, name).toBe(403);
     }
     expect(await outline(draft.courseId)).toEqual(UNTOUCHED);
   });
@@ -177,6 +179,30 @@ describe('what each tool changes', () => {
     const read = await done('get_lesson_page', { pageId: added.pageId });
     expect(read).toMatchObject({ markdown: page.markdown, revision: added.pageRevision });
   });
+
+  it.each([...LINK_ACTIVITIES.map((one) => [one, one] as const), ['none', undefined] as const])(
+    'add_link_lesson keeps the activity of a link, also after a new name: %s',
+    async (_name, activity) => {
+      const { courseId, second: moduleId } = await w.draft();
+      const { revision } = await author.read(courseId);
+      const lesson = { courseId, moduleId, revision, title: 'Practice', url: URL_A };
+      const added = await done('add_link_lesson', { ...lesson, ...(activity && { activity }) });
+      const { lessonId } = added;
+      const change = { courseId, lessonId, revision: added.revision, title: 'Try it' };
+      await done('rename_or_move_lesson', change);
+      const [item] = await w.db.select().from(courseItems).where(eq(courseItems.id, lessonId));
+      expect(item).toMatchObject({
+        title: 'Try it',
+        kind: 'link',
+        contentUrl: URL_A,
+        activity: activity ?? null,
+        openIn: 'tab',
+        mayRecord: false,
+      });
+      const [, { lessons }] = (await author.read(courseId)).modules;
+      expect(lessons[0].activity).toBe(activity);
+    },
+  );
 
   it('update_page_lesson writes a page as it was read, picture and all, with one word new', async () => {
     const { courseId, pageId, pictureId } = await w.draft();

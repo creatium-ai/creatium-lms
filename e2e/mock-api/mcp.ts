@@ -7,7 +7,7 @@ import type {
   UpdateMcpSettings,
 } from '@open-lms/contracts';
 import { failure } from './answers.ts';
-import { groupsFor, groupsForTeam } from './mcp-tools.ts';
+import { DRAFT_TOOLS, groupsFor, groupsForTeam } from './mcp-tools.ts';
 import { permissionsNow, send, readJson, whoCalls, personaFailure } from './people.ts';
 import { PEOPLE } from './personas.ts';
 
@@ -60,13 +60,18 @@ const FIRST: McpSettings = {
 const settingsNow = (token: string): McpSettings => settings.get(organisationKey(token)) ?? FIRST;
 
 /** The groups of tools a person has: what they may do everywhere or over a team, and is on. */
-function groupsOnFor(token: string, { groups = [] }: McpSettings): McpGroupTools[] {
+function groupsOnFor(token: string, { groups = [], write }: McpSettings): McpGroupTools[] {
   const person = PEOPLE[token.split('~')[0] as keyof typeof PEOPLE];
   const offered =
     'unitRoles' in person
       ? groupsForTeam(person.unitRoles.flatMap(({ permissions }) => permissions))
       : groupsFor(permissionsNow(token));
-  return offered.filter(({ id }) => groups.some((group) => group.id === id && group.on));
+  return offered
+    .filter(({ id }) => groups.some((group) => group.id === id && group.on))
+    .map(({ id, tools }) => ({
+      id,
+      tools: id === 'courses' && write ? [...tools, ...DRAFT_TOOLS] : tools,
+    }));
 }
 
 /** Whether they can change drafts with one: new drafts alone, and a role without courses, are a no. */

@@ -1612,7 +1612,8 @@ course is never changed.
 3. Restart the API.
 4. An admin turns on **Create drafts** in **Settings → Connections → MCP**. With changes allowed the
    switch is called **Create and change draft courses**. If it was on before, it stays on.
-5. Anyone already connected disconnects and connects again, and agrees to it.
+5. Anyone already connected disconnects and connects again, and agrees to it. Until then their
+   assistant does only what they agreed to before.
 
 **Do you let assistants create drafts already?** Then nothing changes when you upgrade. To allow
 changes too, do step 1 again and then set `MCP_EDIT_ENABLED=true`. People who agreed to new drafts

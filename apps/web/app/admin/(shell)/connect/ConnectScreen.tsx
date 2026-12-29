@@ -17,17 +17,18 @@ import { Back } from '../../_ui/settings-styles';
 import type { ShellEntry } from '../../_ui/shell-model';
 import { CONNECT } from './copy';
 
-type View = { offer: ConnectOffer | null } | { problem: ListProblem };
+/** `note`: one more sentence for the reader, under the steps. */
+type View = { offer: ConnectOffer | null; note?: string } | { problem: ListProblem };
 
 export interface ConnectScreenProps {
   entry: ShellEntry;
   view: View;
 }
 
-function Offer({ offer }: { offer: ConnectOffer }): JSX.Element {
+function Offer({ offer, note }: { offer: ConnectOffer; note?: string }): JSX.Element {
   return (
     <>
-      <ConnectCard view="own" {...offer} />
+      <ConnectCard view="own" {...offer} note={note} />
       {offer.groups ? (
         <ToolGroups
           view="own"
@@ -44,7 +45,7 @@ function Content({ entry, view }: ConnectScreenProps): JSX.Element {
     return <ProblemCard rows={CONNECT.rows} clearHref={entry.path} problem={view.problem} />;
   }
   return view.offer ? (
-    <Offer offer={view.offer} />
+    <Offer offer={view.offer} note={view.note} />
   ) : (
     <Card>
       <EmptyState icon={<AdminIcon name={entry.icon} />} title={CONNECT.none} />

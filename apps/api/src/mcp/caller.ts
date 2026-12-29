@@ -8,4 +8,6 @@ export interface Caller {
   req: Request;
   res: Response;
   log: Log;
+  /** The `WWW-Authenticate` value that says where to sign in, and what to ask for. */
+  challenge: string;
 }
