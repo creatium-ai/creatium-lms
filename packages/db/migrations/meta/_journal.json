@@ -605,10 +605,38 @@
       "breakpoints": true
     },
     {
-      "idx": 93,
+      "idx": 86,
       "version": "7",
-      "when": 1798404229219,
-      "tag": "0093_desktop_app",
+      "when": 1798411061482,
+      "tag": "0086_course_surveys",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798411087091,
+      "tag": "0087_made_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798425865674,
+      "tag": "0090_invite_mail_begun",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798457098925,
+      "tag": "0091_brand_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798511586565,
+      "tag": "0092_desktop_app",
       "breakpoints": true
     }
   ]

@@ -5,7 +5,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import { type AuditActor } from '../../audit.js';
 import { companiesOwedCourses } from '../../enrolment-rules/index.js';
 import { markComplete, takeBackMark } from '../completion-mark.js';
-import { enrol } from '../enrolments.js';
+import { enrol, removeEnrolment } from '../enrolments.js';
 import { launchCourse } from '../launch.js';
 import { confirmCompletion } from '../progress.js';
 
@@ -68,6 +68,19 @@ describe('taking the mark back', () => {
     });
     expect(await mark()).toMatchObject({ given: 1 });
     expect(await standing(t.db, next)).toEqual([who.userId]);
+  });
+
+  it('takes both away from someone who is off the course, once they are enrolled again', async () => {
+    const target = { ...who, organisationId: org };
+    await mark();
+    await removeEnrolment(t.db, target);
+    expect(await takeBack()).toEqual({ status: 'not_enrolled' });
+    expect(await standing(t.db, next)).toEqual([who.userId]);
+
+    await enrol(t.db, target);
+    expect(await takeBack()).toMatchObject({ status: 'taken_back' });
+    expect(await removeEnrolment(t.db, target)).toMatchObject({ status: 'removed' });
+    expect(await standing(t.db, next)).toEqual([]);
   });
 
   it('leaves it to someone who finished the first one themselves', async () => {

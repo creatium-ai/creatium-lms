@@ -131,6 +131,7 @@ NEXT_TELEMETRY_DISABLED: "1"
 {{- /* Server-side calls such as /me stay inside the cluster; the NetworkPolicy allows web to api. */}}
 API_BASE_URL: {{ printf "http://%s-api:%v" (include "open-lms.fullname" .root) .root.Values.api.service.port | quote }}
 LMS_NAME: {{ .root.Values.learner.name | quote }}
+LMS_ICON: {{ .root.Values.learner.icon | quote }}
 LMS_LOGO: {{ .root.Values.learner.logo | quote }}
 LMS_LOGO_ON_LIGHT: {{ .root.Values.learner.logoOnLight | quote }}
 LMS_FRONT_PAGE: {{ .root.Values.learner.frontPage.enabled | quote }}

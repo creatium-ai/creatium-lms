@@ -1,20 +1,15 @@
+import { spreadsheetText } from '@open-lms/contracts';
 import { type Response } from 'express';
 
 export const CSV_TYPE = 'text/csv';
 
-// Where a spreadsheet may take text for a formula: at the start of a cell, and after anything
-// that could end one, since some read `;` or a tab as the comma. The full-width forms count too.
-// The blanks stop at a tab or line break, so a long run of those is read only once.
-const FORMULA_START = /(^|[;,"\t\r\n])([^\S\t\r\n]*)(?=[=+\-@\uff1d\uff0b\uff0d\uff20])/g;
 // Tells Excel the file is UTF-8, so names keep their accents.
 const BYTE_ORDER_MARK = '\uFEFF';
 const LINE_END = '\r\n';
 
-/** One quoted cell. An apostrophe goes before what could run as a formula, so it stays text. */
-export function csvCell(value: string | null): string {
-  const text = (value ?? '').replaceAll(FORMULA_START, "$1$2'");
-  return `"${text.replaceAll('"', '""')}"`;
-}
+/** One quoted cell, that no spreadsheet runs. */
+export const csvCell = (value: string | null): string =>
+  `"${spreadsheetText(value ?? '').replaceAll('"', '""')}"`;
 
 export type CsvRow = readonly (string | null)[];
 

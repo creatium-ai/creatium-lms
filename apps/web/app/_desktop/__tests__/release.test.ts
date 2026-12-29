@@ -79,6 +79,7 @@ it('needs the current organization to opt in', async () => {
   const brand = {
     name: null,
     logo: null,
+    icon: null,
     theme: null,
     background: null,
     signIn: null,

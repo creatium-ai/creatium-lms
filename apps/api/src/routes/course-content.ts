@@ -1,6 +1,7 @@
 import {
   type CourseContentInput,
   type CourseWas,
+  type CreateCourseBody,
   type ItemContentInput,
   type LibraryContentInput,
   type UpdateCourseBody,
@@ -17,6 +18,14 @@ import { type Log } from '../http/request-context.js';
 import { type LtiContext } from '../lti/context.js';
 import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { toContentValues } from './course-shapes.js';
+
+type PictureChoice = Pick<CreateCourseBody, 'thumbnailUrl' | 'coverPhoto' | 'coverIsDefault'>;
+
+export const hasDefaultPicture = ({
+  thumbnailUrl,
+  coverPhoto,
+  coverIsDefault,
+}: PictureChoice): boolean => !thumbnailUrl && (!coverPhoto || coverIsDefault === true);
 
 /** `at` is where the content is in what was sent. */
 export const noSuchTool = (at = 'content'): ApiError =>
@@ -107,8 +116,9 @@ const contentSeen = (content: NonNullable<CourseWas['content']>) => ({
 });
 
 /** What the caller saw before, in the shape of the changes it is compared with. */
-export const seenOf = ({ content, ...texts }: CourseWas): CourseSeen => ({
+export const seenOf = ({ content, coverVersion, ...texts }: CourseWas): CourseSeen => ({
   ...changesOf(texts),
+  coverVersion,
   ...(content === undefined ? {} : { content: content && contentSeen(content) }),
 });
 

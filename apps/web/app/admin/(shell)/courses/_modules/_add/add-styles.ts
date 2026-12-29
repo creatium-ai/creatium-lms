@@ -203,27 +203,3 @@ export const WithPreview = styled('div')(({ theme }) => ({
   minWidth: 0,
   [theme.breakpoints.down('md')]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: 18 },
 }));
-
-export const Chooser = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gap: 12,
-  [theme.breakpoints.down('sm')]: {
-    gridTemplateColumns: 'repeat(2,minmax(0,1fr))',
-    '& > ul, & > p, & > div > span': { gridColumn: '1/-1' },
-  },
-}));
-export const MoreChoices = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  columnGap: theme.maker.space.md,
-  rowGap: 6,
-  ...theme.typography.label,
-  fontSize: 15,
-  '& > span': { marginRight: 'auto' },
-  '& > button': { fontSize: theme.typography.caption.fontSize },
-  [theme.breakpoints.down('sm')]: {
-    display: 'contents',
-    '& > button': { order: 3, minHeight: theme.maker.controlHeight.input },
-  },
-}));

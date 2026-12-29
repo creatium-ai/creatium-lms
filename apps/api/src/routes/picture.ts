@@ -1,4 +1,10 @@
-import { PICTURE_MAX_BYTES, PictureBody, type PictureType } from '@open-lms/contracts';
+import sharp from 'sharp';
+import {
+  ICON_MAX_EDGE,
+  PICTURE_MAX_BYTES,
+  PictureBody,
+  type PictureType,
+} from '@open-lms/contracts';
 import { checkCompanyStorage, type BrandPictureKind, type Database } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
@@ -33,6 +39,21 @@ export function pictureOf({ contentType, data }: PictureBody) {
     throw refused('The file is not a picture of that type');
   }
   return { contentType, bytes };
+}
+
+/** Decode the pixels before replacing a working icon. A header alone can claim any size. */
+export async function checkIcon(bytes: Buffer) {
+  const decoded = await sharp(bytes, { limitInputPixels: ICON_MAX_EDGE ** 2, failOn: 'warning' })
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+    .catch(() => null);
+  if (
+    !decoded ||
+    decoded.info.width !== decoded.info.height ||
+    decoded.info.width > ICON_MAX_EDGE
+  ) {
+    throw refused(`Choose a readable square tab icon at most ${ICON_MAX_EDGE} pixels wide`);
+  }
 }
 
 /** The JSON envelope includes base64 padding. The write checks the decoded size. */

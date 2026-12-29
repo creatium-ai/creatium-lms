@@ -42,6 +42,7 @@ export interface ApiCall<T> {
   shape: z.ZodType<T>;
   /** For a call the API works on for longer before it answers; eight seconds otherwise. */
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 /** A call whose answer is read some other way than as JSON. */
 export type ApiAsk = Omit<ApiCall<unknown>, 'shape'>;
@@ -112,12 +113,13 @@ function requestOf(token: string, call: ApiAsk, company: ApiCallContext['company
   } else if (json !== undefined) {
     headers['content-type'] = 'application/json';
   }
+  const timeout = AbortSignal.timeout(call.timeoutMs ?? TIMEOUT_MS);
   return {
     method: call.method,
     headers,
     body: call.file?.bytes ?? json,
     cache: 'no-store',
-    signal: AbortSignal.timeout(call.timeoutMs ?? TIMEOUT_MS),
+    signal: call.signal ? AbortSignal.any([timeout, call.signal]) : timeout,
   };
 }
 
@@ -157,8 +159,11 @@ function lmsLimitOf({ details }: z.infer<typeof FailureBody>['error']): ApiFailu
   return reason === 'full' || reason === 'account_limit' ? reason : undefined;
 }
 
-const isCompanyLimit = (code: FailureCode): boolean =>
-  code === 'company_people_limit' || code === 'company_storage_limit';
+const COMPANY_LIMITS: ReadonlySet<FailureCode> = new Set([
+  'company_people_limit',
+  'company_storage_limit',
+  'company_categories_limit',
+]);
 
 const circleOf = ({ details = [] }: z.infer<typeof FailureBody>['error']): string[] =>
   details.map(({ message }) => message).filter((title) => typeof title === 'string');
@@ -179,7 +184,7 @@ function readFailure<T>(status: number, json: unknown, headerId: string | null):
   if (code === 'course_circle') {
     return { ok: false, failure: { code, status, requestId, circle: circleOf(error) } };
   }
-  if (status === 409 && error.limit && isCompanyLimit(code)) {
+  if (status === 409 && error.limit && COMPANY_LIMITS.has(code)) {
     const { limit, refused } = error;
     return { ok: false, failure: { code, status, requestId, limit, refused } };
   }

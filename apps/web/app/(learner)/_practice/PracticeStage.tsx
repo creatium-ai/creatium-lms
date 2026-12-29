@@ -1,12 +1,15 @@
 'use client';
 
 import type { ContextLaunchResponse } from '@open-lms/contracts';
-import { Button, Notice } from '@open-lms/maker-ui';
+import { Button } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { FRAME_NEEDS, FRAME_LIMITS } from '../../_ui/frame-policy';
+import { useCloseWarning } from '../../_ui/useCloseWarning';
 import type { LivePlayable } from '../_course/use-course';
 import { readMessage, startMessage, type PracticeKind } from './messages';
 import { Bar, Frame, Outcome, Stage } from './Practice.styles';
+import { PracticeTrouble } from './PracticeTrouble';
+import { isHeld, type Saving } from './refused-result';
 import { useResult, type PracticeResult } from './use-result';
 
 const PERCENT = 100;
@@ -16,6 +19,7 @@ export interface PracticeStageProps {
   /** The origin of the launch address: the only one listened to and spoken to. */
   origin: string;
   live: LivePlayable;
+  signInPath: string | null;
   onClose: () => void;
 }
 
@@ -57,12 +61,16 @@ function usePracticeMessages(listening: Listening): void {
   }, [kind, signedPacket, origin, frame, onFinished, onBroken]);
 }
 
-const LINE: Readonly<Record<PracticeResult['saving'], string>> = {
+const NOT_SAVED = 'Your result is not saved.';
+const LINE: Readonly<Record<Saving, string>> = {
   none: 'Your result is saved when the session ends.',
   saving: 'Saving your result…',
   saved: 'Your session is saved.',
   failed: '',
   elsewhere: '',
+  signed_out: NOT_SAVED,
+  unsure: NOT_SAVED,
+  closed: NOT_SAVED,
 };
 
 function lineOf({ saving, score }: PracticeResult): string {
@@ -71,40 +79,16 @@ function lineOf({ saving, score }: PracticeResult): string {
     : LINE[saving];
 }
 
-function Trouble({ result, broken }: { result: PracticeResult; broken: boolean }) {
-  if (result.saving === 'failed') {
-    return (
-      <Notice tone="warning">
-        Your result did not save.{' '}
-        <Button size="sm" variant="secondary" onClick={result.retry}>
-          Save again
-        </Button>
-      </Notice>
-    );
-  }
-  if (result.saving === 'elsewhere') {
-    return (
-      <Notice tone="info">
-        This course was opened again somewhere else, so this session was not saved.
-      </Notice>
-    );
-  }
-  return broken && result.saving === 'none' ? (
-    <Notice tone="warning">
-      The session ended early and was not saved. Close it to try again.
-    </Notice>
-  ) : null;
-}
-
 /** The coach or roleplay on its own server, inside the course page. */
 export function PracticeStage(props: PracticeStageProps): JSX.Element {
-  const { kind, launch, origin, live, onClose } = props;
+  const { kind, launch, origin, live, signInPath, onClose } = props;
   const frame = useRef<HTMLIFrameElement>(null);
   const [broken, setBroken] = useState(false);
   const result = useResult(launch, live);
   const { finish } = result;
   const [onBroken] = useState(() => () => setBroken(true));
   usePracticeMessages({ kind, launch, origin, frame, onFinished: finish, onBroken });
+  useCloseWarning(isHeld(result.saving));
   // The button that was pressed has gone: what took its place takes the focus.
   useEffect(() => frame.current?.focus(), []);
   return (
@@ -125,7 +109,7 @@ export function PracticeStage(props: PracticeStageProps): JSX.Element {
           Close
         </Button>
       </Bar>
-      <Trouble result={result} broken={broken} />
+      <PracticeTrouble {...{ result, broken, signInPath }} />
     </Stage>
   );
 }

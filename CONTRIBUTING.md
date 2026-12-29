@@ -26,5 +26,8 @@
 5. New dependencies must have an AGPL-compatible licence on the allow-list in `scripts/allowed-licenses.mjs`.
 6. A database change edits `packages/db/src/schema.ts` and adds a migration with
    `pnpm --filter @open-lms/db db:generate`; never edit a migration that has already shipped.
+   If it changes a table that was there before, add `SET LOCAL lock_timeout = '5s';` as its first
+   statement and `SET LOCAL lock_timeout TO DEFAULT;` as its last, by hand. Then it gives up instead of
+   holding everyone up behind a long read. [0079](packages/db/migrations/0079_deleted_courses.sql) shows how.
 
 To give main a version number, see [Make a release](docs/releasing.md).

@@ -21,13 +21,16 @@ type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
 export interface Things {
+  iconVersion: string;
   lead: string;
   person: string;
   group: string;
   /** One the company directory keeps, which only SCIM changes. */
   scimGroup: string;
   mapping: string;
+  jobRole: string;
   unit: string;
+  skill: string;
   course: string;
   dividedCourse: string;
   videoCourse: string;
@@ -89,12 +92,15 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
+    iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
+    jobRole: (await first(schema.jobRoles)).id,
     unit: (await first(schema.orgUnits)).id,
+    skill: (await first(schema.skills)).id,
     course: course.id,
     dividedCourse: module.courseId as string,
     videoCourse: video.courseId as string,
@@ -181,7 +187,11 @@ async function videoToWatch(
 }
 
 /** Puts the bytes of `playedCourse` in storage. */
-export async function storeVideo(db: Db, media: ObjectStore, things: Things): Promise<void> {
+export async function storeVideo(
+  db: Db,
+  media: ObjectStore,
+  things: Pick<Things, 'playedCourse'>,
+): Promise<void> {
   const isIts = eq(schema.videos.courseId, things.playedCourse);
   const bytes = Buffer.from('video');
   const [{ storageKey }] = await db
@@ -243,6 +253,7 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   await db.update(aiCoaches).set({ name: 'Theirs', pictureBytes: bytes }).where(own(aiCoaches));
   await db.update(aiProviderKeys).set({ model: 'theirs' }).where(own(aiProviderKeys));
   await db.update(brandLogos).set({ bytes }).where(own(brandLogos));
+  await db.update(schema.brandIcons).set({ bytes }).where(own(schema.brandIcons));
   await db.update(coursePictures).set({ bytes }).where(own(coursePictures));
   await db.update(learnerBackgrounds).set({ bytes }).where(own(learnerBackgrounds));
   await db.update(signInPictures).set({ bytes }).where(own(signInPictures));

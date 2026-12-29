@@ -1,10 +1,10 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
 import { courseInScope, enrolledAmong, type Among } from './course-scope.js';
-import { dueOfEnrolment, isLate } from './due.js';
+import { dueOfEnrolment, isLate, pathDayOfEnrolment } from './due.js';
 import {
   beyond,
   beyondMine,
@@ -30,6 +30,7 @@ const { attempts, courses, enrolments } = schema;
 
 export interface MyCoursesRequest extends Learner {
   after?: MyCoursesKey;
+  includePathDates?: boolean;
   limit: number;
 }
 
@@ -58,6 +59,7 @@ export async function listMyCourses(
       attempt: attempts,
       itemCounts,
       due: dueOfEnrolment,
+      pathDay: request.includePathDates ? pathDayOfEnrolment : sql<null>`null`,
       access: accessOfEnrolment,
       countedAs,
       at: enrolledAtText,

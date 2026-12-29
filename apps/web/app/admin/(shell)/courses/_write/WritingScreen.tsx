@@ -3,11 +3,11 @@
 import type { Editor } from '@tiptap/core';
 import { Button } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
-import { Desk, useDesk } from './Desk';
+import { useDesk } from './Desk';
+import { EditorFrame } from './_frame/EditorFrame';
 import type { PackageAsk, Packing } from './packing';
 import { putPart } from './put';
 import { SaveNote } from './SaveNote';
-import { Sheet } from './Sheet';
 import { usePageEditor, type Pictures } from './usePageEditor';
 import { usePictures } from './usePictures';
 import type { Writing } from './useWriting';
@@ -16,6 +16,8 @@ import * as S from './write-styles';
 
 export interface WritingScreenProps {
   writing: Writing;
+  /** An existing lesson was loaded and the title still matches it. */
+  hasSavedPage?: boolean;
   packing?: Packing;
   /** Reads the page again, for what someone else saved. */
   onReread: () => void;
@@ -53,10 +55,10 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
       {pack.dialog}
     </Page>
   ) : (
-    <S.Bar>
+    <S.LoadingBar>
       {note}
       {out}
-    </S.Bar>
+    </S.LoadingBar>
   );
 }
 
@@ -70,7 +72,11 @@ function usePack({ writing, packing }: WritingScreenProps, editor: Editor | null
     setAsking(await writing.keep(true));
   };
   const asked: PackageAsk = {
-    onAdded: () => (editor ? putPart(editor, { type: 'package' }) : undefined),
+    onAdded: () => {
+      if (editor) {
+        putPart(editor, { type: 'package' }, { focus: false });
+      }
+    },
     onRefused: () => setTold(C.packageRefused),
     onClose: () => setAsking(false),
   };
@@ -96,12 +102,7 @@ function Page(props: PageProps): JSX.Element {
   const desk = useDesk({ editor, pictures, onPackage });
   return (
     <>
-      <S.Bar>
-        {note}
-        <Desk {...desk} />
-        {out}
-      </S.Bar>
-      <Sheet editor={editor} writing={writing} menu={desk.menu} />
+      <EditorFrame desk={desk} writing={writing} note={note} out={out} />
       {children}
     </>
   );

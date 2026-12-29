@@ -7,6 +7,7 @@ import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
 import { COPY_COURSE } from '../_copy/copy';
+import { notDownloaded } from '../_copy/course-file';
 import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
@@ -28,7 +29,7 @@ import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
-import { contentsOf, WHOLE } from './SavedOutline';
+import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
 import { useCopyLink } from './useCopyLink';
 import { usePublish } from './usePublish';
@@ -37,12 +38,12 @@ import { usePublish } from './usePublish';
 export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
 
 /** Acted on once; the mark then leaves the address so a reload does not repeat it. */
-function useMarkOnce(mark: Mark): void {
+function useMarkOnce(isMarked: boolean): void {
   useEffect(() => {
-    if (mark !== null) {
+    if (isMarked) {
       window.history.replaceState(null, '', window.location.pathname);
     }
-  }, [mark]);
+  }, [isMarked]);
 }
 
 /** Said by the page for a course that is not there, whoever asks. */
@@ -87,6 +88,8 @@ export interface CourseScreenProps {
   atLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
+  /** The code of a file that was asked for and is not there. */
+  refusedFile?: string | null;
   /** Those that can change the course. Null or left out where there are none. */
   assistants?: ConnectOffer | null;
   /** The company's own address, for the link that is copied. */
@@ -105,9 +108,18 @@ function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Eleme
   );
 }
 
+/** The browser asked for a file and got this page. */
+function RefusedFile({ code }: { code: string | null }): JSX.Element | null {
+  return code === null ? null : (
+    <div role="alert">
+      <Notice tone="warning">{notDownloaded(code)}</Notice>
+    </div>
+  );
+}
+
 type OneCourseProps = CourseScreenProps & {
   course: Course;
-  onLeaving: DetailsPanelProps['onLeaving'];
+  onLeaving: (leaving: boolean) => void;
 };
 
 /** Who is enrolled, or who can say so. Enrolling is up on the picture once the course is published. */
@@ -147,15 +159,13 @@ function peopleOf(props: CourseScreenProps): ReturnType<typeof numberOf> {
   return isWhole ? list.rows.length : numberOf(props);
 }
 
-function Details(
-  props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned' | 'learners'>,
-) {
-  const { course, state, content, publishing, onLeaving, abilities, assigned } = props;
+function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'content'>) {
+  const { course, state, content, abilities, assigned } = props;
   const isKnown = assigned && assigned.kind !== 'missing';
   return (
     <DetailsPanel
-      {...{ course, state, content, publishing, onLeaving, tools: props.tools }}
-      learners={numberOf(props)}
+      {...{ course, state, content, tools: props.tools }}
+      canEdit={abilities.manageCourses}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (
@@ -167,23 +177,29 @@ function Details(
 }
 
 function OneCourse(props: OneCourseProps): JSX.Element {
-  const { course, content = WHOLE, counts, abilities, mark } = props;
-  useMarkOnce(mark);
+  const { course, content = WHOLE, counts, abilities, mark, refusedFile = null } = props;
+  useMarkOnce(mark !== null || refusedFile !== null);
   const publishing = usePublish(course.id);
   const { copying, refused } = useCopyLink(course.id, props.address);
   const hasModules = course.moduleCounts !== undefined;
   const state = stateOf(course, hasModules ? contentsOf(content) : undefined);
-  const shared = { course, state, content, publishing };
-  const enrolling = { enrol: abilities.enrol, enrolNow: mark === 'enrol' };
+  const shared = { course, state, content: knownOf(course, content) };
   return (
     <S.CoursePage>
       <S.Top>
         <Trail current={course.title} />
-        <CourseNotices course={course} state={state} counts={counts} refused={refused}>
+        <CourseNotices course={course} state={state} counts={counts}>
           <MarkNotice mark={mark} course={course} />
+          <RefusedFile code={refusedFile} />
         </CourseNotices>
       </S.Top>
-      <CourseHero {...shared} {...enrolling} copying={copying} />
+      <CourseHero
+        {...{ course, state, abilities, copying, refused, publishing }}
+        enrolNow={mark === 'enrol'}
+        tools={props.tools}
+        learners={numberOf(props)}
+        onLeaving={props.onLeaving}
+      />
       <CourseTabs
         first={firstTab(props)}
         learners={peopleOf(props)}

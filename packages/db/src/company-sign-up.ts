@@ -1,8 +1,10 @@
 import { and, eq, gt, isNull, lt, lte, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
+import { nobodyIn } from './audit-actor.js';
 import { type Transaction } from './audit.js';
 import { closedCompanyEmail, openOrganisation } from './company-access.js';
 import { takePlace } from './company-count.js';
 import { countWrongCode, forgetOldWrongCodes, guessedTooOften } from './company-sign-up-guesses.js';
+import { recordNewCompany } from './new-company-records.js';
 import { insertRole } from './people/roles.js';
 import { companySignUps as signUps, organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -168,7 +170,10 @@ async function createCompany(
     .insert(users)
     .values({ organisationId, email, displayName: displayName(email) })
     .returning({ id: users.id });
-  await insertRole(tx, { organisationId, id: null, requestId: null }, { userId: person.id, role });
+  // Nobody here did it: whoever signs up becomes a person by it.
+  const nobody = nobodyIn(organisationId);
+  await insertRole(tx, nobody, { userId: person.id, role });
+  await recordNewCompany(tx, nobody, person.id, role);
   await tx
     .update(signUps)
     .set({ organisationId, personId: person.id })

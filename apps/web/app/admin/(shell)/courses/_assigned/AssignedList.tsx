@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Menu, RowList } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { DUE_COPY } from '../_due/due-copy';
 import { actionsFor, ASSIGN_COPY as C, showAllText } from './assign-copy';
 import type { AssignedRow } from './model';
@@ -34,9 +34,17 @@ const RowMenu = ({ row, unassign, onChangeDue }: RowMenuProps): JSX.Element => (
 export function AssignedList(props: AssignedListProps): JSX.Element {
   const { rows, more, unassign, onChangeDue } = props;
   const [all, setAll] = useState(false);
+  const { list } = unassign;
+  useEffect(() => {
+    if (all) {
+      const actions = list.current?.querySelectorAll<HTMLButtonElement>('[aria-haspopup="menu"]');
+      actions?.[SHOWN_FIRST]?.focus();
+    }
+  }, [all, list]);
+
   const shown = all ? rows : rows.slice(0, SHOWN_FIRST);
   return (
-    <S.List ref={unassign.list} tabIndex={-1}>
+    <S.List ref={list} tabIndex={-1}>
       {rows.length === 0 ? (
         <S.Text>{C.empty}</S.Text>
       ) : (

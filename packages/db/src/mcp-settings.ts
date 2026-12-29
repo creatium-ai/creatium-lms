@@ -92,13 +92,14 @@ export function updateMcpSettings(
     }
     const { organisationId } = actor;
     const before = await getMcpSettings(tx, organisationId);
-    if (before.version !== input.version) {
-      return { status: 'conflict' };
-    }
     const after = wanted(before, input);
     const details = changeOf(before, after);
+    // Asking for what is there already is a retry after a lost answer, whatever version it names.
     if (details.changed.length === 0) {
       return { status: 'updated', settings: before };
+    }
+    if (before.version !== input.version) {
+      return { status: 'conflict' };
     }
     const settings = await saveVersion(tx, organisationId, after);
     if (!settings) {

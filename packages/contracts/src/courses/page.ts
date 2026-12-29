@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ContentUrl } from './content.js';
 import { blockWith, type PageBlock } from './page-blocks.js';
+import { PageText } from './page-lines.js';
 
 export * from './page-blocks.js';
 export {
@@ -111,6 +112,15 @@ export type SavePageBody = z.infer<typeof SavePageBody>;
 
 export const SavedPage = LessonPage.pick({ id: true, revision: true });
 export type SavedPage = z.infer<typeof SavedPage>;
+
+/** A suggestion for an empty page. Only the author can turn it into page content. */
+export const MAX_PAGE_TOPIC = 500;
+export const PageDraftBody = z.strictObject({ topic: PageText.trim().min(1).max(MAX_PAGE_TOPIC) });
+export const PageDraftStatus = z.object({ available: z.boolean() });
+export const PageDraft = z.object({
+  paragraphs: z.array(PageText.max(2000).regex(/\S/)).min(1).max(40),
+});
+export type PageDraft = z.infer<typeof PageDraft>;
 
 export const LessonPictureParams = z.object({ pictureId: z.guid() });
 export type LessonPictureParams = z.infer<typeof LessonPictureParams>;

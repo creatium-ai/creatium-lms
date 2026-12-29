@@ -26,6 +26,19 @@ export async function desktopLinkFor(
   return row;
 }
 
+/** The company's name and theme, and whether its people are offered the desktop app. */
+export async function companyShown(db: Database, organisationId: string) {
+  const [{ desktopApp, ...company }] = await db
+    .select({
+      name: organisations.name,
+      theme: organisations.learnerTheme,
+      desktopApp: organisations.desktopApp,
+    })
+    .from(organisations)
+    .where(eq(organisations.id, organisationId));
+  return { ...company, ...(desktopApp && { desktopApp: true as const }) };
+}
+
 export async function showDesktopApp(
   db: Database,
   actor: AuditActor,

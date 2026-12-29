@@ -2,6 +2,7 @@ import { codeHtml, type CodeWords } from './code-html.js';
 import { oneLine } from './escape.js';
 import { inviteColours } from './invite-message.js';
 import { type MailMessage } from './mailer.js';
+import { companyInSignUp } from './names.js';
 import { sentenceText } from './sentence.js';
 
 interface SignUpMail {
@@ -16,12 +17,6 @@ interface SignUpMail {
   /** The code of a known person may make the company as well. Whether it does is known later. */
   mayMake: boolean;
   minutes: number;
-}
-
-// Even plain-text readers turn a domain, an email or a URL into a link.
-function companyName(value: string): string {
-  const name = oneLine(value);
-  return /[@。]|[.:]\S|[\\/]{2}/u.test(name.normalize('NFKC')) ? 'your company' : name;
 }
 
 const footer = (asked: string): string[] => [
@@ -55,7 +50,7 @@ const signInAndMakeWords = ({ code, lmsName, minutes, name }: SignUpMail): CodeW
   preheader: 'Only want to sign in? Then do not use this code.',
   purpose: {
     before: 'You already have an account. This code signs you in and also makes ',
-    strong: companyName(name),
+    strong: companyInSignUp(name),
     after:
       ', if your account can have a new LMS. ' +
       'If you only want to sign in, ignore this code and use the sign-in page.',
@@ -71,7 +66,7 @@ const signUpWords = ({ code, lmsName, minutes, name }: SignUpMail): CodeWords =>
   preheader: 'Enter the code on the sign-up page to confirm your email.',
   purpose: {
     before: 'Use this code to create ',
-    strong: companyName(name),
+    strong: companyInSignUp(name),
     after: ` on ${lmsName}.`,
   },
   code,

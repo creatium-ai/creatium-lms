@@ -2,6 +2,7 @@
 // (apps/api/src/routes/groups.ts and group-members.ts). They share the people routes' state.
 import type { ErrorDetail, Permission } from '@open-lms/contracts';
 import { failure, invalid, withBody, withId, type Answer } from './answers.ts';
+import { unlessMoved } from './changed-meanwhile.ts';
 import type { MockGroup } from './groups-data.ts';
 import { readGroupChanges, readGroupsQuery, readNewGroup, readPersonIds } from './groups-input.ts';
 import {
@@ -104,8 +105,13 @@ const CHANGES: Route[] = [
     access: MANAGE,
     run: ({ state, body }, parts) =>
       withId(parts, (id) =>
-        withBody(readGroupChanges(body), (given) =>
-          answerOf(updateGroup(state.groups, id, given, now())),
+        unlessMoved(
+          state.groups.find((group) => group.id === id),
+          body,
+          (sent) =>
+            withBody(readGroupChanges(sent), (given) =>
+              answerOf(updateGroup(state.groups, id, given, now())),
+            ),
         ),
       ),
   },

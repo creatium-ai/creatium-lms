@@ -11,17 +11,9 @@ const key = (organisationId: string) =>
 export const holdAnyCategory = (tx: Transaction, organisationId: string) =>
   tx.execute(sql`select pg_advisory_xact_lock_shared(${key(organisationId)})`);
 
-/** The same, for a save that says which category it files the course under, if any. */
-export async function holdCategories(
-  tx: Transaction,
-  organisationId: string,
-  { category }: { category?: string | null },
-): Promise<void> {
-  if (category) {
-    await holdAnyCategory(tx, organisationId);
-  }
-}
-
-/** For a rename: nobody else files a course, or renames a category, until it is done. */
+/**
+ * For a rename or a new category: nobody else files a course, or renames a category, until it is
+ * done.
+ */
 export const holdCategoriesAlone = (tx: Transaction, organisationId: string) =>
   tx.execute(sql`select pg_advisory_xact_lock(${key(organisationId)})`);

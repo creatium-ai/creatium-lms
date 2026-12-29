@@ -2,7 +2,7 @@
 
 import { pagePictures } from '@open-lms/contracts';
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
-import { PAGE_CALLS, pictureAt } from '../../_write/pages-client';
+import { PAGE_CALLS, thumbnailAt, thumbnailSource } from '../../_write/pages-client';
 import * as S from './styles';
 
 /** Never turn a pasted link or a third-party image into a request from every author. */
@@ -24,7 +24,7 @@ function localPicture(source?: string | null): string | null {
   ) {
     return null;
   }
-  return url.href;
+  return thumbnailSource(url);
 }
 
 /** The list only names a page. Read its first image when that card actually comes into view. */
@@ -48,7 +48,7 @@ function usePagePicture(id?: string) {
         }
         const [first] = pagePictures(page.data.doc);
         if (first) {
-          setLoaded({ id, url: pictureAt(first) });
+          setLoaded({ id, url: thumbnailAt(first) });
         }
       });
     });

@@ -24,6 +24,35 @@ const titlesOf = (res: { body: unknown }) =>
   LearningPath.parse(res.body).courses.map((course) => course.title);
 
 describe('building a learning path', () => {
+  it.each([
+    {
+      case: 'surrounding spaces',
+      input: { description: '  Once a year  ' },
+      expected: 'Once a year',
+    },
+    { case: 'blank', input: { description: '' }, expected: null },
+    { case: 'whitespace only', input: { description: ' \t\n ' }, expected: null },
+    { case: 'omitted', input: {}, expected: null },
+    { case: 'explicit null', input: { description: null }, expected: null },
+  ])(
+    'stores the expected description for $case input on create',
+    async ({ case: label, input, expected }) => {
+      const made = await admin.call('post', '/learning-paths', {
+        title: `Description: ${label}`,
+        ...input,
+      });
+      expect(made.status).toBe(201);
+      const path = LearningPath.parse(made.body);
+      const [stored] = await w.db
+        .select()
+        .from(schema.learningPaths)
+        .where(eq(schema.learningPaths.id, path.id));
+
+      expect(path.description).toBe(expected);
+      expect(stored?.description).toBe(expected);
+    },
+  );
+
   it('lets an author make one, put courses in order, rename it and read it back', async () => {
     const author = await w.actor(['author']);
     const [safety, privacy] = [await to.course('Safety'), await to.course('Privacy')];
@@ -153,6 +182,19 @@ describe('changing the courses of a path people are on', () => {
     ]);
     expect((await put([kept, added], [kept])).status).toBe(200);
     expect(titlesOf(await admin.call('get', `/learning-paths/${id}`))).toEqual(['Kept', 'Added']);
+  });
+
+  it('takes the list that was read in capitals too', async () => {
+    const [kept, added] = [await to.course('Kept'), await to.course('Added')];
+    const id = await to.path([kept]);
+
+    const put = await admin.call('put', `/learning-paths/${id}/courses`, {
+      courseIds: [kept, added],
+      was: [kept.toUpperCase()],
+    });
+
+    expect(put.status).toBe(200);
+    expect(titlesOf(put)).toEqual(['Kept', 'Added']);
   });
 
   it('says a course came with a path when someone tries to take it by hand', async () => {

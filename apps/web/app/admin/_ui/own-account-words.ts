@@ -8,6 +8,7 @@ export const OWN_SIGN_IN_DID: Readonly<Record<string, string>> = {
   'person.two_step_off': 'turned off two-step sign-in for',
   'person.google_linked': 'connected a Google account to',
   'person.google_unlinked': 'disconnected a Google account from',
+  'person.account_disconnected': 'disconnected an account of',
 };
 
 /** The link that lets a calendar app read the person's due dates. */
