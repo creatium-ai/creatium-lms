@@ -63,11 +63,13 @@ export function fillCreatiumDraft<T extends { status: string }>(
   put: (tx: Transaction) => Promise<T>,
 ): Promise<T | { status: 'not_found' }> {
   return db.transaction(async (tx) => {
+    // No key update, as for any package: the company is held next, and whoever adds a person holds
+    // that while the rules enrol them.
     const [draft] = await tx
       .select({ id: courses.id })
       .from(courses)
       .where(empty(courseId))
-      .for('update');
+      .for('no key update');
     const mine = draft && (await changeCreatiumCourse(tx, course, { claim: course.claim }));
     if (!mine) {
       return { status: 'not_found' };

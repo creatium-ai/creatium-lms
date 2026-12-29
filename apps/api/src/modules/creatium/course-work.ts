@@ -107,8 +107,11 @@ async function bringIn(
   const target = { courseId, deletionSeen, store, log, actor: creatiumCourseActor(course) };
   const lesson: typeof SCORM_UPLOAD = {
     ...SCORM_UPLOAD,
-    add: (_db, actor, stored, launch) =>
-      fillCreatiumDraft(db, course, courseId, (tx) => SCORM_UPLOAD.add(tx, actor, stored, launch)),
+    // In the transaction it is given, so the course is only ready once its files are kept.
+    add: (keeping, actor, stored, launch) =>
+      fillCreatiumDraft(keeping, course, courseId, (tx) =>
+        SCORM_UPLOAD.add(tx, actor, stored, launch),
+      ),
   };
   try {
     await takeIn(lesson, db, target, body);
