@@ -1,14 +1,20 @@
 import { cleanup, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { navigation, resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import { AdminTheme } from '../../../../_look/AdminTheme';
 import { jobPage, saveTargets } from '../../_actions/jobs';
 import { JobScreen } from '../JobScreen';
 
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
+);
 vi.mock('../../_actions/jobs', () => ({ jobPage: vi.fn(), saveTargets: vi.fn() }));
 afterEach(() => {
   cleanup();
+  resetNavigation();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
 });
@@ -193,4 +199,62 @@ it('pages oversized targets without offering a partial save or blocking title an
   await user.click(screen.getByRole('radio', { name: 'Last skill, level 5' }));
   expect(save()).toBeNull();
   expect(saveTargets).not.toHaveBeenCalled();
+});
+
+describe('leaving with skills that are not saved', () => {
+  const level = (n: number) => screen.getByRole('radio', { name: `Editing, level ${n}` });
+  const question = () => screen.queryByRole('alertdialog');
+  const answer = (name: string) => within(question()!).getByRole('button', { name });
+
+  /** Clicks the way back, and says whether the page held it back. */
+  const goBack = async (user: UserEvent) => {
+    const link = screen.getByRole('link', { name: 'Job titles' });
+    let held = true;
+    const seen = (event: Event) => {
+      held = false;
+      event.preventDefault();
+    };
+    link.addEventListener('click', seen);
+    await user.click(link);
+    link.removeEventListener('click', seen);
+    return held;
+  };
+
+  it('asks first, keeps the change for who stays and goes on for who leaves', async () => {
+    const user = userEvent.setup();
+    renderInTheme(<JobScreen initial={job} />);
+    await user.click(level(5));
+    expect(await goBack(user)).toBe(true);
+    expect(question()?.textContent).toContain('not saved yet, and it will be lost');
+    await user.click(answer('Stay here'));
+    expect(navigation.push).not.toHaveBeenCalled();
+    expect(level(5)).toHaveProperty('checked', true);
+    await goBack(user);
+    await user.click(answer('Leave'));
+    expect(navigation.push).toHaveBeenCalledWith('/admin/organisation/job-titles');
+  });
+
+  it('lets go at once without a change, after an undone one and after a save', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveTargets).mockResolvedValue({ ok: true, data: { saved: true } });
+    renderInTheme(<JobScreen initial={job} />);
+    expect(await goBack(user)).toBe(false);
+    await user.click(level(5));
+    await user.click(level(3));
+    expect(await goBack(user)).toBe(false);
+    await user.click(level(5));
+    await user.click(save()!);
+    expect(await goBack(user)).toBe(false);
+    expect(question()).toBeNull();
+  });
+
+  it('asks in other words while the change is being saved', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveTargets).mockReturnValue(new Promise(() => undefined));
+    renderInTheme(<JobScreen initial={job} />);
+    await user.click(level(5));
+    await user.click(save()!);
+    expect(await goBack(user)).toBe(true);
+    expect(question()?.textContent).toContain('Leave while it is being saved?');
+  });
 });

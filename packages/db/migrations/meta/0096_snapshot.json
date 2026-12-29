@@ -1,5 +1,5 @@
 {
-  "id": "121d4291-24dd-4672-999b-c51a6044b2f2",
+  "id": "45bb7717-6d7f-468d-a050-bf096488dcb3",
   "prevId": "9d96d276-af53-4290-becb-da27386a7a43",
   "version": "7",
   "dialect": "postgresql",
@@ -1121,234 +1121,6 @@
         "company_sign_ups_created_together": {
           "name": "company_sign_ups_created_together",
           "value": "(\"company_sign_ups\".\"organisation_id\" is null) = (\"company_sign_ups\".\"person_id\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.domain_join_codes": {
-      "name": "domain_join_codes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code_hash": {
-          "name": "code_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tries": {
-          "name": "tries",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "domain_join_codes_company_email": {
-          "name": "domain_join_codes_company_email",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "email",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "domain_join_codes_expiry": {
-          "name": "domain_join_codes_expiry",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "domain_join_codes_organisation_id_organisations_id_fk": {
-          "name": "domain_join_codes_organisation_id_organisations_id_fk",
-          "tableFrom": "domain_join_codes",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "domain_join_codes_lower_case": {
-          "name": "domain_join_codes_lower_case",
-          "value": "\"domain_join_codes\".\"email\" = lower(\"domain_join_codes\".\"email\")"
-        },
-        "domain_join_codes_tries_nonnegative": {
-          "name": "domain_join_codes_tries_nonnegative",
-          "value": "\"domain_join_codes\".\"tries\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.domain_join_domains": {
-      "name": "domain_join_domains",
-      "schema": "",
-      "columns": {
-        "domain": {
-          "name": "domain",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "domain_join_domains_company": {
-          "name": "domain_join_domains_company",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "domain_join_domains_organisation_id_organisations_id_fk": {
-          "name": "domain_join_domains_organisation_id_organisations_id_fk",
-          "tableFrom": "domain_join_domains",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "domain_join_domains_lower_case": {
-          "name": "domain_join_domains_lower_case",
-          "value": "\"domain_join_domains\".\"domain\" = lower(\"domain_join_domains\".\"domain\")"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.domain_join_settings": {
-      "name": "domain_join_settings",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "domain_join_settings_organisation_id_organisations_id_fk": {
-          "name": "domain_join_settings_organisation_id_organisations_id_fk",
-          "tableFrom": "domain_join_settings",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "domain_join_version_nonnegative": {
-          "name": "domain_join_version_nonnegative",
-          "value": "\"domain_join_settings\".\"version\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -4325,6 +4097,167 @@
         "made_pictures_problem": {
           "name": "made_pictures_problem",
           "value": "(\"made_pictures\".\"state\" = 'failed') = (\"made_pictures\".\"problem\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.lesson_page_versions": {
+      "name": "lesson_page_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "written_at": {
+          "name": "written_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "kept_at": {
+          "name": "kept_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "doc": {
+          "name": "doc",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "picture_ids": {
+          "name": "picture_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        }
+      },
+      "indexes": {
+        "lesson_page_versions_current": {
+          "name": "lesson_page_versions_current",
+          "columns": [
+            {
+              "expression": "page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"lesson_page_versions\".\"kept_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lesson_page_versions_page": {
+          "name": "lesson_page_versions_page",
+          "columns": [
+            {
+              "expression": "page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "written_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lesson_page_versions_author": {
+          "name": "lesson_page_versions_author",
+          "columns": [
+            {
+              "expression": "author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "lesson_page_versions_author_id_users_id_fk": {
+          "name": "lesson_page_versions_author_id_users_id_fk",
+          "tableFrom": "lesson_page_versions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "author_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "lesson_page_versions_page_fk": {
+          "name": "lesson_page_versions_page_fk",
+          "tableFrom": "lesson_page_versions",
+          "tableTo": "lesson_pages",
+          "columnsFrom": [
+            "page_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "lesson_page_versions_kept": {
+          "name": "lesson_page_versions_kept",
+          "value": "(\"lesson_page_versions\".\"kept_at\" is null) = (\"lesson_page_versions\".\"doc\" is null)"
+        },
+        "lesson_page_versions_size": {
+          "name": "lesson_page_versions_size",
+          "value": "jsonb_typeof(\"lesson_page_versions\".\"doc\") = 'object'\n        and octet_length(\"lesson_page_versions\".\"doc\"::text) <= 1000000"
         }
       },
       "isRLSEnabled": false

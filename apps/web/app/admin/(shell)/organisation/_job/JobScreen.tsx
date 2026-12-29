@@ -2,6 +2,7 @@
 import type { JobDetail, JobRole } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useState } from 'react';
+import { LeaveUnsaved } from '../../courses/_leave/LeaveQuestion';
 import { BackTo } from '../../people/_person/BackTo';
 import * as L from '../../people/_person/layout';
 import { jobPage, saveTargets } from '../_actions/jobs';
@@ -94,7 +95,7 @@ function Heading({ job, draft, setJob }: HeadingProps) {
 export function JobScreen({ initial }: { initial: JobDetail }) {
   const [job, setJob] = useState<JobRole>(initial);
   const draft = useTargets(initial);
-  const { dirty, error } = draft;
+  const { busy, dirty, error } = draft;
   return (
     <L.Page>
       <Heading {...{ job, setJob, draft }} />
@@ -108,6 +109,7 @@ export function JobScreen({ initial }: { initial: JobDetail }) {
         <JobPeople initial={{ ...initial, ...job }} />
       </L.Columns>
       {dirty && <SaveRoom aria-hidden />}
+      {dirty && <LeaveUnsaved isSaving={busy} />}
     </L.Page>
   );
 }
