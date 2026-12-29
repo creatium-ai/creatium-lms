@@ -37,6 +37,7 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('organisation_id main_color accent_color updated_at'),
   },
   { table: schema.brandLogos, moves: PICTURE },
+  { table: schema.brandIcons, moves: PICTURE },
   { table: schema.learnerBackgrounds, moves: PICTURE },
   { table: schema.signInPictures, moves: PICTURE },
   { table: schema.adminHomePictures, moves: PICTURE },

@@ -13,6 +13,7 @@ import { FirstAdmin } from '../_first-admin/FirstAdmin';
 import type { AdminState } from '../_guard/decide';
 import { PRODUCT_NAME } from '../_ui/brand';
 import { StateScreen } from '../_ui/StateCard';
+import { OrganizationIcon } from '../../_brand/TabIcon';
 import type { EntryBrand } from './BrandName';
 import { OwnCode } from './OwnCode';
 import { countMyCodeAction } from './own-code-action';
@@ -49,15 +50,24 @@ export async function signInPage(
   // Not awaited: a slow sign-in server must not hold up the page.
   const ways = keptSignInWays();
   return (
-    <SignIn
-      brand={brand}
-      path={SIGN_IN_PATH}
-      learner={learner}
-      companies={companySignUp()}
-      own={signInWords()}
-      ways={ways}
-      google={ownSignIn ? Promise.resolve(false) : offersGoogle()}
-    />
+    <>
+      {brand.icon !== undefined && (
+        <OrganizationIcon
+          key={brand.icon ?? brand.picture}
+          icon={brand.icon}
+          logo={brand.picture}
+        />
+      )}
+      <SignIn
+        brand={brand}
+        path={SIGN_IN_PATH}
+        learner={learner}
+        companies={companySignUp()}
+        own={signInWords()}
+        ways={ways}
+        google={ownSignIn ? Promise.resolve(false) : offersGoogle()}
+      />
+    </>
   );
 }
 

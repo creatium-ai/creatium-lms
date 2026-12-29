@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Calendar</title>
+    <link rel="stylesheet" href="calendar.css" />
+    <script defer src="calendar.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Calendar</h1>
+      <p>See course due dates in your calendar.</p>
+      <div id="providers">
+        <button data-provider="0">
+          <span>Google Calendar</span
+          ><span
+            ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>Add
+            calendar</span
+          >
+        </button>
+        <button data-provider="1">
+          <span>Outlook</span
+          ><span
+            ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>Add
+            calendar</span
+          >
+        </button>
+        <button data-provider="2">
+          <span>Apple Calendar</span
+          ><span
+            ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>Add
+            calendar</span
+          >
+        </button>
+      </div>
+      <p class="hint">Calendar changes won’t update your LMS.</p>
+      <form>
+        <h2>Add my learning time</h2>
+        <div class="times">
+          <label>Day<input type="date" id="day" required /></label>
+          <label>Start<input type="time" id="start" value="09:00" required /></label>
+          <label>End<input type="time" id="end" value="09:30" required /></label>
+        </div>
+        <div class="repeat">
+          <label
+            >Repeat<select id="weeks">
+              <option value="1">Doesn’t repeat</option>
+              <option value="4">Weekly for 4 weeks</option>
+              <option value="12">Weekly for 12 weeks</option>
+              <option value="52">Weekly for 52 weeks</option>
+            </select></label
+          >
+          <span id="zone"></span>
+        </div>
+        <button class="primary" type="submit">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+          >Download calendar event
+        </button>
+        <p id="saved" role="status"></p>
+      </form>
+    </main>
+    <dialog aria-labelledby="provider" aria-describedby="privacy">
+      <h2 id="provider"></h2>
+      <p id="privacy">Anyone with the private link can see your course titles and due dates.</p>
+      <p id="message" role="status"></p>
+      <p id="steps"></p>
+      <footer>
+        <button id="cancel">Close</button>
+        <button id="renew">Make a new link</button>
+        <button class="primary" id="action"></button>
+      </footer>
+    </dialog>
+  </body>
+</html>

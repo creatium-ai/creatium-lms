@@ -18,6 +18,8 @@ export type PictureKind = BrandPictureKind;
 
 /** How the organisation looks, with addresses a browser can load its pictures from. */
 export type BrandView = {
+  /** The version an admin can replace or reset. Missing when there was no icon. */
+  iconVersion?: string;
   /** Null: nobody has named it yet, or it could not be read. */
   name: string | null;
   look: BrandLook | null;
@@ -36,6 +38,7 @@ const PLAIN: BrandView = {
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 
@@ -49,6 +52,7 @@ export const viewOf = (brand: Brand): BrandView => ({
   look: brand.look,
   theme: brand.theme,
   ...(brand.desktopApp ? { desktopApp: true as const } : {}),
+  ...(brand.icon && { iconVersion: brand.icon.version }),
   ...Object.fromEntries(BRAND_PICTURE_KINDS.map((kind) => [kind, addressOf(kind, brand[kind])])),
 });
 
@@ -86,21 +90,37 @@ export const saveTheme = (
 ): Promise<AdminResult<Brand>> =>
   callAdminApi({ method: 'PUT', path: '/admin/brand/theme', body, shape: Brand }, session);
 
+const picturePath = (kind: PictureKind) =>
+  kind === 'icon' ? '/admin/brand/v2/icon' : `/admin/brand/${BRAND_PICTURES[kind]}`;
+
 export const savePicture = (
   kind: PictureKind,
   body: PictureBody,
   session?: ApiSession,
+  version?: string,
 ): Promise<AdminResult<Brand>> =>
   callAdminApi(
-    { method: 'PUT', path: `/admin/brand/${BRAND_PICTURES[kind]}`, body, shape: Brand },
+    {
+      method: 'PUT',
+      path: picturePath(kind),
+      query: kind === 'icon' ? { version } : undefined,
+      body,
+      shape: Brand,
+    },
     session,
   );
 
 export const removePicture = (
   kind: PictureKind,
   session?: ApiSession,
+  version?: string,
 ): Promise<AdminResult<Brand>> =>
   callAdminApi(
-    { method: 'DELETE', path: `/admin/brand/${BRAND_PICTURES[kind]}`, shape: Brand },
+    {
+      method: 'DELETE',
+      path: picturePath(kind),
+      query: kind === 'icon' ? { version } : undefined,
+      shape: Brand,
+    },
     session,
   );

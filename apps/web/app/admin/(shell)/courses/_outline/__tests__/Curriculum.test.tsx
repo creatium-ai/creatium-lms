@@ -10,7 +10,9 @@ import {
   aVideo,
 } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
-import { curriculumOf } from '../course-modules';
+import { theModules } from '../../../../../../test/modules';
+import { draftOf } from '../../_modules/draft';
+import { curriculumOf, curriculumOfModules } from '../course-modules';
 import { Curriculum } from '../Curriculum';
 
 function rowOf(course: Course) {
@@ -94,5 +96,42 @@ describe('the modules of a course', () => {
   it('start open when there is only one', () => {
     show('The basics');
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+});
+
+describe('the heading of a module', () => {
+  const headingsOf = (look: 'cards' | 'rows', ...titles: string[]) => {
+    const modules = theModules().modules.map((module, at) => ({ ...module, title: titles[at]! }));
+    renderInTheme(
+      <>
+        <h2 id="curriculum">Curriculum</h2>
+        <Curriculum
+          modules={curriculumOfModules(draftOf({ modules }))}
+          labelledBy="curriculum"
+          look={look}
+        />
+      </>,
+    );
+    return screen.getAllByRole('button', { name: /^Module/ }).map(({ textContent }) => textContent);
+  };
+
+  it('says its place, and then its name', () => {
+    expect(headingsOf('cards', 'The basics', 'Practice')).toEqual([
+      'Module 1The basics2 lessons',
+      'Module 2Practice0 lessons',
+    ]);
+  });
+
+  it('says only its place, once, where it has no name', () => {
+    expect(headingsOf('cards', 'Untitled', 'Module 2')).toEqual([
+      'Module 12 lessons',
+      'Module 20 lessons',
+    ]);
+  });
+
+  it('has a name to read beside its number on the page of a course', () => {
+    const [basics, practice] = headingsOf('rows', 'The basics', 'Untitled');
+    expect(basics).toMatch(/^1Module 1. The basics/);
+    expect(practice).toBe('2Module 20 lessons');
   });
 });

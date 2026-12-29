@@ -38,9 +38,13 @@ export function keepSelectedBlock(editor: Editor): void {
 }
 
 /** A picture or another part that is one thing. */
-export function putPart(editor: Editor, part: Parameters<typeof putBlock>[1]): void {
+export function putPart(
+  editor: Editor,
+  part: Parameters<typeof putBlock>[1],
+  options?: Parameters<typeof putBlock>[2],
+): void {
   leaveBox(editor);
-  putBlock(editor, part);
+  putBlock(editor, part, options);
 }
 
 export function putQuote(editor: Editor): void {

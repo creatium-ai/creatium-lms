@@ -8,9 +8,28 @@ import {
   MAX_TABLE_ROWS,
   PageDoc,
   PageDocInput,
+  PageDraft,
+  PageDraftBody,
   pagePictures,
   type PageList,
 } from '../page.js';
+
+describe('a lesson suggestion', () => {
+  it('takes just a short topic', () => {
+    expect(PageDraftBody.parse({ topic: '  Clouds ' })).toEqual({ topic: 'Clouds' });
+    for (const topic of [' ', 'a'.repeat(501), '\0']) {
+      expect(PageDraftBody.safeParse({ topic }).success).toBe(false);
+    }
+    expect(PageDraftBody.safeParse({ topic: 'Clouds', model: 'other' }).success).toBe(false);
+  });
+
+  it('accepts a bounded list of paragraphs that the editor can save', () => {
+    expect(PageDraft.safeParse({ paragraphs: ['First.', 'Second.'] }).success).toBe(true);
+    for (const paragraphs of [[], [' '], ['a\0b'], ['a'.repeat(2001)], Array(41).fill('a')]) {
+      expect(PageDraft.safeParse({ paragraphs }).success).toBe(false);
+    }
+  });
+});
 
 const doc = (...content: unknown[]) => ({ type: 'doc', content });
 const says = (text: string, marks?: unknown[]) => ({
@@ -85,6 +104,7 @@ describe('how words look', () => {
         { type: 'color', attrs: { color: 'main' } },
         { type: 'highlight', attrs: { color: '#FFEE00' } },
         { type: 'size', attrs: { size: 'huge' } },
+        { type: 'font', attrs: { name: 'serif' } },
       ),
     ).toBe(true);
   });
@@ -96,7 +116,7 @@ describe('how words look', () => {
     ['a color with a style', { type: 'color', attrs: { color: 'main', style: 'top:0' } }],
     ['no color', { type: 'color' }],
     ['a size in pixels', { type: 'size', attrs: { size: '90px' } }],
-    ['a font', { type: 'font', attrs: { name: 'Comic' } }],
+    ['an unknown font family', { type: 'font', attrs: { name: 'Comic' } }],
     ['something on a plain mark', { type: 'strike', attrs: { onclick: 'x' } }],
   ])('refuses %s', (_, mark) => {
     expect(looks(mark)).toBe(false);

@@ -20,12 +20,17 @@ export interface Brand {
 // A path of this site or an https address: anything else could not be a picture to load.
 const PICTURE_ADDRESS = /^(\/(?!\/)|https:\/\/)\S+$/;
 
-export const isPictureAddress = (address: string): boolean => PICTURE_ADDRESS.test(address);
+export const isPictureAddress = (address: string): boolean =>
+  PICTURE_ADDRESS.test(address) &&
+  !address.includes('\\') &&
+  URL.canParse(address, 'https://lms.invalid');
 
-function logoPicture(setting: 'LMS_LOGO' | 'LMS_LOGO_ON_LIGHT'): string | null {
+function logoPicture(setting: 'LMS_ICON' | 'LMS_LOGO' | 'LMS_LOGO_ON_LIGHT'): string | null {
   const address = process.env[setting]?.trim() ?? '';
   return isPictureAddress(address) ? address : null;
 }
+
+export const installIcon = (): string | null => logoPicture('LMS_ICON');
 
 /** The logo for the light pages: the admin's sign-in, sign-up and setup, and light learner themes. */
 export const logoOnLight = (): string | null => logoPicture('LMS_LOGO_ON_LIGHT');

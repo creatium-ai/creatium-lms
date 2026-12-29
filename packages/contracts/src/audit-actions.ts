@@ -102,6 +102,8 @@ export const AUDIT_ACTIONS = [
   'brand.font_removed',
   'brand.logo_changed',
   'brand.logo_removed',
+  'brand.icon_changed',
+  'brand.icon_removed',
   'brand.background_changed',
   'brand.background_removed',
   'brand.sign_in_picture_changed',
