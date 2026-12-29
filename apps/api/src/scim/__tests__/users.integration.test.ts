@@ -557,6 +557,24 @@ describe('a name from the directory that nobody can see', () => {
     });
   });
 
+  it.each(['givenName', 'familyName', 'formatted'])(
+    'keeps name.%s alongside reactivation and a work email change',
+    async (part) => {
+      const name = { givenName: 'Ada', familyName: 'Lovelace', formatted: 'Ada Lovelace' };
+      const { body } = await create(email(), { name }).expect(201);
+      const hidden = { op: 'replace', path: `name.${part}`, value: UNSEEN };
+      const active = { op: 'replace', path: 'active', value: true };
+      await patch(body.id, { ...active, value: false }).expect(200);
+      const on = await patch(body.id, active, hidden).expect(200);
+      expect(on.body).toMatchObject({ active: true, name });
+      const address = email();
+      const emails = [{ type: 'work', value: address, primary: true }];
+      await patch(body.id, hidden, { op: 'replace', path: 'emails', value: emails }).expect(200);
+      expect(await personRow(t, body.id)).toMatchObject({ email: address, status: 'invited' });
+      await patch(body.id, hidden).expect(400);
+    },
+  );
+
   it('keeps the stored display name when a directory reactivates the account', async () => {
     const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
     await patch(body.id, { op: 'replace', value: { active: false } }).expect(200);

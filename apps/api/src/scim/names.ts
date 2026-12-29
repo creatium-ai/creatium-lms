@@ -51,8 +51,8 @@ export function fullName(name: ScimAttributes['name']) {
   return name.formatted ?? (joined || null);
 }
 
-/** An invisible display name counts as omitted beside a real edit. */
-export function checkDisplayName(
+/** An invisible display name or name part counts as omitted beside a real edit. */
+export function checkPatchedName(
   pending: NameCheck,
   current: ScimAttributes,
   existing: ScimAttributes,

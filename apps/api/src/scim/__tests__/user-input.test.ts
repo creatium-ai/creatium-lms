@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { GROUP_SCHEMA, USER_SCHEMA } from '../protocol.js';
 import { userInput, userPatch } from '../user-input.js';
 
-it('preserves an existing name part only on an explicit final disable', () => {
+it('preserves a name part on disable but rejects a cancelled edit or malformed value', () => {
   const start = userInput({ userName: 'login@example.test', name: { givenName: 'Ada' } });
   const name = { op: 'replace', path: 'name.givenName', value: '\u200b' };
   const off = { op: 'replace', path: 'active', value: false };
