@@ -3,7 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { hasPackage } from '@open-lms/contracts';
-import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useRef, useState, type JSX, type ReactNode } from 'react';
 import { namesHere, type AddName } from './add-choices';
 import { cleanDoc } from './clean-doc';
 import { ColorPanel } from './ColorPanel';
@@ -16,6 +16,7 @@ import { FootnotePanel } from './FootnotePanel';
 import { MathPanel } from './MathPanel';
 import { SymbolPanel } from './SymbolPanel';
 import { useAddMenu } from './useAddMenu';
+import { useDeskKeys } from './useDeskKeys';
 import type { Pictures } from './usePageEditor';
 import * as S from './write-styles';
 
@@ -80,7 +81,7 @@ function usePanel(editor: Editor) {
 export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
   const { panel, setPanel } = usePanel(editor);
   const { picker, pick } = usePicturePicker({ editor, pictures });
-  useFindKey(editor, () => setPanel('find'));
+  useDeskKeys(editor, setPanel);
   const put = (name: AddName): void => {
     switch (name) {
       case 'package':
@@ -144,33 +145,6 @@ function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
     default:
       return <AddressPanel key={panel} panel={panel} {...rest} />;
   }
-}
-
-/** Ctrl+H, as in other editors. Ctrl+F stays the browser's own. */
-function useFindKey(editor: Editor, open: () => void): void {
-  const latest = useRef(open);
-  useEffect(() => {
-    latest.current = open;
-  });
-  useEffect(() => {
-    const { dom } = editor.view;
-    const press = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'h') {
-        event.preventDefault();
-        const input = dom
-          .closest('[role="dialog"]')
-          ?.querySelector<HTMLInputElement>('[data-find-input]');
-        if (input) {
-          input.focus();
-          input.select();
-        } else {
-          latest.current();
-        }
-      }
-    };
-    dom.addEventListener('keydown', press);
-    return () => dom.removeEventListener('keydown', press);
-  }, [editor]);
 }
 
 /** The toolbar, and what one of its tools asks for. */
