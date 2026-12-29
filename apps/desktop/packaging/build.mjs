@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import console from 'node:console';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -6,23 +7,33 @@ import { basename, join, resolve } from 'node:path';
 import process from 'node:process';
 import { build } from 'electron-builder';
 import { checkArchive, stage } from './files.mjs';
+import { linkScheme } from './product.mjs';
+import { buildSettings, macSettings } from './settings.mjs';
 
+const settings = buildSettings(process.argv.slice(2), process.platform, process.env);
+const { name, id, release, identity } = settings;
+if (!release) {
+  process.env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
+}
 const metadata = JSON.parse(await readFile('package.json', 'utf8'));
-const output = resolve('dist', new Date().toISOString().replaceAll(':', '-'));
+const output = resolve(
+  release ? 'dist/mac-release' : 'dist',
+  new Date().toISOString().replaceAll(':', '-'),
+);
 const source = join(output, 'source');
-const id = 'org.openlms.yourlms.test';
-const name = 'Your LMS Test';
+const prefix = name.replaceAll(' ', '-');
 
 /** @type {import('electron-builder').Configuration} */
 const config = {
   appId: id,
-  protocols: [{ name: 'Open in ' + name, schemes: ['yourlms'] }],
+  productName: name,
+  protocols: [{ name: 'Open in ' + name, schemes: [linkScheme] }],
   directories: { app: source, output, buildResources: 'packaging' },
   electronVersion: metadata.devDependencies.electron,
   npmRebuild: false,
   asar: true,
   afterPack({ packager, appOutDir }) {
-    checkArchive(join(packager.getResourcesDir(appOutDir), 'app.asar'));
+    checkArchive(join(packager.getResourcesDir(appOutDir), 'app.asar'), release);
   },
   publish: null,
   compression: 'normal',
@@ -44,7 +55,7 @@ const config = {
     signExecutable: false,
   },
   nsis: {
-    artifactName: 'Your-LMS-Test-Setup-${version}-${arch}.${ext}',
+    artifactName: prefix + '-Setup-${version}-${arch}.${ext}',
     oneClick: false,
     perMachine: false,
     allowElevation: false,
@@ -52,19 +63,17 @@ const config = {
     runAfterFinish: false,
     include: 'packaging/uninstall.nsh',
   },
-  portable: { artifactName: 'Your-LMS-Test-Portable-${version}-${arch}.${ext}' },
+  portable: { artifactName: prefix + '-Portable-${version}-${arch}.${ext}' },
+  ...(release && { dmg: { writeUpdateInfo: false } }),
   mac: {
     extendInfo: {
       NSMicrophoneUsageDescription: 'Use your microphone for spoken lessons.',
       NSCameraUsageDescription: 'Use your camera for video lessons.',
     },
-    target: 'dmg',
-    identity: null,
-    notarize: false,
-    hardenedRuntime: false,
+    ...macSettings(settings),
     icon: 'icon.png',
     category: 'public.app-category.education',
-    artifactName: 'Your-LMS-Test-Mac-${version}-${arch}.${ext}',
+    artifactName: prefix + '-Mac-${version}-${arch}.${ext}',
   },
 };
 
@@ -76,26 +85,25 @@ async function checksum(file) {
   return hash.digest('hex') + '  ' + basename(file);
 }
 
-if (!['win32', 'darwin'].includes(process.platform)) {
-  throw new Error('Run on Windows or macOS.');
-}
-if (
-  Object.keys(process.env).some((key) =>
-    /^(?:(?:WIN_|MAC_)?CSC_(?:LINK|KEY_PASSWORD|NAME)|APPLE_)/i.test(key),
-  )
-) {
-  throw new Error('Use a clean environment without signing settings.');
-}
-process.env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
-await stage(source, metadata, name);
+await stage(source, metadata, name, release);
 const artifacts = await build({ config, publish: 'never' });
 const files = artifacts.filter((file) => /\.(exe|dmg)$/.test(file));
-if (files.length !== (process.platform === 'darwin' ? 1 : 2)) {
+if (release) {
+  if (
+    files.length !== 2 ||
+    !['arm64', 'x64'].every((arch) => files.some((file) => file.endsWith('-' + arch + '.dmg')))
+  ) {
+    throw new Error('Expected one arm64 and one x64 disk image.');
+  }
+  execFileSync('/bin/bash', ['packaging/check-release.sh', output, name, identity], {
+    stdio: 'inherit',
+  });
+} else if (files.length !== (process.platform === 'darwin' ? 1 : 2)) {
   throw new Error('Missing Test artifacts');
 }
 const sums = [];
 for (const file of files) {
   sums.push(await checksum(file));
 }
-await writeFile(join(output, 'SHA256SUMS.txt'), sums.join('\n') + '\n');
+await writeFile(join(output, release ? 'SHA256SUMS' : 'SHA256SUMS.txt'), sums.join('\n') + '\n');
 console.info(output);

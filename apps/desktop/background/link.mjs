@@ -1,3 +1,4 @@
+import { linkScheme } from '../packaging/product.mjs';
 import { URL } from 'node:url';
 import { siteAddress, webUrl } from '../address.mjs';
 
@@ -13,7 +14,7 @@ function parse(raw) {
   if (typeof raw !== 'string' || raw.length > 8192 || /[\s\\#]/u.test(raw)) {
     return null;
   }
-  if (!raw.startsWith('yourlms://open?')) {
+  if (!raw.startsWith(linkScheme + '://open?')) {
     return null;
   }
   const url = URL.parse(raw);
@@ -47,5 +48,5 @@ export function emailLink(raw, addresses) {
 }
 
 export function fromArguments(argv) {
-  return argv.find((argument) => /^yourlms:/i.test(argument));
+  return argv.find((argument) => argument.toLowerCase().startsWith(linkScheme + ':'));
 }

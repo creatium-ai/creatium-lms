@@ -8,9 +8,6 @@ The workflow installs a fresh copy, starts it with `--sample-lesson`, checks a b
 
 ## Before a signed build
 
-Signing and publication are off. Obtain explicit owner approval for the first signed build and for any release. Use a separate protected release environment with required human review, a restricted release ref and no pull request access. Never add signing settings to the Test workflow or the checkout.
+Signing is off by default. Windows stays unsigned. For a Mac release, follow the [desktop build instructions](../apps/desktop/README.md#build-installers). Keep signing credentials outside this checkout and the Test workflow. Use a protected release environment with human review, a restricted release ref and no pull request access. Obtain owner approval before the first signed build and before any release.
 
-1. Use the release name **Your LMS** and reserve `org.openlms.yourlms` for it. Remove the Test entry point and its sample. Check the app ID, upgrade path, sandbox and fuses before signing.
-2. On Windows, confirm the certificate type and publisher. For an exportable Authenticode certificate use the protected settings `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`. For hardware or cloud signing use the provider's signing service. Require signing, timestamp the app and installer, and verify their signer and trust chain on a clean machine.
-3. On macOS use a Developer ID Application identity with `MAC_CSC_LINK` and `MAC_CSC_KEY_PASSWORD`. Enable hardened runtime and review the entitlements. Notarize with `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. Staple and verify both disk images. Test Gatekeeper on both chips.
-4. Test installation, sign-in, restart, update and removal on fresh machines. Only then prepare signed download metadata for those exact files. Keep the Test workflow independent of the release environment.
+Check the product name, bundle ID, profile, sandbox and fuses. Test installation, sign-in, restart and removal on fresh Apple silicon and Intel Macs. Building the images does not publish them or enable automatic updates.

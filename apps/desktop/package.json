@@ -9,6 +9,7 @@
   "scripts": {
     "start": "electron .",
     "package:test": "node packaging/build.mjs",
+    "package:mac-release": "node packaging/build.mjs --mac-release",
     "test:background": "node background/__tests__/windows.mjs",
     "test": "node --test \"**/__tests__/*.test.mjs\"",
     "test:desktop": "node --test --test-concurrency=1 \"**/__tests__/smoke.mjs\"",

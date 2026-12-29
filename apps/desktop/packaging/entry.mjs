@@ -3,6 +3,7 @@ import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
+import { testProduct } from './product.mjs';
 
 for (const option of [
   'remote-debugging-port',
@@ -16,9 +17,9 @@ for (const option of [
   app.commandLine.removeSwitch(option);
 }
 if (process.platform === 'win32') {
-  app.setAppUserModelId('org.openlms.yourlms.test');
+  app.setAppUserModelId(testProduct.id);
 }
-if (process.argv.includes('--sample-lesson')) {
+if (app.name === testProduct.name && process.argv.includes('--sample-lesson')) {
   await import('./sample.mjs');
 }
 // Windows can give the portable launcher an 8.3 TEMP path. Chromium expands

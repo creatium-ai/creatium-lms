@@ -32,6 +32,20 @@ test('the app archive contains exactly the approved runtime files', async (t) =>
   assert.throws(() => checkArchive(extra), assert.AssertionError);
 });
 
+test('the release archive uses the selected product and excludes the Test launcher sample', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'lms-release-'));
+  t.after(() => rm(folder, { recursive: true, force: true, maxRetries: 5 }));
+  const source = join(folder, 'source');
+  await stage(source, { version: '1.0.0' }, 'Example LMS', true);
+  const archive = join(folder, 'app.asar');
+  await asar.createPackage(source, archive);
+  checkArchive(archive, true);
+  const manifest = JSON.parse(asar.extractFile(archive, 'package.json').toString());
+  assert.equal(manifest.productName, 'Example LMS');
+  assert.equal(manifest.name, 'example-lms');
+  assert.ok(!asar.listPackage(archive).some((file) => file.includes('sample.')));
+});
+
 test('the sample keeps app and session data in a fresh temporary profile until quit', async (t) => {
   const folder = await mkdtemp(join(tmpdir(), 'lms-profile-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
