@@ -18,6 +18,15 @@ const renamedTo = (name: string) => `Someone else renamed this page to “${name
 
 test.skip(noMockApi, 'signs in through the mock API');
 
+/** A page in use cannot be edited in place. Let the editor create its replacement through the API. */
+async function requireReplacement(page: Page): Promise<void> {
+  await page.route('**/admin-api/lesson-pages/**', (route) =>
+    route.request().method() === 'PUT'
+      ? route.fulfill({ status: 409, json: { error: { code: 'conflict' } } })
+      : route.fallback(),
+  );
+}
+
 async function writeFirst(page: Page): Promise<void> {
   const library = new LibraryPage(page);
   const writer = new PageWriter(page);
@@ -95,6 +104,44 @@ test.describe('two people give a page of the library a new name', () => {
       expect(problems).toEqual([]);
     });
   }
+
+  test('asks before replacing words saved after the rename warning', async ({
+    page,
+    context,
+    signInAs,
+  }) => {
+    test.setTimeout(LONG);
+    await signInAs('admin');
+    const second = await context.newPage();
+    const mine = await bothRename(page, second, THEIRS);
+    const otherLibrary = new LibraryPage(second);
+    const theirs = new PageWriter(second);
+    const theirWords = 'Start with the new handbook.';
+    const myWords = 'Start by meeting your mentor.';
+    await requireReplacement(page);
+    await requireReplacement(second);
+
+    await otherLibrary.chooseAction(THEIRS, 'Edit');
+    await expect(theirs.words).toContainText(WORDS);
+    await theirs.words.fill(theirWords);
+    await theirs.done();
+    await expect(theirs.screen).toHaveCount(0);
+
+    await mine.words.fill(myWords);
+    await expect(mine.note).toContainText('Its words there are not these.');
+    await expect(mine.words).toContainText(myWords);
+    await expect(mine.button('Keep mine')).toHaveCount(0);
+    await otherLibrary.chooseAction(THEIRS, 'Edit');
+    await expect(theirs.words).toContainText(theirWords);
+    await theirs.done();
+    await expect(theirs.screen).toHaveCount(0);
+
+    await mine.done();
+    await expect(mine.screen).toHaveCount(0);
+    await second.reload();
+    await otherLibrary.chooseAction(MINE, 'Edit');
+    await expect(theirs.words).toContainText(myWords);
+  });
 
   test('a long name from the other one leaves the tools and Done where they are', async ({
     page,
