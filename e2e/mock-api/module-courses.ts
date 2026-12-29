@@ -1,9 +1,11 @@
 // Courses made of modules. Each item is kept as an enrolment of its own inside the course's, so
 // everything the mock does for a course (launch, reports, packages) works for an item too.
 import { randomUUID } from 'node:crypto';
-import type { CourseContent } from '@open-lms/contracts';
+import type { CourseContent, LessonFile } from '@open-lms/contracts';
 import type { MockAttempt, MockCourse, MockEnrolment } from './courses.ts';
+import { LESSON_FILES } from './lesson-files.ts';
 import { MOCK_API_PORT } from './personas.ts';
+import { uploadedFile } from './uploaded-file.ts';
 
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
 const JOINED = '2026-12-14T09:00:00.000Z';
@@ -29,6 +31,10 @@ export const MODULE_COURSES = {
   withTool: course('7'),
   /** Not of modules: the whole course is the tool. */
   wholeTool: course('8'),
+  /** One of its lessons plays an uploaded file. */
+  filmed: course('9'),
+  /** A PDF, a Word file and slides. */
+  files: course('10'),
 } as const;
 
 const NUMBER = {
@@ -40,6 +46,8 @@ const NUMBER = {
   linked: 6,
   withTool: 7,
   wholeTool: 8,
+  filmed: 9,
+  files: 10,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -252,6 +260,22 @@ const linked = (): MockEnrolment =>
     },
   ]);
 
+const kept = ({ file }: { file: LessonFile }): CourseContent => ({ kind: 'file', file });
+
+const files = (): MockEnrolment =>
+  made('files', { title: 'Renewal calls' }, [
+    {
+      title: 'Read first',
+      items: [
+        { title: 'Price list 2027', content: kept(LESSON_FILES.pdf) },
+        { title: 'Call notes template', content: kept(LESSON_FILES.word) },
+        { title: 'The renewal deck', content: kept(LESSON_FILES.slides) },
+      ],
+    },
+  ]);
+
+export const fileCourses = (): MockEnrolment[] => [files()];
+
 const call = (slug: string): CourseContent => ({
   kind: 'lti',
   toolId: '3f0a6f52-8a43-4c1c-9d0f-5d8c1b0f7a11',
@@ -275,6 +299,29 @@ const wholeTool = (): MockEnrolment => {
 };
 
 export const linkedCourses = (): MockEnrolment[] => [linked(), withTool(), wholeTool()];
+
+/** Done at a tenth of a minute: a test can watch it complete while it is still playing. */
+const uploaded = (): CourseContent => ({
+  kind: 'video',
+  url: null,
+  file: uploadedFile('6f6f6f6f-0000-4000-8000-000000000002'),
+  durationSeconds: 60,
+  completionPercent: 10,
+});
+
+const filmed = (): MockEnrolment =>
+  made('filmed', { title: 'Working with ladders' }, [
+    { title: 'Before you climb', items: [{ title: 'Check the feet', content: page('feet') }] },
+    {
+      title: 'On the ladder',
+      items: [
+        { title: 'Three points of contact', content: uploaded() },
+        { title: 'What to remember', content: page('remember') },
+      ],
+    },
+  ]);
+
+export const filmedCourses = (): MockEnrolment[] => [filmed()];
 
 export const pathModuleCourses = (): MockEnrolment[] => [single(), onSite()];
 

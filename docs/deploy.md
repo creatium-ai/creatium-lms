@@ -148,11 +148,12 @@ They stay off until you set `SCORM_CONTENT_ORIGIN`.
 **Importing many people** sends a CSV file of up to 5 MB to `web`. For 20,000 people the answer can
 take a minute, and longer on a slow server. Let the proxy take the file and wait 5 minutes:
 
-| Proxy                                                                  | Settings                                                                                                      |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| nginx                                                                  | `client_max_body_size 6m; proxy_read_timeout 300s;`                                                           |
-| nginx's ingress controller, as `ingress.annotations` of the Helm chart | `nginx.ingress.kubernetes.io/proxy-body-size: 6m` and `nginx.ingress.kubernetes.io/proxy-read-timeout: '300'` |
-| The proxy of `COMPOSE_PROFILES=https`                                  | None. It sets no limit of its own.                                                                            |
+| Proxy                                                                  | Settings                                                                                                                                 |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| nginx                                                                  | `client_max_body_size 6m; proxy_read_timeout 300s;`                                                                                      |
+| nginx's ingress controller, as `ingress.annotations` of the Helm chart | `nginx.ingress.kubernetes.io/proxy-body-size: 6m` and `nginx.ingress.kubernetes.io/proxy-read-timeout: '300'`                            |
+| The proxy of `COMPOSE_PROFILES=https`                                  | None. It sets no limit of its own.                                                                                                       |
+| Any proxy, when authors upload files as lessons                        | More: see [videos](#uploaded-videos), [PDFs, Word files and slides](#pdfs-word-files-and-slides) and [packages](#scorm-and-cmi5-courses) |
 
 Keep a larger body size if you already set one. Unless you change it, nginx and its ingress controller
 refuse files over 1 MB and stop waiting after 60 seconds. When only the waiting ends, the import still
@@ -1455,6 +1456,26 @@ either has to let these requests through:
 - `/media/videos/<token>` on the API and `/learner-api/media/videos/<token>` on the web app play a
   video for whoever holds the address, for a few hours at most. Keep both paths out of the proxy's
   access log, and out of any cache.
+
+### PDFs, Word files and slides
+
+Authors can also upload a PDF, Word file or slide deck as a lesson. These files are in the same bucket,
+under `lesson-files/`.
+
+| Setting              | Default | Effect                                                                     |
+| -------------------- | ------- | -------------------------------------------------------------------------- |
+| `LESSON_FILE_MAX_MB` | 100     | Largest file an author can upload, in units of 1,048,576 bytes, up to 1024 |
+
+The file arrives as one request, through the web app and then the API. So the proxy in front of either
+has to take a body that large. For nginx: `client_max_body_size 100m; proxy_request_buffering off;`. An
+upload that sends nothing for a minute is ended.
+Let nginx keep its connections open too, as [for videos](#uploaded-videos).
+
+The API reads the type from the file and never from its name, and keeps nothing it refuses. A file that
+no lesson or library item has is removed after a day, and counts toward `COMPANY_MAX_STORAGE_MB` until
+then. The API does not look for viruses: scan files before they are uploaded if your rules ask for it.
+
+### Captions
 
 Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept
 in the database, not in the bucket, and count toward the storage of a company. They belong to the

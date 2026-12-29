@@ -6,6 +6,14 @@ import type { Failure } from '../_actions/outcome';
 export const notInLibrary = (title: string | null): string =>
   `${title ? `“${title}”` : 'A lesson you added'} is no longer in the library.`;
 
+/** An uploaded file is kept for a day until something that has it is saved. */
+export const fileGone = (title: string | null): string =>
+  `The file of ${title ? `“${title}”` : 'this lesson'} is no longer there. Upload it again.`;
+
+/** The file was meant for the page as it was then. */
+export const pageChanged = (title: string | null): string =>
+  `The page ${title ? `“${title}”` : 'of a lesson'} was changed since you uploaded the file that replaces it. Look at the page. If the file should still take its place, upload it again.`;
+
 /** The same for a lesson in an outside tool. */
 export const toolRefused = (title: string | null): string =>
   `The outside tool of ${title ? `“${title}”` : 'a lesson'} cannot be opened. It may have been removed, or its link does not start with https://.`;
@@ -22,6 +30,16 @@ const noPicture = (why = 'Save again to try it once more, or choose another one.
 
 const categoryMoved = (category: string): string =>
   `This course ${category ? `is in “${category}”` : 'has no category'} now, so nothing was saved yet. If that is wrong, choose its category again. Then save.`;
+
+const LESSON_IN_THE_WAY = {
+  not_in_library: (title: string | null) =>
+    `${notInLibrary(title)} Take it out of the course, then try again.`,
+  file_gone: fileGone,
+  page_changed: pageChanged,
+  tool_refused: (title: string | null) =>
+    `${toolRefused(title)} Change the lesson, then try again.`,
+  tools_off: () => `${OFF.title}. ${OFF.body}`,
+} as const;
 
 export const CHANGED_MEANWHILE =
   'Someone else changed this course meanwhile, so nothing was saved.';
@@ -53,15 +71,12 @@ const ALWAYS = {
 
 /** Why an action did not happen, as one plain sentence. `conflict` is worded per action. */
 export function failureText(failure: Failure, conflict: string): string {
+  if ('title' in failure) {
+    return LESSON_IN_THE_WAY[failure.kind](failure.title);
+  }
   switch (failure.kind) {
     case 'conflict':
       return conflict;
-    case 'not_in_library':
-      return `${notInLibrary(failure.title)} Take it out of the course, then try again.`;
-    case 'tool_refused':
-      return `${toolRefused(failure.title)} Change the lesson, then try again.`;
-    case 'tools_off':
-      return `${OFF.title}. ${OFF.body}`;
     case 'no_picture':
       return noPicture(failure.why);
     case 'category_moved':

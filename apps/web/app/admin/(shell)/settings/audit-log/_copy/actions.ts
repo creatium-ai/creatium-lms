@@ -28,6 +28,7 @@ export const ACTION_GROUPS = {
   courses: startingWith('course.', 'video_upload.'),
   library: startingWith('library_item.'),
   captions: startingWith('video_captions.'),
+  files: startingWith('lesson_file.'),
   // Learning paths have no pages any more. What was done to them gave people courses.
   enrolment: startingWith('enrolment.', 'enrolment_rule.', 'learning_path.'),
   directory: startingWith('scim_token.'),
@@ -50,6 +51,7 @@ export const GROUP_KEYS = [
   'courses',
   'library',
   'captions',
+  'files',
   'enrolment',
   'directory',
   'coach',
@@ -71,6 +73,7 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   courses: 'Courses',
   library: 'Library',
   captions: 'Video captions',
+  files: 'Files for lessons',
   enrolment: 'Enrollment',
   directory: 'Directory connections',
   coach: 'AI coach',

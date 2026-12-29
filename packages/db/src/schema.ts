@@ -22,6 +22,7 @@ export * from './schema/active-courses.js';
 export * from './schema/calendar-links.js';
 export * from './schema/made-pictures.js';
 export * from './schema/lesson-pages.js';
+export * from './schema/lesson-files.js';
 export * from './schema/library-items.js';
 export * from './schema/course-modules.js';
 export * from './schema/learner-activity.js';

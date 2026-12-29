@@ -7,7 +7,6 @@ import type { CourseModules } from '../../../../_api/course-shape';
 import { readModulesAction, saveModulesAction } from '../_actions/actions';
 import type { Failure } from '../_actions/outcome';
 import { coursePath } from '../_course/model';
-import { PACKAGE_COPY } from '../_package/package-copy';
 import type { Change } from './changes';
 import { EDITOR_COPY as E } from './editor-copy';
 import { editOf, isChanged, isStored, reconcile, withChange, type Edit } from './edit';
@@ -164,12 +163,12 @@ function useSaving({ courseId, isLive: wasLive }: ContentOptions, kept: Kept) {
   return { isLive, isSaving, isLeft, save, over, leave };
 }
 
-/** What a package does besides going in. It never waits for "Save changes". */
+/** What an upload does besides going in. It never waits for "Save changes". */
 export function packageNote(isReady: boolean, isLive: boolean): string | null {
   if (!isReady) {
     return E[isLive ? 'packageSavesLive' : 'packageSaves'];
   }
-  return isLive ? PACKAGE_COPY.published : null;
+  return isLive ? E.uploadLive : null;
 }
 
 /** Lets a package go in: the place for it is saved first. */
@@ -197,6 +196,7 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
       refreshAfterChange(router);
     },
     read: readStored,
+    refresh: () => refreshAfterChange(router),
   } satisfies PackageHost;
 }
 
