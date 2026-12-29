@@ -29,7 +29,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { EnrolmentListKey, iso, noSuchCourse } from './course-shapes.js';
-import { dueMoved, duePassed } from './due-errors.js';
+import { deleteDueMoved, dueMoved, duePassed } from './due-errors.js';
 
 const ACCESS = 'enrolments.manage';
 const RULES = '/courses/:courseId/enrolment-rules';
@@ -204,11 +204,7 @@ function registerDelete(api: Api, db: () => Database): void {
         throw noSuchRule();
       }
       if (result === 'due_moved') {
-        throw new ApiError(
-          'conflict',
-          'The due date changed. Review it before removing the assignment.',
-          [{ path: 'query.dueWas', message: 'This is not the due date any more' }],
-        );
+        throw deleteDueMoved();
       }
       return null;
     },

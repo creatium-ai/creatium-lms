@@ -38,6 +38,8 @@ export interface ProgressReport extends AttemptOwner {
   /** Play time of the whole attempt so far, as the player counts it. */
   watchedSeconds: number;
   positionSeconds: number;
+  /** The order in which this launch sent the report. Older clients omit it. */
+  reportSequence?: number;
   /** Adds the parts this player showed. Without it all play time counts, as it did before. */
   addSeen?: AddSeen;
 }
@@ -166,6 +168,23 @@ const isConfirmed = ({ row }: Content): SQL => sql`${row}.completion_rule = 'on_
 const isCurrent = ({ launchId }: ProgressReport): SQL =>
   sql`attempts.state->>'launchId' = ${launchId}::text`;
 
+/** Resume position follows send order when it is known. Credit still follows played time. */
+function resumeState(report: ProgressReport, content: Content, claimed: SQL): SQL {
+  const sequence = report.reportSequence;
+  const lastSequence = sql`(attempts.state->>'reportSequence')::bigint`;
+  const lastWatched = sql`coalesce((attempts.state->>'watchedSeconds')::float8, 0)`;
+  const newer =
+    sequence === undefined
+      ? sql`${lastSequence} is null and ${claimed} >= ${lastWatched}`
+      : sql`${sequence}::bigint > coalesce(${lastSequence}, 0)`;
+  const ordered = sequence === undefined ? sql`` : sql`, 'reportSequence', ${sequence}::bigint`;
+  return sql`case when ${newer}
+    then attempts.state || jsonb_build_object(
+      'positionSeconds', least(${report.positionSeconds}::float8, ${content.row}.duration_seconds),
+      'watchedSeconds', greatest(${claimed}, ${lastWatched})${ordered})
+    else attempts.state end`;
+}
+
 function recorded(report: ProgressReport, content: Content, seen: SeenParts | undefined): SQL {
   const claimed = sql`${report.watchedSeconds}::float8`;
   // Written out in each place it is used: every use must read the row this statement locks.
@@ -184,12 +203,7 @@ function recorded(report: ProgressReport, content: Content, seen: SeenParts | un
           time_spent_seconds = ${credited},
           progress = greatest(attempts.progress,
             least(1, ${counted} / ${content.row}.duration_seconds)),
-          state = case
-            when ${claimed} >= coalesce((attempts.state->>'watchedSeconds')::float8, 0)
-            then attempts.state || jsonb_build_object(
-              'positionSeconds', least(${report.positionSeconds}::float8, ${content.row}.duration_seconds),
-              'watchedSeconds', ${claimed})
-            else attempts.state end${kept},
+          state = ${resumeState(report, content, claimed)}${kept},
           -- The clock is where credit is counted from: a report that adds nothing leaves it.
           last_activity_at = case when ${credited} > attempts.time_spent_seconds
             then greatest(attempts.last_activity_at, now()) else attempts.last_activity_at end,

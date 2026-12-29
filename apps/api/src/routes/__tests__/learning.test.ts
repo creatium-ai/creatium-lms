@@ -133,6 +133,7 @@ describe('POST /me/courses/:courseId/launch', () => {
       content: { kind: 'video', url: 'https://example.test/video.mp4', durationSeconds: 600 },
       resumePositionSeconds: 0,
       reportEverySeconds: 30,
+      supportsReportSequence: true,
     });
   });
 
@@ -223,6 +224,26 @@ describe('POST /me/attempts/:attemptId/progress', () => {
     expect(AttemptProgress.parse(res.body)).toMatchObject({ timeSpentSeconds: 30, progress: 0.05 });
     const again = await launch(s);
     expect(again.body.resumePositionSeconds).toBe(42);
+  });
+
+  it('resumes at the latest seek when a pause arrives late with the same play time', async () => {
+    const s = await sitting(VIDEO_CONTENT);
+    await ageAttempt(w.db, s.attemptId, 60);
+    for (const [reportSequence, positionSeconds] of [
+      [2, 20],
+      [1, 300],
+    ]) {
+      const res = await s.learner.call('post', `/me/attempts/${s.attemptId}/progress`, {
+        launchId: s.launchId,
+        watchedSeconds: 60,
+        positionSeconds,
+        reportSequence,
+      });
+      expect(res.status).toBe(200);
+    }
+    const again = LaunchResponse.parse((await launch(s)).body);
+    expect(again.resumePositionSeconds).toBe(20);
+    expect(again.attempt.timeSpentSeconds).toBe(60);
   });
 
   it('does not credit a video claimed all at once', async () => {
