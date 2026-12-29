@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   IMPORT_LIMITS,
   needsCode,
@@ -37,7 +38,11 @@ async function clearAnswered(
     return;
   }
   try {
-    await clearPendingImportCodes(db, organisationId, ids);
+    await db.transaction(async (tx) => {
+      // A locked check must not delay the already committed import or its provider results.
+      await tx.execute(sql`set local statement_timeout = '2s'`);
+      await clearPendingImportCodes(tx, organisationId, ids);
+    });
   } catch {
     // The people are committed and the provider has answered. Keep the original result.
     log({ level: 'warn', msg: 'import sign-in checks could not be cleared', count: ids.length });
