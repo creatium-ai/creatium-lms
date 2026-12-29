@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { CHANGED_MEANWHILE } from '../_copy/reasons';
-import { MEANWHILE_COPY } from './form-copy';
+import { MEANWHILE_COPY, SINCE_ADDED_COPY } from './form-copy';
 import * as S from './styles';
 import type { TheirChanges } from './their-changes';
 
@@ -11,11 +11,16 @@ type Shown = Pick<TheirChanges, 'clashes' | 'hasOthers'>;
 interface ChangedMeanwhileProps {
   /** Null: what is there could not be read. */
   theirs: Shown | null;
+  /** Of a course that was just added: the change may be the person's own, made elsewhere. */
+  isNew?: boolean;
   /** What was changed, when it is not a course. */
   lead?: string;
 }
 
-function copyFor(theirs: Shown | null) {
+function copyFor(theirs: Shown | null, isNew: boolean) {
+  if (isNew) {
+    return SINCE_ADDED_COPY;
+  }
   if (!theirs?.clashes.some(({ label }) => label === MEANWHILE_COPY.picture)) {
     return BY_SOMEONE;
   }
@@ -25,8 +30,12 @@ function copyFor(theirs: Shown | null) {
 }
 
 /** The same field was saved first elsewhere. */
-export function ChangedMeanwhile({ theirs, lead }: ChangedMeanwhileProps): JSX.Element {
-  const C = copyFor(theirs);
+export function ChangedMeanwhile({
+  theirs,
+  isNew = false,
+  lead,
+}: ChangedMeanwhileProps): JSX.Element {
+  const C = copyFor(theirs, isNew);
   return (
     <>
       {lead ?? C.said}

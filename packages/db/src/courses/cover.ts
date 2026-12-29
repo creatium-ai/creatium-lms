@@ -129,7 +129,14 @@ export async function saveCoursePicture(
   let changed = false;
   const saved = await changeCover(db, actor, courseId, async (tx, course) => {
     if (coverVersion !== undefined && course.coverVersion !== coverVersion) {
-      changed = true;
+      // The saved upload may have lost its response. A replay must not replace a different file.
+      const stored = await findCoursePicture(tx, actor.organisationId, courseId);
+      changed = !(
+        stored &&
+        stored.version === course.coverVersion &&
+        stored.contentType === picture.contentType &&
+        stored.bytes.equals(picture.bytes)
+      );
       return {};
     }
     return putPicture(tx, actor.organisationId, courseId, picture);

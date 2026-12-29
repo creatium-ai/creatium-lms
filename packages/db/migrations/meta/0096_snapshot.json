@@ -1,5 +1,5 @@
 {
-  "id": "3649f11f-cbcf-4488-a868-10a94dfd8e78",
+  "id": "45bb7717-6d7f-468d-a050-bf096488dcb3",
   "prevId": "9d96d276-af53-4290-becb-da27386a7a43",
   "version": "7",
   "dialect": "postgresql",
@@ -510,12 +510,6 @@
         },
         "scim_deleted_at": {
           "name": "scim_deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "directory_groups_at": {
-          "name": "directory_groups_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -4103,6 +4097,167 @@
         "made_pictures_problem": {
           "name": "made_pictures_problem",
           "value": "(\"made_pictures\".\"state\" = 'failed') = (\"made_pictures\".\"problem\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.lesson_page_versions": {
+      "name": "lesson_page_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "written_at": {
+          "name": "written_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "kept_at": {
+          "name": "kept_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "doc": {
+          "name": "doc",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "picture_ids": {
+          "name": "picture_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        }
+      },
+      "indexes": {
+        "lesson_page_versions_current": {
+          "name": "lesson_page_versions_current",
+          "columns": [
+            {
+              "expression": "page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"lesson_page_versions\".\"kept_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lesson_page_versions_page": {
+          "name": "lesson_page_versions_page",
+          "columns": [
+            {
+              "expression": "page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "written_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lesson_page_versions_author": {
+          "name": "lesson_page_versions_author",
+          "columns": [
+            {
+              "expression": "author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "lesson_page_versions_author_id_users_id_fk": {
+          "name": "lesson_page_versions_author_id_users_id_fk",
+          "tableFrom": "lesson_page_versions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "author_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "lesson_page_versions_page_fk": {
+          "name": "lesson_page_versions_page_fk",
+          "tableFrom": "lesson_page_versions",
+          "tableTo": "lesson_pages",
+          "columnsFrom": [
+            "page_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "lesson_page_versions_kept": {
+          "name": "lesson_page_versions_kept",
+          "value": "(\"lesson_page_versions\".\"kept_at\" is null) = (\"lesson_page_versions\".\"doc\" is null)"
+        },
+        "lesson_page_versions_size": {
+          "name": "lesson_page_versions_size",
+          "value": "jsonb_typeof(\"lesson_page_versions\".\"doc\") = 'object'\n        and octet_length(\"lesson_page_versions\".\"doc\"::text) <= 1000000"
         }
       },
       "isRLSEnabled": false
@@ -8658,12 +8813,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "directory_path": {
-          "name": "directory_path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -8727,28 +8876,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "groups_org_directory_path": {
-          "name": "groups_org_directory_path",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "directory_path",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"groups\".\"directory_path\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -8779,10 +8906,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "groups_directory_path": {
-          "name": "groups_directory_path",
-          "value": "\"groups\".\"directory_path\" is null or (\"groups\".\"source\" = 'manual' and\n        char_length(\"groups\".\"directory_path\") between 2 and 512 and \"groups\".\"directory_path\" like '/%')"
-        },
         "groups_name_length": {
           "name": "groups_name_length",
           "value": "char_length(\"groups\".\"name\") between 1 and 200"
