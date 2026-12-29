@@ -7,7 +7,7 @@ import { MODULE_COURSES } from '../../../mock-api/module-courses';
 import { LearnerModulesPage } from '../../../pages/learner-modules-page';
 
 const COURSE = 'Sales onboarding';
-const ENDED = 'Your access ended on 14 Jan 2026';
+const ENDED = 'Your access ended on Jan 14, 2026';
 
 // There, the time kept for the mark is on December 10.
 test.use({ timezoneId: 'America/New_York' });
@@ -27,7 +27,7 @@ for (const theme of LEARNER_THEMES) {
     await learner.showFinished();
     await expect(learner.row(COURSE)).toBeVisible();
     await expect(learner.row(COURSE)).not.toContainText(/new lesson/);
-    await expect(learner.row(COURSE)).toContainText(/11 Dec|Dec 11/);
+    await expect(learner.row(COURSE)).toContainText(/Dec 11/);
     await expectNoA11yViolations(page);
 
     await learner.openCourse(MODULE_COURSES.onboarding);
@@ -54,11 +54,11 @@ for (const theme of LEARNER_THEMES) {
 
     await learner.open();
     await learner.showFinished();
-    await expect(learner.row(COURSE)).toContainText(/11 Dec|Dec 11/);
+    await expect(learner.row(COURSE)).toContainText(/Dec 11/);
     await expectNoA11yViolations(page);
 
     await learner.openCourse(courseId);
-    await expect(learner.main).toContainText(/Completed.*(11 Dec|Dec 11)/);
+    await expect(learner.main).toContainText(/Completed.*Dec 11/);
     await expect(learner.main).toContainText(ENDED);
     await expect(learner.main).not.toContainText(/Opens after|added since|Overdue|Not started/);
     await expect(learner.main.locator(`a[href*="${courseId}/items/"]`)).toHaveCount(0);
