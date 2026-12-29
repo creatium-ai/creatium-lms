@@ -19,6 +19,8 @@ export const SetJobTitle = z.strictObject({
   expectedJobRoleId: Id.nullable(),
 });
 export const JobPage = ListJobRolesQuery.extend({
+  // An explicit size applies to both lists. They have different defaults.
+  limit: ListJobRolesQuery.shape.limit.removeDefault().optional(),
   targetCursor: ListJobRolesQuery.shape.cursor,
 });
 export const JobDetail = JobRole.extend({

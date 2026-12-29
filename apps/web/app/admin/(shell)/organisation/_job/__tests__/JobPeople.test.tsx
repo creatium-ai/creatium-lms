@@ -32,9 +32,9 @@ const job = {
 const previous = { id: crypto.randomUUID(), name: 'Editor', manual: true };
 const dialog = () => within(screen.getByRole('dialog'));
 const submit = (name = 'Add') => dialog().getByRole('button', { name });
-async function pick(title: PersonJob['title']) {
+async function pick(title: PersonJob['title'], candidate = person) {
   const user = userEvent.setup();
-  vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [person], next: null });
+  vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [candidate], next: null });
   vi.mocked(personJob).mockResolvedValue({
     ok: true,
     data: { title, skills: [], nextCursor: null },
@@ -83,32 +83,49 @@ it('keeps a synced assignment read only', async () => {
   expect(submit().hasAttribute('disabled')).toBe(true);
 });
 
-it('keeps paging after a member leaves and the count drops to the number shown', async () => {
-  const people = Array.from({ length: 25 }, (_, n) => ({
-    id: crypto.randomUUID(),
-    name: 'Member ' + n,
-  }));
-  const next = { id: person.id, name: 'Member 25' };
-  vi.mocked(jobPage).mockResolvedValue({
-    ok: true,
-    data: { ...job, people: [next], peopleCount: 26, nextCursor: 'last-page' },
-  });
+it('explains why a deactivated person cannot be assigned a title', async () => {
+  await pick(null, { ...person, status: 'deactivated' });
+  expect(dialog().getByRole('alert').textContent).toMatch(/deactivated/i);
+  expect(submit().hasAttribute('disabled')).toBe(true);
+  expect(personJob).not.toHaveBeenCalled();
+});
+
+const members = Array.from({ length: 16 }, (_, n) => ({
+  id: crypto.randomUUID(),
+  name: 'Member ' + n,
+}));
+function page(start: number, peopleCount: number, nextCursor: string | null) {
+  const people = members.slice(start, Math.min(start + 5, peopleCount));
+  return { ...job, people, peopleCount, nextCursor };
+}
+
+it.each([
+  ['the count drops', 12, 10],
+  ['the count rises', 16, 10],
+  ['a person repeats', 15, 9],
+] as const)('reloads all requested pages when %s', async (_, count, start) => {
   const user = userEvent.setup();
-  renderInTheme(
-    <JobPeople initial={{ ...job, people, peopleCount: 27, nextCursor: 'after-members' }} />,
-  );
+  const next = count > 15 ? 'more' : null;
+  vi.mocked(jobPage)
+    .mockResolvedValueOnce({ ok: true, data: page(5, 15, 'third') })
+    .mockResolvedValueOnce({ ok: true, data: page(start, count, next) })
+    .mockResolvedValueOnce({ ok: true, data: page(0, count, 'fresh-second') })
+    .mockResolvedValueOnce({ ok: true, data: page(5, count, 'fresh-third') })
+    .mockResolvedValueOnce({ ok: true, data: page(10, count, next) });
+  const initial = page(0, 15, 'second');
+  initial.people[0] = { id: crypto.randomUUID(), name: 'Former member' };
+  renderInTheme(<JobPeople initial={initial} />);
   const more = () => screen.getByRole('button', { name: 'Show more' });
   await user.click(more());
-  expect(screen.getByText('Member 24')).toBeTruthy();
   await user.click(more());
-  expect(jobPage).toHaveBeenCalledWith(job.id, { cursor: 'after-members' });
-  expect(screen.getByText(next.name)).toBeTruthy();
-  vi.mocked(jobPage).mockResolvedValue({
-    ok: true,
-    data: { ...job, people: [{ id: crypto.randomUUID(), name: 'Last member' }], peopleCount: 26 },
-  });
   await user.click(more());
-  expect(jobPage).toHaveBeenLastCalledWith(job.id, { cursor: 'last-page' });
-  expect(screen.getByText('Last member')).toBeTruthy();
-  expect(screen.queryByText('Show more')).toBeNull();
+  expect(jobPage).toHaveBeenLastCalledWith(job.id, { cursor: 'fresh-third' });
+  expect(screen.queryByText('Former member')).toBeNull();
+  expect(screen.getByText(count + ' people')).toBeTruthy();
+  const shown = members.slice(0, Math.min(count, 15));
+  expect(screen.getAllByText(/^Member /)).toHaveLength(shown.length);
+  for (const member of shown) {
+    expect(screen.getByText(member.name)).toBeTruthy();
+  }
+  expect(Boolean(screen.queryByText('Show more'))).toBe(Boolean(next));
 });

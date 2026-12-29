@@ -25,11 +25,19 @@ function useSelection() {
     }
     const pending = { person };
     setSelection(pending);
+    if (person.status === 'deactivated') {
+      return;
+    }
     const result = await personJob(person.id).catch(() => null);
     const title = result?.ok ? result.data.title : 'error';
     setSelection((current) => (current === pending ? { person, title } : current));
   };
-  return { selection, pick };
+  const picked = selection?.person ?? null;
+  const error =
+    picked?.status === 'deactivated'
+      ? 'This person is deactivated and cannot receive a job title.'
+      : null;
+  return { selection: error ? undefined : selection, picker: { picked, onPick: pick, error } };
 }
 
 function currentTitle({ title }: Selection, job: JobRole) {
@@ -71,7 +79,7 @@ function CurrentTitle({ selection, job }: { selection: Selection; job: JobRole }
 }
 
 export function AddPerson({ job, close, added }: Props) {
-  const { selection, pick } = useSelection();
+  const { selection, picker } = useSelection();
   const ready = assignment(selection, job);
   const [confirm, setConfirm] = useState(false);
   const change = useChange();
@@ -98,7 +106,7 @@ export function AddPerson({ job, close, added }: Props) {
         <Small>{ready.question}</Small>
       ) : (
         <>
-          <PersonPicker label="Person" picked={selection?.person ?? null} onPick={pick} />
+          <PersonPicker label="Person" {...picker} />
           {selection && <CurrentTitle selection={selection} job={job} />}
         </>
       )}

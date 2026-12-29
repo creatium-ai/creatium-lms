@@ -60,6 +60,21 @@ it('lets a keyboard user change a synced target and undo it, with no rename or a
   expect((await screen.findByRole('alert')).textContent).toContain('Reload');
   expect(save()).toBeTruthy();
 });
+it('moves focus to the next removal, then the previous one, then Add skill', async () => {
+  const user = userEvent.setup();
+  const targets = ['Editing', 'Writing', 'Speaking'].map((name) => ({
+    name,
+    skillId: crypto.randomUUID(),
+    targetLevel: 3,
+  }));
+  renderInTheme(<JobScreen initial={{ ...job, targets }} />);
+  button('Remove Writing')!.focus();
+  for (const name of ['Remove Speaking', 'Remove Editing', 'Add skill']) {
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(button(name));
+  }
+});
+
 it('adds a skill, saves once and hides save', async () => {
   const user = userEvent.setup();
   const skill = { id: crypto.randomUUID(), name: 'Speaking' };

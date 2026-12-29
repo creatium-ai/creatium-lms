@@ -4,7 +4,7 @@ import { readPersonJob, readJob } from '../job-read.js';
 import { saveJobTargets, setJobTitle } from '../job-write.js';
 import { listJobRoles } from '../job-roles.js';
 import { listSkills } from '../skills.js';
-import { auditEvents, learnerSkillLevels, roleSkillTargets, skills } from '../schema.js';
+import { auditEvents, learnerSkillLevels, roleSkillTargets, skills, users } from '../schema.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -83,6 +83,24 @@ it('rejects stale assignments and removals under the person lock', async () => {
   expect(await setJobTitle(db, actor, id, null, first)).toBe('changed');
   expect(await setJobTitle(db, actor, id, next, first)).toBe('changed');
   expect(await readPersonJob(db, organisationId, id, page)).toMatchObject({ title: { id: next } });
+});
+
+it('allows only removal after the person is deactivated', async () => {
+  const { db } = t;
+  const organisationId = await seedOrganisation(db);
+  const actor = { organisationId, id: await seedPerson(db, organisationId), requestId: null };
+  const id = await seedPerson(db, organisationId);
+  const job = await seedJobRole(db, organisationId);
+  const next = await seedJobRole(db, organisationId);
+  expect(await setJobTitle(db, actor, id, job, null)).toBe('saved');
+  await db
+    .update(users)
+    .set({ status: 'deactivated', deactivatedAt: new Date() })
+    .where(eq(users.id, id));
+  expect(await setJobTitle(db, actor, id, next, job)).toBe('not_found');
+  expect(await setJobTitle(db, actor, id, null, job)).toBe('saved');
+  expect(await setJobTitle(db, actor, id, job, null)).toBe('not_found');
+  expect(await readPersonJob(db, organisationId, id, page, true)).toMatchObject({ title: null });
 });
 
 it('preserves creation dates and only updates changed levels', async () => {

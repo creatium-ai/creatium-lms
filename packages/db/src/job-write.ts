@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from './audit.js';
 import {
   jobRoles as jobs,
@@ -68,6 +68,22 @@ export function saveJobTargets(db: Database, actor: AuditActor, jobRoleId: strin
   });
 }
 
+async function removeTargets(tx: Transaction, org: string, job: string, ids: string[]) {
+  const removed = await tx
+    .delete(goals)
+    .where(
+      and(eq(goals.organisationId, org), eq(goals.jobRoleId, job), inArray(goals.skillId, ids)),
+    )
+    .returning({ updatedAt: goals.updatedAt });
+  // Keep the latest change visible to learners even after the last target is gone.
+  const latest = new Date(Math.max(...removed.map((row) => row.updatedAt.getTime())));
+  const updatedAt = sql`greatest(clock_timestamp(), ${jobs.updatedAt}, ${latest.toISOString()}::timestamptz)`;
+  await tx
+    .update(jobs)
+    .set({ updatedAt })
+    .where(and(eq(jobs.organisationId, org), eq(jobs.id, job)));
+}
+
 async function applyTargets(
   tx: Transaction,
   organisationId: string,
@@ -79,7 +95,7 @@ async function applyTargets(
   const after = new Set(targets.map((row) => row.skillId));
   const removed = [...before.keys()].filter((id) => !after.has(id));
   if (removed.length) {
-    await tx.delete(goals).where(and(own, inArray(goals.skillId, removed)));
+    await removeTargets(tx, organisationId, jobRoleId, removed);
   }
   const changed = targets.filter(
     (row) => before.has(row.skillId) && before.get(row.skillId) !== row.targetLevel,
@@ -128,7 +144,7 @@ async function manualTitles(
 
 async function lockPerson(tx: Transaction, organisationId: string, userId: string) {
   const [person] = await tx
-    .select({ id: users.id })
+    .select({ status: users.status })
     .from(users)
     .where(and(eq(users.organisationId, organisationId), eq(users.id, userId)))
     .for('update');
@@ -144,7 +160,8 @@ export function setJobTitle(
 ) {
   const { organisationId } = actor;
   return db.transaction<Result>(async (tx) => {
-    if (!(await lockPerson(tx, organisationId, userId))) {
+    const person = await lockPerson(tx, organisationId, userId);
+    if (!person || (jobRoleId !== null && person.status === 'deactivated')) {
       return 'not_found';
     }
     const own = and(eq(profiles.organisationId, organisationId), eq(profiles.userId, userId));

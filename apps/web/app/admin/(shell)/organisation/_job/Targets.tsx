@@ -1,6 +1,6 @@
 import { JOB_TARGET_LIMIT, type JobDetail, type Skill } from '@open-lms/contracts';
 import { CloseIcon, PlusIcon, Select } from '@open-lms/maker-ui';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { TouchButton } from '../../../_ui/TouchButton';
 import * as L from '../../people/_person/layout';
 import { Small } from '../../people/_person/styles';
@@ -82,17 +82,39 @@ interface TargetList extends Props {
   more: (() => Promise<void>) | null;
 }
 
+function useRemoval(rows: Rows, change: Props['change']) {
+  const panel = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const removed = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const index = removed.current;
+    if (index === null) {
+      return;
+    }
+    removed.current = null;
+    const buttons = panel.current?.querySelectorAll<HTMLButtonElement>('[data-remove-skill]');
+    (buttons?.[index] ?? buttons?.[index - 1] ?? addButton.current)?.focus();
+  }, [rows]);
+  const remove = (row: Rows[number]) => {
+    removed.current = rows.indexOf(row);
+    change(rows.filter((item) => item !== row));
+  };
+  return { panel, addButton, remove };
+}
+
 export function Targets({ rows, change, busy, limited, more }: TargetList) {
   const [open, show] = useState(false);
+  const { panel, addButton, remove } = useRemoval(rows, change);
   const add = (skill: Skill) => {
     change([...rows, { skillId: skill.id, name: skill.name, targetLevel: 1 }]);
     show(false);
   };
   return (
-    <Panel>
+    <Panel ref={panel}>
       <L.BlockHead>
         <L.SideTitle>Skills needed</L.SideTitle>
         <TouchButton
+          ref={addButton}
           variant="tertiary"
           edge="end"
           startIcon={<PlusIcon size={16} />}
@@ -105,7 +127,7 @@ export function Targets({ rows, change, busy, limited, more }: TargetList) {
       {limited && <Small>You can change up to {JOB_TARGET_LIMIT} skills here.</Small>}
       {!rows.length && <Small>None yet</Small>}
       {rows.map((row) => (
-        <TargetRow key={row.skillId} {...{ row, rows, change }} busy={limited || busy} />
+        <TargetRow key={row.skillId} {...{ row, rows, change, remove }} busy={limited || busy} />
       ))}
       {more && (
         <Action variant="tertiary" loading={busy} onClick={() => void more()}>
@@ -116,7 +138,11 @@ export function Targets({ rows, change, busy, limited, more }: TargetList) {
     </Panel>
   );
 }
-function TargetRow({ row, rows, change, busy }: Props & { row: Rows[number] }) {
+interface RowProps extends Props {
+  row: Rows[number];
+  remove: (row: Rows[number]) => void;
+}
+function TargetRow({ row, rows, change, busy, remove }: RowProps) {
   return (
     <SkillRow>
       <strong>{row.name}</strong>
@@ -128,10 +154,11 @@ function TargetRow({ row, rows, change, busy }: Props & { row: Rows[number] }) {
         }
       />
       <Remove
+        data-remove-skill
         variant="tertiary"
         disabled={busy}
         aria-label={'Remove ' + row.name}
-        onClick={() => change(rows.filter((item) => item !== row))}
+        onClick={() => remove(row)}
       >
         <CloseIcon size={16} />
       </Remove>

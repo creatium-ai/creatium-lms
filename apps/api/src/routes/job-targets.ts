@@ -4,6 +4,7 @@ import {
   JobSaved,
   JOB_TARGET_LIMIT,
   ListJobRolesQuery,
+  ORG_UNIT_PAGE_DEFAULT,
   OrgUnitParams,
   PersonJob,
   SaveJobTargets,
@@ -111,11 +112,11 @@ function registerDetail(api: Api, db: UseDb) {
         principal.organisationId,
         params.id,
         {
-          limit: query.limit,
+          limit: query.limit ?? ORG_UNIT_PAGE_DEFAULT,
           after: decodeCursor(PersonCursor, query.cursor),
           afterTarget: decodeCursor(UnitCursor, query.targetCursor),
         },
-        JOB_TARGET_LIMIT,
+        query.limit ?? JOB_TARGET_LIMIT,
       );
       if (!result) {
         throw new ApiError('not_found', 'Job title not found');
