@@ -1,7 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
-import { seedCourse, stored } from '@open-lms/db/testing';
+import { openCertificateTestDb, seedCourse, stored } from '@open-lms/db/testing';
 import { lti } from '@open-lms/standards';
 import {
   LMS,
@@ -11,7 +12,9 @@ import {
   formOf,
   type TestTool,
 } from '../../__tests__/lti-tool.js';
+import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
+import { registerCourseCertificateRoutes } from '../../routes/course-certificates.js';
 
 let world: World;
 let tool: TestTool;
@@ -19,7 +22,10 @@ let admin: Actor;
 
 beforeAll(async () => {
   tool = await testTool(() => world.server);
-  world = await openWorld({ lti: ltiOptions({ fetch: tool.fetch }) });
+  world = await openWorld({
+    lti: ltiOptions({ fetch: tool.fetch }),
+    on: await openCertificateTestDb(),
+  });
   admin = await world.actor(['it_admin']);
 });
 
@@ -57,6 +63,7 @@ async function launchedLearner() {
   const ags = claims[lti.CLAIMS.ags] as { lineitem: string };
   const attemptId = (launch.body as { attempt: { attemptId: string } }).attempt.attemptId;
   return {
+    learner,
     toolId,
     clientId: platform.clientId,
     courseId,
@@ -107,6 +114,58 @@ it('a score that completes a course writes one line, however often the tool says
   expect((await post(at(2))).status).toBe(204);
   expect((await post(at(3))).status).toBe(204);
   expect(lines()).toEqual(['attempt started', 'course completed']);
+});
+
+const certificateAs = (actor: Actor, id: string) =>
+  request(
+    testApp(
+      (api) => registerCourseCertificateRoutes(api, () => world.db),
+      signedInAs({
+        ...PERSON,
+        id: actor.id,
+        organisationId: actor.organisationId,
+        roles: [],
+        permissions: [],
+      }),
+    ).app,
+  ).get(`/me/certificates/${id}`);
+
+it('awards one private certificate for repeated LTI completion scores', async () => {
+  const launched = await launchedLearner();
+  await world.db
+    .update(schema.users)
+    .set({ displayName: 'G33 Learner' })
+    .where(eq(schema.users.id, launched.learner.id));
+  await world.db.execute(sql`
+    insert into course_certificate_settings (course_id, organisation_id, enabled)
+    values (${launched.courseId}, ${world.org}, true)
+  `);
+  const awards = () =>
+    world.db.execute<{ id: string; shared: boolean }>(sql`
+    select id, shared from course_certificates where enrolment_id = ${launched.enrolmentId}
+  `);
+  expect((await awards()).rows).toEqual([]);
+
+  const token = await tokenFor(launched.clientId);
+  const submitted = score(launched.subject);
+  const post = () =>
+    tool
+      .raw()
+      .post(`${new URL(launched.lineItem).pathname}/scores`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', lti.MEDIA_TYPES.score)
+      .send(JSON.stringify(submitted));
+  await post().expect(204);
+  await post().expect(204);
+
+  expect((await stored.enrolment(world.db, launched.enrolmentId)).completedAt).toBeInstanceOf(Date);
+  const { rows } = await awards();
+  expect(rows).toEqual([{ id: expect.any(String), shared: false }]);
+  const award = rows[0]!;
+  const result = await certificateAs(launched.learner, award.id).expect(200);
+  expect(result.body).toMatchObject({ recipient: 'G33 Learner', status: 'valid' });
+  await certificateAs(await world.actor(), award.id).expect(404);
+  await certificateAs(await world.actor([], world.otherOrg), award.id).expect(404);
 });
 
 describe('the token endpoint', () => {
