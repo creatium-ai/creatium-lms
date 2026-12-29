@@ -136,14 +136,19 @@ async function forgetLeftBehind(db: Database, { personal }: Connectors, log: Log
   }
 }
 
-async function syncUntilNoneDue(db: Database, connectors: Connectors, log: Log) {
+async function syncUntilNoneDue(
+  db: Database,
+  connectors: Connectors,
+  log: Log,
+  stopping?: AbortSignal,
+) {
   const counts = { succeeded: 0, failed: 0 };
   try {
-    for (
-      let due = await claimDueConnection(db);
-      due !== undefined;
-      due = await claimDueConnection(db)
-    ) {
+    while (!stopping?.aborted) {
+      const due = await claimDueConnection(db);
+      if (!due) {
+        break;
+      }
       const result = await syncOne(db, connectors, due, log);
       counts.succeeded += Number(result === 'worked');
       counts.failed += Number(result === 'failed');
@@ -159,10 +164,18 @@ async function syncUntilNoneDue(db: Database, connectors: Connectors, log: Log) 
  * Removes what is no longer wanted, then syncs every connection that is due, a few side by side.
  * It ends when all of them have, also when one broke off: the next look must not add more.
  */
-export async function syncDue(db: Database, connectors: Connectors, log: Log, atOnce = AT_ONCE) {
+export async function syncDue(
+  db: Database,
+  connectors: Connectors,
+  log: Log,
+  atOnce = AT_ONCE,
+  stopping?: AbortSignal,
+) {
   await forgetEnded(db, connectors, log);
   await forgetLeftBehind(db, connectors, log);
-  const lanes = Array.from({ length: atOnce }, () => syncUntilNoneDue(db, connectors, log));
+  const lanes = Array.from({ length: atOnce }, () =>
+    syncUntilNoneDue(db, connectors, log, stopping),
+  );
   const results = await Promise.all(lanes);
   return results.reduce(
     (all, lane) => ({
@@ -180,13 +193,18 @@ export function startConnectorSync(
   log: Log,
   everyMs = LOOK_EVERY_MS,
 ): () => void {
+  const stopping = new AbortController();
   const work = async () => {
     try {
-      return await syncDue(db, connectors, log);
+      return await syncDue(db, connectors, log, AT_ONCE, stopping.signal);
     } catch (err) {
       log({ level: 'error', msg: 'connector sync could not run', reason: reasonOf(err) });
       return { succeeded: 0, failed: 1 };
     }
   };
-  return jobSchedule({ db, name: 'connector-sync', log, everyMs, work, immediate: false });
+  const stop = jobSchedule({ db, name: 'connector-sync', log, everyMs, work, immediate: false });
+  return () => {
+    stopping.abort();
+    return stop();
+  };
 }

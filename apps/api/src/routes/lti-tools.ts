@@ -4,7 +4,7 @@ import {
   LtiPlatformKeyList,
   LtiTool,
   LtiToolChange,
-  LtiToolInput,
+  AddLtiToolBody,
   LtiToolList,
   LtiToolParams,
 } from '@open-lms/contracts';
@@ -52,14 +52,19 @@ function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiConte
     method: 'post',
     path: PATH,
     access: ACCESS,
-    body: LtiToolInput,
+    body: AddLtiToolBody,
     response: LtiTool,
     status: 201,
-    errors: ['lti_unavailable'],
+    errors: ['conflict', 'lti_unavailable'],
     handler: async ({ principal, requestId, body }) => {
       const { settings } = lti();
-      const values = (await toToolValues(body, settings)) as LtiToolValues;
-      const tool = await createLtiTool(db(), actorOf(principal, requestId), policy, values);
+      const { addKey, ...sent } = body;
+      const values = (await toToolValues(sent, settings)) as LtiToolValues;
+      const actor = actorOf(principal, requestId);
+      const tool = await createLtiTool(db(), actor, policy, { ...values, addKey });
+      if (tool === 'removed') {
+        throw new ApiError('conflict', 'The tool that was added with this key has been removed');
+      }
       if (!tool) {
         throw forbidden();
       }
