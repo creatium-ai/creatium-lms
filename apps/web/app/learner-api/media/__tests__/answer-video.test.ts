@@ -7,7 +7,9 @@ import {
   type Server,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import sendLessonVideo from '../../../../pages/api/media/courses/[courseId]/items/[itemId]';
 import { answerPreview, answerVideo } from '../answer-video';
 
 const TOKEN = 'invented-address';
@@ -120,4 +122,31 @@ it('asks for a still picture as the person signed in, in the LMS they opened las
   };
   expect(await statusFor({ lms_access_token: 'theirs', lms_company: lms })).toBe(200);
   expect(await statusFor({ lms_access_token: 'theirs', lms_company: 'x' })).not.toBe(200);
+});
+
+it('names the file an author’s player began with, and never two of them', async () => {
+  const asked: string[] = [];
+  const api = await listen((req, res) => {
+    asked.push(req.url ?? '');
+    part(req, res);
+  });
+  vi.stubEnv('API_BASE_URL', api);
+  const [courseId, itemId, file] = ['1', '2', '3'].map(
+    (last) => `33333333-3333-4333-8333-33333333331${last}`,
+  );
+  const statusFor = async (query: Partial<Record<string, string | string[]>>) => {
+    const cookies = { lms_access_token: 'theirs' };
+    const address = await listen((req, res) => {
+      const from = Object.assign(req, { cookies, query: { courseId, itemId, ...query } });
+      void sendLessonVideo(from as unknown as NextApiRequest, res as NextApiResponse);
+    });
+    return (await fetch(address, { headers: { range: 'bytes=0-1' } })).status;
+  };
+
+  expect(await statusFor({ file })).toBe(206);
+  expect(await statusFor({})).toBe(206);
+  expect(await statusFor({ file: [file!, file!] })).toBe(404);
+  const video = `/courses/${courseId}/preview/items/${itemId}/video`;
+  expect(asked).toEqual([`${video}?file=${file}`, video]);
+  vi.unstubAllEnvs();
 });

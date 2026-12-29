@@ -35,7 +35,7 @@ describe('a CSV file to save', () => {
     ]);
   });
 
-  it('knows whether a line gets a mark a person has to take out again', () => {
+  it('knows whether a line gets a mark', () => {
     expect(hasMarks([ROW])).toBe(false);
     expect(hasMarks([ROW, { ...ROW, displayName: '-Anna' }])).toBe(true);
   });

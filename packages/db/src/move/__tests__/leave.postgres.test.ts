@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { eq, isNull } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { seedCourse } from '../../__tests__/course-seeds.js';
@@ -21,6 +22,7 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
   let real: RealPostgres;
   let db: TestDb;
   let admin: { id: string; organisationId: string; requestId: string };
+  let other: typeof admin;
   let serial = 0;
 
   beforeAll(async () => {
@@ -29,6 +31,7 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
     const organisationId = await seedOrganisation(db);
     const id = await seedPerson(db, organisationId, { status: 'active' });
     admin = { id, organisationId, requestId: 'admin' };
+    other = { ...admin, id: await seedPerson(db, organisationId, { status: 'active' }) };
   }, 60_000);
   // So that a test that fails halfway leaves nothing closed for the next one.
   afterEach(async () => {
@@ -56,6 +59,8 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
     const mine = eq(organisations.id, admin.organisationId);
     return (await db.select().from(organisations).where(mine))[0].closedAt;
   };
+  const waitForClose = () =>
+    vi.waitFor(async () => expect(await closedAt()).not.toBeNull(), { timeout: 10_000 });
 
   it('gives one key for one code', async () => {
     const code = await makeCode();
@@ -73,11 +78,8 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
     for (let i = 0; i < 20; i += 1) {
       const key = (await connect(await makeCode())) as string;
       const pause = () => pauseForMove(db, { keyHash: key, pauseHours: 12 }, FROM);
-      expect(await Promise.all([pause(), pause(), pause()])).toEqual([
-        'paused',
-        'paused',
-        'paused',
-      ]);
+      const answers = await Promise.all([pause(), pause(), pause()]);
+      expect(answers).toEqual(['paused', 'paused', 'paused']);
       await cancelMoveByKey(db, key, 'new-lms');
       expect(await closedAt()).toBeNull();
     }
@@ -110,7 +112,7 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
     /** Asks for the pause once the file is held against the company, and looks at it in between. */
     async function pausedDuring(
       by: typeof admin,
-      look: (pause: () => void, answers: readonly string[]) => Promise<void>,
+      look: (pause: () => Promise<unknown>, answers: readonly string[]) => Promise<void>,
     ) {
       const { organisationId } = admin;
       const key = (await connect(await makeCode())) as string;
@@ -119,8 +121,10 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
       const answers: string[] = [];
       const asked: Promise<unknown>[] = [];
       const pause = () => {
-        const answer = pauseForMove(db, { keyHash: key, pauseHours: 12 }, FROM);
-        asked.push(answer.then((one) => answers.push(one)));
+        const pending = pauseForMove(db, { keyHash: key, pauseHours: 12 }, FROM);
+        const answer = pending.then((one) => answers.push(one));
+        asked.push(answer);
+        return answer;
       };
       try {
         const saved = await assignByFile(db, by, anyone, async () => {
@@ -141,17 +145,14 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
         await cancelMoveByKey(db, key, 'new-lms');
       }
     }
-    const aMoment = () => new Promise((resolve) => setTimeout(resolve, 500));
 
     it('closes the company at once, and says that it is paused when the file is there', async () => {
-      // Another admin than the one who made the code: the pause does not wait for their row.
-      const id = await seedPerson(db, admin.organisationId, { status: 'active' });
-      const answers = await pausedDuring({ ...admin, id }, async (pause, soFar) => {
+      const answers = await pausedDuring(other, async (pause, soFar) => {
         pause();
-        await vi.waitFor(async () => expect(await closedAt()).not.toBeNull(), { timeout: 10_000 });
+        await waitForClose();
         // Asked again after a lost answer, when the company is closed already.
         pause();
-        await aMoment();
+        await sleep(500);
         expect(soFar).toEqual([]);
       });
       expect(answers).toEqual(['paused', 'paused']);
@@ -160,10 +161,25 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
     it('waits just as well when the admin who made the code saves the file', async () => {
       const answers = await pausedDuring(admin, async (pause, soFar) => {
         pause();
-        await aMoment();
+        await sleep(500);
         expect(soFar).toEqual([]);
       });
       expect(answers).toEqual(['paused']);
+    });
+
+    it('waits past a lock timeout for a file that is still being saved', async () => {
+      // The function overrides the connection's timeout in this test database.
+      const limit = 'alter function enrolment_rules_lock(uuid) set lock_timeout';
+      await real.pool.query(`${limit} = '100ms'`);
+      try {
+        const answers = await pausedDuring(other, async (pause) => {
+          const held = waitForClose().then(() => sleep(150));
+          expect(await Promise.race([pause(), held])).toBeUndefined();
+        });
+        expect(answers).toEqual(['paused']);
+      } finally {
+        await real.pool.query(`${limit} = '5s'`);
+      }
     });
   });
 

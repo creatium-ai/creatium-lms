@@ -50,6 +50,10 @@ export default {
       destination: '/api/media/courses/:courseId/preview',
     },
     {
+      source: '/learner-api/courses/:courseId/preview/items/:itemId/video',
+      destination: '/api/media/courses/:courseId/items/:itemId',
+    },
+    {
       source: '/learner-api/media/courses/:courseId/items/:itemId/preview',
       destination: '/api/media/courses/:courseId/items/:itemId/preview',
     },

@@ -1156,6 +1156,9 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
+A client address is one IPv4 address, or one IPv6 network: everything that shares the first 64 bits
+counts together.
+
 The API log warns when the companies reach 80%, 90% and all of `COMPANY_SIGN_UP_MAX_COMPANIES`, and
 at each start from 80% on: `companies near the limit` or `company limit reached, no new company can
 be made`, with both numbers. If you lower the limit below the present number, existing companies stay

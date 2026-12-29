@@ -11,6 +11,7 @@ import {
   OwnFieldOrderBody,
   OwnFieldParams,
   OwnFieldSeen,
+  OwnFieldUse,
   OwnFieldsQuery,
 } from '@open-lms/contracts';
 import {
@@ -19,6 +20,7 @@ import {
   deleteOwnField,
   listOwnFields,
   orderOwnFields,
+  useOfField,
   type Database,
   type OwnFieldOutcome,
   type OwnFieldRefusal,
@@ -70,17 +72,18 @@ const REFUSALS: Record<OwnFieldRefusal, () => ApiError> = {
 };
 const people = (count: number): string => `${count} ${count === 1 ? 'person has' : 'people have'}`;
 
-function refusalOf({ refused, inUse }: OwnFieldRefused): ApiError {
+function refusalOf({ refused, lost }: OwnFieldRefused): ApiError {
   const error = REFUSALS[refused]();
-  if (!inUse) {
+  if (!lost) {
     return error;
   }
-  // How many people it is about, so a page can say so.
-  const details = inUse.map((one) => ({
+  // How many people it is about, so a page can ask, and what to send back when the answer is yes.
+  const said = lost.inUse.map((one) => ({
     path: 'people',
     message: `${people(one.people)} "${one.name}"`,
   }));
-  return new ApiError(error.code, error.message, details);
+  const hash = lost.peopleHash ? [{ path: 'seenPeopleHash', message: lost.peopleHash }] : [];
+  return new ApiError(error.code, error.message, [...said, ...hash]);
 }
 
 const toField = ({ about, ...field }: OwnFieldRow): OwnField => ({
@@ -133,7 +136,8 @@ function registerChanging(api: Api, db: () => Database): void {
     status: 204,
     handler: async ({ principal, requestId, params, query }) => {
       const actor = actorOf(principal, requestId);
-      const outcome = await deleteOwnField(db(), actor, params.id, query.revision);
+      const { revision, seenPeopleHash: peopleHash } = query;
+      const outcome = await deleteOwnField(db(), actor, params.id, { revision, peopleHash });
       if (!outcome.ok) {
         throw refusalOf(outcome);
       }
@@ -158,6 +162,22 @@ function registerReading(api: Api, db: () => Database): void {
       // One that is hidden from the caller is left out, and so is what stands for all of them: it
       // would be another one when a hidden field comes or goes.
       return { items: all.items.filter((field) => field.managersSee) };
+    },
+  });
+
+  /** For the question before a deletion: how many people would lose something. */
+  api.route({
+    method: 'get',
+    path: '/own-fields/:id/use',
+    access,
+    params: OwnFieldParams,
+    response: OwnFieldUse,
+    handler: async ({ principal, params }) => {
+      const use = await useOfField(db(), principal.organisationId, params.id);
+      if (!use) {
+        throw refusalOf({ ok: false, refused: 'not_found' });
+      }
+      return use;
     },
   });
 }

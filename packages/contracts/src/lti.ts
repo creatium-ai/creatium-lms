@@ -62,8 +62,19 @@ export type AddLtiToolBody = z.infer<typeof AddLtiToolBody>;
 export const LtiToolChange = z
   .strictObject({
     ...toolFields,
-    /** What the caller saw before: with another list by now, nothing is saved (409). */
-    was: z.strictObject({ allowedFields: toolFields.allowedFields }),
+    /** What the caller saw before: with another list or record by now, nothing is saved (409). */
+    was: z
+      .strictObject({
+        allowedFields: toolFields.allowedFields,
+        redirectUris: toolFields.redirectUris,
+        custom: toolFields.custom,
+      })
+      .partial()
+      .refine(
+        ({ allowedFields, redirectUris, custom }) =>
+          allowedFields !== undefined || redirectUris !== undefined || custom !== undefined,
+        'Include at least one previously seen field',
+      ),
   })
   .partial()
   .refine(
