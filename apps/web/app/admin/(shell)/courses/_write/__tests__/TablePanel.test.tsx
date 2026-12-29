@@ -10,11 +10,7 @@ let editor: Editor;
 const onClose = vi.fn();
 const cell = (name: string) => screen.getByRole('button', { name });
 /** How many cells each row of the table on the page has. */
-const rows = () =>
-  editor
-    .getJSON()
-    .content?.find(({ type }) => type === 'table')
-    ?.content?.map(({ content }) => content?.length);
+const rows = () => [...editor.view.dom.querySelectorAll('tr')].map(({ cells }) => cells.length);
 
 beforeEach(() => {
   onClose.mockReset();
@@ -50,5 +46,5 @@ it('starts at three by three, and is chosen with the arrow keys', async () => {
 it('closes with Escape and leaves the page as it was', async () => {
   await userEvent.keyboard('{Escape}');
   expect(onClose).toHaveBeenCalledOnce();
-  expect(rows()).toBeUndefined();
+  expect(rows()).toEqual([]);
 });
