@@ -1,6 +1,5 @@
 import { pageOf } from '../chrome/page.mjs';
 import { destination } from '../address.mjs';
-import { pageName } from '../site-name.mjs';
 /* global AbortSignal */
 import { URL } from 'node:url';
 import { courseCursor, fields, readCourses } from '../reminders/learner.mjs';
@@ -56,15 +55,6 @@ function courseFailure({ status, retryAfter }) {
   throw error;
 }
 
-export function switchedCompany(page, data, id) {
-  const home = data.homeId ?? data.id;
-  if (id && home) {
-    return id !== home;
-  }
-  const name = pageName(page, data);
-  return Boolean((home || data.publicName) && name && data.name && name !== data.name);
-}
-
 function stillCurrent(site) {
   const { window, companyChange } = site;
   const frame = window && pageOf(window).mainFrame;
@@ -85,19 +75,16 @@ export async function cookieCompany(site) {
 
 async function visibleCompany(page, data) {
   if (!page || destination(new URL(data.address).origin, page.getURL()) !== 'inside') {
-    return {};
+    return;
   }
   const id = await pageCompany(page).catch(() => undefined);
-  if (page.isDestroyed()) {
-    return {};
-  }
-  return { id, away: switchedCompany(page, data, id) };
+  return page.isDestroyed() ? undefined : id;
 }
 
 function differentCompany(data, cookie, visible) {
   const home = data.homeId ?? data.id ?? data.paused?.id;
-  const ids = [home, data.id, cookie, visible.id].filter(Boolean);
-  return cookie === null || visible.away || new Set(ids).size > 1;
+  const ids = [home, data.id, cookie, visible].filter(Boolean);
+  return cookie === null || new Set(ids).size > 1;
 }
 
 // The website can change its company without changing the saved address or partition.
@@ -112,7 +99,7 @@ export async function reminderCompany(site) {
   if (!page) {
     return { id: data.signedOut ? undefined : (data.homeId ?? data.id) };
   }
-  return page.isLoadingMainFrame() ? {} : { id: visible.id };
+  return page.isLoadingMainFrame() ? {} : { id: visible };
 }
 
 export async function away(site) {

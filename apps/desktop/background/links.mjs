@@ -49,16 +49,18 @@ export function installLinks() {
   };
 }
 
+export function openAddress(actions, address) {
+  const site = actions.find(address);
+  return site ? actions.openHome(site) : actions.connect(address);
+}
+
 function openLink(raw, actions) {
   const address = setupLink(raw, !app.isPackaged);
   if (address) {
     if (!actions.addresses().length) {
       void actions.open();
     }
-    const open = (home) => {
-      const site = actions.find(home);
-      return site ? actions.openHome(site) : actions.connect(home);
-    };
+    const open = (home) => openAddress(actions, home);
     return confirmSetup(address, (options) => dialog.showMessageBox(options), open);
   }
   return actions.addresses().length ? follow(raw, actions) : actions.open();
@@ -79,7 +81,7 @@ async function dispatchLaunch(args, portable, actions) {
   if (app.isPackaged && process.platform === 'win32') {
     const address = windowsHome(process.execPath, portable);
     if (address) {
-      return actions.connect(address);
+      return openAddress(actions, address);
     }
   }
   return actions.open();

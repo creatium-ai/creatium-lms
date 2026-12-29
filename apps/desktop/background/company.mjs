@@ -6,6 +6,17 @@ import { cleanName, pageName } from '../site-name.mjs';
 export const validId = (value) =>
   typeof value === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
 
+// A company's own page signs in with its logo and switches to it. Shared pages open the last company.
+const SHARED = /^\/(?:(?:learner|admin|account|auth|sign-in|sign-up)(?:\/.*)?)?$/;
+
+export function homeUrl(data) {
+  const id = data.homeId ?? data.id;
+  const shared = SHARED.test(new URL(data.address).pathname);
+  return shared && validId(id) && !data.signedOut
+    ? new URL('/account/lms/open?id=' + id, data.address).href
+    : data.address;
+}
+
 export async function pageCompany(page) {
   const id = await page.executeJavaScriptInIsolatedWorld(1001, [
     { code: "localStorage.getItem('lms_open')" },

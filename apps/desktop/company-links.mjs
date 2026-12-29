@@ -96,6 +96,8 @@ export function shortcuts(app, sites, shell, exe) {
   for (const site of sites) {
     if (site.image) {
       writeFileSync(site.iconFile, ico(site.image.toPNG(), site.image.getSize()));
+    } else if (site.iconFile) {
+      rmSync(site.iconFile, { force: true });
     }
   }
   const programs = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');

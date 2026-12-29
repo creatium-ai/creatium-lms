@@ -109,6 +109,18 @@ test('offline first open retries the same saved home without a second window', a
   assert.deepEqual(phases, ['loading', 'offline', 'loading', 'ready']);
 });
 
+test('reopening a shared address selects the verified home even after a switch', async () => {
+  const address = 'https://learn.example/learner';
+  const homeId = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
+  const window = { isDestroyed: () => false, isFocused: () => false };
+  const site = { window, data: { address, homeId }, refreshBar() {} };
+  const load = async (_, url) => {
+    assert.equal(url, 'https://learn.example/account/lms/open?id=' + homeId);
+    return 'ready';
+  };
+  await firstLoad(site, load, () => {});
+});
+
 test('renaming and removing companies only replaces the installed app’s own links', (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'lms-links-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));

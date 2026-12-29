@@ -22,7 +22,8 @@ registerPanels();
 
 const home = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
 const other = '92e82ca8-98d9-435e-a496-4d0bd7e45bf0';
-const address = 'https://learn.example/first';
+const address = 'https://learn.example/learner';
+const switchHome = 'https://learn.example/account/lms/open?id=' + home;
 const name = 'First school';
 const options = { ...DEFAULTS, enabled: true, quiet: false };
 const lesson = {
@@ -38,7 +39,7 @@ function fixture() {
   const cookies = Object.assign(new EventEmitter(), { get: async () => [{ value: state.id }] });
   const page = Object.assign(new EventEmitter(), {
     getURL: () => address,
-    getTitle: () => (state.id === home ? 'Courses · First school' : 'Courses · Second school'),
+    getTitle: () => 'Courses · First school',
     isDestroyed: () => false,
     isLoadingMainFrame: () => false,
     executeJavaScriptInIsolatedWorld: async () => state.id,
@@ -47,7 +48,7 @@ function fixture() {
     webContents: page,
     isDestroyed: () => false,
     async loadURL(url, init) {
-      if (url === address) {
+      if (url === switchHome) {
         state.questions++;
         if (!state.leave) {
           throw new Error('Stay');
@@ -97,7 +98,18 @@ function panels(t) {
   };
 }
 
-test("belongs to the app's own company", async (t) => {
+test('tray Today closes on blur and Escape', (t) => {
+  panels(t);
+  const { site } = fixture();
+  today(site, { width: 20 });
+  site.today.emit('blur');
+  assert.equal(site.today, undefined);
+  today(site, { width: 20 });
+  site.today.webContents.emit('before-input-event', {}, { type: 'keyDown', key: 'Escape' });
+  assert.equal(site.today, undefined);
+});
+
+test('Today switches a shared learner address by ID after Leave', async (t) => {
   const invoke = panels(t);
   const { state, site } = fixture();
   site.monitor.list = () => assert.fail('Unexpected course read');
@@ -108,7 +120,7 @@ test("belongs to the app's own company", async (t) => {
   assert.deepEqual(state.visits, []);
   state.leave = true;
   await invoke('today-home');
-  assert.deepEqual(state.visits, [[address, undefined]]);
+  assert.deepEqual(state.visits, [[switchHome, undefined]]);
 });
 
 test("belongs to the app's own company", async (t) => {
@@ -121,7 +133,7 @@ test("belongs to the app's own company", async (t) => {
   assert.equal(site.data.options.enabled, true);
   state.leave = true;
   await invoke('reminders-home');
-  assert.deepEqual(state.visits, [[address, undefined]]);
+  assert.deepEqual(state.visits, [[switchHome, undefined]]);
   assert.deepEqual((await invoke('get-reminders')).options, options);
 });
 
@@ -142,7 +154,7 @@ test("belongs to the app's own company", async (t) => {
   invoke('notice-open');
   await setImmediate();
   assert.deepEqual(state.visits, [
-    [address, undefined],
+    [switchHome, undefined],
     ['https://learn.example/courses/' + other, 'x-lms-page-company: ' + home + '\r\n'],
   ]);
 });

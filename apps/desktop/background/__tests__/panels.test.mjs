@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
-import { clipboard, dialog, handlers } from './electron.mjs';
+import { handlers } from './electron.mjs';
 import { coverPath } from '../../chrome/covers.mjs';
 import { dueLabel } from '../../today/dates.mjs';
 import { reminderDetails } from '../presentation.mjs';
@@ -88,123 +87,6 @@ test('Calendar follows the company on screen', async () => {
   assert.equal(cookies.listenerCount('changed'), 1);
   show('general');
   assert.equal(cookies.listenerCount('changed'), 0);
-  win.destroy();
-});
-
-test('Calendar follows the company on screen', async () => {
-  const address = 'https://learn.example/first';
-  const first = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
-  const second = '92e82ca8-98d9-435e-a496-4d0bd7e45bf0';
-  let id = second;
-  let cookie = id;
-  let title = 'Courses · Second school';
-  let since = null;
-  let afterRead;
-  const requests = [];
-  const copies = [];
-  const cookies = Object.assign(new EventEmitter(), {
-    get: async () => [{ value: cookie }],
-  });
-  const page = Object.assign(new EventEmitter(), {
-    session: { cookies },
-    isDestroyed: () => false,
-    isLoadingMainFrame: () => false,
-    mainFrame: {},
-    getURL: () => 'https://learn.example/courses',
-    getTitle: () => title,
-    executeJavaScriptInIsolatedWorld: async (_world, [script]) =>
-      runInNewContext(script.code, {
-        location: { origin: 'https://learn.example' },
-        document: { title },
-        localStorage: { getItem: () => id },
-        AbortSignal: { timeout() {} },
-        fetch: async (url, { method }) => {
-          requests.push([method, url]);
-          if (method === 'POST') {
-            since = '2026-08-01T10:00:00.000Z';
-          } else {
-            afterRead?.();
-          }
-          const link = 'https://learn.example/learner-api/calendar/' + 'x'.repeat(43) + '.ics';
-          return { ok: true, json: async () => ({ since, url: link }) };
-        },
-      }),
-  });
-  const site = {
-    data: { address, homeId: first, name: 'First school', publicName: true },
-    label: () => 'First school',
-    window: Object.assign(new EventEmitter(), { webContents: page, isDestroyed: () => false }),
-  };
-  Object.assign(clipboard, { writeText: (value) => copies.push(value) });
-  const show = preferences({ active: () => site, labels: () => [site] });
-  const win = show('calendar');
-  win.isDestroyed = () => false;
-  const sender = win.webContents;
-  const event = { sender, senderFrame: sender.mainFrame };
-  const pane = () => handlers.get('settings-pane')(event);
-  const act = (action) => handlers.get('calendar-link')(event, action);
-  let dialogs = 0;
-  let duringSave;
-  Object.assign(dialog, {
-    showSaveDialog: async () => {
-      dialogs++;
-      return duringSave?.() ?? { canceled: true };
-    },
-  });
-  const save = () =>
-    handlers.get('learning-time')(event, {
-      day: '2027-01-04',
-      start: '09:00',
-      end: '09:30',
-      weeks: 1,
-    });
-  assert.equal((await pane()).name, 'Second school');
-  id = cookie = first;
-  assert.equal(await act('read'), 'window');
-  assert.equal((await pane()).name, undefined);
-  assert.equal(await act('read'), 'window');
-  assert.deepEqual(requests, []);
-  id = cookie = second;
-  assert.equal((await pane()).name, 'Second school');
-  assert.equal(await save(), '');
-  assert.equal(await act('read'), 'new');
-  assert.equal(await act('make'), 'ready');
-  assert.equal(await act('copy'), 'copied');
-  assert.ok(requests.every(([, url]) => url.endsWith('?lms=' + second)));
-  requests.length = 0;
-  cookie = first;
-  assert.equal(await act('copy'), 'window');
-  assert.equal(await save(), 'window');
-  assert.equal(dialogs, 1);
-  cookie = second;
-  await pane();
-  id = cookie = first;
-  for (const action of ['read', 'make', 'replace', 'copy']) {
-    assert.equal(await act(action), 'window');
-  }
-  assert.deepEqual(requests, []);
-  assert.equal(copies.length, 1);
-  id = cookie = second;
-  await pane();
-  title = 'Courses · Other school';
-  assert.equal(await act('replace'), 'window');
-  assert.deepEqual(requests, []);
-  title = 'Courses · Second school';
-  await pane();
-  assert.equal(await act('read'), 'existing');
-  afterRead = () => (cookie = first);
-  assert.equal(await act('replace'), 'window');
-  assert.ok(requests.every(([method]) => method === 'GET'));
-  cookie = second;
-  await pane();
-  duringSave = () => {
-    cookie = first;
-    return { canceled: false, filePath: 'event.txt' };
-  };
-  assert.equal(await save(), 'window');
-  title = 'Courses';
-  assert.equal((await pane()).name, undefined);
-  assert.equal(await act('read'), 'window');
   win.destroy();
 });
 

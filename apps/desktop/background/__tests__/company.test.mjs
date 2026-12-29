@@ -4,6 +4,7 @@ import { setImmediate } from 'node:timers/promises';
 import { watchWindow } from '../account.mjs';
 import { restore } from '../restore.mjs';
 import { address, fixture, home, lesson, membership, options, other } from './company-fixture.mjs';
+import { homeUrl } from '../company.mjs';
 import { away } from '../reader.mjs';
 
 function firstVisit() {
@@ -63,6 +64,10 @@ test('uses the signed-in company name for Today and reminders', async () => {
   for (const path of ['/learner', '/admin']) {
     const { site, state, monitor } = firstVisit();
     site.data.name = 'Your LMS';
+    if (path === '/learner') {
+      Object.assign(site.data, { publicName: true, name: 'First school' });
+      state.title = 'Home · Previous school';
+    }
     state.url = 'https://learn.example' + path;
     assert.equal(await away(site), false);
     assert.equal((await monitor.list())?.[0].title, lesson.course.title);
@@ -189,4 +194,16 @@ test('only a successful request for the saved company restores background remind
   state.refused = false;
   assert.equal((await monitor.refresh(true)).id, home);
   assert.equal(state.notices.length, 1);
+});
+
+test('home is the company page itself, and a shared page switches by id only while signed in', () => {
+  const site = 'https://learn.example';
+  const homeId = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
+  const shared = { address: site + '/learner', homeId };
+  assert.equal(homeUrl({ address: site + '/first', homeId }), site + '/first');
+  assert.equal(homeUrl({ address: site + '/learners', homeId }), site + '/learners');
+  assert.equal(homeUrl(shared), site + '/account/lms/open?id=' + homeId);
+  assert.equal(homeUrl({ ...shared, address: site + '/' }), homeUrl(shared));
+  assert.equal(homeUrl({ ...shared, signedOut: true }), shared.address);
+  assert.equal(homeUrl({ address: shared.address }), shared.address);
 });

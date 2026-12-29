@@ -2,8 +2,8 @@ import { pageOf, navigateTo } from '../chrome/page.mjs';
 import { URL } from 'node:url';
 import { destination, siteAddress } from '../address.mjs';
 import { learner } from './link.mjs';
-import { cookieCompany, switchedCompany } from './reader.mjs';
-import { companyCookie, confirmPage, pageCompany, validId } from './company.mjs';
+import { cookieCompany } from './reader.mjs';
+import { companyCookie, confirmPage, homeUrl, pageCompany, validId } from './company.mjs';
 
 function current(sites, site) {
   const address = site.data.address;
@@ -26,8 +26,16 @@ async function matchesCookie(site, target, company, page) {
   return latest === undefined || latest === company;
 }
 
-function needsHome(site, page, id, cookie) {
-  return switchedCompany(page, site.data, id) || (id && cookie !== undefined && cookie !== id);
+function needsHome(data, page, id, cookie) {
+  const home = data.homeId ?? data.id;
+  if (validId(home)) {
+    return (id && id !== home) || (cookie !== undefined && cookie !== home);
+  }
+  // An unverified public home can only be reopened at its original address.
+  return (
+    (id && cookie !== undefined && cookie !== id) ||
+    (data.publicName && page.getURL() !== data.address)
+  );
 }
 
 export async function returnHome(site, win) {
@@ -50,8 +58,8 @@ export async function returnHome(site, win) {
   ) {
     return;
   }
-  if (needsHome(site, page, id, cookie)) {
-    await navigateTo(win, data.address).catch(() => {});
+  if (needsHome(data, page, id, cookie)) {
+    await navigateTo(win, homeUrl(data)).catch(() => {});
   }
 }
 

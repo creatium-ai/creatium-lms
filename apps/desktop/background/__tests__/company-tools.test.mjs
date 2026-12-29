@@ -1,25 +1,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { URLSearchParams } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { BrowserWindow, Menu, screen } from './electron.mjs';
 import { newSite } from '../store.mjs';
 import { guardUnloads } from '../../unload.mjs';
-
-const hooks = registerHooks({
-  resolve(name, context, next) {
-    return name === 'electron'
-      ? { shortCircuit: true, url: import.meta.resolve('./electron.mjs') }
-      : next(name, context);
-  },
-});
-const { Background } = await import('../desktop.mjs');
-const { attachBar } = await import('../../chrome/bar.mjs');
-const { subscription } = await import('../../calendar/desktop.mjs');
-const { attachQuick, show } = await import('../../quick/desktop.mjs');
-hooks.deregister();
+import { attachBar, attachQuick, Background, show, subscription } from './desktop-fixture.mjs';
 
 const origin = 'https://learn.example';
 const first = newSite(origin + '/first').partition;
@@ -106,7 +93,7 @@ function switchedWindow(site) {
       return questions++;
     },
   }).watch(win);
-  win.loadURL = async (url) => {
+  const loadURL = async (url) => {
     let leave = false;
     win.webContents.emit('will-prevent-unload', { preventDefault: () => (leave = true) });
     if (!leave) {
@@ -115,6 +102,7 @@ function switchedWindow(site) {
     visits.push(url);
     state.id = first;
   };
+  Object.assign(win, { loadURL });
   return { visits, questions: () => questions };
 }
 
@@ -127,6 +115,7 @@ test('choosing another saved company returns its switched window home only after
   bg.start(null);
   const targets = ['first', 'second'].map((path) => newSite(origin + '/' + path));
   targets[0].homeId = first;
+  targets[0].name = targets[1].name = 'School';
   bg.data.sites.push(...targets);
   targets.forEach((data) => bg.track(data));
   const target = bg.find(targets[0].address);
@@ -141,6 +130,9 @@ test('choosing another saved company returns its switched window home only after
   Menu.buildFromTemplate = (items) => ({ popup: () => (menu = items) });
   await attachBar(win, source, bg);
   action({ sender, senderFrame: sender.mainFrame }, 'switch');
+  for (const { address } of targets) {
+    assert.ok(menu.some(({ label }) => label === 'School (' + address + ')'));
+  }
   const choose = menu.find((item) => !item.checked).click;
   await choose();
   assert.equal(questions(), 1);
@@ -175,7 +167,7 @@ function quickPanel(t) {
   return { labels, actions };
 }
 
-test('Quick open shows results only under the live company name', async (t) => {
+test('Quick open accepts a shared name and still checks the company cookie', async (t) => {
   const { win, site, state } = learner();
   const { labels, actions } = quickPanel(t);
   attachQuick(win, site);
@@ -187,10 +179,14 @@ test('Quick open shows results only under the live company name', async (t) => {
   assert.equal(labels.at(-1), null);
   show(win);
   assert.equal(labels.at(-1), 'First school');
-  assert.equal(await actions.find(''), null);
+  assert.equal((await actions.find('')).rows[0].title, 'Field notes');
   state.id = first;
   state.cookies = [{ value: second }];
   assert.equal(await actions.find(''), null);
   state.cookies = [];
   assert.equal((await actions.find('')).rows[0].title, 'Field notes');
+  const visits = [];
+  Object.assign(win, { loadURL: async (url) => visits.push(url) });
+  actions.signIn();
+  assert.deepEqual(visits, [site.data.address]);
 });

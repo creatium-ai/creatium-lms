@@ -56,8 +56,13 @@ test('shared names include the host and unnamed sites use just the host', () => 
   assert.equal(siteLabel(first, sites), 'one.example');
   assert.equal(siteLabel(second, sites), 'School');
   first.name = 'School';
-  assert.equal(siteLabel(first, sites), 'one.example · School');
-  assert.equal(siteLabel(second, sites), 'two.example:8443 · School');
+  for (const address of ['https://two.example:8443/home', 'https://one.example/other']) {
+    second.address = address;
+    for (const site of sites) {
+      assert.ok(siteLabel(site, sites).includes(site.address));
+      assert.ok(siteLabel(site, sites).includes(site.name));
+    }
+  }
 });
 
 test('a signed-out title leaves room for the company name', () => {

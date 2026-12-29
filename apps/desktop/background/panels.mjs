@@ -74,11 +74,15 @@ export function today(site, bounds, owner = undefined, highlight = undefined) {
     parent: owner,
     preload: path.resolve(import.meta.dirname, '../today/today'),
   });
-  if (!existing && owner) {
-    win.on('blur', () => win.close());
-  }
   if (existing) {
     win.webContents.send('refresh-today');
+  } else {
+    win.once('blur', () => win.close());
+    win.webContents.on('before-input-event', (_, input) => {
+      if (input.type === 'keyDown' && input.key === 'Escape') {
+        win.close();
+      }
+    });
   }
   position(win, site, 232);
 }
