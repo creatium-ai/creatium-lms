@@ -17,3 +17,5 @@ pnpm --filter @open-lms/db db:jobs retry <job> <run-id>
 The retry uses the existing worker, its usual claim rules, and its feature settings. It is picked up on a scheduled or retry poll. A newer run makes the old run ID ineligible. If the original run recovers before its pending retry is picked up, the request is cleared. Mail with an uncertain delivery result stays in that state.
 
 The list contains server-level counts, timestamps and short error codes. Use existing worker logs to investigate individual failures.
+
+The mail job counts messages marked as given up or uncertain during the round as failures. A round that also sends mail is listed as partly worked. Waiting for a mail server alone is not a failed delivery. Retrying the job never resends uncertain messages.

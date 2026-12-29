@@ -5,7 +5,7 @@ import { sendWaiting, type MailQueue } from './send.js';
 
 const EVERY_MS = 60_000;
 
-async function endOverdue({ db, log, writers }: MailQueue): Promise<void> {
+async function endOverdue({ db, log, writers }: MailQueue): Promise<number> {
   const kinds = Object.keys(writers);
   const ended = [...(await endRestoredEmails(db)), ...(await endOverdueEmails(db, kinds))];
   for (const { state, failure, kind, userId } of ended) {
@@ -16,23 +16,27 @@ async function endOverdue({ db, log, writers }: MailQueue): Promise<void> {
         : { level: 'error', msg: 'email given up', ...about },
     );
   }
+  return ended.length;
 }
 
 /** One round: says what nobody will send any more, and sends what it is time for. */
 export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal) {
   const { configured } = queue.mailer;
+  let ended = 0;
   try {
     if (!configured) {
       await noteNoMailServer(queue.db);
     }
-    await endOverdue(queue);
-    if (configured) {
-      await queue.fill?.(queue, stopping);
-      return await sendWaiting(queue, stopping);
+    ended = await endOverdue(queue);
+    if (!configured) {
+      return { succeeded: 0, failed: ended };
     }
+    await queue.fill?.(queue, stopping);
+    const sent = await sendWaiting(queue, stopping);
+    return { succeeded: sent.succeeded, failed: sent.failed + ended };
   } catch (err) {
     queue.log({ level: 'error', msg: 'mail queue not looked at', error: reasonOf(err) });
-    return { succeeded: 0, failed: 1 };
+    return { succeeded: 0, failed: ended + 1 };
   }
 }
 

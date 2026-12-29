@@ -175,12 +175,13 @@ describe('a round of sending', () => {
 describe('looking at the queue', () => {
   it('without a mail server waits only so long for one', async () => {
     const [person] = await queue();
-    await lookAtMailQueue(queueOf(noMailer), go);
+    expect(await lookAtMailQueue(queueOf(noMailer), go)).toEqual({ succeeded: 0, failed: 0 });
     expect(await rowOf(person)).toMatchObject({ state: 'waiting', tries: 0 });
     await t.db.update(mailQueue).set({ giveUpAt: new Date(0) });
     await t.db.update(mailQueueTurn).set({ pausedSince: new Date(0) });
+    expect(await lookAtMailQueue(queueOf(noMailer), go)).toEqual({ succeeded: 0, failed: 1 });
     const mailer = fakeMailer();
-    await lookAtMailQueue(queueOf(mailer), go);
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 0 });
     expect(mailer.sent).toEqual([]);
     const about = { kind: 'news', personId: person, reason: 'NO_MAIL_SERVER' };
     expect(logged).toEqual([{ level: 'error', msg: 'email given up', ...about }]);
@@ -191,9 +192,25 @@ describe('looking at the queue', () => {
     await t.db
       .update(mailQueue)
       .set({ state: 'sending', claim: crypto.randomUUID(), sendAt: new Date(0) });
-    await lookAtMailQueue(queueOf(fakeMailer()), go);
+    const [next] = await queue();
+    const mailer = fakeMailer();
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 1, failed: 1 });
+    expect(mailer.sent.map((email) => email.subject)).toEqual([next]);
     const about = { kind: 'news', personId: person, reason: 'STOPPED' };
-    expect(logged).toEqual([{ level: 'warn', msg: 'email may not have arrived', ...about }]);
+    expect(logged).toEqual([
+      { level: 'warn', msg: 'email may not have arrived', ...about },
+      { level: 'info', msg: 'email sent', kind: 'news', personId: next },
+    ]);
+  });
+
+  it('keeps terminal counts if filling the queue then fails', async () => {
+    await queue(2);
+    await lookAtMailQueue(queueOf(noMailer), go);
+    await t.db.update(mailQueue).set({ giveUpAt: new Date(0) });
+    await t.db.update(mailQueueTurn).set({ pausedSince: new Date(0) });
+    const broken = { ...queueOf(fakeMailer()), fill: () => Promise.reject(new Error('offline')) };
+    expect(await lookAtMailQueue(broken, go)).toEqual({ succeeded: 0, failed: 3 });
+    expect(await lookAtMailQueue(queueOf(fakeMailer()), go)).toEqual({ succeeded: 0, failed: 0 });
   });
 
   it('logs a failure and lives on', async () => {
