@@ -3,7 +3,13 @@
 import type { JSX } from 'react';
 import type { usePictures } from './usePictures';
 import type { WritingScreenProps } from './WritingScreen';
-import { CHANGED_COPY, STATE_TEXT, WRITE_COPY as C } from './write-copy';
+import {
+  CHANGED_COPY,
+  renamedText,
+  STATE_TEXT,
+  WRITE_COPY as C,
+  type SaveState,
+} from './write-copy';
 import * as S from './write-styles';
 
 interface SaveNoteProps extends WritingScreenProps {
@@ -14,52 +20,103 @@ interface SaveNoteProps extends WritingScreenProps {
   told: string | null;
 }
 
+const WITH_COURSE = 'Kept when you save the course';
+const CALM: ReadonlySet<SaveState> = new Set(['quiet', 'saved']);
+
+interface Status {
+  text: string;
+  hint?: string | null;
+  /** It holds a name that someone typed, which can be long. */
+  isNamed?: boolean;
+}
+
 function hintOf({ pictures, told }: SaveNoteProps) {
   return pictures.isAdding ? C.adding : (pictures.problem ?? told);
 }
 
-function statusOf(props: SaveNoteProps) {
+/**
+ * A page that was loaded and not touched since is saved, also before the first save. One that the
+ * course does not have yet is found by nobody once the tab is closed, so it is never called saved.
+ */
+function calmText(state: SaveState, { hasSavedPage, isInCourse = true }: SaveNoteProps): string {
+  const isSaved = state === 'saved' || hasSavedPage === true;
+  if (!isSaved) {
+    return STATE_TEXT[state];
+  }
+  return isInCourse ? STATE_TEXT.saved : WITH_COURSE;
+}
+
+function statusOf(props: SaveNoteProps): Status {
   const {
     writing: { state },
+    renamed,
+    meanwhile,
     isStuck,
-    hasSavedPage,
   } = props;
+  const isCalm = CALM.has(state);
+  if (isCalm && renamed) {
+    return { text: renamedText(renamed.title), isNamed: true };
+  }
+  if (meanwhile) {
+    return { text: meanwhile };
+  }
   const hint = hintOf(props);
   if (isStuck) {
-    return { text: state === 'saved' ? C.notKept : STATE_TEXT[state] };
+    return { text: isCalm ? C.notKept : STATE_TEXT[state] };
   }
-  if (state === 'quiet' || state === 'saved') {
-    const status = state === 'quiet' && hasSavedPage ? 'saved' : state;
-    return { text: hint ?? STATE_TEXT[status] };
+  if (isCalm) {
+    return { text: hint ?? calmText(state, props) };
   }
   return { text: STATE_TEXT[state], hint: state === 'waiting' ? hint : null };
 }
 
-/** One quiet line on whether the words are kept, and what can be done when they are not. */
-export function SaveNote(props: SaveNoteProps): JSX.Element {
-  const { writing, isStuck, onReread, onLeave } = props;
-  const { state, saver } = writing;
-  const without = (then: () => void) => () => {
+const without =
+  ({ saver }: SaveNoteProps['writing'], then: () => void) =>
+  () => {
     saver.drop();
     then();
   };
-  const { text, hint } = statusOf(props);
+
+/** Whose is kept, when someone else changed the words meanwhile, or the name of the page. */
+function choicesOf({ writing, renamed, onReread }: SaveNoteProps) {
+  const { state, saver, setTitle } = writing;
+  if (state === 'changed') {
+    return { theirs: without(writing, onReread), mine: () => void saver.keepMine() };
+  }
+  if (!renamed) {
+    return null;
+  }
+  const theirs = () => {
+    setTitle(renamed.title);
+    renamed.settle(renamed.title);
+  };
+  return { theirs, mine: () => renamed.settle() };
+}
+
+/** One quiet line on whether the words are kept, and what can be done when they are not. */
+export function SaveNote(props: SaveNoteProps): JSX.Element {
+  const { writing, isStuck, onLeave } = props;
+  const { text, hint, isNamed } = statusOf(props);
+  const choices = choicesOf(props);
   return (
     <S.State>
-      <span role="status">{text}</span>
+      {/* One element throughout, so that a screen reader hears every change of it. */}
+      <S.Note role="status" title={isNamed ? text : undefined} data-named={isNamed}>
+        {text}
+      </S.Note>
       {hint ? <span>{hint}</span> : null}
-      {state === 'changed' ? (
+      {choices ? (
         <>
-          <S.Quiet type="button" onClick={without(onReread)}>
+          <S.Quiet type="button" onClick={choices.theirs}>
             {CHANGED_COPY.theirs}
           </S.Quiet>
-          <S.Quiet type="button" onClick={() => void saver.keepMine()}>
+          <S.Quiet type="button" onClick={choices.mine}>
             {CHANGED_COPY.mine}
           </S.Quiet>
         </>
       ) : null}
       {isStuck ? (
-        <S.Quiet type="button" onClick={without(onLeave)}>
+        <S.Quiet type="button" onClick={without(writing, onLeave)}>
           {C.leave}
         </S.Quiet>
       ) : null}

@@ -1,8 +1,10 @@
 'use client';
 
-import { Button, Checkbox, SectionCard } from '@open-lms/maker-ui';
+import { Button, Checkbox } from '@open-lms/maker-ui';
 import { versionOf } from '../../../../_brand/font-files';
-import { PartTitle } from '../_screen/LiveState';
+import { useId, useState } from 'react';
+import { FieldRow } from '../_screen/FieldRow';
+import { NotLiveYet } from '../_screen/LiveState';
 import { FontPreview, Picker, Sample } from './FontPreview';
 import type { FontDraft } from './use-font-draft';
 import { STYLES, type Style } from './use-preview-fonts';
@@ -52,7 +54,7 @@ function FileRow(props: RowProps) {
     <S.Row>
       <div>
         {kind}
-        <S.Help>{file?.name ?? draft.name(kind) ?? applied}</S.Help>
+        <S.FileName>{file?.name ?? draft.name(kind) ?? applied}</S.FileName>
         {draft.removal?.style === kind && <S.Help>Will be removed when published.</S.Help>}
         {requireRegular(draft.scope, kind) && !file && (
           <S.Help>Remove Bold and Italic before Regular.</S.Help>
@@ -64,16 +66,9 @@ function FileRow(props: RowProps) {
 }
 
 function Current({ scope }: { scope: Scope }) {
-  const own = !!scope.fonts.Regular;
   return (
     <>
-      <S.Row>
-        <div>
-          {own ? 'Company font' : 'Inter'}
-          <S.Help>{own ? 'Inter fills in missing characters.' : 'Included with Open LMS'}</S.Help>
-        </div>
-        {scope.busy && <S.Help role="status">Loading font…</S.Help>}
-      </S.Row>
+      {scope.busy && <S.Help role="status">Loading font…</S.Help>}
       {scope.failed && (
         <div role="alert">
           Some fonts could not load.{' '}
@@ -98,24 +93,50 @@ interface Props {
 
 export function CompanyFontCard({ draft, busy, preview }: Props) {
   const scope = draft?.scope;
+  const [open, setOpen] = useState(false);
   if (!draft || !scope) {
-    return preview ? <FontPreview /> : null;
+    return preview ? (
+      <FontPreview />
+    ) : (
+      <>
+        <FieldRow title="Font" aria-expanded={open} onClick={() => setOpen(!open)}>
+          Inter
+        </FieldRow>
+        {open && <Sample fonts={{}} />}
+      </>
+    );
   }
-  const pending = !!busy || scope.busy;
+  return <CompanyEditor draft={draft} scope={scope} pending={!!busy || scope.busy} />;
+}
+type EditorProps = { draft: FontDraft; scope: Scope; pending: boolean };
+function CompanyEditor({ draft, scope, pending }: EditorProps) {
+  const state = useId();
+  const [open, setOpen] = useState(false);
+  const own =
+    draft.preview.fonts.Regular || (scope.fonts.Regular && draft.removal?.style !== 'Regular');
   return (
-    <SectionCard
-      title={<PartTitle isLive={!draft.part}>Font</PartTitle>}
-      description="Your font appears on signed-in pages. Sign-in and email keep Inter."
-    >
-      <S.Stack>
-        <Current scope={scope} />
-        <Editing draft={draft} pending={pending} scope={scope} />
-      </S.Stack>
-    </SectionCard>
+    <>
+      <FieldRow
+        title="Font"
+        aria-label={open ? 'Done editing font' : 'Change font'}
+        aria-describedby={draft.part ? state : undefined}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {own ? 'Company font' : 'Inter'}
+        <NotLiveYet id={state} unless={!draft.part} />
+      </FieldRow>
+      {(open || scope.failed) && (
+        <S.Stack>
+          <Current scope={scope} />
+          {open && <Editing draft={draft} pending={pending} scope={scope} />}
+        </S.Stack>
+      )}
+    </>
   );
 }
 
-function Editing({ draft, pending, scope }: { draft: FontDraft; pending: boolean; scope: Scope }) {
+function Editing({ draft, pending, scope }: EditorProps) {
   const { licensed, setLicensed, preview: sample } = draft;
   const own = !!scope.fonts.Regular;
   return (

@@ -1,4 +1,10 @@
-import { ListOrgUnitsQuery, Skill, SkillList, SkillNameBody } from '@open-lms/contracts';
+import {
+  AssessmentSkillList,
+  ListOrgUnitsQuery,
+  Skill,
+  SkillList,
+  SkillNameBody,
+} from '@open-lms/contracts';
 import { listSkills, saveSkill, type SkillResult } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { decodeCursor, encodeCursor, UnitCursor } from '../http/cursor.js';
@@ -18,7 +24,7 @@ function saved(result: SkillResult): Skill {
   return result;
 }
 
-export function registerSkillRoutes(api: Api, db: UseDb): void {
+function registerSkillLists(api: Api, db: UseDb): void {
   api.route({
     method: 'get',
     path: '/skills',
@@ -32,6 +38,25 @@ export function registerSkillRoutes(api: Api, db: UseDb): void {
     },
   });
 
+  api.route({
+    method: 'get',
+    path: '/assessment-skills',
+    access: 'courses.manage',
+    query: ListOrgUnitsQuery.pick({ cursor: true, limit: true }),
+    response: AssessmentSkillList,
+    handler: async ({ principal, query }) => {
+      const after = decodeCursor(UnitCursor, query.cursor);
+      const { items, next } = await listSkills(db(), principal.organisationId, query.limit, after);
+      return {
+        items: items.map(({ id, name }) => ({ id, name })),
+        nextCursor: next && encodeCursor(next),
+      };
+    },
+  });
+}
+
+export function registerSkillRoutes(api: Api, db: UseDb): void {
+  registerSkillLists(api, db);
   api.route({
     method: 'post',
     path: '/skills',

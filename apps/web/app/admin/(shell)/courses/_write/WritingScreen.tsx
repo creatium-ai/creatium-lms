@@ -3,23 +3,24 @@
 import type { Editor } from '@tiptap/core';
 import { Button } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
-import { Desk, useDesk } from './Desk';
+import { useDesk } from './Desk';
 import { EditorFrame } from './_frame/EditorFrame';
-import { frameEnabled } from './_frame/enabled';
 import type { PackageAsk, Packing } from './packing';
 import { putPart } from './put';
 import { SaveNote } from './SaveNote';
-import { Sheet } from './Sheet';
 import { usePageEditor, type Pictures } from './usePageEditor';
 import { usePictures } from './usePictures';
-import type { Writing } from './useWriting';
+import type { Renamed, Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
 
 export interface WritingScreenProps {
   writing: Writing;
+  renamed?: Renamed;
   /** An existing lesson was loaded and the title still matches it. */
   hasSavedPage?: boolean;
+  /** False while the course does not have it yet: the words are kept, and the course is not. */
+  isInCourse?: boolean;
   packing?: Packing;
   /** Reads the page again, for what someone else saved. */
   onReread: () => void;
@@ -27,6 +28,8 @@ export interface WritingScreenProps {
   onClose: () => void | Promise<boolean>;
   /** Goes away with what is kept so far. */
   onLeave: () => void;
+  /** What holds the page was changed by somebody else. */
+  meanwhile?: string | null;
 }
 
 /** A calm sheet to write a lesson on. It is kept while it is written. */
@@ -47,20 +50,23 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
   const note = <SaveNote {...props} pictures={pictures} isStuck={isStuck} told={pack.told} />;
   const out = (
     <S.Out>
-      <Button loading={isClosing} onClick={() => void done()}>
+      <Button disabled={pictures.isAdding} loading={isClosing} onClick={() => void done()}>
         {C.done}
       </Button>
     </S.Out>
   );
   return editor ? (
-    <Page {...{ editor, pictures, writing, note, out }} onPackage={pack.start}>
+    <Page
+      {...{ editor, pictures, writing, note, out }}
+      onPackage={writing.book.current ? null : pack.start}
+    >
       {pack.dialog}
     </Page>
   ) : (
-    <S.Bar>
+    <S.LoadingBar>
       {note}
       {out}
-    </S.Bar>
+    </S.LoadingBar>
   );
 }
 
@@ -74,7 +80,11 @@ function usePack({ writing, packing }: WritingScreenProps, editor: Editor | null
     setAsking(await writing.keep(true));
   };
   const asked: PackageAsk = {
-    onAdded: () => (editor ? putPart(editor, { type: 'package' }) : undefined),
+    onAdded: () => {
+      if (editor) {
+        putPart(editor, { type: 'package' }, { focus: false });
+      }
+    },
     onRefused: () => setTold(C.packageRefused),
     onClose: () => setAsking(false),
   };
@@ -98,22 +108,9 @@ interface PageProps {
 function Page(props: PageProps): JSX.Element {
   const { editor, pictures, writing, note, out, onPackage, children } = props;
   const desk = useDesk({ editor, pictures, onPackage });
-  if (frameEnabled()) {
-    return (
-      <>
-        <EditorFrame desk={desk} writing={writing} note={note} out={out} />
-        {children}
-      </>
-    );
-  }
   return (
     <>
-      <S.Bar>
-        {note}
-        <Desk {...desk} />
-        {out}
-      </S.Bar>
-      <Sheet editor={editor} writing={writing} menu={desk.menu} />
+      <EditorFrame desk={desk} writing={writing} note={note} out={out} />
       {children}
     </>
   );

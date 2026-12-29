@@ -1,5 +1,5 @@
 import { type Transaction } from '../audit.js';
-import { ownPages } from '../lesson-pages/copy.js';
+import { ownPages, replacePage } from '../lesson-pages/copy.js';
 import { type LibraryContentValues } from './types.js';
 
 /**
@@ -11,11 +11,13 @@ export async function withOwnPage(
   tx: Transaction,
   content: LibraryContentValues,
   itemId: string | null,
+  previous?: string | null,
 ): Promise<LibraryContentValues | undefined> {
   const { pageId } = content;
-  if (!pageId) {
-    return content;
+  const wanted = pageId ? [{ pageId, itemId }] : [];
+  const own = await ownPages(tx, wanted, previous ? [previous] : []);
+  if (own && previous) {
+    await replacePage(tx, itemId, previous, own[0]);
   }
-  const own = await ownPages(tx, [{ pageId, itemId }]);
-  return own && { ...content, pageId: own[0] };
+  return own && { ...content, pageId: own[0] ?? null };
 }

@@ -84,3 +84,12 @@ it('forgets the windows that are over', () => {
   counts.add('c');
   expect(counts.size()).toBe(1);
 });
+
+it('counts an IPv6 network once, whichever of its addresses is used', () => {
+  const { limits } = setUp();
+  limits.refused('2001:db8:1:2::1', undefined);
+  limits.refused('2001:db8:1:2:ffff::9', 'a');
+  expect(waitOf(() => limits.before('2001:db8:1:2::3', undefined))).toBe('60');
+  expect(waitOf(() => limits.refused('2001:db8:1:2::4', 'b'))).toBe('60');
+  expect(waitOf(() => limits.before('2001:db8:1:3::1', undefined))).toBeUndefined();
+});

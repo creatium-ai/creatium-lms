@@ -1,4 +1,5 @@
 import { ApiError } from '../errors.js';
+import { networkOf } from '../http/network-of.js';
 import { type Log } from '../http/request-context.js';
 import { attemptCap, MOST_STRANGERS, type AttemptCap } from '../invites/attempts.js';
 
@@ -51,10 +52,10 @@ export function signUpLimits(env: Env) {
     minutes: limitSetting(env, 'CODE_MINUTES', 15) ?? 15,
     maxTries: limitSetting(env, 'CODE_TRIES', 5) ?? 5,
     maxCompanies: limitSetting(env, 'MAX_COMPANIES'),
-    lookup: (ip: string) => take(lookups, ip),
-    confirm: (ip: string) => take(confirmations, ip),
+    lookup: (ip: string) => take(lookups, networkOf(ip)),
+    confirm: (ip: string) => take(confirmations, networkOf(ip)),
     mail(ip: string, email: string, log: Log) {
-      take(perIp, ip);
+      take(perIp, networkOf(ip));
       take(perEmail, email);
       if (total && !total.take('mail')) {
         log({

@@ -44,14 +44,16 @@ const REFUSALS: Record<Exclude<SavePageResult['status'], 'saved'>, () => ApiErro
     new ApiError('validation_failed', 'Some of the input is not valid', [
       { path: 'body.doc', message: 'A picture in it is not there' },
     ]),
+  book: () =>
+    new ApiError('validation_failed', 'A plain page cannot replace a book. Keep the chapters.'),
   changed: () =>
     new ApiError('page_changed', 'Someone else changed this page, so nothing was saved'),
   live: () => new ApiError('conflict', 'Learners are reading this page, so it stays as it is'),
 };
 
-const written = (doc: Doc) => ({ doc, pictureIds: pagePictures(doc) });
+export const written = (doc: Doc) => ({ doc, pictureIds: pagePictures(doc) });
 
-function saved(result: SavePageResult): SavedPage {
+export function saved(result: SavePageResult): SavedPage {
   if (result.status !== 'saved') {
     throw REFUSALS[result.status]();
   }
@@ -76,7 +78,7 @@ function registerPages(api: Api, db: () => Database): void {
     response: SavedPage,
     status: 201,
     handler: async ({ principal, body }) =>
-      saved(await addPage(db(), principal.organisationId, written(body.doc))),
+      saved(await addPage(db(), principal.organisationId, written(body.doc), principal.id)),
   });
 
   api.route({
@@ -94,7 +96,9 @@ function registerPages(api: Api, db: () => Database): void {
       return { ...page, doc: PageDoc.parse(page.doc) };
     },
   });
+}
 
+function registerSave(api: Api, db: () => Database): void {
   /** Writes over a page. One that learners are reading is refused. */
   api.route({
     method: 'put',
@@ -106,7 +110,9 @@ function registerPages(api: Api, db: () => Database): void {
     errors: ['not_found', 'page_changed', 'conflict'],
     handler: async ({ principal, params, body }) => {
       const page = { id: params.pageId, revision: body.revision };
-      return saved(await savePage(db(), principal.organisationId, page, written(body.doc)));
+      return saved(
+        await savePage(db(), principal.organisationId, page, written(body.doc), principal.id),
+      );
     },
   });
 }
@@ -179,6 +185,7 @@ function registerItemPage(api: Api, db: () => Database): void {
 /** The pages people write as lessons, and the pictures in them. */
 export function registerLessonPageRoutes(api: Api, db: () => Database): void {
   registerPages(api, db);
+  registerSave(api, db);
   registerPictures(api, db);
   registerItemPage(api, db);
 }

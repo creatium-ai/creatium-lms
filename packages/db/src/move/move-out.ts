@@ -1,7 +1,9 @@
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
+import { faultOf } from '../db-fault.js';
 import { type PeopleActor } from '../people/types.js';
 import { companyMoves as moves, organisations } from '../schema.js';
+import { type Database } from '../sign-in.js';
 
 export type Move = typeof moves.$inferSelect;
 type MoveAction =
@@ -56,6 +58,39 @@ export async function holdCompany(tx: Transaction, organisationId: string): Prom
     .from(organisations)
     .where(eq(organisations.id, organisationId))
     .for('no key update');
+}
+
+/**
+ * Wait for assignments that saw the company open. Hold nothing else while waiting, as some
+ * writers take this lock before the company and others after it.
+ */
+export async function letAssignmentsEnd(db: Database, organisationId: string): Promise<void> {
+  // Six five-second waits leave room before the new LMS gives up after 60 seconds of silence.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await db.execute(sql`select enrolment_rules_lock(${organisationId})`);
+      return;
+    } catch (err) {
+      if (faultOf(err).code !== '55P03' || attempt >= 6) {
+        throw err;
+      }
+    }
+  }
+}
+
+/**
+ * Finished, and the company is closed since that very moment. Once the operator opened it again,
+ * the copy in the new LMS may be outdated, so a later closing or another move counts for nothing.
+ * An API from before `finished_at` may have marked the move as canceled afterwards. That changes
+ * nothing: the new LMS is still the one in use.
+ */
+export async function closedForGood(tx: Transaction, keyHash: string): Promise<boolean> {
+  const [found] = await tx
+    .select({ id: moves.id })
+    .from(moves)
+    .innerJoin(organisations, eq(organisations.id, moves.organisationId))
+    .where(and(eq(moves.keyHash, keyHash), eq(organisations.closedAt, moves.finishedAt)));
+  return found !== undefined;
 }
 
 /** For a move that no person of the company ended. */

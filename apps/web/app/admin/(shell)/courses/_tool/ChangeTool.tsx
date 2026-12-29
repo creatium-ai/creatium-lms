@@ -7,6 +7,7 @@ import { Stack } from '../_assigned/styles';
 import { useAnswerInView } from '../_course/use-answer-in-view';
 import { CHANGE_COPY as C } from './change-copy';
 import type { ToolChoice, ToolChoicesView } from './load';
+import { ChooseContent } from './ChooseContent';
 import { ToolField } from './ToolField';
 import type { ChangingTool } from './useChangeTool';
 
@@ -34,6 +35,13 @@ function Fields({ tools, changing }: StepProps): JSX.Element {
         disabled={busy}
         onChange={changing.choose}
       />
+      <ChooseContent
+        tools={tools}
+        id={chosen.toolId}
+        disabled={busy}
+        onPick={(picked) => changing.setChosen({ toolId: chosen.toolId, ...picked })}
+      />
+      {chosen.title && <p>{chosen.title}</p>}
       <TextField
         label={C.url}
         hint={C.urlHint}
@@ -58,9 +66,8 @@ function whyNone(view: ToolChoicesView): string | null {
 }
 
 function Form({ view, changing }: ChangeToolProps): JSX.Element {
-  const { step, busy, submit } = changing;
+  const { step, busy, close, submit } = changing;
   const none = whyNone(view);
-  const close = () => changing.setStep(null);
   return (
     <Dialog
       open={step === 'form'}

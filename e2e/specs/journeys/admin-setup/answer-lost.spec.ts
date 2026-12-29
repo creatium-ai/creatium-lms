@@ -145,7 +145,8 @@ test('an AI key stays typed until its save is confirmed', async ({ page, signInA
   await answersCome();
   // The lost save did change the key, and the page is not told whether it is the same one.
   await button(page, 'Save').click();
-  await expect(main(page).getByRole('alert')).toContainText('It may have been you');
+  const provider = main(page).getByRole('region', { name: 'OpenAI', exact: true });
+  await expect(provider.getByRole('alert')).toContainText('It may have been you');
   await expect(main(page).getByText('Saved, ends in 0001', { exact: true })).toBeVisible();
   await expect(main(page).getByLabel('New API key', { exact: true })).toHaveValue(KEY);
 

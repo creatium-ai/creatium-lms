@@ -12,6 +12,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from 'react';
+import { refreshAfterChange } from '../../_update/old-page';
 import { requestStateFocus } from '../../admin/_ui/state-focus';
 import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
 import { useHasLeft } from '../../_ui/useHasLeft';
@@ -51,7 +52,7 @@ interface Shown<T> {
 /** Drops the pages kept for Back once they say something old, also when they were drawn anew. */
 function useStalePages<T>(moved: boolean, source: T): void {
   const router = useRouter();
-  const drop = useEffectEvent(() => router.refresh());
+  const drop = useEffectEvent(() => refreshAfterChange(router));
   useEffect(() => {
     if (moved) {
       drop();
@@ -82,7 +83,7 @@ function useShow<T>({ latest, setState, stateOf }: Shown<T>): (next: Change<T>) 
       const now = next(latest.current.now);
       latest.current = { ...latest.current, now };
       if (stateOf(now) !== before) {
-        router.refresh();
+        refreshAfterChange(router);
       }
     },
     [router, hasLeft, latest, setState, stateOf],

@@ -1,6 +1,13 @@
 import type { Page, Request } from '@playwright/test';
 import { handOvers } from './hand-over.ts';
 
+const expectedAborts = new WeakSet<Request>();
+
+/** Only the exact requests a journey cancels on purpose. */
+export function expectAbort(request: Request): void {
+  expectedAborts.add(request);
+}
+
 const FIRST_ERROR_STATUS = 400;
 
 const aborted = (url: string): string => `request failed: ${url} (net::ERR_ABORTED)`;
@@ -10,6 +17,14 @@ const isTabIcon = (request: Request): boolean =>
   request.method() === 'GET' &&
   request.resourceType() === 'other' &&
   /^https?:\/\/[^/]+\/maker-icon\.svg$/.test(request.url());
+
+/**
+ * After a publish the menu and the tab load the new logo and icon, and a test that goes on at once
+ * leaves the page meanwhile. One that is missing or refused still has a status, and is reported.
+ */
+const isCompanyMark = (request: Request): boolean =>
+  request.method() === 'GET' &&
+  /^https?:\/\/[^/]+\/learner-api\/me\/(logo|icon)\?v=/.test(request.url());
 
 /** Records every console error, uncaught exception and failed request the page produces. */
 export function collectPageProblems(page: Page): string[] {
@@ -36,7 +51,11 @@ export function collectPageProblems(page: Page): string[] {
   page.on('requestfailed', (request) => {
     const problem = `request failed: ${request.url()} (${request.failure()?.errorText})`;
     const mayAbort = () =>
-      downloads.has(request.url()) || isTabIcon(request) || left.mayAbort(request);
+      expectedAborts.has(request) ||
+      downloads.has(request.url()) ||
+      isTabIcon(request) ||
+      isCompanyMark(request) ||
+      left.mayAbort(request);
     if (problem !== aborted(request.url()) || !mayAbort()) {
       problems.push(problem);
     }

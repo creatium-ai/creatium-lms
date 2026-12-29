@@ -6,7 +6,7 @@ import { isModuleFull, itemAt, placeOf, type Change, type Place } from './change
 import {
   calledIn,
   emptyModule,
-  isPackage,
+  needsUpload,
   nextKey,
   type Draft,
   type DraftItem,
@@ -111,7 +111,7 @@ function moduleActions({ draft, apply, act, ask, close }: Desk) {
   };
 }
 
-function itemActions({ draft, act, tell, ask, close }: Desk) {
+function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
   const removeItem = (item: DraftItem) => {
     const home = draft.find(({ key }) => key === placeOf(draft, item.key)?.moduleKey);
     const focus = menuOf(neighbour(home?.items ?? [], item.key, home?.key ?? ''));
@@ -124,9 +124,12 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
       const change = { do: 'add_item', home, item } as const;
       act(change, SAID.added(item.title, calledIn(draft, home)), menuOf(item.key));
     },
+    /** Without a word about it: whoever types the name sees it. */
+    renameItem: (item: DraftItem, { key, title }: DraftModule) =>
+      apply({ do: 'change_item', home: { key, title }, item }),
     /** The module the next item goes to. */
     addInto: (moduleKey: string) => ask({ kind: 'add', moduleKey }),
-    /** Its package went in with the upload, so it is in the draft already. */
+    /** Its file went in with the upload, so it is in the draft already. */
     uploaded: (item: DraftItem, into: string, count: number) =>
       tell(count > 1 ? SAID.addedAll(count) : SAID.added(item.title, into), menuOf(item.key)),
     replaced: ({ key, title }: DraftItem) => tell(SAID.changed(title), menuOf(key)),
@@ -144,9 +147,9 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Asks first for a package, as its file goes with it, and for what people have opened. */
+    /** Asks first for what was uploaded, as its file goes with it, and for what people have opened. */
     startRemoveItem: (item: DraftItem) =>
-      isPackage(item.content) || item.started
+      needsUpload(item) || item.started
         ? ask({ kind: 'remove_item', key: item.key })
         : removeItem(item),
   };

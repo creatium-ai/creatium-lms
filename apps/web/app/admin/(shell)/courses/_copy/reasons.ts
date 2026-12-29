@@ -1,9 +1,18 @@
+import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import { OFF } from '../../settings/outside-tools/_copy/screen';
 import type { Failure } from '../_actions/outcome';
 
 /** One item is in the way of the whole save, so its name is what helps. */
 export const notInLibrary = (title: string | null): string =>
   `${title ? `“${title}”` : 'A lesson you added'} is no longer in the library.`;
+
+/** An uploaded file is kept for a day until something that has it is saved. */
+export const fileGone = (title: string | null): string =>
+  `The file of ${title ? `“${title}”` : 'this lesson'} is no longer there. Upload it again.`;
+
+/** The file was meant for the page as it was then. */
+export const pageChanged = (title: string | null): string =>
+  `The page ${title ? `“${title}”` : 'of a lesson'} was changed since you uploaded the file that replaces it. Look at the page. If the file should still take its place, upload it again.`;
 
 /** The same for a lesson in an outside tool. */
 export const toolRefused = (title: string | null): string =>
@@ -13,10 +22,8 @@ export const toolRefused = (title: string | null): string =>
 export const toolsOff = (title: string | null): string =>
   `${title ? `“${title}”` : 'A lesson you added'} opens an outside tool, and those are switched off on this server.`;
 
-const onOurSide = (requestId: string | null): string =>
-  requestId
-    ? `Something went wrong on our side. Try again. Reference ${requestId}.`
-    : 'Something went wrong on our side. Try again.';
+export const withReference = (message: string, requestId: string | null): string =>
+  requestId ? `${message} Reference ${requestId}.` : message;
 
 const noPicture = (why = 'Save again to try it once more, or choose another one.'): string =>
   `Your other changes are saved, but not the picture. ${why}`;
@@ -24,10 +31,22 @@ const noPicture = (why = 'Save again to try it once more, or choose another one.
 const categoryMoved = (category: string): string =>
   `This course ${category ? `is in “${category}”` : 'has no category'} now, so nothing was saved yet. If that is wrong, choose its category again. Then save.`;
 
+const LESSON_IN_THE_WAY = {
+  not_in_library: (title: string | null) =>
+    `${notInLibrary(title)} Take it out of the course, then try again.`,
+  file_gone: fileGone,
+  page_changed: pageChanged,
+  tool_refused: (title: string | null) =>
+    `${toolRefused(title)} Change the lesson, then try again.`,
+  tools_off: () => `${OFF.title}. ${OFF.body}`,
+} as const;
+
 export const CHANGED_MEANWHILE =
   'Someone else changed this course meanwhile, so nothing was saved.';
 
 export const LOOK_AGAIN = 'Someone changed the lessons. Look again, then publish.';
+
+export const SKILL_REMOVED = 'A skill was removed. Check the skills and save again.';
 
 /** Nobody publishes what they could not look at. */
 export const UNREAD =
@@ -38,10 +57,12 @@ export const PUBLISHED_MEANWHILE =
 
 /** The reasons that need nothing more to be told. */
 const ALWAYS = {
+  choice_expired: CHOICE_EXPIRED,
   signed_out: 'Your session has ended. Reload the page to sign in again.',
   forbidden:
     'You can no longer do this. Your roles may have changed. Reload to see what you can do.',
   gone: 'This course no longer exists. It may have been deleted.',
+  no_such_skill: SKILL_REMOVED,
   changed_meanwhile: CHANGED_MEANWHILE,
   published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:
@@ -50,21 +71,25 @@ const ALWAYS = {
 
 /** Why an action did not happen, as one plain sentence. `conflict` is worded per action. */
 export function failureText(failure: Failure, conflict: string): string {
+  if ('title' in failure) {
+    return LESSON_IN_THE_WAY[failure.kind](failure.title);
+  }
   switch (failure.kind) {
     case 'conflict':
       return conflict;
-    case 'not_in_library':
-      return `${notInLibrary(failure.title)} Take it out of the course, then try again.`;
-    case 'tool_refused':
-      return `${toolRefused(failure.title)} Change the lesson, then try again.`;
-    case 'tools_off':
-      return `${OFF.title}. ${OFF.body}`;
     case 'no_picture':
       return noPicture(failure.why);
     case 'category_moved':
       return categoryMoved(failure.category);
+    case 'unreachable':
+      return failure.requestId === undefined
+        ? ALWAYS.unreachable
+        : withReference(
+            'The reply could not be read. Check whether the change was saved before trying again.',
+            failure.requestId,
+          );
     case 'failed':
-      return onOurSide(failure.requestId);
+      return withReference('Something went wrong on our side. Try again.', failure.requestId);
     default:
       return ALWAYS[failure.kind];
   }

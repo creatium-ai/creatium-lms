@@ -1,24 +1,44 @@
 import type { JSX } from 'react';
 import { CHANGED_MEANWHILE } from '../_copy/reasons';
-import { MEANWHILE_COPY as C } from './form-copy';
+import { MEANWHILE_COPY, SINCE_ADDED_COPY } from './form-copy';
 import * as S from './styles';
 import type { TheirChanges } from './their-changes';
 
+const BY_SOMEONE = { ...MEANWHILE_COPY, said: CHANGED_MEANWHILE };
+
+type Shown = Pick<TheirChanges, 'clashes' | 'hasOthers'>;
+
 interface ChangedMeanwhileProps {
-  /** Null: what they saved could not be read. */
-  theirs: Pick<TheirChanges, 'clashes' | 'hasOthers'> | null;
+  /** Null: what is there could not be read. */
+  theirs: Shown | null;
+  /** Of a course that was just added: the change may be the person's own, made elsewhere. */
+  isNew?: boolean;
   /** What was changed, when it is not a course. */
   lead?: string;
 }
 
-/** Someone else saved the same field first. */
+function copyFor(theirs: Shown | null, isNew: boolean) {
+  if (isNew) {
+    return SINCE_ADDED_COPY;
+  }
+  if (!theirs?.clashes.some(({ label }) => label === MEANWHILE_COPY.picture)) {
+    return BY_SOMEONE;
+  }
+  const onlyPicture = theirs.clashes.length === 1 && !theirs.hasOthers;
+  const said = onlyPicture ? BY_SOMEONE.changedSince : BY_SOMEONE.said;
+  return { ...BY_SOMEONE, said, decide: BY_SOMEONE.decideSince };
+}
+
+/** The same field was saved first elsewhere. */
 export function ChangedMeanwhile({
   theirs,
-  lead = CHANGED_MEANWHILE,
+  isNew = false,
+  lead,
 }: ChangedMeanwhileProps): JSX.Element {
+  const C = copyFor(theirs, isNew);
   return (
     <>
-      {lead}
+      {lead ?? C.said}
       {theirs?.clashes.map((clash) => (
         <S.Theirs key={clash.label}>{C.isNow(clash.label, clash.theirs)}</S.Theirs>
       ))}

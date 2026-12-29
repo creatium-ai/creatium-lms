@@ -148,11 +148,12 @@ They stay off until you set `SCORM_CONTENT_ORIGIN`.
 **Importing many people** sends a CSV file of up to 5 MB to `web`. For 20,000 people the answer can
 take a minute, and longer on a slow server. Let the proxy take the file and wait 5 minutes:
 
-| Proxy                                                                  | Settings                                                                                                      |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| nginx                                                                  | `client_max_body_size 6m; proxy_read_timeout 300s;`                                                           |
-| nginx's ingress controller, as `ingress.annotations` of the Helm chart | `nginx.ingress.kubernetes.io/proxy-body-size: 6m` and `nginx.ingress.kubernetes.io/proxy-read-timeout: '300'` |
-| The proxy of `COMPOSE_PROFILES=https`                                  | None. It sets no limit of its own.                                                                            |
+| Proxy                                                                  | Settings                                                                                                                                 |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| nginx                                                                  | `client_max_body_size 6m; proxy_read_timeout 300s;`                                                                                      |
+| nginx's ingress controller, as `ingress.annotations` of the Helm chart | `nginx.ingress.kubernetes.io/proxy-body-size: 6m` and `nginx.ingress.kubernetes.io/proxy-read-timeout: '300'`                            |
+| The proxy of `COMPOSE_PROFILES=https`                                  | None. It sets no limit of its own.                                                                                                       |
+| Any proxy, when authors upload files as lessons                        | More: see [videos](#uploaded-videos), [PDFs, Word files and slides](#pdfs-word-files-and-slides) and [packages](#scorm-and-cmi5-courses) |
 
 Keep a larger body size if you already set one. Unless you change it, nginx and its ingress controller
 refuse files over 1 MB and stop waiting after 60 seconds. When only the waiting ends, the import still
@@ -245,7 +246,7 @@ The platform handles HTTPS. Send HTTP to `PORT` (default `8080`). Caddy answers 
 soon as it starts. Allow a few minutes for migrations, sign-in at `/auth` and the web app at
 `/`. `/up` answers 200 only once the web app is there, and DigitalOcean waits for it before it
 says the app is live. For a custom domain, set `PUBLIC_URL` to the exact HTTPS origin, such as
-`https://learn.example.org`, and redeploy. Set `LMS_NAME`, `LMS_LOGO` and `LMS_LOGO_ON_LIGHT`
+`https://learn.example.org`, and redeploy. Set `LMS_NAME`, `LMS_ICON`, `LMS_LOGO` and `LMS_LOGO_ON_LIGHT`
 on the app to change the [name and logos](learner-themes.md#name-the-install).
 
 **Without a persistent disk at `/data`, uploaded files are lost on restart or redeploy.**
@@ -1155,6 +1156,9 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
+A client address is one IPv4 address, or one IPv6 network: everything that shares the first 64 bits
+counts together.
+
 The API log warns when the companies reach 80%, 90% and all of `COMPANY_SIGN_UP_MAX_COMPANIES`, and
 at each start from 80% on: `companies near the limit` or `company limit reached, no new company can
 be made`, with both numbers. If you lower the limit below the present number, existing companies stay
@@ -1390,6 +1394,26 @@ either has to let these requests through:
 - `/media/videos/<token>` on the API and `/learner-api/media/videos/<token>` on the web app play a
   video for whoever holds the address, for a few hours at most. Keep both paths out of the proxy's
   access log, and out of any cache.
+
+### PDFs, Word files and slides
+
+Authors can also upload a PDF, Word file or slide deck as a lesson. These files are in the same bucket,
+under `lesson-files/`.
+
+| Setting              | Default | Effect                                                                     |
+| -------------------- | ------- | -------------------------------------------------------------------------- |
+| `LESSON_FILE_MAX_MB` | 100     | Largest file an author can upload, in units of 1,048,576 bytes, up to 1024 |
+
+The file arrives as one request, through the web app and then the API. So the proxy in front of either
+has to take a body that large. For nginx: `client_max_body_size 100m; proxy_request_buffering off;`. An
+upload that sends nothing for a minute is ended.
+Let nginx keep its connections open too, as [for videos](#uploaded-videos).
+
+The API reads the type from the file and never from its name, and keeps nothing it refuses. A file that
+no lesson or library item has is removed after a day, and counts toward `COMPANY_MAX_STORAGE_MB` until
+then. The API does not look for viruses: scan files before they are uploaded if your rules ask for it.
+
+### Captions
 
 Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept
 in the database, not in the bucket, and count toward the storage of a company. They belong to the
@@ -1975,6 +1999,32 @@ response (HTTP 200). It also exercises web sign-in and renewal over HTTP.
 The [smoke override](../deploy/compose/smoke.yml) keeps the API's second-factor check off.
 The separate [admin OTP workflow](../.github/workflows/admin-otp.yml) tests both the default and
 an install that requires it, including HTTP 403 after enrolment and 200 with a fresh code.
+
+## When a server stops
+
+An upgrade, a changed setting or a restart stops the API and the web app. From then on they take
+nothing new, and they end what they have begun: a page, an upload, a list of invites. A server with
+nothing to do stops within a second or two.
+
+| Install       | How long they may take                                                          | Set by                                       |
+| ------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
+| Compose       | 60 seconds                                                                      | `stop_grace_period` of `api` and `web`       |
+| Helm          | 65 seconds. For the first 5 a pod still answers, until no new requests reach it | `terminationGracePeriodSeconds`              |
+| One container | 55 seconds, or what your host gives if that is less. Docker gives 10            | Your host, or `docker run --stop-timeout 60` |
+
+The host cuts off any work still in progress when time runs out.
+
+- **A list of invites** can take longer than the shutdown period if the database is slow. Some
+  invites may remain unsent.
+- **An upload** may take one hour. The person sees an error and sends the file again.
+- **An answer from an AI provider** may take two minutes. The person asks again.
+
+So upgrade when few people upload. To let every upload end, set the time to 3700 seconds. An upgrade
+then waits for up to an hour whenever somebody is uploading.
+
+In one container the file store and sign-in stop last, but after 7 seconds at the latest, so that they
+can close properly when the host gives only 10. An upload that is still running then fails,
+and so do sign-in accounts that a list of invites has yet to make.
 
 ## Two-step sign-in for admins
 

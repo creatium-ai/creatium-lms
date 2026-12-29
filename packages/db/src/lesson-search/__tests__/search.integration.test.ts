@@ -3,11 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hideItem, seedInModules, type InModules } from '../../__tests__/course-item-seeds.js';
 import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM } from '../../__tests__/module-seeds.js';
-import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
+import { PAGE_ITEM, sampleBook, seedPage } from '../../__tests__/page-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { removeEnrolment } from '../../courses/enrolments.js';
 import * as schema from '../../schema.js';
+import { type LessonPlace } from '../place.js';
 import { searchMyLessons } from '../search.js';
 
 const { courseItems, courses, enrolments, lessonPages } = schema;
@@ -23,8 +24,15 @@ afterAll(() => t.close());
 
 type Learner = Pick<InModules, 'organisationId' | 'userId'>;
 
-const search = ({ organisationId, userId }: Learner, typed: string, skip = 0, limit = 10) =>
-  searchMyLessons(t.db, { organisationId, userId, typed, skip, limit });
+const search = async (
+  { organisationId, userId }: Learner,
+  typed: string,
+  limit = 10,
+  after?: LessonPlace,
+) => {
+  const page = await searchMyLessons(t.db, { organisationId, userId, typed, after, limit });
+  return page ?? { items: [], next: null };
+};
 const titles = async (who: Learner, typed: string) =>
   (await search(who, typed)).items.map(({ title }) => title);
 
@@ -47,6 +55,16 @@ describe('what a search in lessons finds', () => {
     expect(await titles(who, 'objection PRICE')).toEqual(['Price objections', 'Prices', 'Reading']);
     expect(await titles(who, 'object pri')).toHaveLength(3);
     expect(await titles(who, 'bjection')).toEqual([]);
+  });
+
+  it('finds a chapter title and words in a subchapter together', async () => {
+    const item = await pageItem('A book', 'Before');
+    await t.db
+      .update(lessonPages)
+      .set({ doc: sampleBook() })
+      .where(eq(lessonPages.id, item.pageId));
+    const who = await seedInModules(t.db, org, [item]);
+    expect(await titles(who, 'equipment gloves insulation')).toEqual(['A book']);
   });
 
   it('comes with its course and the text around the match', async () => {
@@ -162,9 +180,9 @@ describe('what a search in lessons finds', () => {
       title: `Lesson ${index}`,
     }));
     const who = await seedInModules(t.db, org, items);
-    const first = await search(who, 'lesson', 0, 3);
-    expect(first.next).toEqual({ skip: 3 });
-    const rest = await search(who, 'lesson', 3, 3);
+    const first = await search(who, 'lesson', 3);
+    expect(first.next).toMatchObject({ itemId: who.items[2] });
+    const rest = await search(who, 'lesson', 3, first.next ?? undefined);
     expect(rest.next).toBeNull();
     expect([...first.items, ...rest.items].map(({ title }) => title)).toEqual(
       items.map(({ title }) => title),

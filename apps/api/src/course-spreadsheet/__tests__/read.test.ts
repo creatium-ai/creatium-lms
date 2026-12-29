@@ -152,6 +152,7 @@ describe('what is wrong says its line and its column', () => {
       [2, 'description', 'too_long'],
     ],
     ['a long address', [`Fire,,,,One,,${URL}${long.repeat(11)}`], [2, 'address', 'too_long']],
+    ['a title nobody can see', [`Fire,,,,\u200b,,${URL}`], [2, 'lesson', 'bad_characters']],
     ['a line break in a title', [`Fire,,,,"One\nTwo",,${URL}`], [2, 'lesson', 'bad_characters']],
     ['a video', [`Fire,,,,One,video,${URL}`], [2, 'kind', 'unknown_kind']],
     ['no real address', ['Fire,,,,One,,example'], [2, 'address', 'invalid_address']],

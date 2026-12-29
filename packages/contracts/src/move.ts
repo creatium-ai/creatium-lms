@@ -5,7 +5,7 @@ import { z } from 'zod';
  * text with a NUL in it, so both are refused here.
  */
 export const MoveFileQuery = z.discriminatedUnion('of', [
-  z.strictObject({ of: z.literal('video'), id: z.guid() }),
+  z.strictObject({ of: z.enum(['video', 'file']), id: z.guid() }),
   z.strictObject({
     of: z.enum(['scorm', 'cmi5']),
     id: z.guid(),

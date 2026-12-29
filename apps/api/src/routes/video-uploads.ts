@@ -1,8 +1,13 @@
+import { type ZodType } from 'zod';
 import {
   CancelledVideoUpload,
-  Course,
+  CompletedVideoUpload,
+  CompleteVideoUploadQuery,
   CourseParams,
   CreateVideoUploadBody,
+  type ErrorCode,
+  ItemParams,
+  ModuleParams,
   VideoPartParams,
   VideoPartReceived,
   VideoUpload,
@@ -14,6 +19,7 @@ import { type Principal } from '../auth/principal.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
+import { assertPlace, type Place } from './package-place.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { completeUpload } from '../videos/complete.js';
 import {
@@ -27,6 +33,14 @@ import {
 
 const ACCESS = 'courses.manage';
 const FILE_ERRORS = ['not_found', 'company_storage_limit', 'storage_unavailable'] as const;
+const COMPLETE_ERRORS = [
+  ...FILE_ERRORS,
+  'conflict',
+  'item_changed',
+  'module_full',
+  'course_full',
+  'video_unreadable',
+] as const;
 const ONE = '/video-uploads/:uploadId';
 
 export interface VideoOptions {
@@ -47,6 +61,40 @@ const contextOf = (
   actor: actorOf(principal, requestId),
   log,
 });
+
+// The database writes ids in lower case, and here they are compared as text.
+const lower = (id: string): string => id.toLowerCase();
+
+interface PlaceRoute<P> {
+  path: string;
+  params: ZodType<P>;
+  placeOf: (params: P) => Required<Pick<Place, 'courseId' | 'target'>>;
+  errors: ErrorCode[];
+}
+
+/** One of the two ways into a course made of modules. Parts and the rest are as for a course. */
+function registerForPlace<P>(
+  api: Api,
+  options: VideoOptions,
+  { path, params, placeOf, errors }: PlaceRoute<P>,
+): void {
+  api.route({
+    method: 'post',
+    path: `${path}/video-uploads`,
+    access: ACCESS,
+    params,
+    body: CreateVideoUploadBody,
+    response: VideoUpload,
+    status: 201,
+    errors: [...FILE_ERRORS, 'conflict', 'payload_too_large', ...errors],
+    handler: async (input) => {
+      const context = contextOf(options, input);
+      const place = placeOf(input.params);
+      await assertPlace(context.db, context.actor.organisationId, place);
+      return startUpload(context, { ...input.body, ...place }, options.limits);
+    },
+  });
+}
 
 function registerForCourse(api: Api, options: VideoOptions): void {
   api.route({
@@ -105,9 +153,10 @@ function registerForUpload(api: Api, options: VideoOptions): void {
     path: `${ONE}/complete`,
     access: ACCESS,
     params: VideoUploadParams,
-    response: Course,
-    errors: [...FILE_ERRORS, 'conflict', 'video_unreadable'],
-    handler: (input) => completeUpload(contextOf(options, input), input.params.uploadId),
+    query: CompleteVideoUploadQuery,
+    response: CompletedVideoUpload,
+    errors: COMPLETE_ERRORS,
+    handler: (input) => completeUpload(contextOf(options, input), input.params, input.query),
   });
 
   api.route({
@@ -123,5 +172,25 @@ function registerForUpload(api: Api, options: VideoOptions): void {
 
 export function registerVideoUploadRoutes(api: Api, options: VideoOptions): void {
   registerForCourse(api, options);
+  /** A new item at the end of the module, once the upload is complete. */
+  registerForPlace(api, options, {
+    path: '/courses/:courseId/modules/:moduleId',
+    params: ModuleParams,
+    errors: ['module_full', 'course_full'],
+    placeOf: ({ courseId, moduleId }) => ({
+      courseId: lower(courseId),
+      target: { moduleId: lower(moduleId) },
+    }),
+  });
+  /** In place of what the item plays now. */
+  registerForPlace(api, options, {
+    path: '/courses/:courseId/items/:itemId',
+    params: ItemParams,
+    errors: [],
+    placeOf: ({ courseId, itemId }) => ({
+      courseId: lower(courseId),
+      target: { itemId: lower(itemId) },
+    }),
+  });
   registerForUpload(api, options);
 }

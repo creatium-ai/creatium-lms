@@ -126,6 +126,18 @@ describe('the microphone and the camera, once allowed to a site', () => {
     expect(after(allowed, { url: page }).mayRecord).toBe(true);
     expect(after(allowed, { url: OTHER }, { mayRecord: true }).mayRecord).toBe(true);
   });
+
+  it('keeps settings only for the same site, also without its https://', () => {
+    const bare = { ...allowed, values: { ...allowed.values, url: 'lessons.example.org/1' } };
+    for (const url of ['lessons.example.org/2', 'https://lessons.example.org/1']) {
+      expect(after(bare, { url }).mayRecord).toBe(true);
+    }
+    for (const url of ['other.example.org/1', 'https://other.example.org/1', '', 'other']) {
+      expect(after(bare, { url }).mayRecord).toBe(false);
+    }
+    const withPort = { ...bare, values: { ...bare.values, url: 'lessons.example.org:8080/1' } };
+    expect(after(withPort, { url: 'other.example.org:8080/1' }).mayRecord).toBe(false);
+  });
 });
 
 describe('a link as it is sent', () => {

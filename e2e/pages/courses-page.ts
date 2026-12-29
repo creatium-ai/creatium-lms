@@ -12,7 +12,8 @@ export const KEPT_COURSE_KEY = 'open-lms.new-course.v3';
 export type LessonKind =
   | 'Page'
   | 'Video'
-  | 'Web page or PDF'
+  | 'File'
+  | 'Web page'
   | 'SCORM or cmi5'
   | 'Coach'
   | 'Roleplay'
@@ -106,6 +107,12 @@ export class CoursesPage {
     await this.button('Next: add content').click();
   }
 
+  /** Goes back on to the content, and presses its heading so `toPreview` is no double tap. */
+  async toContent(name: string): Promise<void> {
+    await this.button('Next: add content').click();
+    await this.heading(name).click();
+  }
+
   /**
    * Goes to the last step and touches the page there. A press on that step's buttons within a
    * moment of the last one counts as a double tap and does nothing, unless one elsewhere is between.
@@ -144,7 +151,7 @@ export class CoursesPage {
   }
 
   /** Opens the dialog for a new lesson of a module, at the fields of its kind. */
-  async startItem(module = 'Module 1', kind: LessonKind = 'Web page or PDF'): Promise<void> {
+  async startItem(module = 'Module 1', kind: LessonKind = 'Web page'): Promise<void> {
     await this.askForItem(module);
     await this.tile(kind).click();
   }
@@ -313,6 +320,11 @@ export class CoursesPage {
     return this.main
       .getByRole('table', { name: 'Learners of this course' })
       .or(this.main.getByRole('list', { name: 'Learners of this course' }));
+  }
+
+  /** Where they are listed, also when nobody is left. It has the focus once a row has gone. */
+  get learnerList(): Locator {
+    return this.main.getByRole('group', { name: 'Learners of this course' });
   }
 
   /** Everyone in that list. Each opens what else there is to say of them. */

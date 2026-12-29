@@ -12,7 +12,10 @@ import { EnrolPeople } from '../EnrolPeople';
 
 const said = vi.fn();
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => router,
+}));
 vi.mock('../../_actions/actions', () => ({
   assignCourseAction: vi.fn(),
   countAssignmentAction: vi.fn(),
@@ -61,6 +64,21 @@ it('tries the same search from the beginning after a rejected cursor', async () 
   await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
   expect(searchPeopleAction).toHaveBeenNthCalledWith(3, { q: 'lee', after: 'old' });
   expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'lee' });
+});
+
+it('says the email of someone without a name once', async () => {
+  const nameless = { ...person('p5', 'p5@example.org'), email: 'p5@example.org' };
+  const away = { ...person('p6', 'p6@example.org', false), email: 'p6@example.org' };
+  vi.mocked(searchPeopleAction).mockResolvedValue({
+    kind: 'people',
+    people: [...FIRST, nameless, away],
+    next: null,
+  });
+  const dialog = await open();
+  expect(dialog.getAllByText(/p5@example\.org/)).toHaveLength(1);
+  expect(dialog.getAllByText(/p6@example\.org/)).toHaveLength(1);
+  expect(dialog.getByText('Deactivated, so cannot be enrolled')).toBeTruthy();
+  expect(dialog.getByText('p1@example.org')).toBeTruthy();
 });
 
 describe('a dialog that opened with the page', () => {
@@ -190,7 +208,7 @@ describe('enrolling people', () => {
     expect(dialog.getByRole('alert').textContent).toContain('more people');
     expect(dialog.queryByRole('button', { name: 'Show more people' })).toBeNull();
     expect(document.activeElement).toBe(retry);
-    expect(more.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    await waitFor(() => expect(more.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
     fireEvent.click(retry);
 
     await dialog.findByRole('checkbox', { name: /Cam Lee/ });

@@ -56,6 +56,15 @@ describe('the last step of a saved draft', () => {
     expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, true, 4);
   });
 
+  it('leads to the course as its learners will see it, once there is a lesson', () => {
+    const look = () => screen.queryByRole('link', { name: 'See it as a learner' });
+    show();
+    expect(look()?.getAttribute('href')).toBe(`/courses/${COURSE_ID}/preview`);
+    cleanup();
+    show({ content: { kind: 'modules', modules: theModules({ modules: [] }) } });
+    expect(look()).toBeNull();
+  });
+
   it('does not let the second half of a double tap publish it', async () => {
     vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'published' });
     wait.ms = 60_000;

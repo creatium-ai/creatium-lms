@@ -10,11 +10,13 @@ import {
   type CountResult,
   type UnassignResult,
 } from './assign';
-import { addCourse, addToolCourse, changeCourse, sendPicture, type SaveResult } from './change';
+import { addCourse, addToolCourse } from './add-course';
+import { changeCourse, sendPicture, type SaveResult } from './change';
 import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
 import { setBulkDue, setDates, type DatesResult, type DueAnswer } from './dates';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
+import { markLearner, unmarkLearner, type MarkResult } from './mark';
 import {
   enrolRound,
   removeLearner,
@@ -23,6 +25,7 @@ import {
   type SearchResult,
 } from './enrol';
 import { findCourses, type CoursePick } from './find-courses';
+import { madePicture, type MakingAnswer } from './made-picture';
 import {
   findUnanswered,
   readCourseModules,
@@ -37,8 +40,14 @@ import type { Enrolled } from '../_enrol/rounds';
 
 // Server actions, so Next.js checks that a call comes from this site before it runs. The
 // arguments are typed for the screens only: each is read again as untrusted input.
-export async function addCourseAction(values: unknown): Promise<SaveResult> {
-  return addCourse(values);
+export async function addCourseAction(
+  values: unknown,
+  key?: unknown,
+  earlier?: unknown,
+  picturePending?: unknown,
+  wasPublished?: unknown,
+): Promise<SaveResult> {
+  return addCourse(values, key, earlier, picturePending, wasPublished);
 }
 
 export async function addToolCourseAction(values: unknown, toolId: unknown): Promise<SaveResult> {
@@ -53,8 +62,20 @@ export async function changeToolAction(id: string, tool: unknown): Promise<Chang
   return changeTool(id, tool);
 }
 
-export async function sendPictureAction(id: string, picture: unknown): Promise<SaveResult> {
-  return sendPicture(id, picture);
+export async function sendPictureAction(
+  id: string,
+  picture: unknown,
+  wasPublished?: boolean,
+): Promise<SaveResult> {
+  return sendPicture(id, picture, wasPublished);
+}
+
+export async function makePictureAction(id: string): Promise<MakingAnswer> {
+  return madePicture(id, true);
+}
+
+export async function askPictureAction(id: string, orderId?: string): Promise<MakingAnswer> {
+  return madePicture(id, false, orderId);
 }
 
 export async function publishCourseAction(
@@ -125,6 +146,22 @@ export async function changeOwnDueAction(
   return setOwnDue(courseId, userId, due, was);
 }
 
+export async function markLearnerAction(
+  courseId: string,
+  userId: string,
+  mark: unknown,
+): Promise<MarkResult> {
+  return markLearner(courseId, userId, mark);
+}
+
+export async function unmarkLearnerAction(
+  courseId: string,
+  userId: string,
+  was: unknown,
+): Promise<MarkResult> {
+  return unmarkLearner(courseId, userId, was);
+}
+
 export async function changeRuleDueAction(
   courseId: string,
   ruleId: string,
@@ -164,6 +201,7 @@ export async function assignCourseAction(
 export async function unassignCourseAction(
   courseId: unknown,
   ruleId: unknown,
+  dueWas: unknown,
 ): Promise<UnassignResult> {
-  return unassignCourse(courseId, ruleId);
+  return unassignCourse(courseId, ruleId, dueWas);
 }

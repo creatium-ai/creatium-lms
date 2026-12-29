@@ -98,6 +98,19 @@ describe.skipIf(!url)(
       expect(count('deleted') + count('enrolled')).toBe(ROUNDS);
     });
 
+    it('waits for an enrolment that is not final yet, and then stays', async () => {
+      const [courseId] = await newCourses();
+      const { organisationId, id: userId } = actor;
+      const { deleting } = await db.transaction(async (tx) => {
+        expect((await enrol(tx, { organisationId, courseId, userId })).status).toBe('enrolled');
+        const deleting = deleteCourse(db, actor, courseId);
+        // Long enough for it to be done, if nothing held it up.
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return { deleting };
+      });
+      expect(await deleting).toBe('has_enrolments');
+    });
+
     it('leaves no rule that names a deleted course', async () => {
       const groupId = await seedGroup(pg.db as never, actor.organisationId);
       const target = { kind: 'group', groupId } as const;

@@ -113,6 +113,7 @@ export function ToolFields({ form, tool, sharesPersonData }: ToolFieldsProps): J
       />
       <AddressLine form={form} field="loginUrl" />
       <AddressLine form={form} field="targetLinkUri" />
+      <AddressLine form={form} field="deepLinkUrl" />
       <TextArea
         {...about(form, 'redirectUris')}
         rows={2}

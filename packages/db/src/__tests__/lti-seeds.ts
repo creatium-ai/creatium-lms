@@ -100,7 +100,7 @@ export const toolRow = async (db: TestDb, id: string) =>
   (await db.select().from(ltiTools).where(eq(ltiTools.id, id)))[0];
 
 /** One row in every LTI table of an organisation: a launch, a score, a token and a subject. */
-export async function seedEveryLtiTable(db: TestDb, organisationId: string): Promise<void> {
+export async function seedEveryLtiTable(db: TestDb, organisationId: string): Promise<string> {
   const { toolId, userId, courseId, enrolmentId } = await seedLtiLearner(db, organisationId);
   const soon = new Date(Date.now() + 60_000);
   const ids = { organisationId, toolId };
@@ -108,6 +108,13 @@ export async function seedEveryLtiTable(db: TestDb, organisationId: string): Pro
     .insert(schema.attempts)
     .values({ organisationId, enrolmentId })
     .returning();
+  await db.insert(schema.ltiChoices).values({
+    ...ids,
+    userId,
+    startHash: digest(secret()),
+    targetLinkUri: TOOL_VALUES.targetLinkUri,
+    expiresAt: soon,
+  });
   await db.insert(schema.ltiLaunches).values({
     ...ids,
     userId,
@@ -133,4 +140,5 @@ export async function seedEveryLtiTable(db: TestDb, organisationId: string): Pro
     gradingProgress: 'NotReady',
     scoredAt: new Date(),
   });
+  return toolId;
 }

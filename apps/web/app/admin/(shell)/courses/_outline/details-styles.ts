@@ -90,6 +90,8 @@ const editLook = (theme: Theme): CSSObject => ({
 
 export const EditLink = styled(ActionLink)(({ theme }) => editLook(theme));
 
+export const ContentWays = styled('span')({ display: 'flex', flexWrap: 'wrap', gap: '0 16px' });
+
 export const EditButton = styled('button')(({ theme }) => ({
   ...theme.typography.buttonMd,
   minHeight: 44,

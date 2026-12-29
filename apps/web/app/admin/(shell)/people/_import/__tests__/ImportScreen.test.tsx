@@ -164,7 +164,7 @@ describe('what the check found', () => {
     expect(screen.queryByText(C.MARKED)).toBeNull();
   });
 
-  it('says what to take out of the download when a cell in it could run as a formula', async () => {
+  it('says what the marks in the download are when a cell in it could run as a formula', async () => {
     await checked(aCheck({ rows: [{ ...BAD, email: '@anna' }, row(2)] }));
     expect(screen.getByText(C.MARKED)).toBeTruthy();
   });

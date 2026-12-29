@@ -3,6 +3,7 @@ import { aTool } from '../../../../../../../test/outside-tools';
 import { checkTool, fieldsOf, valuesOf, type ToolValues } from '../form';
 
 const TYPED: ToolValues = {
+  deepLinkUrl: '',
   name: ' Practice coach ',
   loginUrl: ' https://tool.example.org/login ',
   targetLinkUri: 'https://tool.example.org/launch',
@@ -81,12 +82,18 @@ describe('a tool that is there', () => {
     [{ name: ' Sales coach ' }, { name: 'Sales coach' }],
     [{ loginUrl: 'https://b.example.org/in' }, { loginUrl: 'https://b.example.org/in' }],
     [{ targetLinkUri: 'https://b.example.org/x' }, { targetLinkUri: 'https://b.example.org/x' }],
-    [{ redirectUris: 'https://b.example.org/y' }, { redirectUris: ['https://b.example.org/y'] }],
+    [
+      { redirectUris: 'https://b.example.org/y' },
+      {
+        redirectUris: ['https://b.example.org/y'],
+        was: { redirectUris: ['https://tool.example.org/launch'] },
+      },
+    ],
     [
       { keyUrl: 'https://b.example.org/jwks' },
       { key: { kind: 'jwks_url', url: 'https://b.example.org/jwks' } },
     ],
-    [{ custom: 'level=two' }, { custom: { level: 'two' } }],
+    [{ custom: 'level=two' }, { custom: { level: 'two' }, was: { custom: {} } }],
     [{ allowedFields: ['name', 'roles'] }, { allowedFields: ['name', 'roles'] }],
   ])('sends only what was changed: %j', (typed, sent) => {
     const tool = aTool({ allowedFields: ['name'] });
@@ -98,7 +105,8 @@ describe('a tool that is there', () => {
     const opened = valuesOf(tool);
     const tried = { ...opened, name: 'Sales coach', custom: 'level=one', keyText: 'new' };
     const checked = checkTool(opened, tool, [tried]);
-    expect(checked).toEqual({ ok: true, body: { name: 'Practice coach', custom: {} } });
+    const body = { name: 'Practice coach', custom: {}, was: { custom: {} } };
+    expect(checked).toEqual({ ok: true, body });
     expect(checkTool({ ...opened, name: 'Sales coach' }, tool, [tried])).toMatchObject({
       body: { name: 'Sales coach' },
     });
@@ -135,6 +143,15 @@ describe('a tool that is there', () => {
     expect(bodyOf({ ...values, custom: '' }, tool)).toMatchObject({ custom: {} });
   });
 
+  it.each(['note=mine', 'unfinished'])(
+    'omits a leftover custom draft when stored parameters are hidden: %s',
+    (custom) => {
+      const tool = aTool({ custom: { note: 'one\ntwo' } });
+      const typed = { ...valuesOf(tool), name: 'New tool name', custom };
+      expect(bodyOf(typed, tool)).toEqual({ name: 'New tool name' });
+    },
+  );
+
   it('leaves custom parameters alone that the form cannot show', () => {
     const tool = aTool({ custom: { note: 'one\ntwo' } });
     expect(valuesOf(tool).custom).toBe('');
@@ -149,4 +166,16 @@ it('reads the fields from the paths the API names', () => {
     'keyUrl',
   ]);
   expect(fieldsOf(['key.key'])).toEqual(['keyText']);
+});
+
+it('opts in to picking content and can turn it off again', () => {
+  const deepLinkUrl = 'https://tool.example.org/list';
+  expect(bodyOf({ ...TYPED, deepLinkUrl })).toMatchObject({ deepLinkUrl });
+  const tool = { ...aTool(), deepLinkUrl };
+  expect(bodyOf({ ...valuesOf(tool), deepLinkUrl: '' }, tool)).toEqual({ deepLinkUrl: null });
+  expect(bodyOf({ ...valuesOf(tool), deepLinkUrl: '', custom: 'level=two' }, tool)).toEqual({
+    deepLinkUrl: null,
+    custom: { level: 'two' },
+    was: { custom: {} },
+  });
 });

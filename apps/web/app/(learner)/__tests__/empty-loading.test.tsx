@@ -104,6 +104,7 @@ async function visitAll(theme: LearnerTheme): Promise<void> {
     logo: null,
     background: null,
     signIn: null,
+    icon: null,
     adminHome: null,
   };
   vi.mocked(loadBrand).mockResolvedValue({ ...plain, theme: theme.id });

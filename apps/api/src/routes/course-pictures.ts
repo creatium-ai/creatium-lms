@@ -1,4 +1,10 @@
-import { BrandPicture, Course, CourseParams, PictureBody } from '@open-lms/contracts';
+import {
+  BrandPicture,
+  Course,
+  CourseParams,
+  CoursePictureBody,
+  CoursePictureQuery,
+} from '@open-lms/contracts';
 import {
   findCoursePicture,
   findMyCourse,
@@ -12,6 +18,8 @@ import { ApiError } from '../errors.js';
 import { anyOf, overUnits, type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { describeCourse } from './course-answers.js';
+import { changedMeanwhile } from './course-content.js';
+import { publishedMeanwhile } from './course-refused.js';
 import { noSuchCourse } from './course-shapes.js';
 import { pictureOf } from './picture.js';
 
@@ -31,6 +39,15 @@ function found(course: CourseRow | undefined): CourseRow {
     throw noSuchCourse();
   }
   return course;
+}
+
+function saved(result: Awaited<ReturnType<typeof saveCoursePicture>>): CourseRow {
+  if (result && 'status' in result) {
+    throw result.status === 'published_meanwhile'
+      ? publishedMeanwhile()
+      : changedMeanwhile(result.fields);
+  }
+  return found(result);
 }
 
 function registerReads(api: Api, db: () => Database): void {
@@ -73,22 +90,22 @@ function registerReads(api: Api, db: () => Database): void {
   });
 }
 
-export function registerCoursePictureRoutes(api: Api, db: () => Database): void {
-  registerReads(api, db);
-
+function registerUpload(api: Api, db: () => Database): void {
   /** Sets or replaces it. It takes the place of a chosen photo or an address. */
   api.route({
     method: 'put',
     path: PATH,
     access: CHANGE,
     params: CourseParams,
-    body: PictureBody,
+    query: CoursePictureQuery,
+    body: CoursePictureBody,
     response: Course,
     errors: ['not_found', 'company_storage_limit'],
-    handler: async ({ principal, requestId, params: { courseId }, body, log }) => {
+    handler: async ({ principal, requestId, params: { courseId }, query, body, log }) => {
       const picture = pictureOf(body);
       const actor = actorOf(principal, requestId);
-      const course = found(await saveCoursePicture(db(), actor, courseId, picture));
+      const seen = { coverVersion: body.coverVersion ?? null, wasPublished: query.wasPublished };
+      const course = saved(await saveCoursePicture(db(), actor, courseId, picture, seen));
       log({
         level: 'info',
         msg: 'course picture saved',
@@ -98,6 +115,11 @@ export function registerCoursePictureRoutes(api: Api, db: () => Database): void 
       return describeCourse(db(), course);
     },
   });
+}
+
+export function registerCoursePictureRoutes(api: Api, db: () => Database): void {
+  registerReads(api, db);
+  registerUpload(api, db);
 
   /** Goes back to the default picture. */
   api.route({

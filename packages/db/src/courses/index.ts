@@ -2,7 +2,10 @@ export { toAccess, type CourseAccess } from './access.js';
 export { detailsRevision } from './details-revision.js';
 export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
+export { assignByFile, type Assignment, type AssignByFileResult } from './assign-by-file.js';
+export * from './assign-file.js';
 export * from './authoring.js';
+export { createCourseOnce, type CourseTryResult } from './create-try.js';
 export { type CourseSeen } from './changed-meanwhile.js';
 export { copyCourse } from './copy/index.js';
 export {
@@ -68,6 +71,7 @@ export { readMySummary, type MySummary } from './my-summary.js';
 export * from './package-leftovers.js';
 export { type Page } from './paging.js';
 export * from './person-courses.js';
+export * from './preview/index.js';
 export * from './progress-counts.js';
 export * from './progress.js';
 export { type AddSeen } from './seen.js';

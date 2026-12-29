@@ -7,6 +7,7 @@ import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
 import { COPY_COURSE } from '../_copy/copy';
+import { notDownloaded } from '../_copy/course-file';
 import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
@@ -37,12 +38,12 @@ import { usePublish } from './usePublish';
 export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
 
 /** Acted on once; the mark then leaves the address so a reload does not repeat it. */
-function useMarkOnce(mark: Mark): void {
+function useMarkOnce(isMarked: boolean): void {
   useEffect(() => {
-    if (mark !== null) {
+    if (isMarked) {
       window.history.replaceState(null, '', window.location.pathname);
     }
-  }, [mark]);
+  }, [isMarked]);
 }
 
 /** Said by the page for a course that is not there, whoever asks. */
@@ -88,6 +89,8 @@ export interface CourseScreenProps {
   atLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
+  /** The code of a file that was asked for and is not there. */
+  refusedFile?: string | null;
   /** Those that can change the course. Null or left out where there are none. */
   assistants?: ConnectOffer | null;
   /** The company's own address, for the link that is copied. */
@@ -98,11 +101,23 @@ const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === 
 
 /** What was just done. A copied coach starts without what the first one may read of a learner. */
 function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
+  if (mark === 'added' && course.published) {
+    return <Notice tone="info">{MARK_COPY.addedLive}</Notice>;
+  }
   return mark === null || mark === 'enrol' ? null : (
     <Notice tone="info">
       {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}
       {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
     </Notice>
+  );
+}
+
+/** The browser asked for a file and got this page. */
+function RefusedFile({ code }: { code: string | null }): JSX.Element | null {
+  return code === null ? null : (
+    <div role="alert">
+      <Notice tone="warning">{notDownloaded(code)}</Notice>
+    </div>
   );
 }
 
@@ -167,8 +182,8 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
 }
 
 function OneCourse(props: OneCourseProps): JSX.Element {
-  const { course, content = WHOLE, counts, abilities, mark } = props;
-  useMarkOnce(mark);
+  const { course, content = WHOLE, counts, abilities, mark, refusedFile = null } = props;
+  useMarkOnce(mark !== null || refusedFile !== null);
   const publishing = usePublish(course.id);
   const { copying, refused } = useCopyLink(course.id, props.address);
   const hasModules = course.moduleCounts !== undefined;
@@ -180,16 +195,12 @@ function OneCourse(props: OneCourseProps): JSX.Element {
         <Trail current={course.title} />
         <CourseNotices course={course} state={state} counts={counts}>
           <MarkNotice mark={mark} course={course} />
+          <RefusedFile code={refusedFile} />
         </CourseNotices>
       </S.Top>
       <CourseHero
-        course={course}
-        state={state}
-        abilities={abilities}
+        {...{ course, state, abilities, copying, refused, publishing }}
         enrolNow={mark === 'enrol'}
-        copying={copying}
-        refused={refused}
-        publishing={publishing}
         tools={props.tools}
         learners={numberOf(props)}
         onLeaving={props.onLeaving}

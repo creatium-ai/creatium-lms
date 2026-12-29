@@ -23,7 +23,7 @@ function About({ since, url }: Pick<CalendarLinkState, 'since' | 'url'>): JSX.El
       {since === null ? <p>{COPY.offer}</p> : null}
       {since === null || url !== null ? null : (
         <p>
-          {COPY.since} <LocalDate iso={since} brief />
+          {COPY.since} <LocalDate iso={since} short />
         </p>
       )}
       <p>{COPY.anyone}</p>

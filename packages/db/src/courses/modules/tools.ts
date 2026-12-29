@@ -1,7 +1,7 @@
 import { type Transaction } from '../../audit.js';
 import { holdLiveLtiTool } from '../../lti/tools.js';
 import { withLiveTool } from '../content-values.js';
-import { type CopiedItem, type CopiedModule, type NotOffered } from './library.js';
+import { type CopiedItem, type CopiedModule, type ItemAt } from './library.js';
 import { type NamedItem, type StoredItem } from './values.js';
 
 /** Whether a tool may be opened at this address. The install decides, so its caller passes it in. */
@@ -10,18 +10,31 @@ export type MayOpenAt = (url: string) => boolean;
 /** Where nobody says otherwise: a launch hands over a signed token, so only over https. */
 export const overHttps: MayOpenAt = (url) => new URL(url).protocol === 'https:';
 
+interface Owner {
+  organisationId: string;
+  userId: string | null;
+  held: ReadonlyMap<string, StoredItem>;
+}
+
 type ToolRefusal = 'no_such_tool' | 'tool_not_openable';
 
 async function withTool(
   tx: Transaction,
-  organisationId: string,
+  owner: Owner,
   item: CopiedItem,
   mayOpenAt: MayOpenAt,
 ): Promise<CopiedItem | ToolRefusal> {
   if (item.content?.kind !== 'lti') {
     return item;
   }
-  const content = await withLiveTool(tx, organisationId, item.content);
+  const previous = owner.held.get(item.id ?? '');
+  const content = await withLiveTool(
+    tx,
+    owner.organisationId,
+    item.content,
+    owner.userId,
+    previous,
+  );
   if (!content?.contentUrl) {
     return 'no_such_tool';
   }
@@ -36,15 +49,15 @@ async function withTool(
  */
 export async function withLiveTools(
   tx: Transaction,
-  organisationId: string,
+  owner: Owner,
   sent: readonly CopiedModule[],
   mayOpenAt: MayOpenAt,
-): Promise<CopiedModule[] | { status: ToolRefusal; at: NotOffered }> {
+): Promise<CopiedModule[] | { status: ToolRefusal; at: ItemAt }> {
   const modules: CopiedModule[] = [];
   for (const [module, { items: held, ...rest }] of sent.entries()) {
     const items: CopiedItem[] = [];
     for (const [item, each] of held.entries()) {
-      const kept = await withTool(tx, organisationId, each, mayOpenAt);
+      const kept = await withTool(tx, owner, each, mayOpenAt);
       if (typeof kept === 'string') {
         return { status: kept, at: { module, item } };
       }
