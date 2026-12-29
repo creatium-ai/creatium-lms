@@ -8,6 +8,7 @@ export const KIND: Readonly<Record<string, string>> = {
   job_role: 'the job title',
   own_field: 'the field',
   video: 'the video',
+  lesson_file: 'the file',
   lti_tool: 'the outside tool',
   learning_path: 'the learning path',
 };
@@ -24,6 +25,7 @@ export const NAMELESS: Readonly<Record<string, string>> = {
   job_role: 'a job title',
   own_field: 'a field',
   video: 'a video',
+  lesson_file: 'a file',
   course: 'a course',
   library_item: 'an item',
   lti_tool: 'an outside tool',

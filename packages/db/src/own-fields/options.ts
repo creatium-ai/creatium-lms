@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, notInArray, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
-import { inSmallLetters, sameId } from '../courses/sample.js';
+import { inSmallLetters, sameId } from '../same-id.js';
 import { ownFieldOptions, personFieldValues as values } from '../schema.js';
 import { type OwnFieldChanges, type OwnFieldOption } from './types.js';
 

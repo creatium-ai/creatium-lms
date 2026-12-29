@@ -82,6 +82,18 @@ describe.each(stores)('an object store %s', (_name, make) => {
     expect(await make().get('nothing/here')).toBeUndefined();
   });
 
+  it('removes one object, and not what is below or beside it', async () => {
+    const store = make();
+    for (const key of ['d/1', 'd/10', 'd/1/a']) {
+      await store.put(key, body('x'), { length: 1, contentType: 'text/plain' });
+    }
+    await store.delete('d/1');
+    await store.delete('d/1');
+    expect(await store.get('d/1')).toBeUndefined();
+    expect(await text(store, 'd/10')).toMatchObject({ body: 'x' });
+    expect(await text(store, 'd/1/a')).toMatchObject({ body: 'x' });
+  });
+
   it('removes a prefix, over several pages, and leaves other prefixes', async () => {
     const store = make();
     for (const key of ['p/1', 'p/2', 'p/3', 'p/4', 'p/5', 'q/1']) {

@@ -1,7 +1,11 @@
 import { styled } from '@mui/material/styles';
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { phoneAction } from '../../internal';
-import { SHORT_SCREEN } from '../../../theme/tokens/additive/breakpoints';
+import {
+  SHORT_SCREEN,
+  WINDOW_HEIGHT,
+  WINDOW_TOP,
+} from '../../../theme/tokens/additive/breakpoints';
 import { OverlayFoot, OverlayRoot, overlayMotion, panelSurface } from '../shared/overlay.styles';
 import type { DialogPhone, DialogSize } from './Dialog.types';
 import { skin } from '../../internal/skin';
@@ -30,8 +34,8 @@ function phoneFull(theme: Theme): CSSObject {
   const { space } = theme.maker;
   return {
     width: '100%',
-    height: '100dvh',
-    maxHeight: '100dvh',
+    height: WINDOW_HEIGHT,
+    maxHeight: WINDOW_HEIGHT,
     borderRadius: 0,
     gap: space.md,
     padding: `${safe('top', space.xs)} ${space.md}px ${safe('bottom', space.md - 2)}`,
@@ -51,7 +55,7 @@ function phoneSheet(theme: Theme): CSSObject {
   const { space } = theme.maker;
   return {
     width: '100%',
-    maxHeight: '100dvh',
+    maxHeight: WINDOW_HEIGHT,
     borderRadius: `${SHEET_CORNER}px ${SHEET_CORNER}px 0 0`,
     gap: space.md,
     padding: `28px 20px ${safe('bottom', space.lg)}`,
@@ -67,8 +71,8 @@ function shortFull(theme: Theme): CSSObject {
   const { space } = theme.maker;
   return {
     width: '100%',
-    height: '100dvh',
-    maxHeight: '100dvh',
+    height: WINDOW_HEIGHT,
+    maxHeight: WINDOW_HEIGHT,
     borderRadius: 0,
     gridTemplate: `
       "title tools close foot" minmax(${SHORT_ROW}px, auto)
@@ -100,7 +104,7 @@ export const DialogPanel = styled('div', {
   const { theme, size, phone, maxHeight } = props;
   const { space, corner, additive } = theme.maker;
   const { viewportGap: gap, askWidth, dialogWidth } = additive.overlay;
-  const fit = `calc(100dvh - ${gap * 2}px)`;
+  const fit = `calc(100dvh - ${WINDOW_TOP} - ${gap * 2}px)`;
   return {
     ...panelSurface(theme),
     width: `min(${phone === 'sheet' && size === 'md' ? askWidth : dialogWidth[size]}px, 100%)`,

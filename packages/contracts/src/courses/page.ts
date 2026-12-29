@@ -113,6 +113,20 @@ export type SavePageBody = z.infer<typeof SavePageBody>;
 export const SavedPage = LessonPage.pick({ id: true, revision: true });
 export type SavedPage = z.infer<typeof SavedPage>;
 
+export const PageVersionParams = PageParams.extend({ versionId: z.guid() });
+export const RestorePageBody = SavePageBody.pick({ revision: true });
+const Version = z.object({
+  id: z.guid(),
+  writtenAt: z.iso.datetime(),
+  authorName: z.string().nullable(),
+});
+export const PageVersions = z.object({ versions: z.array(Version).max(50) });
+export type PageVersions = z.infer<typeof PageVersions>;
+export const PageVersion = z.object({
+  doc: PageDoc.refine((doc) => JSON.stringify(doc).length <= MAX_PAGE_LENGTH),
+});
+export type PageVersion = z.infer<typeof PageVersion>;
+
 /** A suggestion for an empty page. Only the author can turn it into page content. */
 export const MAX_PAGE_TOPIC = 500;
 export const PageDraftBody = z.strictObject({ topic: PageText.trim().min(1).max(MAX_PAGE_TOPIC) });

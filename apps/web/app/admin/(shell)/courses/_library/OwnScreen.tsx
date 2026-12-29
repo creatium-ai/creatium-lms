@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { ActionLink } from '../../../_ui/parts';
 import type { SectionMessage } from '../_course/section-parts';
 import { CoursesScreen, type CoursesScreenProps } from '../_list/CoursesScreen';
@@ -18,7 +19,7 @@ export function OwnScreen(props: Omit<CoursesScreenProps, 'area'>): JSX.Element 
   const adding = useAdding({
     onStart: () => setSaid(null),
     onAdded: (title) => setSaid({ ok: true, text: addedText(title) }),
-    onChanged: router.refresh,
+    onChanged: () => refreshAfterChange(router),
   });
   // An item is no part of this view, so the way to it stands beside the words.
   const toLibrary = <ActionLink href={LIBRARY_PATH}>{C.toLibrary}</ActionLink>;

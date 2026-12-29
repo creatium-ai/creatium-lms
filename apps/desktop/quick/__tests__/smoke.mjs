@@ -7,7 +7,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { info } from 'node:console';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, port } from '../../__tests__/runtime.mjs';
+import { executablePath, port, openFixture } from '../../__tests__/runtime.mjs';
 import { openTool } from '../../__tests__/settings.mjs';
 import { fixture, other } from './fixture.mjs';
 
@@ -54,14 +54,9 @@ try {
     executablePath,
     args: [path.resolve(import.meta.dirname, '../..'), '--hidden', '--user-data-dir=' + profile],
   });
-  const launcher = await app.firstWindow();
-  const address = launcher.getByLabel('LMS address');
-  await address.fill('http://127.0.0.1:' + port(server));
-  const opened = app.waitForEvent('window');
-  await address.press('Enter');
-  const site = await opened;
+  await app.firstWindow();
+  const site = await openFixture(app, 'http://127.0.0.1:' + port(server));
   await expect(site.locator('h1')).toBeVisible();
-  await expect(address).toHaveValue('');
   assert.ok(
     await site.evaluate(() => !('quick' in window || 'binding' in window || 'require' in window)),
   );
@@ -101,11 +96,7 @@ try {
   await expect(options).toHaveCount(0);
   state.offline = false;
   state.signedOut = false;
-  await address.fill('http://127.0.0.1:' + port(server) + '/other');
-  const secondOpened = app.waitForEvent('window');
-  await address.press('Enter');
-  const second = await secondOpened;
-  await expect(address).toHaveValue('');
+  const second = await openFixture(app, 'http://127.0.0.1:' + port(server) + '/other');
   await second.evaluate(() => {
     document.title = 'Courses · Second school';
     window.localStorage.clear();

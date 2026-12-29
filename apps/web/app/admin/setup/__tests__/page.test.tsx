@@ -45,6 +45,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it('opens setup without duplicate React keys', async () => {
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
+  const errors = vi.spyOn(console, 'error');
+  try {
+    renderInTheme(await Setup());
+    expect(errors.mock.calls.map(([message]) => message)).not.toContainEqual(
+      expect.stringContaining('same key'),
+    );
+  } finally {
+    errors.mockRestore();
+  }
+});
+
 it.each<[MeResult, string]>([
   [signedInAs(), 'You do not have admin access'],
   [signedInAs('manager'), 'You do not have access to this page'],
@@ -87,6 +100,7 @@ it('stays when the LMS it is for is the one that is open', async () => {
   const me = signedInAs('it_admin');
   vi.mocked(loadMe).mockResolvedValue(me);
   renderInTheme(await setupOf(me.kind === 'ok' ? me.me.organisationId : ''));
+  expect(screen.getByRole('textbox', { name: 'Company website' })).toBeTruthy();
   expect(screen.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeTruthy();
 });
 
@@ -108,6 +122,7 @@ it('reads setup before rendering for a person with just platform.manage', async 
   const page = await Setup();
   expect(fetchSetup).toHaveBeenCalledOnce();
   renderInTheme(page);
+  expect(screen.queryByRole('textbox', { name: 'Company website' })).toBeNull();
   expect(screen.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeTruthy();
 });
 

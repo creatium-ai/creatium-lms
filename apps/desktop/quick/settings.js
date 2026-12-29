@@ -23,11 +23,7 @@ window.binding.read().then(({ key: current, issue, mac }) => {
 });
 enabled.onchange = sync;
 node('cancel').onclick = () => window.close();
-document.onkeydown = (event) => {
-  if (event.key === 'Escape') {
-    window.close();
-  }
-};
+
 document.querySelector('form').onsubmit = async (event) => {
   event.preventDefault();
   const modifier = mode.selectedIndex === 0 ? 'Shift' : 'Alt';

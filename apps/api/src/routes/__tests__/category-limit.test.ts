@@ -61,3 +61,25 @@ describe('a company with 200 categories', () => {
     expect(Course.parse(res.body).category).toBe('subject 1');
   });
 });
+
+describe('a new course sent with a key to a company with 200 categories', () => {
+  const send = (category: string, key: string) =>
+    author.call('post', '/courses', { title: 'New', category, key });
+
+  it('answers another category with the limit, not with a plain conflict', async () => {
+    const res = await send('One too many', crypto.randomUUID());
+
+    expect(res.status).toBe(409);
+    expect(ErrorBody.parse(res.body).error.code).toBe('company_categories_limit');
+  });
+
+  it('answers a try sent again with a new category with the course as it is', async () => {
+    const key = crypto.randomUUID();
+    await send('Subject 1', key);
+
+    const again = await send('One too many', key);
+
+    expect(again.status).toBe(201);
+    expect(Course.parse(again.body).category).toBe('Subject 1');
+  });
+});

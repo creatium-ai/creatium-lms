@@ -52,7 +52,7 @@ async function launched(
       servers.lti();
     }
     await scorm.open(tx, started);
-    await cmi5.open(tx, started);
+    return cmi5.open(tx, started);
   });
   if (result.status !== 'launched') {
     throw result.status === 'not_found' ? noSuchCourse() : REFUSED[result.status]();

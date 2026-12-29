@@ -3,7 +3,8 @@ import { CourseParams, ImportCourseQuery } from '@open-lms/contracts';
 import { z } from 'zod';
 import { askApi, readAnswer, type ApiCallContext, type ApiResult } from './call';
 import { ImportedCourse } from './course-file-answer';
-import { forwardZip, HOUR_MS } from './packages';
+import { HOUR_MS } from './forward-upload';
+import { forwardZip } from './packages';
 
 /** The file of a course, as it comes: it is never held here as a whole. */
 export async function openCourseFile(

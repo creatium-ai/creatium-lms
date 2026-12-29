@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState, type JSX } from 'react';
 import { isTransient } from '../_client/learner-api';
 import { useCalls } from './calls';
 import { PackagePlayer } from './PackagePlayer';
-import { NotOpen, Written } from './PagePlayer';
+import { NotOpen } from './NotOpen';
+import { Written } from './PagePlayer';
 import type { PlayerProps } from './players';
 import type { LivePlayable } from './use-course';
 
@@ -54,7 +55,7 @@ export function PackedPage(props: PlayerProps): JSX.Element {
     return <PackagePlayer {...props} />;
   }
   return doc === null ? (
-    <NotOpen failed={failed} again={again} />
+    <NotOpen what="page" failed={failed} again={again} />
   ) : (
     <Written live={live} doc={withPlace(doc)} packaged={<PackagePlayer {...props} />} />
   );
