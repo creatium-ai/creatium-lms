@@ -11,9 +11,10 @@
 
 !macro customUnInstall
   ${IfNot} ${isUpdated}
-    ; Only this app ends a shortcut's name this way.
-    Delete "$DESKTOP\* (Your LMS Test).lnk"
-    Delete "$SMPROGRAMS\* (Your LMS Test).lnk"
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\remove-shortcuts.ps1" "${BUILD_RESOURCES_DIR}\remove-shortcuts.ps1"
+    nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "$PLUGINSDIR\remove-shortcuts.ps1" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$DESKTOP" "$SMPROGRAMS"'
+    Pop $0
     ReadRegStr $0 HKCU "Software\Classes\yourlms\shell\open\command" ""
     ${If} $0 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
       DeleteRegKey HKCU "Software\Classes\yourlms"

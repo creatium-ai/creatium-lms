@@ -40,11 +40,10 @@ function register() {
   localAction('save-reminders', files.notifications, ({ site }, options) =>
     site.monitor.save(options),
   );
-  localAction(
-    'calendar-link',
-    files.calendar,
-    ({ calendar }, action) => calendar?.link.act(action) ?? 'auth',
-  );
+  localAction('calendar-link', files.calendar, (host, action) => {
+    host.calendar ??= subscription(host.settings, host.site);
+    return host.calendar?.link.act(action) ?? 'auth';
+  });
   localAction('learning-time', files.calendar, ({ settings }, fields) =>
     download(settings, fields),
   );
@@ -94,9 +93,6 @@ export function settingsWindow(actions) {
         ...titleBar(),
       });
       win.once('closed', () => select(host, undefined, undefined));
-    }
-    if (pane === 'calendar') {
-      host.calendar = subscription(host.settings, site);
     }
     return host.settings;
   }

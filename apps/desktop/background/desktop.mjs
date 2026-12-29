@@ -13,7 +13,7 @@ import { rememberSize, trackSite } from './track.mjs';
 import { watchWindow } from './account.mjs';
 
 import { watchBadge } from './badge.mjs';
-import { installLinks } from './links.mjs';
+import { installLinks, shortcut } from './links.mjs';
 import { stillRunning } from './notice.mjs';
 
 const temporary = process.argv.includes('--hidden');
@@ -79,13 +79,17 @@ export class Background {
   launch(address = undefined) {
     app.on('activate', () => this.open());
     const linked = this.#links({
-      open: (id) => this.open([...this.#sites.values()].find((site) => site.data.partition === id)),
+      open: () => this.open(),
+      shortcut: (id) => {
+        const site = [...this.#sites.values()].find((entry) => entry.data.partition === id);
+        return site ? this.open(site) : false;
+      },
       connect: this.connect,
       addresses: () => this.addresses(),
       visit: ({ address, route }) => this.open(this.#sites.get(address), route),
     });
     const login = process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin;
-    if (address) {
+    if (address && !shortcut(process.argv)) {
       void this.connect(address);
     } else if (!linked && !process.argv.includes('--background') && !login) {
       void this.open();

@@ -49,22 +49,33 @@ export function siteLabel(data, sites) {
   return name;
 }
 
-export function watchName(win, data, commit) {
+// A saved company owns its shortcuts, but a learner can switch companies in the same view.
+export function pageName(page, data) {
+  return siteName(page.getTitle(), page.getURL(), data.address);
+}
+
+export function updateTitle(win, data) {
   const page = pageOf(win);
   const { origin, host } = new URL(data.address);
+  if (URL.parse(page.getURL())?.origin !== origin) {
+    return;
+  }
+  const name = pageName(page, data);
+  win.setTitle(name ? name + ' · ' + host : host);
+  return name;
+}
+
+export function watchName(win, data, commit) {
+  const page = pageOf(win);
   const changed = () => {
-    const url = page.getURL();
-    if (URL.parse(url)?.origin !== origin) {
-      return;
-    }
-    const name = siteName(page.getTitle(), url, data.address);
+    const name = updateTitle(win, data);
     if (!data.publicName && name && name !== data.name) {
       data.name = name;
       commit();
     }
-    win.setTitle(data.name ? data.name + ' · ' + host : host);
   };
   page.on('did-finish-load', changed);
+  page.on('did-navigate-in-page', changed);
   page.on('page-title-updated', changed);
   changed();
 }
