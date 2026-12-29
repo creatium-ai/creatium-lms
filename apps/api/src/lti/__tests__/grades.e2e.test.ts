@@ -156,12 +156,15 @@ it('awards one private certificate for repeated LTI completion scores', async ()
       .set('Content-Type', lti.MEDIA_TYPES.score)
       .send(JSON.stringify(submitted));
   await post().expect(204);
-  await post().expect(204);
 
   expect((await stored.enrolment(world.db, launched.enrolmentId)).completedAt).toBeInstanceOf(Date);
   const { rows } = await awards();
   expect(rows).toEqual([{ id: expect.any(String), shared: false }]);
   const award = rows[0]!;
+
+  await post().expect(204);
+  expect((await awards()).rows).toEqual(rows);
+
   const result = await certificateAs(launched.learner, award.id).expect(200);
   expect(result.body).toMatchObject({ recipient: 'G33 Learner', status: 'valid' });
   await certificateAs(await world.actor(), award.id).expect(404);
