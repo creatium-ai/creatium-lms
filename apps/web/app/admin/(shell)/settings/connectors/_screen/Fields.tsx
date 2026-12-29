@@ -4,7 +4,7 @@ import type { ConnectorAppBody } from '@open-lms/contracts';
 import { Button, CopyButton, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ActionLink, VisuallyHidden } from '../../../../_ui/parts';
-import { guideTo, type OwnApp } from './own-app';
+import { guideTo, otherAppText, type OwnApp } from './own-app';
 import type { Source } from './sources';
 import * as S from './styles';
 
@@ -46,6 +46,7 @@ export function AppFields(props: FieldsProps): JSX.Element {
       <TextField
         label="Client ID"
         placeholder="Paste the client ID"
+        hint={otherAppText(source, value.clientId)}
         value={value.clientId}
         disabled={disabled}
         autoComplete="off"
