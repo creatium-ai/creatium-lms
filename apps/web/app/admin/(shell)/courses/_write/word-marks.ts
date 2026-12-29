@@ -30,7 +30,8 @@ export function attributesOf(kind: Colored | 'cell', value: unknown): Record<str
 
 /**
  * The color says its name in an attribute of its own, and only that is read again: a color that is
- * pasted from another program is left out, so a page keeps to the look of the company.
+ * pasted from another program is left out, so a page keeps to the look of the company. What was
+ * highlighted there gets a color of the page before it comes here (see `paste-colors.ts`).
  */
 const colorMark = (name: Colored, tag: 'span' | 'mark') =>
   Mark.create({

@@ -222,6 +222,44 @@ describe('a pasted table', () => {
   });
 });
 
+describe('what another program has colored', () => {
+  const highlighted = (text: string) =>
+    words(text, { type: 'highlight', attrs: { color: 'accent' } });
+
+  it.each([
+    ['Google Docs', '<span style="background-color:#ffff00">'],
+    ['Google Docs, a soft one', '<span style="color:#ff0000;background-color:#fce5cd">'],
+    ['Word', "<span style='background:yellow;mso-highlight:yellow'>"],
+    ['a web page', '<mark>'],
+  ])('keeps a highlight of %s, in the color of the page', (_from, open) => {
+    const close = open.startsWith('<mark') ? '</mark>' : '</span>';
+    expect(pasted(`<p>Wear ${open}gloves${close} here</p>`)).toEqual([
+      line(words('Wear '), highlighted('gloves'), words(' here')),
+    ]);
+  });
+
+  it.each(['transparent', 'rgba(0, 0, 0, 0)', '#ffffff', 'rgb(13, 17, 23)', '#f6f8fa'])(
+    'takes %s behind words for the sheet they were on',
+    (color) => {
+      expect(pasted(`<p><span style="background-color:${color}">Gloves</span></p>`)).toEqual([
+        line(words('Gloves')),
+      ]);
+    },
+  );
+
+  it('keeps which cells were filled', () => {
+    const [table] = pasted(
+      `<table><tr><td style="background-color:#cfe2f3">A</td><td bgcolor="#d9d9d9">B</td></tr>
+       <tr><td style="background-color:#ffffff">C</td><td>D</td></tr></table>`,
+    );
+    const colors = table?.type === 'table' ? table.content.map(({ content }) => content) : [];
+    expect(colors.map((row) => row.map(({ attrs }) => attrs?.color))).toEqual([
+      ['main', 'gray'],
+      [undefined, undefined],
+    ]);
+  });
+});
+
 describe('a paste from anywhere', () => {
   it('leaves out scripts, pictures of other sites and addresses that do harm', () => {
     const html = `<script>alert(1)</script><p onclick="alert(1)">Safe
