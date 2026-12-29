@@ -1,14 +1,14 @@
 'use client';
 
 import Image from 'next/image';
-import { BookIcon, CalendarIcon, ChevronLeftIcon, SearchIcon, Switch } from '@open-lms/maker-ui';
+import { BookIcon, CalendarIcon, ChevronLeftIcon, SearchIcon } from '@open-lms/maker-ui';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { device, type Device } from './device';
 import { Files } from './Files';
 import type { Release } from './release';
 import type { TestApp } from './staging';
-import { changeVisibility } from './save';
+import { Visibility } from './Visibility';
 import { Copy, Phone } from './Phone';
 import s from './desktop.module.css';
 
@@ -22,37 +22,6 @@ interface Props {
   visible: boolean;
   canEmail?: boolean;
   children: ReactNode;
-}
-
-function Admin({ initial }: { initial: boolean }) {
-  const [on, set] = useState(initial);
-  const [busy, wait] = useState(false);
-  const [failed, fail] = useState(false);
-  async function change() {
-    wait(true);
-    const ok = await changeVisibility(!on).catch(() => false);
-    if (ok) {
-      set(!on);
-    }
-    fail(!ok);
-    wait(false);
-  }
-  return (
-    <div className={s.admin}>
-      <div>
-        <span>Show to learners</span>
-        <small id="desktop-help">They’ll find it in Settings under their name.</small>
-        {failed ? <small role="alert">Couldn’t save. Try again.</small> : null}
-      </div>
-      <Switch
-        aria-label="Show to learners"
-        aria-describedby="desktop-help"
-        checked={on}
-        disabled={busy}
-        onChange={change}
-      />
-    </div>
-  );
 }
 
 function Features() {
@@ -184,7 +153,7 @@ export function Download(props: Props) {
             <Copy text={address} label="Copy" />
           </div>
         ) : null}
-        {admin && !test ? <Admin initial={visible} /> : null}
+        {admin && !test ? <Visibility key={props.company.id} initial={visible} /> : null}
       </div>
     </section>
   );

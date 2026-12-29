@@ -54,12 +54,27 @@ it.each([
   expect((await downloadTest()).status).toBe(404);
 });
 
-function request() {
+function request(method = 'GET') {
   return new Request(
     'https://staging.example.org/admin/settings/general/desktop/test?company=' +
       personWith().organisationId,
+    { method },
   );
 }
+
+it('refuses HEAD without spending any of the three downloads', async () => {
+  enable();
+  vi.stubEnv('COMPANY_ADDRESSES', 'false');
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: { ...personWith('admin'), id: 'head' } });
+  const head = await GET(request('HEAD'));
+  expect(head.status).toBe(403);
+  expect(head.headers.get('Cache-Control')).toContain('no-store');
+  expect(await head.text()).toBe('');
+  for (let count = 0; count < 3; count++) {
+    expect(await (await GET(request())).text()).toBe('demo');
+  }
+  expect((await GET(request())).status).toBe(429);
+});
 
 it.each([{ kind: 'signed_out' } as const, signedInAs('author')])(
   'checks settings access for $kind',

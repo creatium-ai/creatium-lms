@@ -5,7 +5,7 @@ import { adminData } from '../../../../../_guard/admin-data';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = adminData(
+const download = adminData(
   'general',
   async (query, me) => {
     const refusal = checkDownload(query, me);
@@ -20,3 +20,7 @@ export const GET = adminData(
   },
   () => unavailable(403),
 );
+
+export async function GET(request: Request) {
+  return request.method === 'GET' ? download(request) : unavailable(403);
+}

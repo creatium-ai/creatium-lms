@@ -3,9 +3,15 @@ import type { Device } from './device';
 import type { Release } from './release';
 import type { TestApp } from './staging';
 import s from './desktop.module.css';
+import controls from './controls.module.css';
 
 const platforms = ['windows', 'apple', 'intel'] as const;
-const names = { windows: 'Windows', apple: 'Mac with Apple chip', intel: 'Mac with Intel chip' };
+const chips = { apple: 'Apple chip', intel: 'Intel chip' };
+const names = {
+  windows: 'Windows',
+  apple: 'Mac with ' + chips.apple,
+  intel: 'Mac with ' + chips.intel,
+};
 
 type FilesForDisplay = Omit<Release, 'base'>;
 
@@ -52,14 +58,55 @@ function TestFile({ files, company }: { files: TestApp; company: string }) {
   );
 }
 
+function MacChoices({ company }: { company: string }) {
+  return (
+    <div className={controls.chips} role="group" aria-label="Download for Mac">
+      {(['apple', 'intel'] as const).map((chip) => (
+        <a
+          key={chip}
+          className={s.primary}
+          href={download(chip, company)}
+          referrerPolicy="no-referrer"
+        >
+          <DownloadIcon size={20} />
+          {chips[chip]}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+function MainDownload({
+  platform,
+  company,
+}: {
+  platform: Exclude<Device, 'phone'>;
+  company: string;
+}) {
+  if (platform === 'mac') {
+    return <MacChoices company={company} />;
+  }
+  if (platform === 'other') {
+    return <strong>Available for Windows and Mac</strong>;
+  }
+  return (
+    <a className={s.primary} href={download(platform, company)} referrerPolicy="no-referrer">
+      <DownloadIcon size={20} />
+      Download for {platform === 'windows' ? 'Windows' : 'Mac'}
+    </a>
+  );
+}
+
 function Alternatives({
   company,
-  main,
+  platform,
 }: {
   company: string;
-  main: (typeof platforms)[number] | null;
+  platform: Exclude<Device, 'phone'>;
 }) {
-  const others = platforms.filter((id) => id !== main);
+  const others = platforms.filter((id) =>
+    platform === 'mac' ? id === 'windows' : id !== platform,
+  );
   return (
     <div className={s.others}>
       Also for{' '}
@@ -84,24 +131,17 @@ export function Files({
   if ('test' in files) {
     return <TestFile files={files} company={company} />;
   }
-  const main = platform === 'other' ? null : platform;
+  const main = platform === 'other' || platform === 'mac' ? null : platform;
   return (
     <>
-      {main ? (
-        <a className={s.primary} href={download(main, company)} referrerPolicy="no-referrer">
-          <DownloadIcon size={20} />
-          Download for {main === 'windows' ? 'Windows' : 'Mac'}
-        </a>
-      ) : (
-        <strong>Available for Windows and Mac</strong>
-      )}
+      <MainDownload platform={platform} company={company} />
       <div className={s.meta}>
         Version {files.version}
         {main ? ' · ' + Math.round(files[main].bytes / 1e6) + ' MB' : ''}
-        {main && main !== 'windows' ? ' · ' + names[main].slice(9) : ''}
+        {main && main !== 'windows' ? ' · ' + chips[main] : ''}
         <Details files={files} />
       </div>
-      <Alternatives main={main} company={company} />
+      <Alternatives platform={platform} company={company} />
     </>
   );
 }

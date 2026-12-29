@@ -1,26 +1,25 @@
-import { CompanySlug } from '@open-lms/contracts';
 import { NextResponse, type NextRequest } from 'next/server';
 import { webAddress } from './app/_auth/settings';
 import { renewSession } from './app/_auth/renew';
+import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS, desktopOpenPath } from './app/_desktop/links';
 import { markPageLms } from './app/_lms/page-param';
 import { inSmallLetters } from './app/_lms/small-letters';
 import { hideFromSearch } from './app/_site/indexing';
 import { markAdminHome } from './app/admin/_guard/admin-home-request';
 
-// Resolve the company before the admin layout checks access.
+// Resolve the company before either layout checks access.
 function desktopCompany(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
-  if (request.method !== 'GET' || pathname !== '/admin/settings/general/desktop') {
+  if (request.method !== 'GET' || !searchParams.has('address')) {
     return null;
   }
-  const address = CompanySlug.safeParse(searchParams.get('address'));
+  if (pathname !== ADMIN_DOWNLOADS && pathname !== LEARNER_DOWNLOADS) {
+    return null;
+  }
+  const desktop = pathname === ADMIN_DOWNLOADS ? 'admin' : '1';
+  const target = desktopOpenPath(searchParams.get('address'), desktop);
   const site = webAddress();
-  if (!address.success || !site) {
-    return null;
-  }
-  const target = new URL('/account/lms/open', site.origin);
-  target.search = new URLSearchParams({ address: address.data, desktop: 'admin' }).toString();
-  return NextResponse.redirect(target);
+  return site ? NextResponse.redirect(new URL(target ?? pathname, site.origin)) : null;
 }
 
 /** Keeps a signed-in person signed in while they use the app (see app/_auth/renew.ts). */

@@ -5,6 +5,7 @@ import { companyAddresses } from '../_api/company';
 import { desktopHome } from './company';
 import { classify, type Device } from './device';
 import { Download, NotConfigured } from './Download';
+import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS } from './links';
 import { canEmailLink } from './mail';
 import { Preview } from './Preview';
 import { release } from './release';
@@ -12,7 +13,7 @@ import { testApp } from './staging';
 
 function pageLink(address: string, admin: boolean) {
   const site = new URL(address);
-  const link = new URL(admin ? '/admin/settings/general/desktop' : '/settings/desktop', site);
+  const link = new URL(admin ? ADMIN_DOWNLOADS : LEARNER_DOWNLOADS, site);
   if (companyAddresses()) {
     link.searchParams.set('address', site.pathname.slice(1));
   }
@@ -29,9 +30,7 @@ async function availableFiles(admin: boolean) {
 }
 
 async function offerEmail(device: Device, admin: boolean) {
-  return (
-    (device === 'phone' || device === 'apple') && (await canEmailLink(admin).catch(() => false))
-  );
+  return (device === 'phone' || device === 'mac') && (await canEmailLink(admin).catch(() => false));
 }
 
 export async function desktopPage(admin: boolean, id: string) {
