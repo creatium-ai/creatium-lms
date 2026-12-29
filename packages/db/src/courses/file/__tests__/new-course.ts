@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { pageDoc } from '../../../__tests__/page-seeds.js';
+import { sampleBook } from '../../../__tests__/page-seeds.js';
 import { PART } from '../../../__tests__/video-seeds.js';
 import { type CourseFromFile, type NewPackageRow, type NewVideoFile } from '../new-course.js';
 
@@ -64,7 +64,7 @@ export const scormRow = (
 export function wholeCourse(storagePrefix: string) {
   const [pageId, pictureId, lesson, coverId] = Array.from({ length: 4 }, () => randomUUID());
   const picture = { contentType: 'image/png', bytes: Buffer.from('dots') } as const;
-  const page = { doc: pageDoc('Words', [pictureId]), pictureIds: [pictureId] };
+  const page = { doc: sampleBook([pictureId]), pictureIds: [pictureId] };
   const item = { description: null };
   return bareCourse({
     category: 'Safety',

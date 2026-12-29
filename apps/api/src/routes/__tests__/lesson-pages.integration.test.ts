@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  bookDoc,
   CourseModules,
   LaunchResponse,
   LessonPage,
@@ -25,9 +26,20 @@ const addPicture = async () =>
   LessonPicture.parse((await author.call('post', '/lesson-pictures', PNG)).body).id;
 
 /** A published course with one page in it, and someone who has it. */
-async function readable() {
+async function readable(asBook = false) {
   const pictureId = await addPicture();
-  const doc = pageDoc('Read me', [pictureId]);
+  const plain = pageDoc('Read me', [pictureId]);
+  const doc = asBook
+    ? bookDoc([
+        { id: 'start', title: 'Start', level: 1, content: [] },
+        {
+          id: 'details',
+          title: 'Details',
+          level: 2,
+          content: LessonPage.shape.doc.parse(plain).content,
+        },
+      ])
+    : plain;
   const page = SavedPage.parse((await author.call('post', '/lesson-pages', { doc })).body);
   const added = await author.call('post', '/courses', { title: 'Fire safety' });
   const { id: courseId } = added.body as { id: string };
@@ -46,19 +58,35 @@ async function readable() {
 }
 
 describe('a lesson that is a page', () => {
-  it('is written, read by a learner with its picture, and then left as it is', async () => {
-    const { doc, page, pictureId, courseId, itemId, learner } = await readable();
-    const at = `/me/courses/${courseId}/items/${itemId}`;
-
-    const launched = LaunchResponse.parse((await learner.call('post', `${at}/launch`)).body);
-    expect(launched).toMatchObject({ content: { kind: 'page', pageId: page.id }, page: doc });
-    expect((await learner.call('get', `${at}/pictures/${pictureId}`)).body).toMatchObject(PNG);
-    expect((await learner.call('get', `${at}/pictures/${await addPicture()}`)).status).toBe(404);
-
-    const change = { revision: page.revision, doc: pageDoc('New') };
-    const refused = await author.call('put', `/lesson-pages/${page.id}`, change);
-    expect(refused).toMatchObject({ status: 409, body: { error: { code: 'conflict' } } });
+  it('refuses replacing a book with a plain page at the current revision', async () => {
+    const doc = bookDoc([{ id: 'first', title: 'One', level: 1, content: [] }]);
+    const { id, revision } = SavedPage.parse(
+      (await author.call('post', '/lesson-pages', { doc })).body,
+    );
+    const path = '/lesson-pages/' + id;
+    const result = await author.call('put', path, { revision, doc: pageDoc('Lost') });
+    expect(result.body).toMatchObject({
+      error: { code: 'validation_failed', message: expect.stringContaining('book') },
+    });
+    expect((await author.call('get', path)).body).toMatchObject({ revision, doc });
   });
+
+  it.each([false, true])(
+    'is read with its picture and then immutable (book %s)',
+    async (asBook) => {
+      const { doc, page, pictureId, courseId, itemId, learner } = await readable(asBook);
+      const at = `/me/courses/${courseId}/items/${itemId}`;
+
+      const launched = LaunchResponse.parse((await learner.call('post', `${at}/launch`)).body);
+      expect(launched).toMatchObject({ content: { kind: 'page', pageId: page.id }, page: doc });
+      expect((await learner.call('get', `${at}/pictures/${pictureId}`)).body).toMatchObject(PNG);
+      expect((await learner.call('get', `${at}/pictures/${await addPicture()}`)).status).toBe(404);
+
+      const change = { revision: page.revision, doc: pageDoc('New') };
+      const refused = await author.call('put', `/lesson-pages/${page.id}`, change);
+      expect(refused).toMatchObject({ status: 409, body: { error: { code: 'conflict' } } });
+    },
+  );
 
   it('is only read and written by who makes courses', async () => {
     const { page, pictureId, learner } = await readable();

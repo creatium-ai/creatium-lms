@@ -18,6 +18,22 @@ export const pageDoc = (text: string, pictureIds: readonly string[] = []) => ({
   ],
 });
 
+export const sampleBook = (pictureIds: string[] = []) => ({
+  type: 'doc' as const,
+  book: {
+    version: 1,
+    chapters: [
+      { id: 'start', level: 1, at: 0 },
+      { id: 'details', level: 2, at: 1 },
+    ],
+  },
+  content: [
+    { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Equipment' }] },
+    { type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: 'Gloves' }] },
+    ...pageDoc('Insulation', pictureIds).content,
+  ],
+});
+
 export async function seedPicture(db: Database, organisationId: string): Promise<string> {
   const [row] = await db
     .insert(schema.lessonPictures)

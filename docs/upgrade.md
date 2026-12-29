@@ -152,6 +152,10 @@ An older API does not know PDFs, Word files and slides as lessons either. It can
 course that has one, and saving them can end in an error. A file lesson that it takes out can keep its file
 in storage until the course is deleted for good.
 
+**Don't delete a company's own fields for people, or a choice of one, until no older API is running.** An
+older API does not know that people have values in them. It deletes a field together with what everybody has
+in it, and does not say so. A choice that somebody has stays, but the answer is an error.
+
 ## Manual realm changes by release
 
 Keycloak skips existing realms on import. Edits to `lms-realm.json` only reach new realms.
