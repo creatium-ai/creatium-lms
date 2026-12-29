@@ -90,6 +90,25 @@ describe('an uploaded video in the preview', () => {
     expect(reads).toHaveBeenCalledTimes(1);
   });
 
+  it('ends when another file takes its place, and does not go on in the middle of that one', async () => {
+    const { at, courseId } = await draftWithFile();
+    const opened = ItemLaunchResponse.parse((await author.call('post', `${at}/open`)).body);
+    const address = opened.playback?.url ?? 'none';
+    const { get } = store;
+    const reads = vi.spyOn(store, 'get').mockImplementation(async (...asked) => {
+      await seedCourseFile(w.db, w.org, courseId);
+      return get(...asked);
+    });
+
+    await expect(load(address, author, 'bytes=0-')).rejects.toThrow();
+    expect(reads).toHaveBeenCalledTimes(1);
+
+    expect((await author.call('get', address)).status).toBe(404);
+    const again = ItemLaunchResponse.parse((await author.call('post', `${at}/open`)).body);
+    expect(again.playback?.videoId).not.toBe(opened.playback?.videoId);
+    expect(again.playback?.url).not.toBe(address);
+  });
+
   it('has no file and no captions to give for a lesson without them', async () => {
     const link = await seedCourse(w.db, w.org, { published: false });
     const at = `/courses/${link}/preview/items/${link}`;
