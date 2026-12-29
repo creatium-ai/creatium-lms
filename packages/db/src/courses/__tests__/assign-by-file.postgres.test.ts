@@ -102,20 +102,24 @@ describe.skipIf(!url)('files of assignments on real Postgres', { timeout: 180_00
        values ($1, $2, 'group', $3)`,
       [org, courseId, group.id],
     );
-    const [file, ...pages] = await Promise.all([
+    const [file, pages] = await Promise.all([
       send(
         one,
         ids.map((id) => to(id, courseId)),
       ),
-      ...ids.map((userId) => enrolByHand(db, other, { userId, courseId })),
+      Promise.all(ids.map((userId) => enrolByHand(db, other, { userId, courseId }))),
       db
         .insert(groupMembers)
         .values(ids.map((userId) => ({ organisationId: org, groupId: group.id, userId }))),
     ]);
     // Someone who was enrolled in between takes the whole file back, to be looked at again.
     expect(['assigned', 'changed_since']).toContain(file.status);
-    expect(pages.length).toBe(21);
-    expect(await count()).toBe(20);
+    expect(pages.map(({ status }) => status)).toEqual(Array(20).fill('enrolled'));
+    // The group alone would give them all the course too, but not by hand.
+    const rows = await db.select().from(enrolments).where(eq(enrolments.courseId, courseId));
+    expect(rows.map(({ byHand, removedAt }) => [byHand, removedAt])).toEqual(
+      Array(20).fill([true, null]),
+    );
   });
 
   it('writes nothing when a person of the file is deactivated while it is looked at', async () => {
