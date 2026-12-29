@@ -48,6 +48,12 @@ vi.mock('next/navigation', () => ({
       ),
     ),
 }));
+const PAGE_ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
+const calls = vi.hoisted(() => ({ read: vi.fn(), add: vi.fn(), save: vi.fn() }));
+vi.mock('../../_write/pages-client', async (actual) => ({
+  ...(await actual<typeof import('../../_write/pages-client')>()),
+  PAGE_CALLS: calls,
+}));
 const wait = vi.hoisted(() => ({ ms: 0 }));
 vi.mock('../../../../_ui/double-tap', () => ({
   get DOUBLE_TAP_MS() {
@@ -319,14 +325,29 @@ describe('a new course with nothing in it', () => {
 
   it('has focus on its first card after a page that was left without a word', async () => {
     await toContent();
-    await press(/^Web page/);
-    await userEvent.click(inDialog(ADD_COPY.back));
-    await userEvent.click(inDialog(/^Page/));
+    await press(FIRST_COPY.write);
     await screen.findByRole('dialog', { name: WRITE_COPY.screen }, { timeout: 30_000 });
     await userEvent.click(await screen.findByRole('button', { name: WRITE_COPY.done }));
     await waitFor(() => expect(dialog()).toBeNull());
     expect(title()).toBe(FIRST_COPY.title);
     expect(document.activeElement).toBe(button(/^Video/));
+  }, 60_000);
+
+  it('starts with a page that is written at once, and saves it with the course', async () => {
+    calls.add.mockResolvedValue({ ok: true, data: { id: PAGE_ID, revision: 1 } });
+    await toContent();
+    await press(FIRST_COPY.write);
+    const writer = { name: WRITE_COPY.screen };
+    await screen.findByRole('dialog', writer, { timeout: 30_000 });
+    const name = await screen.findByRole('textbox', { name: WRITE_COPY.title });
+    await userEvent.type(name, 'Before the call');
+    await press(WRITE_COPY.done);
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(title()).toBe('Price talk');
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    const item = { title: 'Before the call', content: { kind: 'page', pageId: PAGE_ID } };
+    expect(saved()).toMatchObject([{ modules: [{ items: [item] }] }]);
   }, 60_000);
 
   it('shows its modules once a lesson is in, with the dialog open for the next', async () => {

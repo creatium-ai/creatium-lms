@@ -59,6 +59,7 @@ export const FIRST_COPY = {
   coach: { title: 'Coach', about: 'Someone to ask' },
   roleplay: { title: 'Roleplay', about: 'A safe place to try' },
   page: { title: 'Web page', about: 'Something to read' },
+  write: 'Write a page',
   library: 'Pick from library',
 } as const;
 
