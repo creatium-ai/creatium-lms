@@ -175,7 +175,9 @@ describe('two admins who change what a tool is told', () => {
     );
     api.changeLtiTool.mockImplementation(
       (_id: string, { allowedFields: next, was }: Required<LtiToolChange>) => {
-        const isKnown = [was.allowedFields, next].map(plain).includes(plain(stored.allowedFields));
+        const isKnown = [was.allowedFields ?? [], next]
+          .map(plain)
+          .includes(plain(stored.allowedFields));
         if (!isKnown) {
           return Promise.resolve(no('conflict', { paths: ['allowedFields'] }));
         }
@@ -209,6 +211,39 @@ describe('two admins who change what a tool is told', () => {
     api.changeLtiTool.mockResolvedValue(no('unavailable', { reason: 'network' }));
     expect(await save([])).toEqual(refused('unreachable'));
     expect(api.changeLtiTool).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('lines that someone else saved first', () => {
+  const change = { custom: { level: 'two' }, was: { custom: {} } };
+  const clash = no('conflict', { paths: ['custom'] });
+
+  it('gives the tool as it is now', async () => {
+    api.changeLtiTool.mockResolvedValue(clash);
+    api.fetchLtiTools.mockResolvedValue(ok({ items: [anLtiTool({ name: 'Theirs' })] }));
+    expect(await changeTool(TOOL_ID, change, [])).toEqual({
+      kind: 'meanwhile',
+      now: aTool({ name: 'Theirs' }),
+    });
+    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, change);
+    expect(JSON.stringify(info.mock.calls)).not.toContain('level');
+  });
+
+  it('says that it could not be read', async () => {
+    api.changeLtiTool.mockResolvedValue(clash);
+    api.fetchLtiTools.mockResolvedValue(no('unavailable', { reason: 'network' }));
+    expect(await changeTool(TOOL_ID, change, [])).toEqual({ kind: 'meanwhile', now: null });
+  });
+
+  it('keeps what was seen of the lines when the personal fields are sent too', async () => {
+    api.fetchLtiTools.mockResolvedValue(ok({ items: [anLtiTool({ allowedFields: [] })] }));
+    api.changeLtiTool.mockResolvedValue(ok(anLtiTool()));
+    await changeTool(TOOL_ID, { ...change, allowedFields: ['name'] }, []);
+    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, {
+      ...change,
+      allowedFields: ['name'],
+      was: { custom: {}, allowedFields: [] },
+    });
   });
 });
 

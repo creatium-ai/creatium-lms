@@ -28,6 +28,14 @@ how much is there, but not how much is left.
 **Addresses are in it as the author typed them.** If the address of a link has a key or a password in
 it, so has the file. Give the file only to people who may see that.
 
+## Books in written lessons
+
+The file keeps the chapter order, titles and pictures in the page JSON. Its optional `book` index
+(version 1) gives each chapter a stable ID, a level (1 or 2) and the zero-based position of its
+title heading. Use an LMS version that supports books to open or import one. A book holds up to
+100 entries with titles of up to 200 characters. All chapters together share the page limits of
+200,000 JSON characters, 50 pictures, 20 videos and 10 embeds. Books cannot include SCORM packages.
+
 ## What is not
 
 - Learners, their progress and scores, who the course is assigned to, and due dates.

@@ -32,6 +32,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/scorm/insert.ts nextVersion',
     'lesson-files/page-since.ts isWrittenSince',
     'lesson-pages/change.ts savePage',
+    'lesson-pages/change.ts rewrite',
     'lesson-pages/versions.ts beforeSave',
     'lesson-pages/versions.ts finishVersion',
     'lesson-pages/copy.ts copyHeld',

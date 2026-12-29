@@ -57,7 +57,14 @@ function Open(props: OpenProps): JSX.Element {
   );
   const writing = useWriting({ title, page, isCopy, onWritten });
   const hasSavedPage = page !== null && !isCopy && writing.title === title;
-  return <WritingScreen {...props} writing={writing} hasSavedPage={hasSavedPage} />;
+  return (
+    <WritingScreen
+      key={writing.book.current?.id}
+      {...props}
+      writing={writing}
+      hasSavedPage={hasSavedPage}
+    />
+  );
 }
 
 function NotOpen({ opened, onAgain, onLeave }: NotOpenProps): JSX.Element {

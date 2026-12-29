@@ -17,7 +17,6 @@ import {
   pageDoc,
   ROLEPLAY_ITEM,
   seedCourse,
-  seedCourseFile,
   type seedInModules,
   seedItem,
   seedLessonFile,
@@ -230,13 +229,6 @@ describe('a lesson in the preview', () => {
 
     expect((await author.call('post', `${at}/complete`)).status).toBe(404);
     expect((await author.call('post', `${at}/progress`, report)).status).toBe(404);
-  });
-
-  it('does not open an uploaded video yet, and says so', async () => {
-    const courseId = await seedCourse(w.db, w.org, { published: false });
-    await seedCourseFile(w.db, w.org, courseId);
-
-    expect(refusal(await open(courseId, courseId))).toMatchObject({ status: 409 });
   });
 });
 

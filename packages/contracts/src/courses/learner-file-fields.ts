@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-/** The original course CSV, in file order. */
+/**
+ * The course CSV when nobody chose, in file order. Scripts of others read these files by the place of
+ * a column: a new one goes at the end.
+ */
 export const DEFAULT_LEARNER_FIELDS = [
   'name',
   'team',
@@ -10,6 +13,7 @@ export const DEFAULT_LEARNER_FIELDS = [
   'overdue',
   'completedAt',
   'score',
+  'completedByHand',
 ] as const;
 
 export const LearnerFileField = z.enum([
@@ -29,6 +33,7 @@ export const LEARNER_FIELD_LABELS: Record<LearnerFileField, string> = {
   overdue: 'Late',
   completedAt: 'Finished (UTC)',
   score: 'Score',
+  completedByHand: 'Completed by hand',
   timeSpentSeconds: 'Time spent (seconds)',
   lastActivityAt: 'Last activity (UTC)',
 };

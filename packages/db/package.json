@@ -24,6 +24,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:companies": "tsc -p tsconfig.json && node dist/companies/main.js --address-from=../../.env",
+    "db:jobs": "tsc -p tsconfig.json && node dist/background-jobs/main.js --address-from=../../.env",
     "db:seed": "tsc -p tsconfig.json && node dist/sample-data/main.js load --address-from=../../.env",
     "db:seed:remove": "tsc -p tsconfig.json && node dist/sample-data/main.js remove --address-from=../../.env"
   },

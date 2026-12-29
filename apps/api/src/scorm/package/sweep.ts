@@ -9,6 +9,7 @@ import {
 } from '@open-lms/db';
 import { reasonOf } from '../../errors.js';
 import { type Log } from '../../http/request-context.js';
+import { jobSchedule } from '../../jobs/track.js';
 import { type ObjectStore } from '../../storage/object-store.js';
 
 const EVERY_MS = 15 * 60 * 1000;
@@ -30,7 +31,8 @@ async function removeOne(db: Database, store: ObjectStore, left: PackageLeftover
 }
 
 /** Removes the files of deleted packages from storage first, and then our record of them. */
-export async function sweepPackages(db: Database, store: ObjectStore, log: Log): Promise<void> {
+export async function sweepPackages(db: Database, store: ObjectStore, log: Log) {
+  let failed = 0;
   let removed = 0;
   for (const left of await packageLeftoversOf(db)) {
     const { storagePrefix } = left;
@@ -42,6 +44,7 @@ export async function sweepPackages(db: Database, store: ObjectStore, log: Log):
       if (err instanceof CompanyClosedError) {
         continue;
       }
+      failed += 1;
       log({
         level: 'error',
         msg: 'package files not removed',
@@ -54,26 +57,18 @@ export async function sweepPackages(db: Database, store: ObjectStore, log: Log):
   if (removed > 0) {
     log({ level: 'info', msg: 'files of deleted packages removed', packages: removed });
   }
+  return { succeeded: removed, failed };
 }
 
 /** Sweeps now and then every quarter of an hour. Safe on several API servers at once. */
 export function startPackageSweep(db: Database, store: ObjectStore, log: Log): () => void {
-  let running = false;
-  const sweep = async () => {
-    if (running) {
-      return;
-    }
-    running = true;
+  const work = async () => {
     try {
-      await sweepPackages(db, store, log);
+      return await sweepPackages(db, store, log);
     } catch (err) {
       log({ level: 'error', msg: 'package sweep failed', error: reasonOf(err) });
-    } finally {
-      running = false;
+      return { succeeded: 0, failed: 1 };
     }
   };
-  void sweep();
-  const timer = setInterval(() => void sweep(), EVERY_MS);
-  timer.unref();
-  return () => clearInterval(timer);
+  return jobSchedule({ db, name: 'package-files', log, everyMs: EVERY_MS, work });
 }

@@ -88,6 +88,7 @@ Read more: [Create a course](https://lms.creatium.com/docs/courses) ·
 - **Teams** show who reports where. A team can contain other teams. **Groups** are flat lists, for a
   cohort or a project.
 - **Assign** a course to a person, a team, a group or everyone. Whoever joins later gets it too.
+- **For many people at once,** [assign courses from a spreadsheet](docs/assign-from-a-spreadsheet.md).
 - **Due dates** can be a fixed day, or a number of days after each person gets the course.
 - **When someone leaves,** turn the account off. Their history is kept.
 
