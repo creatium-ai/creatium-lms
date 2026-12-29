@@ -2,6 +2,7 @@ import { openOrganisation } from '../company-access.js';
 import { and, asc, eq, exists, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import {
+  connectorApps,
   connectorConnections,
   connectorRecords,
   users,
@@ -12,7 +13,7 @@ import { type SealedKey } from './connections.js';
 
 /** Longer than a sync may run, so a second server only takes over from one that died. */
 export const SYNC_LEASE_MINUTES = 30;
-const SYNC_EVERY_MINUTES = 60;
+export const SYNC_EVERY_MINUTES = 60;
 const ROWS_PER_INSERT = 1000;
 
 export type ConnectorProblem = (typeof CONNECTOR_PROBLEMS)[number];
@@ -148,21 +149,38 @@ export function saveSync(
   });
 }
 
+// The admin may have entered a new secret while this sync still used the old one. Waits for a save
+// that is under way, so that one is never missed.
+async function isAppNewer(tx: Transaction, connection: DueConnection): Promise<boolean> {
+  const { organisationId, provider, nextSyncAt } = connectorConnections;
+  const began = sql`${nextSyncAt} - make_interval(mins => ${SYNC_LEASE_MINUTES})`;
+  const [app] = await tx
+    .select({ isNewer: sql<boolean>`${connectorApps.savedAt} > ${began}` })
+    .from(connectorApps)
+    .innerJoin(
+      connectorConnections,
+      and(eq(connectorApps.organisationId, organisationId), eq(connectorApps.provider, provider)),
+    )
+    .where(held(connection))
+    .for('share', { of: connectorApps });
+  return app?.isNewer ?? false;
+}
+
 /** Notes why a sync failed and keeps the records. Without `retry` it waits for the admin. */
-export async function failSync(
+export function failSync(
   db: Database,
   connection: DueConnection,
   problem: ConnectorProblem,
   retry: boolean,
 ): Promise<void> {
-  await db
-    .update(connectorConnections)
-    .set({
-      problem,
-      nextSyncAt: retry ? inMinutes(SYNC_EVERY_MINUTES) : null,
-      syncClaim: null,
-    })
-    .where(held(connection));
+  return db.transaction(async (tx) => {
+    const isOutdated = problem === 'app_refused' && (await isAppNewer(tx, connection));
+    const later = retry ? inMinutes(SYNC_EVERY_MINUTES) : null;
+    await tx
+      .update(connectorConnections)
+      .set({ problem, nextSyncAt: isOutdated ? sql`now()` : later, syncClaim: null })
+      .where(held(connection));
+  });
 }
 
 /** Stores the same provider key sealed with the install's new key. */

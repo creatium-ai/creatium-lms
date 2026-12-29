@@ -1,8 +1,21 @@
-import { and, desc, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  exists,
+  gt,
+  isNotNull,
+  isNull,
+  lte,
+  notExists,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { type Transaction } from '../audit.js';
 import { connectorConnections } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { stillWanted } from './sync.js';
+import { stillWanted, SYNC_EVERY_MINUTES } from './sync.js';
 
 interface AppChange {
   provider: string;
@@ -59,21 +72,33 @@ export async function endOthers(tx: Transaction, organisationId: string, change:
 }
 
 /**
- * Whether the provider refused the app itself at the latest read of `these` connections. The next
- * read is planned from the last one, so the one planned last was read last. One account's own
- * trouble, or a provider that is down, says nothing about the app.
+ * Whether the provider refused the app itself for any of `these` connections, and nobody at the
+ * company could be read through it since. A refused one is planned a fixed time after it failed,
+ * which gives when that was. One that is due again or being read keeps its failure until it is read.
  */
 export function isAppRefused(db: Database, these: SQL | undefined): SQL<boolean> {
-  const { problem, lastSyncedAt, nextSyncAt, syncClaim } = connectorConnections;
-  const refused = eq(problem, 'app_refused');
-  const latest = db
-    .select({ refused: sql`${problem} is not null` })
+  const { organisationId, provider, problem, nextSyncAt, syncClaim } = connectorConnections;
+  const other = alias(connectorConnections, 'other');
+  const failedAt = sql`${nextSyncAt} - make_interval(mins => ${SYNC_EVERY_MINUTES})`;
+  const readSince = db
+    .select({ id: other.id })
+    .from(other)
+    .where(
+      and(
+        eq(other.organisationId, organisationId),
+        eq(other.provider, provider),
+        isNotNull(other.userId),
+        gt(other.lastSyncedAt, failedAt),
+      ),
+    );
+  const isWaiting = or(isNotNull(syncClaim), lte(nextSyncAt, sql`now()`));
+  const refused = db
+    .select({ id: connectorConnections.id })
     .from(connectorConnections)
-    .where(and(these, stillWanted(db), or(refused, and(isNull(problem), isNotNull(lastSyncedAt)))))
-    // One that is being read right now still shows the read before.
-    .orderBy(desc(isNull(syncClaim)), desc(nextSyncAt))
-    .limit(1);
-  return sql<boolean>`coalesce((${latest}), false)`;
+    .where(
+      and(these, eq(problem, 'app_refused'), stillWanted(db), or(isWaiting, notExists(readSince))),
+    );
+  return sql<boolean>`${exists(refused)}`;
 }
 
 /** The app was saved again, so those it was refused for are read at once and not in an hour. */
@@ -84,12 +109,13 @@ export async function readRefusedAgain(
 ): Promise<void> {
   await tx
     .update(connectorConnections)
-    .set({ problem: null, nextSyncAt: sql`now()` })
+    .set({ nextSyncAt: sql`now()` })
     .where(
       and(
         eq(connectorConnections.organisationId, organisationId),
         eq(connectorConnections.provider, provider),
         eq(connectorConnections.problem, 'app_refused'),
+        // One that is being read now sees by itself that the app is newer.
         isNull(connectorConnections.syncClaim),
       ),
     );

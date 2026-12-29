@@ -6,7 +6,7 @@ export interface Source {
   name: string;
   added: boolean;
   lastSyncedAt: string | null;
-  /** The provider refused the app itself at the latest read. */
+  /** The provider refused the app itself, and nobody was read through it since. */
   refused: boolean;
   people: number;
   clientId: string | null;

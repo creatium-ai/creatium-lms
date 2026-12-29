@@ -155,6 +155,18 @@ describe('connecting an app', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Client ID').value).toBe('two words');
   });
 
+  it('says that a refused app is tried again once it is saved', async () => {
+    answer({ ...added, refused: true });
+    vi.mocked(turnOnAction).mockResolvedValue({ kind: 'done' });
+    await open();
+    choose('Google Drive', 'Edit');
+    type('Client secret', 'word');
+    click('Save');
+    expect((await screen.findByRole('status')).textContent).toMatch(
+      /^Google Drive is saved\. It is/,
+    );
+  });
+
   it('warns while another client ID is typed that people have to connect again', async () => {
     answer(added);
     await open();

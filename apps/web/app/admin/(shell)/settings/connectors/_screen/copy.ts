@@ -47,6 +47,12 @@ export function notWorkingText(source: Source): string | null {
   return source.refused || isLost(source) ? 'Not working' : null;
 }
 
+/** Said once a change to one that was on already is saved. */
+export const savedText = ({ name, refused }: Source): string =>
+  refused
+    ? `${name} is saved. It is tried again now, so look at its card in a minute.`
+    : `${name} is saved.`;
+
 export const addedText = ({ name }: Source): string =>
   `${name} is added. Connect your own account to check that it works.`;
 
