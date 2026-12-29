@@ -10,6 +10,8 @@ export type Turns = Record<'icon' | 'logo' | keyof BrandLook, number> & {
   pictures?: Partial<Record<'logo' | 'icon', boolean>>;
 };
 
+export const newTurns = (): Turns => ({ logo: 0, icon: 0, mainColor: 0, accentColor: 0 });
+
 /** A setup draft can already have choices from a reload or a previous visit to the step. */
 function keepDraft(draft: BrandDraft, edits: Turns) {
   const { look, pictures } = draft.unsaved;
@@ -105,7 +107,7 @@ export function manualDraft(
     },
     undo() {
       clear();
-      edits.current = { logo: 0, icon: 0, mainColor: 0, accentColor: 0 };
+      edits.current = newTurns();
       draft.undo();
     },
   };

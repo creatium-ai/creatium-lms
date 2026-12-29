@@ -55,7 +55,9 @@ it('keeps the logo when the tab icon does not fit and names what was lost', asyn
   read();
   await result();
   reload();
-  expect(screen.getByRole('alert').textContent).toContain('Your tab icon was too large');
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Your tab icon was too large to keep in this tab. Read your website again.',
+  );
   press('Continue');
   await content();
   expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('logo', logo);

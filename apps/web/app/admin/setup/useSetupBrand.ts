@@ -1,8 +1,9 @@
 import { BrandLook, PictureBody, type LearnerThemeId } from '@open-lms/contracts';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import type { BrandView } from '../../_api/brand';
 import { useBrand, type BrandDraft, type Unsaved } from '../(shell)/brand/_screen/use-brand';
+import { newTurns, type Turns } from '../(shell)/brand/_screen/website-edits';
 import { useKeptDraft } from './useKeptDraft';
 
 /** The pictures setup asks for. */
@@ -61,6 +62,8 @@ const choicesIn = ({ look, pictures }: Unsaved): readonly SetupChoice[] =>
   );
 
 export interface SetupBrand extends BrandDraft {
+  /** The wizard stays mounted when the brand step closes. */
+  websiteEdits: React.RefObject<Turns>;
   /** What saving was tried of and failed. Skip keeps it, so it can still be saved at the end. */
   notSaved: readonly SetupChoice[];
   /** Saving was asked for and did not happen. */
@@ -108,22 +111,30 @@ export function useSetupBrand(
 ): SetupBrand {
   // A rejected icon cannot be retried. Reload should show the current one.
   const brand = useBrand(current, fallback, { discardConflictingIcon: true });
+  const websiteEdits = useRef(newTurns());
+  const savedEdits = useRef(newTurns());
   const { lost, tried, keepOnSkip, settle } = useKeptBrand(owner, brand);
   const publish = async () => {
     const isSaved = await brand.publish();
     if (isSaved) {
+      // Only the logo and main color can be picked by hand in setup.
+      const { logo, mainColor } = websiteEdits.current;
+      savedEdits.current = { ...newTurns(), logo, mainColor };
+      websiteEdits.current = { ...savedEdits.current };
       settle();
     }
     return isSaved;
   };
   const skip = () => {
     if (!tried) {
+      websiteEdits.current = { ...savedEdits.current };
       brand.reset();
       settle();
     }
   };
   return {
     ...brand,
+    websiteEdits,
     lost,
     notSaved: tried ? choicesIn(brand.unsaved) : [],
     keepOnSkip,

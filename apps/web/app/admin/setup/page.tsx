@@ -120,7 +120,7 @@ export default async function Setup({ searchParams }: PageProps = {}) {
   return (
     <>
       <LmsTab id={organisationId} />
-      <OrganizationIcon key={organisationId} icon={brand.icon} logo={brand.logo} />
+      <OrganizationIcon key={`icon-${organisationId}`} icon={brand.icon} logo={brand.logo} />
       <SetupWizard
         key={organisationId}
         organisationId={organisationId}

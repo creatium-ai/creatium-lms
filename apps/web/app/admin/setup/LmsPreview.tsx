@@ -13,7 +13,6 @@ import * as S from './preview-styles';
 export interface LmsPreviewProps {
   company: string;
   logo: string | null;
-  icon?: string | null;
   look: BrandLook;
   /** The learner home picture. Null: a photo of ours. */
   picture: string | null;
@@ -47,12 +46,11 @@ export function LmsPreview(props: LmsPreviewProps): JSX.Element {
     <S.Mini data-large={large ? '' : undefined} style={colorsOf(look)}>
       <S.Bar aria-hidden="true">
         <S.Company>
-          {props.icon ? <img src={props.icon} alt="" width={16} height={16} /> : null}
           {logo ? (
             <img src={logo} alt="" />
           ) : (
             <>
-              {props.icon ? null : <BookMark size={24} />}
+              <BookMark size={24} />
               <span>{company}</span>
             </>
           )}

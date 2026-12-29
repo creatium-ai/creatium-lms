@@ -7,7 +7,7 @@ import type { BrandDraft } from './use-brand';
 import { suggestBrand, suggestPictures } from './website';
 import { withSecond } from './palettes';
 import { summary, type Found } from './website-summary';
-import { manualDraft, startLookup, type Turns } from './website-edits';
+import { manualDraft, newTurns, startLookup, type Turns } from './website-edits';
 import { failureOf } from './copy';
 
 const problems = {
@@ -150,12 +150,13 @@ export type Website = ReturnType<typeof useWebsite>['site'];
 
 /** Retire a lookup on edit or Undo. Keep independent turns for manual changes,
  * including a file chosen but still being decoded, or a color changed back. */
-export function useWebsite(draft: BrandDraft, page: 'brand' | 'setup' = 'brand') {
-  const setup = page === 'setup';
+export function useWebsite(draft: BrandDraft, setupEdits?: React.RefObject<Turns>) {
+  const setup = setupEdits !== undefined;
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [found, setFound] = useState<Found>();
-  const turns = useRef<Turns>({ logo: 0, icon: 0, mainColor: 0, accentColor: 0 });
+  const localEdits = useRef(newTurns());
+  const turns = setupEdits ?? localEdits;
   const { running, stop } = useRunning(setLoading);
   function edit(value: string) {
     stop();

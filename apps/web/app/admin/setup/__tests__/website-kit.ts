@@ -37,7 +37,7 @@ const colors = {
   card: null,
   text: null,
 };
-const site = { colors, strongest: [], headingFont: null, bodyFont: null, corners: null };
+export const site = { colors, strongest: [], headingFont: null, bodyFont: null, corners: null };
 const live = { ...PLAIN, look, logo: '/logo', icon: '/icon' };
 const key = 'open-lms.setup-brand.v1';
 const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Company website' });

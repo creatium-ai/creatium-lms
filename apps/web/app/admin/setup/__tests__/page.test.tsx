@@ -45,6 +45,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it('opens setup without duplicate React keys', async () => {
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
+  const errors = vi.spyOn(console, 'error');
+  try {
+    renderInTheme(await Setup());
+    expect(errors.mock.calls.map(([message]) => message)).not.toContainEqual(
+      expect.stringContaining('same key'),
+    );
+  } finally {
+    errors.mockRestore();
+  }
+});
+
 it.each<[MeResult, string]>([
   [signedInAs(), 'You do not have admin access'],
   [signedInAs('manager'), 'You do not have access to this page'],

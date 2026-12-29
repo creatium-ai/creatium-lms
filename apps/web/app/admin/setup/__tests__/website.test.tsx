@@ -20,7 +20,7 @@ it('reads on Enter, previews the draft, then saves all four choices on Continue'
   expect(screen.queryByText(/photos/i)).toBeNull();
   expect(button('Your own color, #123456')).toBeTruthy();
   const preview = screen.getByText('Welcome, Ria').closest('[style*="--brand"]');
-  expect(preview?.innerHTML).toContain(icon.data);
+  expect(preview?.innerHTML).not.toContain(icon.data);
   expect(preview?.innerHTML).toContain(logo.data);
   expect(preview?.getAttribute('style')).toContain(look.accentColor);
   expect(changeLookAction).not.toHaveBeenCalled();
@@ -115,6 +115,21 @@ it.each(['before', 'during'])(
     expect(changeLookAction).toHaveBeenCalledWith(chosen);
   },
 );
+
+it('uses the same alert color for website and name errors', async () => {
+  vi.mocked(suggestBrand).mockResolvedValue({ kind: 'failed' });
+  vi.mocked(suggestPictures).mockResolvedValue({ kind: 'failed' });
+  openWizard('', { initial: { ...FRESH, slug: null, name: 'My organization' } });
+  read();
+  const error = await screen.findByText(/could not read this website/);
+  expect(error.getAttribute('role')).toBe('alert');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Company name' }), {
+    target: { value: 'x'.repeat(81) },
+  });
+  press('Continue');
+  const nameError = await screen.findByText(/Use 1 to 80 letters/);
+  expect(getComputedStyle(error).color).toBe(getComputedStyle(nameError).color);
+});
 
 it('reports failure and allows Continue', async () => {
   vi.mocked(suggestBrand).mockResolvedValue({ kind: 'failed' });

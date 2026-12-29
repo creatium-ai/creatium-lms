@@ -36,8 +36,6 @@ export const SetupRow = styled('div')(({ theme: { maker, typography } }) => ({
     alignItems: 'baseline',
     alignContent: 'start',
     columnGap: maker.space.xs,
-    // Reserve a second line where the longest summary may wrap below the label.
-    '@media (max-width: 419px)': { minHeight: 38 },
   },
   '& label': {
     ...typography.fieldLabel,
@@ -51,7 +49,7 @@ export const SetupRow = styled('div')(({ theme: { maker, typography } }) => ({
     marginInlineStart: 'auto',
     textAlign: 'right',
   },
-  '& [role="alert"]': { gridColumn: '1 / -1' },
+  '& [role="alert"]': { gridColumn: '1 / -1', color: maker.input.color.messageError },
   '@media (max-width: 479px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
 }));
 
@@ -92,7 +90,6 @@ export const Result = styled('div')(({ theme }) => ({
 }));
 export const Detail = styled('div')(({ theme }) => ({
   ...theme.typography.bodySm,
-  color: theme.maker.text.secondary,
 }));
 
 export const Picker = styled(Dialog)(({ theme }) => {

@@ -108,7 +108,6 @@ function Preview({ brand, name, preview, standard, busy }: PreviewProps): JSX.El
       {...preview}
       company={name?.typed.trim() || preview.company}
       logo={brand.pictures.logo}
-      icon={brand.pictures.icon}
       look={brand.look}
       picture={brand.pictures.background ?? standard}
       corner={
@@ -166,7 +165,7 @@ function useSave(brand: SetupBrand, name: NameDraft | null, onNext: () => void) 
 /** The logo and the color, with the company's own LMS next to them as they change. */
 export function BrandStep(props: BrandStepProps): JSX.Element {
   const { brand, name, preview, standard, onNext, onSkip, canReadWebsite, ...frame } = props;
-  const { brand: draft, site } = useWebsite(brand, 'setup');
+  const { brand: draft, site } = useWebsite(brand, brand.websiteEdits);
   const { saving, save } = useSave(brand, name, onNext);
   const busy = saving || brand.busy || (name?.busy ?? false);
   const gone = brand.lost.length > 0 ? C.lost(brand.lost) : null;
