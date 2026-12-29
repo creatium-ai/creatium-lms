@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { recordAudit } from '../audit.js';
 import { recordConsent } from '../consents.js';
 import { type PeoplePolicy } from '../people/index.js';
+import { detailsRevision } from '../courses/details-revision.js';
 import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
@@ -124,6 +125,18 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .returning();
   const module = await seedModule(db, { organisationId: org, courseId: divided.id });
   await seedItem(db, module);
+  await db.insert(schema.waitingCourseChanges).values({
+    organisationId: org,
+    courseId: course.id,
+    about: 'details',
+    change: {
+      kind: 'details',
+      params: { courseId: course.id },
+      body: { detailsRevision: detailsRevision(course), title: 'Real new name' },
+    },
+    askedBy: lead,
+    via: 'claude',
+  });
   const { pageId } = await seedPage(db, org);
   await seedItem(db, module, 1, { ...PAGE_ITEM, pageId });
   await db.insert(schema.libraryItems).values({ ...LINK_ITEM, organisationId: org });

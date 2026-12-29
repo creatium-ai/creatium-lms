@@ -8,7 +8,7 @@ import {
   ModuleParams,
 } from '@open-lms/contracts';
 import { type Api } from '../http/route.js';
-import { type Answer, answerTo, type DraftNeeds } from './draft-answers.js';
+import { type Answer, answerTo, type DraftNeeds, orWaits } from './draft-answers.js';
 import { registerDraftLessons } from './draft-lessons.js';
 import { addModuleTool, changeModuleTool, updateDetailsTool } from './draft-tools.js';
 
@@ -23,7 +23,7 @@ function registerDetails(api: Api, answer: Answer): void {
     access: ACCESS,
     params: CourseParams,
     body: DraftDetailsBody,
-    response: ChangedDetails,
+    response: orWaits(ChangedDetails),
     errors: ['not_found', 'conflict'],
     mcp: updateDetailsTool,
     handler: (input) => answer(input, { kind: 'details', params: input.params, body: input.body }),
@@ -37,7 +37,7 @@ function registerNewModule(api: Api, answer: Answer): void {
     access: ACCESS,
     params: CourseParams,
     body: DraftModuleBody,
-    response: ChangedModule,
+    response: orWaits(ChangedModule),
     errors: OF_MODULES,
     mcp: addModuleTool,
     handler: (input) =>
@@ -52,7 +52,7 @@ function registerModule(api: Api, answer: Answer): void {
     access: ACCESS,
     params: ModuleParams,
     body: DraftModuleChangeBody,
-    response: ChangedModule,
+    response: orWaits(ChangedModule),
     errors: OF_MODULES,
     mcp: changeModuleTool,
     handler: (input) => answer(input, { kind: 'module', params: input.params, body: input.body }),

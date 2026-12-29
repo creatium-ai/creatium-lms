@@ -3,13 +3,19 @@ import { ApiError } from '../errors.js';
 const readAgain = (what: string, tool: string): string =>
   `Someone changed ${what} after you read it, so nothing was saved. Read it again with ${tool} and start from there`;
 
-/** What an assistant is told, so it can tell the person or try again the right way. */
-export const REFUSALS = {
-  published: () =>
-    new ApiError(
+/** Told from every other refusal: a change to a published course can wait for a person. */
+export class CourseIsPublished extends ApiError {
+  constructor() {
+    super(
       'conflict',
       'This course is published and people may be learning from it, so nothing was saved. Only a person can change it, in the LMS',
-    ),
+    );
+  }
+}
+
+/** What an assistant is told, so it can tell the person or try again the right way. */
+export const REFUSALS = {
+  published: () => new CourseIsPublished(),
   detailsChanged: () =>
     new ApiError('conflict', readAgain('the details of this course', 'get_course_content')),
   modulesChanged: () =>

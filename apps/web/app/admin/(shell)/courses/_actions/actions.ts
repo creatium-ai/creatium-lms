@@ -39,6 +39,7 @@ import {
   type ModulesAnswer,
 } from './modules';
 import { changeTool, type ChangeToolResult } from './tool';
+import { decideOnWaiting, type DecideResult } from './waiting';
 import type { Found } from '../../people/_pick/find';
 import type { Enrolled } from '../_enrol/rounds';
 
@@ -165,4 +166,12 @@ export async function unassignCourseAction(
   ruleId: unknown,
 ): Promise<UnassignResult> {
   return unassignCourse(courseId, ruleId);
+}
+
+export async function decideOnWaitingAction(
+  courseId: unknown,
+  changeId: unknown,
+  decision: unknown,
+): Promise<DecideResult> {
+  return decideOnWaiting(courseId, changeId, decision);
 }

@@ -11,7 +11,7 @@ import {
   DraftPageParams,
 } from '@open-lms/contracts';
 import { type Api } from '../http/route.js';
-import { type Answer } from './draft-answers.js';
+import { type Answer, orWaits } from './draft-answers.js';
 import {
   addLinkLessonTool,
   addPageLessonTool,
@@ -36,7 +36,7 @@ function registerPageLesson(api: Api, answer: Answer): void {
     access: ACCESS,
     params: CourseParams,
     body: DraftPageLessonBody,
-    response: AddedPageLesson,
+    response: orWaits(AddedPageLesson),
     errors: OF_LESSONS,
     mcp: addPageLessonTool,
     handler: (input) =>
@@ -51,7 +51,7 @@ function registerLinkLesson(api: Api, answer: Answer): void {
     access: ACCESS,
     params: CourseParams,
     body: DraftLinkBody,
-    response: ChangedLesson,
+    response: orWaits(ChangedLesson),
     errors: OF_LESSONS,
     mcp: addLinkLessonTool,
     handler: (input) =>
@@ -66,7 +66,7 @@ function registerLesson(api: Api, answer: Answer): void {
     access: ACCESS,
     params: DraftLessonParams,
     body: DraftLessonBody,
-    response: ChangedLesson,
+    response: orWaits(ChangedLesson),
     errors: OF_LESSONS,
     mcp: changeLessonTool,
     handler: (input) => answer(input, { kind: 'lesson', params: input.params, body: input.body }),
@@ -80,7 +80,7 @@ function registerPage(api: Api, answer: Answer): void {
     access: ACCESS,
     params: DraftPageParams,
     body: DraftPageBody,
-    response: ChangedPage,
+    response: orWaits(ChangedPage),
     errors: ['not_found', 'conflict', 'page_changed'],
     mcp: updatePageLessonTool,
     handler: (input) => answer(input, { kind: 'page', params: input.params, body: input.body }),

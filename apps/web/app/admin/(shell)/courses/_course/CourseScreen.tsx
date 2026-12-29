@@ -19,6 +19,8 @@ import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
 import type { ToolChoicesView } from '../_tool/load';
+import type { WaitingView } from '../_waiting/load';
+import { WaitingChanges } from '../_waiting/WaitingChanges';
 import type { Abilities } from './abilities';
 import type { ConnectOffer } from '../../../../_mcp/offer';
 import { CourseHero } from './CourseHero';
@@ -89,9 +91,13 @@ export interface CourseScreenProps {
   mark: Mark;
   /** Those that can change the course. Null or left out where there are none. */
   assistants?: ConnectOffer | null;
+  /** What assistants asked for in the course, and nobody decided on yet. */
+  waiting?: WaitingView;
   /** The company's own address, for the link that is copied. */
   address?: string | null;
 }
+
+const NONE: WaitingView = [];
 
 const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === content?.kind);
 
@@ -188,7 +194,10 @@ function OneCourse(props: OneCourseProps): JSX.Element {
         first={firstTab(props)}
         learners={peopleOf(props)}
         course={
-          <CoursePanel {...shared} objectives={course.objectives} assistants={props.assistants} />
+          <>
+            <WaitingChanges courseId={course.id} waiting={props.waiting ?? NONE} />
+            <CoursePanel {...shared} objectives={course.objectives} assistants={props.assistants} />
+          </>
         }
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}

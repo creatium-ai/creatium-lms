@@ -370,6 +370,29 @@ read. The order is safe the other way round: a scope that is registered and not 
 asked for. That is why `MCP_EDIT_ENABLED` is a setting of its own: an installation that has
 `MCP_WRITE_ENABLED` on already goes on as before after an upgrade.
 
+### A published course
+
+People may be learning from a published course, so no tool changes one. The tools that change a draft,
+with the same scope (`mcp:edit`) and the same switches, answer that the
+change waits (`waiting`, with its id), and the course stays as it is. In the web app the course page
+says that a change is waiting. A person sees old and new beside each other and applies or discards it.
+
+- **Table:** `waiting_course_changes` keeps the change as it was sent, who asked, through which
+  assistant, and what it was made from. A course has at most one waiting change of its details, one of
+  its modules and lessons, and one of each page, and 20 in all.
+- **Routes:** `GET /courses/:courseId/waiting-changes`, and `POST` to `…/:changeId/apply` or
+  `…/:changeId/discard`, for whoever has `courses.manage`. None is a tool, and an assistant's token is
+  refused there. They work while assistants are switched off.
+- **Apply** is the editor's own save, with its checks, locks and audit records. It is refused when the
+  course was changed since. The save and the decision are one transaction, so a change is applied once,
+  and whoever presses second hears what became of it.
+- **Kept** for 30 days after it was asked for or decided on. It goes with its course, and stays behind
+  when the company moves to another server.
+- **Audit log:** `course.change_waiting`, then `course.change_applied` or `course.change_discarded`. The
+  last two name the person who decided, with the assistant and whoever asked in the details.
+
+Code: `apps/api/src/waiting-changes/` and `packages/db/src/courses/waiting/`.
+
 ## Organization access
 
 The installation switch is the upper limit. A missing organization policy preserves the

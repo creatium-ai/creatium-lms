@@ -15,6 +15,7 @@ import type {
   PersonCourse,
   RenameCategoryBody,
   ReportCourse,
+  WaitingChange,
 } from '@open-lms/contracts';
 import {
   addModuleBehind,
@@ -86,6 +87,7 @@ import { progressReach } from './progress-reach.ts';
 import { renameCategory } from './rename-category.ts';
 import { scoredClasses } from './scored-class.ts';
 import { teamClasses } from './team-classes.ts';
+import { askThroughAssistant, decideOnWaiting, listWaiting } from './waiting-changes.ts';
 
 /** What a test can make the course routes do for one token (see helpers/courses-api.ts). */
 export type CoursesControl =
@@ -98,6 +100,8 @@ export type CoursesControl =
   | { op: 'add_module'; id: string; title: string }
   /** Someone else uploads another file in place of a course's video. */
   | { op: 'replace_file'; id: string; fileName: string }
+  /** An assistant asks for changes of a published course. */
+  | { op: 'ask'; id: string; changes: WaitingChange[] }
   /** Someone else makes a draft with nothing in it. */
   | { op: 'draft'; id: string; title: string }
   /** Some people were tested in two of the courses. */
@@ -698,6 +702,19 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    pattern: at(`${ONE}/waiting-changes`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => listWaiting(call.token, course.id)),
+  },
+  {
+    method: 'POST',
+    pattern: at(`${ONE}/waiting-changes/([^/]+)/(apply|discard)`),
+    access: MANAGE,
+    run: (call, [id, change, decision]) =>
+      withCourse(call, id, (course) => decideOnWaiting(call.token, course, change, decision)),
+  },
+  {
+    method: 'GET',
     pattern: at('/deleted-courses'),
     access: MANAGE,
     run: ({ state, query }) => pageOf(listDeleted(state.deleted, query.get('search')), query),
@@ -961,9 +978,14 @@ const isSwitch = (
   command: CoursesControl,
 ): command is Extract<CoursesControl, { op: keyof typeof SWITCHES }> => command.op in SWITCHES;
 
-type CourseCommand = Extract<CoursesControl, { op: 'add_module' | 'replace_file' }>;
+type CourseCommand = Extract<CoursesControl, { op: 'add_module' | 'replace_file' | 'ask' }>;
 
-/** Someone else changes one course. */
+const COURSE_COMMANDS: readonly string[] = ['add_module', 'replace_file', 'ask'];
+
+const isCourseCommand = (command: CoursesControl): command is CourseCommand =>
+  COURSE_COMMANDS.includes(command.op);
+
+/** Someone else changes one course, or an assistant asks for that. */
 function changeBehind(token: string, command: CourseCommand): void {
   const course = courseNow(token, command.id);
   if (!course) {
@@ -971,6 +993,8 @@ function changeBehind(token: string, command: CourseCommand): void {
   }
   if (command.op === 'add_module') {
     addModuleBehind(token, course, command.title);
+  } else if (command.op === 'ask') {
+    askThroughAssistant(token, course.id, command.changes);
   } else if (course.content?.kind === 'video' && course.content.file) {
     const file = { ...course.content.file, videoId: randomUUID(), fileName: command.fileName };
     const updatedAt = new Date().toISOString();
@@ -995,7 +1019,7 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
   } else if (command.op === 'score') {
     state.enrolments.push(...scoredClasses([GRACE, ...peopleNow(token).slice(-CROWD)]));
-  } else if (command.op === 'add_module' || command.op === 'replace_file') {
+  } else if (isCourseCommand(command)) {
     changeBehind(token, command);
   } else {
     takeAway(state, command);

@@ -66,12 +66,11 @@ export interface CoursePanelProps {
 
 /** The ways to change what the course is made of. */
 function Ways({ course, content, assistants }: CoursePanelProps): JSX.Element {
+  const { title, published } = course;
   const lessons = contentsOf(content)?.length ?? 0;
   return (
     <S.Ways>
-      {assistants ? (
-        <EditWithAssistant {...assistants} title={course.title} lessons={lessons} />
-      ) : null}
+      {assistants ? <EditWithAssistant {...assistants} {...{ title, published, lessons }} /> : null}
       <EditLink href={contentPath(course.id)}>Edit content</EditLink>
     </S.Ways>
   );

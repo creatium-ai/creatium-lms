@@ -128,6 +128,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     'organisation',
     { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
   ],
+  'course.change_waiting': ['course', { changeId: ID }],
+  'course.change_applied': ['course', { changeId: ID, assistant: 'claude', askedBy: ID }],
+  'course.change_discarded': ['course', { changeId: ID, assistant: 'chatgpt' }],
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
@@ -338,6 +341,19 @@ describe('the details of a record', () => {
     const within = { ...subject, name: 'Fire safety' };
     expect(detailLines({ details: { copiedFrom: ID }, subject, within })).toEqual([
       'Copied from: Fire safety',
+    ]);
+  });
+
+  it('says where a change came from that a person decided on', () => {
+    const subject = { type: 'course', id: ID, name: 'Safety', status: 'active' } as const;
+    const within = { type: 'person', id: ID, name: 'Asha Rao', status: 'active' } as const;
+    const details = { changeId: ID, assistant: 'claude', askedBy: ID };
+    expect(detailLines({ details, subject, within })).toEqual([
+      'Asked for in: Claude',
+      'Asked for by: Asha Rao',
+    ]);
+    expect(linesOf({ changeId: ID, assistant: 'chatgpt' }, {}, 'course')).toEqual([
+      'Asked for in: ChatGPT',
     ]);
   });
 

@@ -67,7 +67,8 @@ export function placeOf(modules: Modules, moduleId: string, position?: number): 
 export const withItem = (modules: Modules, place: Place, item: SavedItem): SavedModule[] =>
   withItems(modules, place.module, (items) => inserted(items, place.item, item));
 
-function find(modules: Modules, lessonId: string): Place | undefined {
+/** Where a lesson is. Undefined when the course has no such lesson. */
+export function lessonPlace(modules: Modules, lessonId: string): Place | undefined {
   for (const [module, { items }] of modules.entries()) {
     const item = items.findIndex(({ id }) => isId(id, lessonId));
     if (item >= 0) {
@@ -89,7 +90,7 @@ export function withChangedItem(
   lessonId: string,
   { title, moduleId, position }: ItemChange,
 ): { modules: SavedModule[]; place: Place } | 'no_lesson' | 'no_module' {
-  const from = find(modules, lessonId);
+  const from = lessonPlace(modules, lessonId);
   if (!from) {
     return 'no_lesson';
   }

@@ -15,13 +15,17 @@ export function newAction(action: string): string | null {
 const startingWith = (...prefixes: string[]): AuditAction[] =>
   AuditAction.options.filter((action) => prefixes.some((prefix) => action.startsWith(prefix)));
 
+const OF_ASSISTANTS = startingWith('mcp.', 'course.change_');
+
 /** The kinds of change the log can be filtered by. Every action is in exactly one. */
 export const ACTION_GROUPS = {
   people: startingWith('person.'),
   roles: startingWith('role.', 'unit.role_', 'group_role_mapping.'),
   units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_'),
   groups: startingWith('group.'),
-  courses: startingWith('course.', 'video_upload.'),
+  courses: startingWith('course.', 'video_upload.').filter(
+    (action) => !OF_ASSISTANTS.includes(action),
+  ),
   library: startingWith('library_item.'),
   captions: startingWith('video_captions.'),
   // Learning paths have no pages any more. What was done to them gave people courses.
@@ -33,7 +37,7 @@ export const ACTION_GROUPS = {
   tools: startingWith('lti_'),
   organisation: startingWith('organisation.'),
   email: startingWith('mail_settings.', 'course_emails.', 'reminders.'),
-  mcp: startingWith('mcp.'),
+  mcp: OF_ASSISTANTS,
   ai: startingWith('context_policy.', 'ai_provider.', 'creatium.'),
 } as const;
 export type ActionGroup = keyof typeof ACTION_GROUPS;

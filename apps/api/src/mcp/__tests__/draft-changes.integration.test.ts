@@ -17,7 +17,7 @@ beforeAll(async () => {
 });
 afterAll(() => w.close());
 
-const { courses, auditEvents, mcpSettings } = schema;
+const { auditEvents, mcpSettings } = schema;
 
 const done = async (name: string, args: object) => {
   const { failed, text, body } = await author.call(name, args);
@@ -29,8 +29,6 @@ const outline = async (courseId: string) =>
     title,
     ...lessons.map((lesson) => lesson.title),
   ]);
-const publish = (courseId: string) =>
-  w.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
 
 describe('who can change a draft from a chat', () => {
   it('lists the tools for who makes courses, and says which write over something', async () => {
@@ -48,7 +46,7 @@ describe('who can change a draft from a chat', () => {
     ]);
     for (const { annotations, description } of tools) {
       expect(annotations).toMatchObject({ readOnlyHint: false });
-      expect(description).toMatch(/not published/);
+      expect(description).toMatch(/In a published course it waits until a person applies it/);
     }
   });
 
@@ -207,21 +205,6 @@ describe('what each tool changes', () => {
 });
 
 describe('what no tool does', () => {
-  it('changes a published course: it says why, and nothing is saved', async () => {
-    const draft = await w.draft();
-    const calls = await callsOn(author, draft);
-    // After the read, so the revisions are still the right ones.
-    await publish(draft.courseId);
-    const before = await author.read(draft.courseId);
-    for (const [name, args] of calls) {
-      const { failed, body } = await author.call(name, args);
-      expect(failed, name).toBe(true);
-      expect(body.error, name).toMatchObject({ code: 'conflict' });
-      expect(body.error?.message, name).toMatch(/published.*in the LMS/);
-    }
-    expect(await author.read(draft.courseId)).toEqual(before);
-  });
-
   it('changes a course that was deleted after the read, and the course can come back as it was', async () => {
     const draft = await w.draft();
     const calls = await callsOn(author, draft);

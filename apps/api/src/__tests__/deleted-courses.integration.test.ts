@@ -78,10 +78,11 @@ it('does not stop the sweep of pages when the database fails it', async () => {
   const closed = await openTestDb();
   await closed.close();
   const stop = startPageSweep(closed.db, (line) => void lines.push(line));
-  await vi.waitFor(() => expect(lines).toHaveLength(2));
+  await vi.waitFor(() => expect(lines).toHaveLength(3));
   stop();
   expect(lines.map(({ msg }) => msg)).toEqual([
     'deleted course sweep failed',
     'lesson page sweep failed',
+    'course change sweep failed',
   ]);
 });

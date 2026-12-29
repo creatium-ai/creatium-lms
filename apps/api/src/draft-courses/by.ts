@@ -11,6 +11,8 @@ export interface By {
   requestId: string;
   log: Log;
   lti: () => LtiContext;
+  /** A person applies it in the LMS, so it goes to a published course too. */
+  mayChangePublished?: true;
 }
 
 export type ChangeKind = DraftChange['kind'];

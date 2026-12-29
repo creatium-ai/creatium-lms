@@ -4,6 +4,7 @@ import { aCoach, aCourse, aToolCourse, COURSE_ID } from '../../../../../../test/
 import { signedInAs } from '../../../../../../test/me';
 import { theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
+import { aWaitingChange } from '../../../../../../test/waiting-changes';
 import { fetchToolChoices } from '../../../../../_api/lti-tools';
 import { loadMe } from '../../../../../_api/me';
 import { loadAssigned } from '../../_assigned/load';
@@ -13,6 +14,7 @@ import { loadCourseView } from '../../_course/load';
 import { loadLearners } from '../../_learners/load';
 import { loadMayRead } from '../../_mayread/load';
 import { loadModules } from '../../_modules/load';
+import { loadWaiting } from '../../_waiting/load';
 import CoursePage from '../page';
 
 vi.mock('next/navigation', () => ({
@@ -28,6 +30,7 @@ vi.mock('../../_course/load', () => ({ loadCourseView: vi.fn() }));
 vi.mock('../../_learners/load', () => ({ loadLearners: vi.fn() }));
 vi.mock('../../_mayread/load', () => ({ loadMayRead: vi.fn() }));
 vi.mock('../../_modules/load', () => ({ loadModules: vi.fn() }));
+vi.mock('../../_waiting/load', () => ({ loadWaiting: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({}));
 
 const open = async (query?: Record<string, string>) =>
@@ -118,8 +121,19 @@ describe('the page of one course', () => {
     expect(fetchToolChoices).toHaveBeenCalledTimes(1);
   });
 
-  it('offers the assistants that can change the course beside editing it by hand', async () => {
-    const course = aCourse({ published: false, moduleCounts: { modules: 2, items: 2 } });
+  it('says what waits for a person, also when no assistant is on', async () => {
+    vi.mocked(loadCountsOf).mockResolvedValue(null);
+    vi.mocked(loadAssistants).mockResolvedValue(null);
+    vi.mocked(loadWaiting).mockResolvedValueOnce([aWaitingChange()]);
+    await open();
+    expect(screen.getByRole('heading', { name: '1 change is waiting' })).toBeTruthy();
+  });
+
+  it.each([
+    ['a draft', false],
+    ['a published course', true],
+  ])('offers the assistants that can change %s beside editing it by hand', async (_, published) => {
+    const course = aCourse({ published, moduleCounts: { modules: 2, items: 2 } });
     vi.mocked(loadCourseView).mockResolvedValue({ kind: 'course', course });
     vi.mocked(loadModules).mockResolvedValue({ kind: 'modules', modules: theModules() });
     vi.mocked(loadAssigned).mockResolvedValue({ kind: 'assigned', rows: [], more: false });
@@ -129,7 +143,6 @@ describe('the page of one course', () => {
     });
     await open();
     expect(screen.getByRole('button', { name: 'Edit with Claude' })).toBeTruthy();
-    expect(loadAssistants).toHaveBeenCalledWith(course);
   });
 
   it('says the course is gone when it was deleted between the reads', async () => {

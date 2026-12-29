@@ -3,16 +3,16 @@ import { isOn, isSetting, LABELS, type Switched } from './preferences';
 
 const providers = ['chatgpt', 'claude'] as const;
 
-const RECONNECT = 'A person still publishes it. Anyone already connected has to connect again.';
+const RECONNECT = 'Anyone already connected has to connect again.';
 
 function ofDrafts(on: boolean, { serverEdits }: McpSettings): string {
   if (serverEdits) {
     return on
-      ? `People who manage courses can ask an assistant to start a course, or to change one that is not published. ${RECONNECT}`
-      : 'Assistants will only read. Drafts they made or changed stay as they are.';
+      ? `People who manage courses can ask an assistant to start a course or to change one. A person still publishes it, and what is asked for in a published course waits until a person applies it. ${RECONNECT}`
+      : 'Assistants will only read. Drafts they made or changed stay as they are, and a person can still decide on what waits in a course.';
   }
   return on
-    ? `People who manage courses can ask an assistant to start a draft. ${RECONNECT}`
+    ? `People who manage courses can ask an assistant to start a draft. A person still publishes it. ${RECONNECT}`
     : 'Assistants will only read. Drafts they made stay.';
 }
 

@@ -72,6 +72,15 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.mcp).toBe('Claude and ChatGPT');
   });
 
+  it('puts what assistants asked for in a published course there too', () => {
+    expect(ACTION_GROUPS.mcp).toEqual([
+      'course.change_waiting',
+      'course.change_applied',
+      'course.change_discarded',
+      'mcp.settings_updated',
+    ]);
+  });
+
   it('keeps what was done to learning paths, with who got which courses', () => {
     const paths = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('learning_path.'));
     expect(paths).toHaveLength(7);
