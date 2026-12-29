@@ -97,9 +97,9 @@ describe('adding a mapping', () => {
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
-  it('says that the role may be from a try without an answer', async () => {
+  it('shows a saved mapping after retrying a try without an answer', async () => {
     vi.mocked(addMappingAction).mockRejectedValueOnce(new Error('lost'));
-    show();
+    const { rerender } = show([]);
     await click(button('Add a mapping'));
     await userEvent.type(dialog().getByRole('textbox', { name: 'Group path' }), '/LMS-Admins');
     await choose(/^Admin/);
@@ -108,6 +108,10 @@ describe('adding a mapping', () => {
     vi.mocked(addMappingAction).mockResolvedValue(refused('duplicate'));
     await click(dialog().getByRole('button', { name: 'Add mapping' }));
     await waitFor(() => expect(dialog().getByRole('alert').textContent).toContain(MAYBE_YOURS));
+    expect(router.refresh).toHaveBeenCalledOnce();
+    rerender(card([ROW]));
+    await click(dialog().getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText(ROW.groupPath)).toBeTruthy();
   });
 
   it('puts the field the API refused on that field', async () => {

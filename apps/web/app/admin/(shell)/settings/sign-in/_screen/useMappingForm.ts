@@ -1,6 +1,7 @@
 'use client';
 
 import { NewGroupRoleMappingBody, type Role } from '@open-lms/contracts';
+import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useLostTries } from '../../../../../_ui/useLostTries';
 import { addMappingAction, changeMappingRoleAction } from '../_actions/actions';
@@ -74,6 +75,7 @@ function useFocusOnError(errors: Errors, ids: MappingForm['ids']): void {
 
 /** Adds a mapping. One that is there already may be from an earlier try of this form. */
 function useAdd({ run }: Changes) {
+  const router = useRouter();
   const { hear, mayBeMine } = useLostTries();
   return async (groupPath: string, role: Role): Promise<AddResult | null> => {
     const result = await run<AddResult>(() => addMappingAction({ groupPath, role }));
@@ -83,6 +85,9 @@ function useAdd({ run }: Changes) {
     const mapping = `${groupPath} ${role}`;
     hear(mapping, result.reason);
     const isMine = result.reason === 'duplicate' && mayBeMine(mapping);
+    if (isMine) {
+      router.refresh();
+    }
     return isMine ? { ...result, reason: 'maybe_yours' } : result;
   };
 }

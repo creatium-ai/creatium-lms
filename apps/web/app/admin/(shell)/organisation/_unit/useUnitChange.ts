@@ -8,7 +8,8 @@ import { useLostTries } from '../../../../_ui/useLostTries';
 import { changeUnitAction } from '../_actions/actions';
 import type { UnitAction, UnitReason } from '../_actions/rules';
 import { resultCopy, type ShownResult } from '../_copy/changes';
-import { useOrgTree } from '../_tree/TreeProvider';
+import { type OrgTree, useOrgTree } from '../_tree/TreeProvider';
+import { TOP } from '../_tree/tree-state';
 import { showAsItIs } from './changed-by-others';
 
 export interface UnitChange {
@@ -42,7 +43,7 @@ async function send(action: UnitAction): Promise<ShownResult> {
 }
 
 /** Sends a change, and says why it was not made: null when it was. */
-function useAsk() {
+function useAsk(tree: Pick<OrgTree, 'dispatch' | 'load'>) {
   const { hear, mayBeMine } = useLostTries();
   return async (action: UnitAction): Promise<{ result: ShownResult; problem: string | null }> => {
     const result = await send(action);
@@ -52,7 +53,15 @@ function useAsk() {
     const place = `${action.parentId}/${action.name}`;
     hear(place, result.kind);
     const isTaken = result.kind === 'refused' && result.refusal.reason === 'name_taken';
-    return { result, problem: isTaken && mayBeMine(place) ? MAYBE_YOURS : resultCopy(result) };
+    if (isTaken && mayBeMine(place)) {
+      const group = action.parentId ?? TOP;
+      if (group !== TOP) {
+        tree.dispatch({ type: 'expand', id: group });
+      }
+      void tree.load(group, 'refresh');
+      return { result, problem: MAYBE_YOURS };
+    }
+    return { result, problem: resultCopy(result) };
   };
 }
 
@@ -69,7 +78,7 @@ export function useUnitChange(
   const { setError, setRefused, ...shown } = useProblem();
   const sending = useRef(false);
   const leaveStale = useFreshAfterLeaving();
-  const ask = useAsk();
+  const ask = useAsk(tree);
 
   const run = async (action: UnitAction): Promise<ShownResult | null> => {
     if (sending.current) {
