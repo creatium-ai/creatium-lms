@@ -14,7 +14,6 @@ import {
   type ReadModules,
   saveCourseModules,
   type SaveModulesResult,
-  type SaveRefusal,
   type SentCopy,
   type SentItem,
   type SentModule,
@@ -29,26 +28,14 @@ import { type LtiContext } from '../lti/context.js';
 import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { REFUSALS } from './module-refusals.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
+import { packageTeller } from './package-seen.js';
 import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
-
-const conflict = (message: string) => () => new ApiError('conflict', message);
-
-const REFUSALS: Record<SaveRefusal, () => ApiError> = {
-  not_found: noSuchCourse,
-  modules_changed: () =>
-    new ApiError('modules_changed', 'Someone else changed this course, so nothing was saved'),
-  started: conflict('People have started this course, so it cannot be divided into modules'),
-  not_an_item: conflict('What this course plays cannot be part of a course with modules yet'),
-  unknown: () => new ApiError('not_found', 'A module or an item is not in this course'),
-  kind_in_use: conflict('People have started this item, so its kind cannot change'),
-  no_such_page: () => new ApiError('not_found', 'There is no such page'),
-  not_launchable: conflict('A published course needs an item, and every video needs its length'),
-};
 
 const notOffered = ({ module, item }: NotOffered): ApiError =>
   new ApiError(
@@ -80,11 +67,12 @@ export async function toCourseModules(
   const items = modules.flatMap((module) => module.items);
   const ids = items.flatMap(({ videoId }) => videoId ?? []);
   const files = await videoFiles(db, organisationId, ids);
+  const packageOf = await packageTeller(db, organisationId, course.courseId, items);
   return {
     ...course,
     modules: modules.map((module) => ({
       ...module,
-      items: module.items.map((item) => toItem(item, files)),
+      items: module.items.map((item) => ({ ...toItem(item, files), package: packageOf(item) })),
     })),
   };
 }
@@ -93,7 +81,7 @@ export async function toCourseModules(
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
 function toItemContent(content: ItemContentInput): ItemContentValues {
-  if (content.kind === 'page') {
+  if (content.kind === 'page' || content.kind === 'scorm') {
     return toPageValues(content);
   }
   const { kind, url } = content;
@@ -179,6 +167,7 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
       const result = await saveCourseModules(db(), actorOf(principal, requestId), {
         courseId: params.courseId,
         revision: body.revision,
+        wasPublished: body.wasPublished,
         modules: body.modules.map(toSentModule),
         mayOpenAt: mayOpenAt(lti),
       });

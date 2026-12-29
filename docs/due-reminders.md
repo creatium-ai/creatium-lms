@@ -17,6 +17,11 @@ what is missing.
   and 7 after, these are the courses due in the next 7 days or the last 7.
 - **It begins with the day it is turned on.** Nobody hears about reminders of days before that. A course
   that was due 2 days earlier has its next reminder when it is 7 days late.
+- **When a learning path asks for the course sooner** than its own due date, the reminders go by the
+  day of the path. That is also the day on the course's page.
+- **Once the reminders of that day are over**, the next day counts: with 7 after, a path that was due 8
+  days ago no longer holds back the reminders of the course's own due date. The page still shows the
+  day of the path.
 - **When the LMS checks every day**, somebody who gets a course 3 days before it is due gets
   the 1-day reminder and misses the 7-day one, with the usual settings.
 - **Somebody who had their email of the day** and then gets a course due in 7 days hears of it the next
@@ -32,30 +37,41 @@ A course email and a reminder can come on the same day. They are two emails.
 
 ## Weekly emails to team managers
 
-While reminders are on, an admin can check **Also email team managers once a week**. It starts off
-unchecked, even for companies that already send reminders. Only managers assigned to a team get
-this email. It covers all their teams and the teams below them, leaving out the manager.
+Under **Settings → Email**, turn on **Due date reminders** and check **Also email team managers
+once a week**. The box starts unchecked, even for companies that already send learner reminders.
+Turning off either setting stops weekly emails. You can do this even if email stops working.
 
-The first check on or after Monday at midnight UTC covers that week, even if the LMS was down
-on Monday. Both switches must have been on when the week began. An email still waiting when the
-week ends is dropped.
+The week starts on Monday at midnight UTC. Both settings must be on then. At its first check that
+week, the LMS queues one email for each active team manager who has someone late. If the LMS was
+down on Monday, it can still send that week's email. It skips emails left over from earlier weeks.
 
-Right before sending, the LMS checks who is still on those teams and late. If nobody is late,
-there is no email. Otherwise it lists up to 20 people, the most days late first, with their
-courses and a link to **Analytics**.
+- The email covers all the manager's teams and the teams below them. It leaves out the manager.
+  A company-wide role alone gets no weekly email.
+- A role from a [sign-in group](group-role-mappings.md) counts for 24 hours after a web sign-in
+  confirms the membership. A role given directly still counts.
+- The earliest due date counts, even if it comes from a [learning path](learning-paths.md) and the
+  course has no date of its own. A person can still be late after learner reminders end.
+- Before each send, the LMS checks the manager's role and team members again. It skips closed
+  companies, deactivated accounts, unpublished or deleted courses, completed courses, and courses
+  people can no longer take. If no one is late, it sends nothing.
+- The email lists up to 20 people, starting with those who are the most days late. It shows their
+  overdue courses, how many more people are late, and a link to **Analytics**.
 
-## Who gets none
+A manager can also get a separate learner reminder on the same day.
+
+## Who gets no learner reminder
 
 This is checked when a reminder is added, and again right before sending.
 
 - Anyone who completed the course, lost it, or whose access to it ended.
 - Anyone whose account is turned off, or whose company is closed.
-- Anyone, for a course that is not published or has no due date. The due date of a learning path has
-  no reminders.
+- Anyone, for a course that is not published or has no due date of its own. A learning path alone
+  gives a course no reminders.
 
-People added by hand or from a file get reminders after their invite was emailed, or once they sign
-in. A queued reminder also waits if the course is no longer published. In either case the LMS skips
-the reminder if more than 7 UTC days have passed since the day it was meant to go out.
+People added by hand or from a file get reminders after their invite was emailed and while it still
+works, or once they sign in. A queued reminder also waits if the course is no longer published. In
+either case the LMS skips the reminder if more than 7 UTC days have passed since the day it was meant
+to go out.
 
 Right before sending, the LMS checks the days the company chose. If an admin removed the reminder
 for 7 days before the due date, for example, the LMS skips it even if it was already in the queue.
@@ -68,7 +84,8 @@ may arrive. The LMS does not retry it while reminders are off.
 `GET` and `PUT /admin/reminders` return `enabled`, `managers`, `daysBefore` and `daysAfter`.
 `PUT` requires all four. Turning reminders off keeps the choice of `managers` and the days. Each day is
 a whole number from 1 to 60. There are at most 3 before and 3 after, each once, and at least one in
-all.
+all. The delivery counts include both kinds of reminder. Each person counts once per outcome
+in the last 7 days.
 
 `PUT` replaces all four. With `was`, the same four as the caller last saw them, it does so only
 while they still stand. Otherwise the answer is 409 with the path `was`, and nothing is saved. The
@@ -91,13 +108,17 @@ The API log says `reminders added to the queue` with the company's id and how ma
 ## For developers
 
 The first API server that comes by adds the reminders of a company, once an hour, right before the
-mail queue sends. `queueReminders` in `packages/db/src/due-reminders` does it in one statement for the
-whole company, with the due date from `packages/db/src/courses/due.ts`. It locks no enrollment.
+mail queue sends. `queueReminders` in `packages/db/src/due-reminders` does it in one transaction, with
+one statement for each 1,000 people. The due date that counts comes from
+`packages/db/src/courses/due.ts`. It locks no enrollment.
 
 The `key` in the queue is the enrollment, the UTC due day and the number of days before or after it,
 so each reminder is added once.
 `looked_at` in `due_reminder_settings` says until when it was looked. The next look begins with that
 day. `readDueLetter` reads what the email says when it is sent.
 
-The `team_late` key holds the manager's ID and the Monday in UTC. The queue stores no course
-or learner details for it. `readManagerLetter` reads them within the manager's current team scope.
+The weekly check uses the same batches. The `team_late` key holds the manager's ID and the
+Monday in UTC. The queue stores no course or learner details for it. `readManagerLetter` reads
+them within the manager's current teams. If the check stops before it commits, the next check
+starts over. If sending stops after a worker takes an email, the queue marks it as uncertain
+and does not send it again.

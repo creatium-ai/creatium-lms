@@ -1,5 +1,16 @@
-/** What an audit record says was done to the company itself. */
+/** What an audit record says was done to the company, its job titles, its skills or its own fields. */
 export const ORGANISATION_DID: Readonly<Record<string, string>> = {
+  'skill.created': 'added',
+  'skill.renamed': 'renamed',
+  'job_role.created': 'created',
+  'job_role.renamed': 'renamed',
+  'job_role.targets_updated': 'changed skill targets for',
+  'person.job_title_changed': 'changed the job title of',
+  'own_field.created': 'created',
+  'own_field.updated': 'changed',
+  'own_field.deleted': 'deleted',
+  'own_field.reordered': 'changed the order of the fields of',
+  'organisation.created': 'created',
   'organisation.closed': 'closed',
   'organisation.reopened': 'reopened',
   'organisation.setup_completed': 'completed setup for',
@@ -10,5 +21,7 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'organisation.move_finished': 'finished the move of',
   'organisation.move_canceled': 'canceled the move of',
   'organisation.moved_here': 'finished moving',
+  'organisation.sign_in_service_set': 'set a sign-in service for',
+  'organisation.sign_in_service_removed': 'removed a sign-in service of',
   'organisation.account_released': 'released a sign-in account of',
 };

@@ -39,6 +39,10 @@ const TOUR: CourseContent = {
 };
 const LONG = 'Donaudampfschifffahrtsgesellschaft'.repeat(3);
 
+const LAB = 3;
+/** The lesson with a package. */
+export const LAB_ID = idOf('77', LAB);
+
 const divided = (): CourseModule[] => [
   {
     id: idOf('66', 1),
@@ -51,7 +55,7 @@ const divided = (): CourseModule[] => [
   {
     id: idOf('66', 2),
     title: DIVIDED.practice,
-    items: [item(3, DIVIDED.lab, { content: { kind: 'scorm' } })],
+    items: [item(LAB, DIVIDED.lab, { content: { kind: 'scorm' } })],
   },
 ];
 

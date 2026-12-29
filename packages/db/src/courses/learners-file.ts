@@ -1,5 +1,5 @@
 import { type AuditActor, recordAudit } from '../audit.js';
-import { type AllLearnersExported, type LearnersExported } from '../audit-courses.js';
+import { type AllLearnersExported, type LearnersExported } from '../audit-course-files.js';
 import { type Database } from '../sign-in.js';
 
 /** Notes that someone took the learners of a course as a file. */

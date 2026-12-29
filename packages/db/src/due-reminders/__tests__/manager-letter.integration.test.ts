@@ -1,11 +1,12 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { leaveUnit, moveUnit, setStatus } from '../../__tests__/enrolment-rules.js';
+import { dropAssignment } from '../../__tests__/learning-paths.js';
 import { openTestDb, seedPerson, seedUnit, type OpenTestDb } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
 import { readManagerLetter } from '../index.js';
 import { monday, team, type Team } from './managers.js';
-import { endOfDay, moveDue } from './world.js';
+import { endOfDay, moveDue, pathAsks } from './world.js';
 
 const { courses, enrolments, enrolmentRules, enrolmentRuleCoverage, mailQueue } = schema;
 const { organisations, roleAssignments, users } = schema;
@@ -27,6 +28,17 @@ const member = async (displayName: string, days: number, unit = w.unit) => {
   await w.give(id, 'Safety', days);
   return id;
 };
+
+const firstAid = (daysLate: number) => ({
+  name: null,
+  courses: [{ title: 'First aid', daysLate }],
+});
+const changeEnrolment = (values: Partial<typeof enrolments.$inferInsert>) =>
+  t.db.update(enrolments).set(values).where(eq(enrolments.courseId, w.course));
+const changeRole = (values: Partial<typeof roleAssignments.$inferInsert>) =>
+  t.db.update(roleAssignments).set(values).where(eq(roleAssignments.userId, w.manager));
+const unpublish = (deletedAt: Date | null) =>
+  t.db.update(courses).set({ published: false, deletedAt }).where(eq(courses.id, w.course));
 
 it('combines all teams and those below, without widening the role or repeating people', async () => {
   const { org, unit, manager, join, role } = w;
@@ -56,7 +68,7 @@ it('combines all teams and those below, without widening the role or repeating p
         { title: 'Art', daysLate: 2 },
       ],
     },
-    { name: null, courses: [{ title: 'First aid', daysLate: 30 }] },
+    firstAid(30),
     { name: 'Morgan', courses: [{ title: 'Safety', daysLate: 25 }] },
     { name: 'Jo', courses: [{ title: 'Safety', daysLate: 20 }] },
   ]);
@@ -84,6 +96,13 @@ it('uses the role, people, names, address and courses as they are at send time',
   });
 });
 
+it('keeps a claim within its company and manager', async () => {
+  const email = await w.take();
+  const other = await team(t.db);
+  expect(await readManagerLetter(t.db, { ...email, organisationId: other.org })).toBeUndefined();
+  expect(await readManagerLetter(t.db, { ...email, userId: other.manager })).toBeUndefined();
+});
+
 it('counts people, even with identical names, and keeps every course of the first 20', async () => {
   for (let days = 1; days <= 21; days++) {
     const person = await member('Lee', days);
@@ -103,40 +122,50 @@ it('uses the earlier date from a rule, even with a later date by hand', async ()
   await moveDue(t.db, someone, course, 10);
   const [rule] = await t.db
     .insert(enrolmentRules)
-    .values({
-      organisationId: org,
-      kind: 'unit',
-      orgUnitId: w.unit,
-      courseId: course,
-      dueDays: 4,
-    })
+    .values({ organisationId: org, kind: 'unit', orgUnitId: w.unit, courseId: course, dueDays: 4 })
     .returning();
   await t.db
     .update(enrolmentRuleCoverage)
     .set({ since: endOfDay(-10) })
     .where(eq(enrolmentRuleCoverage.ruleId, rule.id));
-  expect((await readManagerLetter(t.db, await w.take()))?.people).toEqual([
-    { name: null, courses: [{ title: 'First aid', daysLate: 6 }] },
-  ]);
+  expect((await readManagerLetter(t.db, await w.take()))?.people).toEqual([firstAid(6)]);
+});
+
+it('uses the earliest path date in UTC even after learner reminders stop', async () => {
+  const email = await w.take();
+  const course = { org: w.org, userId: w.someone, courseId: w.course };
+  await moveDue(t.db, w.someone, w.course, 5);
+  await pathAsks(t.db, course, -3);
+  await pathAsks(t.db, course, -15);
+  await t.db.execute(sql`set time zone 'Pacific/Kiritimati'`);
+  try {
+    expect((await readManagerLetter(t.db, email))?.people).toEqual([firstAid(15)]);
+  } finally {
+    await t.db.execute(sql`reset time zone`);
+  }
+});
+
+it('counts a course due only through a path until the assignment is removed', async () => {
+  await changeEnrolment({ dueAt: null });
+  const course = { org: w.org, userId: w.someone, courseId: w.course };
+  const assignment = await pathAsks(t.db, course, -9);
+  const email = await w.take();
+  expect((await readManagerLetter(t.db, email))?.people).toEqual([firstAid(9)]);
+  await dropAssignment(t.db, assignment);
+  expect(await readManagerLetter(t.db, email)).toBeUndefined();
 });
 
 it('sees a subtree move out between taking and sending', async () => {
   const parent = await seedUnit(t.db, w.org);
   await moveUnit(t.db, w.unit, parent);
-  await t.db
-    .update(roleAssignments)
-    .set({ orgUnitId: parent })
-    .where(eq(roleAssignments.userId, w.manager));
+  await changeRole({ orgUnitId: parent });
   const email = await w.take();
   await moveUnit(t.db, w.unit, null);
   expect(await readManagerLetter(t.db, email)).toBeUndefined();
 });
 
 const past = new Date(Date.now() - 1000);
-const changeEnrolment = (values: Partial<typeof enrolments.$inferInsert>) =>
-  t.db.update(enrolments).set(values).where(eq(enrolments.courseId, w.course));
-const changeRole = (values: Partial<typeof roleAssignments.$inferInsert>) =>
-  t.db.update(roleAssignments).set(values).where(eq(roleAssignments.userId, w.manager));
+const lastWeek = () => `team_late ${w.manager} ${monday(1).toISOString().slice(0, 10)}`;
 const changes: [string, () => Promise<unknown>][] = [
   ['the manager lost the role', () => changeRole({ role: 'author' })],
   ['the role is now company-wide', () => changeRole({ orgUnitId: null })],
@@ -157,17 +186,9 @@ const changes: [string, () => Promise<unknown>][] = [
   ['access ended', () => changeEnrolment({ endsAt: past })],
   ['the due date was taken away', () => changeEnrolment({ dueAt: null })],
   ['the due date is later', () => changeEnrolment({ dueAt: endOfDay(1) })],
-  [
-    'the course is unpublished',
-    () => t.db.update(courses).set({ published: false }).where(eq(courses.id, w.course)),
-  ],
-  [
-    'the week ended',
-    () =>
-      t.db
-        .update(mailQueue)
-        .set({ key: `team_late ${w.manager} ${monday(1).toISOString().slice(0, 10)}` }),
-  ],
+  ['the course is unpublished', () => unpublish(null)],
+  ['the course was deleted', () => unpublish(past)],
+  ['the week ended', () => t.db.update(mailQueue).set({ key: lastWeek() })],
   ['the claim no longer stands', () => t.db.delete(mailQueue)],
 ];
 it.each(changes)('sends nothing when %s', async (_why, change) => {

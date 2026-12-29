@@ -10,6 +10,7 @@ import {
   addressError,
   asKind,
   canBeFile,
+  completed,
   isBlank,
   setAside,
   shownOf,
@@ -24,7 +25,7 @@ import { isLinked, type Choice, type LinkedKind } from './choices';
 /** How long the button says "Added". */
 const ADDED_MS = 2000;
 
-/** What was said of each lesson that went in while the dialog was open, and that the last just did. */
+/** What was said each time lessons went in while the dialog was open, and that the last just did. */
 function useAdded(into: string) {
   const [added, setAdded] = useState<readonly string[]>([]);
   const [isFresh, setFresh] = useState(false);
@@ -35,9 +36,11 @@ function useAdded(into: string) {
     const timer = window.setTimeout(() => setFresh(false), ADDED_MS);
     return () => window.clearTimeout(timer);
   }, [isFresh, added]);
-  const wentIn = (title: string) => {
+  const wentIn = (titles: readonly string[]) => {
+    const [title = ''] = titles;
+    const said = titles.length > 1 ? SAID.addedAll(titles.length) : SAID.added(title, into);
     // Another module can be chosen afterwards, and that is not where this one went.
-    setAdded((before) => [...before, SAID.added(title, into)]);
+    setAdded((before) => [...before, said]);
     setFresh(true);
   };
   return { added, isFresh, wentIn, settle: () => setFresh(false) };
@@ -72,6 +75,29 @@ function errorsOf(adding: Adding, errors: FieldErrors): FieldErrors {
   return errors.url ? { ...errors, url: addressError(adding, errors.url) } : errors;
 }
 
+/** What was wrong at the last press. About an address it is said until that one is changed. */
+function useErrors(address: string) {
+  const [failed, setFailed] = useState<{ errors: FieldErrors; address: string }>({
+    errors: {},
+    address: '',
+  });
+  const { errors } = failed;
+  // After the fields are drawn: the one to fix can be in a part that opens for it.
+  useEffect(() => focusFirst(errors), [errors]);
+  return {
+    errors: failed.address === address ? errors : { ...errors, url: undefined },
+    setErrors: (errors: FieldErrors) => setFailed({ errors, address }),
+  };
+}
+
+/** The lesson as it goes in, whose settings are shown, while the field keeps what was typed. */
+function read(adding: Adding) {
+  const next = completed(adding);
+  const whole = shownOf(next);
+  const values = { ...whole, url: adding.filled.values.url };
+  return { whole, values, isFileAsked: canBeFile(next) };
+}
+
 export interface AddFormOptions {
   draft: Draft;
   /** The step the dialog opens at. */
@@ -84,25 +110,24 @@ export interface AddFormOptions {
 /** A new lesson that is somewhere already: what is typed, what is wrong with it, and adding it. */
 export function useAddForm({ draft, start, into, onSave }: AddFormOptions) {
   const { adding, startNext, ...typed } = useTyped(isLinked(start) ? start : 'link');
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const { errors, setErrors } = useErrors(adding.filled.values.url);
+  const submitted = useRef<Adding | null>(null);
   const added = useAdded(into);
-  const values = shownOf(adding);
-  // After the fields are drawn: the one to fix can be in a part that opens for it.
-  useEffect(() => focusFirst(errors), [errors]);
+  const { whole, values, isFileAsked } = read(adding);
 
   const submit = () => {
     // A second press while it says "Added" is a double click, not a form sent empty.
-    if (added.isFresh && isBlank(values)) {
-      focusAddress();
-      return;
+    if (submitted.current === adding || (added.isFresh && isBlank(values))) {
+      return focusAddress();
     }
-    const checked = checkItem(values, null, nextKey(draft));
+    const checked = checkItem(whole, null, nextKey(draft));
     setErrors(checked.ok ? {} : errorsOf(adding, checked.errors));
     if (checked.ok) {
+      submitted.current = adding;
       onSave(checked.item);
       // Ready for the next one, as several usually go in at once.
       startNext();
-      added.wentIn(checked.item.title);
+      added.wentIn([checked.item.title]);
     }
   };
   const afresh =
@@ -119,7 +144,7 @@ export function useAddForm({ draft, start, into, onSave }: AddFormOptions) {
     kind: adding.kind,
     format: adding.format,
     isRecognized: adding.filled.embed !== undefined,
-    canBeFile: canBeFile(adding),
+    canBeFile: isFileAsked,
     values,
     errors,
     submit,

@@ -586,15 +586,85 @@
     {
       "idx": 83,
       "version": "7",
-      "when": 1798320802844,
-      "tag": "0083_due_reminders",
+      "when": 1798316541594,
+      "tag": "0083_completion_marks",
       "breakpoints": true
     },
     {
       "idx": 84,
       "version": "7",
-      "when": 1798322159202,
-      "tag": "0084_manager_emails",
+      "when": 1798326968410,
+      "tag": "0084_due_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798333032816,
+      "tag": "0085_page_around_a_package",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798411061482,
+      "tag": "0086_course_surveys",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798411087091,
+      "tag": "0087_made_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798425865674,
+      "tag": "0090_invite_mail_begun",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798457098925,
+      "tag": "0091_brand_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798522703622,
+      "tag": "0092_own_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798532151880,
+      "tag": "0093_lti_deep_linking",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798546349948,
+      "tag": "0094_assessment_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798548790102,
+      "tag": "0095_desktop_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798550164369,
+      "tag": "0096_manager_emails",
       "breakpoints": true
     }
   ]

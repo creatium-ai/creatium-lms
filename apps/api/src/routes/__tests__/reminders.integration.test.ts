@@ -17,14 +17,18 @@ beforeAll(async () => {
   admin = await world.actor(['it_admin']);
 });
 afterAll(() => world.close());
-beforeEach(() => world.db.delete(schema.dueReminderSettings));
+beforeEach(async () => {
+  await world.db.delete(schema.dueReminderSettings);
+  await world.db.delete(schema.mailQueue);
+});
 
 describe('the settings of the reminders', () => {
   it('are for those who manage the platform', async () => {
     await request(world.server).get(PATH).expect(401);
     for (const caller of [await world.actor(), await world.actor(['manager'])]) {
       expect((await caller.call('get', PATH)).status).toBe(403);
-      expect((await caller.call('put', PATH, { ...BODY, enabled: true })).status).toBe(403);
+      const both = { ...BODY, enabled: true, managers: true };
+      expect((await caller.call('put', PATH, both)).status).toBe(403);
     }
   });
 
@@ -36,6 +40,14 @@ describe('the settings of the reminders', () => {
     expect((await admin.call('get', PATH)).body).toEqual(on);
     const other = await world.actor(['it_admin'], world.otherOrg);
     expect((await other.call('get', PATH)).body).toEqual(OFF);
+  });
+
+  it('keeps the manager choice and days when all reminders are turned off', async () => {
+    const both = { ...BODY, enabled: true, managers: true, daysAfter: [3] };
+    expect((await admin.call('put', PATH, both)).status).toBe(200);
+    const stopped = { ...both, enabled: false };
+    expect((await admin.call('put', PATH, { ...stopped, was: both })).body).toMatchObject(stopped);
+    expect((await admin.call('get', PATH)).body).toMatchObject(stopped);
   });
 });
 
@@ -55,6 +67,7 @@ describe('the reminder fields', () => {
       { ...BODY, daysAfter: [7, 7] },
       { ...BODY, daysBefore: [], daysAfter: [] },
       { ...BODY, was: { enabled: true } },
+      { ...BODY, was: { enabled: true, daysBefore: [7], daysAfter: [] } },
     ];
     for (const body of wrong) {
       expect((await admin.call('put', PATH, body)).status).toBe(400);
@@ -79,6 +92,33 @@ describe('a page that shows what no longer stands', () => {
     expect((late.body as { error: unknown }).error).toMatchObject({ details: [{ path: 'was' }] });
     expect((await admin.call('get', PATH)).body).toEqual(OFF);
   });
+
+  it('cannot overwrite a change to just the manager switch', async () => {
+    const other = await world.actor(['it_admin']);
+    const on = { ...BODY, enabled: true };
+    const both = { ...on, managers: true };
+    expect((await admin.call('put', PATH, on)).status).toBe(200);
+    expect((await other.call('put', PATH, { ...both, was: on })).status).toBe(200);
+    const late = await admin.call('put', PATH, { ...on, daysAfter: [3], was: on });
+    expect(late.status).toBe(409);
+    expect((late.body as { error: unknown }).error).toMatchObject({ details: [{ path: 'was' }] });
+    expect((await admin.call('get', PATH)).body).toMatchObject(both);
+  });
+
+  it('saves only one of two changes sent at the same time', async () => {
+    const other = await world.actor(['it_admin']);
+    const on = { ...BODY, enabled: true };
+    expect((await admin.call('put', PATH, on)).status).toBe(200);
+    const both = { ...on, managers: true };
+    const changedDays = { ...on, daysBefore: [1] };
+    const replies = await Promise.all([
+      admin.call('put', PATH, { ...both, was: on }),
+      other.call('put', PATH, { ...changedDays, was: on }),
+    ]);
+    expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const saved = replies[0].status === 200 ? both : changedDays;
+    expect((await admin.call('get', PATH)).body).toMatchObject(saved);
+  });
 });
 
 describe('reminder delivery', () => {
@@ -95,17 +135,22 @@ describe('reminder delivery', () => {
       { ...row, kind: 'course_due', key: 'six', userId: learner.id, state: 'failed' },
     ]);
     expect((await admin.call('get', PATH)).body).toMatchObject({ notSent: 3, unsure: 1 });
+    const other = await world.actor(['it_admin'], world.otherOrg);
+    expect((await other.call('get', PATH)).body).toEqual(OFF);
   });
 
-  it('cannot be turned on without email, but can be turned off', async () => {
-    const without = await openWorld({ invites: {} });
+  it.each([
+    ['no_email', {}],
+    ['no_web_address', { mailer, webOrigin: undefined }],
+  ])('allows either switch to be turned off with %s', async (problem, invites) => {
+    const without = await openWorld({ invites });
     try {
       const caller = await without.actor(['it_admin']);
-      expect((await caller.call('get', PATH)).body).toMatchObject({ problem: 'no_email' });
+      expect((await caller.call('get', PATH)).body).toMatchObject({ problem });
       const refused = await caller.call('put', PATH, { ...BODY, enabled: true });
       expect(refused.status).toBe(409);
       expect((refused.body as { error: unknown }).error).toMatchObject({
-        details: [{ path: 'problem', message: 'no_email' }],
+        details: [{ path: 'problem', message: problem }],
       });
       await without.db.insert(schema.dueReminderSettings).values({
         organisationId: without.org,
@@ -114,9 +159,13 @@ describe('reminder delivery', () => {
         daysBefore: [7, 1],
         daysAfter: [1, 7],
       });
-      const off = await caller.call('put', PATH, { ...BODY, enabled: true });
-      expect(off.body).toMatchObject({ enabled: true, managers: false, problem: 'no_email' });
-      expect((await caller.call('put', PATH, BODY)).status).toBe(200);
+      const on = { ...BODY, enabled: true };
+      const edited = await caller.call('put', PATH, { ...on, daysAfter: [3] });
+      expect(edited.status).toBe(409);
+      const off = await caller.call('put', PATH, { ...on, daysBefore: [1, 7] });
+      expect(off.body).toMatchObject({ ...on, problem });
+      expect((await caller.call('put', PATH, { ...on, managers: true })).status).toBe(409);
+      expect((await caller.call('put', PATH, BODY)).body).toMatchObject(BODY);
     } finally {
       await without.close();
     }

@@ -35,11 +35,7 @@ LMS_WEB_URL=https://learn.example.org
 chmod 600 .env
 ```
 
-3. Start the LMS again, so it reads the new settings.
-
-```bash
-docker compose -f deploy/compose/docker-compose.yml --env-file .env up -d --wait
-```
+3. Restart the LMS with the lines under [After a change](settings.md#after-a-change), so it reads the new settings.
 
 4. Invite an address of your own that is not in the LMS yet. The link in the email works for 7 days.
 
@@ -68,7 +64,15 @@ Nobody gets a reminder about days before you turned it on, or about a course the
 
 A day ends at midnight UTC, so an email can arrive in the evening of the day before in America.
 
-For a weekly summary, check **Also email team managers once a week**. Starting the next Monday at midnight UTC, each team manager gets one email covering all their teams and the teams below them. It lists up to 20 people with late courses and links to **Analytics**. If nobody is late, the manager gets no email.
+## Weekly emails to team managers
+
+With **Due date reminders** on, check **Also email team managers once a week**. This option starts off unchecked. Turning reminders off stops both emails and keeps your choices.
+
+Both settings must be on when the week starts on Monday at midnight UTC. Each manager gets one email for all the teams they manage and the teams below them. Managers never appear on their own lists. If no one else is late, they get no email.
+
+If a sign-in group gives someone a manager role, that team counts for 24 hours after a web sign-in confirms their membership. A role given directly still counts.
+
+The email lists up to 20 people with overdue courses, starting with those who are furthest behind, and links to **Analytics**. A learning path's due date counts even if the course has no due date of its own.
 
 ## If an email does not arrive
 

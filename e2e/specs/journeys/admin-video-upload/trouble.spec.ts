@@ -65,6 +65,23 @@ test('an LMS that cannot store files for a while is waited out too', async ({
   await expect(upload.done).toBeVisible({ timeout: 20_000 });
 });
 
+test('a full storage leads to the deleted courses, which count until they are gone', async ({
+  pageExpecting,
+  request,
+  signInAs,
+}, testInfo) => {
+  const page = await pageExpecting(answered(409));
+  const upload = new VideoUploadPage(page);
+  const token = await signInAs('author');
+  await controlUploads(request, token, { op: 'fail', mode: 'full' });
+  await upload.open(COURSES.draft);
+  await upload.choose(await aFile(testInfo, 'renewal.mp4'));
+  await expect(upload.text(/This LMS has a limit of 500 MB of storage\./)).toBeVisible();
+  await expectSound(page);
+  await upload.courses.link('See deleted courses').click();
+  await expect(upload.courses.heading('Deleted courses')).toBeVisible();
+});
+
 test('a tab closed halfway: the same file carries on, and only the rest is sent', async ({
   context,
   pageExpecting,

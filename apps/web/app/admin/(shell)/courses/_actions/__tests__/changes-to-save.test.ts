@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import type { Course } from '../../../../../_api/course-shape';
@@ -24,6 +25,7 @@ const COURSE = aCourse({
 });
 const OPENED = valuesOf(COURSE);
 const SAVED = { kind: 'saved', id: COURSE_ID, updatedAt: COURSE.updatedAt };
+const VERSION = crypto.randomUUID();
 const change = (typed: Partial<FormValues>, ...lost: Partial<FormValues>[]) =>
   changeCourse(COURSE_ID, {
     values: { ...OPENED, ...typed },
@@ -49,11 +51,19 @@ describe('a change of a course, with what its form opened with', () => {
     [{ title: 'Mine' }, { title: 'Mine', was: { title: 'Price talk' } }],
     [{ description: 'Mine' }, { description: 'Mine', was: { description: '' } }],
     [{ objectives: 'Ask' }, { objectives: ['Ask'], was: { objectives: ['Ask', 'Listen'] } }],
-    [{ category: '' }, { category: null }],
-    [{ title: ' Price talk ', category: 'Safety' }, { category: 'Safety' }],
+    [{ category: '' }, { category: null, was: { category: 'Sales' } }],
+    [
+      { title: ' Price talk ', category: 'Safety' },
+      { category: 'Safety', was: { category: 'Sales' } },
+    ],
+    [
+      { title: 'Mine', category: 'Safety' },
+      { title: 'Mine', category: 'Safety', was: { title: 'Price talk', category: 'Sales' } },
+    ],
   ])('sends only %o', async (typed, body) => {
     expect(await change(typed)).toEqual(SAVED);
     expect(sent()).toEqual(body);
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
   });
 
   it.each<[string, Partial<FormValues>[], boolean | undefined]>([
@@ -131,7 +141,7 @@ describe('a change of a course, with what its form opened with', () => {
     });
     vi.mocked(updateCourse).mockClear();
     await changeCourse(COURSE_ID, given({ ...opened, category: 'Safety' }));
-    expect(sent()).toEqual({ category: 'Safety' });
+    expect(sent()).toEqual({ category: 'Safety', was: { category: 'Sales' } });
   });
 
   it('is no change to type the line breaks of a text the other way', async () => {
@@ -150,12 +160,32 @@ describe('a change of a course, with what its form opened with', () => {
     expect(await change({ title: 'Mine' })).toEqual({ kind: 'failed', requestId: null });
   });
 
-  it('sends nothing when nothing was changed', async () => {
+  it('neither sends nor reloads unchanged details before a picture can be sent', async () => {
     expect(await change({})).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(updateCourse).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it('sends a chosen photo with nothing to compare', async () => {
+  it.each([[VERSION], [null]])(
+    'sends a chosen photo with the uploaded picture that was seen: %j',
+    async (coverVersion) => {
+      await changeCourse(COURSE_ID, {
+        values: { ...OPENED, coverPhoto: 'desk-forest' },
+        rules: { contentFixed: true },
+        shownCategory: OPENED.category,
+        opened: {
+          values: OPENED,
+          videoId: null,
+          updatedAt: COURSE.updatedAt,
+          unanswered: [],
+          coverVersion,
+        },
+      });
+      expect(sent()).toEqual({ coverPhoto: 'desk-forest', was: { coverVersion } });
+    },
+  );
+
+  it('sends a chosen photo with nothing to compare when it is not known which was seen', async () => {
     await change({ coverPhoto: 'desk-forest' });
     expect(sent()?.was).toBeUndefined();
   });
@@ -169,6 +199,23 @@ describe('a change of a course, with what its form opened with', () => {
       now: seenFormOf(now),
     });
   });
+
+  it.each([
+    ['Field sales', 'Field sales'],
+    [null, ''],
+  ])(
+    'says which category it has now (%j) when that is all they changed',
+    async (stored, category) => {
+      const now = aCourse({ category: stored });
+      vi.mocked(updateCourse).mockResolvedValue({
+        ok: false,
+        kind: 'conflict',
+        paths: ['category'],
+      });
+      vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: now });
+      expect(await change({ category: 'Safety' })).toEqual({ kind: 'category_moved', category });
+    },
+  );
 
   it('says so too when the course cannot be read, and that it is gone when it is', async () => {
     vi.mocked(updateCourse).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['title'] });
@@ -210,6 +257,28 @@ describe('a change after a save that got no answer', () => {
   it('answers with when it was stored once nothing is left to send', async () => {
     stored(landed);
     expect(await change(lost, lost)).toEqual({ ...SAVED, updatedAt: LATER });
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
+  });
+
+  it('takes nobody else for its own later save, when a try found all of it stored', async () => {
+    stored(landed);
+    const found = await change(lost, lost);
+    expect(found).toEqual({ ...SAVED, updatedAt: LATER });
+    // The next name never arrives. The one after it stands on the time that was answered.
+    const next = { ...OPENED, title: 'Next' };
+    const again = await changeCourse(COURSE_ID, {
+      values: next,
+      rules: { contentFixed: true },
+      shownCategory: OPENED.category,
+      opened: {
+        values: { ...OPENED, ...lost },
+        videoId: null,
+        updatedAt: 'updatedAt' in found ? found.updatedAt : '',
+        unanswered: [next],
+      },
+    });
+    expect(again.kind).toBe('saved');
+    expect(sent()).toEqual({ title: 'Next', was: { title: 'Mine' } });
   });
 
   it('knows the older of two such saves too', async () => {

@@ -1,4 +1,4 @@
-import { Reminders, RemindersBody } from '@open-lms/contracts';
+import { Reminders, RemindersBody, type ReminderSettings } from '@open-lms/contracts';
 import {
   COURSE_DUE,
   countNotEmailed,
@@ -16,6 +16,17 @@ import { peoplePolicy } from '../people/policy.js';
 const access = 'platform.manage';
 const path = '/admin/reminders';
 const policy = peoplePolicy(access);
+
+const sameDays = (before: number[], after: number[]) =>
+  before.length === after.length && before.every((day) => after.includes(day));
+
+/** With mail unavailable an admin can still stop manager emails without changing learner reminders. */
+const onlyStopsManagers = (before: ReminderSettings, to: ReminderSettings) =>
+  before.enabled &&
+  before.managers &&
+  !to.managers &&
+  sameDays(before.daysBefore, to.daysBefore) &&
+  sameDays(before.daysAfter, to.daysAfter);
 
 // The path tells it apart from an LMS that cannot send email.
 const changedMeanwhile = () =>
@@ -49,9 +60,7 @@ export function registerReminderRoutes(api: Api, db: () => Database, setup: Send
     handler: async ({ principal, requestId, body: { was, ...to } }) => {
       const actor = actorOf(principal, requestId);
       const result = await saveReminderSettings(db(), actor, policy, { to, was }, (before) => {
-        // Either switch can be turned off even when mail is no longer set up.
-        const stoppingManagers = before.enabled && before.managers && !to.managers;
-        if (to.enabled && !stoppingManagers) {
+        if (to.enabled && !onlyStopsManagers(before, to)) {
           checkCanSend(setup);
         }
       });

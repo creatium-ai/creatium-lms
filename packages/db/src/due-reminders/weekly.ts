@@ -1,6 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
-import { dueHasPassed } from '../courses/due.js';
+import { GROUP_SIGN_IN_HOURS, mappingSource } from '../sign-in-groups.js';
 import { peopleByUnit } from '../unit-scope.js';
 import { TEAM_LATE } from './settings.js';
 
@@ -8,7 +8,9 @@ const MONDAY = sql`date_trunc('week', now(), 'UTC')`;
 export const MANAGERS_ON = sql`s.enabled and s.managers_since is not null and s.managers_since <= ${MONDAY}`;
 // A Sunday restore sets the start of the next look to exactly Monday midnight.
 export const FIRST_LOOK = sql`${MANAGERS_ON} and s.looked_at <= ${MONDAY}`;
-export const TEAM_MANAGER = sql`r.role = 'manager' and r.org_unit_id is not null and m.status = 'active'`;
+export const TEAM_MANAGER = sql`r.role = 'manager' and r.org_unit_id is not null and m.status = 'active'
+  and (r.source not like ${mappingSource('%')}
+    or r.signed_in_at > now() - make_interval(hours => ${GROUP_SIGN_IN_HOURS}))`;
 
 export const weeklyKey = (manager: SQL) =>
   sql`${TEAM_LATE} || ' ' || ${manager} || ' ' || to_char(${MONDAY} at time zone 'UTC', 'YYYY-MM-DD')`;
@@ -24,5 +26,5 @@ export const managerReminders = (organisationId: string) => sql`
   from role_assignments r
   join users m on m.id = r.user_id
   join ${peopleByUnit(organisationId)} p on p.ancestor_id = r.org_unit_id
-  join (select distinct user_id from due where ${dueHasPassed}) late on late.user_id = p.user_id
+  join (select distinct user_id from due where due.earliest < now()) late on late.user_id = p.user_id
   where r.organisation_id = ${organisationId} and ${TEAM_MANAGER} and p.user_id <> r.user_id`;

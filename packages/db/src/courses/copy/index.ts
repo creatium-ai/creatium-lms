@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { holdCompanyStorage } from '../../company-storage.js';
-import { coursePictures, courses } from '../../schema.js';
+import { coursePictures, courses, courseSurveys } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
@@ -40,6 +40,14 @@ async function copyPicture(tx: Transaction, from: CourseRow, to: CourseRow): Pro
   const { id: courseId, organisationId, coverVersion: version } = to;
   await holdCompanyStorage(tx, organisationId, picture.bytes.length);
   await tx.insert(coursePictures).values({ ...picture, courseId, organisationId, version });
+}
+
+/** What it asks after it is finished, without what anyone answered. */
+async function copySurvey(tx: Transaction, from: CourseRow, to: CourseRow): Promise<void> {
+  const [survey] = await tx.select().from(courseSurveys).where(eq(courseSurveys.courseId, from.id));
+  if (survey) {
+    await tx.insert(courseSurveys).values({ ...survey, courseId: to.id, updatedAt: new Date() });
+  }
 }
 
 /**
@@ -87,6 +95,7 @@ export const copyCourse = (
       return copyId === undefined ? undefined : madeBefore(tx, actor, copyId);
     }
     await copyPicture(tx, course, copy);
+    await copySurvey(tx, course, copy);
     const items = await copyModules(tx, course.id, copy);
     await copyPackages(tx, actor, { from: course, to: copy, items });
     await recordAudit(tx, actor, {

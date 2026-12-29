@@ -74,6 +74,16 @@ export interface Cmi5Course {
   blocks: Cmi5Block[];
 }
 
+/**
+ * What the rules ask of a course, with more fields of its AUs where they are named. No block is
+ * empty, so the AUs name all of them.
+ */
+export interface Cmi5CourseOutline<Field extends keyof Cmi5Au = never> {
+  id: string;
+  /** Every AU at any depth, in document order. */
+  aus: readonly Pick<Cmi5Au, 'id' | 'blockIds' | Field>[];
+}
+
 export type Cmi5CourseErrorCode =
   | XmlFailureCode
   | 'not-a-course-structure'

@@ -189,8 +189,15 @@ describe('loading', () => {
       learner_backgrounds: 0,
       sign_in_pictures: 0,
       admin_home_pictures: 0,
+      brand_icons: 0,
       brand_logos: 0,
       course_pictures: 0,
+      // None yet: a course asks for feedback once its author says so.
+      course_surveys: 0,
+      survey_asked: 0,
+      survey_answers: 0,
+      course_picture_settings: 0,
+      made_pictures: 0,
       ai_coaches: 0,
       brand_looks: 0,
       learning_paths: 0,
@@ -205,6 +212,7 @@ describe('loading', () => {
       // None: a tool is an outside service, and an invented one would open nothing.
       lti_tools: 0,
       lti_launches: 0,
+      lti_choices: 0,
       lti_line_items: 0,
       lti_results: 0,
       lti_access_tokens: 0,
@@ -221,6 +229,11 @@ describe('loading', () => {
       org_unit_members: counts['unit members'],
       org_units: counts.units,
       organisation_setups: counts['completed setup'],
+      // None: no lesson of the sample opens an outside tool.
+      assessment_skills: 0,
+      // None: a field is what a company wants to know besides what the LMS keeps itself.
+      own_fields: 0,
+      own_field_options: 0,
       // The sample is loaded directly, without a public sign-up or an emailed code.
       company_sign_ups: 0,
       company_arrivals: 0,

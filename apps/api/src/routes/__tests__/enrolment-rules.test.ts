@@ -335,6 +335,50 @@ describe('DELETE /courses/:courseId/enrolment-rules/:ruleId', () => {
     expect(await holds(alsoByHand)).toBe(true);
   });
 
+  it('does not remove a rule when its due date was changed', async () => {
+    const { id } = EnrolmentRuleSaved.parse((await save(EVERYONE)).body);
+    const due = { kind: 'relative', days: 12 };
+    expect((await admin.call('patch', rulePath(id), { due })).status).toBe(200);
+    const seen = (dueWas: object) =>
+      rulePath(id) + '?' + new URLSearchParams({ dueWas: JSON.stringify(dueWas) });
+
+    const refused = await admin.call('delete', seen({ kind: 'none' }));
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused)).toMatchObject({
+      code: 'conflict',
+      details: [expect.objectContaining({ path: 'query.dueWas' })],
+    });
+    expect(await rulesOf()).toEqual([expect.objectContaining({ id, dueDays: due.days })]);
+    expect((await admin.call('delete', seen(due))).status).toBe(204);
+  });
+
+  it('compares fixed due dates by instant, including a positive UTC offset', async () => {
+    const { id } = EnrolmentRuleSaved.parse((await save(EVERYONE)).body);
+    const due = { kind: 'fixed', at: '2099-06-10T09:00:00.000Z' };
+    expect((await admin.call('patch', rulePath(id), { due })).status).toBe(200);
+    const check = (at: string) => {
+      const dueWas = JSON.stringify({ kind: 'fixed', at });
+      return admin.call('delete', rulePath(id) + '?' + new URLSearchParams({ dueWas }));
+    };
+
+    expect((await check('2099-06-09T14:30:00+05:30')).status).toBe(409);
+    expect(await rulesOf()).toHaveLength(1);
+    expect((await check('2099-06-10T14:30:00+05:30')).status).toBe(204);
+  });
+
+  it.each(['', 'broken', '{"kind":"relative","days":0}', '{"kind":"none","extra":true}'])(
+    'refuses an invalid seen due date %s',
+    async (dueWas) => {
+      const { id } = EnrolmentRuleSaved.parse((await save(EVERYONE)).body);
+      const response = await admin.call(
+        'delete',
+        rulePath(id) + '?' + new URLSearchParams({ dueWas }),
+      );
+      expect(response.status).toBe(400);
+      expect(await rulesOf()).toHaveLength(1);
+    },
+  );
+
   it('answers 404 for a rule nobody has, and for a rule of another course', async () => {
     const { id } = EnrolmentRuleSaved.parse((await save(EVERYONE)).body);
     const elsewhere = await seedCourse(w.db, w.org);
@@ -393,6 +437,35 @@ describe('POST /courses/:courseId/enrolment-rules/dry-run', () => {
     expect(wouldEnrol).toBe(2);
     for (const userId of people) {
       expect(await holds(userId)).toBe(true);
+    }
+  });
+
+  it('says which due date the rule has that is there already, and only for that audience', async () => {
+    const [sales, support] = [await group(), await group()];
+    const due = { kind: 'fixed', at: '2999-01-12T23:59:59.000Z' };
+    await admin.call('post', rulesPath(), { target: groupTarget(sales.id), due });
+    const assigned = async (target: object) =>
+      EnrolmentRuleDryRun.parse((await dryRun(target)).body).assigned;
+
+    expect(await assigned(groupTarget(sales.id))).toEqual({ due });
+    expect((await dryRun(groupTarget(support.id))).body).not.toHaveProperty('assigned');
+    expect((await dryRun(EVERYONE)).body).not.toHaveProperty('assigned');
+  });
+
+  it('says nothing of such a rule to another company or to somebody who may not assign', async () => {
+    const sales = await group();
+    await save(groupTarget(sales.id));
+    const theirs = await w.actor(['admin'], w.otherOrg);
+    const learner = await w.actor();
+    const ask = (who: Actor) => who.call('post', dryRunPath(), { target: groupTarget(sales.id) });
+
+    for (const [who, status] of [
+      [theirs, 404],
+      [learner, 403],
+    ] as const) {
+      const res = await ask(who);
+      expect(res.status).toBe(status);
+      expect(JSON.stringify(res.body)).not.toContain('assigned');
     }
   });
 

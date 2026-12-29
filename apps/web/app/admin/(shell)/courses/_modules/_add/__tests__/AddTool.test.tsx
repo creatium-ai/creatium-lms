@@ -6,10 +6,12 @@ import { anItem, moduleId } from '../../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../../test/render';
 import { OFF } from '../../../../settings/outside-tools/_copy/screen';
 import type { LessonTools } from '../../../_tool/load';
-import { TOOL_COPY as T } from '../../../_tool/tool-copy';
+import { noResultFrom, TOOL_COPY as T } from '../../../_tool/tool-copy';
 import { applyChange } from '../../changes';
 import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../../draft';
 import { EDITOR_COPY } from '../../editor-copy';
+import { LessonsInOrder } from '../../lessons-in-order';
+import { forgetOldPage, markOld } from '../../../../../../_update/old-page';
 import { ModulesEditor } from '../../ModulesEditor';
 import { ADD_COPY as C, ADD_TOOL, ROW, TITLE } from '../add-copy';
 
@@ -28,18 +30,23 @@ const SETTINGS = '/admin/settings/outside-tools';
 const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
 let latest: Draft = [];
 
-function Held({ start }: { start: Draft }) {
+function Held({ start, inOrder }: { start: Draft; inOrder?: boolean }) {
   const [draft, setDraft] = useState(start);
   latest = draft;
   const apply = (change: Parameters<typeof applyChange>[1]) =>
     setDraft((now) => applyChange(now, change));
-  return <ModulesEditor draft={draft} apply={apply} packages={packages} busy={false} />;
+  return (
+    <LessonsInOrder.Provider value={inOrder}>
+      <ModulesEditor draft={draft} apply={apply} packages={packages} busy={false} />
+    </LessonsInOrder.Provider>
+  );
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => userEvent.click(button(name));
 const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
 const type = (name: string, value: string) => fireEvent.change(box(name), { target: { value } });
+const TOOL_CARD = `${ROW.tool} Connected service`;
 const chosen = () => screen.findByRole('combobox', { name: T.tool });
 const choose = async (name: string) => {
   await userEvent.click(await chosen());
@@ -51,10 +58,10 @@ const lessons = () => latest.flatMap(({ items }) => items);
 const sent = () => savedOf(latest, FIRST_DRAFT).flatMap(({ items }) => items.map((i) => i.content));
 const answers = (view: LessonTools) => api.lessonToolsAction.mockResolvedValue(view);
 
-async function openTool(): Promise<void> {
-  renderInTheme(<Held start={FIRST_DRAFT} />);
-  await press(EDITOR_COPY.addItemTo('Untitled'));
-  await press(ROW.tool);
+async function openTool(inOrder?: boolean): Promise<void> {
+  renderInTheme(<Held start={FIRST_DRAFT} inOrder={inOrder} />);
+  await press(EDITOR_COPY.addItemTo('Module 1'));
+  await press(TOOL_CARD);
 }
 
 beforeEach(() => {
@@ -66,22 +73,22 @@ afterEach(cleanup);
 describe('adding a lesson in an outside tool', () => {
   it('asks for the tools only once its step is open', async () => {
     renderInTheme(<Held start={FIRST_DRAFT} />);
-    await press(EDITOR_COPY.addItemTo('Untitled'));
+    await press(EDITOR_COPY.addItemTo('Module 1'));
     expect(api.lessonToolsAction).not.toHaveBeenCalled();
-    await press(ROW.tool);
+    await press(TOOL_CARD);
     expect(screen.getByRole('dialog', { name: TITLE.tool })).toBeTruthy();
     expect(await chosen()).toBeTruthy();
     await press(C.back);
-    expect(document.activeElement).toBe(button(ROW.tool));
+    expect(document.activeElement).toBe(button(TOOL_CARD));
   });
 
   it('takes the tool, a name and a link, and says what goes in where', async () => {
     await openTool();
     await choose(QUIZ.name);
-    expect(told()).toContain(`${QUIZ.name}, in Untitled`);
+    expect(told()).toContain(`${QUIZ.name}, in Module 1`);
     type(C.name, 'Price quiz');
     type(T.link, LINK);
-    expect(told()).toContain('Price quiz, in Untitled');
+    expect(told()).toContain('Price quiz, in Module 1');
     await press(ADD_TOOL);
     expect(lessons()).toMatchObject([
       { title: 'Price quiz', content: { kind: 'lti', toolId: QUIZ.id, url: LINK } },
@@ -92,7 +99,7 @@ describe('adding a lesson in an outside tool', () => {
     await openTool();
     await choose(QUIZ.name);
     await press(ADD_TOOL);
-    expect(told()).toContain(`${QUIZ.name} added to Untitled.`);
+    expect(told()).toContain(`${QUIZ.name} added to Module 1.`);
     await press(EDITOR_COPY.added);
     expect(lessons()).toHaveLength(1);
     type(C.name, 'Second quiz');
@@ -149,6 +156,19 @@ describe('adding a lesson in an outside tool', () => {
 });
 
 describe('where there is no tool to choose', () => {
+  it('skips the automatic focus check on an old page', async () => {
+    answers({ kind: 'none', settings: SETTINGS });
+    await openTool();
+    await screen.findByText(T.noneYet);
+    markOld();
+    try {
+      fireEvent.focus(window);
+      expect(api.lessonToolsAction).toHaveBeenCalledTimes(1);
+    } finally {
+      forgetOldPage();
+    }
+  });
+
   it('leads to Settings, in a tab of its own, for who may add one', async () => {
     answers({ kind: 'none', settings: SETTINGS });
     await openTool();
@@ -263,5 +283,33 @@ describe('changing a lesson in an outside tool', () => {
     type(C.name, 'Second call');
     await press(EDITOR_COPY.save);
     expect(lessons()).toMatchObject([{ title: 'Second call', content }]);
+  });
+});
+
+describe('a tool that never sent a result', () => {
+  const SILENT = { ...COACH, hasResults: false };
+  const HEARD = { ...QUIZ, hasResults: true };
+  const tellsOf = () => screen.getByRole('dialog').textContent?.includes(noResultFrom()) ?? false;
+
+  it('is said to keep the next lesson locked, once it is chosen', async () => {
+    answers({ kind: 'list', tools: [SILENT, HEARD] });
+    await openTool(true);
+    await chosen();
+    expect(tellsOf()).toBe(false);
+    await choose(SILENT.name);
+    expect(tellsOf()).toBe(true);
+    await choose(HEARD.name);
+    expect(tellsOf()).toBe(false);
+  });
+
+  it.each([
+    ['the lessons open in any order', false, SILENT],
+    ['the order is not known', undefined, SILENT],
+    ['an older server says nothing of results', true, COACH],
+  ])('is no matter where %s', async (_, inOrder, tool) => {
+    answers({ kind: 'list', tools: [tool] });
+    await openTool(inOrder);
+    await chosen();
+    expect(tellsOf()).toBe(false);
   });
 });

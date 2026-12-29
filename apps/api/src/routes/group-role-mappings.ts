@@ -5,6 +5,7 @@ import {
   GroupRoleMappingList,
   GroupRoleMappingParams,
   GroupRoleMappingSeen,
+  type ListedGroupRoleMapping,
   NewGroupRoleMappingBody,
   Role,
   UnitRole,
@@ -17,6 +18,7 @@ import {
   updateGroupRoleMapping,
   type GroupRoleMappingRefusal,
   type GroupRoleMappingRow,
+  type ListedGroupRoleMappingRow,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -75,6 +77,11 @@ function toMapping(row: GroupRoleMappingRow): GroupRoleMapping {
   };
 }
 
+const toListed = ({ orgUnitName, ...row }: ListedGroupRoleMappingRow): ListedGroupRoleMapping => ({
+  ...toMapping(row),
+  ...(orgUnitName !== null && { orgUnitName }),
+});
+
 function registerCollection(api: Api, db: UseDb): void {
   api.route({
     method: 'get',
@@ -82,7 +89,7 @@ function registerCollection(api: Api, db: UseDb): void {
     access: ACCESS,
     response: GroupRoleMappingList,
     handler: async ({ principal }) => ({
-      items: (await listGroupRoleMappings(db(), principal.organisationId)).map(toMapping),
+      items: (await listGroupRoleMappings(db(), principal.organisationId)).map(toListed),
     }),
   });
 

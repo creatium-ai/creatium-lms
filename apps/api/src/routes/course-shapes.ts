@@ -17,8 +17,8 @@ import {
   type NamedItem,
   type VideoRow,
 } from '@open-lms/db';
-import { toAccessDay, toPathDay } from './course-days.js';
-import { toLinkShown } from './link-shown.js';
+import { toAccessDay, toByHand, toPathDay } from './course-days.js';
+import { toLinkShown, toolContent } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
 export const noSuchCourse = (): ApiError => new ApiError('not_found', 'There is no such course');
@@ -57,6 +57,7 @@ export function toContentValues(content: CourseContentInput): CourseContentValue
       contentUrl: content.url ?? '',
       completionRule: 'tool_reports',
       ltiToolId: content.toolId,
+      ...(content.choiceId && { choiceId: content.choiceId }),
     };
   }
   return {
@@ -80,10 +81,7 @@ type ContentColumns = Pick<
   // An item of a course, or of the library, has none.
   Partial<Pick<CourseRow, 'ltiToolId'>> &
   // Only a link that is an item has these.
-  LinkShown & { pageId?: string | null };
-
-const toolContent = (toolId: string | null | undefined, url: string): CourseContent | null =>
-  toolId ? { kind: 'lti', toolId, url } : null;
+  LinkShown & { pageId?: string | null; skillIds?: string[] };
 
 const launchedContent = (
   kind: 'coach' | 'roleplay',
@@ -97,7 +95,7 @@ function contentAt(
   course: ContentColumns,
 ): CourseContent | null {
   if (kind === 'lti') {
-    return toolContent(course.ltiToolId, url);
+    return toolContent(course, url);
   }
   if (kind !== 'link') {
     return launchedContent(kind, course.launchTargetId, url);
@@ -124,7 +122,7 @@ const toFile = (video: VideoRow): VideoFile => ({
 /** What a course, or an item of one, plays. `file` is its uploaded video, when it has one. */
 export function toContent(course: ContentColumns, file?: VideoRow): CourseContent | null {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
-    return { kind: course.kind };
+    return { kind: course.kind, ...(course.pageId && { pageId: course.pageId }) };
   }
   if (course.kind === 'page') {
     return course.pageId ? { kind: 'page', pageId: course.pageId } : null;
@@ -185,6 +183,7 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     enrolmentId: item.enrolmentId,
     enrolledAt: iso(item.enrolledAt),
     completedAt: isoOrNull(item.completedAt),
+    ...toByHand(item),
     dueAt: isoOrNull(item.dueAt),
     ...toPathDay(item),
     ...toAccessDay(item),

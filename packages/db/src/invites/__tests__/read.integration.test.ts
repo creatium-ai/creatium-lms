@@ -166,6 +166,8 @@ describe('invitesOf', () => {
       expiresAt: later(WEEK_MS),
       sendCount: 1,
       mail: 'sent',
+      mailBegunAt: null,
+      queued: false,
     });
     expect(held.get(second.personId)?.mail).toBeNull();
   });

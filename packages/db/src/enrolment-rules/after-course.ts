@@ -116,11 +116,10 @@ export interface FinishedCourse {
 export type GivenOwed = { status: 'applied'; given: number } | { status: NotHeld };
 export type GivenAfter = GivenOwed | { status: 'no_rule' };
 
-/** Gives a person the courses that come after one they have just finished, once that is saved. */
-export async function giveCoursesAfter(
-  db: Database,
-  { organisationId, userId, courseId }: FinishedCourse,
-): Promise<GivenAfter> {
+async function coursesAfter(
+  db: Database | Transaction,
+  { organisationId, courseId }: FinishedCourse,
+): Promise<string[]> {
   const next = await db
     .select({ courseId: enrolmentRules.courseId })
     .from(enrolmentRules)
@@ -130,17 +129,35 @@ export async function giveCoursesAfter(
         eq(enrolmentRules.organisationId, organisationId),
       ),
     );
-  if (next.length === 0) {
+  return next.map((rule) => rule.courseId);
+}
+
+/** Gives a person the courses that come after one they have just finished, once that is saved. */
+export async function giveCoursesAfter(
+  db: Database,
+  finished: FinishedCourse,
+): Promise<GivenAfter> {
+  const { organisationId, userId } = finished;
+  const courses = await coursesAfter(db, finished);
+  if (courses.length === 0) {
     return { status: 'no_rule' };
   }
   return db.transaction(async (tx) => {
     const hold = await holdIfFree(tx, organisationId);
-    if (hold !== 'held') {
-      return { status: hold };
-    }
-    const courses = next.map((rule) => rule.courseId);
-    return { status: 'applied', given: await apply(tx, organisationId, [userId], courses) };
+    return hold === 'held'
+      ? { status: 'applied', given: await apply(tx, organisationId, [userId], courses) }
+      : { status: hold };
   });
+}
+
+/**
+ * After a completion that was marked or taken back by hand, in the same step: the look of every
+ * minute never finds a day long ago. Takes a course away that nothing gives any more. The caller
+ * holds the lock of the rules. Tells how many courses were given.
+ */
+export async function giveAfterMarking(tx: Transaction, marked: FinishedCourse): Promise<number> {
+  const courses = await coursesAfter(tx, marked);
+  return courses.length === 0 ? 0 : apply(tx, marked.organisationId, [marked.userId], courses);
 }
 
 /** After an author's change finished people. The caller holds the lock of the rules. */

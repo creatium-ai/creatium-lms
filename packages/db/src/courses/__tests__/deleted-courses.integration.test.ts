@@ -231,8 +231,14 @@ describe('a restored course', () => {
     await remove(first);
     await remove(second);
     await t.db.update(ltiTools).set({ removedAt: new Date() }).where(eq(ltiTools.id, removed.id));
-    expect(await restore(first)).toMatchObject({ course: { kind: 'lti', ltiToolId: kept.id } });
-    expect(await restore(second)).toMatchObject({ course: { kind: null, ltiToolId: null } });
+    expect(await restore(first)).toMatchObject({
+      course: { kind: 'lti', ltiToolId: kept.id },
+      toolRemoved: false,
+    });
+    expect(await restore(second)).toMatchObject({
+      course: { kind: null, ltiToolId: null },
+      toolRemoved: true,
+    });
   });
 });
 

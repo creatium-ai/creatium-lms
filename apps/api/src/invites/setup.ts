@@ -35,7 +35,8 @@ export const inviteSetup = (given: Partial<InviteSetup> = {}): InviteSetup => ({
   accounts: noAccounts,
   webOrigin: LOCAL_WEB,
   // Accounts and mails together stay under the 30 seconds the web app waits for an answer.
-  sendTimeoutMs: 10_000,
+  // A little more than a connection gives a mail: only that knows whether it was handed over.
+  sendTimeoutMs: 10_500,
   batchTimeoutMs: 20_000,
   accountTimeoutMs: 5_000,
   accountBatchTimeoutMs: 7_000,

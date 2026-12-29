@@ -19,6 +19,9 @@ whole organisation, with no due date, a fixed one, or a number of days.
 - **Turning an account off and on again** keeps the start of what the person already had. A path
   assigned while the account was off starts on the day it is turned on.
 
+A path can put a course on a [team manager's weekly list](due-reminders.md#weekly-emails-to-team-managers)
+even when the course has no due date of its own. Learner reminders still need a course due date.
+
 ## Why does somebody have no due date?
 
 Someone who joins after a fixed due date has passed gets no due date from that assignment, because
@@ -35,3 +38,14 @@ fixed date ahead.
   the path, and its admin page says that learners do not see it.
 - **Unpublishing a course** takes it out of the count and deletes nothing. A learner who completed it
   keeps it under My courses, and it counts for the path again once it is published again.
+
+## Changing the courses of a path
+
+`PUT /learning-paths/{id}/courses` takes the whole list, in order. A list that was read before a
+colleague changed it would take out what they added, or bring back what they took out, and enroll and
+unenroll everybody on the path to match.
+
+Send `was`, the course ids as you read them, beside `courseIds`. If the list is no longer that one,
+the answer is `409` and nothing is saved: read the path again and make your change to what is there.
+If it is already what you ask for, as when you repeat a call whose answer was lost, the call
+succeeds. Without `was`, the list you send replaces whatever is there.

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { type Cmi5Launch, LaunchResponse } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
@@ -49,12 +50,16 @@ export const uploadCmi5 = (w: PlayerWorld, courseId: string, zip = cmi5Zip()) =>
 export interface Seat {
   courseId: string;
   learner: Actor;
+  itemId?: string;
 }
 
 /** A published cmi5 course with one enrolled learner. */
-export async function seat(w: PlayerWorld, au: AuSpec = {}): Promise<Seat> {
+export const seat = (w: PlayerWorld, au: AuSpec = {}): Promise<Seat> => seatOn(w, courseXml(au));
+
+/** The same with a course structure of its own. */
+export async function seatOn(w: PlayerWorld, xml: string): Promise<Seat> {
   const courseId = await newCourse(w);
-  await uploadCmi5(w, courseId, cmi5Zip(courseXml(au)));
+  await uploadCmi5(w, courseId, cmi5Zip(xml));
   await w.author.call('post', `/courses/${courseId}/publish`);
   const learner = await w.actor();
   await w.db
@@ -65,25 +70,51 @@ export async function seat(w: PlayerWorld, au: AuSpec = {}): Promise<Seat> {
 
 export interface Opened extends Cmi5Launch {
   attemptId: string;
+  attempt: LaunchResponse['attempt'];
   launchId: string;
   url: URL;
   /** The value of a name cmi5 adds to the address. */
   named: (name: string) => string;
 }
 
-export async function openCourse({ courseId, learner }: Seat): Promise<Opened> {
-  const res = await learner.call('post', `/me/courses/${courseId}/launch`);
+export async function openCourse({ courseId, learner, itemId }: Seat): Promise<Opened> {
+  const course = `/me/courses/${courseId}`;
+  const target = itemId ? `${course}/items/${itemId}` : course;
+  const res = await learner.call('post', `${target}/launch`);
   const { cmi5: launch, attempt, launchId } = LaunchResponse.parse(res.body);
   if (!launch) {
     throw new Error('the course has nothing to open');
   }
   const url = new URL(launch.launchUrl);
   const named = (name: string) => url.searchParams.get(name) ?? '';
-  return { ...launch, attemptId: attempt.attemptId, launchId, url, named };
+  return { ...launch, attemptId: attempt.attemptId, attempt, launchId, url, named };
 }
 
-export const askToken = (w: PlayerWorld, opened: Opened) =>
+export const askToken = (w: Pick<PlayerWorld, 'content'>, opened: Opened) =>
   request(w.content).post(new URL(opened.named('fetch')).pathname);
+
+/** Gives the initialized session a known duration without waiting on the test clock. */
+export async function ageSession({ db }: PlayerWorld, opened: Opened, seconds: number) {
+  const registration = eq(schema.cmi5Registrations.id, opened.named('registration'));
+  const [stored] = await db
+    .select({ record: schema.cmi5Registrations.record })
+    .from(schema.cmi5Registrations)
+    .where(registration);
+  const record = stored?.record as cmi5.Cmi5Registration | undefined;
+  const session = record?.session;
+  if (!session?.lastReceivedAt) {
+    throw new Error('No initialized cmi5 session');
+  }
+  const launchedAt = new Date(Date.parse(session.lastReceivedAt) - seconds * 1000).toISOString();
+  await db
+    .update(schema.cmi5Registrations)
+    .set({ record: { ...record, session: { ...session, launchedAt } } })
+    .where(registration);
+  await db
+    .update(schema.attempts)
+    .set({ startedAt: sql`now() - interval '1 minute'` })
+    .where(eq(schema.attempts.id, opened.attemptId));
+}
 
 type Method = 'get' | 'head' | 'put' | 'post' | 'delete' | 'patch';
 
@@ -130,8 +161,8 @@ function statementOf(
   };
 }
 
-/** Opens the course, takes the token and reads the launch data, as every AU starts. */
-export async function start(w: PlayerWorld, at: Seat): Promise<Au> {
+/** Opens the course or lesson, takes the token and reads the launch data, as every AU starts. */
+export async function start(w: Pick<PlayerWorld, 'content'>, at: Seat): Promise<Au> {
   const opened = await openCourse(at);
   const fetched = await askToken(w, opened);
   const token = (fetched.body as Record<string, string>)['auth-token'];

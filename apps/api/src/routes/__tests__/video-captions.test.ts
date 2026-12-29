@@ -89,6 +89,49 @@ describe('the captions an author adds', () => {
     expect((await learner.call('get', `/me${at()}`)).body).toEqual({ language: 'en', vtt: VTT });
   });
 
+  it('saves late captions and warns about the first affected line', async () => {
+    const vtt =
+      'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello\n\n' +
+      '99:00:00.000 --> 99:00:01.000\nToo late\n\n' +
+      '99:00:05.000 --> 99:00:06.000\nAlso late\n';
+    const reply = await put(Buffer.from(vtt));
+    expect(reply.status).toBe(200);
+    expect(reply.body).toMatchObject({ languages: ['en'], warningLine: 6 });
+    expect((await admin.call('get', `/videos/${videoId}/captions`)).body).not.toHaveProperty(
+      'warningLine',
+    );
+    const learner = await learnerOfIt();
+    expect((await learner.call('get', `/me${at()}`)).body).toEqual({ language: 'en', vtt });
+  });
+
+  it.each([
+    ['00:10:00.499', undefined],
+    ['00:10:00.500', 6],
+  ])(
+    'checks the rounded start boundary at %s without rejecting overlaps or final ends',
+    async (start, warningLine) => {
+      const vtt = `WEBVTT\n\n00:09:59.000 --> 00:10:02.000\nFinal\n\n${start} --> 00:10:03.000\nOverlap\n`;
+      const reply = await put(Buffer.from(vtt));
+      expect(reply.status).toBe(200);
+      expect(reply.body.warningLine).toBe(warningLine);
+      expect(reply.body.languages).toEqual(['en']);
+    },
+  );
+
+  it.each([
+    ['ends before it starts', '00:00:05,000 --> 00:00:02,000'],
+    ['ends as it starts', '00:00:05,000 --> 00:00:05,000'],
+  ])('say what is wrong with the times of a caption that %s', async (_what, times) => {
+    const res = await put(Buffer.from(`1\n${times}\nHi`));
+    const message = 'A caption has to end after it starts';
+    expect(res.status).toBe(400);
+    const details = [
+      { path: 'body.line.2', message },
+      { path: 'body.line.2.end', message },
+    ];
+    expect(res.body).toMatchObject({ error: { code: 'validation_failed', message, details } });
+  });
+
   it('are refused for a file over the limit, and for one that grows past it', async () => {
     expect(answered(await put(Buffer.alloc(CAPTIONS_MAX_BYTES + 1, 'a')))).toEqual([
       413,

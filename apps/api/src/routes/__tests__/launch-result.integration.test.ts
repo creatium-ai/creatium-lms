@@ -1,5 +1,7 @@
 import { ContextLaunchResponse, ErrorBody, LaunchResultResponse } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
 import { COACH_CONTENT, stored } from '@open-lms/db/testing';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -41,6 +43,22 @@ async function send(launchId: string, body: object, token?: string, options?: Ap
 const codeOf = (res: { body: unknown }) => ErrorBody.parse(res.body).error.code;
 
 describe('POST /me/launches/:launchId/result', () => {
+  it('accepts a browser score without adding or changing any skill level', async () => {
+    const { launchId } = await launched();
+    const { learnerSkillLevels: levels } = schema;
+    const read = () =>
+      w.t.db
+        .select()
+        .from(levels)
+        .where(eq(levels.userId, w.learner.userId))
+        .orderBy(levels.skillId);
+    const before = await read();
+    expect(before.length).toBeGreaterThan(0);
+    const { res } = await send(launchId, { score: 1 }, w.learner.token);
+    expect(res.status).toBe(200);
+    expect(await read()).toEqual(before);
+  });
+
   it('completes my course and answers what is stored', async () => {
     const { launchId, enrolmentId } = await launched();
 
@@ -51,6 +69,15 @@ describe('POST /me/launches/:launchId/result', () => {
     expect(answer).toMatchObject({ score: 0.82, attempt: { progress: 1 } });
     const enrolment = await stored.enrolment(w.t.db, enrolmentId);
     expect(enrolment.completedAt?.toISOString()).toBe(answer.attempt.completedAt);
+  });
+
+  it('takes the launch in capital letters too', async () => {
+    const { launchId } = await launched();
+
+    const { res, lines } = await send(launchId.toUpperCase(), { score: 0.5 }, w.learner.token);
+
+    expect(res.status).toBe(200);
+    expect(domainLines(lines)).toEqual([expect.objectContaining({ launchId })]);
   });
 
   it('writes one line with ids and whether there was a score, never the score', async () => {

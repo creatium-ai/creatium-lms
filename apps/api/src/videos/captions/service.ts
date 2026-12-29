@@ -1,16 +1,18 @@
 import {
   CaptionLanguage,
   CAPTIONS_MAX_BYTES,
+  captionsEndPath,
   captionsLinePath,
   MAX_CAPTION_LANGUAGES,
   type Captions,
   type CaptionsList,
   type CaptionsParams,
+  type CaptionsUpload,
 } from '@open-lms/contracts';
 import {
   captionsFor,
   captionsSavedAt,
-  listCaptions,
+  captionVideoDuration,
   MAX_STORED_CAPTIONS,
   removeCaptions,
   saveCaptions,
@@ -21,7 +23,7 @@ import {
 import { ApiError } from '../../errors.js';
 import { readBytes } from '../../http/read-bytes.js';
 import { type RawBody } from '../../http/raw-body.js';
-import { NotCaptions, toVtt } from './to-vtt.js';
+import { captionsFrom, NotCaptions } from './to-vtt.js';
 
 const noSuchVideo = () => new ApiError('not_found', 'There is no such video');
 const tooLarge = () =>
@@ -41,29 +43,45 @@ export async function captionsOf(
   organisationId: string,
   videoId: string,
 ): Promise<CaptionsList> {
-  if (!(await listCaptions(db, { organisationId, videoId }))) {
+  return (await savedCaptionsOf(db, organisationId, videoId)).list;
+}
+
+async function savedCaptionsOf(db: Database, organisationId: string, videoId: string) {
+  const duration = await captionVideoDuration(db, { organisationId, videoId });
+  if (duration === undefined) {
     throw noSuchVideo();
   }
   const savedAt = await captionsSavedAt(db, videoId);
   const languages = CaptionLanguage.options.filter((code) => savedAt[code]);
-  const times = languages.map((code) => [code, savedAt[code]?.toISOString()]);
-  return { languages, savedAt: Object.fromEntries(times) };
+  const times = languages.map((code) => [code, savedAt[code]?.toISOString()] as const);
+  return { list: { languages, savedAt: Object.fromEntries(times) }, duration };
 }
 
-function checked(bytes: Uint8Array): string {
+/** Times that run backwards get a path of their own, so that a page can say so in its words. */
+function notCaptions({ line, isBackwards }: NotCaptions): ApiError {
+  const message = isBackwards
+    ? 'A caption has to end after it starts'
+    : 'This is not a WebVTT or SubRip file in UTF-8';
+  const paths = line === undefined ? ['body'] : [captionsLinePath(line)];
+  if (line !== undefined && isBackwards) {
+    paths.push(captionsEndPath(line));
+  }
+  const details = paths.map((path) => ({ path, message }));
+  return new ApiError('validation_failed', message, details);
+}
+
+function checked(bytes: Uint8Array): ReturnType<typeof captionsFrom> {
   try {
-    const vtt = toVtt(bytes);
-    if (Buffer.byteLength(vtt) > MAX_STORED_CAPTIONS) {
+    const file = captionsFrom(bytes);
+    if (Buffer.byteLength(file.vtt) > MAX_STORED_CAPTIONS) {
       throw tooLarge();
     }
-    return vtt;
+    return file;
   } catch (err) {
     if (!(err instanceof NotCaptions)) {
       throw err;
     }
-    const path = err.line === undefined ? 'body' : captionsLinePath(err.line);
-    const message = 'This is not a WebVTT or SubRip file in UTF-8';
-    throw new ApiError('validation_failed', message, [{ path, message }]);
+    throw notCaptions(err);
   }
 }
 
@@ -73,8 +91,10 @@ export async function putCaptions(
   actor: AuditActor,
   asked: Asked,
   raw: RawBody,
-): Promise<CaptionsList> {
-  const vtt = checked(await readBytes(raw, CAPTIONS_MAX_BYTES, tooLarge));
+): Promise<CaptionsUpload> {
+  const { vtt, firstLineStartingAtOrAfter } = checked(
+    await readBytes(raw, CAPTIONS_MAX_BYTES, tooLarge),
+  );
   const saved = await saveCaptions(db, actor, { ...asked, vtt }, MAX_CAPTION_LANGUAGES);
   if (saved === 'too_many') {
     const most = `A video can have captions in ${MAX_CAPTION_LANGUAGES} languages`;
@@ -86,7 +106,10 @@ export async function putCaptions(
   if (saved === 'not_found') {
     throw noSuchVideo();
   }
-  return captionsOf(db, actor.organisationId, asked.videoId);
+  const { list, duration } = await savedCaptionsOf(db, actor.organisationId, asked.videoId);
+  // The file's probed length was rounded to the nearest second. Leave its final half second alone.
+  const warningLine = firstLineStartingAtOrAfter(duration * 1000 + 500);
+  return warningLine === undefined ? list : { ...list, warningLine };
 }
 
 export async function dropCaptions(

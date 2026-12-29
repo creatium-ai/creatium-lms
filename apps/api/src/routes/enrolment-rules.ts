@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   ChangeEnrolmentRuleBody,
   CourseRulesParams,
+  DeleteEnrolmentRuleQuery,
   EnrolmentRule,
   EnrolmentRuleDryRun,
   EnrolmentRuleDryRunBody,
@@ -28,7 +29,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { EnrolmentListKey, iso, noSuchCourse } from './course-shapes.js';
-import { dueMoved, duePassed } from './due-errors.js';
+import { deleteDueMoved, dueMoved, duePassed } from './due-errors.js';
 
 const ACCESS = 'enrolments.manage';
 const RULES = '/courses/:courseId/enrolment-rules';
@@ -107,7 +108,7 @@ function registerList(api: Api, db: () => Database): void {
 }
 
 function registerDryRun(api: Api, db: () => Database): void {
-  /** How many people a rule would enrol now, without saving it. Nothing is written. */
+  /** How many people a rule would enrol now, and whether it is there already. Nothing is written. */
   api.route({
     method: 'post',
     path: `${RULES}/dry-run`,
@@ -125,8 +126,8 @@ function registerDryRun(api: Api, db: () => Database): void {
       if (result.status !== 'counted') {
         throw missing(result.status, body.target);
       }
-      const { people, alreadyEnrolled } = result;
-      return { people, alreadyEnrolled, wouldEnrol: people - alreadyEnrolled };
+      const { status: _, ...counts } = result;
+      return { ...counts, wouldEnrol: counts.people - counts.alreadyEnrolled };
     },
   });
 }
@@ -181,19 +182,29 @@ export function registerEnrolmentRuleRoutes(api: Api, db: () => Database): void 
     },
   });
 
-  /** Deletes a rule. People only it covered lose the course; what they did stays recorded. */
+  registerDelete(api, db);
+}
+
+/** Deletes a rule. People only it covered lose the course; what they did stays recorded. */
+function registerDelete(api: Api, db: () => Database): void {
   api.route({
     method: 'delete',
     path: `${RULES}/:ruleId`,
     access: ACCESS,
     params: EnrolmentRuleParams,
+    query: DeleteEnrolmentRuleQuery,
     response: z.null(),
     status: 204,
     errors: ['not_found', 'conflict'],
-    handler: async ({ principal, requestId, params }) => {
+    handler: async ({ principal, requestId, params, query }) => {
       const actor = actorOf(principal, requestId);
-      if ((await deleteEnrolmentRule(db(), actor, params)) === 'not_found') {
+      const request = { ...params, ...(query.dueWas && { dueWas: query.dueWas }) };
+      const result = await deleteEnrolmentRule(db(), actor, request);
+      if (result === 'not_found') {
         throw noSuchRule();
+      }
+      if (result === 'due_moved') {
+        throw deleteDueMoved();
       }
       return null;
     },

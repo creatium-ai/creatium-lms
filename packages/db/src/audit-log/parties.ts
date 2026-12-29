@@ -13,13 +13,16 @@ const {
   courses,
   groupRoleMappings,
   groups,
+  jobRoles,
   libraryItems,
   ltiPlatformKeys,
   ltiTools,
   learningPaths,
   organisations,
   orgUnits,
+  ownFields,
   scimTokens,
+  skills,
   users,
   videos,
 } = schema;
@@ -69,13 +72,16 @@ const coursesNamed: Lookup = async (tx, organisationId, ids) => {
   return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
 };
 
-const pathsNamed: Lookup = async (tx, organisationId, ids) => {
-  const rows = await tx
-    .select({ id: learningPaths.id, title: learningPaths.title })
-    .from(learningPaths)
-    .where(and(eq(learningPaths.organisationId, organisationId), inArray(learningPaths.id, ids)));
-  return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
-};
+const titlesOf =
+  (table: typeof learningPaths | typeof libraryItems): Lookup =>
+  async (tx, organisationId, ids) => {
+    const { id, title, organisationId: owner } = table;
+    const rows = await tx
+      .select({ id, title })
+      .from(table)
+      .where(and(eq(owner, organisationId), inArray(id, ids)));
+    return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
+  };
 
 const videosNamed: Lookup = async (tx, organisationId, ids) => {
   const rows = await tx
@@ -86,14 +92,6 @@ const videosNamed: Lookup = async (tx, organisationId, ids) => {
     row.id,
     { name: row.fileName, status: row.state === 'deleting' ? 'deleted' : 'active' },
   ]);
-};
-
-const libraryItemsNamed: Lookup = async (tx, organisationId, ids) => {
-  const rows = await tx
-    .select({ id: libraryItems.id, title: libraryItems.title })
-    .from(libraryItems)
-    .where(and(eq(libraryItems.organisationId, organisationId), inArray(libraryItems.id, ids)));
-  return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
 };
 
 const tokens: Lookup = async (tx, organisationId, ids) => {
@@ -127,8 +125,10 @@ const platformKeys: Lookup = async (tx, _organisationId, ids) => {
   return rows.map((row) => [row.kid, { name: null, status: 'active' }]);
 };
 
+type NamedTable =
+  typeof groups | typeof orgUnits | typeof jobRoles | typeof skills | typeof ownFields;
 const namesOf =
-  (table: typeof groups | typeof orgUnits): Lookup =>
+  (table: NamedTable): Lookup =>
   async (tx, organisationId, ids) => {
     const { id, name, organisationId: owner } = table;
     const rows = await tx
@@ -168,13 +168,16 @@ const LOOKUPS = new Map<string, Lookup>([
   ['group', namesOf(groups)],
   ['group_role_mapping', mappings],
   ['course', coursesNamed],
-  ['learning_path', pathsNamed],
+  ['learning_path', titlesOf(learningPaths)],
   ['video', videosNamed],
-  ['library_item', libraryItemsNamed],
+  ['library_item', titlesOf(libraryItems)],
   ['scim_token', tokens],
   ['lti_tool', tools],
   ['lti_platform_key', platformKeys],
+  ['skill', namesOf(skills)],
   ['unit', namesOf(orgUnits)],
+  ['job_role', namesOf(jobRoles)],
+  ['own_field', namesOf(ownFields)],
   ['connector', providersOf(connectorConnections)],
   ['connector_app', providersOf(connectorApps)],
   ['ai_provider', providersOf(aiProviderKeys)],
@@ -192,7 +195,7 @@ function byType(parties: readonly PartyKey[]): Map<string, Set<string>> {
 
 /**
  * Names everyone and everything on a page, one query per kind, by primary key. A deleted course,
- * learning path, unit or group has the name its deletion kept.
+ * learning path, unit, group or field of the company's own has the name its deletion kept.
  */
 export async function nameParties(
   tx: Transaction,

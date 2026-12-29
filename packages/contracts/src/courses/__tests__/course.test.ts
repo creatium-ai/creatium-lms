@@ -83,6 +83,13 @@ describe('a page of a list', () => {
 });
 
 describe('the course list filters', () => {
+  it('accepts a request for subcategories with a category path', () => {
+    expect(
+      CourseListQuery.parse({ category: ' Sales / North ', includeSubcategories: 'true' }),
+    ).toMatchObject({ category: 'Sales / North', includeSubcategories: true });
+    expect(CourseListQuery.safeParse({ includeSubcategories: 'yes' }).success).toBe(false);
+  });
+
   it.each([
     ['true', true],
     ['false', false],
@@ -143,6 +150,14 @@ describe('a progress report', () => {
     ['a part without an end', { positionSeconds: 1, watchedSeconds: 1, seen: [[1, null]] }],
   ])('refuses %s', (_, body) => {
     expect(ProgressReportBody.safeParse({ launchId, ...body }).success).toBe(false);
+  });
+
+  it('accepts only positive integer report sequences when supplied', () => {
+    const body = { launchId, positionSeconds: 20, watchedSeconds: 60 };
+    expect(ProgressReportBody.parse({ ...body, reportSequence: 2 }).reportSequence).toBe(2);
+    for (const reportSequence of [0, -1, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
+      expect(ProgressReportBody.safeParse({ ...body, reportSequence }).success).toBe(false);
+    }
   });
 
   it('accepts fractions of a second', () => {

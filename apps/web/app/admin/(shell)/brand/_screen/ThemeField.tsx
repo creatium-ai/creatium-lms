@@ -1,14 +1,12 @@
 'use client';
 
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
-import { CheckIcon, Lozenge, SectionCard } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
 import { COPY, THEME_LINES } from './copy';
-import { PartTitle } from './LiveState';
+import { VisuallyHidden } from '../../../_ui/parts';
+import { NotLiveYet } from './LiveState';
 import { Preview } from './Preview';
 import * as S from './theme-styles';
-
-const CHECK = 16;
 
 export interface ThemeChoice {
   id: LearnerThemeId;
@@ -27,14 +25,23 @@ interface ThemeFieldProps {
   onChange: (theme: LearnerThemeId) => void;
 }
 
+function ThemeTitle({ live }: { live: boolean }) {
+  return (
+    <>
+      {COPY.theme}
+      <NotLiveYet unless={live} />
+    </>
+  );
+}
+
 /** One picture for each theme. The browser's own radio buttons are under them, for the keyboard. */
 export function ThemeField({ themes, look, value, live, onChange }: ThemeFieldProps): JSX.Element {
   const group = useId();
+  const title = <ThemeTitle live={value === live} />;
   return (
-    <SectionCard
-      title={<PartTitle isLive={value === live}>{COPY.theme}</PartTitle>}
-      description={COPY.themeHint}
-    >
+    <S.Group aria-label={COPY.theme}>
+      <h2>{title}</h2>
+      <VisuallyHidden>{COPY.themeHint}</VisuallyHidden>
       <S.Tiles role="radiogroup" aria-label={COPY.theme}>
         {themes.map(({ id, name }) => (
           <S.Tile key={id}>
@@ -52,17 +59,14 @@ export function ThemeField({ themes, look, value, live, onChange }: ThemeFieldPr
               <S.Name>
                 <span id={`${group}-${id}`}>{name}</span>
                 {id === live && value !== live ? (
-                  <Lozenge tone="success">{COPY.live}</Lozenge>
+                  <VisuallyHidden>{COPY.live}</VisuallyHidden>
                 ) : null}
-                <S.Check aria-hidden="true">
-                  <CheckIcon size={CHECK} />
-                </S.Check>
               </S.Name>
-              <S.Line id={`${group}-${id}-line`}>{THEME_LINES[id]}</S.Line>
+              <VisuallyHidden id={`${group}-${id}-line`}>{THEME_LINES[id]}</VisuallyHidden>
             </S.About>
           </S.Tile>
         ))}
       </S.Tiles>
-    </SectionCard>
+    </S.Group>
   );
 }

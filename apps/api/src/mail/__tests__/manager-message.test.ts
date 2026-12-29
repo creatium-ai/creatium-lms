@@ -57,9 +57,13 @@ it('escapes names and courses and uses the company logo and color', () => {
   ];
   const { html, text } = managerMessage(
     { ...letter, people, name: '<Ada>', total: 1 },
-    { ...links, logoUrl: 'https://lms.test/logo', primaryColor: '#7A1F2B' },
+    {
+      ...links,
+      logo: { url: 'https://lms.test/logo', width: 300, height: 64 },
+      primaryColor: '#7A1F2B',
+    },
   );
-  expect(html).toContain('<img src="https://lms.test/logo" alt="Acme"');
+  expect(html).toContain('<img src="https://lms.test/logo" alt="Acme" width="150" height="32"');
   expect(html).toMatch(/background:#7A1F2B/i);
   expect(html).toContain('Hi &lt;Ada&gt;,');
   expect(html).toContain('&lt;Pat&gt; &amp; Co');
@@ -67,17 +71,33 @@ it('escapes names and courses and uses the company logo and color', () => {
   expect(text).toContain('<Pat> & Co\nFood <b>science</b> · 2 days late');
 });
 
-it.each([null, '   ', 'pat@example.test', 'Pat <pat@example.test>'])(
+it.each([null, '   ', 'pat@example.test', 'Pat <pat@example.test>', 'pat＠example.test'])(
   'keeps the courses without showing an address when the learner name is %j',
   (name) => {
     const people = [{ name, courses: [{ title: 'Safety', daysLate: 4 }] }];
     const { text, html } = managerMessage({ ...letter, total: 1, people }, links);
     for (const part of [text, html]) {
       expect(part).toMatch(/Learner.*Safety · 4 days late/s);
-      expect(part).not.toContain('pat@example.test');
+      expect(part).not.toContain('example.test');
     }
   },
 );
+
+it('keeps typed names and titles on one line and removes web addresses', () => {
+  const url = 'https://elsewhere.test';
+  const company = { name: url, slug: null };
+  const people = [
+    { name: `Kai\r\n${url}`, courses: [{ title: `Safety \u202e${url}`, daysLate: 2 }] },
+    { name: url, courses: [{ title: url, daysLate: 1 }] },
+  ];
+  const { text, html } = managerMessage({ ...letter, name: url, company, people }, links);
+  for (const part of [text, html]) {
+    expect(part).not.toContain('elsewhere');
+    expect(part).toContain('Hi there,');
+    expect(part).toMatch(/Kai ….*Safety … · 2 days late.*Learner.*a course · 1 day late/s);
+    expect(part).toContain('your company');
+  }
+});
 
 it('describes a deadline that passed earlier in this UTC day', () => {
   const people = [{ name: 'Jo', courses: [{ title: 'Art', daysLate: 0 }] }];

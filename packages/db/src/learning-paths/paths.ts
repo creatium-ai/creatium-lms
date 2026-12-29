@@ -2,6 +2,7 @@ import { and, asc, eq, notExists, sql } from 'drizzle-orm';
 import { hasText } from '../search-text.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
+import { idOfTry, wasMade } from '../made-by-try.js';
 import { coverColumns } from '../courses/cover.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
@@ -99,12 +100,28 @@ export interface NewPath {
   description?: string | null;
 }
 
-export function createPath(db: Database, actor: PathActor, given: NewPath) {
+/**
+ * With a `key`, sending it again makes nothing and answers the path as it is by now. `deleted`: the
+ * path of this key was made, and deleted since.
+ */
+export function createPath(
+  db: Database,
+  actor: PathActor,
+  { key, ...given }: NewPath & { key?: string },
+): Promise<PathWithCourses | 'deleted'> {
+  const id = key === undefined ? undefined : idOfTry('learning-path', actor, key);
   return db.transaction(async (tx) => {
-    const [made] = await tx
-      .insert(learningPaths)
-      .values({ organisationId: actor.organisationId, ...given })
-      .returning({ id: learningPaths.id });
+    const before = id !== undefined && (await wasMade(tx, actor, 'learning_path', id));
+    const [made] = before
+      ? []
+      : await tx
+          .insert(learningPaths)
+          .values({ id, organisationId: actor.organisationId, ...given })
+          .onConflictDoNothing()
+          .returning({ id: learningPaths.id });
+    if (!made) {
+      return (await findPath(tx, actor.organisationId, id as string)) ?? 'deleted';
+    }
     await recordAudit(tx, actor, {
       action: 'learning_path.created',
       targetId: made.id,
@@ -114,22 +131,31 @@ export function createPath(db: Database, actor: PathActor, given: NewPath) {
   });
 }
 
-const changedFields = (changes: PathChanges) =>
-  (['title', 'description'] as const).filter((field) => changes[field] !== undefined);
+const changedFields = (changes: PathChanges, before: PathChanges) =>
+  (['title', 'description'] as const).filter(
+    (field) => changes[field] !== undefined && changes[field] !== before[field],
+  );
 
 export function updatePath(db: Database, actor: PathActor, id: string, changes: PathChanges) {
   return db.transaction(async (tx) => {
-    const changed = changedFields(changes);
-    const [updated] = await tx
-      .update(learningPaths)
-      .set({ ...changes, updatedAt: sql`now()` })
-      .where(pathIn(actor.organisationId, id))
-      .returning({ id: learningPaths.id });
-    if (!updated) {
+    const mine = pathIn(actor.organisationId, id);
+    const [before] = await tx
+      .select({ title: learningPaths.title, description: learningPaths.description })
+      .from(learningPaths)
+      .where(mine)
+      .for('no key update');
+    if (!before) {
       return undefined;
     }
-    const details = { changed };
-    await recordAudit(tx, actor, { action: 'learning_path.updated', targetId: id, details });
+    const changed = changedFields(changes, before);
+    if (changed.length > 0) {
+      await tx
+        .update(learningPaths)
+        .set({ ...changes, updatedAt: sql`now()` })
+        .where(mine);
+      const details = { changed };
+      await recordAudit(tx, actor, { action: 'learning_path.updated', targetId: id, details });
+    }
     return findPath(tx, actor.organisationId, id);
   });
 }

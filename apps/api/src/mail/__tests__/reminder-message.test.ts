@@ -9,6 +9,7 @@ const links: CourseMailLinks = {
 };
 const course = (id: string, inDays: number, title = `Course ${id}`) => ({
   ...{ id, title, inDays },
+  started: false,
   dueAt: new Date('2027-01-12T23:59:59Z'),
 });
 const letter = (courses: DueLetter['courses'], changes = {}): DueLetter => ({
@@ -46,7 +47,7 @@ You have a course to complete at Acme.
 
 Course one
 Due in 7 days · January 12, 2027
-Open the course:
+Start:
 https://lms.test/acme/courses/one
 
 This is an automated message. Please do not reply. You're receiving this because you have an account at Acme.`);
@@ -54,7 +55,10 @@ This is an automated message. Please do not reply. You're receiving this because
   });
 
   it('has the logo and color of the company', () => {
-    const look = { logoUrl: 'https://lms.test/logo', primaryColor: '#7A1F2B' };
+    const look = {
+      logo: { url: 'https://lms.test/logo', width: 300, height: 64 },
+      primaryColor: '#7A1F2B',
+    };
     const { html } = reminderMessage(letter([course('one', 7)]), { ...links, ...look });
     expect(html).toContain('<img src="https://lms.test/logo" alt="Acme"');
     expect(html).toMatch(/background:#7A1F2B/i);
@@ -62,6 +66,37 @@ This is an automated message. Please do not reply. You're receiving this because
 });
 
 describe('a reminder of several', () => {
+  it('distinguishes yesterday from today across New Year in the subject and both parts', () => {
+    const courses = [
+      { ...course('today', 0), dueAt: new Date('2029-01-01T00:00:00Z') },
+      { ...course('late', -1), dueAt: new Date('2028-12-31T23:59:59Z') },
+    ];
+    const { subject, text, html } = reminderMessage(letter(courses), links);
+    expect(subject).toBe('You have 2 courses due soon or late');
+    for (const part of [text, html.replace(/<[^>]+>/g, '')]) {
+      expect(part).toMatch(/Course late\s+Was due yesterday · December 31, 2028/);
+      expect(part).toMatch(/Course today\s+Due today · January 1, 2029/);
+    }
+  });
+
+  it('keeps the most overdue course even when it comes after ten less urgent ones', () => {
+    const later = Array.from({ length: 10 }, (_, n) => course(`later-${n}`, n + 1));
+    const { text, html } = reminderMessage(letter([...later, course('urgent', -2)]), links);
+    for (const part of [text, html]) {
+      expect(part).toContain(links.courseUrl('urgent'));
+      expect(part).not.toContain('later-9');
+      expect(part).toContain('And 1 more');
+    }
+  });
+
+  it('counts a course due today even when the visible ten are all late', () => {
+    const late = Array.from({ length: 10 }, (_, n) => course(`late-${n}`, -1));
+    const { subject, html, text } = reminderMessage(letter([...late, course('today', 0)]), links);
+    expect(subject).toBe('You have 11 courses due soon or late');
+    expect(html).toContain('You have 11 courses to complete');
+    expect(text).toContain('You have 11 courses to complete');
+  });
+
   it.each([
     [[1, 7], 'You have 2 courses due soon'],
     [[-7, -1], 'You have 2 late courses'],
@@ -71,10 +106,17 @@ describe('a reminder of several', () => {
     expect(reminderMessage(letter(courses), links).subject).toBe(subject);
   });
 
-  it('has a button for each, in the order given', () => {
-    const { html, text } = reminderMessage(letter([course('b', -1), course('a', 7)]), links);
+  it('puts the late course first with one primary action and links to the rest', () => {
+    const { html, text } = reminderMessage(
+      letter([course('a', 7), { ...course('b', -1), started: true }]),
+      links,
+    );
     const buttons = [...html.matchAll(/href="([^"]+)" class="button"/g)].map(([, url]) => url);
-    expect(buttons).toEqual(['b', 'a'].map((id) => `https://lms.test/acme/courses/${id}`));
+    expect(buttons).toEqual(['https://lms.test/acme/courses/b']);
+    expect(html).toContain('href="https://lms.test/acme/courses/a" class="accent"');
+    expect(html).toContain('>Continue</a>');
+    expect(text).toContain('Continue:\nhttps://lms.test/acme/courses/b');
+    expect(text).toContain('Start:\nhttps://lms.test/acme/courses/a');
     expect(text).toContain('You have 2 courses to complete at Acme.');
     expect(text.indexOf('Course b')).toBeLessThan(text.indexOf('Course a'));
   });
@@ -87,7 +129,8 @@ describe('a reminder of several', () => {
     expect(text).toContain(
       'And 3 more\nAlso due soon or late\nOpen my courses:\nhttps://lms.test/acme\n',
     );
-    expect(html.match(/class="button"/g)).toHaveLength(11);
+    expect(html.match(/class="button"/g)).toHaveLength(1);
+    expect(html).toContain('>Open my courses</a>');
   });
 });
 

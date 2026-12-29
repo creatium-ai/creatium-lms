@@ -25,7 +25,9 @@ import { pageOf } from '../../__tests__/audit-log.js';
 import { enrol } from '../../courses/index.js';
 import { deleteGroup, deleteScimGroup } from '../../groups/index.js';
 import * as schema from '../../schema.js';
+import { type DueValues } from '../../learning-paths/types.js';
 import {
+  changeRuleDue,
   createEnrolmentRule,
   deleteEnrolmentRule,
   dryRunEnrolmentRule,
@@ -100,6 +102,38 @@ async function named(table: 'group' | 'unit', id: string): Promise<string> {
       : await t.db.select().from(orgUnits).where(eq(orgUnits.id, id));
   return row.name;
 }
+
+it.each([
+  [{ kind: 'none' } as const, { kind: 'relative', days: 10 } as const],
+  [{ kind: 'relative', days: 7 } as const, { kind: 'none' } as const],
+])('retains a group assignment when its due date changed from %j to %j', async (dueWas, due) => {
+  const group = await seedGroup(t.db, org);
+  const member = await inGroup(group);
+  const created = await createEnrolmentRule(t.db, actor, {
+    courseId: course,
+    target: groupTarget(group),
+    due: dueWas,
+  });
+  if (!('rule' in created)) {
+    throw new Error('Expected the group rule to be created');
+  }
+  const ruleId = created.rule.id;
+  const colleague = { ...actor, id: crypto.randomUUID() };
+  expect(await changeRuleDue(t.db, colleague, { courseId: course, ruleId, due })).toMatchObject({
+    status: 'changed',
+    rule: { due },
+  });
+  const audit = await recorded();
+  const request = { courseId: course, ruleId, dueWas };
+  const result = await deleteEnrolmentRule(t.db, actor, request);
+  expect({
+    result,
+    count: await ruleCount(),
+    members: await standing(t.db, course),
+    audit: await recorded(),
+  }).toEqual({ result: 'due_moved', count: 1, members: [member], audit });
+  expect(await deleteEnrolmentRule(t.db, actor, { ...request, dueWas: due })).toBe('deleted');
+});
 
 describe('creating a rule', () => {
   it('saves a group rule, answers it with the group name, and enrols the group', async () => {
@@ -519,6 +553,51 @@ describe('a dry run', () => {
     ],
   ])('says for %s what saving the rule then does', async (_what, given) => {
     await agrees(await given());
+  });
+
+  describe('of a rule that is there already', () => {
+    const FIXED = { kind: 'fixed', at: '2999-01-12T23:59:59.000Z' } as const;
+    const DAYS = { kind: 'relative', days: 14 } as const;
+    const assignedTo = async (target: RuleTarget, courseId?: string) => {
+      const counted = await dry(target, courseId);
+      return counted.status === 'counted' ? counted.assigned : counted.status;
+    };
+    const give = (target: RuleTarget, due?: DueValues) =>
+      createEnrolmentRule(t.db, actor, { courseId: course, target, due });
+
+    it.each<[string, () => Promise<RuleTarget>, DueValues]>([
+      ['a group', async () => groupTarget(await seedGroup(t.db, org)), FIXED],
+      ['a unit', async () => unitTarget(await seedUnit(t.db, org), true), DAYS],
+      ['everyone', () => Promise.resolve(EVERYONE), { kind: 'none' }],
+      [
+        'whoever finishes a course',
+        async () => ({ kind: 'course', afterCourseId: await seedCourse(t.db, org) }),
+        FIXED,
+      ],
+    ])('answers its due date for %s', async (_what, made, due) => {
+      const target = await made();
+      expect(await assignedTo(target)).toBeUndefined();
+      await give(target, due);
+      expect(await assignedTo(target)).toEqual({ due });
+    });
+
+    it('answers the due date it was changed to', async () => {
+      const saved = await give(EVERYONE, FIXED);
+      const { id: ruleId } = (saved as { rule: RuleRecord }).rule;
+      await changeRuleDue(t.db, actor, { courseId: course, ruleId, due: DAYS });
+      expect(await assignedTo(EVERYONE)).toEqual({ due: DAYS });
+    });
+
+    it('answers nothing for another audience, another course, or once it is gone', async () => {
+      const unit = await seedUnit(t.db, org);
+      const saved = await give(unitTarget(unit, true), FIXED);
+      expect(await assignedTo(unitTarget(unit, false))).toBeUndefined();
+      expect(await assignedTo(EVERYONE)).toBeUndefined();
+      expect(await assignedTo(unitTarget(unit, true), await seedCourse(t.db, org))).toBeUndefined();
+      const { id: ruleId } = (saved as { rule: RuleRecord }).rule;
+      await deleteEnrolmentRule(t.db, actor, { courseId: course, ruleId });
+      expect(await assignedTo(unitTarget(unit, true))).toBeUndefined();
+    });
   });
 
   it('writes nothing and takes no lock', async () => {

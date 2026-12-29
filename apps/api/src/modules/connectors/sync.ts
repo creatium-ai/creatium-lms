@@ -3,8 +3,8 @@ import {
   claimDueConnection,
   CompanyClosedError,
   failSync,
+  isStillClaimed,
   personPrincipal,
-  removeEndedConnections,
   removeLeftBehind,
   requireOpenCompany,
   resealKey,
@@ -17,9 +17,11 @@ import {
 } from '@open-lms/db';
 import { reasonOf } from '../../errors.js';
 import { type Log } from '../../http/request-context.js';
-import { forgetToken, openOwn } from './personal.js';
+import { forgetEnded } from './forget-ended.js';
+import { openOwn } from './personal.js';
 import { type Connectors } from './settings.js';
 
+const DROPPED = 'connector sync dropped: the connection changed';
 const LOOK_EVERY_MS = 60_000;
 // Ends well before the lease does, so two servers never read for the same connection.
 const SYNC_MS = (SYNC_LEASE_MINUTES - 10) * 60_000;
@@ -96,12 +98,16 @@ async function syncOne(db: Database, connectors: Connectors, due: DueConnection,
   if (typeof connector === 'string') {
     return fail(connector);
   }
+  // The app was read after the token. Changed in between, it must not be shown a token of the other.
+  if (!(await isStillClaimed(db, due))) {
+    return log({ level: 'info', msg: DROPPED, ...about });
+  }
   try {
     const rows = await readAll(connector, due.userId, () =>
       requireOpenCompany(db, due.organisationId),
     );
     const saved = await saveSync(db, due, rows);
-    const msg = saved ? 'connector synced' : 'connector sync dropped: the connection changed';
+    const msg = saved ? 'connector synced' : DROPPED;
     log({ level: 'info', msg, ...about, records: rows.length });
   } catch (err) {
     if (err instanceof CompanyClosedError) {
@@ -111,24 +117,6 @@ async function syncOne(db: Database, connectors: Connectors, due: DueConnection,
       log({ level: 'error', msg: 'connector broke', ...about, reason: reasonOf(err) });
     }
     await fail(err instanceof ConnectorError ? err.reason : 'unavailable');
-  }
-}
-
-// Someone who was deactivated cannot sign in to disconnect, so it is done for them.
-async function forgetEnded(db: Database, connectors: Connectors, log: Log): Promise<void> {
-  for (const ended of await removeEndedConnections(db)) {
-    const token = connectors.box.open(ended, ended);
-    // A previous revocation can take long enough for a later company in the batch to close.
-    const revoked = await forgetToken(db, connectors, ended, token, () =>
-      requireOpenCompany(db, ended.organisationId),
-    ).catch((error: unknown) => {
-      if (error instanceof CompanyClosedError) {
-        return false;
-      }
-      throw error;
-    });
-    const { provider } = ended;
-    log({ level: 'info', msg: 'connector of a deactivated person removed', provider, revoked });
   }
 }
 
@@ -143,12 +131,17 @@ async function forgetLeftBehind(db: Database, { personal }: Connectors, log: Log
   }
 }
 
-async function syncUntilNoneDue(db: Database, connectors: Connectors, log: Log): Promise<void> {
-  for (
-    let due = await claimDueConnection(db);
-    due !== undefined;
-    due = await claimDueConnection(db)
-  ) {
+async function syncUntilNoneDue(
+  db: Database,
+  connectors: Connectors,
+  log: Log,
+  stopping?: AbortSignal,
+): Promise<void> {
+  while (!stopping?.aborted) {
+    const due = await claimDueConnection(db);
+    if (!due) {
+      return;
+    }
     await syncOne(db, connectors, due, log);
   }
 }
@@ -162,10 +155,13 @@ export async function syncDue(
   connectors: Connectors,
   log: Log,
   atOnce = AT_ONCE,
+  stopping?: AbortSignal,
 ): Promise<void> {
   await forgetEnded(db, connectors, log);
   await forgetLeftBehind(db, connectors, log);
-  const lanes = Array.from({ length: atOnce }, () => syncUntilNoneDue(db, connectors, log));
+  const lanes = Array.from({ length: atOnce }, () =>
+    syncUntilNoneDue(db, connectors, log, stopping),
+  );
   const broken = (await Promise.allSettled(lanes)).find((lane) => lane.status === 'rejected');
   if (broken) {
     throw broken.reason;
@@ -179,6 +175,7 @@ export function startConnectorSync(
   log: Log,
   everyMs = LOOK_EVERY_MS,
 ): () => void {
+  const stopping = new AbortController();
   let running = false;
   const look = async () => {
     if (running) {
@@ -186,7 +183,7 @@ export function startConnectorSync(
     }
     running = true;
     try {
-      await syncDue(db, connectors, log);
+      await syncDue(db, connectors, log, AT_ONCE, stopping.signal);
     } catch (err) {
       log({ level: 'error', msg: 'connector sync could not run', reason: reasonOf(err) });
     } finally {
@@ -195,5 +192,8 @@ export function startConnectorSync(
   };
   const timer = setInterval(() => void look(), everyMs);
   timer.unref();
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    stopping.abort();
+  };
 }

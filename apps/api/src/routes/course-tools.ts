@@ -3,7 +3,7 @@ import { type McpFlag } from '../http/mcp-flag.js';
 export const listMyCoursesTool: McpFlag = {
   name: 'list_my_courses',
   description:
-    'List my enrolled courses and their IDs. Use nextCursor as cursor to read the next page.',
+    'List my enrolled courses and their IDs. Set pathDates to "true" to include my learning path deadlines. Use nextCursor as cursor to read the next page.',
 };
 
 export const courseTool: McpFlag = {
@@ -14,5 +14,5 @@ export const courseTool: McpFlag = {
 export const progressTool: McpFlag = {
   name: 'get_my_progress',
   description:
-    'Count my courses by status (ended: my access ended before I completed them), or give a courseId from list_my_courses for one course’s status, attempt, completion date and lesson counts. A completed course with fewer lessons completed than its total has new lessons.',
+    'Count my courses by status (ended: my access ended before I completed them), or give a courseId from list_my_courses for one course’s status, attempt, completion date and lesson counts. A completed course with fewer lessons completed than its total has new lessons, unless completedByHand is true: then somebody marked it as completed.',
 };

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../test/connections';
 import { signedInAs } from '../../../../test/me';
-import { resetNavigation } from '../../../../test/next-navigation';
+import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { readCalendarLink } from '../../../_api/calendar-link';
 import { listMyConnections } from '../../../_api/connections';
@@ -105,11 +105,15 @@ it('offers nothing for a calendar that the API does not know yet', async () => {
   expect(screen.queryByText(/calendar/)).toBeNull();
 });
 
-it('says why when the calendar link cannot be read', async () => {
-  answer([]);
+it('keeps the page when only the calendar link cannot be read, and its card says so', async () => {
+  answer([connection()]);
   vi.mocked(readCalendarLink).mockResolvedValue(BROKEN);
   await open();
-  expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Connect Google Drive' })).toBeTruthy();
+  const card = within(screen.getByRole('region', { name: 'Due dates in your calendar' }));
+  expect(card.getByRole('alert').textContent).toBe('Your calendar link could not be loaded.');
+  expect(card.getByRole('button', { name: 'Try again' })).toBeTruthy();
 });
 
 const MINE = { password: { set: true, canChange: true }, fresh: false };
@@ -141,4 +145,25 @@ it('says nothing about Google when no account is connected, or nobody could say'
     expect(screen.queryByRole('region', { name: 'Sign-in' })).toBeNull();
     cleanup();
   }
+});
+
+it('leaves a Google disconnect unconfirmed until the settings are read again', async () => {
+  answer([connection()]);
+  vi.mocked(offersGoogle).mockResolvedValue(true);
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...MINE, google: { since: '2026-01-05T10:00:00.000Z' } },
+  });
+  vi.mocked(deleteMyGoogle).mockRejectedValueOnce(new Error('Lost response'));
+  const { unmount } = await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+  expect(
+    await screen.findByText(/could not confirm whether Google was disconnected/i),
+  ).toBeTruthy();
+  const card = within(screen.getByRole('region', { name: 'Sign-in' }));
+  expect(card.queryByText('Connected')).toBeNull();
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  unmount();
+  expect(navigation.refresh).toHaveBeenCalledTimes(1);
 });

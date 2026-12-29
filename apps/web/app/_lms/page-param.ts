@@ -6,8 +6,10 @@ export const LMS_PARAM = 'lms';
 const ASKED_PLAINLY = ['/learner-api/', '/admin/analytics/export', '/admin-api/lesson-pictures/'];
 
 /** A plain form sends no header, so its address says which LMS its page was made for. */
-export const forLms = (address: string, id: string | null): string =>
-  id === null ? address : `${address}?${LMS_PARAM}=${encodeURIComponent(id)}`;
+export function forLms(address: string, id: string | null): string {
+  const separator = address.includes('?') ? '&' : '?';
+  return id === null ? address : `${address}${separator}${LMS_PARAM}=${encodeURIComponent(id)}`;
+}
 
 /** Turns that address into the header the other calls of the page send. */
 export function markPageLms(request: NextRequest): void {

@@ -3,11 +3,12 @@
 import type { AttemptProgress, LinkOpening } from '@open-lms/contracts';
 import { useCallback } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
-import { launchItem, readOutline, type ClientResult } from '../_client/learner-api';
-import { coverOf } from '../_courses/cover';
+import type { ClientResult } from '../_client/learner-api';
+import { useCalls } from './calls';
+import type { Refusal } from './midway';
 import { itemsOf, placeOf, playableOf, withAttemptAt } from './outline-model';
 import type { LivePlayable, Playable } from './use-course';
-import { useLive, type Live, type Refusal } from './use-live';
+import { useLive, type Live } from './use-live';
 
 const NOT_FOUND = 'not_found';
 const GONE = 'item_not_found';
@@ -19,7 +20,8 @@ const stateOf = (outline: MyOutline): string =>
 /** A course made of modules on screen, with how far the learner is in each item. */
 export function useOutline(source: MyOutline): Live<MyOutline> {
   const { courseId } = source;
-  const read = useCallback(() => readOutline(courseId), [courseId]);
+  const { readOutline } = useCalls();
+  const read = useCallback(() => readOutline(courseId), [readOutline, courseId]);
   return useLive(source, read, stateOf);
 }
 
@@ -35,16 +37,17 @@ function itemOf(result: ClientResult<MyOutline>, itemId: string): ClientResult<P
 
 /** One item of it, for a player: what the server says of the item goes into the outline too. */
 export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
-  const { now, change, refresh, fail } = live;
+  const { now, change, launched, refresh, fail } = live;
   const { courseId } = now;
+  const { launchItem, readOutline, coverOf } = useCalls();
   const itemId = item.id;
   const launch = useCallback(
-    (openIn?: LinkOpening) => launchItem(courseId, itemId, openIn),
-    [courseId, itemId],
+    async (openIn?: LinkOpening) => launched(await launchItem(courseId, itemId, openIn)),
+    [launchItem, courseId, itemId, launched],
   );
   const read = useCallback(
     async () => itemOf(await readOutline(courseId), itemId),
-    [courseId, itemId],
+    [readOutline, courseId, itemId],
   );
   const took = useCallback(
     (attempt: AttemptProgress) => change((outline) => withAttemptAt(outline, itemId, attempt)),

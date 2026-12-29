@@ -10,7 +10,7 @@ import { addressOf } from '../_cover/own-picture';
 import type { Reading } from '../_cover/useReading';
 import type { FormValues } from '../_form/course-form';
 import { linesOf } from '../_form/objectives';
-import { nameOf, type Draft } from '../_modules/draft';
+import type { Draft } from '../_modules/draft';
 import { curriculumOfModules } from '../_outline/course-modules';
 import { CourseOutline } from '../_outline/CourseOutline';
 import { EditButton } from '../_outline/details-styles';
@@ -27,6 +27,7 @@ export interface PreviewStepProps {
   reading: Pick<Reading, 'answer'>;
   draft: Draft;
   failed: SaveProblem | null;
+  isLive: boolean;
   go: (step: Step) => void;
 }
 
@@ -39,23 +40,22 @@ const MISSING = { no_content: C.needsContent, needs_length: C.needsLength, ready
 
 /** The last step: the course as it will be saved. */
 export function PreviewStep(props: PreviewStepProps): JSX.Element {
-  const { values, picture, reading, draft, failed, go } = props;
+  const { values, picture, reading, draft, failed, go, isLive } = props;
   const reason = MISSING[stateOfDraft(draft)];
   const isEmpty = draft.every(({ items }) => items.length === 0);
-  const modules = draft.map((module) => ({ ...module, title: nameOf(module) }));
   return (
     <>
       <SaveAlert failed={failed} />
       <CoverAnswer answer={reading.answer} />
-      {reason ? <Notice tone="info">{reason}</Notice> : null}
+      {reason && !isLive ? <Notice tone="info">{reason}</Notice> : null}
       <CourseOutline
         title={values.title.trim()}
         description={values.description}
         objectives={linesOf(values.objectives).filter(Boolean)}
         category={values.category.trim() || null}
         cover={{ thumbnailUrl: addressOf(picture), coverPhoto: values.coverPhoto }}
-        status={STATE_COPY.ready.label}
-        modules={isEmpty && draft.length === 1 ? [] : curriculumOfModules(modules)}
+        status={STATE_COPY[isLive ? 'published' : 'ready'].label}
+        modules={isEmpty && draft.length === 1 ? [] : curriculumOfModules(draft)}
         editContent={
           <EditButton type="button" onClick={() => go('content')}>
             {C.editContent}

@@ -59,7 +59,7 @@ describe('importing a cmi5 package', () => {
     await expect(imported(cmi5Zip(over))).rejects.toMatchObject({
       code: 'manifest_too_large',
       message:
-        'The course in cmi5.xml takes more than the 5 MiB it may have when it is stored. Export it again with fewer blocks, or split it into smaller courses.',
+        'The course in cmi5.xml takes more than the 5 MiB it may have when it is stored. Export it again with shorter texts or fewer blocks, or split it into smaller courses.',
     });
   });
 

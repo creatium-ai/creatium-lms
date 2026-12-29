@@ -3,12 +3,13 @@
 import type { CourseContent, LaunchResponse } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState, type JSX, type RefObject } from 'react';
+import { refreshAfterChange } from '../../_update/old-page';
 import { shareSoFar } from '../../admin/_ui/percent';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { mediaAddress } from '../_client/learner-api';
 import { UNAUTHENTICATED, type ReporterView, type Stopped } from '../_player/reporter';
 import { guardPlayback, openTabChannel } from '../_player/takeover';
 import { startVideoSession, type SessionFlags, type VideoSession } from '../_player/video-session';
+import { useCalls, type LessonCalls } from './calls';
 import { Quiet } from './CourseView.styles';
 import { ProgressBar } from './ProgressBar';
 import type { LivePlayable } from './use-course';
@@ -16,6 +17,7 @@ import { useInViewOnTurn } from './use-in-view-on-turn';
 import { Stage, Video } from './Video.styles';
 import { VideoCaptions } from './VideoCaptions';
 import { Notes } from './VideoNotes';
+import { VideoTranscript } from './VideoTranscript';
 import { Trouble } from './VideoTrouble';
 
 export type VideoLaunch = LaunchResponse & {
@@ -31,7 +33,7 @@ export interface VideoStageProps {
   /** The server says the course changed under the player. */
   onConflict: (stopped: Stopped) => void;
   /** The course was launched again, here or on another device: this player no longer counts. */
-  onSuperseded: () => void;
+  onSuperseded: (stopped: Stopped) => void;
 }
 
 type VideoRef = RefObject<HTMLVideoElement | null>;
@@ -92,6 +94,7 @@ function useAnswers(
   const [view, setView] = useState<ReporterView>(() => ({
     server: launch.attempt,
     retrying: false,
+    waiting: false,
     stopped: null,
   }));
   const relaunched = useRef(false);
@@ -108,7 +111,7 @@ function useAnswers(
         onConflict(stopped);
       }
     } else if (stopped.code === SUPERSEDED) {
-      onSuperseded();
+      onSuperseded(stopped);
     } else {
       refused.current = true;
       live.fail(stopped);
@@ -126,6 +129,7 @@ function useAnswers(
 function useStage(video: VideoRef, props: VideoStageProps) {
   const { launch, live, onTakenOver } = props;
   const router = useRouter();
+  const calls = useCalls();
   const session = useRef<VideoSession | null>(null);
   const refused = useRef(false);
   const [flags, setFlags] = useState(NO_FLAGS);
@@ -135,7 +139,9 @@ function useStage(video: VideoRef, props: VideoStageProps) {
   useInViewOnTurn(video);
   // Once the last stretch is saved, My courses and the pages kept for Back are fetched anew.
   // Not after a refusal: its message says the progress is kept, and a fresh page would replace it.
-  const pagesAreStale = useEffectEvent(() => (refused.current ? undefined : router.refresh()));
+  const pagesAreStale = useEffectEvent(() =>
+    refused.current ? undefined : refreshAfterChange(router),
+  );
   useEffect(() => {
     const element = video.current;
     if (element === null) {
@@ -143,6 +149,7 @@ function useStage(video: VideoRef, props: VideoStageProps) {
     }
     element.focus();
     const started = startVideoSession(element, launch, {
+      calls,
       show: setView,
       flag: (next) => setFlags((now) => merged(now, next)),
       serverTotal: () => total(),
@@ -154,26 +161,30 @@ function useStage(video: VideoRef, props: VideoStageProps) {
       session.current = null;
       void started.dispose().finally(pagesAreStale);
     };
-  }, [video, launch, live.at, setView]);
-  return { view, flags, session };
-}
-
-/** Only the first address of an uploaded video: the session moves the player to the next ones. */
-const firstAddress = ({ content, playback }: VideoLaunch): string | undefined =>
-  content.url ?? (playback ? mediaAddress(playback) : undefined);
-
-/** A launched video in the browser's own player, with the server's progress under it. */
-export function VideoStage(props: VideoStageProps): JSX.Element {
-  const { launch, live, paths } = props;
-  const video = useRef<HTMLVideoElement>(null);
-  const { view, flags, session } = useStage(video, props);
-  const cannotPlay = flags.broken === 'cannot_play';
-  const done = live.course.state === 'completed';
-  const target = done ? null : launch.content.completionPercent;
+  }, [video, launch, live.at, setView, calls]);
   const reload = () => {
     session.current?.reload();
     video.current?.focus();
   };
+  return { view, flags, session, reload };
+}
+
+/** Only the first address of an uploaded video: the session moves the player to the next ones. */
+const firstAddress = (
+  { content, playback }: VideoLaunch,
+  { mediaAddress }: LessonCalls,
+): string | undefined => content.url ?? (playback ? mediaAddress(playback) : undefined);
+
+/** A launched video in the browser's own player, with the server's progress under it. */
+export function VideoStage(props: VideoStageProps): JSX.Element {
+  const { launch, live, paths } = props;
+  const calls = useCalls();
+  const video = useRef<HTMLVideoElement>(null);
+  const { view, flags, session, reload } = useStage(video, props);
+  const playback = flags.replacedBy ?? launch.playback;
+  const cannotPlay = flags.broken === 'cannot_play';
+  const done = live.course.state === 'completed';
+  const target = done ? null : launch.content.completionPercent;
   return (
     <Stage>
       <Trouble
@@ -191,14 +202,15 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
         controls
         playsInline
         preload="metadata"
-        src={firstAddress(launch)}
+        src={firstAddress(launch, calls)}
         tabIndex={0}
         aria-label={live.course.course.title}
       >
-        <VideoCaptions playback={flags.replacedBy ?? launch.playback} />
+        <VideoCaptions playback={playback} />
       </Video>
-      <Notes flags={flags} url={launch.content.url} done={done} onReload={reload} />
+      <Notes flags={flags} view={view} url={launch.content.url} done={done} onReload={reload} />
       <ProgressBar value={done ? 1 : shareSoFar(view.server.progress)} target={target} />
+      {playback?.captions?.length ? <VideoTranscript key={playback.videoId} video={video} /> : null}
       <Quiet aria-live="polite">{view.retrying ? 'Not saved yet. Trying again.' : ''}</Quiet>
     </Stage>
   );

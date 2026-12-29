@@ -27,18 +27,34 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/:courseId/unpublish', 'courses.manage'],
   ['delete', '/courses/:courseId', 'courses.manage'],
   // The covers are on the progress pages too.
+  ['get', '/courses/:courseId/picture/make', 'courses.manage'],
+  ['post', '/courses/:courseId/picture/make', 'courses.manage'],
   ['get', '/courses/:courseId/picture', { anyOf: ['courses.manage', OVER_UNITS] }],
   ['get', '/me/courses/:courseId/picture', 'signed-in'],
   ['put', '/courses/:courseId/picture', 'courses.manage'],
   ['delete', '/courses/:courseId/picture', 'courses.manage'],
+  ['get', '/courses/:courseId/export', 'courses.manage'],
+  ['post', '/courses/import', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
+  ['get', '/courses/:courseId/survey', 'courses.manage'],
+  ['put', '/courses/:courseId/survey', 'courses.manage'],
+  ['get', '/courses/:courseId/survey/questions/:questionId/texts', 'courses.manage'],
+  ['get', '/me/courses/:courseId/survey', 'signed-in'],
+  ['post', '/me/courses/:courseId/survey', 'signed-in'],
+  ['post', '/me/courses/:courseId/survey/skip', 'signed-in'],
   ['get', '/courses/:courseId/content', 'courses.manage'],
-  // A picture in a page that the learner reads.
+  ['get', '/courses/:courseId/preview/outline', 'courses.manage'],
+  ['post', '/courses/:courseId/preview/items/:itemId/open', 'courses.manage'],
+  // What is written around a package, and a picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
+  ['get', '/me/courses/:courseId/items/:itemId/page', 'signed-in'],
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
+  ['post', '/enrolments/spreadsheet/check', 'enrolments.manage'],
+  ['put', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
+  ['delete', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
   ['get', '/packages/status', 'courses.manage'],
   ['put', '/courses/:courseId/scorm-package', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/scorm-package', 'courses.manage'],
@@ -57,9 +73,11 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/me/attempts/:attemptId/complete', 'signed-in'],
   ['get', '/progress/courses', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/learners/:userId/lessons', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners/export', OVER_UNITS],
   ['get', '/progress/learners/export', OVER_UNITS],
   ['get', '/progress/people/:id/courses', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/lessons', OVER_UNITS],
   ['get', '/progress/summary', OVER_UNITS],
   ['get', '/progress/units', OVER_UNITS],
   ['get', '/courses/:courseId/enrolment-rules', 'enrolments.manage'],
@@ -97,7 +115,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/mail|courses|learning-paths|packages|video-uploads|me\/(active-course|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
+  /^\/(admin\/mail|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

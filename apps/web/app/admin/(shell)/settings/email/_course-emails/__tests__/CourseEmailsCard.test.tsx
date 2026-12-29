@@ -1,8 +1,10 @@
 import type { CourseEmails } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import { changeCourseEmailsAction, readCourseEmailsAction } from '../actions';
+import type { CourseEmailsResult } from '../change';
 import { failureText } from '../copy';
 import { CourseEmailsCard } from '../CourseEmailsCard';
 
@@ -10,6 +12,8 @@ vi.mock('../actions', () => ({
   changeCourseEmailsAction: vi.fn(),
   readCourseEmailsAction: vi.fn(),
 }));
+const router = { refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const action = vi.mocked(changeCourseEmailsAction);
 
 const OFF: CourseEmails = { enabled: false, problem: null, notSent: 0, unsure: 0 };
@@ -43,6 +47,57 @@ it.each([
 });
 
 const read = vi.mocked(readCourseEmailsAction);
+
+it('keeps focus and blocks repeat changes until a refused save restores the switch', async () => {
+  const user = userEvent.setup();
+  const save = Promise.withResolvers<CourseEmailsResult>();
+  action.mockReturnValueOnce(save.promise);
+  show();
+  await user.tab();
+  await user.keyboard(' ');
+  expect(document.activeElement).toBe(toggle());
+  expect(isOn()).toBe(true);
+  expect(screen.getByText(/Saving/).getAttribute('aria-live')).toBe('polite');
+  expect(toggle().getAttribute('aria-disabled')).toBe('true');
+  await user.keyboard('{Enter}');
+  await user.click(toggle());
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(isOn()).toBe(true);
+
+  save.resolve({ kind: 'refused' });
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(screen.queryByText(/Saving/)).toBeNull();
+  expect(isOn()).toBe(false);
+  expect(document.activeElement).toBe(toggle());
+  action.mockResolvedValueOnce({ kind: 'done', emails: { ...OFF, enabled: true } });
+  await user.keyboard('{Enter}');
+  expect(action).toHaveBeenCalledTimes(2);
+  expect(isOn()).toBe(true);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(toggle().getAttribute('aria-disabled')).not.toBe('true');
+});
+
+it('keeps the switch in place while checking a lost answer with email unavailable', async () => {
+  const check = Promise.withResolvers<CourseEmails>();
+  action.mockResolvedValueOnce({ kind: 'unreachable' });
+  read.mockReturnValueOnce(check.promise);
+  show({ enabled: true, problem: 'no_email' });
+  const user = userEvent.setup();
+  await user.tab();
+  await user.keyboard('{Enter}');
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(toggle());
+  expect(screen.getByText(/Saving/)).toBeTruthy();
+  await user.keyboard(' ');
+  expect(action).toHaveBeenCalledTimes(1);
+
+  check.resolve({ ...OFF, enabled: true, problem: 'no_email' });
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(screen.queryByText(/Saving/)).toBeNull();
+  expect(isOn()).toBe(true);
+  expect(document.activeElement).toBe(toggle());
+});
+
 const LOST = [
   ['no answer came from the LMS', () => action.mockResolvedValue({ kind: 'unreachable' })],
   ['the call itself was cut', () => action.mockRejectedValue(new Error('offline'))],
@@ -100,6 +155,19 @@ it.each([
   fireEvent.click(toggle());
   expect(await screen.findByText(/is not known/)).toBeTruthy();
   expect(screen.queryByRole('switch')).toBeNull();
+  // Drawing it anew at once would take the message away, while the LMS is down.
+  expect(router.refresh).not.toHaveBeenCalled();
+  cleanup();
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('leaves the pages kept for Back alone where it is known what is saved', async () => {
+  action.mockResolvedValue({ kind: 'done', emails: { ...OFF, enabled: true } });
+  show();
+  fireEvent.click(toggle());
+  await vi.waitFor(() => expect(isOn()).toBe(true));
+  cleanup();
+  expect(router.refresh).not.toHaveBeenCalled();
 });
 
 it.each([

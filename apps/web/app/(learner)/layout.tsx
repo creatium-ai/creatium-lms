@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { preload } from 'react-dom';
-import { loadBrand } from '../_api/brand';
+import { loadBrand, type BrandView } from '../_api/brand';
 import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
+import { companyFrame, companyPictures } from '../_brand/company-frame';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
 import { LmsTab } from '../_lms/LmsTab';
+import { forLms } from '../_lms/page-param';
 import { signInPage } from '../admin/_entry/state-screen';
 import { StateScreen } from '../admin/_ui/StateCard';
 import { nameOf } from '../admin/_guard/shell-data';
@@ -23,21 +25,44 @@ import { NoConnection } from './_ui/NoConnection';
 
 /** Asks for the picture behind the page before the style sheet does. */
 function loadEarly(picture: string | null): void {
-  if (picture !== null) {
+  if (picture) {
     preload(picture, { as: 'image', fetchPriority: 'high' });
   }
 }
 
-/** The brand and its theme. The picture is asked for as soon as it is known, and doesn't wait for who is here. */
+/** Public theme pictures can load before the company is known. */
 async function brandWithPicture() {
   const [brand, theme] = await Promise.all([loadBrand(), currentTheme()]);
-  loadEarly(brand.background ?? theme.picture);
-  return { ...brand, theme };
+  if (!brand.background) {
+    loadEarly(theme.picture);
+  }
+  return { brand, theme };
+}
+
+async function loadFrame() {
+  const [who, account, { brand, theme }, coach] = await Promise.all([
+    loadLearner(),
+    loadAccount(),
+    brandWithPicture(),
+    loadCoach(),
+  ]);
+  const decision = decideLearner(who);
+  if (decision.kind === 'learner' && coach?.image?.startsWith('/learner-api/')) {
+    const image = forLms(coach.image, decision.me.organisationId);
+    return { decision, account, brand, theme, coach: { ...coach, image } };
+  }
+  return { decision, account, brand, theme, coach };
 }
 
 const personOf = (me: Me): LearnerPerson => ({
   name: nameOf(me),
   hasAdminAccess: offersAdminArea(me),
+  canAssignCourses:
+    me.permissions.includes('courses.manage') &&
+    me.permissions.includes('people.read') &&
+    me.permissions.includes('enrolments.manage')
+      ? true
+      : undefined,
   manyLms: me.manyLms,
 });
 
@@ -52,9 +77,13 @@ async function pageInstead(state: LearnerState): Promise<ReactNode> {
 }
 
 /** What comes with every page and has no place in it. The dialog is drawn only when it is needed. */
-const Unseen = ({ logo, id }: { logo: string | null } & Pick<LearnerTheme, 'id'>) => (
+const Unseen = ({
+  logo,
+  icon,
+  id,
+}: Pick<BrandView, 'logo' | 'icon'> & Pick<LearnerTheme, 'id'>) => (
   <>
-    <OrganizationIcon logo={logo} />
+    <OrganizationIcon icon={icon} logo={logo} />
     <KeepTheme id={id} />
     <NoConnection />
   </>
@@ -62,14 +91,8 @@ const Unseen = ({ logo, id }: { logo: string | null } & Pick<LearnerTheme, 'id'>
 
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
-  const [who, account, { name, look, logo, background, theme }, coach] = await Promise.all([
-    loadLearner(),
-    loadAccount(),
-    brandWithPicture(),
-    loadCoach(),
-  ]);
+  const { decision, account, brand: view, theme, coach } = await loadFrame();
   const { Shell, ground, id } = theme;
-  const decision = decideLearner(who);
   const frame = { account, brand: brandOf(ground), signOutPath: SIGN_OUT_PATH };
   if (decision.kind === 'state') {
     const { state } = decision;
@@ -82,22 +105,25 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
     );
   }
   const { me } = decision;
-  const brand = brandOf(ground, name);
+  const { logo, icon, background } = companyPictures(view, me.organisationId);
+  loadEarly(background);
+  const brand = brandOf(ground, view.name);
   // Before the frame, so that it is there before anything in the page asks the server.
-  return (
+  return companyFrame(
+    me.organisationId,
     <>
       <LmsTab id={me.organisationId} />
       <Shell
         {...frame}
         person={personOf(me)}
         brand={{ ...brand, picture: logo ?? brand.picture }}
-        look={look}
+        look={view.look}
         background={background}
         coach={coach}
       >
-        <Unseen logo={logo} id={id} />
+        <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
         <FrameTheme value={id}>{children}</FrameTheme>
       </Shell>
-    </>
+    </>,
   );
 }

@@ -137,6 +137,17 @@ describe('a SCORM 2004 session', () => {
     expect(at({ 'cmi.exit': 'suspend' }, true).completed).toBe(false);
   });
 
+  it('is held against the passing score only when it is completed', () => {
+    const verdictAfter = (values: Record<string, string>, finish: boolean) =>
+      ran(session(ITEM_2004), { 'cmi.score.scaled': '0.25', ...values }, finish).result.success;
+    const suspended = { 'cmi.completion_status': 'incomplete', 'cmi.exit': 'suspend' };
+    expect(verdictAfter({}, false)).toBe('unknown');
+    expect(verdictAfter(suspended, true)).toBe('unknown');
+    expect(verdictAfter({ 'cmi.completion_status': 'completed' }, false)).toBe('failed');
+    expect(verdictAfter({ 'cmi.exit': 'normal' }, true)).toBe('failed');
+    expect(verdictAfter({ 'cmi.success_status': 'failed' }, false)).toBe('failed');
+  });
+
   it('is timed by the session’s own clock when the content reports no time', () => {
     expect(ran(session(ITEM_2004), {}, true).result.totalTimeSeconds).toBe(60);
     const reported = ran(session(ITEM_2004), { 'cmi.session_time': 'PT5S' }, true);
@@ -241,5 +252,25 @@ describe('what the browser says', () => {
     expect(status(10_000)).toBe('ran');
     // Bytes count, not characters.
     expect(status(5_000)).toBe('too_large');
+  });
+
+  it('allows the exact serialized byte budget and leaves earlier state intact on refusal', () => {
+    const { state: live } = ran(session(ITEM_2004), {
+      'cmi.suspend_data': 'previous',
+      'cmi.location': 'page 1',
+    });
+    const opened = session(ITEM_2004, { live });
+    const before = structuredClone(opened);
+    const values = { 'cmi.suspend_data': 'é漢🌿', 'cmi.location': 'page 2' };
+    const expected = ran(opened, values).state;
+    expect(expected).toMatchObject({ suspendData: values['cmi.suspend_data'], location: 'page 2' });
+    const serialized = JSON.stringify(expected);
+    const bytes = Buffer.byteLength(serialized, 'utf8');
+    expect(bytes).toBeGreaterThan(serialized.length);
+
+    const commit = (maxBytes: number) => replay(opened, calls(values), { finish: false, maxBytes });
+    expect(commit(bytes - 1)).toEqual({ status: 'too_large' });
+    expect(opened).toEqual(before);
+    expect(commit(bytes)).toMatchObject({ status: 'ran', state: expected, refusedCalls: 0 });
   });
 });

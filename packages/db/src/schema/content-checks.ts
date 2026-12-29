@@ -7,7 +7,7 @@ import { ltiTools } from './lti-tools.js';
 export const LINK_ACTIVITIES = ['video', 'assessment', 'roleplay', 'coach', 'simulation'] as const;
 export const LINK_OPENINGS = ['tab', 'frame'] as const;
 
-/** Only a link that is an item has these. Without an activity it is a web page. */
+/** A tool may be an assessment. A link without an activity is a web page. */
 export const linkShownColumns = () => ({
   activity: text('activity', { enum: LINK_ACTIVITIES }),
   openIn: text('open_in', { enum: LINK_OPENINGS }).notNull().default('tab'),
@@ -63,6 +63,14 @@ export const namedByItem = (
   t: Record<'kind' | 'pageId' | 'ltiToolId' | 'organisationId', AnyPgColumn>,
 ) => [...pageOfOrganisation(table, t), ...toolOfOrganisation(table, t)];
 
+/** A written page is required for a page lesson and optional around a SCORM package. */
+const pageFitsKind = (table: string, t: ContentColumns) =>
+  check(
+    `${table}_page_fits_kind`,
+    sql`case ${t.kind} when 'page' then ${t.pageId} is not null
+      when 'scorm' then true else ${t.pageId} is null end`,
+  );
+
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
   check(
@@ -81,14 +89,15 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} = 'page' and ${t.completionRule} = 'on_confirm'
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
   ),
-  check(`${table}_page_fits_kind`, sql`(${t.pageId} is not null) = (${t.kind} = 'page')`),
+  pageFitsKind(table, t),
   check(
     `${table}_launch_target_fits_kind`,
     sql`(${t.launchTargetId} is not null) = (${t.kind} in ('coach', 'roleplay'))`,
   ),
   check(
     `${table}_activity_fits_kind`,
-    sql`${t.activity} is null or (${t.kind} = 'link'
+    sql`${t.activity} is null or (${t.kind} = 'lti' and ${t.activity} = 'assessment')
+      or (${t.kind} = 'link'
       and ${t.activity} in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))`,
   ),
   check(

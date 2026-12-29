@@ -91,6 +91,10 @@ export const CaptionsList = z.object({
 });
 export type CaptionsList = z.infer<typeof CaptionsList>;
 
+/** The saved list, with the first visible cue that may start after playback ends. */
+export const CaptionsUpload = CaptionsList.extend({ warningLine: z.int().positive().optional() });
+export type CaptionsUpload = z.infer<typeof CaptionsUpload>;
+
 /** One file of captions: WebVTT, written anew by the LMS from the cues of what was uploaded. */
 export const Captions = z.object({ language: CaptionLanguage, vtt: z.string() });
 export type Captions = z.infer<typeof Captions>;
@@ -105,3 +109,10 @@ export function captionsLineOf(path: string): number | undefined {
   const line = path.startsWith(LINE) ? Number(path.slice(LINE.length)) : 0;
   return Number.isSafeInteger(line) && line > 0 ? line : undefined;
 }
+
+const END = '.end';
+
+/** Sent next to that of its line, when a caption there does not end after it starts. */
+export const captionsEndPath = (line: number): string => `${captionsLinePath(line)}${END}`;
+export const isCaptionsEnd = (path: string): boolean =>
+  path.endsWith(END) && captionsLineOf(path.slice(0, -END.length)) !== undefined;

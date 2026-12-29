@@ -37,20 +37,22 @@ test('an author puts an item in the library, and from there in a course', async 
     const rows = courses.dialog.getByRole('listitem');
     await expect(rows.first()).toContainText(TITLE);
     await expect(courses.dialog.getByText('Coach', { exact: true })).toHaveCount(0);
-    const add = courses.dialogButton(`Add ${TITLE}`);
+    const item = courses.libraryItem(TITLE);
     if (isMobile) {
-      await expectTouchTarget(add, 'add');
+      await expectTouchTarget(item, 'item');
     }
     await expectSound(page);
-    await add.click();
-    await expect(courses.dialog.getByText(`${TITLE} added to Untitled.`)).toBeVisible();
-    await courses.dialogButton('Done').click();
-    await modules.expectOutline([['Untitled', TITLE]]);
+    await item.click();
+    await expect(item).toHaveAttribute('aria-pressed', 'true');
+    await courses.dialogButton('Add lesson').click();
+    await expect(courses.dialog.getByText(`${TITLE} added to Module 1.`)).toBeVisible();
+    await modules.leaveLibrary('Done').click();
+    await modules.expectOutline([['', TITLE]]);
   });
 
   await test.step('another one is found by its title', async () => {
     await modules.addFromLibrary('Our pricing page');
-    await modules.expectOutline([['Untitled', TITLE, 'Our pricing page']]);
+    await modules.expectOutline([['', TITLE, 'Our pricing page']]);
   });
 
   await test.step('the course is published with both', async () => {
@@ -122,7 +124,7 @@ test('an item that left the library meanwhile is named, and the rest can be save
 
   await courses.button('Back').click();
   await modules.choose(modules.itemMenu('Our pricing page'), 'Remove');
-  await courses.addPage(ADDRESS, 'Untitled', TITLE);
+  await courses.addPage(ADDRESS, 'Module 1', TITLE);
   await courses.toPreview('Selling by phone');
   await courses.button('Save as draft').click();
   await expect(courses.main.getByText(/Course saved as a draft/)).toBeVisible();

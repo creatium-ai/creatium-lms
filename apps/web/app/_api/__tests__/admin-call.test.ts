@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { companyLimitMessage } from '@open-lms/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { callAdminApi, type ApiResult } from '../admin-call';
@@ -139,6 +140,36 @@ describe('callAdminApi: a refusal', () => {
     const waiting = await ask(answering(409, failure('move_waiting')));
     expect(waiting).toMatchObject({
       companyLimit: { message: expect.stringContaining('waiting for the old LMS') },
+    });
+  });
+
+  it('has the words for too many course categories, and says that it is about those', async () => {
+    const { error } = failure('company_categories_limit');
+    const result = await ask(answering(409, { error: { ...error, limit: 200 } }));
+    expect(result).toEqual({
+      ok: false,
+      kind: 'conflict',
+      companyLimit: {
+        kind: 'company_limit',
+        message: companyLimitMessage('categories', 200),
+        of: 'categories',
+      },
+    });
+  });
+
+  it('names the courses of a circle, in order, and nothing else of the answer', async () => {
+    const details = [
+      { path: 'c2', message: 'Sales basics' },
+      { path: 'c1', message: 'Objections' },
+      { path: 'c2', message: 'Sales basics' },
+    ];
+    const result = await ask(answering(409, failure('course_circle', details)));
+    const circle = ['Sales basics', 'Objections', 'Sales basics'];
+    expect(result).toEqual({ ok: false, kind: 'conflict', circle });
+    expect(await ask(answering(409, failure('course_circle')))).toEqual({
+      ok: false,
+      kind: 'conflict',
+      circle: [],
     });
   });
 

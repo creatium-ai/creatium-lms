@@ -6,6 +6,7 @@ import {
   type NewCmi5Package,
   type NewXapiDocument,
   openCmi5Launch,
+  type PlayedCmi5Package,
 } from '../courses/cmi5/index.js';
 import { type Database } from '../sign-in.js';
 import { type SeededEnrolment } from './course-seeds.js';
@@ -17,6 +18,21 @@ export const textDocument = (text: string): NewXapiDocument => ({
   etag: hashOf(text),
 });
 
+export const newCmi5Package = (
+  courseId: string,
+  changes: Partial<NewCmi5Package> = {},
+): NewCmi5Package => ({
+  id: randomUUID(),
+  courseId,
+  title: 'Fire safety',
+  structure: { id: 'https://example.test/course' },
+  warnings: [],
+  totalBytes: 10,
+  storagePrefix: `cmi5/${courseId}/`,
+  files: [{ path: 'Index.html', pathKey: 'index.html', size: 10, contentType: 'text/html' }],
+  ...changes,
+});
+
 export async function seedCmi5Package(
   db: Database,
   organisationId: string,
@@ -24,17 +40,7 @@ export async function seedCmi5Package(
   changes: Partial<NewCmi5Package> = {},
 ): Promise<Cmi5PackageRow> {
   const actor = { organisationId, id: null, requestId: null };
-  const result = await addCmi5Package(db, actor, {
-    id: randomUUID(),
-    courseId,
-    title: 'Fire safety',
-    structure: { id: 'https://example.test/course' },
-    warnings: [],
-    totalBytes: 10,
-    storagePrefix: `cmi5/${courseId}/`,
-    files: [{ path: 'Index.html', pathKey: 'index.html', size: 10, contentType: 'text/html' }],
-    ...changes,
-  });
+  const result = await addCmi5Package(db, actor, newCmi5Package(courseId, changes));
   if (result.status !== 'added') {
     throw new Error(`the package was refused: ${result.status}`);
   }
@@ -50,7 +56,7 @@ export async function launchCmi5(
   const tokenHash = hashOf(randomUUID());
   const grantId = randomUUID();
   let opened = { packageId: '', registrationId: '' };
-  const open = async (chosen: Cmi5PackageRow, record: unknown): Promise<Cmi5Opening> => {
+  const open = async (chosen: PlayedCmi5Package, record: unknown): Promise<Cmi5Opening> => {
     const before = record as { registrationId: string; launches: number } | undefined;
     const registrationId = before?.registrationId ?? randomUUID();
     opened = { packageId: chosen.id, registrationId };

@@ -77,6 +77,14 @@ describe('adding providers and using one', () => {
     await expect(generate()).rejects.toMatchObject({ reason: 'not_set_up' });
   });
 
+  it('writes no text on a server that lets no learner data out', async () => {
+    await save().expect(200);
+    await expect(generate({ ...ai, noLearnerData: true })).rejects.toMatchObject({
+      reason: 'not_set_up',
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('saves keys, puts one in use, and gives its text to a feature', async () => {
     const saved = await save().expect(200);
     expect(saved.body.inUse).toBe('openai');
@@ -138,6 +146,23 @@ describe('checking a key', () => {
     send.mockImplementation(async () => new Response(`{"error":"${KEY}"}`, { status: 429 }));
     const { text } = await check({ model: 'm1', key: KEY });
     expect(JSON.parse(text)).toEqual({ result: 'limit_reached' });
+  });
+
+  it('asks a provider ten times a minute for one company, and goes on for another', async () => {
+    const body = { model: 'm1', key: KEY };
+    // One that is refused before a provider is asked is not counted.
+    await ask('post', '/openai/check').send({ model: 'm1' }).expect(400);
+    for (let count = 0; count < 10; count += 1) {
+      await check(body);
+    }
+    const refused = await ask('post', '/google/check').send(body).expect(429);
+    expect(refused.body.error.code).toBe('too_many_requests');
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+    expect(send).toHaveBeenCalledTimes(10);
+
+    const other = await signIn.caller(await seedOrganisation(t.db), 'it_admin');
+    await ask('post', '/openai/check', other).send(body).expect(200);
+    await save(body).expect(200);
   });
 
   it('never sends a saved key to another address', async () => {
@@ -223,14 +248,24 @@ describe('who may use it', () => {
 });
 
 describe('an install that is not set up', () => {
-  it.each([undefined, { ...ai, status: 'internal_only' as const }])(
-    'saves nothing and calls nobody, but still removes a key: %#',
+  it.each([
+    undefined,
+    { status: 'bad_install_key' as const },
+    { ...ai, status: 'internal_only' as const },
+  ])(
+    'saves and selects nothing and calls nobody, but still removes a key: %#',
     async (aiProviders) => {
-      await save();
+      await save().expect(200);
+      await save({ model: 'm1', key: KEY }, 'anthropic').expect(200);
       const limited = serverWith(aiProviders);
       const body = { model: 'm2', key: KEY };
       await ask('put', '/openai', admin, limited).send(body).expect(409);
       await ask('post', '/openai/check', admin, limited).send(body).expect(409);
+      const selection = await ask('post', '/anthropic/use', admin, limited).expect(409);
+      expect(selection.body).toMatchObject({
+        error: { code: 'conflict', message: 'This install is not set up to use an AI provider' },
+      });
+      expect((await read()).inUse).toBe('openai');
       await expect(generate(aiProviders ?? { status: 'no_install_key' })).rejects.toMatchObject({
         reason: 'not_set_up',
       });

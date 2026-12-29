@@ -26,7 +26,7 @@ import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchTool, requireOpenTool } from './course-content.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
-import { found, toLibraryItem, toUploadedItem } from './library-shapes.js';
+import { found, holdsUploads, toLibraryItem, toUploadedItem } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
@@ -34,7 +34,7 @@ const ACCESS = 'courses.manage';
 const LIBRARY = '/library-items';
 const ONE = `${LIBRARY}/:libraryItemId`;
 
-function toValues(content: LibraryContentInput): LibraryContentValues {
+export function toValues(content: LibraryContentInput): LibraryContentValues {
   if (content.kind === 'page') {
     return toPageValues(content);
   }
@@ -51,6 +51,8 @@ function toValues(content: LibraryContentInput): LibraryContentValues {
   };
 }
 
+const noSuchPage = (): ApiError => new ApiError('not_found', 'There is no such page');
+
 /** A page of another organisation is answered like one that is not there. */
 async function requirePage(
   db: Database,
@@ -58,20 +60,24 @@ async function requirePage(
   content: LibraryContentInput | undefined,
 ): Promise<void> {
   if (content?.kind === 'page' && !(await haveAllPages(db, organisationId, [content.pageId]))) {
-    throw new ApiError('not_found', 'There is no such page');
+    throw noSuchPage();
   }
 }
 
-function withItsTool<Item>(item: Item | 'no_such_tool'): Item {
+function withReferences<Item>(
+  item: Item | 'no_such_tool' | 'no_such_skill' | 'no_such_page',
+): Item {
+  if (item === 'no_such_skill') {
+    throw new ApiError('not_found', 'There is no such skill');
+  }
   if (item === 'no_such_tool') {
     throw noSuchTool();
   }
+  if (item === 'no_such_page') {
+    throw noSuchPage();
+  }
   return item;
 }
-
-/** An uploaded video cannot be put away, nor go into another course. */
-const holdsUploads = ({ kind, forCourse, archived }: LibraryListQuery): boolean =>
-  !forCourse && !archived && (kind === undefined || kind === 'video');
 
 function registerList(api: Api, db: () => Database): void {
   api.route({
@@ -132,7 +138,7 @@ function registerAdd(api: Api, db: () => Database, lti: () => LtiContext): void 
         description: description || null,
         content: toValues(content),
       });
-      return toLibraryItem(withItsTool(item));
+      return toLibraryItem(withReferences(item));
     },
   });
 }
@@ -171,7 +177,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
       if (item === 'changed_elsewhere') {
         throw new ApiError('conflict', 'This item was changed since it was read');
       }
-      return found(withItsTool(item));
+      return found(withReferences(item));
     },
   });
 }

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { stillOpen } from '../courses/access.js';
-import { dueOfEnrolment } from '../courses/due.js';
+import { soonestDuesOf } from '../courses/due.js';
+import { notDeletedIn } from '../courses/not-deleted.js';
 import { rowsOf } from '../courses/raw.js';
 import { readForEmail, type TakenEmail } from '../mail-queue/index.js';
 import { type Database } from '../sign-in.js';
@@ -52,13 +52,14 @@ const recipient = (db: Database, { claim, organisationId, userId }: TakenEmail) 
 const latePeople = (db: Database, scope: UnitScope, manager: string) =>
   rowsOf<LatePerson & { total: number }>(
     db,
-    sql`with enrolled as materialized (
-        select user_id, course_id, ${dueOfEnrolment} as due from enrolments
-        where organisation_id = ${scope.organisationId} and user_id <> ${manager}
-          and ${stillOpen(sql`enrolments`)} and ${personInScope(scope, sql`enrolments.user_id`)}
+    sql`with members as materialized (
+        select u.id from users u
+        where u.organisation_id = ${scope.organisationId} and u.status <> 'deactivated'
+          and u.id <> ${manager} and ${personInScope(scope, sql`u.id`)}
       ), late as materialized (
-        select user_id, course_id, ${TODAY} - ${dayOf(sql`(due ->> 'at')::timestamptz`)} as days
-        from enrolled where (due ->> 'overdue')::boolean
+        select user_id, course_id, ${TODAY} - ${dayOf(sql`due.earliest`)} as days
+        from ${soonestDuesOf(scope.organisationId, sql`array(select id from members)`)} due
+        where due.earliest < now()
       ), people as (
         select user_id, max(days) as longest, count(*) over ()::int as total
         from late group by user_id order by longest desc, user_id limit ${PEOPLE_SHOWN}
@@ -67,7 +68,8 @@ const latePeople = (db: Database, scope: UnitScope, manager: string) =>
         jsonb_agg(jsonb_build_object('title', c.title, 'daysLate', l.days)
           order by l.days desc, c.title, c.id) as courses
       from people p join users u on u.id = p.user_id
-      join late l on l.user_id = p.user_id join courses c on c.id = l.course_id
+      join late l on l.user_id = p.user_id
+      join courses c on c.id = l.course_id and ${notDeletedIn('c')}
       group by u.id, p.total, p.longest order by p.longest desc, u.id`,
   );
 

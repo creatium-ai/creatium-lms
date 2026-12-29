@@ -8,6 +8,7 @@ import { countedAs, type CountedAs } from './counted-as.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
+import { type OwnMark, toOwnMark } from './mark-read.js';
 import { notDeleted } from './not-deleted.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
@@ -78,7 +79,7 @@ export type LearnerCompletion =
   | { rule: 'watched_share'; percent: number };
 
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
-export interface MyCourse extends CourseAccess {
+export interface MyCourse extends OwnMark, CourseAccess {
   enrolmentId: string;
   enrolledAt: Date;
   completedAt: Date | null;
@@ -155,33 +156,36 @@ function stateOf({ enrolment, attempt }: MyCourseRow): MyCourse['state'] {
   return attempt ? 'in_progress' : 'not_started';
 }
 
+/** What a course says of itself before it is opened. */
+export function toSeenCourse(
+  course: CourseRecord,
+  attempt: AttemptRecord | null,
+): MyCourse['course'] {
+  const { title, description, objectives, coverPhoto, coverVersion, kind } = course;
+  return {
+    ...{ id: course.id, title, description, objectives, coverPhoto, coverVersion, kind },
+    durationSeconds: course.durationSeconds,
+    linkHost: linkHostOf(course),
+    completion: kind === null ? null : completionOf({ ...course, kind }),
+    ...videoBeforeOf(course, attempt),
+  };
+}
+
 export function toMyCourse(row: MyCourseRow): MyCourse {
   const { enrolment, course, attempt, itemCounts: counts } = row;
-  const { kind } = course;
   const access = toAccess(row.access);
   return {
     enrolmentId: enrolment.id,
     enrolledAt: enrolment.createdAt,
     completedAt: enrolment.completedAt,
+    ...toOwnMark(enrolment, attempt),
     dueAt: toDue(row.due).dueAt,
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
     ...access,
     state: stateOf(row),
     countedAs: row.countedAs,
     available: course.published && !access.ended,
-    course: {
-      id: course.id,
-      title: course.title,
-      description: course.description,
-      objectives: course.objectives,
-      coverPhoto: course.coverPhoto,
-      coverVersion: course.coverVersion,
-      kind,
-      durationSeconds: course.durationSeconds,
-      linkHost: linkHostOf(course),
-      completion: kind === null ? null : completionOf({ ...course, kind }),
-      ...videoBeforeOf(course, attempt),
-    },
+    course: toSeenCourse(course, attempt),
     attempt: attemptStateOf(attempt),
     ...(counts ? { itemCounts: counts } : {}),
   };

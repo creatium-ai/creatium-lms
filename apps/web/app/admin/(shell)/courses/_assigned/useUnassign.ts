@@ -2,6 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { isFocusLost } from '../../../_ui/focus-lost';
 import { unassignCourseAction } from '../_actions/actions';
 import type { SectionMessage } from '../_course/section-parts';
@@ -23,7 +25,7 @@ function useFocusKept(rows: readonly AssignedRow[], asking: AssignedRow | null) 
   return { list, removed };
 }
 
-/** Taking the course from a group or team: asks first, then says what came of it. */
+/** Taking the course from whoever a rule gives it to: asks first, then says what came of it. */
 export function useUnassign(courseId: string, rows: readonly AssignedRow[]) {
   const router = useRouter();
   const [asking, setAsking] = useState<AssignedRow | null>(null);
@@ -31,6 +33,7 @@ export function useUnassign(courseId: string, rows: readonly AssignedRow[]) {
   const [message, setMessage] = useState<SectionMessage | null>(null);
   const sending = useRef(false);
   const { list, removed } = useFocusKept(rows, asking);
+  const leaveStale = useFreshAfterLeaving();
 
   const remove = async (): Promise<void> => {
     if (asking === null || sending.current) {
@@ -39,17 +42,20 @@ export function useUnassign(courseId: string, rows: readonly AssignedRow[]) {
     sending.current = true;
     setBusy(true);
     setMessage(null);
-    const result = await unassignCourseAction(courseId, asking.id).catch(() => UNREACHABLE);
+    const { id, due } = asking;
+    const result = await unassignCourseAction(courseId, id, due).catch(() => UNREACHABLE);
     const ok = result.kind === 'done';
     sending.current = false;
     removed.current = ok || result.kind === 'gone';
-    setMessage({ ok, text: ok ? removedText(asking.name) : removeFailed(result) });
+    setMessage({ ok, text: result.kind === 'done' ? removedText(asking) : removeFailed(result) });
     setBusy(false);
     setAsking(null);
     // After no answer it may still be removed later. Reading the page again while the LMS is down
     // would take this message away, and the message says to check.
-    if (removed.current) {
-      router.refresh();
+    if (removed.current || result.kind === 'due_moved') {
+      refreshAfterChange(router);
+    } else if (result.kind === 'unreachable') {
+      leaveStale();
     }
   };
 

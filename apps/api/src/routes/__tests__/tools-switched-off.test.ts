@@ -120,6 +120,13 @@ describe('a course or a library item that is a tool', () => {
     );
   });
 
+  it('is not what a library item can be changed into, and the item stays as it was', async () => {
+    const at = `/library-items/${await seedLibraryItem(w.db, w.org)}`;
+    const before = (await author.call('get', at)).body;
+    expectOffAt(await author.call('patch', at, { content: opens(LAUNCH) }), 'content.toolId');
+    expect((await author.call('get', at)).body).toEqual(before);
+  });
+
   it('keeps its tool, and its other fields can be changed', async () => {
     const at = `/courses/${await wholeTool()}`;
     expect((await author.call('patch', at, { title: 'Renamed' })).status).toBe(200);

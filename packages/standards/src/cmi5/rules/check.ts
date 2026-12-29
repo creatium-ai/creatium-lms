@@ -1,5 +1,6 @@
 import { type Statement } from '../../xapi/statement/types.js';
-import { type Cmi5Course } from '../course/types.js';
+import { type Cmi5CourseOutline } from '../course/types.js';
+import { refuse } from '../launch/input.js';
 import { applyStatement } from './apply.js';
 import { hasCmi5Category, hasTemplate, sessionIdOf } from './context.js';
 import { idSource } from './ids.js';
@@ -11,7 +12,12 @@ import {
   sessionProblems,
   statementProblems,
 } from './statement.js';
-import { type Cmi5Registration, type Cmi5RuleProblem, type Cmi5StatementKind } from './types.js';
+import {
+  type Cmi5LmsResult,
+  type Cmi5Registration,
+  type Cmi5RuleProblem,
+  type Cmi5StatementKind,
+} from './types.js';
 
 const VOIDED = 'http://adlnet.gov/expapi/verbs/voided';
 
@@ -78,6 +84,22 @@ function problemsOf(
   return statementProblems(statement, kind, registration, options);
 }
 
+function dueNow(
+  course: Cmi5CourseOutline | undefined,
+  state: Cmi5Registration,
+  options: CheckCmi5StatementsOptions,
+): Cmi5LmsResult {
+  if (course === undefined) {
+    refuse('Checking a cmi5 defined statement needs the course.');
+  }
+  const sessionId = state.session?.sessionId ?? '';
+  return dueSatisfiedStatements(course, state, {
+    sessionId,
+    now: options.now,
+    newId: idSource(options),
+  });
+}
+
 /**
  * Checks statements an AU sends, already valid xAPI (validateXapiStatements), against the cmi5 rules,
  * in array order and all or nothing. On success it returns the new registration (revision + 1) and the
@@ -86,10 +108,12 @@ function problemsOf(
  * Leave out statements the LRS already holds with the same id and content before calling this: a
  * retried request must succeed (xAPI Communication 2.1.2), but here it would repeat a verb. For a
  * PUT, set the statement's id from the statementId parameter first.
+ *
+ * `course` is needed as soon as one of the statements is cmi5 defined (classifyCmi5Statement).
  */
 export function checkCmi5Statements(
   registration: Cmi5Registration,
-  course: Cmi5Course,
+  course: Cmi5CourseOutline | undefined,
   statements: readonly Statement[],
   options: CheckCmi5StatementsOptions,
 ): Cmi5StatementsCheck {
@@ -108,13 +132,8 @@ export function checkCmi5Statements(
   if (state === registration) {
     return { ok: true, registration, kinds, statements: [] };
   }
-  const sessionId = state.session?.sessionId ?? '';
   const due = kinds.includes('defined')
-    ? dueSatisfiedStatements(course, state, {
-        sessionId,
-        now: options.now,
-        newId: idSource(options),
-      })
+    ? dueNow(course, state, options)
     : { registration: state, statements: [] };
   return {
     ok: true,

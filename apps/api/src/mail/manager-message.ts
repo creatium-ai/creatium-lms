@@ -1,10 +1,11 @@
 import { type ManagerLetter } from '@open-lms/db';
 import { headingWithNotes } from './course-list-html.js';
-import { courseMailFrame } from './course-message.js';
-import { oneLine, webUrl } from './escape.js';
+import { learnerWords } from './course-message.js';
+import { oneLine } from './escape.js';
 import { button, DETAIL_TYPE, layout, type MailLinks, type MailWords } from './invite-html.js';
 import { inviteColours } from './invite-message.js';
 import { type MailMessage } from './mailer.js';
+import { plainName, withPlainTitles } from './names.js';
 
 interface ManagerLinks extends MailLinks {
   primaryColor?: string;
@@ -14,12 +15,16 @@ const OPEN = 'Open Analytics';
 
 /** A directory can put an address in the display name too. */
 function learnerName(value: string | null): string {
-  const name = oneLine(value ?? '');
-  return name && !/\S@\S/u.test(name.normalize('NFKC')) ? name : 'Learner';
+  const name = plainName(value ?? '');
+  return name && !name.normalize('NFKC').includes('@') ? name : 'Learner';
 }
 
-const lateBy = (days: number) =>
-  days === 0 ? 'Less than 1 day late' : `${days} ${days === 1 ? 'day' : 'days'} late`;
+function lateBy(days: number): string {
+  if (days === 0) {
+    return 'Less than 1 day late';
+  }
+  return `${days} ${days === 1 ? 'day' : 'days'} late`;
+}
 
 /** The reader has already picked the twenty people furthest behind, with every late course. */
 function listOf({ people, total }: ManagerLetter) {
@@ -27,8 +32,8 @@ function listOf({ people, total }: ManagerLetter) {
   const html: string[] = [];
   for (const person of people) {
     const name = learnerName(person.name);
-    const courses = person.courses.map(
-      ({ title, daysLate }) => `${oneLine(title)} · ${lateBy(daysLate)}`,
+    const courses = withPlainTitles(person.courses).map(
+      ({ title, daysLate }) => `${title} · ${lateBy(daysLate)}`,
     );
     text.push([name, ...courses].join('\n'));
     html.push(headingWithNotes(name, courses));
@@ -47,7 +52,7 @@ export function managerMessage(letter: ManagerLetter, links: ManagerLinks): Mail
   const { total } = letter;
   const subject =
     total === 1 ? '1 person on your teams is late' : `${total} people on your teams are late`;
-  const frame = courseMailFrame(letter);
+  const frame = learnerWords(letter);
   const words: MailWords = {
     ...frame,
     preheader: `Late courses at ${frame.title}.`,
@@ -60,7 +65,7 @@ export function managerMessage(letter: ManagerLetter, links: ManagerLinks): Mail
   return {
     to: oneLine(letter.to),
     subject,
-    html: layout(words, colours, actions, webUrl(links.logoUrl)),
+    html: layout(words, colours, actions, links.logo),
     text: [
       words.greeting,
       words.message.before,

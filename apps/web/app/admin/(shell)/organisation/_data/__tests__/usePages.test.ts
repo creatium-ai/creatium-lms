@@ -5,8 +5,12 @@ import { usePages } from '../usePages';
 
 vi.mock('../client', () => ({ askData: vi.fn() }));
 
-const page = (items: string[], nextCursor: string | null = null) =>
-  ({ ok: true, data: { items, nextCursor } }) as const;
+interface Row {
+  id: string;
+}
+const page = (ids: string[], nextCursor: string | null = null) =>
+  ({ ok: true, data: { items: ids.map((id): Row => ({ id })), nextCursor } }) as const;
+const idsIn = (rows: readonly Row[]): string[] => rows.map(({ id }) => id);
 const DOWN = { ok: false, problem: 'network', requestId: null } as const;
 const query = (q: string): DataQuery => ({ view: 'units', q });
 
@@ -15,10 +19,10 @@ afterEach(() => vi.resetAllMocks());
 describe('a list read page by page', () => {
   it('tries a failed new search again from its start, not from the page of the old one', async () => {
     vi.mocked(askData).mockResolvedValueOnce(page(['North'], 'old-2'));
-    const { result, rerender } = renderHook(({ q }) => usePages<string>(query(q)), {
+    const { result, rerender } = renderHook(({ q }) => usePages<Row>(query(q)), {
       initialProps: { q: 'north' },
     });
-    await waitFor(() => expect(result.current.items).toEqual(['North']));
+    await waitFor(() => expect(idsIn(result.current.items)).toEqual(['North']));
 
     vi.mocked(askData).mockResolvedValueOnce(DOWN);
     rerender({ q: 'south' });
@@ -26,7 +30,7 @@ describe('a list read page by page', () => {
 
     vi.mocked(askData).mockResolvedValueOnce(page(['South']));
     act(() => result.current.more());
-    await waitFor(() => expect(result.current.items).toEqual(['South']));
+    await waitFor(() => expect(idsIn(result.current.items)).toEqual(['South']));
     expect(vi.mocked(askData).mock.lastCall?.[0]).toEqual(query('south'));
   });
 
@@ -34,29 +38,40 @@ describe('a list read page by page', () => {
     vi.mocked(askData)
       .mockResolvedValueOnce(page(['A'], 'p2'))
       .mockResolvedValueOnce(DOWN);
-    const { result } = renderHook(() => usePages<string>(query('a')));
+    const { result } = renderHook(() => usePages<Row>(query('a')));
     await waitFor(() => expect(result.current.hasMore).toBe(true));
     act(() => result.current.more());
     await waitFor(() => expect(result.current.status).toBe('failed'));
 
     vi.mocked(askData).mockResolvedValueOnce(page(['B']));
     act(() => result.current.more());
-    await waitFor(() => expect(result.current.items).toEqual(['A', 'B']));
+    await waitFor(() => expect(idsIn(result.current.items)).toEqual(['A', 'B']));
     expect(vi.mocked(askData).mock.lastCall?.[0]).toEqual({ ...query('a'), cursor: 'p2' });
+  });
+
+  it('shows a row once that comes again after it was renamed between two pages', async () => {
+    vi.mocked(askData)
+      .mockResolvedValueOnce(page(['A', 'B'], 'p2'))
+      .mockResolvedValueOnce(page(['C', 'A']));
+    const { result } = renderHook(() => usePages<Row>(query('a')));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    act(() => result.current.more());
+    await waitFor(() => expect(result.current.hasMore).toBe(false));
+    expect(idsIn(result.current.items)).toEqual(['A', 'B', 'C']);
   });
 
   it('reads the list again from its first page when asked, dropping the pages it held', async () => {
     vi.mocked(askData)
       .mockResolvedValueOnce(page(['A'], 'p2'))
       .mockResolvedValueOnce(page(['B']));
-    const { result } = renderHook(() => usePages<string>(query('a')));
+    const { result } = renderHook(() => usePages<Row>(query('a')));
     await waitFor(() => expect(result.current.hasMore).toBe(true));
     act(() => result.current.more());
-    await waitFor(() => expect(result.current.items).toEqual(['A', 'B']));
+    await waitFor(() => expect(idsIn(result.current.items)).toEqual(['A', 'B']));
 
     vi.mocked(askData).mockResolvedValueOnce(page(['A2'], 'p2'));
     act(() => result.current.again());
-    await waitFor(() => expect(result.current.items).toEqual(['A2']));
+    await waitFor(() => expect(idsIn(result.current.items)).toEqual(['A2']));
     expect(vi.mocked(askData).mock.lastCall?.[0]).toEqual(query('a'));
   });
 });

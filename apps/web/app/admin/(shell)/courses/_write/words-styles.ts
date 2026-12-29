@@ -1,10 +1,11 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { wordsOn } from '../../../../_brand/color';
 import { beside } from '../../../../_page/beside';
 import { pageText } from '../../../../_page/page-styles';
 import { writtenBoxes } from './node-styles';
-import { TARGET } from './write-styles';
+import { NARROW, TARGET } from './write-styles';
 
 /** Under the tools of a table. */
 const roomForColors = (theme: Theme): CSSObject => ({
@@ -26,6 +27,8 @@ const footnoteNumbers = (theme: Theme): CSSObject => ({
 export const Words = styled('div')(({ theme }) => ({
   position: 'relative',
   ...roomForColors(theme),
+  // Keep the draft in the normal flow so even a long preview stays on the sheet.
+  '&:has([data-page-draft]) .ProseMirror': { minHeight: 'auto' },
   '& .ProseMirror': {
     ...pageText(theme),
     minHeight: '46dvh',
@@ -39,7 +42,10 @@ export const Words = styled('div')(({ theme }) => ({
       outlineOffset: 2,
     },
     '& .is-found': { background: theme.maker.scale.gold['100'] },
-    '& .is-now': { background: theme.maker.scale.gold['400'], color: '#1A1D1C' },
+    '& .is-now': {
+      background: theme.maker.scale.gold['400'],
+      color: wordsOn(theme.maker.scale.gold['400']),
+    },
     '& figure': { margin: '1.5em 0' },
     '& figure[data-side]': { [theme.breakpoints.up('sm')]: { margin: 0 } },
     '& figure[data-chosen] > :first-child': {
@@ -54,7 +60,7 @@ export const Words = styled('div')(({ theme }) => ({
       pointerEvents: 'none',
     },
     // The button to add something is at the start of the line.
-    [theme.breakpoints.down('sm')]: {
+    [NARROW]: {
       '& > .is-here:not(.tableWrapper)': { paddingInlineStart: TARGET + 12 },
     },
   },

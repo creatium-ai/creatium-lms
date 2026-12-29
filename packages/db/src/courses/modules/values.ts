@@ -1,3 +1,4 @@
+import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
 import {
   linkColumns,
@@ -15,15 +16,23 @@ export type CourseItemKindName = CourseItemRow['kind'];
 
 /** What an item plays. An uploaded video is still for whole courses only. */
 export type ItemContentValues = Omit<PlacedContent, 'kind'> &
-  LinkShown & {
+  LinkShown &
+  Selection & {
     kind: CourseItemKindName;
-    /** Only a page has one, and no address. */
+    /** A page has one, and a SCORM package can: what is written around it. */
     pageId?: string | null;
   };
 
 export function itemColumns({ kind, pageId = null, ...content }: ItemContentValues) {
   const { videoId: _file, ...columns } = placedColumns({ kind, ...content });
-  return { ...columns, ...linkColumns(content), kind, pageId };
+  const skillIds = selected({ kind, ...content });
+  return {
+    ...columns,
+    ...linkColumns(content),
+    kind,
+    pageId,
+    ...(skillIds.length > 0 && { skillIds }),
+  };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
@@ -74,7 +83,7 @@ export function closedItem(
 }
 
 /** What an author sets on an item. */
-export interface ItemValues {
+export interface ItemValues extends Selection {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
@@ -88,13 +97,14 @@ export interface ItemValues {
   launchTargetId: string | null;
   /** Only a tool has one: the tool its address belongs to. */
   ltiToolId: string | null;
-  /** Only a link has one: what someone does there. */
+  ltiParams?: string | null;
+  /** What someone does at a link or an assessment tool. */
   activity: LinkActivityName | null;
   /** Only a link can open in a frame. */
   openIn: LinkOpeningName;
   /** Only a framed roleplay, coach or simulation can. */
   mayRecord: boolean;
-  /** Only a page has one: what is written in it. */
+  /** What is written in a page, or around a SCORM package. */
   pageId: string | null;
 }
 

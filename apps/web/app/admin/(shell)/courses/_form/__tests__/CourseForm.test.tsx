@@ -1,3 +1,4 @@
+import { DELETED_COURSES_COUNT } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,6 +59,40 @@ describe('changing a course', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(screen.getByText(FIELD_ERRORS.lengthNeeded)).toBeTruthy();
     expect(changeCourseAction).not.toHaveBeenCalled();
+  });
+
+  it('saves edits while a picture is being made without an order on this page', async () => {
+    const course = anUploadedVideo();
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: course.id });
+    renderInTheme(
+      <CourseForm
+        {...seenFormOf(course)}
+        madePicture={{ available: true, state: 'making', problem: null }}
+      />,
+    );
+    expect(screen.queryByText(/Stay on this page until the picture is ready/)).toBeNull();
+    fill(field('Course name'), 'Updated title');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(changeCourseAction).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/admin/courses/' + course.id + '?changed=1'),
+    );
+  });
+
+  it('keeps edits on the page while a picture is being made, even on form submission', () => {
+    renderInTheme(
+      <CourseForm
+        {...seenFormOf(anUploadedVideo())}
+        madePicture={{ available: true, state: 'making', problem: null, orderId: ID }}
+      />,
+    );
+    fill(field('Course name'), 'Updated title');
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' });
+    expect(save.disabled).toBe(true);
+    expect(screen.getByText(/Stay on this page until the picture is ready/)).toBeTruthy();
+    fireEvent.submit(screen.getByRole('form'));
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('sends the name alone when only that changed, and goes back to the course', async () => {
@@ -179,6 +214,16 @@ describe('changing a course', () => {
       shownCategory: '',
       opened: expect.any(Object) as unknown,
     });
+  });
+
+  it('has the way to the deleted courses when the storage is full', async () => {
+    const why = `Your storage is full. ${DELETED_COURSES_COUNT}`;
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'no_picture', why });
+    change(false);
+    fill(field('Course name'), 'Price talks');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const link = await screen.findByRole('link', { name: 'See deleted courses' });
+    expect(link.closest('[role="alert"]')?.textContent).toContain(why);
   });
 
   it('says why a change of type was refused', async () => {
@@ -389,7 +434,7 @@ describe('changing the picture of a course', () => {
 
     vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'saved', id: ID });
     await save();
-    expect(sendPictureAction).toHaveBeenLastCalledWith(ID, PICTURE);
+    expect(sendPictureAction).toHaveBeenLastCalledWith(ID, { ...PICTURE, coverVersion: null });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?changed=1`));
   });
 
@@ -430,6 +475,8 @@ describe('changing the picture of a course', () => {
     await act(async () => answer(PICTURE));
     expect(isBusy()).toBe(false);
     await save();
-    await waitFor(() => expect(sendPictureAction).toHaveBeenCalledWith(ID, PICTURE));
+    await waitFor(() =>
+      expect(sendPictureAction).toHaveBeenCalledWith(ID, { ...PICTURE, coverVersion: null }),
+    );
   });
 });

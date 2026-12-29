@@ -2,6 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changeUnitRoleAction } from '../_actions/actions';
 import type { UnitRoleChange, UnitRoleResult } from '../_actions/unit-role';
 import { unitChangeDone, unitResultCopy } from '../_copy/units';
@@ -33,6 +35,7 @@ async function send(unitId: string, userId: string, change: UnitRoleChange) {
 /** One change of a manager over this unit at a time, and how the last one ended. */
 export function useUnitChange(unitId: string): UnitChanges {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const busy = useRef(false);
   const [pending, setPending] = useState<string | null>(null);
   const [answer, setAnswer] = useState<UnitAnswer | null>(null);
@@ -49,8 +52,12 @@ export function useUnitChange(unitId: string): UnitChanges {
     setPending(null);
     const done = unitChangeDone(result);
     setAnswer({ userId, text: unitResultCopy(result, name), done });
-    if (done || result.kind === 'signed_out' || result.kind === 'gone') {
+    if (result.kind === 'signed_out') {
       router.refresh();
+    } else if (done || result.kind === 'gone') {
+      refreshAfterChange(router);
+    } else if (result.kind === 'unreachable') {
+      leaveStale();
     }
     return done;
   };

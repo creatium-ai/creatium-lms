@@ -22,9 +22,13 @@ import { lost } from './lost';
 const AI_PATH = '/admin/settings/ai';
 
 export type AiField = 'key' | 'model' | 'endpoint';
+export type AiFieldFeedback = {
+  key?: 'too_short' | 'too_long';
+  model?: 'required' | 'too_long';
+};
 export type AiProviderFailure =
   /** The fields to put right. */
-  | { kind: 'invalid'; fields: AiField[] }
+  | { kind: 'invalid'; fields: AiField[]; feedback?: AiFieldFeedback }
   /** The provider refused the key that was to be saved, so nothing was. */
   | { kind: 'key_refused' }
   /** Signed out, or may no longer do this. */
@@ -33,6 +37,8 @@ export type AiProviderFailure =
   | { kind: 'stale' }
   /** No clear answer came, so it may or may not have been saved. */
   | { kind: 'unreachable' }
+  /** The key was not checked: that was asked too often in the last minute. */
+  | { kind: 'too_many' }
   | { kind: 'failed' };
 /** What a change of the key meanwhile stops. */
 export type Stopped = 'save' | 'check' | 'remove';
@@ -50,11 +56,42 @@ const Input = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('remove'), provider: AiProviderId, seenChangedAt: SeenTime }),
 ]);
 export type AiProviderAction = z.input<typeof Input>;
-type Change = Exclude<z.output<typeof Input>, { do: 'check' }>;
+type Check = Extract<z.output<typeof Input>, { do: 'check' }>;
+type Change = Exclude<z.output<typeof Input>, Check>;
 
 const FIELDS: readonly AiField[] = ['key', 'model', 'endpoint'];
 const fieldsIn = (paths: readonly string[]): AiField[] =>
   FIELDS.filter((field) => paths.includes(`body.${field}`));
+
+// The model format in AiProviderBody allows at most 128 characters.
+const MODEL_LIMIT = 128;
+const ModelInput = z.object({ body: z.object({ model: z.string().trim() }) });
+
+function modelFeedback(raw: unknown): AiFieldFeedback['model'] {
+  const name = ModelInput.safeParse(raw).data?.body.model;
+  if (name === '') {
+    return 'required';
+  }
+  return name !== undefined && name.length > MODEL_LIMIT ? 'too_long' : undefined;
+}
+
+function localFeedback(issues: readonly z.core.$ZodIssue[], raw: unknown): AiFieldFeedback {
+  const key = issues.find(({ path }) => path.join('.') === 'body.key');
+  const model = issues.some(({ path }) => path.join('.') === 'body.model')
+    ? modelFeedback(raw)
+    : undefined;
+  const feedback: AiFieldFeedback = {};
+  if (key?.code === 'too_small') {
+    feedback.key = 'too_short';
+  }
+  if (key?.code === 'too_big') {
+    feedback.key = 'too_long';
+  }
+  if (model) {
+    feedback.model = model;
+  }
+  return feedback;
+}
 
 function failureOf(failure: ApiFailure, what: AiProviderAction['do']): AiProviderFailure {
   if (mayBeDone(failure)) {
@@ -129,19 +166,29 @@ async function isRefused(input: Change): Promise<boolean> {
   return checked.ok && checked.data.result === 'key_refused';
 }
 
+async function check({ provider, body }: Check): Promise<AiProviderAnswer> {
+  const checked = await checkAiProvider(provider, body);
+  if (checked.ok) {
+    return { kind: 'checked', result: checked.data.result };
+  }
+  return checked.kind === 'too_many' ? { kind: 'too_many' } : whyNot(checked, 'check');
+}
+
 /** Runs one action of the AI provider section. The input is read as untrusted. */
 export async function runAiProvider(raw: unknown): Promise<AiProviderAnswer> {
   const input = Input.safeParse(raw);
   if (!input.success) {
+    const { issues } = input.error;
+    const feedback = localFeedback(issues, raw);
     return {
       kind: 'invalid',
-      fields: fieldsIn(input.error.issues.map(({ path }) => path.join('.'))),
+      fields: fieldsIn(issues.map(({ path }) => path.join('.'))),
+      ...(feedback.key || feedback.model ? { feedback } : {}),
     };
   }
   const { data } = input;
   if (data.do === 'check') {
-    const checked = await checkAiProvider(data.provider, data.body);
-    return checked.ok ? { kind: 'checked', result: checked.data.result } : whyNot(checked, data.do);
+    return check(data);
   }
   if (await isRefused(data)) {
     return { kind: 'key_refused' };

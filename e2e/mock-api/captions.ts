@@ -31,9 +31,9 @@ type Files = Map<CaptionLanguage, Saved>;
 
 /** By the caller's token and the video, so that every test has its own. */
 const kept = new Map<string, Files>();
-// Each save a second after the last, so no two have the same time.
+// Each save a minute after the last, so no two have the same time, on the page either.
 let clock = Date.parse('2026-05-01T08:00:00.000Z');
-const nextTime = (): string => new Date((clock += 1000)).toISOString();
+const nextTime = (): string => new Date((clock += 60_000)).toISOString();
 
 function filesOf(token: string, videoId: string): Files {
   const key = `${token} ${videoId}`;

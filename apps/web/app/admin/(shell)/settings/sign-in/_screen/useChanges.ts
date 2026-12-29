@@ -2,6 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../../_update/old-page';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import type { Refused } from '../_actions/outcome';
 import { movedText, reasonText } from '../_copy/reasons';
 
@@ -34,6 +36,9 @@ function leavesPageStale(result: { kind: string; reason?: string }): boolean {
   return result.kind !== 'refused' || STALE.has(result.reason ?? '');
 }
 
+const isUnsure = (result: { kind: string; reason?: string }): boolean =>
+  result.kind === 'refused' && result.reason === 'unreachable';
+
 /** Why a change did not happen, as something to say. */
 export const problemOf = ({ reason, requestId }: Refused): Said => ({
   tone: 'problem',
@@ -47,6 +52,7 @@ export const movedOf = (group: string): Said => ({ tone: 'problem', text: movedT
 /** Sends one change at a time for one card and keeps what to say about the last one. */
 export function useChanges(): Changes {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [said, say] = useState<Said | null>(null);
@@ -63,11 +69,17 @@ export function useChanges(): Changes {
       busy.current = false;
       setPending(false);
       if (leavesPageStale(result)) {
-        router.refresh();
+        if (result.kind === 'refused') {
+          router.refresh();
+        } else {
+          refreshAfterChange(router);
+        }
+      } else if (isUnsure(result)) {
+        leaveStale();
       }
       return result;
     },
-    [router],
+    [router, leaveStale],
   );
   return { pending, said, say, run };
 }

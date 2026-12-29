@@ -97,6 +97,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
       LMS_NAME: ${LMS_NAME:-}
+      LMS_ICON: ${LMS_ICON:-}
       # The heading and the line of the sign-in pages (docs/learner-themes.md). Empty: the usual ones.
       LMS_SIGN_IN_TITLE: ${LMS_SIGN_IN_TITLE:-}
       LMS_SIGN_IN_TEXT: ${LMS_SIGN_IN_TEXT:-}
@@ -142,6 +143,8 @@ services:
 
   api:
     restart: unless-stopped
+    # What it has begun may end, such as a list of invites. Nothing to do: it stops at once.
+    stop_grace_period: 60s
     build: { context: ../.., dockerfile: deploy/docker/api.Dockerfile }
     environment:
       DATABASE_URL: postgres://lms:${POSTGRES_PASSWORD}@postgres:5432/lms
@@ -158,6 +161,9 @@ services:
       # With a real LMS_WEB_URL this must be set too, or SCORM courses stay off (docs/deploy.md).
       SCORM_CONTENT_ORIGIN: ${SCORM_CONTENT_ORIGIN:-http://127.0.0.1:4000}
       LMS_WEB_URL: ${LMS_WEB_URL:-http://localhost:3000}
+      DESKTOP_DOWNLOADS_URL: ${DESKTOP_DOWNLOADS_URL:-}
+      DESKTOP_RELEASE: ${DESKTOP_RELEASE:-}
+      DESKTOP_PUBLIC_KEY: ${DESKTOP_PUBLIC_KEY:-}
       SCORM_MAX_DATA_MB: ${SCORM_MAX_DATA_MB:-10}
       # The issuer is the address in tokens (KC_HOSTNAME above); the keys are fetched privately.
       OIDC_ISSUER: ${KC_HOSTNAME:-http://localhost:8080}/realms/lms
@@ -244,6 +250,9 @@ services:
       CONNECTOR_APP_GITHUB_SECRET: ${CONNECTOR_APP_GITHUB_SECRET:-}
       AI_ENABLED: ${AI_ENABLED:-false}
       AI_BASE_URL: ${AI_BASE_URL:-}
+      COURSE_PICTURE_MODEL: ${COURSE_PICTURE_MODEL:-}
+      COURSE_PICTURE_QUALITY: ${COURSE_PICTURE_QUALITY:-}
+      COURSE_PICTURES_PER_DAY: ${COURSE_PICTURES_PER_DAY:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     depends_on:
@@ -265,6 +274,7 @@ services:
 
   web:
     restart: unless-stopped
+    stop_grace_period: 60s
     build: { context: ../.., dockerfile: deploy/docker/next.Dockerfile, args: { APP: web } }
     environment:
       # Next's standalone server reads HOSTNAME. Listen on loopback as well as the container IP.
@@ -276,6 +286,7 @@ services:
       COMPANY_ADDRESSES: ${COMPANY_ADDRESSES:-false}
       COMPANY_SIGN_UP: ${COMPANY_SIGN_UP:-false}
       LMS_LOGO: ${LMS_LOGO:-}
+      LMS_ICON: ${LMS_ICON:-}
       LMS_LOGO_ON_LIGHT: ${LMS_LOGO_ON_LIGHT:-}
       LMS_FRONT_PAGE: ${LMS_FRONT_PAGE:-false}
       LMS_FRONT_PAGE_MARK: ${LMS_FRONT_PAGE_MARK:-}
@@ -287,10 +298,19 @@ services:
       LMS_COACH_NAME: ${LMS_COACH_NAME:-}
       LMS_COACH_IMAGE: ${LMS_COACH_IMAGE:-}
       LEARNER_THEME: ${LEARNER_THEME:-}
+      DESKTOP_DOWNLOADS_URL: ${DESKTOP_DOWNLOADS_URL:-}
+      DESKTOP_RELEASE: ${DESKTOP_RELEASE:-}
+      DESKTOP_PUBLIC_KEY: ${DESKTOP_PUBLIC_KEY:-}
       # Browsers sign in at the public issuer; the web server swaps the code for a token privately.
       OIDC_ISSUER: ${KC_HOSTNAME:-http://localhost:8080}/realms/lms
       OIDC_INTERNAL_ISSUER: http://keycloak:8080/realms/lms
       LMS_WEB_URL: ${LMS_WEB_URL:-http://localhost:3000}
+      LMS_DEPLOYMENT_TIER: ${LMS_DEPLOYMENT_TIER:-}
+      DESKTOP_TEST_ORIGIN: ${DESKTOP_TEST_ORIGIN:-}
+      DESKTOP_TEST_ENABLED: ${DESKTOP_TEST_ENABLED:-}
+      DESKTOP_TEST_FILE: ${DESKTOP_TEST_FILE:-}
+      DESKTOP_TEST_NAME: ${DESKTOP_TEST_NAME:-}
+      DESKTOP_TEST_VERSION: ${DESKTOP_TEST_VERSION:-}
       # Shown under Settings > Sign-in, for the directory that syncs accounts.
       SCIM_BASE_URL: ${SCIM_BASE_URL:-}
     depends_on:

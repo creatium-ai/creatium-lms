@@ -3,6 +3,7 @@
 import type { ContextField } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changeFieldAction } from './actions';
 import type { ChangeResult, Refusal } from './change';
 import type { AiItem } from './load';
@@ -23,6 +24,7 @@ const NO_ANSWER: Refusal = { kind: 'unsure' };
 /** Saves each switch as it is used. A switch goes back when its change was not saved. */
 export function useFieldChange({ id, allowed }: AiItem): FieldChange {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const busy = useRef(false);
   const [stored, setStored] = useState(allowed);
   const [asked, setAsked] = useState<{ field: ContextField; allow: boolean } | null>(null);
@@ -48,6 +50,8 @@ export function useFieldChange({ id, allowed }: AiItem): FieldChange {
       setStored(answer.allowed);
     } else if (answer.kind === 'signed_out') {
       router.refresh();
+    } else if (answer.kind === 'unsure') {
+      leaveStale();
     }
   };
   const isAllowed = (field: ContextField): boolean =>

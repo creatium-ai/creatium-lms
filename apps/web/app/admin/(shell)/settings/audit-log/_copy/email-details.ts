@@ -1,4 +1,4 @@
-/** What is recorded of the emails learners get: on or off, and for reminders their days and the email to managers. */
+/** The email settings recorded in the audit log. */
 export const EMAIL_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
   courseEmails: ([stands]) => `Course emails: ${stands}`,
   reminders: ([stands]) => `Reminders: ${stands}`,

@@ -21,7 +21,9 @@ export const OPEN_SETUP = ['setup', 'new'] as const;
 export const openLmsPath = (
   which:
     | { id: string; to?: string }
-    | { address: string; course?: string; item?: string; to?: 'analytics' },
+    | { address: string; course?: string; item?: string }
+    | { address: string; to: 'analytics' }
+    | { address: string; desktop: 'admin' | '1' },
   { setup = false } = {},
 ): string => {
   const query = new URLSearchParams(which);

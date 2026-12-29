@@ -1,0 +1,39 @@
+import { type CourseContents, type StoredFiles } from '@open-lms/db';
+
+const PICTURE_ENDS = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' } as const;
+export type PictureType = keyof typeof PICTURE_ENDS;
+const VIDEO_ENDS = { 'video/mp4': 'mp4', 'video/webm': 'webm' } as const;
+
+/** At most 240 bytes in UTF-8: a name on a disk has room for 255. */
+const MAX_NAME = 60;
+/** What no name may have on some system: signs of a path, and what cannot be seen. */
+const NOT_IN_NAMES = /[<>:"/\\|?*\p{C}]+/gu;
+
+/** The name of the file itself, after the course. */
+export function fileNameOf(title: string): string {
+  const words = title.replace(NOT_IN_NAMES, ' ').replace(/\s+/g, ' ');
+  const name = [...words.replace(/^[ .]+/, '')].slice(0, MAX_NAME).join('');
+  return `${name.replace(/[ .]+$/, '') || 'course'}.zip`;
+}
+
+export const pageName = (number: number) => `pages/${number}.json`;
+export const pictureName = (number: number, type: PictureType) =>
+  `pictures/${number}.${PICTURE_ENDS[type]}`;
+export const packageFolder = (number: number) => `packages/${number}`;
+/** A course has one uploaded video at most. */
+export const videoName = (type: keyof typeof VIDEO_ENDS) => `videos/1.${VIDEO_ENDS[type]}`;
+export const captionsName = (language: string) => `videos/1.${language}.vtt`;
+
+/** The type of a picture by its name in the file, which its bytes must bear out. */
+export const pictureTypeOf = (name: string): PictureType =>
+  (Object.keys(PICTURE_ENDS) as PictureType[]).find((type) =>
+    name.endsWith(`.${PICTURE_ENDS[type]}`),
+  ) ?? 'image/png';
+
+/** The folder in the file for the files of each upload, by where they are stored. */
+export const foldersOf = (uploads: readonly StoredFiles[]): ReadonlyMap<string, string> =>
+  new Map(uploads.map(({ storagePrefix }, at) => [storagePrefix, packageFolder(at + 1)]));
+
+/** The name in the file of each page, by its id, in the order of the lessons. */
+export const pagesOf = (items: CourseContents['items']): ReadonlyMap<string, string> =>
+  new Map(items.flatMap(({ pageId }) => pageId ?? []).map((id, at) => [id, pageName(at + 1)]));

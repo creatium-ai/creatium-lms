@@ -1,4 +1,9 @@
-import { CAPTION_LANGUAGES, captionsLineOf, type CaptionLanguage } from '@open-lms/contracts';
+import {
+  CAPTION_LANGUAGES,
+  captionsLineOf,
+  isCaptionsEnd,
+  type CaptionLanguage,
+} from '@open-lms/contracts';
 import { refusalText } from '../_upload/upload-copy';
 
 export const languageName = (language: CaptionLanguage): string => CAPTION_LANGUAGES[language].name;
@@ -22,6 +27,7 @@ export const CAPTIONS_COPY = {
   chooseFile: 'Choose a file',
   noLanguage: 'Choose a language.',
   noFile: 'Choose a file.',
+  saved: 'Saved',
   replace: 'Replace',
   remove: 'Remove',
   removeBody: 'Learners can no longer turn them on.',
@@ -46,6 +52,9 @@ const DONE = { added: 'added', replaced: 'replaced', removed: 'removed' } as con
 export type Change = keyof typeof DONE;
 export const doneText = (language: CaptionLanguage, change: Change): string =>
   `${languageName(language)} ${DONE[change]}.`;
+
+export const timingWarning = (line: number): string =>
+  `Line ${line} starts past the estimated end of the video.`;
 
 const MOVED: Readonly<Record<Change, (name: string) => string>> = {
   added: (name) =>
@@ -88,7 +97,9 @@ export const isMoved = ({ code, paths }: CaptionsProblem): boolean =>
 export function problemText({ code, paths = [], limit }: CaptionsProblem): string {
   const line = paths.map(captionsLineOf).find((found) => found !== undefined);
   if (code === 'validation_failed' && line !== undefined) {
-    return `Line ${line} of this file is not right. Correct it, then choose the file again.`;
+    return paths.some(isCaptionsEnd)
+      ? `The caption on line ${line} has to end after it starts. Correct its times, then choose the file again.`
+      : `Line ${line} of this file is not right. Correct it, then choose the file again.`;
   }
   return Object.hasOwn(REFUSALS, code) ? (REFUSALS[code] ?? '') : refusalText(code, limit);
 }

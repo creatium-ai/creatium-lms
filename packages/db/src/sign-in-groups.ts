@@ -13,7 +13,8 @@ export const mappingSource = (id: string): string => PREFIX + id;
 export const fromMapping = (source: string | null): source is string =>
   source?.startsWith(PREFIX) ?? false;
 
-const ASSISTANT_HOURS = 24;
+/** How long a group role counts without a fresh web token, for assistants and manager emails. */
+export const GROUP_SIGN_IN_HOURS = 24;
 
 /**
  * Whether a role still counts for an AI assistant. Its token names no groups, so nothing tells it
@@ -23,7 +24,7 @@ export function countsForAssistant({ source, signedInAt }: Held, now = Date.now(
   if (!fromMapping(source)) {
     return true;
   }
-  return signedInAt !== null && now - signedInAt.getTime() < ASSISTANT_HOURS * 60 * 60 * 1000;
+  return signedInAt !== null && now - signedInAt.getTime() < GROUP_SIGN_IN_HOURS * 60 * 60 * 1000;
 }
 
 type Mapping = typeof mappings.$inferSelect;

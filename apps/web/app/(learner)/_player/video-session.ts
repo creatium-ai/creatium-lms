@@ -1,5 +1,6 @@
 import type { LaunchResponse } from '@open-lms/contracts';
-import { createReporter, type PlayerReading, type Reporter, type ReporterWorld } from './reporter';
+import type { PlayerReading } from './report-figures';
+import { createReporter, type Reporter, type ReporterWorld } from './reporter';
 import { typedLength } from './resume-at';
 import { reportSender } from './send-report';
 import type { SessionFlags, SessionHooks, VideoSession } from './session-types';
@@ -31,7 +32,7 @@ class Session implements VideoSession {
     const { attempt, reportEverySeconds } = launch;
     this.reporter = createReporter({ attempt, everySeconds: reportEverySeconds }, this.world());
     this.loader = new VideoLoader(video, launch, {
-      flag: (flags) => this.hooks.flag(flags),
+      ...hooks,
       leaving: () => this.meter.rest(this.sample()),
       replaced: (by) => {
         this.meter.anotherVideo();
@@ -73,7 +74,7 @@ class Session implements VideoSession {
   }
 
   private world(): ReporterWorld {
-    const send = reportSender(this.launch);
+    const send = reportSender(this.launch, this.hooks.calls);
     return {
       send: (report) => {
         const sending = send(report);

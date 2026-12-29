@@ -8,7 +8,7 @@ import * as emails from './audit-course-emails.js';
 import { GROUP_DETAILS, GROUP_TARGETS, type GroupAuditDetails } from './audit-groups.js';
 import { LTI_DETAILS, LTI_TARGETS, type LtiAuditDetails } from './audit-lti.js';
 import { COURSE_DETAILS, COURSE_TARGETS, type CourseAudit } from './audit-courses.js';
-import { type ImportCounts, importCounts } from './audit-people.js';
+import { count, type ImportCounts, importCounts } from './audit-people.js';
 import { mailDetails, type MailDetails } from './audit-mail-settings.js';
 import { mcpSettingsChange, type McpSettingsChange } from './audit-mcp.js';
 import * as roles from './audit-roles.js';
@@ -35,7 +35,8 @@ export type PersonField = (typeof PERSON_FIELDS)[number];
 const REACTIVATED_AS = ['active', 'invited'] as const;
 
 // Normally only field names and ids. Deletions can retain names, a renamed category keeps both of
-// its names, and mail changes record the server and public sender address. Credentials never belong in audit details.
+// its names, a course marked as completed keeps the reason given, and mail changes record the server
+// and public sender address. Credentials never belong in audit details.
 export interface AuditDetails
   extends
     AiCoachAudit,
@@ -69,6 +70,7 @@ export interface AuditDetails
   'person.deactivated': Record<string, never>;
   'person.reactivated': { status: (typeof REACTIVATED_AS)[number] };
   'person.data_exported': Record<string, never>;
+  'role.exported': { lines: string };
   'role.given': roles.RoleDetails;
   'role.removed': roles.RoleDetails;
   // Readers take `role.given` as a role across the organisation.
@@ -81,11 +83,6 @@ export type AuditEvent = {
   [A in AuditAction]: { action: A; targetId: string; details: AuditDetails[A] };
 }[AuditAction];
 
-const fieldsOf =
-  <T extends string>(allowed: readonly T[]) =>
-  ({ changed }: { changed: T[] }) => ({
-    changed: changed.map((field) => oneOf(allowed, field, 'a changed field')),
-  });
 const none = (): Record<string, never> => ({});
 
 // Details are rebuilt from the fields named here, so nothing else a caller passes is stored.
@@ -103,10 +100,11 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   'person.restored': none,
   'person.created': none,
   'person.imported': importCounts,
-  'person.updated': fieldsOf(PERSON_FIELDS),
+  'person.updated': roles.fieldsOf(PERSON_FIELDS),
   'person.deactivated': none,
   'person.reactivated': (given) => ({ status: oneOf(REACTIVATED_AS, given.status, 'a status') }),
   'person.data_exported': none,
+  'role.exported': ({ lines }) => ({ lines: count(lines) }),
   'role.given': role,
   'role.removed': role,
   ...AI_COACH_DETAILS,
@@ -147,6 +145,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   'person.deactivated': 'person',
   'person.reactivated': 'person',
   'person.data_exported': 'person',
+  'role.exported': 'organisation',
   'role.given': 'person',
   'role.removed': 'person',
   ...AI_COACH_TARGETS,

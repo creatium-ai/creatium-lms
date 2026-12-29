@@ -6,6 +6,7 @@ import type { BrandLook } from '@open-lms/contracts';
 import { createMakerTheme, makerThemeOptions } from '@open-lms/maker-ui';
 import { useMemo, type JSX, type ReactNode } from 'react';
 import { recolor } from './recolor';
+import { familyOf, useCompanyFonts } from './CompanyFonts';
 
 export interface BrandThemeProps {
   /** Null: the standard look. */
@@ -17,6 +18,16 @@ export interface BrandThemeProps {
 
 const asItIs = (outer: Theme): Theme => outer;
 
+function typographyOf(options: ThemeOptions, fontFamily: string): ThemeOptions['typography'] {
+  const styles: Record<string, unknown> = {};
+  const entries: [string, unknown][] = Object.entries(options.typography ?? {});
+  for (const [key, value] of entries) {
+    const text = value && typeof value === 'object' && 'fontFamily' in value;
+    styles[key] = text ? { ...value, fontFamily } : value;
+  }
+  return { ...styles, fontFamily };
+}
+
 function PageGround({ theme }: { theme: Theme }): JSX.Element {
   const { surface, text } = theme.maker;
   return <GlobalStyles styles={{ body: { backgroundColor: surface.page, color: text.primary } }} />;
@@ -27,14 +38,18 @@ function PageGround({ theme }: { theme: Theme }): JSX.Element {
  * without a look: another one would start the page over when an admin publishes the first look.
  */
 export function BrandTheme({ look, base, children }: BrandThemeProps): JSX.Element {
+  const family = familyOf(useCompanyFonts()?.fonts.Regular);
   const theme = useMemo(() => {
     const options = makerThemeOptions(...(base ? [base] : []));
+    if (family) {
+      options.typography = typographyOf(options, family);
+    }
     const painted = look && recolor(options, look);
     if (painted) {
       return createMakerTheme(...(painted as ThemeOptions[]));
     }
-    return base ? createMakerTheme(options) : null;
-  }, [look, base]);
+    return base || family ? createMakerTheme(options) : null;
+  }, [look, base, family]);
   return (
     <ThemeProvider theme={theme ?? asItIs}>
       {theme && <PageGround theme={theme} />}

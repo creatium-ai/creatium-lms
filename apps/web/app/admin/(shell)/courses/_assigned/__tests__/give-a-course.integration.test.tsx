@@ -73,6 +73,97 @@ describe('giving a group a course, down to the call the API gets', () => {
     );
   });
 
+  describe('and a due date for people who have it already', () => {
+    const setDue = () =>
+      fireEvent.click(dialog().getByRole('checkbox', { name: 'Set a due date' }));
+    const fillDate = (value: string) =>
+      fireEvent.change(dialog().getByLabelText('Due date'), { target: { value } });
+    const also = () => dialog().queryByText(/^People who have it already get this due date too/);
+
+    it('says that they get it too, only once a date is chosen', async () => {
+      await openAndPick();
+      await dialog().findByText(/2 people will get/);
+      expect(also()).toBeNull();
+      setDue();
+      expect(also()).toBeNull();
+      fillDate('2999-01-12');
+      expect(also()?.closest('[role="status"]')).toBeTruthy();
+      fillDate('2001-01-12');
+      expect(also()).toBeNull();
+      fillDate('2999-01-12');
+      setDue();
+      expect(also()).toBeNull();
+    });
+
+    it('says that their days start today', async () => {
+      await openAndPick();
+      await dialog().findByText(/2 people will get/);
+      setDue();
+      fireEvent.click(dialog().getByRole('button', { name: 'After some days' }));
+      fireEvent.change(dialog().getByLabelText(/^Days after/), { target: { value: '14' } });
+      expect(also()?.textContent).toContain('counted from today');
+    });
+
+    it('says nothing when nobody has it', async () => {
+      vi.mocked(dryRunRule).mockResolvedValue(counts(3));
+      await openAndPick();
+      await dialog().findByText(/3 people will get/);
+      setDue();
+      fillDate('2999-01-12');
+      expect(also()).toBeNull();
+    });
+  });
+
+  describe('that the group has already', () => {
+    const due = { kind: 'fixed', at: '2999-01-12T23:59:59.000Z' };
+    const setDue = () =>
+      fireEvent.click(dialog().getByRole('checkbox', { name: 'Set a due date' }));
+    const fillDate = (value: string) =>
+      fireEvent.change(dialog().getByLabelText('Due date'), { target: { value } });
+    const OTHER = /^This group has this course already with another due date\./;
+    beforeEach(() => {
+      const counts = { people: 3, alreadyEnrolled: 3, wouldEnrol: 0, assigned: { due } };
+      vi.mocked(dryRunRule).mockResolvedValue(answer(counts));
+    });
+
+    it('says so before the press, with the date and where to change it', async () => {
+      await openAndPick();
+      await dialog().findByText('This group has this course already, due 12 Jan 2999.');
+      expect(
+        dialog().getByText(/^Assigning it again changes nothing\. To change that/),
+      ).toBeTruthy();
+      expect(dialog().getByText(/open the course, go to Details, and choose/)).toBeTruthy();
+      expect(dialog().queryByText(/people in it have this course/)).toBeNull();
+      expect(save().disabled).toBe(false);
+    });
+
+    it('cannot be saved with another date, and says why instead of promising it', async () => {
+      await openAndPick();
+      await dialog().findByText(/due 12 Jan 2999/);
+      setDue();
+      fillDate('2999-05-12');
+      expect(dialog().getByText(OTHER).closest('[role="status"]')).toBeTruthy();
+      expect(dialog().queryByText(/get this due date too/)).toBeNull();
+      expect(save().disabled).toBe(true);
+      expect(createRule).not.toHaveBeenCalled();
+    });
+
+    it('can be saved again with the same date, which changes nothing', async () => {
+      await openAndPick();
+      await dialog().findByText(/due 12 Jan 2999/);
+      setDue();
+      fillDate('2999-05-12');
+      fillDate('2999-01-12');
+      expect(dialog().queryByText(OTHER)).toBeNull();
+      expect(dialog().getByText('Assigning it again changes nothing.')).toBeTruthy();
+      vi.mocked(createRule).mockResolvedValue(answer({ ...aRule(), created: false }));
+      fireEvent.click(save());
+      const text = `Book club had ${TITLE} already, so nothing changed.`;
+      await waitFor(() => expect(said).toHaveBeenLastCalledWith(text));
+      expect(createRule).toHaveBeenCalledWith(COURSE_ID, { target: TARGET, due });
+    });
+  });
+
   it('says so when the group had the course already', async () => {
     vi.mocked(createRule).mockResolvedValue(answer({ ...aRule(), created: false }));
     await openAndPick();

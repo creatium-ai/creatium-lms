@@ -3,11 +3,11 @@
 import { ChevronLeftIcon, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { closedWords } from '../_courses/access';
 import { LearnerMessage, type LearnerMessageProps } from '../_ui/LearnerMessage';
 import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
+import { useCalls } from './calls';
 import { Back, MidwayRoot, OneLine } from './CourseView.styles';
-import type { Midway } from './use-live';
+import { midwayWords, type Midway } from './midway';
 
 interface MidwayMessageProps extends Pick<LearnerMessageProps, 'course'> {
   midway: Midway;
@@ -18,6 +18,7 @@ interface MidwayMessageProps extends Pick<LearnerMessageProps, 'course'> {
 
 /** What is on screen stopped being available while the learner was in it; the message takes focus. */
 export function MidwayMessage({ midway, paths, course, endsAt }: MidwayMessageProps): JSX.Element {
+  const { home } = useCalls();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
   return (
@@ -25,8 +26,8 @@ export function MidwayMessage({ midway, paths, course, endsAt }: MidwayMessagePr
       <LearnerMessage
         kind={midway.kind}
         requestId={midway.requestId}
-        body={midway.kind === 'access_ended' ? closedWords(endsAt) : undefined}
-        course={course}
+        body={midwayWords(midway, endsAt)}
+        course={course ?? home}
         {...paths}
       />
     </MidwayRoot>
@@ -54,9 +55,9 @@ export function BackLink({
   href = MY_COURSES_PATH,
 }: BackLinkProps): JSX.Element {
   return (
-    <Back href={href}>
+    <Back href={href} title={title}>
       <ChevronLeftIcon />
-      <OneLine title={title}>{title}</OneLine>
+      <OneLine>{title}</OneLine>
     </Back>
   );
 }

@@ -86,6 +86,13 @@ describe('assigning a course', () => {
     expect(createRule).not.toHaveBeenCalled();
   });
 
+  it('hands on the due date of a rule that is there already', async () => {
+    const assigned = { due: { kind: 'relative', days: 14 } } as const;
+    const counts = { people: 3, alreadyEnrolled: 3, wouldEnrol: 0, assigned };
+    vi.mocked(dryRunRule).mockResolvedValue({ ok: true, data: counts });
+    expect(await countAssignment(COURSE_ID, TARGET)).toEqual({ kind: 'counted', ...counts });
+  });
+
   it.each([true, false])('says whether it is new: %s', async (created) => {
     vi.mocked(createRule).mockResolvedValue({ ok: true, data: { ...aRule(), created } });
     expect(await assignCourse(COURSE_ID, TARGET)).toEqual({ kind: 'assigned', created });
@@ -112,19 +119,45 @@ describe('assigning a course', () => {
     vi.mocked(dryRunRule).mockResolvedValue({ ok: false, kind: 'forbidden' });
     expect(await countAssignment(COURSE_ID, TARGET)).toEqual({ kind: 'forbidden' });
   });
+
+  it('names the courses of a circle, when counting and when saving', async () => {
+    const after = { kind: 'course', afterCourseId: UNIT_ID };
+    const circle = ['Sales basics', 'Objections', 'Sales basics'];
+    const refused = { ok: false, kind: 'conflict', circle } as const;
+    vi.mocked(dryRunRule).mockResolvedValue(refused);
+    vi.mocked(createRule).mockResolvedValue(refused);
+    expect(await countAssignment(COURSE_ID, after)).toEqual({ kind: 'circle', courses: circle });
+    expect(await assignCourse(COURSE_ID, after)).toEqual({ kind: 'circle', courses: circle });
+  });
+
+  it('still says that it is a circle when the API names no courses', async () => {
+    const after = { kind: 'course', afterCourseId: UNIT_ID };
+    vi.mocked(dryRunRule).mockResolvedValue({ ok: false, kind: 'conflict', circle: [] });
+    expect(await countAssignment(COURSE_ID, after)).toEqual({ kind: 'circle', courses: [] });
+  });
 });
 
 describe('taking a course from a group or team', () => {
+  const seen = { kind: 'none' } as const;
+
+  it('distinguishes a rescheduled assignment from an unrelated conflict', async () => {
+    vi.mocked(deleteRule).mockResolvedValue({
+      ok: false,
+      kind: 'conflict',
+      paths: ['query.dueWas'],
+    });
+    expect(await unassignCourse(COURSE_ID, RULE_ID, seen)).toEqual({ kind: 'due_moved' });
+  });
   it('deletes the one rule', async () => {
     vi.mocked(deleteRule).mockResolvedValue({ ok: true, data: null });
-    expect(await unassignCourse(COURSE_ID, RULE_ID)).toEqual({ kind: 'done' });
-    expect(deleteRule).toHaveBeenCalledWith(COURSE_ID, RULE_ID);
+    expect(await unassignCourse(COURSE_ID, RULE_ID, seen)).toEqual({ kind: 'done' });
+    expect(deleteRule).toHaveBeenCalledWith(COURSE_ID, RULE_ID, seen);
   });
 
   it('sends nothing for an id that is not one, and says when it is gone', async () => {
-    expect(await unassignCourse(COURSE_ID, '../../x')).toMatchObject({ kind: 'failed' });
+    expect(await unassignCourse(COURSE_ID, '../../x', seen)).toMatchObject({ kind: 'failed' });
     expect(deleteRule).not.toHaveBeenCalled();
     vi.mocked(deleteRule).mockResolvedValue({ ok: false, kind: 'not_found' });
-    expect(await unassignCourse(COURSE_ID, RULE_ID)).toEqual({ kind: 'gone' });
+    expect(await unassignCourse(COURSE_ID, RULE_ID, seen)).toEqual({ kind: 'gone' });
   });
 });

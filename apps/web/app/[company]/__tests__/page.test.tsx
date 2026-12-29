@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { managerOfATeam, signedInAs } from '../../../test/me';
 import { resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
+import { TabIcon } from '../../_brand/TabIcon';
 import { loadMe } from '../../_api/me';
 import CompanyPage, { generateMetadata } from '../page';
 import Missing from '../not-found';
+import CompanySignInPage from '../sign-in/page';
 
 vi.mock(
   'next/navigation',
@@ -27,6 +29,7 @@ vi.mock('../../_api/brand', () => ({
     logo: null,
     background: null,
     signIn: null,
+    icon: null,
     adminHome: null,
     theme: null,
   }),
@@ -59,6 +62,17 @@ afterEach(() => {
 });
 
 describe('a company sign-in address', () => {
+  it.each([
+    ['north-1', 'NEXT_REDIRECT /north-1'],
+    ['North-1', 'NEXT_REDIRECT /north-1'],
+    ['/example.org', 'NEXT_NOT_FOUND'],
+    ['%2Fexample.org', 'NEXT_NOT_FOUND'],
+    ['health', 'NEXT_NOT_FOUND'],
+  ])('is found from "sign-in" typed after %s, if a company can have it', async (company, end) => {
+    const typed = CompanySignInPage({ params: Promise.resolve({ company }) });
+    await expect(typed).rejects.toThrow(end);
+  });
+
   it('shows the versioned logo, which says the name, and colours on the usual learner sign-in form', async () => {
     await act(async () => {
       renderInTheme(await page());
@@ -80,6 +94,22 @@ describe('a company sign-in address', () => {
     expect(new Headers(options!.headers).has('authorization')).toBe(false);
   });
 
+  it('uses the public versioned tab icon even when there is no logo', async () => {
+    vi.stubGlobal(
+      'Image',
+      class extends Image {
+        override decode = async () => {};
+      },
+    );
+    send.mockResolvedValue(Response.json({ ...COMPANY, logo: null, icon: { version: VERSION } }));
+    await act(async () => {
+      renderInTheme(<TabIcon>{await page()}</TabIcon>);
+    });
+    expect(document.head.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(
+      '/learner-api/companies/north-1/icon?v=' + VERSION,
+    );
+  });
+
   it('names the company in the tab and keeps the usual title for a missing page', async () => {
     const props = { params: Promise.resolve({ company: 'north-1' }) };
     expect(await generateMetadata(props)).toMatchObject({ title: 'Sign in · Example School' });
@@ -91,9 +121,7 @@ describe('a company sign-in address', () => {
       title: 'Page not found · Example Learning',
     });
   });
-});
 
-describe('the company on the sign-in page', () => {
   it('writes out the name without borrowing the install logo', async () => {
     vi.stubEnv('LMS_LOGO_ON_LIGHT', '/install.png');
     send.mockResolvedValue(Response.json({ ...COMPANY, look: null, logo: null }));
@@ -118,9 +146,7 @@ describe('the company on the sign-in page', () => {
     });
     expect(photo()).toContain(`/learner-api/companies/north-1/sign-in?v=${VERSION}`);
   });
-});
 
-describe('where the company address leads', () => {
   it('sends a signed-in person to their own home with no company in the address', async () => {
     vi.mocked(loadMe).mockResolvedValue(signedInAs());
     await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/learner$/);
@@ -158,9 +184,7 @@ describe('where the company address leads', () => {
     vi.mocked(loadMe).mockResolvedValue(signedInAs('admin'));
     await expect(page('north-1', '//other.example')).rejects.toThrow(/^NEXT_REDIRECT \/admin$/);
   });
-});
 
-describe('when the company address is unavailable', () => {
   it.each([undefined, 'false', '1'])(
     'is like any other unknown address when the setting is %s',
     async (value) => {
@@ -182,9 +206,7 @@ describe('when the company address is unavailable', () => {
     await expect(page(slug)).rejects.toThrow('NEXT_NOT_FOUND');
     expect(send).not.toHaveBeenCalled();
   });
-});
 
-describe('an unknown company', () => {
   it('says to check the address of an unknown company, and not to look in My courses', async () => {
     send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
     await expect(page()).rejects.toThrow('NEXT_NOT_FOUND');

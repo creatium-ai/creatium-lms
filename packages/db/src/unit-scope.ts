@@ -52,8 +52,9 @@ export function personInScope(scope: UnitScope, userId: PgColumn | SQL): SQL | u
   if (scope.units === 'all') {
     return undefined;
   }
-  return sql`exists (select 1 from ${peopleByUnit(scope.organisationId)} covered where ${and(
-    eq(sql`covered.user_id`, userId),
-    inArray(sql`covered.ancestor_id`, [...scope.units]),
+  return sql`exists (select 1 from ${orgUnitMembers} where ${and(
+    eq(orgUnitMembers.userId, userId),
+    eq(orgUnitMembers.organisationId, scope.organisationId),
+    unitInScope(scope, orgUnitMembers.orgUnitId),
   )})`;
 }

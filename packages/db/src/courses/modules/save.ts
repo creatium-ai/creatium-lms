@@ -1,69 +1,31 @@
+import { haveSkills } from '../../assessment-skills.js';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { countsToRecord } from '../../audit-courses.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
-import {
-  copiedIn,
-  type CopiedItem,
-  type CopiedModule,
-  type NotOffered,
-  type SentModule,
-} from './library.js';
+import { copiedIn, type CopiedModule, type NotOffered } from './library.js';
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
+import { allFilledIn } from './fill.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
+import { haveAllPackages } from './own-packages.js';
 import { withOwnPages } from './own-pages.js';
-import { type MayOpenAt, overHttps, withLiveTools } from './tools.js';
+import { overHttps, withLiveTools } from './tools.js';
 import { nextRevision } from './revision.js';
 import {
   canBeFirstItem,
   canBeItem,
   canBePublished,
   closedItem,
-  type IncomingItem,
   type IncomingModule,
-  itemColumns,
   type NamedItem,
 } from './values.js';
 import { divide, writePlan } from './write.js';
+import { type SavedModules, type SaveModulesResult, type SaveRefusal } from './save-types.js';
 
-export interface SavedModules {
-  courseId: string;
-  /** The one the author started from. */
-  revision: number;
-  modules: SentModule[];
-  /** The addresses this install opens a tool at. Left out: only https. */
-  mayOpenAt?: MayOpenAt;
-}
-
-/**
- * `modules_changed`: someone saved after the author read them. `started`: the course was never
- * divided, and now cannot be. `not_an_item`: it plays something that is not an item yet.
- * `unknown`: an id is not one of this course's. `no_such_page`: a page is not the company's.
- */
-export type SaveRefusal =
-  | 'not_found'
-  | 'modules_changed'
-  | 'started'
-  | 'not_an_item'
-  | 'unknown'
-  | 'kind_in_use'
-  | 'not_launchable'
-  | 'no_such_page';
-
-/**
- * `counts` is null when the list was the same as before, so nothing was written. `finished` is how
- * many people the new list finished, left out when nobody. `no_such_tool`: the tool of that item is
- * not registered, or was removed. `tool_not_openable`: that item would open it at an address that
- * `mayOpenAt` refuses.
- */
-export type SaveModulesResult =
-  | { status: 'saved'; course: ReadModules; counts: ModuleCounts | null; finished?: number }
-  | { status: 'not_openable'; item: NamedItem }
-  | { status: 'not_offered' | 'no_such_tool' | 'tool_not_openable'; at: NotOffered }
-  | { status: SaveRefusal };
+export type { SavedModules, SaveModulesResult, SaveRefusal } from './save-types.js';
 
 type HeldItems = ReadonlyMap<string, ReadItem>;
 type HeldModule = Omit<ReadModule, 'items'> & { items: ReadItem[] };
@@ -73,32 +35,6 @@ interface Ready {
   modules: IncomingModule[];
 }
 
-/** The item as it should be, or undefined when it keeps something the course does not have. */
-function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
-  if (content) {
-    return { ...item, ...itemColumns(content) };
-  }
-  const kept = held.get(item.id ?? '');
-  if (!kept) {
-    return undefined;
-  }
-  const { started: _started, ...values } = kept;
-  return { ...values, ...item };
-}
-
-function allFilledIn(sent: readonly CopiedModule[], held: HeldItems): IncomingModule[] | undefined {
-  const modules: IncomingModule[] = [];
-  for (const module of sent) {
-    const items = module.items.map((item) => filledIn(item, held));
-    if (items.includes(undefined)) {
-      return undefined;
-    }
-    modules.push({ ...module, items: items as IncomingItem[] });
-  }
-  return modules;
-}
-
-/** Compares what was sent with what is there. Nothing is written yet. */
 function prepare(
   current: readonly HeldModule[],
   sent: readonly CopiedModule[],
@@ -121,13 +57,32 @@ function prepare(
 const pagesOf = ({ items }: ModulePlan): string[] =>
   [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
 
+async function missingFor(
+  tx: Transaction,
+  { published, organisationId }: CourseRow,
+  { plan, modules }: Ready,
+  held: HeldItems,
+): Promise<SaveRefusal | undefined> {
+  if (published && !canBePublished(modules)) {
+    return 'not_launchable';
+  }
+  if (!(await haveSkills(tx, organisationId, [...plan.items.added, ...plan.items.changed]))) {
+    return 'no_such_skill';
+  }
+  const playedBefore = (id: string) => held.get(id)?.kind === 'scorm';
+  return (await haveAllPackages(tx, plan.items, playedBefore)) ? undefined : 'no_package';
+}
+
 function refusalBefore(
   course: CourseRow,
   { canChange, modules }: ReadModules,
-  revision: number,
+  { revision, wasPublished }: SavedModules,
 ): SaveRefusal | undefined {
   if (revision !== course.modulesRevision) {
     return 'modules_changed';
+  }
+  if (wasPublished === false && course.published) {
+    return 'published_meanwhile';
   }
   if (canChange) {
     return undefined;
@@ -151,22 +106,44 @@ async function write(
   return { course: saved, ...(finished > 0 && { finished }) };
 }
 
-/** What was sent, with what it copies from the library and the tools it opens. */
+const recordChange = (tx: Transaction, actor: AuditActor, id: string, counts: ModuleCounts) =>
+  recordAudit(tx, actor, {
+    action: 'course.modules_changed',
+    targetId: id,
+    details: countsToRecord(counts),
+  });
+
 async function completed(
   tx: Transaction,
-  organisationId: string,
+  { organisationId, id }: AuditActor,
   { modules: sent, mayOpenAt = overHttps }: SavedModules,
+  held: HeldItems,
 ): Promise<CopiedModule[] | Extract<SaveModulesResult, { at: NotOffered }>> {
   const copied = await copiedIn(tx, organisationId, sent);
   if (!Array.isArray(copied)) {
     return { status: 'not_offered', at: copied };
   }
-  return withLiveTools(tx, organisationId, copied, mayOpenAt);
+  return withLiveTools(tx, { organisationId, userId: id, held }, copied, mayOpenAt);
 }
 
 // One that was there before stays while the course is unpublished: its author can take it out.
 const closedIn = ({ published }: CourseRow, { plan, modules }: Ready): NamedItem | undefined =>
   published ? closedItem(modules) : closedItem([{ items: plan.items.added }]);
+
+/** Undefined when it names a page that is not the company's, or that the sweep just took. */
+const withItsPages = async (tx: Transaction, { organisationId }: CourseRow, plan: ModulePlan) =>
+  (await haveAllPages(tx, organisationId, pagesOf(plan))) ? withOwnPages(tx, plan) : undefined;
+
+const playable = async (
+  tx: Transaction,
+  course: CourseRow,
+  ready: Ready,
+  held: HeldItems,
+): Promise<ModulePlan | SaveRefusal> =>
+  // The pages last: they are copied there, and a refusal after that would leave a copy behind.
+  (await missingFor(tx, course, ready, held)) ??
+  (await withItsPages(tx, course, ready.plan)) ??
+  'no_such_page';
 
 async function saveInto(
   tx: Transaction,
@@ -175,16 +152,16 @@ async function saveInto(
   saved: SavedModules,
 ): Promise<SaveModulesResult> {
   const current = await readModules(tx, course);
-  const refused = refusalBefore(course, current, saved.revision);
+  const refused = refusalBefore(course, current, saved);
   if (refused) {
     return { status: refused };
   }
-  const complete = await completed(tx, course.organisationId, saved);
+  const modules = current.modules.map((one) => ({ ...one, items: one.items.filter(canBeItem) }));
+  const held = new Map(modules.flatMap(({ items }) => items).map((i) => [i.id, i]));
+  const complete = await completed(tx, actor, saved, held);
   if (!Array.isArray(complete)) {
     return complete;
   }
-  const modules = current.modules.map((one) => ({ ...one, items: one.items.filter(canBeItem) }));
-  const held = new Map(modules.flatMap(({ items }) => items).map((i) => [i.id, i]));
   const ready = prepare(modules, complete, held);
   if (typeof ready === 'string') {
     return { status: ready };
@@ -193,19 +170,16 @@ async function saveInto(
   if (closed) {
     return { status: 'not_openable', item: closed };
   }
-  if (course.published && !canBePublished(ready.modules)) {
-    return { status: 'not_launchable' };
+  const plan = await playable(tx, course, ready, held);
+  if (typeof plan === 'string') {
+    return { status: plan };
   }
-  if (!(await haveAllPages(tx, course.organisationId, pagesOf(ready.plan)))) {
-    return { status: 'no_such_page' };
-  }
-  if (isUnchanged(ready.plan)) {
+  if (isUnchanged(plan)) {
     return { status: 'saved', course: current, counts: null };
   }
-  const written = await write(tx, course, await withOwnPages(tx, ready.plan), held);
-  const counts = countsOf(ready.plan);
-  const details = countsToRecord(counts);
-  await recordAudit(tx, actor, { action: 'course.modules_changed', targetId: course.id, details });
+  const written = await write(tx, course, plan, held);
+  const counts = countsOf(plan);
+  await recordChange(tx, actor, course.id, counts);
   return { status: 'saved', ...written, counts };
 }
 

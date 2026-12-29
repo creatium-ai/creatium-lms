@@ -1,9 +1,15 @@
 import { safeLine, showsText } from './cue-text.js';
 import { ARROW, timingOf, type Timing } from './timing.js';
 
-/** The file is no captions file. `line` is where it stops being one, counted from 1. */
+/**
+ * The file is no captions file. `line` is where it stops being one, counted from 1. `isBackwards`:
+ * it is one but for the times on that line, which do not end after they start.
+ */
 export class NotCaptions extends Error {
-  constructor(readonly line?: number) {
+  constructor(
+    readonly line?: number,
+    readonly isBackwards = false,
+  ) {
     super(line === undefined ? 'not a captions file' : `line ${line} is not as it should be`);
     this.name = 'NotCaptions';
   }
@@ -16,6 +22,7 @@ interface Line {
 }
 
 interface Cue extends Timing {
+  line: number;
   lines: string[];
 }
 
@@ -57,13 +64,16 @@ const isTiming = ({ text }: Line): boolean => text.includes(ARROW);
 /** The cue a block holds: a name or number if it has one, when it is shown, and its words. */
 function cueOf(block: readonly Line[], timed: number): Cue {
   const timing = timingOf(block[timed].text);
+  if (typeof timing === 'string') {
+    throw new NotCaptions(block[timed].number, timing === 'backwards');
+  }
   const words = block.slice(timed + 1);
   // Two cues with no empty line between them: nobody can tell where the second begins.
-  const wrong = timing ? words.find(isTiming) : block[timed];
-  if (!timing || wrong) {
-    throw new NotCaptions((wrong ?? block[timed]).number);
+  const second = words.find(isTiming);
+  if (second) {
+    throw new NotCaptions(second.number);
   }
-  return { ...timing, lines: words.map(({ text }) => safeLine(text)) };
+  return { ...timing, line: block[timed].number, lines: words.map(({ text }) => safeLine(text)) };
 }
 
 /** SubRip has no rule against an empty line inside a cue, and some files end with a lone number. */
@@ -108,7 +118,7 @@ function written({ start, end, settings, lines }: Cue): string {
  * Reads a WebVTT or SubRip file and writes a WebVTT file of our own from its cues. Nothing of the
  * file is passed on as it came. Throws `NotCaptions` for anything that is not one of the two.
  */
-export function toVtt(bytes: Uint8Array): string {
+export function captionsFrom(bytes: Uint8Array) {
   const lines = textOf(bytes)
     .split(LINE_BREAK)
     .map((text, index) => ({ text, number: index + 1 }));
@@ -118,5 +128,13 @@ export function toVtt(bytes: Uint8Array): string {
   if (cues.length === 0) {
     throw new NotCaptions();
   }
-  return ['WEBVTT\n', ...cues.map(written)].join('\n');
+  return {
+    vtt: ['WEBVTT\n', ...cues.map(written)].join('\n'),
+    firstLineStartingAtOrAfter: (startMs: number) =>
+      cues.find((cue) => cue.startMs >= startMs)?.line,
+  };
+}
+
+export function toVtt(bytes: Uint8Array): string {
+  return captionsFrom(bytes).vtt;
 }

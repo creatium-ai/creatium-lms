@@ -73,12 +73,36 @@ describe('the captions of a video', () => {
     );
   });
 
+  it('confirms the save and names a cue that may start after the video ends', async () => {
+    show(['de']);
+    send.mockResolvedValue(Response.json({ ...listOf(['de']), warningLine: 6 }));
+    replace();
+    const notice = await screen.findByRole('status');
+    expect(notice.textContent).toBe(
+      'German replaced. Line 6 starts past the estimated end of the video.',
+    );
+    expect(screen.getByText('German')).toBeTruthy();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it('name the line that is wrong, and stay as they were', async () => {
     show(['de']);
     refuses({ code: 'validation_failed', requestId: null, paths: ['body.line.7'] });
     replace();
     expect(await screen.findByText(/^Line 7 of this file is not right/)).toBeTruthy();
     expect(screen.getByText('German')).toBeTruthy();
+  });
+
+  it('say that a caption ends too early, when the API says so', async () => {
+    show(['de']);
+    const paths = ['body.line.7', 'body.line.7.end'];
+    refuses({ code: 'validation_failed', requestId: null, paths });
+    replace();
+    expect(
+      await screen.findByText(
+        'The caption on line 7 has to end after it starts. Correct its times, then choose the file again.',
+      ),
+    ).toBeTruthy();
   });
 
   it('are not sent when the file is far too large', async () => {

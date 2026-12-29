@@ -1,16 +1,17 @@
 import { and, eq } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
-import { createOnce, same } from '../create-once.js';
-import { dueColumns } from '../learning-paths/assignment-read.js';
+import { createOnce } from '../create-once.js';
+import { dueColumns, dueOf, sameDue } from '../learning-paths/assignment-read.js';
 import { duePassed } from '../learning-paths/assignments.js';
 import { type DueValues } from '../learning-paths/types.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { circleOf, type Circle } from './circle.js';
 import { lockRules } from './due.js';
+import { columnsOf, existingRule } from './existing.js';
 import { findEnrolmentRule } from './read.js';
 import { missingOf, type Missing } from './target.js';
-import { type RuleOfCourse, type RuleRecord, type RuleTarget } from './types.js';
+import { type RuleOfCourse, type RuleRecord } from './types.js';
 
 const { enrolmentRules } = schema;
 
@@ -23,35 +24,6 @@ export type RuleCreateResult =
   | { status: Missing | 'differs' | 'due_passed' }
   | Circle;
 
-const columnsOf = (target: RuleTarget) => ({
-  kind: target.kind,
-  groupId: target.kind === 'group' ? target.groupId : null,
-  orgUnitId: target.kind === 'unit' ? target.orgUnitId : null,
-  afterCourseId: target.kind === 'course' ? target.afterCourseId : null,
-  includeDescendants: target.kind === 'unit' && target.includeDescendants,
-});
-
-async function existingId(
-  { courseId, target }: RuleOfCourse,
-  db: Database,
-): Promise<string | undefined> {
-  const columns = columnsOf(target);
-  const [found] = await db
-    .select({ id: enrolmentRules.id })
-    .from(enrolmentRules)
-    .where(
-      and(
-        eq(enrolmentRules.courseId, courseId),
-        eq(enrolmentRules.kind, columns.kind),
-        same(enrolmentRules.groupId, columns.groupId),
-        same(enrolmentRules.orgUnitId, columns.orgUnitId),
-        same(enrolmentRules.afterCourseId, columns.afterCourseId),
-        eq(enrolmentRules.includeDescendants, columns.includeDescendants),
-      ),
-    );
-  return found?.id;
-}
-
 const GONE: Record<string, Missing> = {
   enrolment_rules_course_organisation_fk: 'course_not_found',
   enrolment_rules_group_organisation_fk: 'target_not_found',
@@ -59,17 +31,11 @@ const GONE: Record<string, Missing> = {
   enrolment_rules_after_course_organisation_fk: 'target_not_found',
 };
 
-const sameDue = (left: DueValues, right: DueValues): boolean => {
-  const [one, other] = [dueColumns(left), dueColumns(right)];
-  return one.dueAt?.getTime() === other.dueAt?.getTime() && one.dueDays === other.dueDays;
-};
-
 async function answerExisting(
   tx: Transaction,
   { due, ...rule }: NewRule,
 ): Promise<RuleCreateResult | undefined> {
-  const id = await existingId(rule, tx);
-  const found = id === undefined ? undefined : await findEnrolmentRule(tx, id);
+  const found = await existingRule(tx, rule);
   if (!found) {
     return undefined;
   }
@@ -138,30 +104,33 @@ export function createEnrolmentRule(
 export interface RuleToDelete {
   courseId: string;
   ruleId: string;
+  dueWas?: DueValues;
 }
 
 /** Deletes the rule; the delete fires the apply that takes the course from those nothing else covers. */
 export function deleteEnrolmentRule(
   db: Database,
   actor: AuditActor,
-  { courseId, ruleId }: RuleToDelete,
-): Promise<'deleted' | 'not_found'> {
+  { courseId, ruleId, dueWas }: RuleToDelete,
+): Promise<'deleted' | 'not_found' | 'due_moved'> {
   return db.transaction(async (tx) => {
     await lockRules(tx, actor.organisationId);
-    const [gone] = await tx
-      .delete(enrolmentRules)
-      .where(
-        and(
-          eq(enrolmentRules.id, ruleId),
-          eq(enrolmentRules.courseId, courseId),
-          eq(enrolmentRules.organisationId, actor.organisationId),
-        ),
-      )
-      .returning({
-        id: enrolmentRules.id,
-        kind: enrolmentRules.kind,
-        after: enrolmentRules.afterCourseId,
-      });
+    const where = and(
+      eq(enrolmentRules.id, ruleId),
+      eq(enrolmentRules.courseId, courseId),
+      eq(enrolmentRules.organisationId, actor.organisationId),
+    );
+    if (dueWas !== undefined) {
+      const [rule] = await tx.select().from(enrolmentRules).where(where).for('update');
+      if (!rule || !sameDue(dueOf(rule), dueWas)) {
+        return rule ? 'due_moved' : 'not_found';
+      }
+    }
+    const [gone] = await tx.delete(enrolmentRules).where(where).returning({
+      id: enrolmentRules.id,
+      kind: enrolmentRules.kind,
+      after: enrolmentRules.afterCourseId,
+    });
     if (!gone) {
       return 'not_found';
     }

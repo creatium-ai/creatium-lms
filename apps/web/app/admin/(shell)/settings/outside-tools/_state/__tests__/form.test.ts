@@ -3,6 +3,7 @@ import { aTool } from '../../../../../../../test/outside-tools';
 import { checkTool, fieldsOf, valuesOf, type ToolValues } from '../form';
 
 const TYPED: ToolValues = {
+  deepLinkUrl: '',
   name: ' Practice coach ',
   loginUrl: ' https://tool.example.org/login ',
   targetLinkUri: 'https://tool.example.org/launch',
@@ -149,4 +150,11 @@ it('reads the fields from the paths the API names', () => {
     'keyUrl',
   ]);
   expect(fieldsOf(['key.key'])).toEqual(['keyText']);
+});
+
+it('opts in to picking content and can turn it off again', () => {
+  const deepLinkUrl = 'https://tool.example.org/list';
+  expect(bodyOf({ ...TYPED, deepLinkUrl })).toMatchObject({ deepLinkUrl });
+  const tool = { ...aTool(), deepLinkUrl };
+  expect(bodyOf({ ...valuesOf(tool), deepLinkUrl: '' }, tool)).toEqual({ deepLinkUrl: null });
 });

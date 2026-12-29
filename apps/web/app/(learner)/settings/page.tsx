@@ -1,3 +1,4 @@
+import { desktopVisible } from '../../_desktop/access';
 import { readMySignIn } from '../../_api/my-sign-in';
 import { offersGoogle } from '../../_auth/google';
 import { loadLmsRows } from '../../_lms/rows';
@@ -31,20 +32,18 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   if (!own.ok) {
     return learnerFailure(own.failure);
   }
-  if (!calendar.ok) {
-    return learnerFailure(calendar.failure);
-  }
   const { Settings } = await currentTheme();
   const { connected: provider } = await searchParams;
   // Anyone can write the address, so it is believed only when the account really is connected.
   const fresh = own.data.find(({ id, connected }) => connected && id === provider);
   return (
     <Settings
+      desktopApp={await desktopVisible()}
       connectors={own.data}
       justConnected={fresh?.name}
       google={google}
       lms={lms}
-      calendar={calendar.data}
+      calendar={calendar.ok ? calendar.data : 'failed'}
     />
   );
 });

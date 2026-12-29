@@ -14,7 +14,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     table: schema.ltiTools,
     moves: columns(
       `id organisation_id name client_id deployment_id login_url redirect_uris jwks_url public_jwk
-       target_link_uri custom allowed_fields removed_at created_at updated_at`,
+       target_link_uri deep_link_url custom allowed_fields removed_at created_at updated_at`,
     ),
   },
   {
@@ -43,7 +43,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     table: schema.courses,
     moves: columns(
       `id organisation_id title description objectives category published kind content_url
-       duration_seconds completion_rule completion_percent launch_target_id lti_tool_id video_id
+       duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params video_id
        thumbnail_url cover_photo cover_version has_modules in_order modules_revision deleted_at
        deleted_by created_at updated_at`,
     ),
@@ -52,6 +52,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     table: schema.coursePictures,
     moves: columns('course_id organisation_id version content_type bytes updated_at'),
     atATime: LARGE,
+  },
+  {
+    table: schema.courseSurveys,
+    moves: columns('course_id organisation_id enabled with_names questions updated_at'),
   },
   {
     table: schema.courseModules,
@@ -75,7 +79,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     table: schema.libraryItems,
     moves: columns(
       `id organisation_id kind title description content_url duration_seconds completion_rule
-       completion_percent launch_target_id lti_tool_id activity open_in may_record page_id
+       completion_percent launch_target_id lti_tool_id lti_params activity open_in may_record page_id
        thumbnail_url added_by archived_at created_at updated_at`,
     ),
   },
@@ -83,9 +87,13 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     table: schema.courseItems,
     moves: columns(
       `id organisation_id course_id module_id kind title description position content_url
-       duration_seconds completion_rule completion_percent launch_target_id lti_tool_id activity
+       duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params activity
        open_in may_record page_id library_item_id removed_at created_at updated_at`,
     ),
+  },
+  {
+    table: schema.assessmentSkills,
+    moves: columns('id organisation_id course_item_id library_item_id skill_id'),
   },
   {
     table: schema.scormPackages,
@@ -118,7 +126,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.enrolments,
     moves: columns(
-      `id user_id course_id organisation_id completed_at removed_at by_hand due_at ends_at created_at`,
+      `id user_id course_id organisation_id completed_at completed_reason completed_day
+       completed_by removed_at by_hand due_at ends_at created_at`,
     ),
   },
   { table: schema.activeCourses, moves: columns('user_id organisation_id course_id updated_at') },

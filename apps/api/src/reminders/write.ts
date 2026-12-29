@@ -24,7 +24,7 @@ export const writeManagerReminder =
     const company = await companyLookOf(db, letter.company.slug, webOrigin);
     return managerMessage(letter, {
       url: company ? `${webOrigin}/${company.slug}?to=analytics` : `${webOrigin}/admin/analytics`,
-      logoUrl: company?.logoUrl,
+      logo: company?.logo,
       primaryColor: company?.color,
     });
   };

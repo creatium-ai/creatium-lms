@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { pageOf, PageQuery } from './courses/paging.js';
-import { ChangeDueBody, DueDate } from './due-date.js';
+import { ChangeDueBody, DeleteAssignmentDueQuery, DueDate } from './due-date.js';
 
 export const ENROLMENT_RULE_KINDS = ['group', 'unit', 'organisation', 'course'] as const;
 
@@ -48,6 +48,8 @@ export type CourseRulesParams = z.infer<typeof CourseRulesParams>;
 export const EnrolmentRuleParams = z.object({ courseId: Id, ruleId: Id });
 export type EnrolmentRuleParams = z.infer<typeof EnrolmentRuleParams>;
 
+export const DeleteEnrolmentRuleQuery = DeleteAssignmentDueQuery;
+
 export const EnrolmentRulesQuery = PageQuery;
 export type EnrolmentRulesQuery = z.infer<typeof EnrolmentRulesQuery>;
 
@@ -74,5 +76,10 @@ export const EnrolmentRuleDryRun = z.object({
   /** Of those, the ones who hold the course already. */
   alreadyEnrolled: Count,
   wouldEnrol: Count,
+  /**
+   * There when this very audience has the course by a rule already, with the due date of that rule.
+   * Saving the same again changes nothing, and saving another due date is refused.
+   */
+  assigned: z.object({ due: DueDate }).optional(),
 });
 export type EnrolmentRuleDryRun = z.infer<typeof EnrolmentRuleDryRun>;

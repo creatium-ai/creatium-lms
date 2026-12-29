@@ -5,6 +5,7 @@ import { type Database } from '../../sign-in.js';
 import { holdAccessOrRefuse, unlessRefused } from '../access.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from '../attempt-state.js';
 import { type CourseRow } from '../authoring.js';
+import { creditLaunchTime } from '../content-result.js';
 import {
   fitsKinds,
   holdCourse,
@@ -32,9 +33,9 @@ export interface ItemLaunchRequest extends LaunchRequest {
 }
 
 // The course is held for sharing, so an item found here is not taken out before the launch ends.
-async function findItem(
+export async function findItem(
   tx: Transaction,
-  { courseId, itemId }: ItemLaunchRequest,
+  { courseId, itemId }: Pick<ItemLaunchRequest, 'courseId' | 'itemId'>,
 ): Promise<CourseItemRow | undefined> {
   const [item] = await tx
     .select()
@@ -166,8 +167,8 @@ export async function launchItem(
     if (!attempt) {
       return undefined;
     }
-    await alongside?.(tx, { attempt, course, item, launchId });
-    return { attempt, course, item };
+    const time = await alongside?.(tx, { attempt, course, item, launchId });
+    return { attempt: await creditLaunchTime(tx, attempt, time), course, item };
   });
   if (!launched) {
     return { status: await whyRefused(db, request, refused) };

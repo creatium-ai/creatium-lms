@@ -59,7 +59,14 @@ export const HeadName = styled('h1')(({ theme }) => ({
   margin: 0,
   color: theme.maker.scale.teal['700'],
   overflowWrap: 'anywhere',
-  [PHONE]: { fontSize: 22, lineHeight: 1.25, letterSpacing: '-0.02em' },
+  // A long email in place of a name: half of it fits a line, also beside "Edit details".
+  '&[data-size="long"]': { [ONE_COLUMN]: { fontSize: 26 } },
+  [PHONE]: {
+    fontSize: 22,
+    lineHeight: 1.25,
+    letterSpacing: '-0.02em',
+    '&[data-size="long"]': { fontSize: 'clamp(17px, 5.9cqi, 22px)' },
+  },
 }));
 
 export const HeadLine = styled('p')(({ theme }) => ({

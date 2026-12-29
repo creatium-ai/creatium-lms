@@ -8,7 +8,7 @@ import { findReminderSettings } from '../settings.js';
 afterAll(removeMigrationFolders);
 
 it('keeps learner reminders on without opting existing companies into manager emails', async () => {
-  const { db, close } = await openTestDb(migrationsUpTo('0083_due_reminders'));
+  const { db, close } = await openTestDb(migrationsUpTo('0095_desktop_app'));
   try {
     const org = await seedOrganisation(db);
     await db.execute(sql`insert into due_reminder_settings
@@ -20,6 +20,11 @@ it('keeps learner reminders on without opting existing companies into manager em
       daysBefore: [14],
       daysAfter: [3],
     });
+    // A server that still uses the old columns can also save settings after the upgrade.
+    const other = await seedOrganisation(db);
+    await db.execute(sql`insert into due_reminder_settings
+      (organisation_id, enabled, days_before, days_after) values (${other}, true, '{7}', '{1}')`);
+    expect(await findReminderSettings(db, other)).toMatchObject({ enabled: true, managers: false });
   } finally {
     await close();
   }

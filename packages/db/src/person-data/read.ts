@@ -25,9 +25,10 @@ function rowsOfPerson(given: GivenTable, person: PersonKey): SQL {
     return name in reads ? sql`${reads[name]} as ${as}` : sql`${table}.${as}`;
   });
   const keys = keysOf({ table, moves: [] }).map((key) => sql`${key}`);
+  const order = given.time ? [sql`${given.time}`, ...keys] : keys;
   return sql`select ${sql.join(wanted, sql`, `)} from ${table}
     where (${rowsOfCompany(moved, person.organisationId)}) and (${whose(person)})
-    order by ${given.time}, ${sql.join(keys, sql`, `)}`;
+    order by ${sql.join(order, sql`, `)}`;
 }
 
 async function readTable(

@@ -42,6 +42,7 @@ afterEach(() => {
 beforeEach(async () => {
   const { db } = t;
   await db.delete(mailQueue);
+  await db.delete(schema.mailQueueTurn);
   org = await seedOrganisation(db);
   manager = await seedPerson(db, org, { email: MANAGER, status: 'active' });
   const userId = await seedPerson(db, org, { email: LEARNER, status: 'active' });
@@ -70,8 +71,7 @@ beforeEach(async () => {
   });
 });
 
-const round = async () => {
-  const mailer = fakeMailer();
+const round = async (mailer = fakeMailer()) => {
   const queue = { db: t.db, log: silentLog, ...queueMail(mailer, ORIGIN) };
   await lookAtMailQueue(queue, go);
   await lookAtMailQueue(queue, go);
@@ -124,4 +124,29 @@ it('sends nothing if the manager loses the team while the email waits', async ()
   await t.db.delete(roleAssignments).where(eq(roleAssignments.organisationId, org));
   expect(await round()).toEqual([]);
   expect(await t.db.select().from(mailQueue)).toEqual([]);
+});
+
+it('rechecks the team before retrying a deferred email', async () => {
+  const later = fakeMailer(() => ({ outcome: 'failed', reason: 'EENVELOPE 450' }));
+  expect(await round(later)).toHaveLength(1);
+  expect(await t.db.select().from(mailQueue)).toMatchObject([
+    { kind: 'team_late', state: 'waiting', tries: 1, failure: 'EENVELOPE 450' },
+  ]);
+  await t.db
+    .update(enrolments)
+    .set({ completedAt: new Date() })
+    .where(eq(enrolments.organisationId, org));
+  await t.db.update(mailQueue).set({ sendAt: new Date(0) });
+  expect(await round()).toEqual([]);
+  expect(await t.db.select().from(mailQueue)).toEqual([]);
+});
+
+it('does not retry a weekly email the mail server may have accepted', async () => {
+  const unsure = fakeMailer(() => ({ outcome: 'failed', reason: 'DEADLINE', unsure: true }));
+  expect(await round(unsure)).toHaveLength(1);
+  await t.db.update(schema.mailQueueTurn).set({ pausedUntil: new Date(0) });
+  expect(await round()).toEqual([]);
+  expect(await t.db.select().from(mailQueue)).toMatchObject([
+    { kind: 'team_late', state: 'unsure', tries: 1, failure: 'DEADLINE' },
+  ]);
 });

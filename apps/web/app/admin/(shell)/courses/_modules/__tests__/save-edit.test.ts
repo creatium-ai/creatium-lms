@@ -46,6 +46,7 @@ async function saving(edit: Edit, answers: { save?: ModulesAnswer[]; read?: Modu
   const end = await saveEdit({
     courseId: COURSE,
     edit,
+    isLive: false,
     onSend: () => calls.push('marked'),
     save: (_, body) => {
       calls.push(`save ${body.revision}`);
@@ -65,6 +66,14 @@ describe('saving the modules', () => {
     const { end, calls } = await saving(mine(), { save: [said(modules(5, 'Mine', 'a'))] });
     expect(end.kind).toBe('saved');
     expect(calls).toEqual(['marked', 'save 4']);
+  });
+
+  it('says that the page showed a draft, and keeps the changes when it is live by now', async () => {
+    const live: ModulesAnswer = { kind: 'published_meanwhile' };
+    const { end, calls, bodies } = await saving(mine(), { save: [live] });
+    expect(bodies).toMatchObject([{ wasPublished: false }]);
+    expect(calls).toEqual(['marked', 'save 4']);
+    expect(end).toEqual({ kind: 'refused', edit: mine(), failure: live });
   });
 
   it('brings in what someone else saved, and leaves the next save to the person', async () => {

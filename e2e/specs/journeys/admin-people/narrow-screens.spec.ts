@@ -1,7 +1,10 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
-import { addPerson } from '../../../helpers/people-api';
+import { addPerson, changeEmail } from '../../../helpers/people-api';
 import { GROUP_FIXTURES } from '../../../mock-api/groups-data';
+import { FIXTURES } from '../../../mock-api/people-data';
 import { GroupsPage } from '../../../pages/groups-page';
 import { PeoplePage } from '../../../pages/people-page';
 
@@ -30,6 +33,52 @@ for (const width of [320, 360, 390]) {
     });
     expect(lines, 'lines the part after the @ takes').toBe(1);
     await expect(people.button('Edit details')).toBeVisible();
+  });
+}
+
+/** What each line of a text says, but for the last one. */
+const endedLines = (text: Locator): Promise<string[]> =>
+  text.evaluate((element) => {
+    const letters: { top: number; letter: string }[] = [];
+    const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) {
+      const said = nodes.currentNode.textContent ?? '';
+      [...said].forEach((letter, at) => {
+        const range = document.createRange();
+        range.setStart(nodes.currentNode, at);
+        range.setEnd(nodes.currentNode, at + 1);
+        letters.push({ top: Math.round(range.getBoundingClientRect().top), letter });
+      });
+    }
+    const tops = [...new Set(letters.map(({ top }) => top))].slice(0, -1);
+    return tops.map((top) =>
+      letters
+        .filter((one) => one.top === top)
+        .map(({ letter }) => letter)
+        .join(''),
+    );
+  });
+
+for (const email of [
+  'sam@northwindtraders.example',
+  'maximiliane.vandenberghe@northwindtraders.example',
+  'training.coordinator.north@learning.northwindtraders.example.org',
+]) {
+  test(`somebody without a name is headed by ${email}, never broken inside a word`, async ({
+    page,
+    signInAs,
+    request,
+  }) => {
+    test.slow();
+    const token = await signInAs('it-admin');
+    await changeEmail(request, token, FIXTURES.noName, email);
+    const people = new PeoplePage(page);
+    await people.openPerson(FIXTURES.noName);
+    const heading = people.main.getByRole('heading', { level: 1, name: email });
+    await atEverySize(page, async () => {
+      expect((await endedLines(heading)).filter((line) => !/[@.]$/.test(line))).toEqual([]);
+      await expect(people.button('Edit details')).toBeVisible();
+    });
   });
 }
 

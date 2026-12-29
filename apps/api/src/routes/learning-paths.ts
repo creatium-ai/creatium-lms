@@ -14,12 +14,13 @@ import {
   findPath,
   listPaths,
   setPathCourses,
-  updatePath,
+  updateSeenPath,
   type Database,
   type PathCoursesResult,
 } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
+import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { CourseListKey } from './course-shapes.js';
@@ -37,8 +38,15 @@ function registerCreateAndList(api: Api, db: () => Database): void {
     body: CreatePathBody,
     response: LearningPath,
     status: 201,
-    handler: async ({ principal, requestId, body }) =>
-      toPath(await createPath(db(), actorOf(principal, requestId), body)),
+    errors: ['conflict'],
+    handler: async ({ principal, requestId, body }) => {
+      const description = body.description || null;
+      const path = await createPath(db(), actorOf(principal, requestId), { ...body, description });
+      if (path === 'deleted') {
+        throw new ApiError('conflict', 'The path that was made with this key has been deleted');
+      }
+      return toPath(path);
+    },
   });
 
   /** Every path of the organisation, by title. */
@@ -83,11 +91,14 @@ function registerOne(api: Api, db: () => Database): void {
     params: PathParams,
     body: UpdatePathBody,
     response: LearningPath,
-    errors: ['not_found'],
+    errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params, body }) => {
-      const path = await updatePath(db(), actorOf(principal, requestId), params.pathId, body);
+      const path = await updateSeenPath(db(), actorOf(principal, requestId), params.pathId, body);
       if (!path) {
         throw noSuchPath();
+      }
+      if ('changed' in path) {
+        throw changedMeanwhile('this learning path', path.changed);
       }
       return toPath(path);
     },
@@ -122,6 +133,7 @@ function registerDelete(api: Api, db: () => Database): void {
 
 const REFUSED: Record<Exclude<PathCoursesResult['status'], 'set'>, () => ApiError> = {
   not_found: noSuchPath,
+  changed: () => changedMeanwhile('this learning path', ['courseIds']),
   course_not_found: () => new ApiError('not_found', 'One of the courses does not exist'),
   assigned: () =>
     new ApiError(
@@ -156,7 +168,9 @@ export function registerLearningPathRoutes(api: Api, db: () => Database): void {
       if (result.status !== 'set') {
         throw REFUSED[result.status]();
       }
-      log({ level: 'info', msg: 'learning path courses changed', pathId: params.pathId });
+      if (!result.unchanged) {
+        log({ level: 'info', msg: 'learning path courses changed', pathId: params.pathId });
+      }
       return toPath(result.path);
     },
   });

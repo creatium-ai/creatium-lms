@@ -2,10 +2,10 @@
 
 import type { ContextLaunchResponse } from '@open-lms/contracts';
 import { useCallback, useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
+import { useCalls } from '../_course/calls';
 import type { LivePlayable } from '../_course/use-course';
-import { isTransient, sendLaunchResult, type ClientFailure } from '../_client/learner-api';
-
-export type Saving = 'none' | 'saving' | 'saved' | 'failed' | 'elsewhere';
+import { useRefusal, type Saving } from './refused-result';
 
 export interface PracticeResult {
   saving: Saving;
@@ -16,9 +16,6 @@ export interface PracticeResult {
   /** Sends again what did not save. */
   retry(): void;
 }
-
-// Launched again in another tab or on another device: the server takes only the latest launch.
-const isElsewhere = ({ code }: ClientFailure): boolean => code === 'not_found';
 
 /**
  * Runs `save` one at a time, and once more for news that came meanwhile. So the last answer is
@@ -41,30 +38,41 @@ function useOneAtATime(save: () => Promise<void>): () => Promise<void> {
   }, [save]);
 }
 
+/** Tells the server that this launch is over, with its score where there is one. */
+function useReport({ launchId }: ContextLaunchResponse) {
+  const { sendLaunchResult } = useCalls();
+  return useCallback(
+    (score?: number) => sendLaunchResult(launchId, score === undefined ? {} : { score }),
+    [sendLaunchResult, launchId],
+  );
+}
+
 /** Saves what one launch reports. Safe to repeat: the server keeps the first score it gets. */
-export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayable): PracticeResult {
+export function useResult(launch: ContextLaunchResponse, live: LivePlayable): PracticeResult {
   const [saving, setSaving] = useState<Saving>('none');
   const [score, setScore] = useState<number | null>(null);
   const known = useRef<number | undefined>(undefined);
   const sent = useRef<Set<string>>(new Set());
+  const savingAfter = useRefusal();
   const { took, fail } = live;
+  const leaveStale = useFreshAfterLeaving();
+  const report = useReport(launch);
   const save = useCallback(async () => {
-    const given = known.current;
     setSaving('saving');
-    const result = await sendLaunchResult(launchId, given === undefined ? {} : { score: given });
+    const result = await report(known.current);
     if (result.ok) {
       took(result.data.attempt);
       setScore((now) => result.data.score ?? now);
       setSaving('saved');
       return;
     }
-    const { failure } = result;
-    if (isElsewhere(failure) || isTransient(failure)) {
-      setSaving(isElsewhere(failure) ? 'elsewhere' : 'failed');
-    } else {
-      fail(failure);
+    leaveStale();
+    const after = savingAfter(result.failure);
+    if (after === null) {
+      return fail(result.failure);
     }
-  }, [launchId, took, fail]);
+    setSaving(after);
+  }, [report, took, fail, leaveStale, savingAfter]);
   const send = useOneAtATime(save);
   const finish = useCallback(
     (given?: number) => {

@@ -46,6 +46,23 @@ describe('the learners of a course as a file', () => {
     ]);
   });
 
+  it('passes the requested columns with the filters, leaving out the page', async () => {
+    await get(`?group=${COURSE_ID}&status=late&after=c9&fields=name%2CtimeSpentSeconds`);
+    expect(api).toHaveBeenCalledWith(COURSE_ID, {
+      status: 'late',
+      groupId: COURSE_ID,
+      fields: ['name', 'timeSpentSeconds'],
+    });
+  });
+
+  it.each(['fields=', 'fields=name&fields=score', 'fields=unknown'])(
+    'refuses %s without downloading the default columns',
+    async (query) => {
+      expect((await get(`?${query}`)).status).toBe(400);
+      expect(api).not.toHaveBeenCalled();
+    },
+  );
+
   it('is asked for with the one team or group of the page', async () => {
     await get(`?status=late&team=${COURSE_ID}`);
     await get(`?group=${COURSE_ID}`);

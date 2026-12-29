@@ -65,27 +65,30 @@ async function ask(who: string, line: string, open: string, amr = ['pwd'], body?
     .send(body);
 }
 
-/** An admin of the first LMS and a learner in the second. */
-async function sharedAdmin(credentials: object[], roles: string[] = []) {
+/** An admin by default in the first LMS and a learner in the second. */
+async function sharedAdmin(
+  credentials: FakeUser['credentials'],
+  roles: string[] = [],
+  role = 'admin',
+) {
   const id = `shared-admin-${++serial}`;
   const email = `${id}@example.test`;
   const [first, second] = [await seedOrganisation(t.db), await seedOrganisation(t.db)];
   const person = { externalId: id, email, status: 'active' as const };
   const userId = await seedPerson(t.db, first, person);
   await seedPerson(t.db, second, person);
-  await t.db
-    .insert(schema.roleAssignments)
-    .values({ organisationId: first, userId, role: 'admin' });
-  const account = {
+  await t.db.insert(schema.roleAssignments).values({ organisationId: first, userId, role });
+  const account: FakeUser = {
     id,
     username: id,
     email,
     emailVerified: true,
     enabled: true,
+    requiredActions: [],
     credentials: [...credentials],
     links: [],
     roles: [...roles],
-  } as FakeUser;
+  };
   keycloak.users.push(account);
   return { id, first, second, account };
 }
@@ -139,4 +142,50 @@ it('takes no new password from a sign-in without the code, whichever LMS is open
   }
   expect(account.credentials[0].value).toBe('the old one');
   expect((await ask(id, 'put /me/password', second, PROVEN, body)).status).toBe(200);
+});
+
+async function changeFiveTimes(id: string, open: string) {
+  for (let n = 1; n <= 5; n++) {
+    const body = { password: `new passphrase ${n}` };
+    expect((await ask(id, 'put /me/password', open, PROVEN, body)).status).toBe(200);
+  }
+}
+
+it('switching LMSs gives no extra password changes on the same account', async () => {
+  const { id, first, second, account } = await sharedAdmin([PASSWORD, OTP], [CODE_ROLE]);
+  await changeFiveTimes(id, first);
+  const body = { password: 'another passphrase' };
+  const refused = await ask(id, 'put /me/password', second, PROVEN, body);
+  expect(refused.status).toBe(429);
+  expect(refused.body.error.code).toBe('too_many_requests');
+  expect(account.credentials).toContainEqual({ ...PASSWORD, value: 'new passphrase 5' });
+});
+
+it('the account limit also stops enabling admin codes after password changes elsewhere', async () => {
+  const { id, first, second, account } = await sharedAdmin([PASSWORD, OTP]);
+  await changeFiveTimes(id, second);
+  const refused = await ask(id, 'put /me/two-step', first);
+  expect(refused.status).toBe(429);
+  expect(refused.body.error.code).toBe('too_many_requests');
+  expect(account.roles).toEqual([]);
+});
+
+it('an auditor cannot disable the required code from a learner membership', async () => {
+  const { id, second, account } = await sharedAdmin([PASSWORD, OTP], [CODE_ROLE], 'auditor');
+  const answer = await ask(id, 'delete /me/two-step', second, PROVEN);
+  expect(answer.status).toBe(409);
+  expect(answer.body.error.code).toBe('conflict');
+  expect(account.credentials).toEqual([PASSWORD, OTP]);
+  expect(account.roles).toEqual([CODE_ROLE]);
+});
+
+it('a learner session from before setup cannot remove a new authenticator in another LMS', async () => {
+  const { id, first, second, account } = await sharedAdmin([PASSWORD], [], 'manager');
+  expect((await ask(id, 'get /me/sign-in', first)).body.twoStep.on).toBe(false);
+  const recent = { ...OTP, createdDate: Date.now() };
+  account.credentials.push(recent);
+  const answer = await ask(id, 'delete /me/two-step', second);
+  expect(answer.status).toBe(403);
+  expect(answer.body.error.code).toBe('sign_in_again');
+  expect(account.credentials).toEqual([PASSWORD, recent]);
 });

@@ -75,6 +75,8 @@ export type Refusal =
   | 'last_holder'
   | 'email_taken'
   | 'email_fixed'
+  /** It is another one than the sender saw. */
+  | 'email_moved'
   /** The next directory sync would undo it. */
   | 'name_from_directory';
 

@@ -70,19 +70,22 @@ describe('an action of the section', () => {
     },
   );
 
-  it('saves a key when it could not be checked', async () => {
-    vi.mocked(api.checkAiProvider).mockResolvedValue({
-      ok: false,
-      kind: 'unavailable',
-      reason: 'network',
-    });
+  it.each([
+    ['no answer came', { kind: 'unavailable', reason: 'network' }],
+    ['there were too many checks', { kind: 'too_many' }],
+  ] as const)('saves a key that could not be checked, as %s', async (_why, failure) => {
+    vi.mocked(api.checkAiProvider).mockResolvedValue({ ok: false, ...failure });
     const saved = await runAiProvider({ do: 'save', provider: 'openai', body });
     expect(saved).toEqual({ kind: 'saved', settings });
   });
 
   it('names the fields that are wrong, before and after asking the API', async () => {
     const short = { do: 'save', provider: 'openai', body: { model: 'a b', key: 'x' } };
-    expect(await runAiProvider(short)).toEqual({ kind: 'invalid', fields: ['key', 'model'] });
+    expect(await runAiProvider(short)).toEqual({
+      kind: 'invalid',
+      fields: ['key', 'model'],
+      feedback: { key: 'too_short' },
+    });
     expect(api.saveAiProvider).not.toHaveBeenCalled();
     vi.mocked(api.saveAiProvider).mockResolvedValue({
       ok: false,
@@ -95,11 +98,56 @@ describe('an action of the section', () => {
     });
   });
 
+  it.each(['save', 'check'] as const)(
+    'reports safe field feedback when asked to %s',
+    async (what) => {
+      expect(
+        await runAiProvider({
+          do: what,
+          provider: 'openai',
+          body: { model: ' ', key: 'x'.repeat(11) },
+        }),
+      ).toEqual({
+        kind: 'invalid',
+        fields: ['key', 'model'],
+        feedback: { key: 'too_short', model: 'required' },
+      });
+      expect(
+        await runAiProvider({
+          do: what,
+          provider: 'openai',
+          body: { model: 'x'.repeat(129), key: 'y'.repeat(1001) },
+        }),
+      ).toEqual({
+        kind: 'invalid',
+        fields: ['key', 'model'],
+        feedback: { key: 'too_long', model: 'too_long' },
+      });
+      expect(api.checkAiProvider).not.toHaveBeenCalled();
+      expect(api.saveAiProvider).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([null, {}, { do: 'other', provider: 'openai' }, { do: 'use', provider: '../people' }])(
     'does nothing with %o',
     async (input) => {
       expect(await runAiProvider(input)).toEqual({ kind: 'invalid', fields: [] });
       expect(api.chooseAiProvider).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([12, 1000])(
+    'checks a trimmed key of length %s and a model at the limit',
+    async (length) => {
+      const key = 'x'.repeat(length);
+      const model = 'm'.repeat(128);
+      const answer = await runAiProvider({
+        do: 'check',
+        provider: 'openai',
+        body: { key: ` ${key} `, model: ` ${model} ` },
+      });
+      expect(answer).toEqual({ kind: 'checked', result: 'ok' });
+      expect(api.checkAiProvider).toHaveBeenCalledWith('openai', { key, model });
     },
   );
 
@@ -115,6 +163,13 @@ describe('an action of the section', () => {
   ] as const)('says %o as %s', async (failure, kind) => {
     vi.mocked(api.chooseAiProvider).mockResolvedValue({ ok: false, ...failure });
     expect(await runAiProvider({ do: 'use', provider: 'openai' })).toEqual({ kind });
+  });
+
+  it('says so when there were too many checks', async () => {
+    vi.mocked(api.checkAiProvider).mockResolvedValue({ ok: false, kind: 'too_many' });
+    const answer = await runAiProvider({ do: 'check', provider: 'openai', body });
+    expect(answer).toEqual({ kind: 'too_many' });
+    expect(api.fetchAiProviders).not.toHaveBeenCalled();
   });
 
   it('never says of a check, which stores nothing, that it may be saved', async () => {

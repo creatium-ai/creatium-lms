@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export * from './access.js';
+export * from './attempts.js';
 export * from './mcp-settings.js';
 export * from './mcp-tools.js';
 export * from './api.js';
@@ -9,6 +10,7 @@ export * from './wiki.js';
 export * from './audit.js';
 export * from './ai-coach.js';
 export * from './brand.js';
+export * from './desktop-release.js';
 export * from './website-brand.js';
 export * from './company-sign-in.js';
 export * from './company-sign-up.js';
@@ -17,6 +19,7 @@ export * from './group-role-mappings.js';
 export * from './connectors.js';
 export * from './ai-provider.js';
 export * from './seen-time.js';
+export * from './spreadsheet-text.js';
 export * from './mail-settings.js';
 export * from './course-emails.js';
 export * from './reminders.js';
@@ -34,8 +37,11 @@ export * from './my-sign-in.js';
 export * from './calendar-link.js';
 export * from './first-admin.js';
 export * from './library.js';
+export * from './one-spelling.js';
 export * from './org-unit-order.js';
 export * from './org-units.js';
+export * from './job-targets.js';
+export * from './own-fields.js';
 export * from './overview.js';
 export * from './analytics.js';
 export * from './due-date.js';
@@ -43,6 +49,7 @@ export * from './enrolment-rules.js';
 export * from './learning-paths/index.js';
 export * from './scim-tokens.js';
 export * from './setup.js';
+export * from './whole-characters.js';
 
 export const HealthResponse = z.object({
   status: z.literal('ok'),

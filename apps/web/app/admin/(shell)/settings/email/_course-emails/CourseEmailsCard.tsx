@@ -2,6 +2,7 @@
 
 import type { CourseEmails } from '@open-lms/contracts';
 import { useRef, useState, type JSX } from 'react';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import { changeCourseEmailsAction, readCourseEmailsAction } from './actions';
 import type { CourseEmailsResult } from './change';
 import { failureText, NOT_KEPT, NOTE, TITLE, UNKNOWN } from './copy';
@@ -35,26 +36,34 @@ function useSwitch(saved: boolean) {
   const [isOn, setIsOn] = useState(saved);
   const [isUnknown, setIsUnknown] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  // Guard a second activation even before React renders the saving state.
   const sending = useRef(false);
+  const leaveStale = useFreshAfterLeaving();
 
   const turn = async (enabled: boolean): Promise<void> => {
     if (sending.current) {
       return;
     }
     sending.current = true;
+    setIsSaving(true);
     setFailure(null);
     setIsOn(enabled);
     const outcome = await outcomeOf(enabled);
     setIsUnknown(outcome.isOn === null);
+    if (outcome.isOn === null) {
+      leaveStale();
+    }
     setIsOn(outcome.isOn ?? enabled);
     setFailure(outcome.said);
     sending.current = false;
+    setIsSaving(false);
   };
-  return { isOn, isUnknown, failure, turn };
+  return { isOn, isUnknown, isSaving, failure, turn };
 }
 
 function Card({ current }: { current: CourseEmails }): JSX.Element {
-  const { isOn, isUnknown, failure, turn } = useSwitch(current.enabled);
+  const { isOn, isUnknown, isSaving, failure, turn } = useSwitch(current.enabled);
   return (
     <EmailsCard
       title={TITLE}
@@ -62,6 +71,7 @@ function Card({ current }: { current: CourseEmails }): JSX.Element {
       current={current}
       isOn={isOn}
       isUnknown={isUnknown}
+      isSaving={isSaving}
       onTurn={(on) => void turn(on)}
       failure={failure}
     />

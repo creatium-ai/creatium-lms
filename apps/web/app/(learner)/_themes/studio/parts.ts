@@ -3,7 +3,7 @@
 import * as menu from '../_shared/AccountMenu';
 import * as progress from '../_shared/Analytics';
 import * as progressLoading from '../_shared/AnalyticsLoading';
-import * as calendar from '../_shared/CalendarLink';
+import * as calendar from '../_shared/CalendarCard';
 import * as coach from '../_shared/CoachTalk';
 import * as connectors from '../_shared/Connectors';
 import * as data from '../_shared/DownloadMyData';
@@ -22,7 +22,7 @@ export const AccountMenu = withLook(LOOK, menu.AccountMenu);
 export const Analytics = withLook(LOOK, progress.Analytics);
 export const AnalyticsLoading = withLook(LOOK, progressLoading.AnalyticsLoading);
 export const AskCoach = withLook(LOOK, coach.AskCoach);
-export const CalendarLink = withLook(LOOK, calendar.CalendarLink);
+export const CalendarCard = withLook(LOOK, calendar.CalendarCard);
 export const CoachTalk = withLook(LOOK, coach.CoachTalk);
 export const TalkButton = withLook(LOOK, coach.TalkButton);
 export const Connectors = withLook(LOOK, connectors.Connectors);
