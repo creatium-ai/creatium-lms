@@ -54,5 +54,6 @@ export function ownSignInMessage(to: string, action: OwnSignInAction): MailMessa
     subject: title,
     html: noticeHtml(words, inviteColours(undefined)),
     text,
+    automatic: true,
   };
 }

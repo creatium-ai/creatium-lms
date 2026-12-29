@@ -3,14 +3,15 @@
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
-import { sameLook } from '../../../../_brand/palette';
+import { STANDARD_LOOK } from '../../../../_brand/palette';
 import { useFontDraft, type FontDraft } from '../_font/use-font-draft';
 import {
   changedPictures,
   changesIn,
+  stateOf,
+  lookFor,
   choiceAfter,
   choiceOf,
-  lookFor,
   partsOf,
   picturesAfter,
   picturesOf,
@@ -22,6 +23,7 @@ import {
 import { COPY } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
+import { previewLook, type ColorEdits } from './palettes';
 import { usePictures, type Say } from './use-pictures';
 import { usePublish, usePublishEdits } from './use-publish';
 
@@ -38,6 +40,7 @@ export interface BrandDraft {
   theme: LearnerThemeId;
   /** What the page shows: the picture just chosen, else the one in use. */
   pictures: Record<PictureKind, string | null>;
+  reading: readonly PictureKind[];
   changed: boolean;
   /** What was changed here and not published. */
   changes: readonly PartOf[];
@@ -46,9 +49,11 @@ export interface BrandDraft {
   unsaved: Unsaved;
   busy: boolean;
   message: Message;
-  /** Going back to the color in use brings back the accent in use with it. */
+  /** Setup still offers one color. */
   setColor: (mainColor: string) => void;
-  suggestColor: (color: string) => void;
+  explicitGold?: boolean;
+  setLook: (look: BrandLook, edits?: ColorEdits) => void;
+  suggestLook: (colors: Partial<BrandLook>) => void;
   setTheme: (theme: LearnerThemeId) => void;
   pick: ReturnType<typeof usePictures>['pick'];
   prepare: ReturnType<typeof usePictures>['prepare'];
@@ -83,27 +88,21 @@ function useChoice(first: Choice, say: Say) {
     say(null);
     change({ ...now.current, ...part });
   };
-  return { choice, now, change, edit };
+  const setLook: BrandDraft['setLook'] = (look, edits) => {
+    const mainOnly = edits && edits.accentColor === undefined;
+    const explicitGold = mainOnly
+      ? now.current.explicitGold
+      : edits?.accentColor === STANDARD_LOOK.accentColor;
+    edit({ look, explicitGold });
+  };
+  const suggestLook = (colors: Partial<BrandLook>) => {
+    const current = now.current;
+    change({ ...current, look: previewLook(current.look, colors, current.explicitGold) });
+  };
+  return { choice, now, change, edit, setLook, suggestLook };
 }
 
 type PartsNow = () => readonly Part[];
-
-type State = Pick<BrandDraft, 'changes' | 'changed' | 'liveTheme' | 'unsaved'>;
-
-/** What was changed here and is not live, beside what is. */
-function stateOf(
-  { look }: Choice,
-  inUse: Choice,
-  pictures: Picked,
-  changes: readonly PartOf[],
-): State {
-  return {
-    changes,
-    changed: changes.length > 0,
-    liveTheme: inUse.theme,
-    unsaved: { look: sameLook(look, inUse.look) ? null : look, pictures },
-  };
-}
 
 /** The brand in use, and what was chosen here since. */
 function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
@@ -140,7 +139,7 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
   if (font.part) {
     waiting.push(font.part);
   }
-  return { saved, live, chosen, pictures, waiting, partsNow, onSaved, font };
+  return { saved, chosen, pictures, waiting, partsNow, onSaved, font };
 }
 
 /**
@@ -163,13 +162,12 @@ export function useBrand(
     beforeSend: waitForPictures ? edits.waitFor(pictures.pendingReads) : undefined,
   });
   const inUse = choiceOf(saved, fallback);
-  const state = stateOf(chosen.choice, inUse, pictures.picked, changesIn(onWay, waiting));
   return {
     ...chosen.choice,
     font,
     busy,
-    ...state,
-    message: message ?? (state.changed ? null : unsure),
+    ...stateOf(chosen.choice, inUse, pictures.picked, changesIn(onWay, waiting)),
+    message: message ?? unsure,
     pictures: picturesOf(pictures.picked, saved),
     ...brandActions(draft, edits, inUse, unsure),
     publish,
@@ -178,7 +176,7 @@ export function useBrand(
 }
 
 function brandActions(
-  { chosen, pictures, font, saved, live }: ReturnType<typeof useChosen>,
+  { chosen, pictures, font, saved }: ReturnType<typeof useChosen>,
   edits: ReturnType<typeof usePublishEdits>,
   inUse: Choice,
   unsure: Message,
@@ -191,9 +189,9 @@ function brandActions(
   };
   return {
     setColor: (mainColor: string) => chosen.edit({ look: lookFor(mainColor, saved) }),
-    suggestColor: edits.track((color: string) =>
-      chosen.change({ ...chosen.now.current, look: lookFor(color, live.current) }),
-    ),
+    reading: pictures.reading,
+    setLook: chosen.setLook,
+    suggestLook: edits.track(chosen.suggestLook),
     setTheme: (theme: LearnerThemeId) => chosen.edit({ theme }),
     pick: pictures.pick,
     prepare: (kind: PictureKind, file: File) =>

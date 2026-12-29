@@ -49,6 +49,7 @@ function list(apps: Apps): ConnectorAppList {
       savedAt,
       people: provider === 'salesforce' && clientId !== null ? 3 : 0,
       lastSyncedAt: provider === 'salesforce' ? savedAt : null,
+      refused: false,
     };
   });
   return { items };

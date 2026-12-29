@@ -2,7 +2,7 @@ import {
   Brand,
   BRAND_PICTURE_KINDS,
   BRAND_PICTURES,
-  BrandLook,
+  BrandLookChange,
   BrandPicture,
   LearnerThemeChoice,
   type BrandPictureKind,
@@ -162,7 +162,7 @@ export function registerBrandRoutes(api: Api, db: () => Database): void {
     method: 'put',
     path: '/admin/brand/look',
     access: CHANGE,
-    body: BrandLook,
+    body: BrandLookChange,
     response: Brand,
     handler: async ({ principal, requestId, body, log }) => {
       await saveBrandLook(db(), actorOf(principal, requestId), body);

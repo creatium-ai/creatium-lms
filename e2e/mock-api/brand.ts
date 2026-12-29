@@ -77,7 +77,12 @@ async function change(
   const isPicture = part !== 'look' && part !== 'theme';
   const value = body && isPicture ? { version: randomUUID(), ...body } : body;
   const change = part === 'theme' ? body : { [part]: value };
-  kept.set(keyOf(token), { ...brandOf(token), ...change });
+  const current = brandOf(token);
+  const next = { ...current, ...change };
+  if (part === 'look' && body) {
+    next.look = { mainColor: '#10515A', accentColor: '#D9A73E', ...current.look, ...body };
+  }
+  kept.set(keyOf(token), next);
   sendBrand(res, token);
 }
 
@@ -110,7 +115,7 @@ async function website(req: IncomingMessage, res: ServerResponse, part: string, 
   if (part === 'website') {
     const colors = {
       main: '#B84B21',
-      second: null,
+      second: '#145A67',
       accent: null,
       page: null,
       card: null,
