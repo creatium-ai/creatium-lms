@@ -348,6 +348,28 @@ describe('after connecting', () => {
     ]);
   });
 
+  it('sends nothing when the company changes its app just before a sync asks Google', async () => {
+    await connect(ada, 'ada');
+    const drive = googleDriveProvider();
+    const { connectorConnections: account } = schema;
+    const asked = vi.fn();
+    let change: Promise<unknown> | undefined;
+    const open: typeof drive.open = (...given) => {
+      // What saving another app does to a sync that is under way.
+      change = t.db
+        .update(account)
+        .set({ problem: 'key_refused', nextSyncAt: null, syncClaim: null })
+        .execute();
+      return { ...drive.open(...given), records: asked };
+    };
+    connectors.personal = { returnUrl: RETURN_URL, providers: [{ ...drive, open }] };
+    await sync();
+    await change;
+    expect(change).toBeDefined();
+    expect(asked).not.toHaveBeenCalled();
+    expect(await mine(ada)).toMatchObject([{ problem: 'key_refused' }]);
+  });
+
   it('recovers by itself once the admin fixes the app secret', async () => {
     await connect(ada, 'ada');
     await sync();
