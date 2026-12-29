@@ -2,6 +2,7 @@
 
 import { cutText, hasPackage, type LessonPage, type PageDoc } from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useBook } from './useBook';
 import { PAGE_CALLS } from './pages-client';
 import { Saver } from './saver';
 import { WRITE_COPY, type SaveState } from './write-copy';
@@ -142,7 +143,8 @@ export function useWriting(options: WritingOptions) {
     [saver, now],
   );
   const keep = useKeep(saver, { now, tell });
-  return { title, setTitle, state, saver, write, keep, start: page?.doc ?? EMPTY_DOC };
+  const part = useBook(page?.doc ?? EMPTY_DOC, write);
+  return { title, setTitle, state, saver, keep, ...part };
 }
 
 export type Writing = ReturnType<typeof useWriting>;
