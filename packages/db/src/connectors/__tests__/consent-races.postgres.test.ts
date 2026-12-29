@@ -70,6 +70,7 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
     const key = { sealedKey: 'new', sealedWith: 'new' };
     return saveOwnConnection(on, me, OWN, {
       provider,
+      ownClientId: 'app',
       ...key,
       agreed: { to: SOURCES[provider], at: new Date() },
     });
@@ -202,7 +203,7 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
         const begun = await takeSignIn(on, person, stateHash);
         const key = { sealedKey: 'new', sealedWith: 'new' };
         const agreed = begun && { to: SOURCES[provider], at: begun.beganAt };
-        return saveOwnConnection(on, me, OWN, { provider, ...key, agreed });
+        return saveOwnConnection(on, me, OWN, { provider, ownClientId: 'app', ...key, agreed });
       };
     }
 
