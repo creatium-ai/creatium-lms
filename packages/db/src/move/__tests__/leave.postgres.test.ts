@@ -104,10 +104,13 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
     const pause = () => pauseForMove(db, { keyHash: key, pauseHours: 12 }, FROM);
     const courseId = await seedCourse(db, organisationId);
     const userId = await seedPerson(db, organisationId, { status: 'active' });
+    // Another admin than the one who made the code, whose own row the pause waits for anyway.
+    const id = await seedPerson(db, organisationId, { status: 'active' });
+    const other = { ...admin, id };
     const answers: string[] = [];
     let asked: Promise<unknown>[] = [];
 
-    const saved = await assignByFile(db, admin, anyone, async () => {
+    const saved = await assignByFile(db, other, anyone, async () => {
       asked = [pause().then((answer) => answers.push(answer))];
       await vi.waitFor(async () => expect(await closedAt()).not.toBeNull());
       // Asked again after a lost answer, when the company is closed already.
@@ -122,7 +125,7 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
     expect(answers).toEqual(['paused', 'paused']);
     expect(await db.$count(enrolments, eq(enrolments.userId, userId))).toBe(1);
     await expect(requireOpenCompany(db, organisationId)).rejects.toThrow();
-    await expect(assignByFile(db, admin, anyone, () => Promise.resolve([]))).rejects.toThrow();
+    await expect(assignByFile(db, other, anyone, () => Promise.resolve([]))).rejects.toThrow();
     await cancelMoveByKey(db, key, 'new-lms');
     expect(await db.$count(organisations, isNotNull(organisations.closedAt))).toBe(0);
   });
