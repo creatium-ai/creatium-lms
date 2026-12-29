@@ -65,7 +65,7 @@ describe('a round of sending', () => {
     const mailer = fakeMailer();
     await sendWaiting(queueOf(mailer), go);
     await sendWaiting(queueOf(mailer), go);
-    expect(mailer.sent).toMatchObject([{ to: ADDRESS, subject: person }]);
+    expect(mailer.sent).toMatchObject([{ to: ADDRESS, subject: person, automatic: true }]);
     expect(await rowOf(person)).toMatchObject({ state: 'sent' });
     expect(logged).toEqual([{ level: 'info', msg: 'email sent', kind: 'news', personId: person }]);
   });

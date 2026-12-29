@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type AttemptState } from '../attempt-state.js';
@@ -85,7 +85,12 @@ function inOrder(modules: readonly MyModule[], waiting: Map<string, LessonBefore
   return modules.map((module) => ({ ...module, items: module.items.map(withBefore) }));
 }
 
-function modulesOf(db: Database, course: MyCourse) {
+/** Each lesson of a course, with how far an enrolment is in it. Without one nothing is started. */
+function rowsOf(
+  db: Database,
+  { courseId, enrolmentId }: { courseId: string; enrolmentId: string | null },
+) {
+  const isTheirs = enrolmentId === null ? sql`false` : eq(attempts.enrolmentId, enrolmentId);
   return db
     .select({
       ...orderColumns,
@@ -105,16 +110,19 @@ function modulesOf(db: Database, course: MyCourse) {
         isNull(courseItems.removedAt),
       ),
     )
-    .leftJoin(
-      attempts,
-      and(eq(attempts.enrolmentId, course.enrolmentId), eq(attempts.itemId, courseItems.id)),
-    )
+    .leftJoin(attempts, and(isTheirs, eq(attempts.itemId, courseItems.id)))
     .leftJoin(scormPackages, currentPackage)
     .leftJoin(scormAttempts, ownRun)
-    .where(eq(courseModules.courseId, course.course.id))
+    .where(eq(courseModules.courseId, courseId))
     .orderBy(asc(courseModules.position), asc(courseItems.position));
 }
-function grouped(rows: Awaited<ReturnType<typeof modulesOf>>) {
+
+/** A course's modules, with how far an enrolment is in each item. Without one nothing is started. */
+export async function modulesOf(
+  db: Database,
+  of: { courseId: string; enrolmentId: string | null },
+): Promise<MyModule[]> {
+  const rows = await rowsOf(db, of);
   const modules = new Map<string, MyModule>();
   const lessons: OrderedLesson[] = [];
   for (const { moduleId, moduleTitle, item, attempt, order, upload, status } of rows) {
@@ -130,7 +138,11 @@ function grouped(rows: Awaited<ReturnType<typeof modulesOf>>) {
 }
 
 // A course that was never divided is one module with one item, and both have the course's id.
-function asOneItem({ course, state, attempt }: MyCourse): MyModule[] {
+export function asOneItem({
+  course,
+  state,
+  attempt,
+}: Pick<MyCourse, 'course' | 'state' | 'attempt'>): MyModule[] {
   const { id, title, description, kind, durationSeconds, linkHost, completion, video } = course;
   if (kind === null || completion === null) {
     return [];
@@ -149,7 +161,10 @@ export async function findMyOutline(
     return result;
   }
   const { course } = result;
-  const modules = course.itemCounts ? grouped(await modulesOf(db, course)) : asOneItem(course);
+  const { enrolmentId } = course;
+  const modules = course.itemCounts
+    ? await modulesOf(db, { courseId: course.course.id, enrolmentId })
+    : asOneItem(course);
   // Counted from the items shown, so the two agree when the course changes between the reads.
   const items = modules.flatMap((module) => module.items);
   const completed = items.filter(({ state }) => state === 'completed').length;

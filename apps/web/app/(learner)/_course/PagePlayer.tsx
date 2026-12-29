@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { PageBody, type PageBodyProps } from '../../_page/PageBody';
+import { useCalls } from './calls';
 import { Actions, Panel } from './CourseView.styles';
 import { useFinish } from './LinkPlayer';
 import { Under, useLessonFrame } from './look';
@@ -36,10 +37,10 @@ interface WrittenProps extends Pick<PlayerProps, 'live'>, Pick<PageBodyProps, 'd
 
 /** The words of a lesson on their sheet. */
 export function Written({ live, doc, packaged }: WrittenProps): JSX.Element {
+  const { pictureAddress } = useCalls();
   const isFramed = useLessonFrame() !== null;
   // A picture sends no header of ours, so its address names the LMS.
-  const pictureAt = (id: string): string =>
-    forLms(`/learner-api/me/courses/${live.at}/pictures/${id}`, pageLms());
+  const pictureAt = (id: string): string => forLms(pictureAddress(live.at, id), pageLms());
   return (
     <Sheet data-framed={isFramed || undefined}>
       {/* The frame says it to a screen reader already. */}

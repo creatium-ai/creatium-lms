@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { FieldError } from '../../internal';
 import type { ColorPickerLabels } from './colorLabels';
 import { HexInput, HexRow, PreviewSwatch } from './ColorPicker.styles';
@@ -9,6 +9,7 @@ import type { HexDraft } from './useHexDraft';
 const PASTED_MAX = 24;
 
 export interface HexFieldProps {
+  action?: ReactNode;
   id: string;
   value: string;
   draft: HexDraft;
@@ -19,6 +20,7 @@ export interface HexFieldProps {
 
 /** Live preview swatch and the hex text field; the swatch follows valid typing. */
 export function HexField({
+  action,
   id,
   value,
   draft,
@@ -49,6 +51,7 @@ export function HexField({
           onBlur={draft.onBlur}
           onKeyDown={draft.onKeyDown}
         />
+        {action}
       </HexRow>
       {draft.invalid ? <FieldError id={errorId}>{labels.invalidHex}</FieldError> : null}
     </>

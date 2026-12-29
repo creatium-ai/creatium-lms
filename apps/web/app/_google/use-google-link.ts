@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../_ui/useFreshAfterLeaving';
 import { disconnectGoogleAction, type GoogleDisconnect } from './actions';
+import { refreshAfterChange } from '../_update/old-page';
 
 export const GOOGLE_COPY = {
   name: 'Google',
@@ -43,7 +44,7 @@ export function useGoogleLink() {
     sending.current = false;
     setState(result);
     if (result === 'gone') {
-      router.refresh();
+      refreshAfterChange(router);
     } else if (result === 'unanswered') {
       leaveStale();
     }

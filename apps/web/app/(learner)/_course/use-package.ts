@@ -3,6 +3,7 @@
 import type { LaunchResponse } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { refreshAfterChange } from '../../_update/old-page';
 import {
   isTransient,
   OFFLINE,
@@ -146,7 +147,7 @@ function useStalePages(marks: RefObject<Marks>): void {
     () => () => {
       // Its message says more than a fresh page would, so that one is left alone.
       if (marks.current.launched && !marks.current.gone) {
-        setTimeout(() => router.refresh(), LAST_SAVE_WITHIN_MS);
+        setTimeout(() => refreshAfterChange(router), LAST_SAVE_WITHIN_MS);
       }
     },
     [marks, router],

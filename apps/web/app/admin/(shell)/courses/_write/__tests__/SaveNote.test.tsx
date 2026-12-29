@@ -27,3 +27,14 @@ it.each(['too_long', 'too_many_embeds', 'refused', 'failed', 'changed', 'waiting
 it('keeps the paste notice once the page is saved', () => {
   expect(show('saved')).toBe('Table pasted as text.');
 });
+
+it('says what somebody else changed, while the words themselves are kept', () => {
+  const props = {
+    writing: { state: 'saved' },
+    pictures: {},
+    isStuck: false,
+    meanwhile: 'It is called “Theirs” there now.',
+  } as unknown as ComponentProps<typeof SaveNote>;
+  renderInTheme(<SaveNote {...props} />);
+  expect(screen.getByRole('status').textContent).toBe('It is called “Theirs” there now.');
+});
