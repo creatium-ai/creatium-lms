@@ -1,5 +1,6 @@
 import { confirmSetup, setupLink, shortcut, windowsHome } from '../provision.mjs';
 import process from 'node:process';
+import { URL } from 'node:url';
 import { app, dialog, shell } from 'electron';
 import { emailLink, fromArguments } from './link.mjs';
 
@@ -35,7 +36,8 @@ export function installLinks() {
       extra && typeof extra === 'object' && 'portable' in extra ? extra.portable : undefined;
     receive(args, portable);
   });
-  return (actions) => {
+  return (actions, build) => {
+    actions.buildOrigin = URL.parse(build)?.origin;
     registerProtocol();
     dispatch = (args, portable) => dispatchLaunch(args, portable, actions);
     const initial = fromArguments(process.argv) || shortcut(process.argv);
@@ -49,19 +51,33 @@ export function installLinks() {
   };
 }
 
-export function openAddress(actions, address) {
+export async function openAddress(actions, address) {
   const site = actions.find(address);
-  return site ? actions.openHome(site) : actions.connect(address);
+  if (site) {
+    return actions.openHome(site);
+  }
+  if (actions.buildOrigin === new URL(address).origin) {
+    return actions.connect(address);
+  }
+  const pending = (actions.confirmations ??= new Set());
+  if (pending.has(address)) {
+    return;
+  }
+  pending.add(address);
+  try {
+    const ask = (options) => dialog.showMessageBox(options);
+    if (!(await confirmSetup(address, ask, (home) => actions.connect(home)))) {
+      actions.select();
+    }
+  } finally {
+    pending.delete(address);
+  }
 }
 
 function openLink(raw, actions) {
   const address = setupLink(raw, !app.isPackaged);
   if (address) {
-    if (!actions.addresses().length) {
-      void actions.open();
-    }
-    const open = (home) => openAddress(actions, home);
-    return confirmSetup(address, (options) => dialog.showMessageBox(options), open);
+    return openAddress(actions, address);
   }
   return actions.addresses().length ? follow(raw, actions) : actions.open();
 }

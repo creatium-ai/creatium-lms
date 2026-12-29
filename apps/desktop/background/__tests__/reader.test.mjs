@@ -36,7 +36,7 @@ test('only the fixed learner endpoint in this partition is queried, including on
 });
 
 test('without an LMS window only manual reads include course titles', async () => {
-  const site = { data: { address, id } };
+  const site = { data: { address, id, homeId: id } };
   const title = 'Field notes'.repeat(20);
   const request = async () => ({
     ok: true,

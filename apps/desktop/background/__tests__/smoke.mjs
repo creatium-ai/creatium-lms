@@ -85,8 +85,8 @@ try {
     true,
   );
   await checkCourseLists(origin);
-  const one = { ...newSite(origin + '/one'), id: firstId };
-  const two = { ...newSite(origin + '/two'), id: secondId };
+  const one = { ...newSite(origin + '/one'), id: firstId, homeId: firstId };
+  const two = { ...newSite(origin + '/two'), id: secondId, homeId: secondId };
   await launch(
     JSON.stringify({ sites: [one, two], active: two.address }),
     (app, initialWindow) => checkSavedHome(app, initialWindow, two),

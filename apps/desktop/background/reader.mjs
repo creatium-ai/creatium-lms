@@ -3,7 +3,7 @@ import { destination } from '../address.mjs';
 /* global AbortSignal */
 import { URL } from 'node:url';
 import { courseCursor, fields, readCourses } from '../reminders/learner.mjs';
-import { companyCookie, confirmedHome, pageCompany, validId } from './company.mjs';
+import { companyCookie, confirmedHome, needsMembership, pageCompany, validId } from './company.mjs';
 export { validId };
 
 // Use the address's own Chromium cookie jar. No bearer token, renderer, content
@@ -82,7 +82,7 @@ async function visibleCompany(page, data) {
 }
 
 function differentCompany(data, cookie, visible) {
-  const home = data.homeId ?? data.id ?? data.paused?.id;
+  const home = data.homeId ?? (needsMembership(data) ? undefined : data.paused?.id);
   const ids = [home, data.id, cookie, visible].filter(Boolean);
   return cookie === null || new Set(ids).size > 1;
 }

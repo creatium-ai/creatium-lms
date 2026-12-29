@@ -1,6 +1,17 @@
 import { homeUrl } from '../background/company.mjs';
 import { pageOf, visiblePage } from './page.mjs';
 
+const opening = new WeakMap();
+
+export function reload(win) {
+  const site = opening.get(win);
+  if (site) {
+    site.retry();
+  } else {
+    pageOf(win).reload();
+  }
+}
+
 // The site and its partition already exist. A failed request only changes
 // what the window shows. Retrying uses the very same guarded view.
 export function firstLoad(site, load, refresh) {
@@ -14,6 +25,9 @@ export function firstLoad(site, load, refresh) {
       return false;
     }
     const ok = phase === 'ready';
+    if (ok) {
+      opening.delete(win);
+    }
     site.phase = phase;
     site.refreshBar();
     visiblePage(win, ok);
@@ -27,6 +41,7 @@ export function firstLoad(site, load, refresh) {
       site.opening = attempt();
     }
   };
+  opening.set(win, site);
   site.opening = attempt();
   return site.opening;
 }

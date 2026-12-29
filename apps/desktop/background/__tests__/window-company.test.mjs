@@ -18,7 +18,8 @@ const { Background } = await import('../desktop.mjs');
 const { attachBar } = await import('../../chrome/bar.mjs');
 hooks.deregister();
 
-test('an explicit launch address returns a switched window to its verified company', async () => {
+test('an explicit launch address returns a switched window to its verified company', async (t) => {
+  t.after(() => app.removeAllListeners('second-instance'));
   const bg = new Background(() => {});
   bg.startTray = () => {};
   bg.start(null);
@@ -35,7 +36,7 @@ test('an explicit launch address returns a switched window to its verified compa
   assert.deepEqual(visits, [address]);
 });
 
-test('an approved setup link returns the saved window to its company', async (t) => {
+test('a saved address reopens its company and a new address is confirmed', async (t) => {
   const opened = [];
   const bg = new Background((value) => {
     opened.push(value);
@@ -52,19 +53,17 @@ test('an approved setup link returns the saved window to its company', async (t)
   const visits = [];
   site.window.loadURL = async (url) => visits.push(url);
   Object.assign(bg.find(address), { window: site.window, session: site.session });
-  let response = 0;
-  t.mock.method(dialog, 'showMessageBox', async () => ({ response }));
+  const ask = t.mock.method(dialog, 'showMessageBox', async () => ({ response: 1 }));
   const setup = async (value) => {
     app.emit('second-instance', {}, ['yourlms://setup?site=' + encodeURIComponent(value)]);
     await setImmediate();
   };
   await setup(address);
-  assert.deepEqual(visits, []);
-  response = 1;
-  await setup(address);
+  assert.equal(ask.mock.callCount(), 0);
   assert.deepEqual(visits, [address]);
   const next = 'https://learn.example/third';
   await setup(next);
+  assert.equal(ask.mock.callCount(), 1);
   assert.deepEqual(opened, [active.address, address, next]);
 });
 
