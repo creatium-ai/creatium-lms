@@ -107,6 +107,24 @@ describe('a page of a course that is a draft', () => {
     await waitFor(() => expect(document.activeElement).toBe(menu));
   });
 
+  it('takes no other title while it is saved', async () => {
+    let save = () => {};
+    vi.mocked(saveModulesAction).mockImplementation(async (_, body) => {
+      await new Promise<void>((resolve) => (save = resolve));
+      return { kind: 'modules', modules: savedModules(body as SaveModulesBody) };
+    });
+    await openWriter(false);
+    const title = screen.getByRole<HTMLTextAreaElement>('textbox', { name: W.title });
+    await userEvent.type(title, 'Before the call');
+    await press(W.done);
+    await waitFor(() => expect(saveModulesAction).toHaveBeenCalledOnce());
+    await userEvent.type(title, ' and after');
+    expect(title.value).toBe('Before the call');
+    save();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
+    expect(screen.getByRole('button', { name: E.itemActions('Before the call') })).toBeTruthy();
+  });
+
   it('stays in the list with the reason when the course could not be saved', async () => {
     vi.mocked(saveModulesAction).mockResolvedValue({ kind: 'unreachable' });
     await write();
