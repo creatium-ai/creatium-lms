@@ -31,3 +31,4 @@ export {
 export * from './__tests__/video-seeds.js';
 export { finishCourse, seedRule, standing } from './__tests__/enrolment-rules.js';
 export { openRealPostgres, type RealPostgres } from './__tests__/real-postgres.js';
+export { partOf, whileChanging } from './__tests__/while-changing.js';

@@ -1,5 +1,6 @@
 import { type Role, type WaitingChange } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
+import type { OpenTestDb } from '@open-lms/db/testing';
 import { createLogger } from '@open-lms/logger';
 import { captureLogs } from '@open-lms/logger/testing';
 import { eq } from 'drizzle-orm';
@@ -12,8 +13,8 @@ import { openDraftWorld } from '../../mcp/__tests__/draft-world.js';
 const { courses } = schema;
 
 /** Assistants that ask, and people who decide in the web app, each with the whole API as it runs. */
-export async function openWaitingWorld() {
-  const w = await openDraftWorld();
+export async function openWaitingWorld(on?: () => Promise<OpenTestDb>) {
+  const w = await openDraftWorld(on ? { on } : {});
   const capture = captureLogs();
   const logger = createLogger({ service: 'api', destination: capture.stream });
 

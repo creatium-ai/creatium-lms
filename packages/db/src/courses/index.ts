@@ -36,7 +36,7 @@ export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';
 export { settleCourse } from './items/total.js';
-export { type PublishResult } from './modules/publish.js';
+export { holdForItems, type PublishResult } from './modules/publish.js';
 export {
   launchCourse,
   type Alongside,

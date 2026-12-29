@@ -2,6 +2,7 @@ import { CourseContentForAssistant, type Role } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   openTestDb,
+  type OpenTestDb,
   PAGE_ITEM,
   seedCourse,
   seedItem,
@@ -42,8 +43,12 @@ export interface Answer {
 }
 
 /** The app as it is started, with drafts by assistants allowed, and people who have one. */
-export async function openDraftWorld({ writes = true, edits = writes } = {}) {
-  const t = await openTestDb();
+export async function openDraftWorld({
+  writes = true,
+  edits = writes,
+  on = openTestDb,
+}: { writes?: boolean; edits?: boolean; on?: () => Promise<OpenTestDb> } = {}) {
+  const t = await on();
   const idp = await startIdentityProvider();
   const org = await seedOrganisation(t.db);
   const capture = captureLogs();

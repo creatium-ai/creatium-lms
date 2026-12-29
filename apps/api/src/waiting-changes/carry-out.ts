@@ -1,4 +1,10 @@
-import { detailsRevision, keepOutlineFitting, type Transaction, updateCourse } from '@open-lms/db';
+import {
+  detailsRevision,
+  holdForItems,
+  keepOutlineFitting,
+  type Transaction,
+  updateCourse,
+} from '@open-lms/db';
 import { type By, type ChangeKind, type ChangeOf } from '../draft-courses/by.js';
 import { modulesOf, readCourseNow } from '../draft-courses/course-now.js';
 import { saveDraft } from '../draft-courses/draft.js';
@@ -35,7 +41,12 @@ async function changeDetails(
  * The outline is as it was, so a change of it that waits still fits.
  */
 async function replacePage(by: Applying, change: ChangeOf<'page'>): Promise<void> {
-  const now = await readCourseNow(by, change.params.courseId);
+  const { courseId } = change.params;
+  // An editor can change the page without changing the outline revision.
+  if (!(await holdForItems(by.db, by.principal.organisationId, courseId))) {
+    throw noLongerFits();
+  }
+  const now = await readCourseNow(by, courseId);
   const { page, doc } = await rewritten(by, now, change);
   const { pageId } = await keepPage(by, doc);
   const held = new Set(
