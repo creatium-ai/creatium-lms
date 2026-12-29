@@ -4,6 +4,18 @@ const PICTURE_ENDS = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': '
 export type PictureType = keyof typeof PICTURE_ENDS;
 const VIDEO_ENDS = { 'video/mp4': 'mp4', 'video/webm': 'webm' } as const;
 
+/** At most 240 bytes in UTF-8: a name on a disk has room for 255. */
+const MAX_NAME = 60;
+/** What no name may have on some system: signs of a path, and what cannot be seen. */
+const NOT_IN_NAMES = /[<>:"/\\|?*\p{C}]+/gu;
+
+/** The name of the file itself, after the course. */
+export function fileNameOf(title: string): string {
+  const words = title.replace(NOT_IN_NAMES, ' ').replace(/\s+/g, ' ');
+  const name = [...words.replace(/^[ .]+/, '')].slice(0, MAX_NAME).join('');
+  return `${name.replace(/[ .]+$/, '') || 'course'}.zip`;
+}
+
 export const pageName = (number: number) => `pages/${number}.json`;
 export const pictureName = (number: number, type: PictureType) =>
   `pictures/${number}.${PICTURE_ENDS[type]}`;

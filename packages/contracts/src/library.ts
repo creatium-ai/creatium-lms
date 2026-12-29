@@ -80,6 +80,8 @@ export const AddLibraryItemBody = z.strictObject({
   description: ItemDescription.default(null),
   content: LibraryContentInput,
   thumbnailUrl: Thumbnail.default(null),
+  /** Made by the page for one item. Sent again, nothing is added twice. */
+  key: z.guid().toLowerCase().optional(),
 });
 export type AddLibraryItemBody = z.infer<typeof AddLibraryItemBody>;
 

@@ -1,5 +1,5 @@
 import { styled } from '@mui/material/styles';
-import { SHORT_SCREEN } from '../../../theme/tokens/additive/breakpoints';
+import { SHORT_SCREEN, WINDOW_TOP } from '../../../theme/tokens/additive/breakpoints';
 import { safeSide } from './shellMedia';
 import { skin } from '../../internal/skin';
 
@@ -24,7 +24,7 @@ export const DrawerPanel = styled('div')(({ theme }) => {
   const width = (wanted: number): string => `min(${wanted}px, calc(100vw - 56px))`;
   return {
     position: 'fixed',
-    top: 0,
+    top: WINDOW_TOP,
     bottom: 0,
     left: 0,
     zIndex: theme.zIndex.drawer,
