@@ -93,9 +93,7 @@ async function checkOwnAuthenticator(page: Page, admin: Page): Promise<void> {
   expect(await authenticatorCount(ACCOUNT_MANAGER)).toBe(0);
 
   await turnOn.click();
-  await P.fillSignIn(page, ACCOUNT_MANAGER);
-  await expect(page.locator('input[name=totp]')).toBeVisible();
-  const secret = await P.setUpCode(page);
+  const secret = await P.setUpOwnCode(page, ACCOUNT_MANAGER);
   await expect(code.or(turnOff)).toBeVisible();
   if (await code.isVisible()) {
     await P.enterCode(page, secret);
