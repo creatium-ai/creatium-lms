@@ -1,5 +1,5 @@
 import { type Readable } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { memoryStore } from '../../../storage/memory-store.js';
 import { type ObjectStore } from '../../../storage/object-store.js';
 import { COURSE, imported, ORG, PACKAGE, PREFIX } from './importing.js';
@@ -82,5 +82,34 @@ describe('importing a SCORM package', () => {
     };
     await expect(imported(validEntries(), failing)).rejects.toThrow('storing failed');
     expect(store.objects.size).toBe(0);
+  });
+
+  it('aborts slow writes if the deadline cannot be renewed', async () => {
+    const zipPath = await zipOnDisk(validEntries());
+    const store = memoryStore();
+    const lost = new Error('database unavailable');
+    const aborted: boolean[] = [];
+    let elapsed: Promise<unknown> | undefined;
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    store.put = async (_key, body) => {
+      body.on('error', () => undefined);
+      elapsed ??= vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+      await elapsed;
+      aborted.push(body.destroyed);
+    };
+
+    const work = importPackage({
+      zipPath,
+      manifest: SCORM_MANIFEST,
+      store,
+      prefix: PREFIX,
+      renew: () => Promise.reject(lost),
+    });
+    await expect(work).rejects.toMatchObject({ cause: lost });
+    expect(aborted).toEqual([true, true, true]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

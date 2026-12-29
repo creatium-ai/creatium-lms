@@ -538,12 +538,31 @@ function draftIn(state: State, body: Call['body']): Course {
   return course;
 }
 
+// The course each key made, so that a try sent again makes no second one.
+const coursesMade = new Map<string, string>();
+
+/** As the API: a try sent again writes nothing and answers the course as it is. */
+function sentAgain(state: State, id: string): Answer {
+  const course = state.courses.find((known) => known.id === id);
+  return course ? ok(course, CREATED) : failure('conflict');
+}
+
 function create({ token, state, body }: Call): Answer {
+  const { key } = body as { key?: string };
+  const asked = key && `${token} ${key}`;
+  const before = asked ? coursesMade.get(asked) : undefined;
+  if (before) {
+    return sentAgain(state, before);
+  }
+  // Only a course that is new is counted: a try sent again writes nothing.
   const refused = categoryRefused(state.courses, body.category);
   if (refused) {
     return refused;
   }
   const course = draftIn(state, body);
+  if (asked) {
+    coursesMade.set(asked, course.id);
+  }
   if (body.coverIsDefault && wantsPictures(token)) {
     state.making.set(course.id, 0);
   }

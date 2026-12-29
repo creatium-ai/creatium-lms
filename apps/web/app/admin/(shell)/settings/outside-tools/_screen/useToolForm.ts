@@ -5,6 +5,7 @@ import { newId } from '../../../../../_ui/new-id';
 import type { Changes } from '../../sign-in/_screen/useChanges';
 import { addToolAction } from '../_actions/actions';
 import type { AddResult, ChangeResult } from '../_actions/tools';
+import { REGISTER_AGAIN } from '../_copy/form';
 import { reasonText } from '../_copy/reasons';
 import { SAID } from '../_copy/screen';
 import { TOOL_FIELDS, valuesOf, type ToolField, type ToolValues } from '../_state/form';
@@ -92,7 +93,17 @@ function answersOf(on: Heard) {
 function useThere(tool: OutsideTool | null) {
   const [met, meet] = useState<OutsideTool | null>(null);
   const seen = useSeenTool(tool, met);
-  return { there: seen.tool, seen, meet };
+  const there = seen.tool;
+  const [addKey, setAddKey] = useState(newId);
+  const refusalText = (refused: Refused, values: ToolValues) => {
+    if (!there && refused.reason === 'gone') {
+      setAddKey(newId());
+      return REGISTER_AGAIN;
+    }
+    seen.hear(refused, values);
+    return reasonText(refused.reason, refused.requestId);
+  };
+  return { there, seen, meet, addKey, refusalText };
 }
 
 interface Sent {
@@ -137,8 +148,7 @@ const submitterOf =
 /** The form that adds a tool, or changes one. */
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
   const base = useId();
-  const { there, seen, meet } = useThere(tool);
-  const [addKey, setAddKey] = useState(newId);
+  const { there, seen, meet, addKey, refusalText } = useThere(tool);
   const [values, setValues] = useState(() => valuesOf(tool));
   const [state, setState] = useState<FormState>(CLEAN);
   const [added, setAdded] = useState<OutsideTool | null>(null);
@@ -160,13 +170,8 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
     if (now) {
       setValues(sent);
     }
-    const onRefused = (refused: Refused) => {
-      if (there === null && refused.reason === 'gone') {
-        setAddKey(newId());
-      }
-      seen.hear(refused, sent);
-      setState({ wrong: [], problem: reasonText(refused.reason, refused.requestId) });
-    };
+    const onRefused = (refused: Refused) =>
+      setState({ wrong: [], problem: refusalText(refused, sent) });
     const onMeanwhile = () => setState({ ...CLEAN, theirs });
     answersOf({ changes, onChanged, setAdded, setState, onMoved, onRefused, onMeanwhile })(result);
   };

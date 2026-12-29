@@ -1,5 +1,5 @@
-import { type Page, type Request } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import { arrive, loseNext } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { LibraryPage } from '../../../pages/library-page';
@@ -8,42 +8,6 @@ test.skip(noMockApi, 'signs in through the mock API');
 
 const TOOLS = '/admin/settings/outside-tools';
 const LINK = 'https://learn.example.org/price-talk';
-
-interface Held {
-  request: Request;
-  headers: Record<string, string>;
-}
-
-/**
- * The next thing the page sends to its server gets no answer. With `arrives` the server has it all
- * the same; without, it is kept to arrive when the test says.
- */
-async function loseNext(page: Page, arrives: boolean): Promise<() => Held> {
-  let held: Held | undefined;
-  await page.route(
-    '**/*',
-    async (route) => {
-      const request = route.request();
-      if (request.method() !== 'POST' || held) {
-        return route.fallback();
-      }
-      held = { request, headers: await request.allHeaders() };
-      if (arrives) {
-        await route.fetch();
-      }
-      // A page of its own in place of the answer, as from something between the two.
-      return route.fulfill({ contentType: 'text/html', body: '' });
-    },
-    { times: 1 },
-  );
-  return () => held as Held;
-}
-
-/** The held request reaches the server, long after what was sent behind it. */
-async function arrive(page: Page, { request, headers }: Held): Promise<void> {
-  const answer = await page.request.fetch(request, { headers });
-  expect(answer.ok()).toBe(true);
-}
 
 test('a first request that arrives last leaves an item as its author changed it', async ({
   page,
