@@ -247,6 +247,7 @@ describe('loading', () => {
       // None: a tool is an outside service, and an invented one would open nothing.
       lti_tools: 0,
       lti_launches: 0,
+      lti_choices: 0,
       lti_line_items: 0,
       lti_results: 0,
       lti_access_tokens: 0,

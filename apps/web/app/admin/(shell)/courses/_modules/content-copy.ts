@@ -1,3 +1,4 @@
+import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import type { Failure } from '../_actions/outcome';
 import { notInLibrary, PUBLISHED_MEANWHILE, toolRefused, toolsOff } from '../_copy/reasons';
 import { quoted } from './editor-copy';
@@ -64,24 +65,32 @@ const conflictText = (isLive: boolean): string =>
 /** Why the modules were not saved. Nothing here asks for a reload: what was changed stays. */
 export function contentFailure(failure: Failure, isLive: boolean): string {
   switch (failure.kind) {
-    case 'signed_out':
-      return 'Your session has ended. Sign in again in another tab, then save again here. What you changed is still here.';
-    case 'forbidden':
-      return 'You can no longer change this course. Your roles may have changed.';
-    case 'gone':
-      return 'This course is no longer there. Someone may have deleted it.';
     case 'conflict':
       return conflictText(isLive);
     case 'published_meanwhile':
       return PUBLISHED_MEANWHILE;
     case 'not_in_library':
       return `${notInLibrary(failure.title)} Nothing was saved. Take it out of the course, then save again.`;
+    case 'choice_expired':
+      return CHOICE_EXPIRED;
     case 'tool_refused':
       return `${toolRefused(failure.title)} Nothing was saved. Change the lesson, then save again.`;
     case 'tools_off':
       return `${toolsOff(failure.title)} Nothing was saved. Take it out, then save again.`;
     case 'unreachable':
       return 'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.';
+    default:
+      return otherFailure(failure);
+  }
+}
+function otherFailure(failure: Failure): string {
+  switch (failure.kind) {
+    case 'signed_out':
+      return 'Your session has ended. Sign in again in another tab, then save again here. What you changed is still here.';
+    case 'forbidden':
+      return 'You can no longer change this course. Your roles may have changed.';
+    case 'gone':
+      return 'This course is no longer there. Someone may have deleted it.';
     default:
       return 'Something went wrong on our side, and your changes may not be saved. Save again: nothing is added twice.';
   }

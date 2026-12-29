@@ -1,5 +1,5 @@
 {
-  "id": "1167fa44-114b-47cb-a348-aeb156ccd0f7",
+  "id": "27a22b34-8d3c-4931-aa72-21cc78820dfa",
   "prevId": "e63b9d70-11d2-4510-ac40-990c4b26ece7",
   "version": "7",
   "dialect": "postgresql",
@@ -2772,6 +2772,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lti_params": {
+          "name": "lti_params",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "video_id": {
           "name": "video_id",
           "type": "uuid",
@@ -4369,6 +4375,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lti_params": {
+          "name": "lti_params",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "activity": {
           "name": "activity",
           "type": "text",
@@ -4720,6 +4732,12 @@
         "lti_tool_id": {
           "name": "lti_tool_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lti_params": {
+          "name": "lti_params",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -8697,6 +8715,200 @@
       },
       "isRLSEnabled": false
     },
+    "public.lti_choices": {
+      "name": "lti_choices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tool_id": {
+          "name": "tool_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_hash": {
+          "name": "start_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bind_hash": {
+          "name": "bind_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_link_uri": {
+          "name": "target_link_uri",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "authenticated_at": {
+          "name": "authenticated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nonce": {
+          "name": "nonce",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "params": {
+          "name": "params",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "lti_choices_nonce": {
+          "name": "lti_choices_nonce",
+          "columns": [
+            {
+              "expression": "tool_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "nonce",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lti_choices_expiry": {
+          "name": "lti_choices_expiry",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lti_choices_user": {
+          "name": "lti_choices_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "lti_choices_tool_fk": {
+          "name": "lti_choices_tool_fk",
+          "tableFrom": "lti_choices",
+          "tableTo": "lti_tools",
+          "columnsFrom": [
+            "tool_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "lti_choices_user_fk": {
+          "name": "lti_choices_user_fk",
+          "tableFrom": "lti_choices",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.lti_platform_keys": {
       "name": "lti_platform_keys",
       "schema": "",
@@ -8960,6 +9172,12 @@
         "public_jwk": {
           "name": "public_jwk",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deep_link_url": {
+          "name": "deep_link_url",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -13129,79 +13347,6 @@
           "value": "cardinality(\"due_reminder_settings\".\"days_before\") + cardinality(\"due_reminder_settings\".\"days_after\") > 0"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.background_jobs": {
-      "name": "background_jobs",
-      "schema": "",
-      "columns": {
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "run_id": {
-          "name": "run_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "heartbeat_at": {
-          "name": "heartbeat_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "failures": {
-          "name": "failures",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "error_code": {
-          "name": "error_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_success": {
-          "name": "last_success",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "retry_run_id": {
-          "name": "retry_run_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

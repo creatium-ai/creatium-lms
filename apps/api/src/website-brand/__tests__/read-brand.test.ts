@@ -112,6 +112,27 @@ describe('the second color', () => {
   });
 });
 
+describe('a color that comes with Bootstrap', () => {
+  const BLUE = '.btn-primary { background: #0d6efd } a { color: #0d6efd }';
+
+  it('is not the second one, and can still be picked', async () => {
+    const brand = await withStyle(`:root { --brand: #7a1f2b } ${BLUE}`);
+    expect(brand?.colors).toMatchObject({ main: '#7A1F2B', second: null, accent: null });
+    expect(brand?.strongest).toEqual(['#7A1F2B', '#0D6EFD']);
+  });
+
+  it('leaves its place to a color of the website', async () => {
+    const css = `:root { --brand: #7a1f2b } ${BLUE} .cta { background: #0a7d55 }`;
+    expect(await colorsFrom(css)).toMatchObject({ second: '#0A7D55', accent: null });
+  });
+
+  it('is the second one when the website says so, and the main one when nothing says more', async () => {
+    const named = `:root { --brand: #7a1f2b; --secondary: #0d6efd } ${BLUE}`;
+    expect((await colorsFrom(named))?.second).toBe('#0D6EFD');
+    expect((await colorsFrom(BLUE))?.main).toBe('#0D6EFD');
+  });
+});
+
 describe('the strongest colors', () => {
   it('offers faint evidence as a choice without setting the main color', async () => {
     const brand = await withStyle('.tag{color:#f26d1e}.badge{color:#f26d1e}');

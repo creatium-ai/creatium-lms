@@ -13,6 +13,9 @@ const instantOf = (what: string) =>
     return year >= FIRST_YEAR && year <= LAST_YEAR;
   }, `${what} has to be between the years ${FIRST_YEAR} and ${LAST_YEAR}`);
 
+/** The moment a day ends, as every page and email shows it: in UTC. `day` is "2027-01-14". */
+export const endOfDay = (day: string): string => `${day}T23:59:59.000Z`;
+
 const DueInstant = instantOf('The due date');
 
 /** The instant a person's access to a course ends. */
