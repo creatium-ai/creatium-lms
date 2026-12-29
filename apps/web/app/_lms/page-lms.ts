@@ -41,7 +41,7 @@ export function watchOwnCalls(): void {
   patched = true;
   const send = window.fetch.bind(window);
   window.fetch = async (input, init) =>
-    isOwn(input) ? noticeAnswer(await send(input, withLms(input, init))) : send(input, init);
+    isOwn(input) ? noticeAnswer(send(input, withLms(input, init))) : send(input, init);
 }
 
 /** Every call from now on says that this tab is of this LMS. */

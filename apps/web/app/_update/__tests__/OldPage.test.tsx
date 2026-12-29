@@ -80,6 +80,20 @@ it('says that the LMS was updated when the server does not have the action', asy
   expect(typed().value).toBe('A new name');
 });
 
+it('keeps focus while background actions repeat after dismissal', async () => {
+  open();
+  await press();
+  await closeNotice();
+  typed().focus();
+  await act(async () => {
+    await window.fetch('/admin/courses', { method: 'POST' });
+  });
+  expect(notice()).toBeNull();
+  expect(document.activeElement).toBe(typed());
+  await press();
+  expect(notice()).toBeTruthy();
+});
+
 it('leaves a bar after it is closed, and the focus where it was', async () => {
   open();
   await press();

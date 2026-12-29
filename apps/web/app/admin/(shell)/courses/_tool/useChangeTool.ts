@@ -40,7 +40,7 @@ function useKnown(course: Course) {
     doubt: () => setBefore(latest.current),
     readAgain: () => {
       if (!isKnown) {
-        router.refresh();
+        refreshAfterChange(router);
       }
     },
   };

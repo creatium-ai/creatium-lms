@@ -4,10 +4,13 @@ const NO_ACTION = 'x-nextjs-action-not-found';
 const OUR_FILES = '/_next/static/';
 const NOT_THERE = 404;
 const PRESSES = ['click', 'keydown'] as const;
+let lastPress = timesClosed();
 
 /** Next.js marks its answer when the server has no such action, so nothing was done. */
-export function noticeAnswer(answer: Response): Response {
-  if (answer.headers.get(NO_ACTION) === '1') {
+export async function noticeAnswer(pending: Promise<Response>): Promise<Response> {
+  const step = lastPress;
+  const answer = await pending;
+  if (answer.headers.get(NO_ACTION) === '1' && step === timesClosed()) {
     markOld();
   }
   return answer;
@@ -40,7 +43,7 @@ async function lookFor(file: string): Promise<void> {
  * only once the person did something more: what fails before that still belongs to the step it told.
  */
 export function watchFiles(): () => void {
-  let lastPress = timesClosed();
+  lastPress = timesClosed();
   // Heard before the notice closes, so the press that closes it does not count.
   const pressed = (): void => void (lastPress = timesClosed());
   const failed = ({ target }: Event): void => {
