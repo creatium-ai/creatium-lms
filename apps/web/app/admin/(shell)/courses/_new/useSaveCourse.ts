@@ -6,6 +6,7 @@ import { publishCourseAction } from '../_actions/actions';
 import type { PublishResult } from '../_actions/publish';
 import { coursePath, publishedPath, publishPath } from '../_course/model';
 import type { FieldErrors } from '../_form/course-form';
+import type { SeenForm } from '../_form/seen-form';
 import type { Problem } from '../_form/useCourseForm';
 import { editOf, isChanged, isStored, type Edit } from '../_modules/edit';
 import { readStored } from '../_modules/read-stored';
@@ -23,7 +24,7 @@ export type Saving = Finishing | 'package';
 
 /** Why the last save did not get to its end. */
 export type SaveProblem =
-  | Extract<CourseEnd, { kind: 'merged' }>
+  | Extract<CourseEnd, { kind: 'merged' | 'met' }>
   | {
       kind: 'refused';
       problem: Problem;
@@ -55,7 +56,7 @@ const isAboutDetails = ({ title, description, objectives, category }: FieldError
   Boolean(title ?? description ?? objectives ?? category);
 
 const problemOf = (end: Exclude<CourseEnd, Saved>): SaveProblem => {
-  if (end.kind === 'merged') {
+  if (end.kind === 'merged' || end.kind === 'met') {
     return end;
   }
   return end.kind === 'invalid'
@@ -66,12 +67,20 @@ const problemOf = (end: Exclude<CourseEnd, Saved>): SaveProblem => {
 const NOTHING = () => undefined;
 type Ended = { ok: true; end: Saved } | { ok: false; tell: () => void };
 
+/** A package needs a draft, but sends the reserved picture only with the last save. */
+const pictureFor = ({ picture }: NewCourseState, how: Saving) => ({
+  picture: how === 'package' ? null : picture,
+  picturePending: picture !== null,
+});
+
 /** Saves the new course with what is in it, one save at a time. */
 function useSaving(course: NewCourseState) {
   const [saving, setSaving] = useState<Saving | null>(null);
   const [failed, setFailed] = useState<{ why: SaveProblem; at: number } | null>(null);
   const sending = useRef(false);
-  const { isLive, learn, reset } = useLive(false);
+  const met = useRef<SeenForm | null>(null);
+  const { isLive: wasLive, learn, reset } = useLive(false);
+  const isLive = wasLive || met.current?.published === true;
   const over = () => {
     sending.current = false;
     setSaving(null);
@@ -85,9 +94,8 @@ function useSaving(course: NewCourseState) {
     setSaving(how);
     setFailed(null);
     const hasContent = how === 'package' || isChanged(course.edit) || course.edit.sent.length > 0;
-    // Before a package only the draft is needed: the picture goes with the last save.
-    const picture = how === 'package' ? null : course.picture;
-    const end = await saveCourse({ ...course, picture, isLive }, hasContent);
+    const picture = pictureFor(course, how);
+    const end = await saveCourse({ ...course, ...picture, met, isLive }, hasContent);
     if (end.kind === 'saved') {
       return { ok: true, end };
     }
@@ -99,8 +107,10 @@ function useSaving(course: NewCourseState) {
     return { ok: false, tell: () => setFailed({ why: problemOf(end), at: course.changes }) };
   };
   // What went wrong is about what was sent: once that changes, it no longer holds.
-  const holds = failed?.why.kind === 'merged' || failed?.at === course.changes;
+  // What is taken over from somebody else changes it too, so that is said until the next save.
+  const holds = ['merged', 'met'].includes(failed?.why.kind ?? '') || failed?.at === course.changes;
   const startAgain = () => {
+    met.current = null;
     reset();
     setFailed(null);
     course.startAgain();

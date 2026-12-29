@@ -11,7 +11,7 @@ import { deleteCourse } from '../../courses/delete.js';
 import { deleteCourseForGood } from '../../courses/delete-for-good.js';
 import { restoreCourse } from '../../courses/restore.js';
 import { type Database } from '../../sign-in.js';
-import { findPage, savePage } from '../index.js';
+import { findPage, pageVersions, savePage } from '../index.js';
 
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -62,6 +62,16 @@ describe.skipIf(!url)(
       });
       return late;
     }
+
+    it('keeps the previous words once when two saves start from the same revision', async () => {
+      const { pageId } = await courseWithPage();
+      const second = await inTurn(
+        (on) => save(pageId, on),
+        () => save(pageId),
+      );
+      expect(second).toBe('changed');
+      expect(await pageVersions(db, org, pageId)).toHaveLength(1);
+    });
 
     it('writes nothing into a course that is being deleted', async () => {
       const { courseId, pageId } = await courseWithPage();

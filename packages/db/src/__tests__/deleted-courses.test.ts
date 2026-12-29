@@ -19,6 +19,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/lessons.ts placeLessons',
     // saveInto builds the plan from the items in the course locked by holdForItems.
     'courses/modules/own-packages.ts haveAllPackages',
+    'courses/modules/own-pages.ts replace',
+    'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
     'courses/modules/revision.ts nextRevision',
     'courses/modules/room.ts roomIn',
@@ -28,12 +30,21 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
     'lesson-pages/change.ts savePage',
+    'lesson-pages/versions.ts beforeSave',
+    'lesson-pages/versions.ts finishVersion',
     'lesson-pages/copy.ts copyHeld',
     'videos/attach.ts attachToCourse',
     'videos/held.ts contentHeld',
     'videos/held.ts holdVideoOf',
     'videos/held.ts newestPackage',
     'videos/held.ts pageAsWritten',
+  ],
+  'ofOrganisation checks the page in the same query': [
+    'lesson-pages/versions.ts findPageVersion',
+    'lesson-pages/versions.ts pageVersions',
+  ],
+  'the caller holds the library item that is giving up the page': [
+    'library/own-page.ts withOwnPage',
   ],
   'it reads nothing, and its callers looked for the pages before': [
     'lesson-pages/hold.ts holdPages',
@@ -80,7 +91,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'files are kept, and counted, for as long as the course can come back': [
     'company-storage.ts companyStorageBytes',
     'company-storage.ts packageBytes',
-    'courses/package-leftovers.ts packageLeftoversOf',
+    // Both the sweep and lost-answer cleanup must count references from restorable courses.
+    'courses/package-leftovers.ts unusedPackageFiles',
     'company-storage.ts replacedBytes',
     'lesson-pages/copy.ts isPageTaken',
     'lesson-pages/sweep.ts isOnNoPage',
@@ -97,6 +109,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'it is the condition for pages and pictures itself': [
     'lesson-pages/findable.ts isInCourse',
     'lesson-pages/findable.ts isOnPage',
+    'lesson-pages/findable.ts shown',
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
@@ -107,6 +120,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/captions.ts isPlayedBy',
     // One can come back, and be published, before the page of it is written.
     'lesson-pages/change.ts holdCourseOf',
+    'lesson-pages/versions.ts prune',
+    'lesson-pages/versions.ts sweepVersions',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',
     'move/files.ts packageFiles',

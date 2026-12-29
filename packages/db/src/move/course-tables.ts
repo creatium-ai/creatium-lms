@@ -76,6 +76,11 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     atATime: LARGE,
   },
   {
+    table: schema.lessonPageVersions,
+    moves: columns('id organisation_id page_id author_id written_at kept_at doc picture_ids'),
+    atATime: LARGE,
+  },
+  {
     table: schema.libraryItems,
     moves: columns(
       `id organisation_id kind title description content_url duration_seconds completion_rule
