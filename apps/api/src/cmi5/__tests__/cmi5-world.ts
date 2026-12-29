@@ -90,7 +90,7 @@ export async function openCourse({ courseId, learner, itemId }: Seat): Promise<O
   return { ...launch, attemptId: attempt.attemptId, attempt, launchId, url, named };
 }
 
-export const askToken = (w: PlayerWorld, opened: Opened) =>
+export const askToken = (w: Pick<PlayerWorld, 'content'>, opened: Opened) =>
   request(w.content).post(new URL(opened.named('fetch')).pathname);
 
 /** Gives the initialized session a known duration without waiting on the test clock. */
@@ -162,7 +162,7 @@ function statementOf(
 }
 
 /** Opens the course or lesson, takes the token and reads the launch data, as every AU starts. */
-export async function start(w: PlayerWorld, at: Seat): Promise<Au> {
+export async function start(w: Pick<PlayerWorld, 'content'>, at: Seat): Promise<Au> {
   const opened = await openCourse(at);
   const fetched = await askToken(w, opened);
   const token = (fetched.body as Record<string, string>)['auth-token'];
