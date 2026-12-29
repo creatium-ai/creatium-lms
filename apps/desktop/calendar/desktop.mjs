@@ -1,15 +1,12 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL, URL } from 'node:url';
+import { URL } from 'node:url';
 import { app, Menu, clipboard, dialog, shell } from 'electron';
-import { localWindow, reveal } from '../windows.mjs';
+import { pageOf } from '../chrome/page.mjs';
 import { learningTime } from './event.mjs';
 import { Subscription, learner } from './link.mjs';
 
-const local = path.join(import.meta.dirname, 'calendar.html');
-const panels = new WeakMap();
-
-async function download(win, fields) {
+export async function download(win, fields) {
   try {
     const event = learningTime(fields);
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
@@ -39,22 +36,20 @@ async function download(win, fields) {
   }
 }
 
-function connect(win, owner, origin) {
-  const page = win.webContents;
-  const link = new Subscription(origin, learner(owner.webContents, origin), (url) =>
+export function subscription(win, site) {
+  const owner = site?.window;
+  if (!owner || owner.isDestroyed()) {
+    return;
+  }
+  const origin = new URL(site.data.address).origin;
+  const link = new Subscription(origin, learner(pageOf(owner), origin), (url) =>
     clipboard.writeText(url),
   );
-  const allowed = (event) =>
-    event.sender === page &&
-    event.senderFrame === page.mainFrame &&
-    event.senderFrame.url === pathToFileURL(local).href;
-  page.ipc.handle('calendar-link', (event, action) => allowed(event) && link.act(action));
-  page.ipc.handle('learning-time', (event, fields) => allowed(event) && download(win, fields));
-  watchOwner(win, owner, link);
+  return watchOwner(win, owner, link);
 }
 
 function watchOwner(win, owner, link) {
-  const cookies = owner.webContents.session.cookies;
+  const cookies = pageOf(owner).session.cookies;
   const close = () => {
     if (!win.isDestroyed()) {
       win.destroy();
@@ -74,41 +69,24 @@ function watchOwner(win, owner, link) {
       close();
     }
   };
-  owner.webContents.on('did-start-navigation', navigate);
+  pageOf(owner).on('did-start-navigation', navigate);
   cookies.on('changed', changed);
   owner.once('closed', close);
-  win.once('closed', () => {
+  function dispose() {
+    win.off('closed', dispose);
     link.close();
-    panels.delete(owner);
+
     owner.off('closed', close);
     cookies.off('changed', changed);
     if (!owner.isDestroyed()) {
-      owner.webContents.off('did-start-navigation', navigate);
+      pageOf(owner).off('did-start-navigation', navigate);
     }
-  });
+  }
+  win.once('closed', dispose);
+  return { link, dispose };
 }
 
-function open(owner, address) {
-  if (!address || owner.isDestroyed()) {
-    return;
-  }
-  if (panels.has(owner)) {
-    return reveal(panels.get(owner));
-  }
-  const win = localWindow('Calendar', path.join(import.meta.dirname, 'calendar.cjs'), {
-    parent: owner,
-    width: 590,
-    height: 710,
-    minWidth: 330,
-    minHeight: 350,
-  });
-  panels.set(owner, win);
-  win.setMenuBarVisibility(false);
-  connect(win, owner, new URL(address).origin);
-  void win.loadFile(local);
-}
-
-let sites;
+let sites, openSettings;
 function addressOf(win) {
   return [...sites].find(([, site]) => site === win)?.[0];
 }
@@ -116,13 +94,17 @@ export const calendarMenu = {
   id: 'calendar',
   label: 'Calendar…',
   enabled: false,
-  click: (_item, win) => open(win, addressOf(win)),
+  click: (_item, win) => {
+    if (addressOf(win)) {
+      openSettings(addressOf(win));
+    }
+  },
 };
 
-export function registerCalendar(windows) {
+export function registerCalendar(windows, show) {
+  openSettings = show;
   sites = windows;
-  const item = Menu.getApplicationMenu().getMenuItemById(calendarMenu.id);
   app.on('browser-window-focus', (_event, win) => {
-    item.enabled = Boolean(addressOf(win));
+    Menu.getApplicationMenu().getMenuItemById(calendarMenu.id).enabled = Boolean(addressOf(win));
   });
 }

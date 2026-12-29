@@ -1,3 +1,4 @@
+import { pageOf } from '../chrome/page.mjs';
 import { URL } from 'node:url';
 import { validId } from './reader.mjs';
 
@@ -51,7 +52,7 @@ async function identify(site) {
 }
 
 export function watchWindow(site) {
-  const page = site.window.webContents;
+  const page = pageOf(site.window);
   page.on('did-finish-load', () => identify(site));
   page.on('did-start-navigation', (event) => {
     if (!event.isMainFrame) {

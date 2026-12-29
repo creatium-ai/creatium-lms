@@ -1,4 +1,5 @@
-/* global AbortSignal, document, navigator, window */
+/* global AbortSignal, navigator, window */
+import { checkFullscreen } from './fullscreen.mjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -7,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, port } from '../../__tests__/runtime.mjs';
+import { executablePath, port, openFixture } from '../../__tests__/runtime.mjs';
 import { closeApp, within } from './wait.mjs';
 
 const player = '<button onclick="document.body.requestFullscreen()">Full screen</button>';
@@ -44,19 +45,6 @@ async function capture(frame, type) {
   return within(type + ' capture in ' + frame.url(), result);
 }
 
-async function connect(app, launcher, address) {
-  const [page, error] = await Promise.all([
-    app.waitForEvent('window', { timeout: 20000 }),
-    within(
-      'connect to ' + address,
-      launcher.evaluate((url) => window.desktop.connect(url), address),
-      20000,
-    ),
-  ]);
-  assert.equal(error, null);
-  return page;
-}
-
 const profile = await mkdtemp(path.join(tmpdir(), 'lms-permissions-'));
 let app;
 try {
@@ -79,7 +67,7 @@ try {
     timeout: 20000,
   });
   app.context().setDefaultTimeout(10000);
-  const launcher = await app.firstWindow({ timeout: 15000 });
+  await app.firstWindow({ timeout: 15000 });
   await within(
     'dialog setup',
     app.evaluate(({ dialog, systemPreferences }) => {
@@ -105,7 +93,7 @@ try {
       'device questions',
       app.evaluate(({ dialog }) => dialog.questions),
     );
-  const page = await connect(app, launcher, origin + '/one');
+  const page = await openFixture(app, origin + '/one');
   // Playwright evaluates scripts with a user gesture. Read the request made on page load.
   assert.equal(
     await within(
@@ -128,7 +116,7 @@ try {
     (await questions()).map((q) => q.detail),
     [tool, origin + '/one', tool, origin + '/one'],
   );
-  const second = await connect(app, launcher, origin + '/two');
+  const second = await openFixture(app, origin + '/two');
   assert.equal(await capture(second, 'audio'), true);
   assert.equal((await questions())[4].detail, origin + '/two');
 
@@ -142,6 +130,7 @@ try {
       }),
     ),
   ]);
+  await settings.getByRole('button', { name: 'Your LMSs' }).click();
   const lesson = settings.getByRole('group', { name: tool });
   await expect(settings.getByText(tool, { exact: true })).toBeVisible();
   await expect(settings.getByText('Camera (Blocked)')).toHaveCount(2);
@@ -165,46 +154,7 @@ try {
   assert.equal(await capture(page, 'video'), true);
   assert.equal((await questions()).length, 7);
 
-  const full = () =>
-    Promise.all(
-      [page, practice].map((frame) =>
-        within(
-          'full screen state in ' + frame.url(),
-          frame.evaluate(() => Boolean(document.fullscreenElement)),
-        ),
-      ),
-    );
-  assert.deepEqual(await full(), [false, false]);
-  // A hidden window sometimes leaves its first full screen request unanswered, so ask again.
-  const enter = (ask, state, wanted) =>
-    expect(async () => {
-      await ask();
-      await expect.poll(state, { timeout: 2000 }).toEqual(wanted);
-    }).toPass({ timeout: 15000 });
-  const escape = () => within('Escape', page.keyboard.press('Escape'));
-  await enter(() => practice.getByRole('button').click(), full, [true, true]);
-  await escape();
-  await expect.poll(full).toEqual([false, false]);
-
-  const content = page.frame({ url: /\/content$/ });
-  const nested = () => content.evaluate(() => Boolean(document.fullscreenElement));
-  await enter(() => content.getByRole('button').click(), nested, true);
-  await escape();
-  await expect.poll(nested).toBe(false);
-
-  // Playwright's keys skip the event that the app listens to. These arrive like a real keyboard's.
-  const pressEnter = () =>
-    app.evaluate(({ webContents }, address) => {
-      const target = webContents.getAllWebContents().find((item) => item.getURL() === address);
-      for (const type of ['keyDown', 'char', 'keyUp']) {
-        target.sendInputEvent({ type, keyCode: 'Enter' });
-      }
-    }, page.url());
-  const own = () => page.evaluate(() => Boolean(document.fullscreenElement));
-  await page.getByRole('button').focus();
-  await enter(pressEnter, own, true);
-  await escape();
-  await expect.poll(own).toBe(false);
+  await checkFullscreen(app, page, practice);
 } finally {
   for (const server of [lms, coach]) {
     server.close();

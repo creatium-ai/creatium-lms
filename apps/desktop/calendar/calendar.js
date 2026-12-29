@@ -86,11 +86,6 @@ dialog.oncancel = (event) => {
     event.preventDefault();
   }
 };
-document.onkeydown = (event) => {
-  if (event.key === 'Escape' && !dialog.open) {
-    window.close();
-  }
-};
 
 const now = new Date();
 node('zone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_', ' ');

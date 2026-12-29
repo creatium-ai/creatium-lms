@@ -16,14 +16,32 @@ interface ReminderOptions {
 }
 
 interface Window {
-  desktop?: {
-    name(): Promise<string>;
-    connect(address: string): Promise<string | null>;
-    addresses(): Promise<DesktopSite[]>;
+  bar?: {
+    subscribe(update: (state: object) => void, focus: () => void): Promise<void>;
+    retry(): Promise<void>;
+    back(): Promise<void>;
+    forward(): Promise<void>;
+    reload(): Promise<void>;
+    find(): Promise<void>;
+    switch(): Promise<void>;
+    today(): Promise<void>;
+    settings(): Promise<void>;
+  };
+  settingsPane?: {
+    read(): Promise<{ pane: string; mac: boolean; multiple: boolean; name?: string }>;
+    open(pane: string): Promise<void>;
   };
   notice?: {
-    read(): Promise<{ name: string; title: string; body: string }>;
-    open(): Promise<void>;
+    read(): Promise<{
+      name: string;
+      picture?: string;
+      title: string;
+      body: string;
+      action: string;
+      later: boolean;
+    }>;
+    open(later?: boolean): Promise<void>;
+    size(height: number): Promise<void>;
   };
   preferences?: {
     read(): Promise<{
@@ -36,15 +54,22 @@ interface Window {
     }>;
     device(address: string, device: string, tool?: string): Promise<void>;
     startup(value: boolean): Promise<void>;
-    add(): Promise<void>;
     remove(address: string): Promise<void>;
     notifications(address: string): Promise<void>;
   };
   today?: {
+    size(height: number): Promise<void>;
     list(): Promise<{
       name: string;
       rows?:
-        | { key: string; title: string; due: number; started: boolean; reminder: number | null }[]
+        | {
+            key: string;
+            title: string;
+            cover?: string;
+            due: number;
+            started: boolean;
+            reminder: number | null;
+          }[]
         | null;
       highlight?: string;
     }>;

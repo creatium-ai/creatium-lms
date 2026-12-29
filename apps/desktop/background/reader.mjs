@@ -1,3 +1,4 @@
+import { pageOf } from '../chrome/page.mjs';
 /* global AbortSignal */
 import { URL } from 'node:url';
 import { courseCursor, fields, readCourses } from '../reminders/learner.mjs';
@@ -47,20 +48,10 @@ export async function backgroundCourses(request, address, id, withTitles = false
   }
 }
 
-export function courseTitles(items) {
-  const titles = new Map();
-  for (const row of items) {
-    if (typeof row?.course?.title === 'string') {
-      titles.set(row.enrolmentId, row.course.title.slice(0, 160));
-    }
-  }
-  return titles;
-}
-
-export function read(site, automatic, request) {
+export function read(site, automatic, request, display = !automatic) {
   const { session, data, window } = site;
   if (!automatic && window && !window.isDestroyed()) {
-    return readCourses(window.webContents, new URL(data.address).origin, true);
+    return readCourses(pageOf(window), new URL(data.address).origin, true);
   }
-  return backgroundCourses(request.bind(null, session), data.address, data.id, !automatic);
+  return backgroundCourses(request.bind(null, session), data.address, data.id, display);
 }

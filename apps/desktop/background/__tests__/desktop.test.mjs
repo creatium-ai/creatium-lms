@@ -1,3 +1,4 @@
+/* global Response, URL */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { dialog, handlers, session } from './electron.mjs';
+import { app, nativeImage, dialog, handlers, session } from './electron.mjs';
 import { newSite } from '../store.mjs';
 
 const hooks = registerHooks({
@@ -16,6 +17,8 @@ const hooks = registerHooks({
       : next(name, context);
   },
 });
+const { applyBrand, refreshBrand } = await import('../../identity.mjs');
+const { barState } = await import('../../chrome/bar.mjs');
 const { Background } = await import('../desktop.mjs');
 const { loadSite } = await import('../../windows.mjs');
 hooks.deregister();
@@ -166,4 +169,96 @@ test('initial loading accepts only an authorized hosted redirect', async () => {
       page.emit('destroyed');
     }
   }
+});
+
+test('old profiles open the last saved company, with switching and removal only for multiple sites', async (t) => {
+  const { file, start, saved } = fixture(t);
+  const one = newSite('https://learn.example/acme');
+  const two = newSite('https://learn.example/acme-west');
+  t.mock.method(session, 'fromPartition', () => ({
+    cookies: new EventEmitter(),
+    closeAllConnections: async () => {},
+    clearData: async () => {},
+    clearAuthCache: async () => {},
+  }));
+  writeFileSync(file, JSON.stringify({ sites: [one, two], active: two.address }));
+  const bg = start();
+  const opened = [];
+  bg.connect = async (address) => {
+    opened.push(address);
+  };
+  bg.launch();
+  assert.deepEqual(opened, [two.address]);
+  const page = {
+    getURL: () => two.address,
+    navigationHistory: { canGoBack: () => false, canGoForward: () => false },
+    isLoadingMainFrame: () => false,
+  };
+  const state = () => barState(page, bg.active(), bg);
+  assert.ok(state().multiple);
+  const { webContents: sender } = bg.settings('sites');
+  const event = { sender, senderFrame: sender.mainFrame };
+  const remove = (address) => handlers.get('desktop-remove')(event, address);
+  await remove(one.address);
+  assert.equal(state().multiple, false);
+  await remove(two.address);
+  assert.deepEqual(bg.addresses(), [two.address]);
+  assert.deepEqual(saved().sites, [two]);
+  assert.equal(bg.active().data.partition, two.partition);
+});
+
+test('the public icon refreshes by version, survives offline restarts and clears on removal', async (t) => {
+  const { file } = fixture(t);
+  const png = readFileSync(new URL('../../background/book-dark.png', import.meta.url));
+  const image = {
+    isEmpty: () => false,
+    toPNG: () => png,
+    toDataURL: () => 'data:image/png;base64,' + png.toString('base64'),
+  };
+  Object.assign(app, { getPath: () => file + '.icons' });
+  Object.assign(nativeImage, { createFromBuffer: () => image });
+  const data = newSite('https://learn.example/acme');
+  const win = {
+    webContents: { getURL: () => data.address },
+    isDestroyed: () => false,
+    setTitle() {},
+    setIcon() {},
+  };
+  const site = { data, window: win };
+  const background = { store: { remember() {} }, changed: () => applyBrand(site) };
+  const base = '/learner-api/companies/acme/icon?v=';
+  let icon = base + data.partition;
+  const fetcher = async (url) =>
+    url.endsWith('/look')
+      ? Response.json({ name: 'Acme', icon })
+      : new Response(png, { headers: { 'Content-Type': 'image/png' } });
+  let decoded = 0;
+  const convert = async () => {
+    decoded++;
+    return png;
+  };
+  applyBrand(site);
+  await refreshBrand(site, background, fetcher, convert);
+  assert.equal(data.name, 'Acme');
+  assert.equal(site.picture, image.toDataURL());
+  await refreshBrand(site, background, fetcher, convert);
+  assert.equal(decoded, 1);
+  icon = base + newSite(address).partition;
+  await refreshBrand(site, background, fetcher, convert);
+  assert.equal(decoded, 2);
+  const restored = { data, window: win };
+  applyBrand(restored);
+  assert.equal(restored.picture, image.toDataURL());
+  await refreshBrand(
+    site,
+    background,
+    async () => {
+      throw new Error('offline');
+    },
+    convert,
+  );
+  assert.equal(site.picture, image.toDataURL());
+  icon = null;
+  await refreshBrand(site, background, fetcher, convert);
+  assert.equal(site.picture, undefined);
 });
