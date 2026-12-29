@@ -45,9 +45,12 @@ window.settingsPane.read().then(({ pane, mac, name, multiple }) => {
   const bar = document.createElement('header');
   bar.className = 'title';
   bar.textContent =
-    multiple && name && ['calendar', 'notifications'].includes(pane)
+    name && (pane === 'calendar' || (multiple && pane === 'notifications'))
       ? 'Settings | ' + name
       : 'Settings';
+  if (pane === 'calendar' && !name) {
+    bar.textContent = 'Open your LMS window, then reopen Calendar.';
+  }
   document.body.classList.toggle('mac', Boolean(mac));
   const nav = document.createElement('nav');
   nav.setAttribute('aria-label', 'Settings');

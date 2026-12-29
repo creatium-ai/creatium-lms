@@ -4,7 +4,7 @@ import { setInterval } from 'node:timers';
 import { app, dialog, powerMonitor, session } from 'electron';
 import { isQuitting } from '../windows.mjs';
 import { siteDetails, siteLabel, watchName } from '../site-name.mjs';
-import { openSaved } from './open.mjs';
+import { openSaved, returnHome } from './open.mjs';
 import { createTray } from './tray.mjs';
 import { owner, registerPanels, today } from './panels.mjs';
 import { preferences } from './preferences.mjs';
@@ -13,7 +13,8 @@ import { rememberSize, trackSite } from './track.mjs';
 import { watchWindow } from './account.mjs';
 
 import { watchBadge } from './badge.mjs';
-import { installLinks, shortcut } from './links.mjs';
+import { installLinks } from './links.mjs';
+import { shortcut } from '../provision.mjs';
 import { stillRunning } from './notice.mjs';
 
 const temporary = process.argv.includes('--hidden');
@@ -60,7 +61,7 @@ export class Background {
 
   startTray() {
     this.tray = createTray({
-      open: (site) => this.open(site),
+      open: (site) => this.openHome(site),
       sites: () => [...this.#sites.values()],
       settings: () => this.settings(),
       today: (bounds) => (this.active() ? today(this.active(), bounds) : this.select()),
@@ -82,7 +83,7 @@ export class Background {
       open: () => this.open(),
       shortcut: (id) => {
         const site = [...this.#sites.values()].find((entry) => entry.data.partition === id);
-        return site ? this.open(site) : false;
+        return site ? this.openHome(site) : false;
       },
       connect: this.connect,
       addresses: () => this.addresses(),
@@ -123,6 +124,13 @@ export class Background {
 
   active() {
     return this.#sites.get(this.data.active) ?? this.#sites.values().next().value;
+  }
+
+  async openHome(site = this.active()) {
+    const win = site?.window;
+    if ((await this.open(site)) && win && site.window === win) {
+      await returnHome(site, win);
+    }
   }
 
   open(site = this.active(), route, company) {

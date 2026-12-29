@@ -145,6 +145,7 @@ async function start() {
     ? (await import('./packaging/sample.mjs')).address
     : await initialHome({
         packaged: app.isPackaged,
+        args: process.argv,
         executable: process.execPath,
         platform: process.platform,
         portable,

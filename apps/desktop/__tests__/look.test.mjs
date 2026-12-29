@@ -100,7 +100,7 @@ test('offline first open retries the same saved home without a second window', a
   const load = async (target, address) => {
     assert.equal(target, win);
     assert.equal(address, home);
-    return ++loads === 2;
+    return ++loads === 2 ? 'ready' : 'offline';
   };
   assert.equal(await firstLoad(site, load, () => {}), false);
   site.retry();

@@ -32,6 +32,10 @@ export async function confirmSetup(address, ask, connect) {
   }
 }
 
+export function shortcut(args = []) {
+  return args.find((arg) => /^--lms-id=/i.test(arg));
+}
+
 export function windowsHome(executable, portable, take = readInstaller) {
   if (portable) {
     if (
@@ -125,21 +129,25 @@ export async function macHome(executable, run = promisify(execFile)) {
   return null;
 }
 
-function mountedMac({ platform, checkedDisk }) {
-  return platform === 'darwin' && !checkedDisk;
+function mountedMac({ platform, checkedDisk, saved }) {
+  return platform === 'darwin' && !saved && !checkedDisk;
 }
 
 export async function initialHome(options, mac = macHome, windows = windowsHome) {
   const { packaged, platform, saved, executable, portable, build, environment } = options;
+  if (shortcut(options.args)) {
+    return null;
+  }
+
   if (!packaged) {
     return setupAddress(environment, true);
   }
+  const fallback = saved ? null : setupAddress(build, true);
   if (platform === 'win32') {
-    return windows(executable, portable) ?? (saved ? null : setupAddress(build, true));
+    return windows(executable, portable) ?? fallback;
   }
-  if (saved) {
-    return null;
+  if (mountedMac(options)) {
+    return (await mac(executable)) ?? fallback;
   }
-  const disk = mountedMac(options) && (await mac(executable));
-  return disk || setupAddress(build, true);
+  return fallback;
 }

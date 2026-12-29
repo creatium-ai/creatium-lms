@@ -8,11 +8,12 @@ export function firstLoad(site, load, refresh) {
     site.phase = 'loading';
     site.refreshBar();
     void refresh();
-    const ok = await load(win, site.data.address);
+    const phase = await load(win, site.data.address);
     if (win.isDestroyed()) {
       return false;
     }
-    site.phase = ok ? 'ready' : 'offline';
+    const ok = phase === 'ready';
+    site.phase = phase;
     site.refreshBar();
     visiblePage(win, ok);
     if (ok && win.isFocused()) {
@@ -21,7 +22,7 @@ export function firstLoad(site, load, refresh) {
     return ok;
   }
   site.retry = () => {
-    if (site.phase === 'offline') {
+    if (site.phase === 'offline' || site.phase === 'error') {
       site.opening = attempt();
     }
   };

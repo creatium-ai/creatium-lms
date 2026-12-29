@@ -11,6 +11,8 @@ import { setImmediate } from 'node:timers/promises';
 import { app, nativeImage, dialog, handlers, session } from './electron.mjs';
 import { newSite } from '../store.mjs';
 import { watchName } from '../../site-name.mjs';
+import { firstLoad } from '../../chrome/start.mjs';
+import { guardUnloads } from '../../unload.mjs';
 
 const hooks = registerHooks({
   resolve(name, context, next) {
@@ -67,6 +69,63 @@ test('a removed company shortcut never launches the active company', (t) => {
   launch(['--lms-id=' + other.partition]);
   launch([]);
   assert.deepEqual(opened, [other.address, address]);
+});
+
+test('a company shortcut returns a switched window home and respects Stay', async (t) => {
+  const { file, start } = fixture(t);
+  const home = newSite('https://learn.example/first');
+  const homeId = newSite(address).partition;
+  const other = newSite(address).partition;
+  writeFileSync(file, JSON.stringify({ sites: [{ ...home, homeId, id: other }] }));
+  const bg = start();
+  bg.launch();
+  const site = bg.active();
+  let current = other;
+  let leave = false;
+  let questions = 0;
+  const page = Object.assign(new EventEmitter(), {
+    getURL: () => 'https://learn.example/courses',
+    getTitle: () => 'Courses · School',
+    isLoadingMainFrame: () => false,
+    executeJavaScriptInIsolatedWorld: async () => current,
+  });
+  const visits = [];
+  site.window = {
+    webContents: page,
+    isDestroyed: () => false,
+    async loadURL(url) {
+      let allowed = false;
+      page.emit('will-prevent-unload', { preventDefault: () => (allowed = true) });
+      if (!allowed) {
+        throw new Error('Stay');
+      }
+      visits.push(url);
+      current = homeId;
+    },
+  };
+  guardUnloads(new EventEmitter(), {
+    showMessageBoxSync() {
+      questions++;
+      return Number(leave);
+    },
+  }).watch(site.window);
+  const shortcut = async () => {
+    app.emit('second-instance', {}, ['--lms-id=' + home.partition]);
+    await setImmediate();
+  };
+  await shortcut();
+  assert.deepEqual(visits, []);
+  assert.equal(questions, 1);
+  leave = true;
+  await shortcut();
+  await shortcut();
+  assert.deepEqual(visits, [home.address]);
+  assert.equal(questions, 2);
+  delete site.data.homeId;
+  Object.assign(site.data, { publicName: true, name: 'First school' });
+  current = other;
+  await shortcut();
+  assert.deepEqual(visits, [home.address, home.address]);
 });
 
 test('a website switch controls the bar and window title across public look refreshes', async () => {
@@ -206,6 +265,44 @@ test('Settings shows and changes only the chosen tool and device', async (t) => 
   assert.deepEqual(saved().sites[0].devices, devices);
 });
 
+test('HTTP errors offer a retry while a lost connection stays offline', async () => {
+  for (const status of [400, 404, 500, 503, 0]) {
+    const page = Object.assign(new EventEmitter(), {
+      session: { webRequest: { onBeforeRequest() {} } },
+      setWindowOpenHandler() {},
+      getURL: () => address,
+      navigationHistory: { canGoBack: () => false, canGoForward: () => false },
+      isLoadingMainFrame: () => false,
+      getTitle: () => '',
+    });
+    let calls = 0;
+    const win = {
+      webContents: page,
+      isDestroyed: () => false,
+      isFocused: () => false,
+      setTitle() {},
+      async loadURL(url) {
+        calls++;
+        if (!status && calls === 1) {
+          throw new Error('No connection');
+        }
+        page.emit('did-navigate', {}, url, calls === 1 ? status : 200);
+      },
+    };
+    const site = { window: win, data: { address }, label: () => 'School', refreshBar() {} };
+    assert.equal(await firstLoad(site, loadSite, () => {}), false);
+    const state = barState(page, site, { addresses: () => [address] });
+    assert.equal(state.phase, status ? 'error' : 'offline');
+    assert.equal(state.message, status ? 'This page could not be opened' : 'You’re offline');
+
+    assert.equal(state.reload, false);
+    site.retry();
+    assert.equal(await site.opening, true);
+    assert.equal(calls, 2);
+    page.emit('destroyed');
+  }
+});
+
 test('initial loading accepts only an authorized hosted redirect', async () => {
   const hosted = 'https://accounts.example/login';
   for (const authorized of [true, false]) {
@@ -228,7 +325,7 @@ test('initial loading accepts only an authorized hosted redirect', async () => {
       },
     };
     try {
-      assert.equal(await loadSite(win, address), authorized);
+      assert.equal(await loadSite(win, address), authorized ? 'ready' : 'offline');
     } finally {
       page.emit('destroyed');
     }

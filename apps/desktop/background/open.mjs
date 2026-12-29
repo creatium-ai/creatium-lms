@@ -2,6 +2,7 @@ import { pageOf, navigateTo } from '../chrome/page.mjs';
 import { URL } from 'node:url';
 import { destination, siteAddress } from '../address.mjs';
 import { learner } from './link.mjs';
+import { pageName } from '../site-name.mjs';
 import { validId } from './reader.mjs';
 
 function current(sites, site) {
@@ -14,15 +15,53 @@ async function matchesCookie(site, url, company) {
   return cookies.length === 1 && cookies[0].value === company;
 }
 
+export async function pageCompany(page) {
+  const id = await page.executeJavaScriptInIsolatedWorld(1001, [
+    { code: "localStorage.getItem('lms_open')" },
+  ]);
+  return validId(id) ? id : undefined;
+}
+
+function switchedCompany(page, data, id) {
+  if (id && data.homeId) {
+    return id !== data.homeId;
+  }
+  const name = pageName(page, data);
+  if (name && data.name && name !== data.name) {
+    return true;
+  }
+  return id && data.id && id !== data.id;
+}
+
+export async function returnHome(site, win) {
+  const { data } = site;
+  const page = pageOf(win);
+  const origin = new URL(data.address).origin;
+  if (win.isDestroyed() || destination(origin, page.getURL()) !== 'inside') {
+    return;
+  }
+  const frame = page.mainFrame;
+  const id = await pageCompany(page).catch(() => undefined);
+  if (
+    site.window !== win ||
+    win.isDestroyed() ||
+    page.mainFrame !== frame ||
+    page.isLoadingMainFrame()
+  ) {
+    return;
+  }
+  if (switchedCompany(page, data, id)) {
+    await navigateTo(win, data.address).catch(() => {});
+  }
+}
+
 async function matchesWindow(site, win, target, company) {
   const page = pageOf(win);
   if (destination(target.origin, page.getURL()) !== 'inside' || page.isLoadingMainFrame()) {
     return false;
   }
   const frame = page.mainFrame;
-  const id = await page.executeJavaScriptInIsolatedWorld(1001, [
-    { code: "localStorage.getItem('lms_open')" },
-  ]);
+  const id = await pageCompany(page);
   return (
     id === company &&
     (await matchesCookie(site, target.href, company)) &&

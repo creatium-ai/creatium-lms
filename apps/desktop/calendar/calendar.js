@@ -11,6 +11,7 @@ const replace = 'Replace link';
 const ready = 'Copy this link before closing Calendar. You can’t retrieve it later.';
 const states = {
   loading: ['Checking your calendar…'],
+  window: ['Open your LMS window, then reopen Calendar.', 'Try again', 'reload'],
   auth: ['Sign in to your LMS, then try again.', 'Try again', 'read'],
   failed: [
     'Could not update the calendar link. Check your connection and try again.',
@@ -53,9 +54,20 @@ function display(state) {
     }
   }
 }
+function clearCompany() {
+  const bar = document.querySelector('header');
+  if (bar) {
+    bar.textContent = 'Settings';
+  }
+  document.querySelector('h1').removeAttribute('title');
+}
+
 async function run(next) {
   if (running) {
     return;
+  }
+  if (next === 'reload') {
+    return window.location.reload();
   }
   if (next === 'confirm') {
     return display(next);
@@ -64,6 +76,9 @@ async function run(next) {
   display('loading');
   const answer = await window.calendar.link(next).catch(() => 'failed');
   running = cancel.disabled = false;
+  if (answer === 'window') {
+    clearCompany();
+  }
   display(answer);
 }
 for (const button of document.querySelectorAll('button')) {
@@ -111,6 +126,10 @@ form.onsubmit = async (event) => {
   };
   const button = form.querySelector('button');
   button.disabled = true;
-  status.textContent = await window.calendar.event(fields).catch(() => 'Could not save the event.');
+  const result = await window.calendar.event(fields).catch(() => 'Could not save the event.');
+  if (result === 'window') {
+    clearCompany();
+  }
+  status.textContent = result === 'window' ? states.window[0] : result;
   button.disabled = false;
 };

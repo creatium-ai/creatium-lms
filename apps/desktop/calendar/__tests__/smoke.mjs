@@ -9,7 +9,7 @@ import process from 'node:process';
 import { info } from 'node:console';
 import { _electron as electron, expect } from '@playwright/test';
 import { executablePath, port, openFixture } from '../../__tests__/runtime.mjs';
-import { openTool, companyPage } from '../../__tests__/settings.mjs';
+import { openTool, companyPage, companyCookie } from '../../__tests__/settings.mjs';
 
 const profile = await mkdtemp(path.join(tmpdir(), 'lms-calendar-'));
 const output = process.env.DESKTOP_EVIDENCE;
@@ -19,8 +19,8 @@ let signedOut = false;
 const server = createServer((request, response) => {
   if (!request.url.startsWith('/learner-api/me/calendar-link?lms=')) {
     return response
-      .writeHead(200, { 'Content-Type': 'text/html' })
-      .end(companyPage + '<h1>Courses</h1>');
+      .writeHead(200, { 'Content-Type': 'text/html', 'Set-Cookie': companyCookie })
+      .end(companyPage + '<title>Courses · School</title><h1>Courses</h1>');
   }
   if (signedOut) {
     return response.writeHead(401).end();
