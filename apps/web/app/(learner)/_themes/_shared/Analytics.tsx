@@ -52,11 +52,22 @@ export function Analytics({ learning, skill }: AnalyticsProps): JSX.Element {
   const { courses, skills } = learning;
   const [picked, setPicked] = useState(skill);
   const open = skills.find(({ id }) => id === picked);
+  function pick(id: string | undefined) {
+    const address = new URL(window.location.href);
+    if (id === undefined) {
+      address.searchParams.delete('skill');
+    } else {
+      address.searchParams.set('skill', id);
+    }
+    window.history.replaceState(null, '', address);
+    setPicked(id);
+  }
+
   return (
     <div className={`${ui.pane} ${styles.analytics}`}>
       <div className={styles.head}>
         <h1 className={ui.title}>{progressTitle}</h1>
-        {skills.length === 0 ? null : <Picker skills={skills} open={open?.id} onPick={setPicked} />}
+        {skills.length === 0 ? null : <Picker skills={skills} open={open?.id} onPick={pick} />}
       </div>
       {open === undefined ? <CourseProgress courses={courses} /> : <SkillStanding skill={open} />}
     </div>

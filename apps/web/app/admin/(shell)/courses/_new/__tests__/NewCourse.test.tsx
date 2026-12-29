@@ -538,16 +538,32 @@ describe('saving a new course', () => {
     expect(title()).toBe('Review and publish');
   });
 
-  it('goes back to the name when the server refuses it', async () => {
+  it.each([
+    ['title', 'Course name', 'Description'],
+    ['description', 'Description', 'Course name'],
+  ] as const)('returns to Details when the server refuses the %s', async (key, label, other) => {
+    const name = 'Price talk';
+    const description = 'How to talk about price.';
     vi.mocked(addCourseAction).mockResolvedValue({
       kind: 'invalid',
-      errors: { title: FIELD_ERRORS.title },
+      errors: { [key]: FIELD_ERRORS[key] },
     });
-    await toContent();
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    fill('Course name', name);
+    fill('Description', description);
+    await press(NEW_COPY.toContent);
     await press(STEP_NAME.preview);
     await press(/^Save/);
+
+    const error = await screen.findByText(FIELD_ERRORS[key]);
     expect(title()).toBe(NEW_COPY.detailsTitle);
-    expect(screen.getByText(FIELD_ERRORS.title)).toBeTruthy();
+    expect(field('Course name')).toHaveProperty('value', name);
+    expect(field('Description')).toHaveProperty('value', description);
+    expect(field(label).getAttribute('aria-invalid')).toBe('true');
+    const describedBy = field(label).getAttribute('aria-describedby')?.split(/\s+/);
+    expect(describedBy?.some((id) => document.getElementById(id)?.contains(error))).toBe(true);
+    expect(field(other).getAttribute('aria-invalid')).not.toBe('true');
+    expect(router.push).not.toHaveBeenCalled();
   });
 });
 

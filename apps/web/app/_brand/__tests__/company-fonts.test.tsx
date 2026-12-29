@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { CompanyFontCard } from '../../admin/(shell)/brand/_font/CompanyFontCard';
 import { useBrand } from '../../admin/(shell)/brand/_screen/use-brand';
+import { changeLookAction } from '../../admin/(shell)/brand/_screen/actions';
+import { COPY, failureOf } from '../../admin/(shell)/brand/_screen/copy';
 import { LiveState } from '../../admin/(shell)/brand/_screen/LiveState';
 import { CompanyFontScope, useCompanyFonts } from '../CompanyFonts';
 
@@ -39,6 +41,7 @@ function SharedBrand({ onReady }: { onReady: () => void }) {
   }, [brand.changed, onReady]);
   return (
     <>
+      <button onClick={() => brand.setColor('#123456')}>Pick color</button>
       <LiveState brand={brand} />
       <CompanyFontCard draft={brand.font} busy={brand.busy} />
     </>
@@ -124,6 +127,35 @@ describe('signed-in company typography', () => {
     expect(screen.getByText('Sample.ttf')).toBeTruthy();
     expect(send.mock.calls[1]?.[0]).toBe('/admin-api/brand/fonts/1');
     expect(send.mock.calls[1]?.[1]?.headers).toMatchObject({ 'x-confirm-font-license': 'true' });
+  });
+  it('keeps a lost color warning after Undo and a successful font-only publish', async () => {
+    const version = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
+    const regular = font();
+    regular.headers.set('x-brand-font-version', version);
+    send
+      .mockResolvedValueOnce(regular)
+      .mockResolvedValueOnce(missing())
+      .mockResolvedValueOnce(missing())
+      .mockResolvedValueOnce(Response.json({ version }))
+      .mockResolvedValueOnce(missing());
+    vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'unreachable' });
+    const screen = renderInTheme(
+      <CompanyFontScope company="oak">
+        <SharedBrand onReady={vi.fn()} />
+      </CompanyFontScope>,
+    );
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    click('Pick color');
+    click(COPY.publish);
+    await screen.findByText(failureOf('unreachable'));
+    click(COPY.undo);
+    click('Change font');
+    fireEvent.click(screen.getByRole('checkbox'));
+    click('Remove Regular font');
+    click(COPY.publish);
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(5));
+    expect(screen.getByText(failureOf('unreachable'))).toBeTruthy();
+    expect(screen.queryByText(COPY.published)).toBeNull();
   });
   it('uses Inter without requesting optional styles until regular is available', async () => {
     send.mockResolvedValueOnce(missing());

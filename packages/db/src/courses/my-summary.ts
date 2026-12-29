@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
-import { dueOfEnrolment, toDue } from './due.js';
+import { dueOfEnrolment, pathDayOfEnrolment } from './due.js';
 import { onlyMarked } from './mark-read.js';
 import {
   accessOfEnrolment,
@@ -59,6 +59,7 @@ const mine = (db: Database, learner: Learner) =>
       timeSpentSeconds: attempts.timeSpentSeconds,
       lastActivityAt: attempts.lastActivityAt,
       due: dueOfEnrolment,
+      pathDay: pathDayOfEnrolment,
       access: accessOfEnrolment,
       countedAs,
     })
@@ -85,11 +86,12 @@ const DAY_MS = 86_400_000;
 
 /** Still to complete, with a date that has not passed at `asOf` and comes within the days asked. */
 function isDueSoon(row: Row, { asOf, dueSoonDays }: MySummaryRequest): boolean {
-  const { dueAt } = toDue(row.due);
-  if (row.completedAt || hasEnded(row) || dueAt === null) {
+  if (row.completedAt || hasEnded(row)) {
     return false;
   }
-  const left = dueAt.getTime() - asOf.getTime();
+  const own = row.due === null ? Infinity : Date.parse(row.due.at);
+  const path = row.pathDay === null ? Infinity : Date.parse(row.pathDay);
+  const left = Math.min(own, path) - asOf.getTime();
   return left >= 0 && left <= dueSoonDays * DAY_MS;
 }
 

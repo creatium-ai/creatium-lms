@@ -220,7 +220,7 @@ describe('the row of such a rule', () => {
     ).toBeTruthy();
     fireEvent.click(question.getByRole('button', { name: 'Remove' }));
     await screen.findByText('Finishing Sales basics no longer gives this course.');
-    await waitFor(() => expect(deleteRule).toHaveBeenCalledWith(COURSE_ID, RULE_ID));
+    await waitFor(() => expect(deleteRule).toHaveBeenCalledWith(COURSE_ID, RULE_ID, ROW.due));
   });
 
   it('names the people, not the other course, when the due date is changed', () => {
