@@ -1,33 +1,91 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
 import { addWrittenLesson } from '../../../helpers/written-page';
 import { COURSES } from '../../../mock-api/courses-data';
+import { PEOPLE } from '../../../mock-api/personas';
 import { ModulesPage } from '../../../pages/modules-page';
+import { PageWriter } from '../../../pages/page-writer';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
-async function checkLayout(writer: Locator, width: number) {
-  const list = writer.getByRole('navigation', { name: 'Version history' });
-  const sheet = writer.locator('[data-lesson-sheet]');
+const oldRoute = 'Follow the river.';
+const newRoute = 'Take the bridge.';
+const chapters = [
+  { action: 'Make a book', number: '1', title: 'River', text: oldRoute },
+  { action: 'Add chapter', number: '2', title: 'Hill', text: 'Climb the hill.' },
+  { action: 'Add subchapter', number: '2.1', title: 'Summit', text: 'Look for the tower.' },
+] as const;
+
+async function checkLayout(writer: PageWriter, list: Locator) {
+  const page = list.page();
+  await expectNoHorizontalOverflow(page);
+  await expect(writer.button('Restore this version')).toBeInViewport({ ratio: 1 });
+  await expect(list).toBeInViewport({ ratio: 1 });
+  const sheet = writer.screen.locator('[data-lesson-sheet]');
   const nav = (await list.boundingBox())!;
   const paper = (await sheet.boundingBox())!;
+  const { width, height } = page.viewportSize()!;
   if (width >= 1280) {
     expect(nav.width).toBe(280);
     expect(nav.x).toBeGreaterThanOrEqual(paper.x + paper.width);
   } else {
     expect(nav.y + nav.height).toBeLessThanOrEqual(paper.y);
-    expect(nav.height).toBeLessThanOrEqual(844 * 0.3 + 1);
+    expect(nav.height).toBeLessThanOrEqual(height * 0.3 + 1);
   }
-  expect(await writer.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await writer.screen.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 }
 
-async function openHistory(page: Page, file: Locator) {
+async function previewPrevious(writer: PageWriter, file: Locator, text: string) {
   await file.click();
-  await page.getByRole('menuitem', { name: 'Version history' }).click();
+  await file.page().getByRole('menuitem', { name: 'Version history' }).click();
+  const list = writer.screen.getByRole('navigation', { name: 'Version history' });
+  await expect(list.getByRole('button', { name: /^Now/ })).toBeFocused();
+  const previous = list.getByRole('button', { name: PEOPLE.author.displayName }).first();
+  await expect(previous.getByText(PEOPLE.author.displayName)).toBeVisible();
+  await expect(previous).toContainText(/\d{1,2}:\d{2}\s[AP]M/);
+  await previous.click();
+  await expect(writer.screen.getByText(text, { exact: true })).toBeVisible();
+  await checkLayout(writer, list);
 }
 
-test('restores a saved version and can still read the words it replaced', async ({
+async function restore(writer: PageWriter, file: Locator, text: string) {
+  await expect(writer.note).toHaveText('Saved');
+  await previewPrevious(writer, file, text);
+  await writer.button('Restore this version').click();
+  await expect(writer.words).toHaveText(oldRoute);
+  await expect(file).toBeFocused();
+}
+
+async function writeBook(writer: PageWriter) {
+  const field = writer.screen.getByRole('textbox', { name: 'Chapter title' });
+  for (const { action, title, text } of chapters) {
+    await writer.button(action).click();
+    await expect(field).toBeFocused();
+    await field.fill(title);
+    await writer.words.fill(text);
+  }
+  await writer.done();
+  await expect(writer.screen).toHaveCount(0);
+}
+
+async function restoreBook(writer: PageWriter, file: Locator) {
+  await writer.button('2 Hill').click();
+  await expect(writer.words).toHaveText(chapters[1].text);
+  await writer.button('Delete chapter').click();
+  const prompt = file.page().getByRole('alertdialog', { name: 'Delete chapter?' });
+  await prompt.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(writer.screen.getByText('Chapters (1)')).toBeVisible();
+  await restore(writer, file, chapters[2].text);
+  await expect(writer.screen.getByText('Chapters (3)')).toBeVisible();
+  for (const { number, title, text } of chapters) {
+    await writer.button(`${number} ${title}`).click();
+    await expect(writer.words).toHaveText(text);
+  }
+}
+
+test('an author restores a saved page and later its chapters from version history', async ({
   page,
   request,
   signInAs,
@@ -41,26 +99,21 @@ test('restores a saved version and can still read the words it replaced', async 
     token,
     courseId,
     title: 'Navigation',
-    text: 'The old route',
+    text: oldRoute,
   });
   const modules = new ModulesPage(page);
+  const writer = new PageWriter(page);
+  const file = writer.button(isMobile ? 'Menu' : 'File');
+  const edit = () => modules.choose(modules.itemMenu(title), 'Change');
   await modules.open(courseId);
-  await modules.choose(modules.itemMenu(title), 'Change');
-  const writer = page.getByRole('dialog', { name: 'Write a page' });
-  const editor = writer.getByRole('textbox', { name: 'Page', exact: true });
-  const file = writer.getByRole('button', { name: isMobile ? 'Menu' : 'File', exact: true });
-  const open = () => openHistory(page, file);
-  await editor.fill('The new route');
-  await open();
-  const list = writer.getByRole('navigation', { name: 'Version history' });
-  await expect(list.getByRole('button', { name: /^Now/ })).toBeFocused();
-  await list.getByRole('button').nth(1).click();
-  await expect(writer.getByText('The old route')).toBeVisible();
-  await checkLayout(writer, width);
-  await writer.getByRole('button', { name: 'Restore this version' }).click();
-  await expect(editor).toHaveText('The old route');
-  await expect(file).toBeFocused();
-  await open();
-  await list.getByRole('button').nth(1).click();
-  await expect(writer.getByText('The new route')).toBeVisible();
+  await edit();
+  await expect(writer.words).toHaveText(oldRoute);
+  await writer.words.fill(newRoute);
+  await expect(writer.words).toHaveText(newRoute);
+  await restore(writer, file, oldRoute);
+  await previewPrevious(writer, file, newRoute);
+  await writer.button('Back to editing').click();
+  await writeBook(writer);
+  await edit();
+  await restoreBook(writer, file);
 });
