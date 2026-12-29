@@ -4,6 +4,7 @@ import {
   CaptionsList,
   CaptionsParams,
   CaptionsSeen,
+  CaptionsUpload,
   VideoParams,
 } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
@@ -24,7 +25,7 @@ function registerChanges(api: Api, db: () => Database): void {
     params: CaptionsParams,
     query: CaptionsSeen,
     rawBody: CAPTIONS_MEDIA_TYPE,
-    response: CaptionsList,
+    response: CaptionsUpload,
     errors: ['not_found', 'conflict', 'payload_too_large', 'company_storage_limit'],
     handler: async ({ principal, requestId, params, query, raw, log }) => {
       const asked = { ...params, seen: seenOf(query) };

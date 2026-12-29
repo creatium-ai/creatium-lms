@@ -1,88 +1,85 @@
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
-import { app, dialog, ipcMain, Menu } from 'electron';
+import { name } from './brand.mjs';
+import { titleBar } from './chrome/frame.mjs';
+import { siteWindow } from './chrome/site.mjs';
+import { attachBar } from './chrome/bar.mjs';
+import { firstLoad } from './chrome/start.mjs';
+import { viewActions } from './chrome/actions.mjs';
+import { app, dialog, Menu } from 'electron';
 import { checkUpdates } from './updates/desktop.mjs';
 import { attachQuick, quickMenu, registerQuick } from './quick/desktop.mjs';
 import { siteAddress } from './address.mjs';
-import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
+import { loadSite, localWindow, reveal } from './windows.mjs';
 import { calendarMenu, registerCalendar } from './calendar/desktop.mjs';
 import { Background } from './background/desktop.mjs';
 import { notificationMenu, todayMenu } from './background/panels.mjs';
+import { buildHome } from './build-home.mjs';
+import { initialHome } from './provision.mjs';
+import { refreshBrand, updateIdentity } from './identity.mjs';
 
 app.enableSandbox();
 if (!app.isPackaged) {
-  app.setName('Your LMS');
+  app.setName(name);
 }
 
-const launcher = path.join(import.meta.dirname, 'launcher.html');
 const sites = new Map();
-let chooser;
-let pending;
-const background = new Background(connect, selectSite);
+let waiting;
+const background = new Background(connect, waitForSetup);
+const portable = process.env.PORTABLE_EXECUTABLE_FILE;
 
-function selectSite() {
-  if (chooser) {
-    reveal(chooser);
-    return;
+function waitForSetup() {
+  if (waiting) {
+    return reveal(waiting);
   }
-  const win = localWindow(app.name, path.join(import.meta.dirname, 'preload.cjs'));
-  chooser = win;
-  win.once('closed', () => {
-    chooser = undefined;
-    pending?.destroy();
+  waiting = localWindow(app.name, undefined, {
+    width: 500,
+    height: 300,
+    minWidth: 320,
+    minHeight: 240,
+    ...titleBar(),
   });
-  void win.loadFile(launcher);
+  waiting.once('closed', () => {
+    waiting = undefined;
+  });
+  void waiting.loadFile(path.join(import.meta.dirname, 'waiting.html'));
 }
 
 async function connect(value) {
   const address = siteAddress(value);
   if (!address) {
-    return 'Enter your LMS home address, like https://learn.example.com. Leave out sign-in details.';
+    return 'Invalid LMS.';
   }
-  if (pending) {
-    return 'Please wait for the other site to open.';
+  const previous = background.find(address);
+  if (previous?.window) {
+    reveal(previous.window);
+    await previous.opening;
+    return null;
   }
-  let win = sites.get(address);
-  if (!win) {
-    win = createWindow(app.name, undefined, {}, background.prepare(address));
-    pending = win;
-    const success = await loadSite(win, address);
-    pending = undefined;
-    if (!success) {
-      background.failed(address);
-      if (!win.isDestroyed()) {
-        win.destroy();
-      }
-      return 'Couldn’t open this LMS. Check the address and your connection, then try again.';
+  const win = siteWindow(background.prepare(address), background.data.size);
+  if (process.platform === 'darwin' && app.isPackaged) {
+    background.data.checkedDisk = true;
+  }
+  sites.set(address, win);
+  win.once('closed', () => sites.delete(address));
+  const site = background.attach(win, address);
+  site.phase = 'loading';
+  attachQuick(win, site);
+  win.on('focus', () => {
+    if (Date.now() - site.refreshed > 300000) {
+      void refreshBrand(site, background);
     }
-    sites.set(address, win);
-    const site = background.attach(win, address);
-    attachQuick(win, site);
-    win.once('closed', () => sites.delete(address));
-  }
-  reveal(win);
-  if (process.argv.includes('--hidden')) {
-    chooser?.hide();
-  } else {
-    chooser?.close();
-  }
-  return null;
-}
-
-function fromLauncher(channel, handler) {
-  ipcMain.handle(channel, (event, ...args) => {
-    const page = chooser?.webContents;
-    if (
-      !page ||
-      event.sender !== page ||
-      event.senderFrame !== page.mainFrame ||
-      event.senderFrame.url !== pathToFileURL(launcher).href
-    ) {
-      throw new Error('Only the site selector can use this action.');
-    }
-    return handler(...args);
   });
+  site.opening = attachBar(win, site, background).then(() => {
+    if (win.isDestroyed()) {
+      return false;
+    }
+    reveal(win);
+    waiting?.close();
+    return firstLoad(site, loadSite, () => refreshBrand(site, background));
+  });
+  await site.opening;
+  return null;
 }
 
 function makeMenu() {
@@ -92,7 +89,6 @@ function makeMenu() {
     {
       label: 'File',
       submenu: [
-        { label: 'Open or switch LMS…', accelerator: 'CmdOrCtrl+L', click: selectSite },
         ...quickMenu,
         todayMenu,
         notificationMenu,
@@ -104,44 +100,54 @@ function makeMenu() {
       ],
     },
     { role: 'editMenu' },
-    {
-      label: 'View',
-      submenu: [
-        { role: 'reload' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
-        { role: 'togglefullscreen' },
-      ],
-    },
+    { label: 'View', submenu: [...viewActions(), { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
   ]);
 }
 
-if (!app.requestSingleInstanceLock()) {
+function reportSettings({ readOnly, backup }) {
+  if (readOnly) {
+    void dialog.showMessageBox({
+      message: 'Could not load LMS settings. Changes will not be saved.',
+    });
+  } else if (backup) {
+    void dialog.showMessageBox({
+      message: 'Some LMS settings were damaged. We saved a copy here.',
+      detail: backup,
+    });
+  }
+}
+
+async function start() {
+  if (await checkUpdates()) {
+    return;
+  }
+  Menu.setApplicationMenu(makeMenu());
+  registerCalendar(sites, (address) => background.settings('calendar', background.find(address)));
+  background.start();
+  background.changed = (removed) => updateIdentity(background, makeMenu, removed);
+  background.changed();
+  registerQuick(background);
+  reportSettings(background.store);
+  const sample = process.argv.includes('--sample-lesson') && app.isPackaged;
+  const address = sample
+    ? (await import('./packaging/sample.mjs')).address
+    : await initialHome({
+        packaged: app.isPackaged,
+        args: process.argv,
+        executable: process.execPath,
+        platform: process.platform,
+        portable,
+        saved: background.addresses().length > 0,
+        checkedDisk: background.data.checkedDisk,
+        environment: app.isPackaged ? undefined : process.env.DESKTOP_LMS_URL,
+        build: buildHome,
+      });
+  background.launch(address, sample ? address : buildHome);
+}
+
+if (!app.requestSingleInstanceLock(portable ? { portable } : {})) {
   app.quit();
 } else {
-  app.whenReady().then(async () => {
-    if (await checkUpdates()) {
-      return;
-    }
-    Menu.setApplicationMenu(makeMenu());
-    registerCalendar(sites);
-    fromLauncher('app-name', () => app.name);
-    fromLauncher('connect', connect);
-    fromLauncher('addresses', () => background.labels());
-    background.start();
-    registerQuick(background, chooser);
-    const { readOnly, backup } = background.store;
-    if (readOnly) {
-      void dialog.showMessageBox({
-        message: 'Could not load LMS settings. Changes will not be saved.',
-      });
-    } else if (backup) {
-      void dialog.showMessageBox({
-        message: 'Some LMS settings were damaged. We saved a copy here.',
-        detail: backup,
-      });
-    }
-  });
+  app.whenReady().then(start);
 }

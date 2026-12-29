@@ -134,6 +134,40 @@ describe('my courses', () => {
     expect(page.items).toEqual([]);
   });
 
+  it('pages by the old clock but returns current access after a deadline passes', async () => {
+    const me = await seedPerson(t.db, org, { status: 'active' });
+    const at = '2000-01-04T00:00:00.123000Z';
+    const asOf = '2000-02-01T00:00:00.123456Z';
+    const passed = '2000-03-01T00:00:00Z';
+    const newest = await enrolInto(me, {}, at);
+    const crossing = await enrolInto(me, {}, '2000-01-03T00:00:00Z');
+    const closed = await enrolInto(me, {}, '2000-01-02T00:00:00Z');
+    const late = await enrolInto(me, {}, '2000-01-01T00:00:00Z');
+    await dueOn(crossing.id, passed);
+    await dueOn(late.id, '2000-01-20T00:00:00Z');
+    await t.db
+      .update(enrolments)
+      .set({ endsAt: new Date(passed) })
+      .where(eq(enrolments.id, closed.id));
+
+    // The first page at `asOf` contained only the already-late course and then the newest one.
+    const next = await mine(me, { limit: 1, after: { at, id: newest.id, late: false, asOf } });
+    expect(next.items.map(({ enrolmentId }) => enrolmentId)).toEqual([crossing.id]);
+    expect(next.next).toMatchObject({ id: crossing.id, late: false, asOf });
+
+    const last = await mine(me, { limit: 1, after: next.next ?? undefined });
+    expect(last.items).toMatchObject([{ enrolmentId: closed.id, available: false, ended: true }]);
+    expect(last.next).toBeNull();
+
+    const fresh = await mine(me);
+    expect(fresh.items.map(({ enrolmentId }) => enrolmentId)).toEqual([
+      crossing.id,
+      late.id,
+      newest.id,
+      closed.id,
+    ]);
+  });
+
   it('pages through every enrolment once, also when several were made at the same instant', async () => {
     const me = await seedPerson(t.db, org, { status: 'active' });
     const sameInstant = '2026-03-01T10:00:00.123456Z';

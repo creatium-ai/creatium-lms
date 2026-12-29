@@ -55,6 +55,16 @@ describe('the captions of a video', () => {
     }
   });
 
+  it('passes the optional timing warning only on the upload response', async () => {
+    const warning = { ...LIST, warningLine: 2 };
+    const send = answering(warning);
+    expect(await forwardCaptions(upload(6), GERMAN, session(send))).toEqual({
+      ok: true,
+      data: warning,
+    });
+    expect(await listCaptions(VIDEO, session(send))).toEqual({ ok: true, data: LIST });
+  });
+
   it.each(['?savedAt=yesterday', '?seen=none'])('refuse to pass on %s', async (query) => {
     const send = answering();
     for (const change of [forwardCaptions, deleteCaptions]) {

@@ -20,14 +20,19 @@ const PAGE_REFUSED = { kind: 'page_refused', requestId: null } as const;
  */
 export function adminData<T>(
   key: string,
-  read: (query: URLSearchParams, me: Me, params: RouteParams) => Promise<T>,
-  refuse: (refusal: DataRefusal) => T,
+  read: (query: URLSearchParams, me: Me, params: RouteParams, request: Request) => Promise<T>,
+  refuse: (refusal: DataRefusal, request: Request) => T,
+  checkRequest?: (request: Request) => Response | null,
 ) {
   const entry = entryByKey(key);
   return async function GET(
     request: Request,
     { params }: { params: RouteParams } = { params: Promise.resolve({}) },
   ): Promise<Response> {
+    const blocked = checkRequest?.(request);
+    if (blocked) {
+      return blocked;
+    }
     const decision = decidePage(await loadMe(), entry);
     // An export can open in its own tab, without a page to explain a refusal.
     if (decision.kind === 'state' && decision.state.kind === 'company_closed') {
@@ -38,8 +43,8 @@ export function adminData<T>(
     }
     const body =
       decision.kind === 'allow'
-        ? await read(new URL(request.url).searchParams, decision.me, params)
-        : refuse(decision.kind === 'state' ? decision.state : PAGE_REFUSED);
+        ? await read(new URL(request.url).searchParams, decision.me, params, request)
+        : refuse(decision.kind === 'state' ? decision.state : PAGE_REFUSED, request);
     const answer = body instanceof Response ? body : Response.json(body);
     answer.headers.set('Cache-Control', 'no-store');
     return answer;

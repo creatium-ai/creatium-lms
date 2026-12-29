@@ -1,6 +1,7 @@
 /* global window */
 import assert from 'node:assert/strict';
 import { expect as check } from '@playwright/test';
+import { siteWindow } from './runtime.mjs';
 import { fixture, openTool } from './settings.mjs';
 
 const expect = check.configure({ timeout: 20000 });
@@ -35,6 +36,17 @@ export async function checkToday(app, first, second, capture) {
   const panel = await openTool(app, first, menu);
   await expect(panel.locator('article')).toHaveCount(4);
   await expect(panel.locator('#courses h2').first()).toContainText('Today');
+  await expect(panel.locator('article small').first()).toHaveText('Due today');
+  const win = await siteWindow(app, first);
+  await expect
+    .poll(() =>
+      win.evaluate((w) =>
+        w.webContents.executeJavaScript(
+          "document.querySelector('#today').classList.contains('due')",
+        ),
+      ),
+    )
+    .toBe(true);
   await captureSettled(panel, capture, '06-today-and-next');
   await panel.getByRole('button', { name: 'Remind me about Lifting safely' }).click();
   await expect(panel.getByRole('dialog')).toBeVisible();

@@ -53,6 +53,9 @@ export type Change = keyof typeof DONE;
 export const doneText = (language: CaptionLanguage, change: Change): string =>
   `${languageName(language)} ${DONE[change]}.`;
 
+export const timingWarning = (line: number): string =>
+  `Line ${line} starts past the estimated end of the video.`;
+
 const MOVED: Readonly<Record<Change, (name: string) => string>> = {
   added: (name) =>
     `Captions in ${name} were added after you opened this page, so your file was not saved. To use yours instead, press Replace in the list.`,

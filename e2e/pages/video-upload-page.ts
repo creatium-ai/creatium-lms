@@ -49,6 +49,11 @@ export class VideoUploadPage {
     return this.courses.main.getByRole('heading', { name: 'The video is in the course' });
   }
 
+  /** All is sent, and the page asks whether it goes live. */
+  get waiting(): Locator {
+    return this.courses.main.getByRole('heading', { name: 'The video is not in the course yet' });
+  }
+
   get openUploads(): Locator {
     return this.courses.main.getByRole('region', { name: 'Not finished yet' });
   }
