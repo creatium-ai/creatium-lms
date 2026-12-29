@@ -21,6 +21,8 @@ export interface PageWriterProps {
   savedPageId?: string | null;
   /** The page is that of something else, such as the library: a change goes into a new one. */
   isCopy?: boolean;
+  /** False while the course does not have it yet: the words are kept, and the course is not. */
+  isInCourse?: boolean;
   renamed?: Renamed;
   /** Left out where a page can have no package. */
   packing?: Packing;

@@ -21,7 +21,7 @@ export function ContentStep({ course, saved }: ContentStepProps): JSX.Element {
     <>
       <SaveAlert failed={failed} />
       <ModulesEditor
-        base={course.edit.base}
+        stored={course.edit.base}
         draft={draft}
         apply={course.apply}
         packages={packages}

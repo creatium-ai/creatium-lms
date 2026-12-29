@@ -17,8 +17,9 @@ import { useEditor, type Editor } from './useEditor';
 import type { PackageHost } from './usePackageItem';
 
 export interface ModulesEditorProps {
-  base?: Draft;
   draft: Draft;
+  /** The modules as they are stored. Left out for a course that is still to be made. */
+  stored?: Draft;
   apply: (change: Change) => void;
   /** What the page does so that a package can go into a module. */
   packages: PackageHost;
@@ -85,13 +86,13 @@ function List({ draft, editor, busy }: ListProps): JSX.Element {
 
 /** The modules of a course and the items in them, to add, name, move and remove. */
 export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
-  const { draft, apply, packages, first } = props;
+  const { draft, stored, apply, packages, first } = props;
   // Before the page runs, a press is heard by nobody.
   const isReady = useIsClient();
   const busy = props.busy || !isReady;
   const editor = useEditor(draft, apply);
   // A stale request whose item has gone must never leave the editor inert.
-  const dialog = dialogFor({ base: props.base, draft, editor, packages });
+  const dialog = dialogFor({ draft, stored, editor, packages });
   const moduleKey = draft[0]?.key ?? '';
   // A page is written on a screen of its own, with nothing to ask before it.
   const start = (as: Choice) =>

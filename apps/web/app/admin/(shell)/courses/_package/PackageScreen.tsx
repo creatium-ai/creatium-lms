@@ -103,7 +103,7 @@ function PackageUploadScreen(props: CourseProps): JSX.Element {
   // As it was on arrival: the page goes on saying what was done, not what could be done next.
   const [course] = useState(props.course);
   const { id, has, shown } = course;
-  const { stage, refused, replaced, said, choose, retry, cancel } = useReplacing(
+  const { stage, refused, replaced, said, choose, forget, retry, cancel } = useReplacing(
     { has, into: 'course', target: () => Promise.resolve({ courseId: id }) },
     { shown, look: async () => foundIn(await readStored(id), 'course', id) },
   );
@@ -116,7 +116,9 @@ function PackageUploadScreen(props: CourseProps): JSX.Element {
       <Header course={course} />
       {stage.kind === 'done' ? null : <Ahead course={course} />}
       <NotAdded refused={refused} replaced={replaced} />
-      {stage.kind === 'choosing' ? <Choosing onChoose={choose} takeFocus={said !== ''} /> : null}
+      {stage.kind === 'choosing' ? (
+        <Choosing onChoose={choose} onWrong={forget} takeFocus={said !== ''} />
+      ) : null}
       {isWorking ? <Working stage={stage} onRetry={retry} onCancel={cancel} /> : null}
       {stage.kind === 'done' ? <Added added={stage.added} /> : null}
       <VisuallyHidden role="status">{saidOf(stage, said)}</VisuallyHidden>

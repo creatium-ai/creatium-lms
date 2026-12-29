@@ -107,7 +107,7 @@ function Modules({ content, uploads, heading }: ModulesProps): JSX.Element {
   return (
     <>
       <LessonUploads {...shared} uploads={uploads} heading={heading} />
-      <ModulesEditor {...shared} base={edit.base} apply={apply} busy={isSaving} />
+      <ModulesEditor {...shared} stored={edit.base} apply={apply} busy={isSaving} />
     </>
   );
 }

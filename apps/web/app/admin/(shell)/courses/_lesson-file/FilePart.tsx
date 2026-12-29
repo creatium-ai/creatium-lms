@@ -41,6 +41,7 @@ function Choosing({ upload }: { upload: FileUpload }): JSX.Element {
           messages={{ type: (file) => C.notTaken(file.name) }}
           value={null}
           onChange={(file) => (file ? upload.choose(file) : undefined)}
+          onReject={upload.forget}
         />
       </Area>
     </Plain>

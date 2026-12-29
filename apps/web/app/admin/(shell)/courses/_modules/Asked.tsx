@@ -8,6 +8,7 @@ import { itemAt, placeOf } from './changes';
 import {
   calledIn,
   changedTo,
+  hasPage,
   isPackage,
   isUploadedVideo,
   needsUpload,
@@ -30,8 +31,9 @@ import type { Editor } from './useEditor';
 import { atItem, type PackageHost } from './usePackageItem';
 
 export interface AskedProps {
-  base?: Draft;
   draft: Draft;
+  /** The modules as they are stored. Left out for a course that is still to be made. */
+  stored?: Draft;
   editor: Editor;
   packages: PackageHost;
 }
@@ -54,10 +56,10 @@ function usePacking({ draft, editor, packages, itemKey }: WriteProps): Packing {
 }
 
 function WritePage(props: WriteProps): JSX.Element {
-  const { draft, editor, module, itemKey } = props;
+  const { draft, stored = [], editor, module, itemKey } = props;
   const item = itemAt(draft, itemKey);
-  // The saved lesson stays in the base even when its draft moves or gets a new page.
-  const saved = item?.id && props.base ? itemAt(props.base, item.id) : undefined;
+  // The saved lesson stays in the stored modules even when its draft moves or gets a new page.
+  const saved = item?.id ? itemAt(stored, item.id) : undefined;
   const packing = usePacking(props);
   const stop = () => editor.stopWriting(itemKey, module.key);
   return (
@@ -66,6 +68,7 @@ function WritePage(props: WriteProps): JSX.Element {
       pageId={item ? pageOf(item.content) : null}
       savedPageId={saved && pageOf(saved.content)}
       isCopy={item?.libraryItemId !== undefined}
+      isInCourse={hasPage(itemAt(stored, itemKey), item)}
       packing={packing}
       onWritten={(written) => editor.written(itemKey, module, written)}
       onClose={stop}
@@ -165,11 +168,11 @@ function AboutItem(props: ItemProps): JSX.Element {
 }
 
 function AboutModule(props: ModuleProps): JSX.Element {
-  const { draft, editor, packages, module } = props;
+  const { draft, stored, editor, packages, module } = props;
   const { asking, close, back } = editor;
   switch (asking?.kind) {
     case 'write':
-      return <WritePage {...props} itemKey={asking.key} />;
+      return <WritePage {...{ draft, stored, editor, module, packages }} itemKey={asking.key} />;
     case 'add':
       return (
         <AddDialog
