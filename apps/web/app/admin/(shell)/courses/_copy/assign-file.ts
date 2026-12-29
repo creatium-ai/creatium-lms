@@ -152,6 +152,10 @@ export const UNSURE =
 
 export const savedTitle = (count: number): string =>
   count === 0 ? 'Nothing new was saved' : `${assignments(count)} saved`;
+/** For a lost answer: all is there now, and nobody can tell whether this page or someone else did it. */
+export const thereTitle = (count: number): string =>
+  `${assignments(count)} ${count === 1 ? 'is' : 'are'} in place`;
+export const THERE = `The connection was cut before the answer came, so someone else may have made some of them. Then the dates they chose stay, not those in your file. To check a date, open the course and go to its People tab.`;
 export function restText({ existing, leftOut }: AssignFileResponse): string {
   const had =
     existing > 0 ? `${number(existing)} ${existing === 1 ? 'was' : 'were'} assigned already.` : '';

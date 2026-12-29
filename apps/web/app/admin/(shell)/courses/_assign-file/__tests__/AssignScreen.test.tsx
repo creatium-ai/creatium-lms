@@ -299,17 +299,22 @@ describe('saving', () => {
     expect(sendCheck).toHaveBeenCalledTimes(2);
   });
 
-  it('asks again when the answer is lost, and counts what the first try saved', async () => {
+  it('says what is there after a lost answer, as someone else may have assigned it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(sendAssign)
       .mockResolvedValueOnce(refusal('unreachable'))
       .mockResolvedValue(saved({ existing: 3 }));
-    await checked(checkOf([row(2), row(3), row(4, { outcome: 'existing' })]));
+    const all = [row(2), row(3), row(4, { outcome: 'existing' })];
+    await checked(checkOf(all, { courseEmails: true }));
     save('Save 2 assignments');
     await heading(C.FINDING_TITLE);
     await act(() => vi.advanceTimersByTimeAsync(6_000));
-    await heading('2 assignments saved');
+    await heading('2 assignments are in place');
+    expect(screen.getByText(C.THERE)).toBeTruthy();
     expect(screen.getByText('1 was assigned already.')).toBeTruthy();
+    // Whether this page sent one is as unknown as whether it saved.
+    expect(screen.queryByText(C.EMAILS_SENT)).toBeNull();
+    expect(screen.queryByText(/saved$/)).toBeNull();
     expect(sendAssign).toHaveBeenCalledTimes(2);
   });
 

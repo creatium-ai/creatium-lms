@@ -139,7 +139,9 @@ test.describe('assigning courses from a file', () => {
     await controlCourses(request, token, { op: 'lose_import' });
     await file.button(SAVE).click();
     await expect(file.heading('Finding out what was saved')).toBeVisible();
-    await expect(file.heading('3 assignments saved')).toBeVisible({ timeout: 15_000 });
+    await expect(file.heading('3 assignments are in place')).toBeVisible({ timeout: 15_000 });
+    await expect(file.main.getByText(/someone else may have made some of them/)).toBeVisible();
+    await expectSound(page);
     expect(saves(await courseRequests(request, token))).toHaveLength(2);
   });
 
