@@ -1,7 +1,7 @@
 import { eq, isNotNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { atTime } from '../../__tests__/clock.js';
-import { pageDoc, seedPage } from '../../__tests__/page-seeds.js';
+import { pageDoc, sampleBook, seedPage } from '../../__tests__/page-seeds.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -10,7 +10,14 @@ import {
 } from '../../__tests__/test-db.js';
 import { currentStorageBytes } from '../../company-storage.js';
 import * as schema from '../../schema.js';
-import { addPage, findPageVersion, pageVersions, savePage, sweepPages } from '../index.js';
+import {
+  addPage,
+  findPage,
+  findPageVersion,
+  pageVersions,
+  savePage,
+  sweepPages,
+} from '../index.js';
 
 const { lessonPages, lessonPageVersions, organisations, users } = schema;
 let t: OpenTestDb;
@@ -170,4 +177,15 @@ it('rejects a version tied to a page in another company', async () => {
   const organisationId = await seedOrganisation(t.db);
   const version = { organisationId, pageId: id, doc: pageDoc('Wrong'), keptAt: new Date() };
   await expect(t.db.insert(lessonPageVersions).values(version)).rejects.toThrow();
+});
+
+it('puts no version from before a book over the book', async () => {
+  const book = { doc: sampleBook(), pictureIds: [] };
+  await savePage(t.db, org, { id, revision: 1 }, book, other);
+  const [plain] = await history();
+  const restore = { versionId: plain!.id, read: (doc: typeof book.doc) => ({ ...book, doc }) };
+  expect(await savePage(t.db, org, { id, revision: 2 }, restore, writer)).toEqual({
+    status: 'book',
+  });
+  expect(await findPage(t.db, org, id)).toMatchObject({ doc: book.doc, revision: 2 });
 });

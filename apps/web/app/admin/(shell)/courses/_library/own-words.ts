@@ -15,7 +15,10 @@ function asStored(values: ItemValues): ItemValues {
     return values;
   }
   const { title, description = null, content } = checked.body;
-  return itemValuesOf({ title, description, content: content as EditableItem['content'] });
+  // A file is sent by its id, and comes back as the whole of what the LMS keeps of it.
+  const kept =
+    content.kind === 'file' ? { kind: 'file', file: { fileId: content.fileId } } : content;
+  return itemValuesOf({ title, description, content: kept as EditableItem['content'] });
 }
 
 export const isSaid = (item: OpenedItem, values: ItemValues): boolean => {

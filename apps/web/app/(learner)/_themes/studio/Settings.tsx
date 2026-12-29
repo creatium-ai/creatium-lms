@@ -21,7 +21,7 @@ export function Settings({
         <p className={ui.lead}>Connect your work so practice matches your day</p>
       </div>
       <Connectors {...own} />
-      <GoogleSignIn linked={Boolean(google)} />
+      <GoogleSignIn since={google} />
       {lms ? <MyLms items={lms} /> : null}
       <CalendarCard calendar={calendar} />
       {desktopApp ? <DesktopLink /> : null}

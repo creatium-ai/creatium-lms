@@ -670,8 +670,36 @@
     {
       "idx": 97,
       "version": "7",
-      "when": 1798553344672,
-      "tag": "0097_lesson_page_versions_organisation",
+      "when": 1798553456067,
+      "tag": "0097_module_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798554258729,
+      "tag": "0098_lesson_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798558324207,
+      "tag": "0099_own_field_values",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798561765572,
+      "tag": "0100_background_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798567906481,
+      "tag": "0101_lesson_page_versions_organisation",
       "breakpoints": true
     }
   ]

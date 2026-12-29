@@ -53,6 +53,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['post', '/enrolments/spreadsheet/check', 'enrolments.manage'],
+  ['post', '/enrolments/spreadsheet', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
   ['get', '/packages/status', 'courses.manage'],
@@ -106,12 +107,18 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/admin/mail/test', 'platform.manage'],
   ['post', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/courses/:courseId/video-uploads', 'courses.manage'],
+  ['post', '/courses/:courseId/modules/:moduleId/video-uploads', 'courses.manage'],
+  ['post', '/courses/:courseId/items/:itemId/video-uploads', 'courses.manage'],
   ['get', '/video-uploads/:uploadId', 'courses.manage'],
   ['put', '/video-uploads/:uploadId/parts/:partNumber', 'courses.manage'],
   ['post', '/video-uploads/:uploadId/complete', 'courses.manage'],
   ['delete', '/video-uploads/:uploadId', 'courses.manage'],
   ['post', '/me/attempts/:attemptId/playback', 'signed-in'],
   ['get', '/me/courses/:courseId/video-preview', 'signed-in'],
+  ['get', '/me/courses/:courseId/items/:itemId/video-preview', 'signed-in'],
+  ['get', '/courses/:courseId/preview/items/:itemId/video', 'courses.manage'],
+  ['get', '/courses/:courseId/preview/items/:itemId/captions/:language', 'courses.manage'],
+  ['get', '/me/courses/:courseId/items/:itemId/file', 'signed-in'],
 ];
 
 const OURS =

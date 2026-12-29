@@ -18,12 +18,15 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
   or removed. Each person added or removed by hand has a record too, so you can find it by person
 - Teams and divisions, and the people placed in them
-- The company's own fields: made, changed, put in another order and deleted, and who sees them
+- The company's own fields: made, changed, put in another order and deleted, and who sees them. When a
+  person's value changes, the record says in which field, never what the value is. When a field or one of
+  its choices is deleted, the record says how many people had it, not who
 - Courses: created or copied, changed, published, unpublished, deleted, restored, and deleted for good.
   A deleted course is deleted for good after 30 days, and then no one is named. The record of a deletion
   lists the ids of the enrollment rules and learning paths the course was in
 - What a course asks for as feedback after it. The answers are not in the audit log
-- People enrolled in a course by hand, and enrollments taken back by hand
+- People enrolled in a course by hand or by a file, one record for each person and course, and enrollments
+  taken back by hand
 - A course marked as completed for somebody by hand, and that completion undone
 - Pictures made for a course by AI: who asked for one, or that it was made for a new course
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules

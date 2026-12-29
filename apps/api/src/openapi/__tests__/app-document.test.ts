@@ -46,6 +46,13 @@ const server = createApp({
 });
 const routes = routesOf(server);
 const { document, problems } = buildApiDocument(routes);
+
+it('says that a module or course may be full by the time an upload is complete', () => {
+  const said = JSON.stringify((document as Json).paths['/video-uploads/{uploadId}/complete']);
+  expect(said).toContain('item_changed');
+  expect(said).toContain('module_full');
+  expect(said).toContain('course_full');
+});
 const paths = document.paths as Json;
 const operationOf = (route: RouteInfo): Json | undefined =>
   paths[describePath(route.path).template]?.[route.method];

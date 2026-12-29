@@ -61,6 +61,7 @@ it('retries a failed read and keeps a rejected name', async () => {
   const user = list(vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(page([])));
   await user.click(await screen.findByRole('button', { name: 'Try again' }));
   await screen.findByText('No job titles yet');
+  screen.getByText('Add your first job title, then choose the skills it needs.');
   vi.mocked(saveJobRoleAction).mockResolvedValue({
     ok: false,
     kind: 'conflict',

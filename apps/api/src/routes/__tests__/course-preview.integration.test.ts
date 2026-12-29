@@ -11,14 +11,15 @@ import {
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  FILE_ITEM,
   hideItem,
   PAGE_ITEM,
   pageDoc,
   ROLEPLAY_ITEM,
   seedCourse,
-  seedCourseFile,
   type seedInModules,
   seedItem,
+  seedLessonFile,
   seedLtiTool,
   seedModule,
   seedPage,
@@ -76,6 +77,8 @@ const pageItem = async (): Promise<NewItem> => {
 };
 
 // Every kind is named here: a new one fails this file until someone says what the preview does.
+const fileItem = async () => ({ ...FILE_ITEM, fileId: await seedLessonFile(w.db, w.org) });
+
 const KINDS: Record<CourseKind, { opens: boolean; item: () => Promise<NewItem> }> = {
   link: { opens: true, item: async () => LINK },
   page: { opens: true, item: pageItem },
@@ -85,6 +88,7 @@ const KINDS: Record<CourseKind, { opens: boolean; item: () => Promise<NewItem> }
   lti: { opens: false, item: async () => toolItem((await seedLtiTool(w.db, w.org)).id) },
   coach: { opens: false, item: async () => COACH_ITEM },
   roleplay: { opens: false, item: async () => ROLEPLAY_ITEM },
+  file: { opens: false, item: fileItem },
 };
 
 describe('the outline of a course in the preview', () => {
@@ -199,13 +203,6 @@ describe('a lesson in the preview', () => {
 
     expect((await author.call('post', `${at}/complete`)).status).toBe(404);
     expect((await author.call('post', `${at}/progress`, report)).status).toBe(404);
-  });
-
-  it('does not open an uploaded video yet, and says so', async () => {
-    const courseId = await seedCourse(w.db, w.org, { published: false });
-    await seedCourseFile(w.db, w.org, courseId);
-
-    expect(refusal(await open(courseId, courseId))).toMatchObject({ status: 409 });
   });
 });
 

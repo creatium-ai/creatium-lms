@@ -3,6 +3,8 @@ import { haveSkills, selected, type Selection, setLibrarySkills } from '../asses
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type LibraryField } from '../audit-library.js';
 import { linkColumns, placedColumns, withLiveTool } from '../courses/content-values.js';
+import { isWrittenSince } from '../lesson-files/page-since.js';
+import { holdLessonFiles } from '../lesson-files/read.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -15,13 +17,19 @@ import {
   type LibraryItemRow,
 } from './types.js';
 
-export type Missing = 'no_such_tool' | 'no_such_page' | 'no_such_skill';
+export type Missing = 'no_such_tool' | 'no_such_page' | 'no_such_skill' | 'no_such_file';
 
 export function columnsOf(content: LibraryContentValues) {
   // The library has no uploaded videos, and its table has no column for one.
   const { videoId: _file, ...columns } = placedColumns(content);
-  const { kind, contentUrl, pageId = null } = content;
-  return { ...columns, ...linkColumns(content), kind, contentUrl, pageId };
+  const { kind, contentUrl, pageId = null, fileId = null } = content;
+  return { ...columns, ...linkColumns(content), kind, contentUrl, pageId, fileId };
+}
+
+/** Held to the end, so the sweep does not take the file while the item that names it is saved. */
+export async function hasFile(tx: Transaction, actor: AuditActor, content?: LibraryContentValues) {
+  const ids = content?.fileId ? [content.fileId] : [];
+  return (await holdLessonFiles(tx, actor.organisationId, ids)).length === 0;
 }
 
 export async function checkedContent(
@@ -72,6 +80,13 @@ function changedFields(
   };
   return (Object.keys(changed) as LibraryField[]).filter((field) => changed[field]);
 }
+
+/** A file for the place of a page that someone wrote on since the file was uploaded. */
+const isTooLate = async (
+  tx: Transaction,
+  { pageId }: LibraryItemRow,
+  fileId: string | null | undefined,
+): Promise<boolean> => Boolean(pageId && fileId && (await isWrittenSince(tx, { pageId, fileId })));
 
 /** To the millisecond, which is all a sender is told. */
 const isStale = (item: LibraryItemRow, seen: Date | undefined): boolean =>
@@ -131,6 +146,14 @@ export const updateLibraryItem = (
     const changed = changedFields(item, changes);
     if (changed.length > 0) {
       if (isStale(item, seenUpdatedAt)) {
+        return 'changed_elsewhere';
+      }
+      // The page is held before the file: see `isWrittenSince`.
+      const isLate = await isTooLate(tx, item, changes.content?.fileId);
+      if (!(await hasFile(tx, actor, changes.content))) {
+        return 'no_such_file';
+      }
+      if (isLate) {
         return 'changed_elsewhere';
       }
       if (!(await writeChanges(tx, actor, item, changes, changed))) {

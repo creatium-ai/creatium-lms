@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASSIGN_FILE_LIMITS } from '@open-lms/contracts';
+import { ASSIGN_FILE_LIMITS, spreadsheetText } from '@open-lms/contracts';
 import { ApiError } from '../../errors.js';
 import { readFile } from '../lines.js';
 
@@ -48,6 +48,14 @@ describe('reading a file of assignments', () => {
     },
   );
 
+  it('reads a very wide first line in a moment', () => {
+    const wide = 'user name,'.repeat(200_000);
+    const started = performance.now();
+    const { lines } = read(`${wide}course,email\n${','.repeat(200_000)}Fire,a@example.test\n`);
+    expect(performance.now() - started).toBeLessThan(4_000);
+    expect(lines[0].typed).toMatchObject({ email: 'a@example.test', course: 'Fire' });
+  });
+
   it('counts the lines as a spreadsheet does, past empty ones and breaks in quotes', () => {
     const { lines } = read('email,course\n\na@example.test,"Fire\nsafety"\nb@example.test,Fire\n');
     expect(lines.map(({ line }) => line)).toEqual([3, 5]);
@@ -70,6 +78,16 @@ describe('reading a file of assignments', () => {
     expect(lines.map(({ typed, fromCourse }) => [typed.course, fromCourse])).toEqual([
       ['Fire', []],
       ['Fire', ['Fire', 'part 2']],
+    ]);
+  });
+
+  it('takes the marks against formulas off a file of the LMS, and no other apostrophe', () => {
+    const cell = spreadsheetText('=Fire');
+    const { lines } = read(`email,course\na@example.test,${cell}\na@example.test,'90s music\n`);
+    expect(cell).toBe("'=Fire");
+    expect(lines.map(({ typed, fromCourse }) => [typed.course, fromCourse])).toEqual([
+      ['=Fire', ['=Fire']],
+      ["'90s music", ["'90s music"]],
     ]);
   });
 

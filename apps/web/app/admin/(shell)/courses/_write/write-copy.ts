@@ -171,9 +171,20 @@ export const foundText = (at: number, count: number): string =>
 export const replacedText = (count: number): string => `${count} replaced`;
 
 export type SaveState =
-  'quiet' | 'waiting' | 'saved' | 'failed' | 'changed' | 'too_long' | 'too_many_embeds' | 'refused';
+  | 'missing_title'
+  | 'now_book'
+  | 'quiet'
+  | 'waiting'
+  | 'saved'
+  | 'failed'
+  | 'changed'
+  | 'too_long'
+  | 'too_many_embeds'
+  | 'refused';
 
 export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
+  missing_title: 'Give every chapter a title to save.',
+  now_book: 'Someone made this page a book. Copy your changes and reopen the book to edit it.',
   quiet: '',
   waiting: 'Saving…',
   saved: 'Saved',
@@ -184,6 +195,9 @@ export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
   refused: 'Not saved. Check the pictures, videos, embeds, buttons and tables.',
 };
 
+export const renamedText = (theirs: string): string =>
+  `Someone else renamed this page to “${theirs}”.`;
+
 /** For the screen itself, when its script does not come. */
 export const WRITER_COPY = {
   title: 'The page editor did not open',
@@ -191,4 +205,5 @@ export const WRITER_COPY = {
   again: 'Try again',
   back: 'Go back',
 } as const;
+
 export const CHANGED_COPY = { theirs: 'Show theirs', mine: 'Keep mine' } as const;

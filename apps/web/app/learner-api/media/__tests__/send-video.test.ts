@@ -222,7 +222,7 @@ describe('the video a still picture is drawn from', () => {
 
   it('is asked for as the person signed in, with their token and nothing else of theirs', async () => {
     const { source, sent } = api(new Response('bytes', { status: 206, headers: VIDEO }));
-    const got = await sendPreview(ask(range), COURSE, THEM, source);
+    const got = await sendPreview(ask(range), { courseId: COURSE }, THEM, source);
     expect(got.status).toBe(206);
     expect(sent().url).toBe(`http://api.test/me/courses/${COURSE}/video-preview`);
     expect(sent().headers.get('authorization')).toBe('Bearer their-token');
@@ -230,10 +230,21 @@ describe('the video a still picture is drawn from', () => {
     expect(sent().headers.has('cookie')).toBe(false);
   });
 
+  it('is that of a lesson, for a course made of modules', async () => {
+    const itemId = '66666666-6666-4666-8666-666666666603';
+    const { source, sent } = api(new Response('bytes', { headers: VIDEO }));
+    await sendPreview(ask(), { courseId: COURSE, itemId }, THEM, source);
+    expect(sent().url).toBe(`http://api.test/me/courses/${COURSE}/items/${itemId}/video-preview`);
+  });
+
   it('is refused here without a sign-in, or for anything but an id', async () => {
     const { source, send } = api(new Response());
-    expect((await sendPreview(ask(range), COURSE, { signIn: null }, source)).status).toBe(401);
-    expect((await sendPreview(ask(range), '../me', THEM, source)).status).toBe(404);
+    expect(
+      (await sendPreview(ask(range), { courseId: COURSE }, { signIn: null }, source)).status,
+    ).toBe(401);
+    for (const none of [{ courseId: '../me' }, { courseId: COURSE, itemId: '../me' }]) {
+      expect((await sendPreview(ask(range), none, THEM, source)).status).toBe(404);
+    }
     expect(send).not.toHaveBeenCalled();
   });
 

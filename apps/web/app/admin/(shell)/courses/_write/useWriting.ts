@@ -2,6 +2,7 @@
 
 import { cutText, hasPackage, type LessonPage, type PageDoc } from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useBook } from './useBook';
 import { PAGE_CALLS } from './pages-client';
 import { Saver } from './saver';
 import { WRITE_COPY, type SaveState } from './write-copy';
@@ -16,6 +17,13 @@ export interface Written {
   pageId: string;
   /** The page says where a package plays. */
   hasPackage?: true;
+}
+
+/** Someone else gave the page this name while it was written. */
+export interface Renamed {
+  title: string;
+  /** Takes the name that was chosen, or that of the writer when it is left out. */
+  settle: (chosen?: string) => void;
 }
 
 export interface WritingOptions {
@@ -135,7 +143,8 @@ export function useWriting(options: WritingOptions) {
     [saver, now],
   );
   const keep = useKeep(saver, { now, tell });
-  return { title, setTitle, state, saver, write, keep, start: page?.doc ?? EMPTY_DOC };
+  const part = useBook(page?.doc ?? EMPTY_DOC, write);
+  return { title, setTitle, state, saver, keep, ...part };
 }
 
 export type Writing = ReturnType<typeof useWriting>;

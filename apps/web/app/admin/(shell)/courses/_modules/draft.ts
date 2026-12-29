@@ -57,6 +57,16 @@ export const isUntouched = (draft: Draft): boolean =>
 
 export const isPackage = ({ kind }: ShownContent): boolean => kind === 'scorm' || kind === 'cmi5';
 
+/** Whether it plays a file of this LMS, which has no address. */
+export const isUploadedVideo = (
+  content: ShownContent,
+): content is Extract<ShownContent, { kind: 'video' }> =>
+  content.kind === 'video' && content.url === null;
+
+/** Whether only another upload can put it back once it is gone. A pick from the library can be made again. */
+export const needsUpload = ({ content, libraryItemId }: DraftItem): boolean =>
+  libraryItemId === undefined && (isPackage(content) || isUploadedVideo(content));
+
 /** The page of a lesson that is written here, with a package in it or without. */
 export const pageOf = (content: ShownContent): string | null =>
   'pageId' in content ? (content.pageId ?? null) : null;
@@ -74,8 +84,12 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   }));
 }
 
+/** An uploaded file never changes: another one has another id. */
+const partsOf = (content: ShownContent): object =>
+  content.kind === 'file' ? { kind: content.kind, fileId: content.file.fileId } : content;
+
 const textOf = (content: ShownContent): string =>
-  JSON.stringify(Object.entries(content).sort(([a], [b]) => a.localeCompare(b)));
+  JSON.stringify(Object.entries(partsOf(content)).sort(([a], [b]) => a.localeCompare(b)));
 
 export const sameContent = (one: ShownContent, other: ShownContent): boolean =>
   textOf(one) === textOf(other);
@@ -169,6 +183,9 @@ function sentContent(content: ShownContent): ItemContentInput | undefined {
   if (content.kind === 'link' || content.kind === 'page') {
     return content;
   }
+  if (content.kind === 'file') {
+    return { kind: 'file', fileId: content.file.fileId };
+  }
   if (content.kind === 'scorm' && content.pageId) {
     return { kind: content.kind, pageId: content.pageId };
   }
@@ -176,16 +193,20 @@ function sentContent(content: ShownContent): ItemContentInput | undefined {
     const { url, ...tool } = content;
     return url === '' ? tool : content;
   }
-  if (content.kind !== 'video' || content.url === null) {
+  if (content.kind !== 'video') {
     return undefined;
   }
   const { file: _file, url, ...video } = content;
-  return { ...video, url };
+  // Without an address the file stays, and its length was read from it.
+  return url === null
+    ? { kind: 'video', completionPercent: content.completionPercent, durationSeconds: null }
+    : { ...video, url };
 }
 
 /** An item as it is sent. What it opens is left out when it did not change, or was uploaded. */
 function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
-  const content = sentContent(item.content);
+  const isNewFile = item.id === null && isUploadedVideo(item.content);
+  const content = isNewFile ? undefined : sentContent(item.content);
   const saved = {
     ...(item.id === null ? {} : { id: item.id }),
     title: item.title,

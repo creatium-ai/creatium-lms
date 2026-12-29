@@ -5,12 +5,12 @@ import {
   type CourseContent,
   type CourseContentInput,
   type MyCourse,
-  type VideoFile,
 } from '@open-lms/contracts';
 import {
   type AttemptState,
   type CourseContentValues,
   type CourseRow,
+  type LessonFileRow,
   type LinkShown,
   type ModuleTotals,
   type MyCourse as MyCourseRow,
@@ -18,6 +18,8 @@ import {
   type VideoRow,
 } from '@open-lms/db';
 import { toAccessDay, toByHand, toPathDay } from './course-days.js';
+import { toLessonFile } from '../lesson-files/shape.js';
+import { toVideoFile } from '../videos/shape.js';
 import { toLinkShown, toolContent } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
@@ -81,7 +83,7 @@ type ContentColumns = Pick<
   // An item of a course, or of the library, has none.
   Partial<Pick<CourseRow, 'ltiToolId'>> &
   // Only a link that is an item has these.
-  LinkShown & { pageId?: string | null; skillIds?: string[] };
+  LinkShown & { pageId?: string | null; fileId?: string | null; skillIds?: string[] };
 
 const launchedContent = (
   kind: 'coach' | 'roleplay',
@@ -109,29 +111,34 @@ function contentAt(
   };
 }
 
-// Only a ready file is ever a course's, and a ready row has all of these.
-const toFile = (video: VideoRow): VideoFile => ({
-  videoId: video.id,
-  fileName: video.fileName,
-  byteSize: video.byteSize,
-  contentType: video.contentType as VideoFile['contentType'],
-  durationSeconds: video.durationSeconds as number,
-  uploadedAt: iso(video.readyAt as Date),
-});
+/** What is only there to be read: a page written here, or an uploaded file. */
+function readContent({ kind, pageId }: ContentColumns, file?: LessonFileRow): CourseContent | null {
+  if (kind === 'page') {
+    return pageId ? { kind, pageId } : null;
+  }
+  return file ? { kind: 'file', file: toLessonFile(file) } : null;
+}
 
-/** What a course, or an item of one, plays. `file` is its uploaded video, when it has one. */
-export function toContent(course: ContentColumns, file?: VideoRow): CourseContent | null {
+/**
+ * What a course, or an item of one, plays. `file` is its uploaded video, when it has one, and
+ * `lessonFile` the PDF, Word file or slide deck that it is.
+ */
+export function toContent(
+  course: ContentColumns,
+  file?: VideoRow,
+  lessonFile?: LessonFileRow,
+): CourseContent | null {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
     return { kind: course.kind, ...(course.pageId && { pageId: course.pageId }) };
   }
-  if (course.kind === 'page') {
-    return course.pageId ? { kind: 'page', pageId: course.pageId } : null;
+  if (course.kind === 'page' || course.kind === 'file') {
+    return readContent(course, lessonFile);
   }
   if (course.kind === 'video') {
     return {
       kind: 'video',
       url: course.contentUrl,
-      file: file ? toFile(file) : null,
+      file: file ? toVideoFile(file) : null,
       durationSeconds: course.durationSeconds,
       completionPercent: course.completionPercent as number,
     };
@@ -219,5 +226,8 @@ export const EnrolmentListKey = z.strictObject({
   id: z.guid(),
 });
 
-/** The same for the person's own courses. A cursor from before late ones came first has no `late`. */
-export const MyCoursesListKey = EnrolmentListKey.extend({ late: z.boolean().default(false) });
+/** The learner list preserves the clock of its first page. Older cursors may omit it or the late rank. */
+export const MyCoursesListKey = EnrolmentListKey.extend({
+  late: z.boolean().default(false),
+  asOf: EnrolmentListKey.shape.at.optional(),
+});

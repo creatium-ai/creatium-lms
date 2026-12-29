@@ -2,14 +2,15 @@ import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
 import { toLinkShown } from '../routes/link-shown.js';
+import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
 import {
-  type ContentInFile,
-  type CourseFile,
-  HEADER,
-  type ItemContentInFile,
-  WRAPPED_SCORM_VERSION,
-} from './format.js';
-import { captionsName, foldersOf, pagesOf, videoName } from './names.js';
+  foldersOf,
+  type NamedFile,
+  namedFiles,
+  type NamedVideo,
+  namedVideos,
+  pagesOf,
+} from './names.js';
 import { type Identifiers } from './which-lesson.js';
 
 type InFile = ContentInFile | ItemContentInFile;
@@ -21,6 +22,10 @@ interface Names {
   pages: ReadonlyMap<string, string>;
   folders: ReadonlyMap<string, string>;
   played: ReadonlyMap<string | null, PlayedPackage>;
+  /** By the id of the video. */
+  videos: ReadonlyMap<string, NamedVideo>;
+  /** By the id of the file. */
+  files: ReadonlyMap<string, NamedFile>;
   identifiers: Identifiers;
 }
 
@@ -74,6 +79,31 @@ function addressed(row: Row, url: string): InFile | null {
   }
 }
 
+function uploadedVideo({ completionPercent }: Row, video: NamedVideo): InFile {
+  return {
+    ...{ kind: 'video-file', file: video.file, name: video.fileName },
+    completionPercent: completionPercent as number,
+    captions: video.captions.map(({ language, file }) => ({
+      language: language as CaptionLanguage,
+      file,
+    })),
+  };
+}
+
+/** A video, PDF, Word file or slide deck that someone uploaded. */
+function uploaded(row: Row, names: Names): InFile | undefined {
+  const file = 'fileId' in row ? names.files.get(row.fileId ?? '') : undefined;
+  if (file) {
+    return { kind: 'file', file: file.file, name: file.fileName };
+  }
+  const video = names.videos.get(row.videoId ?? '');
+  return video && uploadedVideo(row, video);
+}
+
+/** The name of the page that is written in a lesson. */
+const pageOf = (row: Row, { pages }: Names): string | undefined =>
+  'pageId' in row && row.pageId ? pages.get(row.pageId) : undefined;
+
 function sealedChoice(row: Row, key?: Buffer) {
   if (!key || !row.ltiParams) {
     return undefined;
@@ -91,27 +121,18 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
     const choice = sealedChoice(row, names.toolKey);
     return { kind: 'tool', ...(choice && { choice }) };
   }
+  const page = pageOf(row, names);
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
-    const page = 'pageId' in row && row.pageId ? names.pages.get(row.pageId) : undefined;
     return packageContent(names, row.kind, itemId, page);
   }
-  if ('pageId' in row && row.pageId) {
-    return { kind: 'page', page: names.pages.get(row.pageId) as string };
+  if (page) {
+    return { kind: 'page', page };
+  }
+  const upload = uploaded(row, names);
+  if (upload) {
+    return upload;
   }
   return row.contentUrl === null ? null : addressed(row, row.contentUrl);
-}
-
-function courseContent({ course, video }: CourseContents, names: Names): ContentInFile | null {
-  if (video) {
-    const captions = video.captions.map(({ language }) => ({
-      language: language as CaptionLanguage,
-      file: captionsName(language),
-    }));
-    const completionPercent = course.completionPercent as number;
-    const { fileName: name, contentType } = video;
-    return { kind: 'video-file', file: videoName(contentType), name, completionPercent, captions };
-  }
-  return contentOf(course, null, names) as ContentInFile | null;
 }
 
 function coverOf(course: CourseContents['course'], picture: string | undefined) {
@@ -143,12 +164,14 @@ export function describe(
   contents: CourseContents,
   { cover, toolKey, identifiers = new Map() }: FoundOut = {},
 ): CourseFile {
-  const { course, modules, items, played, uploads } = contents;
+  const { course, modules, items, played, uploads, videos, lessonFiles } = contents;
   const names: Names = {
     toolKey,
     pages: pagesOf(items),
     folders: foldersOf(uploads),
     played: new Map(played.map((one) => [one.itemId, one])),
+    videos: new Map(namedVideos(videos).map((video) => [video.id, video])),
+    files: new Map(namedFiles(lessonFiles).map((file) => [file.id, file])),
     identifiers,
   };
   const lessonsIn = (moduleId: string) =>
@@ -159,21 +182,18 @@ export function describe(
         description: item.description,
         content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
       }));
+  const inModules = course.hasModules
+    ? modules.map(({ id, title }) => ({ title, lessons: lessonsIn(id) }))
+    : null;
   return {
-    ...HEADER,
-    // Leave ordinary exports readable by earlier installations.
-    version: items.some((item) => item.kind === 'scorm' && item.pageId)
-      ? WRAPPED_SCORM_VERSION
-      : HEADER.version,
+    ...headerOf(inModules),
     title: course.title,
     description: course.description,
     objectives: course.objectives,
     category: course.category,
     inOrder: course.inOrder,
     cover: coverOf(course, cover),
-    content: course.hasModules ? null : courseContent(contents, names),
-    modules: course.hasModules
-      ? modules.map(({ id, title }) => ({ title, lessons: lessonsIn(id) }))
-      : null,
+    content: course.hasModules ? null : (contentOf(course, null, names) as ContentInFile | null),
+    modules: inModules,
   };
 }

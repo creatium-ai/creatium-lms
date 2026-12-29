@@ -1,14 +1,12 @@
 import { type ItemContentValues } from '@open-lms/db';
+import { type CheckedLessonFile, checkLessonFiles } from './check-lesson-files.js';
 import { type CheckedPackage, checkPackages } from './check-packages.js';
-import { type Captions, checkWritten, readCaptions, type Written } from './check-written.js';
+import { type CheckedVideo, checkVideos, type TakenHere } from './check-videos.js';
+import { checkWritten, type Written } from './check-written.js';
 import { readCourse } from './check-course.js';
 import { type Files } from './files.js';
-import { type ContentInFile, COURSE_JSON, type CourseFile } from './format.js';
+import { COURSE_JSON, type CourseFile } from './format.js';
 import { refusedFile } from './refused.js';
-
-const MIB = 1024 ** 2;
-
-export type UploadedVideo = Extract<ContentInFile, { kind: 'video-file' }>;
 
 /** A whole course file that passed every check that can be made before anything is stored. */
 export interface CheckedFile {
@@ -17,15 +15,23 @@ export interface CheckedFile {
   files: Files;
   written: Written;
   packages: CheckedPackage[];
-  video?: { content: UploadedVideo; size: number; captions: Captions[] };
+  /** Each file once, however many lessons play it. */
+  videos: CheckedVideo[];
+  /** Each PDF, Word file and slide deck once, however many lessons are it. */
+  lessonFiles: CheckedLessonFile[];
   /** What the company stores more with it. */
   bytes: number;
 }
 
 /** A file nobody names could be anything, and would be lost without a word. */
-function checkAllNamed({ files, course, written, packages, video }: Omit<CheckedFile, 'bytes'>) {
-  const captions = video?.content.captions.map(({ file }) => file) ?? [];
-  const named = new Set([COURSE_JSON, ...written.names, ...captions, video?.content.file]);
+function checkAllNamed(checked: Omit<CheckedFile, 'bytes'>) {
+  const { files, course, written, packages, videos, lessonFiles } = checked;
+  const films = videos.flatMap(({ content: { file, captions } }) => [
+    file,
+    ...captions.map((one) => one.file),
+  ]);
+  const lessons = lessonFiles.map(({ content }) => content.file);
+  const named = new Set([COURSE_JSON, ...written.names, ...films, ...lessons]);
   const folders = new Set(packages.map(({ folder }) => folder));
   const inFolder = (name: string) => folders.has(name.split('/', 2).join('/'));
   const stray = files.listing.files.find(({ name }) => !named.has(name) && !inFolder(name));
@@ -34,43 +40,19 @@ function checkAllNamed({ files, course, written, packages, video }: Omit<Checked
   }
 }
 
-/** What this install takes, which is set for each. */
-export interface TakenHere {
-  maxVideoBytes: number;
-}
-
-const tooLarge = (size: number, { maxVideoBytes }: TakenHere, name: string) => {
-  const [has, takes] = [Math.ceil(size / MIB), Math.floor(maxVideoBytes / MIB)];
-  const text = `The video in this file has ${has} MiB. This LMS takes videos of up to ${takes} MiB.`;
-  return refusedFile(text, name);
-};
-
-async function readVideo(
-  files: Files,
-  { content }: CourseFile,
-  here: TakenHere,
-): Promise<CheckedFile['video']> {
-  if (content?.kind !== 'video-file') {
-    return undefined;
-  }
-  const size = files.sizeOf(content.file);
-  if (size > here.maxVideoBytes) {
-    throw tooLarge(size, here, content.file);
-  }
-  return { content, size, captions: await readCaptions(files, content) };
-}
-
 const sum = (sizes: readonly number[]): number => sizes.reduce((all, size) => all + size, 0);
 
 export async function checkFile(files: Files, here: TakenHere): Promise<CheckedFile> {
   const course = await readCourse(files);
   const written = await checkWritten(files, course);
   const packages = await checkPackages(files, course);
-  const video = await readVideo(files, course, here);
-  const checked = { course, files, written, packages, ...(video && { video }) };
+  const videos = await checkVideos(files, course, here);
+  const lessonFiles = checkLessonFiles(files, course, here.maxLessonFileBytes);
+  const checked = { course, files, written, packages, videos, lessonFiles };
   checkAllNamed(checked);
-  const captions = video?.captions.map(({ vtt }) => Buffer.byteLength(vtt)) ?? [];
+  const films = videos.map(({ totalBytes }) => totalBytes);
   const uploads = packages.map(({ totalBytes }) => totalBytes);
-  const bytes = sum([written.bytes, video?.size ?? 0, ...captions, ...uploads]);
+  const lessons = lessonFiles.map(({ size }) => size);
+  const bytes = sum([written.bytes, ...films, ...lessons, ...uploads]);
   return { ...checked, bytes };
 }

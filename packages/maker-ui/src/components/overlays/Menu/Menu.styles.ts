@@ -66,6 +66,7 @@ export const MenuRow = styled('button')(({ theme }) => {
     padding: `0 ${space.sm}px`,
     borderRadius: corner.default,
     textAlign: 'left',
+    textDecoration: 'none',
     whiteSpace: 'nowrap',
     transition: quick(theme, ['background']),
     '& svg': { flex: 'none', color: text.secondary },
