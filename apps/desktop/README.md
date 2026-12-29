@@ -27,6 +27,16 @@ pnpm --filter @open-lms/desktop test:desktop
 
 The desktop check needs a graphical session and the Electron runtime. It starts an ephemeral loopback server, serves the LMS sample lesson from this repository, and checks navigation, bad addresses, unreachable pages, embedded frames and session isolation. Set `DESKTOP_EVIDENCE` to a folder to save launcher and lesson screenshots.
 
+## Build installers
+
+`pnpm --filter @open-lms/desktop package:test` makes unsigned Test files. Use a clean environment without signing settings. Windows builds are always unsigned.
+
+For a Mac release, install a Developer ID Application certificate with its private key in your Mac keychain. Set `APPLE_API_KEY` to the absolute path of the .p8 file and set `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. Keep these outside the checkout. Run `pnpm --filter @open-lms/desktop package:mac-release` on macOS.
+
+The defaults are `Your LMS` and `org.openlms.yourlms`. To change them, set `DESKTOP_APP_NAME` (letters, numbers, spaces and hyphens) and `DESKTOP_APP_ID` (a lowercase reverse domain). The name determines the profile folder. Test data stays separate. Email links still use `yourlms://`.
+
+The build signs, notarizes and checks the apps and disk images for Apple silicon and Intel. Find both images and `SHA256SUMS` under `apps/desktop/dist/mac-release`. Automatic updates and publishing stay off.
+
 ## Today and next
 
 Choose **File → Today and next** from a signed-in LMS window. The schedule opens on demand and shows overdue and upcoming courses with due dates. Open a course by choosing its title. Use Refresh to see changes. Completed courses and courses without access stay out of the list.

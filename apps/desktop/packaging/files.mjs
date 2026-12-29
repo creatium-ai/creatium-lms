@@ -59,8 +59,7 @@ const desktop = [
   'lessons.mjs',
   'main.mjs',
   'packaging/entry.mjs',
-  'packaging/profile.mjs',
-  'packaging/sample.mjs',
+  'packaging/product.mjs',
   'permissions.mjs',
   'permissions/frames.mjs',
   'preload.cjs',
@@ -96,8 +95,6 @@ const files = [
   ...desktop.map((file) => 'desktop/' + file),
   'web/public/assets/site/fonts/inter.woff2',
   'web/public/assets/site/fonts/LICENSE.txt',
-  'web/public/entry/sample.html',
-  'web/public/entry/sample.webp',
   photos + 'desk-forest.webp',
   photos + 'desk-sunset.webp',
   photos + 'laptop-window.webp',
@@ -108,10 +105,21 @@ const files = [
   photos + 'two-people-plans.webp',
 ];
 
-export async function stage(source, metadata, productName) {
+const testFiles = [
+  'desktop/packaging/profile.mjs',
+  'desktop/packaging/sample.mjs',
+  'web/public/entry/sample.html',
+  'web/public/entry/sample.webp',
+];
+
+function runtimeFiles(release) {
+  return release ? files : [...files, ...testFiles];
+}
+
+export async function stage(source, metadata, productName, release = false) {
   await mkdir(source, { recursive: true });
   const manifest = {
-    name: 'your-lms-test',
+    name: productName.toLowerCase().replaceAll(' ', '-'),
     productName,
     description: metadata.description,
     version: metadata.version,
@@ -120,7 +128,7 @@ export async function stage(source, metadata, productName) {
     main: 'desktop/packaging/entry.mjs',
   };
   await writeFile(join(source, 'package.json'), JSON.stringify(manifest));
-  for (const file of files) {
+  for (const file of runtimeFiles(release)) {
     await cp(join(import.meta.dirname, '../..', file), join(source, file));
   }
 }
@@ -129,11 +137,11 @@ export async function stage(source, metadata, productName) {
 const builder = createRequire(import.meta.resolve('electron-builder'));
 export const asar = createRequire(builder.resolve('app-builder-lib'))('@electron/asar');
 
-export function checkArchive(archive) {
+export function checkArchive(archive, release = false) {
   const contents = asar
     .listPackage(archive)
     .map((path) => path.slice(1))
     .filter((file) => !asar.statFile(archive, file).files)
     .map((file) => file.replaceAll(sep, '/'));
-  assert.deepEqual(contents.sort(), ['package.json', ...files].sort());
+  assert.deepEqual(contents.sort(), ['package.json', ...runtimeFiles(release)].sort());
 }

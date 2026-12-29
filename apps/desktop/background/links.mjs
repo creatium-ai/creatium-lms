@@ -1,3 +1,4 @@
+import { linkScheme } from '../packaging/product.mjs';
 import process from 'node:process';
 import { app, dialog, shell } from 'electron';
 import { emailLink, fromArguments } from './link.mjs';
@@ -29,7 +30,7 @@ export function installLinks() {
       !process.argv.includes('--hidden') &&
       !process.env.PORTABLE_EXECUTABLE_FILE
     ) {
-      app.setAsDefaultProtocolClient('yourlms');
+      app.setAsDefaultProtocolClient(linkScheme);
     }
     dispatch = (raw) => (raw ? follow(raw, actions) : actions.open());
     if (!initial) {
