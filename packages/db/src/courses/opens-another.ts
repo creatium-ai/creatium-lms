@@ -2,7 +2,14 @@ import { type Transaction } from '../audit.js';
 import { endUploadsOf } from '../videos/end-uploads.js';
 import { type CourseContentValues, type CourseRow } from './content-values.js';
 
-const OPENED = ['kind', 'contentUrl', 'videoId', 'ltiToolId', 'launchTargetId'] as const;
+const OPENED = [
+  'kind',
+  'contentUrl',
+  'videoId',
+  'ltiToolId',
+  'ltiParams',
+  'launchTargetId',
+] as const;
 
 type Opened = Pick<CourseRow, (typeof OPENED)[number]>;
 

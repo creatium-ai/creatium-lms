@@ -25,7 +25,7 @@ import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
 import type { Session } from './sessions.ts';
 import { openTool } from './tool-launch.ts';
-import { countedOf } from './video-credit.ts';
+import { countedOf, isOfFile } from './video-credit.ts';
 
 export type Answer = { ok: true; body: unknown } | { ok: false; failure: MockFailure };
 
@@ -76,6 +76,9 @@ export function completionOf(content: CourseContent | null): MyCourse['course'][
   }
   if (content.kind === 'link') {
     return { rule: content.completionRule };
+  }
+  if (content.kind === 'file') {
+    return { rule: 'on_confirm' };
   }
   // A package says so itself; a coach or roleplay completes on the result its server sends back.
   return { rule: isPackage(content) ? 'content_reports' : 'on_result' };
@@ -159,6 +162,8 @@ function toMyCourse(enrolment: MockEnrolment): MyCourse {
     enrolmentId: enrolment.enrolmentId,
     enrolledAt: enrolment.enrolledAt,
     completedAt: enrolment.completedAt,
+    completedByHand: enrolment.completedByHand,
+    completedDay: enrolment.completedDay,
     dueAt: enrolment.dueAt,
     state,
     countedAs: countedAs(enrolment),
@@ -316,7 +321,7 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
 
 // This launch plays these kinds. The real API refuses any other kind, and writes nothing.
 const isPlayedHere = (content: CourseContent): boolean =>
-  ['link', 'video', 'lti'].includes(content.kind) || isPackage(content);
+  ['link', 'video', 'file', 'lti'].includes(content.kind) || isPackage(content);
 
 type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
 
@@ -383,9 +388,12 @@ export function launchCourse(session: Session, courseId: string): Answer {
   return refused || !found ? (refused ?? NOT_FOUND) : launchFound(session, found);
 }
 
-const REPORT_KEYS = new Set(['launchId', 'positionSeconds', 'watchedSeconds', 'seen']);
+const REPORT_KEYS = new Set(['launchId', 'positionSeconds', 'watchedSeconds', 'seen', 'videoId']);
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const isGuid = (value: unknown): boolean => typeof value === 'string' && GUID.test(value);
+const isOptional = (value: unknown, isIt: (value: unknown) => boolean): boolean =>
+  value === undefined || isIt(value);
 const isSeconds = (value: unknown): value is number =>
   typeof value === 'number' && value >= 0 && value <= MAX_SECONDS;
 
@@ -395,13 +403,14 @@ function isReport(body: unknown): body is ProgressReportBody {
   }
   const report = body as Record<string, unknown>;
   const onlyThese = Object.keys(report).every((key) => REPORT_KEYS.has(key));
-  const named = typeof report.launchId === 'string' && GUID.test(report.launchId);
+  const named = isGuid(report.launchId);
   return (
     onlyThese &&
     named &&
     isSeconds(report.positionSeconds) &&
     isSeconds(report.watchedSeconds) &&
-    (report.seen === undefined || Array.isArray(report.seen))
+    isOptional(report.seen, Array.isArray) &&
+    isOptional(report.videoId, isGuid)
   );
 }
 
@@ -445,7 +454,11 @@ function heldBack(
   if (body.launchId !== attempt.launchId) {
     return SUPERSEDED;
   }
-  return found.course.content?.kind === 'video' ? null : CONFLICT;
+  if (found.course.content?.kind !== 'video') {
+    return CONFLICT;
+  }
+  // A player that still shows a file the attempt no longer plays: the attempt stays as it is.
+  return isOfFile(attempt, body) ? null : ok(shown(attempt));
 }
 
 /** The video player's heartbeat. */
@@ -485,7 +498,7 @@ export function confirmCompletion(session: Session, attemptId: string): Answer {
   if (found.attempt.completedAt !== null) {
     return ok(shown(found.attempt));
   }
-  if (content?.kind !== 'link' || content.completionRule !== 'on_confirm') {
+  if (completionOf(content)?.rule !== 'on_confirm') {
     return CONFLICT;
   }
   const now = new Date().toISOString();

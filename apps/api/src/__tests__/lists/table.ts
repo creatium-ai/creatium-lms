@@ -1,9 +1,9 @@
-import { type Response } from 'supertest';
 import { createApp } from '../../app.js';
 import { shapesOf } from '../../http/route-shapes.js';
 import { type RouteInfo } from '../../http/route.js';
-import { type Actor } from '../world.js';
 import { type ListedCompany } from './company.js';
+
+export { answerOf, cursorGuard, pageOf, partsOf, restOf, rowsOf, type Page } from './pages.js';
 
 export interface List {
   /** As the app names the route. */
@@ -17,6 +17,8 @@ export interface List {
   filters?: readonly string[];
   /** What tells its rows apart. `id` unless said. */
   key?: string;
+  rows?: 'items' | 'people' | 'targets' | 'skills';
+  cursor?: 'targetCursor';
   /** Says how many rows it has. */
   counted?: 'when asked' | 'always';
   /** The largest page. 100 unless said. */
@@ -26,9 +28,12 @@ export interface List {
 const course = ({ course }: ListedCompany): string => course;
 const path = ({ path }: ListedCompany): string => path;
 const group = ({ group }: ListedCompany): string => group;
+const job = ({ job }: ListedCompany): string => job;
 const unit = ({ unit }: ListedCompany): string => unit;
 const inUnit = ({ unit }: ListedCompany) => ({ parentId: unit });
 const learner = ({ learner }: ListedCompany): string => learner.id;
+
+export const PAGE = { limit: 17 };
 
 export const LISTS: readonly List[] = [
   {
@@ -65,6 +70,15 @@ export const LISTS: readonly List[] = [
     filters: ['q=asha', 'q=someone'],
   },
   { route: '/job-roles', who: 'admin' },
+  { route: '/job-roles/:id', who: 'admin', of: job, rows: 'people' },
+  {
+    route: '/job-roles/:id',
+    who: 'admin',
+    of: job,
+    rows: 'targets',
+    key: 'skillId',
+    cursor: 'targetCursor',
+  },
   { route: '/learning-paths', who: 'admin', filters: ['search=emile'] },
   { route: '/learning-paths/:pathId/assignments', who: 'admin', of: path },
   {
@@ -96,6 +110,7 @@ export const LISTS: readonly List[] = [
     filters: ['q=zoe', 'q=someone', 'status=invited', 'role=any_manager'],
   },
   { route: '/people/:id/groups', who: 'admin', of: learner },
+  { route: '/people/:id/job-title', who: 'admin', of: learner, rows: 'skills', key: 'skillId' },
   {
     route: '/progress/courses',
     who: 'admin',
@@ -118,86 +133,21 @@ export const LISTS: readonly List[] = [
   },
   { route: '/progress/people/:id/courses', who: 'admin', of: learner, key: 'enrolmentId' },
   { route: '/progress/units', who: 'admin', query: inUnit },
+  { route: '/assessment-skills', who: 'admin' },
   { route: '/skills', who: 'admin' },
 ];
 
-/** Every list the app gives a page at a time, from its own routes. */
+/** A route can page more than one list. Each has its own cursor. */
+export const listName = ({ route, cursor }: List): string =>
+  cursor ? `${route}?${cursor}` : route;
+
 export const pagedRoutes = (): string[] =>
   (createApp().locals.routes as RouteInfo[])
-    .filter((route) => route.method === 'get' && takesCursor(shapesOf(route)?.query))
-    .map((route) => route.path)
+    .filter((route) => route.method === 'get')
+    .flatMap((route) => {
+      const query = shapesOf(route)?.query as { shape?: object } | undefined;
+      return Object.getOwnPropertyNames(query?.shape ?? {})
+        .filter((key) => key === 'cursor' || key.endsWith('Cursor'))
+        .map((key) => (key === 'cursor' ? route.path : `${route.path}?${key}`));
+    })
     .sort();
-
-const takesCursor = (query: unknown): boolean =>
-  Object.hasOwn((query as { shape?: object } | undefined)?.shape ?? {}, 'cursor');
-
-export interface Page {
-  ids: string[];
-  next: string | null;
-  total?: number;
-}
-
-/** The ids of what a list is of. None for one of the whole company. */
-export const partsOf = (company: ListedCompany, { of }: List): string[] =>
-  [of?.(company) ?? []].flat();
-
-function addressOf(company: ListedCompany, list: List): string {
-  const ids = partsOf(company, list);
-  return list.route.replace(/:\w+/g, () => ids.shift() ?? '');
-}
-
-export async function answerOf(company: ListedCompany, list: List, asked: object, as?: Actor) {
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries({ ...list.query?.(company), ...asked })) {
-    if (value !== null && value !== undefined) {
-      query.set(name, String(value));
-    }
-  }
-  const caller = as ?? company[list.who];
-  return caller.call('get', `${addressOf(company, list)}?${query}`);
-}
-
-/** The rows of an answer. One that is a refusal has none. */
-export const rowsOf = ({ key = 'id' }: List, { body }: Response): string[] =>
-  ((body as { items?: Record<string, string>[] }).items ?? []).map((item) => item[key]);
-
-export async function pageOf(company: ListedCompany, list: List, asked: object): Promise<Page> {
-  const res = await answerOf(company, list, asked);
-  if (res.status !== 200) {
-    throw new Error(`${list.route} answered ${res.status}: ${JSON.stringify(res.body)}`);
-  }
-  const { nextCursor, total } = res.body as { nextCursor: string | null; total?: number };
-  return { ids: rowsOf(list, res), next: nextCursor, total };
-}
-
-export function cursorGuard({ route }: List) {
-  const seen = new Set<string>();
-  return (cursor: string | null) => {
-    if (cursor === null) {
-      return;
-    }
-    if (seen.has(cursor)) {
-      throw new Error(`${route} gave the cursor "${cursor}" a second time`);
-    }
-    seen.add(cursor);
-  };
-}
-
-/** Every row from a cursor on, a page at a time. */
-export async function restOf(
-  company: ListedCompany,
-  list: List,
-  asked: object,
-  from: string | null = null,
-): Promise<string[]> {
-  const ids: string[] = [];
-  const check = cursorGuard(list);
-  let cursor = from;
-  do {
-    check(cursor);
-    const page = await pageOf(company, list, { ...asked, cursor });
-    ids.push(...page.ids);
-    cursor = page.next;
-  } while (cursor !== null);
-  return ids;
-}

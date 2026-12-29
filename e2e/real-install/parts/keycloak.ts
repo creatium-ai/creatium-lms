@@ -55,11 +55,25 @@ export async function createSignIn({ email, first, last }: Someone): Promise<voi
   });
 }
 
-/** The role that makes Keycloak ask for a one-time code. */
-export async function askForCode({ email }: Someone): Promise<void> {
+async function userId({ email }: Someone): Promise<string> {
   const query = new URLSearchParams({ email, exact: 'true' }).toString();
   const [user] = (await (await call(`/users?${query}`)).json()) as { id: string }[];
-  expect(user, `${email} has a Keycloak account`).toBeDefined();
+  if (!user) {
+    throw new Error('The seeded test account is not in Keycloak');
+  }
+  return user.id;
+}
+
+/** Reads only the count, never a credential value. */
+export async function authenticatorCount(who: Someone): Promise<number> {
+  const answer = await call(`/users/${await userId(who)}/credentials`);
+  const credentials = (await answer.json()) as { type: string }[];
+  return credentials.filter(({ type }) => type === 'otp').length;
+}
+
+/** The role that makes Keycloak ask for a one-time code. */
+export async function askForCode(who: Someone): Promise<void> {
+  const id = await userId(who);
   const role: unknown = await (await call('/roles/lms-admin')).json();
-  await call(`/users/${user?.id ?? ''}/role-mappings/realm`, [role]);
+  await call(`/users/${id}/role-mappings/realm`, [role]);
 }

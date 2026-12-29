@@ -24,7 +24,11 @@ export default adminSectionPage('settings', async (me, props: Props | undefined)
   return (
     <SettingsStack>
       <SettingsTop current={tab} />
-      <SettingsRows tab={tab} states={rowStatesOf(keys)} />
+      <SettingsRows
+        desktopApp={tab === 'company' && keys.includes('general')}
+        tab={tab}
+        states={rowStatesOf(keys)}
+      />
     </SettingsStack>
   );
 });

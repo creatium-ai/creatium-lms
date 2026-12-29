@@ -16,18 +16,19 @@ export const UPLOAD_COPY = {
   drop: 'Drag a video here',
   choose: 'Choose a file',
   open: 'Not finished yet',
-  openHint: 'To carry on, choose the same file again. What was sent is kept.',
+  openHint: 'To carry on, press Carry on and choose the same file.',
   lastWins: 'You can send more than one file. The last to finish becomes the course video.',
   starting: 'Getting ready',
   pause: 'Pause',
   carryOn: 'Carry on',
+  tryAgain: 'Try again',
   cancel: 'Cancel upload',
   cancelTitle: 'Cancel this upload?',
   cancelBody: 'What was sent so far is removed. The course stays as it is.',
   keep: 'Keep it',
   leaveTitle: 'Leave while the video is being sent?',
   leaveBody:
-    'Sending stops when you leave. What was sent is kept for 24 hours: come back and choose the same file to carry on.',
+    'Sending stops when you leave. What was sent is kept for 24 hours: come back, press Carry on and choose the same file.',
   leave: 'Leave',
   stay: 'Stay here',
   checkingTitle: 'Checking the video',
@@ -39,6 +40,10 @@ export const UPLOAD_COPY = {
     'The LMS cannot store the video right now. Its storage may be full: ask an admin to make room. It keeps trying by itself.',
   paused: 'Paused. What was sent is kept for 24 hours.',
   stayHere: 'Keep this page open until it is done.',
+  liveTitle: 'The video is not in the course yet',
+  liveBody:
+    'This course was published during the upload. The whole video is sent and is kept for 24 hours.',
+  putIn: 'Add the video',
   doneTitle: 'The video is in the course',
   toCourse: 'Go to the course',
   cancelled: 'Upload canceled.',
@@ -56,6 +61,7 @@ const FILE_PROBLEMS: Readonly<Record<FileProblem, string>> = {
 export const fileProblemText = (problem: FileProblem): string => FILE_PROBLEMS[problem];
 
 const REFUSALS: Readonly<Record<string, string>> = {
+  other_file: 'This is not the same file. Choose the one you started with.',
   payload_too_large:
     'This file is over the size this LMS takes. Export it at a lower quality, or ask the person who runs the LMS to raise the limit.',
   over_limit:

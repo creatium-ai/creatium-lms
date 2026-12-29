@@ -14,6 +14,10 @@ import { PREVIEW_WORDS, whyNotHere } from './words';
 const at = (courseId: string): string => `/courses/${courseId}/preview`;
 const lessonAt = (courseId: string, itemId: string): string => `${at(courseId)}/items/${itemId}`;
 
+/** `<course>/items/<lesson>`, as the players name it, among the addresses of the preview. */
+const inPreview = (lesson: string): string =>
+  `/courses/${lesson.replace('/items/', '/preview/items/')}`;
+
 const refused = (code: string, status: number) =>
   ({ ok: false, failure: { code, status, requestId: null } }) as const;
 const NOT_FOUND = refused('not_found', 404);
@@ -84,11 +88,10 @@ export const previewCalls = (progress: PreviewProgress, courseId: string): Lesso
   // The address of the video may name its file at the end.
   captionsAddress: ({ url }, language) =>
     forLms(`${ROOT}${url.replace(/video(\?.*)?$/, 'captions')}/${language}`, pageLms()),
-  stillAddress: (itemId) => `${ROOT}${lessonAt(courseId, itemId)}/video`,
+  stillAddress: (lesson) => `${ROOT}${inPreview(lesson)}/video`,
   coverOf: (course) => pictureOf({ ...course, thumbnailUrl: null }),
   pictureAddress: (_lesson, pictureId) => `/admin-api/lesson-pictures/${pictureId}`,
-  openAddress: (lesson) =>
-    `${ROOT}/courses/${lesson.replace('/items/', '/preview/items/')}/open-page`,
+  openAddress: (lesson) => `${ROOT}${inPreview(lesson)}/open-page`,
   coursePath: previewPath,
   itemPath: previewItemPath,
   home: { title: 'Courses', href: COURSES_PATH },

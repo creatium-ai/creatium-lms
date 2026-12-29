@@ -16,9 +16,11 @@ interface SeenTool {
 }
 
 /** What the form knows of the tool it changes, to tell its own changes from someone else's. */
-export function useSeenTool(tool: OutsideTool | null): SeenTool {
+export function useSeenTool(tool: OutsideTool | null, met: OutsideTool | null): SeenTool {
   // The page can be drawn again with someone else's change while the form is open.
-  const [opened] = useState(tool);
+  const [first] = useState(tool);
+  // `met`: the tool an add turned out to have made already, as it is now.
+  const opened = met ?? first;
   const { lost: tried, lose } = useLostSaves<ToolValues>();
   return {
     check: (values) => checkTool(values, opened, tried),
@@ -28,7 +30,8 @@ export function useSeenTool(tool: OutsideTool | null): SeenTool {
         ...tried.map((one) => one.allowedFields),
       ]),
     hear: ({ reason }, values) => {
-      if (reason === 'unreachable') {
+      // A lost add is not a lost change: what a tool made by it has is compared when it is met.
+      if (reason === 'unreachable' && opened) {
         lose(values);
       }
     },

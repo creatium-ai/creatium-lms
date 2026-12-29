@@ -160,6 +160,8 @@ describe('a lesson in the preview', () => {
   it('plays an uploaded video, and keeps what is watched to itself', async () => {
     opensWith(VIDEO_ID);
     await show(uploaded());
+    const still = `/learner-api${VIDEO}#`;
+    expect(addresses()).toContainEqual(expect.stringContaining(still));
     await press('Play video');
     expect(addresses()).toEqual(
       expect.arrayContaining([`/learner-api${VIDEO}?file=${VIDEO_ID}`, CAPTIONS]),
@@ -201,6 +203,7 @@ describe('a lesson in the preview', () => {
     ['lti', /^This lesson opens in another tool/],
     ['scorm', 'Packages can’t be played in the preview yet.'],
     ['cmi5', 'Packages can’t be played in the preview yet.'],
+    ['file', 'Uploaded files can’t be opened in the preview yet.'],
     ['other', 'This lesson can’t be opened in the preview yet.'],
   ])('does not open a %s, and says why', async (kind, why) => {
     await show(course({ kind, linkHost: null, hasPage: kind === 'scorm' } as Partial<MyItem>));

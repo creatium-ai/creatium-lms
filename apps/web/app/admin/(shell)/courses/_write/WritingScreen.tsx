@@ -10,12 +10,13 @@ import { putPart } from './put';
 import { SaveNote } from './SaveNote';
 import { usePageEditor, type Pictures } from './usePageEditor';
 import { usePictures } from './usePictures';
-import type { Writing } from './useWriting';
+import type { Renamed, Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
 
 export interface WritingScreenProps {
   writing: Writing;
+  renamed?: Renamed;
   /** An existing lesson was loaded and the title still matches it. */
   hasSavedPage?: boolean;
   packing?: Packing;
@@ -25,6 +26,8 @@ export interface WritingScreenProps {
   onClose: () => void | Promise<boolean>;
   /** Goes away with what is kept so far. */
   onLeave: () => void;
+  /** What holds the page was changed by somebody else. */
+  meanwhile?: string | null;
 }
 
 /** A calm sheet to write a lesson on. It is kept while it is written. */

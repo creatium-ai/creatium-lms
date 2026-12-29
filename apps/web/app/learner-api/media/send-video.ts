@@ -1,185 +1,84 @@
-import { COMPANY_HEADERS, ERROR_CODES, VideoType } from '@open-lms/contracts';
+import { VideoType } from '@open-lms/contracts';
 import { previewVideoAt } from '../../_api/preview-address';
-import { toSafeReference } from '../../_api/reference';
-import { apiBaseUrl } from '../../_auth/api-address';
+import {
+  OWN_HEADERS,
+  PART_HEADERS,
+  refuse,
+  sendFrom,
+  type Asker,
+  type FileRequest,
+  type FileSource,
+  type Rules,
+} from './pass-on';
 
 /**
- * Passes an uploaded video on from the API to the browser's player, a part at a time and never
- * the whole file in memory. A video being watched takes no sign-in along: the token in its address
- * is the credential, and the API checks who it was given to on every request.
+ * Passes an uploaded video on from the API to the browser's player. A video being watched takes no
+ * sign-in along: the token in its address is the credential, and the API checks who it was given to
+ * on every request.
  */
 
-/** What a player asks for. */
-export type VideoRequest = Pick<Request, 'method' | 'headers' | 'signal'>;
-
-export interface VideoSource {
-  baseUrl: string | null;
-  fetch?: typeof fetch;
-}
+export type { FileRequest as VideoRequest, FileSource as VideoSource } from './pass-on';
 
 const TOKEN = /^[\w-]{1,200}$/;
-const COURSE_ID = /^[\da-f-]{36}$/i;
-const ANSWER_WITHIN_MS = 15_000;
-const PARTIAL = 206;
-const NOT_THAT_RANGE = 416;
-const PLAYABLE = new Set([200, PARTIAL, NOT_THAT_RANGE]);
+const ID = /^[\da-f-]{36}$/i;
 const UNAUTHENTICATED = 401;
 const FORBIDDEN = 403;
 const NOT_FOUND = 404;
-const BAD_GATEWAY = 502;
-const GATEWAY_TIMEOUT = 504;
-const SERVER_ERROR = 500;
-const ASKED = ['range', 'if-range'];
-const PASSED_ON = ['accept-ranges', 'content-length', 'content-range', 'etag', 'last-modified'];
-const OWN_HEADERS = {
-  'cache-control': 'no-store',
-  'content-disposition': 'inline',
-  'cross-origin-resource-policy': 'same-origin',
-  'x-content-type-options': 'nosniff',
-};
-
-const refuse = (status: number, code: string, requestId: string | null = null): Response =>
-  Response.json({ error: { code, requestId } }, { status, headers: OWN_HEADERS });
-
-function chosen(from: Headers, names: readonly string[]): Record<string, string> {
-  return Object.fromEntries(
-    names.flatMap((name) => {
-      const value = from.get(name);
-      return value === null ? [] : [[name, value]];
-    }),
-  );
-}
-
-/** Where the video is on the API, and who asks when the address is not enough alone. */
-interface Place {
-  path: string;
-  signIn?: string;
-  /** The LMS opened last, for an account that belongs to more than one. */
-  lms?: string;
-}
-
-/** Stops waiting for the API after a while, but lets a video that has begun take its time. */
-async function ask(
-  request: VideoRequest,
-  baseUrl: string,
-  { path, signIn, lms }: Place,
-  send: typeof fetch,
-): Promise<Response> {
-  const slow = new AbortController();
-  const timer = setTimeout(() => slow.abort(), ANSWER_WITHIN_MS);
-  try {
-    return await send(`${baseUrl}${path}`, {
-      method: request.method,
-      headers: {
-        ...chosen(request.headers, ASKED),
-        ...(signIn && { authorization: `Bearer ${signIn}` }),
-        ...(lms && { [COMPANY_HEADERS.open]: lms }),
-        'accept-encoding': 'identity',
-      },
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.any([request.signal, slow.signal]),
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function refusalOf(answer: Response): Promise<Response> {
-  const body = (await answer.json().catch(() => null)) as {
-    error?: { code?: unknown; requestId?: unknown };
-  } | null;
-  const code = ERROR_CODES.find((known) => known === body?.error?.code);
-  const status = code === undefined || answer.status >= SERVER_ERROR ? BAD_GATEWAY : answer.status;
-  return refuse(status, code ?? 'unexpected', toSafeReference(body?.error?.requestId));
-}
 
 /** Only a video is let through: anything else would run on this site's own address. */
-function videoTypeOf(answer: Response): string | null {
-  const type = VideoType.safeParse(answer.headers.get('content-type'));
-  return type.success ? type.data : null;
-}
-
-async function passOn(answer: Response): Promise<Response> {
-  if (!PLAYABLE.has(answer.status)) {
-    return refusalOf(answer);
-  }
-  const headers = { ...OWN_HEADERS, ...chosen(answer.headers, PASSED_ON) };
-  if (answer.status === NOT_THAT_RANGE) {
-    await answer.body?.cancel();
-    return new Response(null, { status: NOT_THAT_RANGE, headers });
-  }
-  const type = videoTypeOf(answer);
-  if (type === null) {
-    await answer.body?.cancel();
-    return refuse(BAD_GATEWAY, 'unexpected');
-  }
-  return new Response(answer.body, {
-    status: answer.status,
-    headers: { ...headers, 'content-type': type },
-  });
-}
-
-async function sendFrom(
-  request: VideoRequest,
-  place: Place,
-  source: VideoSource = { baseUrl: apiBaseUrl() },
-): Promise<Response> {
-  if (source.baseUrl === null) {
-    console.error('API_BASE_URL is not set, so the web app cannot reach the API.');
-    return refuse(BAD_GATEWAY, 'unexpected');
-  }
-  let answer: Response;
-  try {
-    answer = await ask(request, source.baseUrl, place, source.fetch ?? fetch);
-  } catch {
-    return refuse(GATEWAY_TIMEOUT, 'unreachable');
-  }
-  return passOn(answer);
-}
+const VIDEO: Rules = {
+  typeOf: (answer) => VideoType.safeParse(answer.headers.get('content-type')).data ?? null,
+  own: OWN_HEADERS,
+  passedOn: PART_HEADERS,
+};
 
 /** The video of a launch, for the player. */
 export async function sendVideo(
-  request: VideoRequest,
+  request: FileRequest,
   token: string,
-  source?: VideoSource,
+  source?: FileSource,
 ): Promise<Response> {
   return TOKEN.test(token)
-    ? sendFrom(request, { path: `/media/videos/${token}` }, source)
+    ? sendFrom(request, { path: `/media/videos/${token}` }, VIDEO, source)
     : refuse(FORBIDDEN, 'playback_expired');
-}
-
-/** Who these cookies say is signed in, and the LMS they opened last. */
-export interface Viewer {
-  signIn: string | null;
-  lms?: string;
 }
 
 /** `path` is null where the address of the video names nothing. */
 async function sendTo(
-  request: VideoRequest,
+  request: FileRequest,
   path: string | null,
-  { signIn, lms }: Viewer,
-  source?: VideoSource,
+  { signIn, lms }: Asker,
+  source?: FileSource,
 ): Promise<Response> {
   if (path === null) {
     return refuse(NOT_FOUND, 'not_found');
   }
   return signIn === null
     ? refuse(UNAUTHENTICATED, 'unauthenticated')
-    : sendFrom(request, { path, signIn, lms }, source);
+    : sendFrom(request, { path, signIn, lms }, VIDEO, source);
 }
 
-/** The video of a course nobody started yet, to draw a still picture from. It counts for nothing. */
+/** What a still picture is asked of: a course that plays one video, or a lesson of a course. */
+export interface Previewed {
+  courseId: string;
+  itemId?: string;
+}
+
+function stillAt({ courseId, itemId }: Previewed): string | null {
+  if (!ID.test(courseId) || (itemId !== undefined && !ID.test(itemId))) {
+    return null;
+  }
+  const at = itemId === undefined ? courseId : `${courseId}/items/${itemId}`;
+  return `/me/courses/${at}/video-preview`;
+}
+
+/** The video of a course or a lesson nobody started yet, to draw a still picture from. It counts for nothing. */
 export const sendPreview = (
-  request: VideoRequest,
-  courseId: string,
-  viewer: Viewer,
-  source?: VideoSource,
-): Promise<Response> => {
-  const path = COURSE_ID.test(courseId) ? `/me/courses/${courseId}/video-preview` : null;
-  return sendTo(request, path, viewer, source);
-};
+  request: FileRequest,
+  previewed: Previewed,
+  asker: Asker,
+  source?: FileSource,
+): Promise<Response> => sendTo(request, stillAt(previewed), asker, source);
 
 /** What an author's player asks for. `file` is the video it began with. */
 export interface LessonVideo {
@@ -190,8 +89,8 @@ export interface LessonVideo {
 
 /** The video of a lesson, for an author who looks at the course as its learners see it. */
 export const sendLesson = (
-  request: VideoRequest,
+  request: FileRequest,
   at: LessonVideo,
-  viewer: Viewer,
-  source?: VideoSource,
-): Promise<Response> => sendTo(request, previewVideoAt(at), viewer, source);
+  asker: Asker,
+  source?: FileSource,
+): Promise<Response> => sendTo(request, previewVideoAt(at), asker, source);

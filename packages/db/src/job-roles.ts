@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from './audit.js';
 import { constraintOf, sqlStateOf, SQLSTATE } from './groups/failures.js';
-import { jobRoles } from './schema.js';
+import { jobRoles, learnerProfiles, roleSkillTargets } from './schema.js';
 import type { Database } from './sign-in.js';
 
 const { organisationId: owner, id, name, source } = jobRoles;
@@ -14,11 +14,27 @@ export async function listJobRoles(
   organisationId: string,
   limit: number,
   after?: Position,
-): Promise<{ items: Title[]; next: Position | null }> {
+): Promise<{
+  items: (Title & { skillCount: number; peopleCount: number })[];
+  next: Position | null;
+}> {
   const key = sql`lower(${name})`;
   const beyond = after && sql`(${key}, ${id}) > (lower(${after.name}), ${after.id})`;
   const rows = await db
-    .select(fields)
+    .select({
+      ...fields,
+      skillCount: db.$count(
+        roleSkillTargets,
+        and(
+          eq(roleSkillTargets.organisationId, organisationId),
+          eq(roleSkillTargets.jobRoleId, id),
+        ),
+      ),
+      peopleCount: db.$count(
+        learnerProfiles,
+        and(eq(learnerProfiles.organisationId, organisationId), eq(learnerProfiles.jobRoleId, id)),
+      ),
+    })
     .from(jobRoles)
     .where(and(eq(owner, organisationId), beyond))
     .orderBy(key, id)

@@ -1,5 +1,5 @@
 import { type Request, type Response } from 'express';
-import { findPendingLtiLaunch, type PendingLaunch } from '@open-lms/db';
+import { pendingChoice, findPendingLtiLaunch, type PendingLaunch } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { type LtiContext } from './context.js';
 import { paramsOf, UUID } from './http.js';
@@ -20,7 +20,7 @@ type Checked = { ok: true; pending: PendingLaunch; request: lti.AuthRequest } | 
 async function launchNamedIn(ctx: LtiContext, params: Record<string, unknown>) {
   const { lti_message_hint: launchId } = params;
   return typeof launchId === 'string' && UUID.test(launchId)
-    ? findPendingLtiLaunch(ctx.db(), launchId)
+    ? ((await findPendingLtiLaunch(ctx.db(), launchId)) ?? pendingChoice(ctx.db(), launchId))
     : undefined;
 }
 

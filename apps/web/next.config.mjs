@@ -39,7 +39,7 @@ export default {
       permanent: false,
     },
   ],
-  // Kept beside the learner's other addresses; only a pages/api handler can give a part its length.
+  // Kept beside the other addresses of their area; only a pages/api handler can give a part its length.
   rewrites: async () => [
     {
       source: '/learner-api/media/videos/:token',
@@ -52,6 +52,18 @@ export default {
     {
       source: '/learner-api/courses/:courseId/preview/items/:itemId/video',
       destination: '/api/media/courses/:courseId/items/:itemId',
+    },
+    {
+      source: '/learner-api/media/courses/:courseId/items/:itemId/preview',
+      destination: '/api/media/courses/:courseId/items/:itemId/preview',
+    },
+    {
+      source: '/learner-api/me/courses/:courseId/items/:itemId/file',
+      destination: '/api/media/courses/:courseId/items/:itemId/file',
+    },
+    {
+      source: '/admin-api/lesson-files/:fileId/file',
+      destination: '/api/media/lesson-files/:fileId',
     },
   ],
   // A course can link to or play from another site; that site is never told which page sent it.

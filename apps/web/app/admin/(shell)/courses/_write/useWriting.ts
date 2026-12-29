@@ -18,6 +18,13 @@ export interface Written {
   hasPackage?: true;
 }
 
+/** Someone else gave the page this name while it was written. */
+export interface Renamed {
+  title: string;
+  /** Takes the name that was chosen, or that of the writer when it is left out. */
+  settle: (chosen?: string) => void;
+}
+
 export interface WritingOptions {
   title: string;
   /** The page as it is now. Null: the first words make one. */
@@ -28,7 +35,7 @@ export interface WritingOptions {
 }
 
 const titleOf = (typed: string, doc: PageDoc): string =>
-  cutText(typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled, MAX_TITLE);
+  cutText(typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled, MAX_TITLE).trimEnd();
 
 /** Part of the browser's Navigation API, which not every browser has. */
 interface Leaving extends Event {

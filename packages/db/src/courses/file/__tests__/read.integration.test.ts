@@ -120,13 +120,15 @@ describe('what goes in the file of a course', () => {
     const { id, storageKey, byteSize } = await seedCourseFile(t.db, org, courseId);
     const german = await seedCaptions(t.db, org, id, 'de');
     await seedCaptions(t.db, org, id, 'en');
-    expect((await read(courseId))?.video).toEqual({
-      ...{ id, storageKey, byteSize, contentType: 'video/mp4', fileName: 'lesson.mp4' },
-      captions: [
-        { language: 'de', bytes: Buffer.byteLength(german) },
-        { language: 'en', bytes: Buffer.byteLength(german) },
-      ],
-    });
+    expect((await read(courseId))?.videos).toEqual([
+      {
+        ...{ id, storageKey, byteSize, contentType: 'video/mp4', fileName: 'lesson.mp4' },
+        captions: [
+          { language: 'de', bytes: Buffer.byteLength(german) },
+          { language: 'en', bytes: Buffer.byteLength(german) },
+        ],
+      },
+    ]);
     const video = { organisationId: org, videoId: id };
     expect(await captionsIn(t.db, video, 'de')).toBe(german);
     expect(await captionsIn(t.db, video, 'fr')).toBeUndefined();
