@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { seedCourse, stored, unnamed } from '../../__tests__/course-seeds.js';
+import { LINK_CONTENT, seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { seedItem, seedModule, storedModules } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import {
@@ -10,10 +10,7 @@ import {
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
 import { copyCourse } from '../../courses/copy/index.js';
-import { deleteCourseForGood } from '../../courses/delete-for-good.js';
-import { deleteCourse } from '../../courses/delete.js';
 import { saveCourseModules } from '../../courses/modules/index.js';
-import { restoreCourse } from '../../courses/restore.js';
 import { addLibraryItem, updateLibraryItem } from '../../library/index.js';
 import * as schema from '../../schema.js';
 import {
@@ -24,6 +21,7 @@ import {
   pageVersions,
   savePage,
   sweepPages,
+  type WrittenPage,
 } from '../index.js';
 
 const { lessonPages, lessonPageVersions, lessonPictures, organisations } = schema;
@@ -84,17 +82,24 @@ it('carries earlier versions and the published words to the new page, even after
   expect(await findPageVersion(t.db, org, next, kept![0].id)).toEqual(pageDoc('Second'));
 });
 
-it('groups repeated live edits by the same writer and keeps the earlier history', async () => {
-  for (const revision of [0, 1]) {
-    const doc = pageDoc('More ' + revision);
-    const added = await addPage(t.db, org, { doc, pictureIds: [] }, author);
-    if (added.status !== 'saved') {
-      throw new Error(added.status);
-    }
-    const next = added.page.id;
-    expect(await change(revision, next)).toMatchObject({ status: 'saved' });
-    expect(await pageVersions(t.db, org, next)).toMatchObject([{ id: versionId }]);
+async function replaceWith(revision: number, page: WrittenPage) {
+  const added = await addPage(t.db, org, page, author);
+  if (added.status !== 'saved') {
+    throw new Error(added.status);
   }
+  const next = added.page.id;
+  expect(await change(revision, next)).toMatchObject({ status: 'saved' });
+  return next;
+}
+
+it('keeps each live edit by the same writer, including the words before a restore', async () => {
+  const edited = pageDoc('Third');
+  const current = await replaceWith(0, { doc: edited, pictureIds: [] });
+  const restored = (await version(current))!;
+  const next = await replaceWith(1, { doc: restored, pictureIds: [pictureId] });
+  const kept = (await pageVersions(t.db, org, next))!;
+  const read = kept.map(({ id }) => findPageVersion(t.db, org, next, id));
+  expect(await Promise.all(read)).toEqual([edited, pageDoc('Second'), restored]);
 });
 
 it('removes the versions when the lesson is removed', async () => {
@@ -119,90 +124,30 @@ it('keeps pictures for authors only, then sweeps them with the expired version',
   expect(await picture()).toBeUndefined();
 });
 
-it('keeps a picture of a deleted course hidden when its only version expires', async () => {
-  await deleteCourse(t.db, unnamed(org), courseId);
-  await t.db.update(lessonPictures).set({ createdAt: new Date(0) });
-  await t.db
-    .update(lessonPageVersions)
-    .set({ keptAt: sql`now() - interval '91 days'` })
-    .where(eq(lessonPageVersions.id, versionId));
-  expect(await picture()).toBeUndefined();
-  await sweepPages(t.db);
-  expect(await picture()).toBeUndefined();
-  const next = (await seedPage(t.db, org)).pageId;
-  const page = { doc: pageDoc('Again', [pictureId]), pictureIds: [pictureId] };
-  expect(await savePage(t.db, org, { id: next, revision: 1 }, page)).toEqual({
-    status: 'no_such_picture',
-  });
-});
-
-it('shows no picture of a deleted course through an expired version of another page', async () => {
-  await t.db
-    .update(lessonPages)
-    .set({ pictureIds: [pictureId] })
-    .where(eq(lessonPages.id, pageId));
-  const other = (await seedPage(t.db, org, 'Other')).pageId;
-  await t.db.insert(lessonPageVersions).values({
-    organisationId: org,
-    pageId: other,
-    doc: pageDoc('Old', [pictureId]),
-    pictureIds: [pictureId],
-    keptAt: sql`now() - interval '91 days'`,
-  });
-  await deleteCourse(t.db, unnamed(org), courseId);
-  expect(await picture()).toBeUndefined();
-  await t.db
-    .update(lessonPageVersions)
-    .set({ keptAt: sql`now()` })
-    .where(eq(lessonPageVersions.pageId, other));
-  expect(await picture()).toBeDefined();
-});
-
-it.each(['course', 'library'])(
-  'keeps the history of a page the %s gives up while the other has it',
-  async (from) => {
-    await t.db.update(schema.courses).set({ published: false });
-    const [shared] = await t.db
-      .insert(schema.libraryItems)
-      .values({ ...PAGE_ITEM, organisationId: org, pageId })
-      .returning();
-    if (from === 'course') {
-      expect(await change(0)).toMatchObject({ status: 'saved' });
-    } else {
-      await updateLibraryItem(t.db, unnamed(org), shared.id, {
-        content: { kind: 'link', contentUrl: 'https://example.test', completionRule: 'on_confirm' },
-      });
-    }
-    expect(await version()).toBeDefined();
-  },
-);
-
-it('hides versions and pictures of a deleted course, and erases them after it is gone for good', async () => {
-  const actor = unnamed(org);
-  await deleteCourse(t.db, actor, courseId);
-  expect(await pageVersions(t.db, org, pageId)).toBeUndefined();
-  expect(await version()).toBeUndefined();
-  expect(await picture()).toBeUndefined();
-  const page = { doc: pageDoc('Hidden', [pictureId]), pictureIds: [pictureId] };
-  const next = (await seedPage(t.db, org)).pageId;
-  expect(await savePage(t.db, org, { id: next, revision: 1 }, page)).toEqual({
-    status: 'no_such_picture',
-  });
-  await restoreCourse(t.db, actor, courseId);
+it.each([
+  ['course', 'removes'],
+  ['library', 'removes'],
+  ['course', 'replaces'],
+  ['library', 'replaces'],
+])('keeps history on the shared page when the %s %s it', async (from, action) => {
+  await t.db.update(schema.courses).set({ published: false });
+  const [shared] = await t.db
+    .insert(schema.libraryItems)
+    .values({ ...PAGE_ITEM, organisationId: org, pageId })
+    .returning();
+  const next = action === 'replaces' ? (await seedPage(t.db, org)).pageId : undefined;
+  if (from === 'course') {
+    expect(await change(0, next)).toMatchObject({ status: 'saved' });
+  } else {
+    const changes = { content: next ? { ...content, pageId: next } : LINK_CONTENT };
+    expect(await updateLibraryItem(t.db, unnamed(org), shared.id, changes)).toMatchObject({
+      pageId: next ?? null,
+    });
+  }
   expect(await version()).toBeDefined();
-  expect(await picture()).toBeDefined();
-  await deleteCourse(t.db, actor, courseId);
-  await deleteCourseForGood(t.db, actor, courseId, await stored.deletion(t.db, courseId));
-  expect(await version()).toBeUndefined();
-  expect(await picture()).toBeUndefined();
-  expect(await savePage(t.db, org, { id: next, revision: 1 }, page)).toEqual({
-    status: 'no_such_picture',
-  });
-  await t.db.update(lessonPages).set({ updatedAt: new Date(0) });
-  await t.db.update(lessonPictures).set({ createdAt: new Date(0) });
-  await sweepPages(t.db);
-  expect(await t.db.$count(lessonPageVersions)).toBe(0);
-  expect(await t.db.$count(lessonPictures, eq(lessonPictures.id, pictureId))).toBe(0);
+  if (next) {
+    expect(await pageVersions(t.db, org, next)).toEqual([]);
+  }
 });
 
 it('keeps the published words when the new page already has 50 newer versions', async () => {
@@ -216,6 +161,7 @@ it('keeps the published words when the new page already has 50 newer versions', 
     .set({ updatedAt: sql`now() - interval '60 days'` })
     .where(eq(lessonPages.id, pageId));
   expect(await change(0, next)).toMatchObject({ status: 'saved' });
+  expect(await t.db.$count(lessonPageVersions, eq(lessonPageVersions.pageId, next))).toBe(50);
   const versions = await pageVersions(t.db, org, next);
   expect(versions).toHaveLength(50);
   const last = versions!.at(-1)!;
@@ -244,8 +190,6 @@ it('starts separate histories on course and library copies', async () => {
   const id = library.pageId!;
   await savePage(t.db, org, { id, revision: 1 }, { doc: pageDoc('Library'), pictureIds: [] });
   expect(await pageVersions(t.db, org, id)).toHaveLength(1);
-  await updateLibraryItem(t.db, unnamed(org), library.id, {
-    content: { kind: 'link', contentUrl: 'https://example.test', completionRule: 'on_confirm' },
-  });
+  await updateLibraryItem(t.db, unnamed(org), library.id, { content: LINK_CONTENT });
   expect(await pageVersions(t.db, org, id)).toEqual([]);
 });

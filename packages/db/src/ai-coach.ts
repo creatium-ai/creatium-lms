@@ -5,6 +5,7 @@ import { type AiCoachField } from './audit-ai-coach.js';
 import { recordAudit, type AuditActor, type Transaction } from './audit.js';
 import { type BrandPictureRow, type NewBrandPicture } from './brand.js';
 import { aiCoaches } from './schema.js';
+import { requireSeen } from './seen-name.js';
 import { type Database } from './sign-in.js';
 
 export type AiCoachValues = Pick<typeof aiCoaches.$inferSelect, 'isOn' | 'name' | 'url'>;
@@ -127,6 +128,7 @@ export function saveAiCoach(
     if (theirs.length > 0) {
       return { status: 'changed_meanwhile', fields: theirs.map(([field]) => field) };
     }
+    requireSeen('name', values.name, now.name);
     await write(
       tx,
       actor,

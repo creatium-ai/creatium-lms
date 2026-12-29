@@ -31,10 +31,11 @@ async function checkRemote(page, address) {
 export async function checkBar(app, first, address) {
   const bar = app.windows().find((page) => page.url().endsWith('/chrome/bar.html'));
   await expect(bar.locator('#switch')).toBeHidden();
-  await expect(bar.locator('#find')).toHaveAccessibleName('Find a course or lesson');
-  await expect(bar.locator('#back')).toBeDisabled();
-  await expect(bar.locator('#forward')).toBeDisabled();
-  await expect(bar.locator('#reload')).toBeEnabled();
+  // Nobody has signed in yet, so the bar holds only what works.
+  for (const id of ['find', 'today', 'back', 'forward']) {
+    await expect(bar.locator('#' + id)).toBeHidden();
+  }
+  await expect(bar.locator('#settings')).toBeVisible();
   const owner = await siteWindow(app, first);
   assert.ok(
     await owner.evaluate((win) => {

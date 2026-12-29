@@ -124,6 +124,7 @@ const ENDS = new Set([
   'course.deleted_for_good',
   'learning_path.deleted',
   'own_field.deleted',
+  'job_role.deleted',
   'lti_tool.removed',
   ...UPLOAD_ENDS,
 ]);

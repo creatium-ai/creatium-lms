@@ -88,7 +88,7 @@ it.each(THEMES)('shows the marked day in $name even west of UTC', ({ Panel }) =>
     </Panel>,
   );
   const date = document.querySelector('[role="status"] time');
-  expect(date?.textContent).toBe('1 Jan 2027');
+  expect(date?.textContent).toBe('Jan 1, 2027');
   expect(date?.getAttribute('datetime')).toBe('2027-01-01');
 });
 

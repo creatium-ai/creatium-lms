@@ -11,7 +11,7 @@ import { NARROW, TARGET } from './write-styles';
 const roomForColors = (theme: Theme): CSSObject => ({
   '&:has([data-coloring]) .ProseMirror > .tableWrapper.is-here': {
     marginBottom: 112,
-    [theme.breakpoints.down('sm')]: { marginBottom: 210 },
+    [theme.breakpoints.down('sm')]: { marginBottom: 258 },
   },
 });
 
