@@ -624,6 +624,13 @@
       "when": 1798425865674,
       "tag": "0090_invite_mail_begun",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798457098925,
+      "tag": "0091_brand_icons",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,13 @@ const at =
 
 const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
 const NEW_ITEM = { title: 'New', content: { ...LINK } };
+const iconPath = ({ iconVersion }: Things) => '/admin/brand/icon?version=' + iconVersion;
+const versionedIconPath = ({ iconVersion }: Things) =>
+  '/admin/brand/v2/icon?version=' + iconVersion;
+const ICON = {
+  contentType: 'image/png',
+  data: 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAO0lEQVRIiWMQCIyiKWIYtSBwNIiiRlORwGhGixotKgRGS9PA0QpHYLTKDBxtVUSNNrwCR5uOUYO6dQ0ArcrsHzo3N5EAAAAASUVORK5CYII=',
+};
 const PICTURE = { contentType: 'image/png', data: 'iVBORw0KGgo=' };
 const pageWith = (pictureId: string) => ({
   type: 'doc',
@@ -208,6 +215,11 @@ const requests: Record<string, With | With[]> = {
     () => PICTURE,
   ),
   'DELETE /admin/brand/sign-in': at(() => '/admin/brand/sign-in'),
+  'GET /me/brand/icon': at(() => '/me/brand/icon'),
+  'PUT /admin/brand/icon': at(iconPath, () => ICON),
+  'DELETE /admin/brand/icon': at(iconPath),
+  'PUT /admin/brand/v2/icon': at(versionedIconPath, () => ICON),
+  'DELETE /admin/brand/v2/icon': at(versionedIconPath),
   'GET /me/brand/admin-home': at(() => '/me/brand/admin-home'),
   'PUT /admin/brand/admin-home': at(
     () => '/admin/brand/admin-home',
@@ -310,6 +322,12 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
   'GET /courses/:courseId/content': at((a) => `/courses/${a.dividedCourse}/content`),
+  'GET /courses/:courseId/preview/outline': at(
+    (a) => `/courses/${a.dividedCourse}/preview/outline`,
+  ),
+  'POST /courses/:courseId/preview/items/:itemId/open': at(
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/open`,
+  ),
   'PUT /courses/:courseId/modules': [
     at(
       (a) => `/courses/${a.dividedCourse}/modules`,

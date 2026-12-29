@@ -2,7 +2,7 @@ import { expect, test } from '../../../fixtures/test';
 import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
 import { expectEvenSpace } from '../../../helpers/layout';
-import { loseAnswers } from '../../../helpers/lose-answers';
+import { holdAnswers, loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
@@ -53,6 +53,73 @@ test('Back shows a course as unpublished, also when nothing was answered', async
   await expect(courses.button('Next: review')).toBeVisible();
   await courses.openMore();
   await expect(courses.courseAction('Unpublish')).toHaveCount(0);
+});
+
+test('someone who leaves while a course is published stays where they went', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  const course = `${COURSES_PATH}/${COURSES.draft}`;
+  await signInAs('admin');
+  await courses.openCourse(COURSES.draft);
+  await courses.button('Next: review').click();
+  await courses.heading('Review and publish').waitFor();
+  const { isDone, letGo } = await holdAnswers(page, `${course}/publish`);
+  await courses.main.getByRole('heading', { name: 'Curriculum' }).click();
+  await courses.button(/^Publish/).click();
+  await isDone;
+  await page.goBack();
+  await expect(page).toHaveURL(course);
+  await courses.openTab('Details');
+
+  const answered = page.waitForResponse((answer) => answer.request().method() === 'POST');
+  letGo();
+  await answered;
+  await courses.openMore();
+  await expect(courses.courseAction('Unpublish')).toBeVisible();
+  await expect(page).toHaveURL(course);
+
+  // Read again, the last step has nothing left to publish and says so.
+  await page.goForward();
+  await expect(courses.heading('Your course is live')).toBeVisible();
+});
+
+test('publish respects an exit link while the selected page is still loading', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  const course = `${COURSES_PATH}/${COURSES.draft}`;
+  await signInAs('admin');
+  await courses.openCourse(COURSES.draft);
+  await courses.button('Next: review').click();
+  await expect(courses.heading('Review and publish')).toBeVisible();
+  const write = await holdAnswers(page, `${course}/publish`);
+  await courses.main.getByRole('heading', { name: 'Curriculum' }).click();
+  await courses.button(/^Publish/).click();
+  await write.isDone;
+
+  let finishExit = (): void => undefined;
+  const exiting = new Promise<void>((resolve) => (finishExit = resolve));
+  const exit = page.waitForRequest((request) => new URL(request.url()).searchParams.has('added'));
+  await page.route(
+    (url) => url.pathname === course && url.searchParams.has('added'),
+    async (route) => {
+      await exiting;
+      await route.continue();
+    },
+  );
+  await courses.main.getByRole('link', { name: 'Leave this course' }).click();
+  await exit;
+  await expect(courses.heading('Review and publish')).toBeVisible();
+  const answered = page.waitForResponse((response) => response.request().method() === 'POST');
+  write.letGo();
+  await (await answered).finished();
+  finishExit();
+  await expect(page).toHaveURL(course);
+  await courses.openMore();
+  await expect(courses.courseAction('Unpublish')).toBeVisible();
 });
 
 for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {

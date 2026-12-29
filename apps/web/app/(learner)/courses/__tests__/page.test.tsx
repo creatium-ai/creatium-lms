@@ -40,6 +40,7 @@ const useTheme = (theme: LearnerThemeId) => {
     logo: null,
     background: null,
     signIn: null,
+    icon: null,
     adminHome: null,
   };
   vi.mocked(loadBrand).mockResolvedValue({ ...none, theme });

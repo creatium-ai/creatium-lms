@@ -1,4 +1,4 @@
-import { type Database, type UploadLimits } from '@open-lms/db';
+import { type Database, readOnly, type UploadLimits } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { type PictureMaker } from '../modules/course-picture/settings.js';
@@ -10,6 +10,7 @@ import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
+import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
@@ -40,6 +41,14 @@ interface Uploads {
   videoLimits?: UploadLimits;
 }
 
+/** Learning paths: what is in them, who has them and how far those are. */
+function registerPaths(api: Api, db: () => Database): void {
+  registerLearningPathRoutes(api, db);
+  registerPathAssignmentRoutes(api, db);
+  registerMyPathRoutes(api, db);
+  registerPathReportRoutes(api, db);
+}
+
 /** Courses, enrolments, learning, progress and learning paths. */
 export function registerContentRoutes(
   api: Api,
@@ -63,6 +72,7 @@ export function registerContentRoutes(
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
+  registerCoursePreviewRoutes(api, readOnly(db));
   registerLessonPageRoutes(api, db);
   registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);
@@ -76,8 +86,5 @@ export function registerContentRoutes(
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);
-  registerLearningPathRoutes(api, db);
-  registerPathAssignmentRoutes(api, db);
-  registerMyPathRoutes(api, db);
-  registerPathReportRoutes(api, db);
+  registerPaths(api, db);
 }

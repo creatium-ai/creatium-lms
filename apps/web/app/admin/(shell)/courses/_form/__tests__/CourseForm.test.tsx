@@ -61,6 +61,40 @@ describe('changing a course', () => {
     expect(changeCourseAction).not.toHaveBeenCalled();
   });
 
+  it('saves edits while a picture is being made without an order on this page', async () => {
+    const course = anUploadedVideo();
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: course.id });
+    renderInTheme(
+      <CourseForm
+        {...seenFormOf(course)}
+        madePicture={{ available: true, state: 'making', problem: null }}
+      />,
+    );
+    expect(screen.queryByText(/Stay on this page until the picture is ready/)).toBeNull();
+    fill(field('Course name'), 'Updated title');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(changeCourseAction).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/admin/courses/' + course.id + '?changed=1'),
+    );
+  });
+
+  it('keeps edits on the page while a picture is being made, even on form submission', () => {
+    renderInTheme(
+      <CourseForm
+        {...seenFormOf(anUploadedVideo())}
+        madePicture={{ available: true, state: 'making', problem: null, orderId: ID }}
+      />,
+    );
+    fill(field('Course name'), 'Updated title');
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' });
+    expect(save.disabled).toBe(true);
+    expect(screen.getByText(/Stay on this page until the picture is ready/)).toBeTruthy();
+    fireEvent.submit(screen.getByRole('form'));
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('sends the name alone when only that changed, and goes back to the course', async () => {
     vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
     change(false);
@@ -400,7 +434,7 @@ describe('changing the picture of a course', () => {
 
     vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'saved', id: ID });
     await save();
-    expect(sendPictureAction).toHaveBeenLastCalledWith(ID, PICTURE);
+    expect(sendPictureAction).toHaveBeenLastCalledWith(ID, { ...PICTURE, coverVersion: null });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?changed=1`));
   });
 
@@ -441,6 +475,8 @@ describe('changing the picture of a course', () => {
     await act(async () => answer(PICTURE));
     expect(isBusy()).toBe(false);
     await save();
-    await waitFor(() => expect(sendPictureAction).toHaveBeenCalledWith(ID, PICTURE));
+    await waitFor(() =>
+      expect(sendPictureAction).toHaveBeenCalledWith(ID, { ...PICTURE, coverVersion: null }),
+    );
   });
 });

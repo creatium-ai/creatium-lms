@@ -1,19 +1,23 @@
 {
   "name": "@open-lms/desktop",
   "productName": "Your LMS",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Open your own LMS in a desktop window",
   "type": "module",
   "main": "main.mjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test __tests__/*.test.mjs",
-    "test:desktop": "node __tests__/smoke.mjs",
-    "lint": "eslint ."
+    "package:test": "node packaging/build.mjs",
+    "test:background": "node background/__tests__/windows.mjs",
+    "test": "node --test \"**/__tests__/*.test.mjs\"",
+    "test:desktop": "node --test --test-concurrency=1 \"**/__tests__/smoke.mjs\"",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "electron": "45.8.2"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   }
 }

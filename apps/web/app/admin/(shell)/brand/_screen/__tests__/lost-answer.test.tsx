@@ -24,6 +24,7 @@ const PAPER: BrandView = {
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 const THEMES = [
@@ -71,7 +72,7 @@ it('is said again once the choice is put back by hand, and the focus stays there
 });
 
 it('is still said when something else was chosen before Undo', async () => {
-  await userEvent.click(radio('Gold'));
+  await userEvent.click(radio('Plum and coral'));
   await press(COPY.undo);
   expectLostAnswer();
 });
