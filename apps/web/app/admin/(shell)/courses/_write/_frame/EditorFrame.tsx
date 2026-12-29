@@ -8,6 +8,9 @@ import type { Writing } from '../useWriting';
 import { FrameMenus } from './FrameMenus';
 import { FrameToolbar } from './FrameToolbar';
 import { Outline } from './Outline';
+import { PrintPage } from './PrintPage';
+import { PageMenu } from './PageMenu';
+import { SelectionTools } from './SelectionTools';
 import * as S from './styles';
 
 interface Props {
@@ -63,9 +66,10 @@ function Ruler(): JSX.Element {
 
 export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
   const view = useFrameView();
-  const { editor, menu } = desk;
+  const { editor } = desk;
   return (
-    <S.Frame style={{ '--sheet-zoom': view.zoom / 100 } as CSSProperties}>
+    <S.Frame data-lesson-print style={{ '--sheet-zoom': view.zoom / 100 } as CSSProperties}>
+      <PrintPage />
       <S.Header>
         <S.Top>
           <WriterTitle editor={editor} writing={writing} inputRef={view.title} />
@@ -78,26 +82,36 @@ export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
         </Desk>
         {view.ruler && <Ruler />}
       </S.Header>
-      <S.Workspace
-        style={{
-          gridTemplateColumns: view.wide
-            ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
-            : undefined,
-        }}
-      >
-        {view.outline && (
-          <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
-        )}
-        <S.Paper style={{ zoom: 'var(--sheet-zoom)' }}>
-          <Sheet
-            editor={editor}
-            writing={writing}
-            menu={menu}
-            zoom={view.zoom / 100}
-            heading={<Heading view={view} title={writing.title} />}
-          />
-        </S.Paper>
-      </S.Workspace>
+      <Workspace desk={desk} writing={writing} view={view} />
+      <SelectionTools desk={desk} />
+      <PageMenu desk={desk} />
     </S.Frame>
+  );
+}
+
+function Workspace({ desk, writing, view }: Pick<Props, 'desk' | 'writing'> & { view: FrameView }) {
+  const { editor, menu } = desk;
+  return (
+    <S.Workspace
+      data-lesson-print
+      style={{
+        gridTemplateColumns: view.wide
+          ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
+          : undefined,
+      }}
+    >
+      {view.outline && (
+        <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
+      )}
+      <S.Paper data-lesson-print style={{ zoom: 'var(--sheet-zoom)' }}>
+        <Sheet
+          editor={editor}
+          writing={writing}
+          menu={menu}
+          zoom={view.zoom / 100}
+          heading={<Heading view={view} title={writing.title} />}
+        />
+      </S.Paper>
+    </S.Workspace>
   );
 }

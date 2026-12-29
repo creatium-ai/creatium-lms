@@ -125,6 +125,7 @@ export const WRITE_COPY = {
   symbolCursor: 'Place the cursor in one paragraph or table cell to add a symbol.',
   undo: 'Undo',
   redo: 'Redo',
+  paint: 'Copy formatting',
   linkAddress: 'Link address',
   linkBad: 'Give a web address, such as https://example.com.',
   videoAddress: 'Video link',

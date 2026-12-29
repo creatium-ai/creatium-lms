@@ -78,7 +78,7 @@ function useGroups(props: Props, count: string): Record<string, MenuEntry[]> {
     view.title.current?.select();
   };
   return {
-    File: [item('Rename lesson', rename)],
+    File: [item('Rename lesson', rename), item('Print or save as PDF', () => window.print())],
     Edit: useEdit(props),
     View: viewItems(view),
     Insert: [

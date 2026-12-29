@@ -55,14 +55,15 @@ export function Sheet({ editor, writing, menu, heading, zoom }: SheetProps): JSX
   };
   return (
     <S.Sheet
+      data-lesson-sheet
       // Under the last words there is only more of the page to write on.
       onClick={(event) =>
         event.target === event.currentTarget ? editor.commands.focus('end') : undefined
       }
     >
       {heading}
-      <Words onKeyDownCapture={onTyping}>
-        <EditorContent editor={editor} />
+      <Words data-lesson-words onKeyDownCapture={onTyping}>
+        <EditorContent data-lesson-body editor={editor} />
         <StartFrom editor={editor} writing={writing} menuOpen={menu.way !== null} />
         <AddMenu editor={editor} menu={menu} zoom={zoom} />
       </Words>

@@ -86,8 +86,8 @@ export default function PageWriter(props: PageWriterProps): JSX.Element {
   const again = () => setReading({ pageId: props.pageId, round: round + 1 });
   return (
     // The menu's Escape listener runs on document. Let the event reach it.
-    <Modal open hideBackdrop disableEscapeKeyDown aria-label={C.screen}>
-      <S.Screen role="dialog" aria-modal="true" aria-label={C.screen}>
+    <Modal open hideBackdrop disableEscapeKeyDown aria-label={C.screen} data-lesson-print>
+      <S.Screen data-lesson-print role="dialog" aria-modal="true" aria-label={C.screen}>
         <Reader key={round} {...props} pageId={pageId} round={round} onAgain={again} />
       </S.Screen>
     </Modal>
