@@ -419,6 +419,34 @@ it('ignores a disconnect reply for a link replaced while the request was pending
   expect(navigation.refresh).not.toHaveBeenCalled();
 });
 
+it('disconnects a replacement link while the first request is still pending', async () => {
+  const old = '2026-01-05T10:00:00.000Z';
+  const current = '2026-01-06T10:00:00.000Z';
+  const { rerender } = await open({ ...START, google: { since: old } });
+  let finish!: () => void;
+  vi.mocked(deleteMyGoogle)
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve(LOST);
+      }),
+    )
+    .mockResolvedValueOnce({ ok: true, data: START });
+  await click('Disconnect Google');
+  await click('Disconnect');
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...START, google: { since: current } },
+  });
+  rerender(await AccountPage({ searchParams: Promise.resolve({}) }));
+  await click('Disconnect Google');
+  await click('Disconnect');
+  await act(async () => finish());
+  expect(deleteMyGoogle).toHaveBeenCalledTimes(2);
+  expect(deleteMyGoogle).toHaveBeenNthCalledWith(1, old);
+  expect(deleteMyGoogle).toHaveBeenNthCalledWith(2, current);
+  expect(screen.getByText('Not connected')).toBeTruthy();
+});
+
 it('offers to disconnect a new Google link after the previous one was disconnected', async () => {
   const { rerender } = await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
   vi.mocked(deleteMyGoogle).mockResolvedValueOnce({ ok: true, data: START });

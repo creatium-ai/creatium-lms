@@ -55,21 +55,21 @@ function useCompletionFocus(state: LinkStatus) {
 export function useGoogleLink(seen?: string) {
   const router = useRouter();
   const leaveStale = useFreshAfterLeaving();
-  const sending = useRef(false);
+  const sending = useRef<number | null>(null);
   const { state, setState, dialog, setDialog, version } = useLinkStatus(seen);
   const status = useCompletionFocus(state);
   const leave = async (): Promise<void> => {
-    if (sending.current) {
+    const sentFor = version.current;
+    if (!seen || sending.current === sentFor) {
       return;
     }
-    sending.current = true;
-    const sentFor = version.current;
+    sending.current = sentFor;
     setDialog('busy');
-    const result = await disconnectGoogleAction().catch(() => 'unanswered' as const);
-    sending.current = false;
+    const result = await disconnectGoogleAction(seen).catch(() => 'unanswered' as const);
     if (sentFor !== version.current) {
       return;
     }
+    sending.current = null;
     setDialog('closed');
     setState(result);
     if (result === 'gone') {
