@@ -80,6 +80,7 @@ describe('organisation slugs', () => {
       name: 'Second',
       look,
       logo: { version: logo.version },
+      icon: null,
       signIn: null,
     });
     expect(await findOrganisationBySlug(t.db, 'first-1')).toStrictEqual({
@@ -87,6 +88,7 @@ describe('organisation slugs', () => {
       name: 'First',
       look: null,
       logo: null,
+      icon: null,
       signIn: null,
     });
     expect(await findOrganisationBySlug(t.db, 'First-1')).toBeUndefined();

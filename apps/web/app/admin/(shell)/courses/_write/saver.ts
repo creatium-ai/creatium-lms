@@ -1,4 +1,10 @@
-import { MAX_PAGE_EMBEDS, PageDocInput, type PageDoc, type SavedPage } from '@open-lms/contracts';
+import {
+  chaptersOf,
+  MAX_PAGE_EMBEDS,
+  PageDocInput,
+  type PageDoc,
+  type SavedPage,
+} from '@open-lms/contracts';
 import type { PageCalls } from './pages-client';
 import type { SaveState } from './write-copy';
 
@@ -7,6 +13,9 @@ export const RETRY_AFTER_MS = 5000;
 /** Once nobody is there to be told, it is not tried forever. */
 export const TRIES_AFTER_LEAVING = 3;
 const MAX_UNANSWERED = 10;
+
+const missingTitle = (doc: PageDoc) =>
+  doc.book && chaptersOf(doc).some((entry) => !entry.title.trim());
 
 export interface SaverOptions {
   /** The page to write over. Null: the first save makes a new one. */
@@ -48,6 +57,12 @@ export class Saver {
 
   write(doc: PageDoc): void {
     this.waiting = doc;
+    if (missingTitle(doc)) {
+      clearTimeout(this.timer);
+      this.trouble = 'missing_title';
+      this.options.onState(this.trouble);
+      return;
+    }
     this.options.onState('waiting');
     this.later(SAVE_AFTER_MS);
   }
@@ -66,6 +81,10 @@ export class Saver {
   /** Writes over what someone else saved meanwhile. */
   async keepMine(): Promise<void> {
     const theirs = this.page && (await this.options.calls.read(this.page.id));
+    if (theirs?.ok && theirs.data.doc.book && !this.waiting?.book) {
+      this.options.onState('now_book');
+      return;
+    }
     if (theirs?.ok) {
       this.page = { id: theirs.data.id, revision: theirs.data.revision };
     }
@@ -116,6 +135,9 @@ export class Saver {
   }
 
   private async send(doc: PageDoc): Promise<SaveState | null> {
+    if (missingTitle(doc)) {
+      return 'missing_title';
+    }
     const checked = PageDocInput.safeParse(doc);
     if (!checked.success) {
       if (doc.content.filter((part) => part.type === 'embed').length > MAX_PAGE_EMBEDS) {

@@ -1,10 +1,10 @@
 import 'server-only';
 import {
   CourseParams,
+  CoursePictureBody,
   CoverPhoto,
   LinkCompletionRule,
   LtiToolParams,
-  PictureBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
@@ -65,8 +65,12 @@ export const BROKEN = { kind: 'failed', requestId: null } as const;
  * The photo a new course starts with, also when nobody chose one: stored, so that a new name does
  * not change its picture later.
  */
-const photoFor = ({ coverPhoto, title }: z.infer<typeof Values>): CoverPhoto | undefined =>
-  coverPhoto || defaultPhotoOf(title)?.name;
+function photoFor({ coverPhoto, title }: z.infer<typeof Values>) {
+  return coverPhoto
+    ? { coverPhoto }
+    : // A company can have a picture made for each course nobody chose one for.
+      { coverPhoto: defaultPhotoOf(title)?.name, coverIsDefault: true };
+}
 
 /** The course is stored, so the pages that show it are drawn anew. */
 export function done(id: string, updatedAt?: string): SaveResult {
@@ -85,7 +89,7 @@ export async function addCourse(input: unknown): Promise<SaveResult> {
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const answer = await createCourse({ ...checked.body, coverPhoto: photoFor(values.data) });
+  const answer = await createCourse({ ...checked.body, ...photoFor(values.data) });
   if (answer.ok) {
     return done(answer.data.id);
   }
@@ -107,7 +111,7 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   const answer = await createToolCourse({
     ...checked.body,
     content,
-    coverPhoto: photoFor(values.data),
+    ...photoFor(values.data),
   });
   if (answer.ok) {
     return done(answer.data.id);
@@ -190,7 +194,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
 /** Sets the person's own picture for a course that is there. */
 export async function sendPicture(id: unknown, input: unknown): Promise<SaveResult> {
   const params = CourseParams.safeParse({ courseId: id });
-  const picture = PictureBody.safeParse(input);
+  const picture = CoursePictureBody.safeParse(input);
   if (!params.success || !picture.success) {
     return BROKEN;
   }
@@ -198,5 +202,5 @@ export async function sendPicture(id: unknown, input: unknown): Promise<SaveResu
   if (!answer.ok && answer.kind === 'conflict' && answer.companyLimit) {
     return { kind: 'no_picture', why: answer.companyLimit.message };
   }
-  return answer.ok ? done(answer.data.id) : failureOf(answer);
+  return answer.ok ? done(answer.data.id) : refusalOf(params.data.courseId, answer);
 }

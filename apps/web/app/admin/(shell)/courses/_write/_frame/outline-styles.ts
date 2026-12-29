@@ -1,5 +1,6 @@
 'use client';
 
+import { makerTokens } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
 import { WIDE } from './styles';
 
@@ -7,7 +8,6 @@ const outlineTitle = {
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
-  fontWeight: 550,
 };
 
 export const Outline = styled('nav')(({ theme }) => ({
@@ -17,7 +17,7 @@ export const Outline = styled('nav')(({ theme }) => ({
   overflow: 'auto',
   padding: 8,
   marginBottom: 8,
-  '& > div': outlineTitle,
+  '& > div': { ...outlineTitle, fontWeight: makerTokens.fontWeight.medium },
   '& > p': { color: theme.maker.text.secondary },
   '& > button': {
     font: 'inherit',
@@ -38,13 +38,13 @@ export const Outline = styled('nav')(({ theme }) => ({
     },
   },
   [WIDE]: {
-    gridColumn: 1,
+    gridColumn: 3,
     gridRow: 1,
     alignSelf: 'start',
     position: 'sticky',
     top: 152,
     maxWidth: 260,
-    marginRight: 14,
+    marginLeft: 14,
     maxHeight: 'calc(100dvh - 180px)',
   },
 }));

@@ -58,6 +58,19 @@ async function readable(asBook = false) {
 }
 
 describe('a lesson that is a page', () => {
+  it('refuses replacing a book with a plain page at the current revision', async () => {
+    const doc = bookDoc([{ id: 'first', title: 'One', level: 1, content: [] }]);
+    const { id, revision } = SavedPage.parse(
+      (await author.call('post', '/lesson-pages', { doc })).body,
+    );
+    const path = '/lesson-pages/' + id;
+    const result = await author.call('put', path, { revision, doc: pageDoc('Lost') });
+    expect(result.body).toMatchObject({
+      error: { code: 'validation_failed', message: expect.stringContaining('book') },
+    });
+    expect((await author.call('get', path)).body).toMatchObject({ revision, doc });
+  });
+
   it.each([false, true])(
     'is read with its picture and then immutable (book %s)',
     async (asBook) => {

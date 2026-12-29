@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { EditorContent } from '@tiptap/react';
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import type { JSX, KeyboardEvent, Ref, ReactNode } from 'react';
-import { Chapters } from './Chapters';
+import { ChapterTitle } from './Chapters';
 import { AddMenu } from './AddMenu';
 import { StartFrom } from './StartFrom';
 import type { AddMenuState } from './useAddMenu';
@@ -17,13 +17,13 @@ interface SheetProps {
   editor: Editor;
   writing: Writing;
   menu: AddMenuState;
-  heading?: ReactNode;
-  zoom?: number;
+  heading: ReactNode;
+  zoom: number;
 }
 
-type TitleProps = Pick<SheetProps, 'editor' | 'writing'> & { inputRef?: Ref<HTMLTextAreaElement> };
+type TitleProps = Pick<SheetProps, 'editor' | 'writing'> & { inputRef: Ref<HTMLTextAreaElement> };
 
-/** Both layouts edit the same lesson title. Enter takes the writer into the page. */
+/** Enter takes the writer into the page. */
 export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Element {
   const toWords = (event: KeyboardEvent) => {
     if (event.key === 'Enter') {
@@ -34,7 +34,7 @@ export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Elem
   return (
     <S.Title
       ref={inputRef}
-      autoFocus={writing.title === ''}
+      autoFocus={!writing.book.current && writing.title === ''}
       aria-label={C.title}
       placeholder={C.title}
       rows={1}
@@ -47,7 +47,7 @@ export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Elem
 }
 
 /** The page as the learner sees it, with a single editable title. */
-export function Sheet({ editor, writing, menu, heading, zoom = 1 }: SheetProps): JSX.Element {
+export function Sheet({ editor, writing, menu, heading, zoom }: SheetProps): JSX.Element {
   const onTyping = (event: KeyboardEvent) => {
     if (event.target instanceof Element && event.target.closest('[data-page-draft]')) {
       return;
@@ -61,8 +61,8 @@ export function Sheet({ editor, writing, menu, heading, zoom = 1 }: SheetProps):
         event.target === event.currentTarget ? editor.commands.focus('end') : undefined
       }
     >
-      {heading ?? <WriterTitle editor={editor} writing={writing} />}
-      <Chapters book={writing.book} editor={editor} />
+      {heading}
+      <ChapterTitle book={writing.book} />
       <Words onKeyDownCapture={onTyping}>
         <EditorContent editor={editor} />
         <StartFrom editor={editor} writing={writing} menuOpen={menu.way !== null} />

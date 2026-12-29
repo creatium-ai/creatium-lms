@@ -170,9 +170,20 @@ export const foundText = (at: number, count: number): string =>
 export const replacedText = (count: number): string => `${count} replaced`;
 
 export type SaveState =
-  'quiet' | 'waiting' | 'saved' | 'failed' | 'changed' | 'too_long' | 'too_many_embeds' | 'refused';
+  | 'missing_title'
+  | 'now_book'
+  | 'quiet'
+  | 'waiting'
+  | 'saved'
+  | 'failed'
+  | 'changed'
+  | 'too_long'
+  | 'too_many_embeds'
+  | 'refused';
 
 export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
+  missing_title: 'Give every chapter a title to save.',
+  now_book: 'Someone made this page a book. Copy your changes and reopen the book to edit it.',
   quiet: '',
   waiting: 'Saving…',
   saved: 'Saved',

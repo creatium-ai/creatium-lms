@@ -166,12 +166,22 @@ describe('its modules and lessons', () => {
       pictureIds: [pictureId],
       revision: 1,
     });
+    expect(
+      (
+        await savePage(
+          t.db,
+          org,
+          { id: copiedId ?? '', revision: 1 },
+          { doc: { type: 'doc', content: [] }, pictureIds: [] },
+        )
+      ).status,
+    ).toBe('book');
     await savePage(
       t.db,
       org,
       { id: copiedId ?? '', revision: 1 },
       {
-        doc: { type: 'doc', content: [] },
+        doc: sampleBook(),
         pictureIds: [],
       },
     );

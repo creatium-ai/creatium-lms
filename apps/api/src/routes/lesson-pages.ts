@@ -44,6 +44,8 @@ const REFUSALS: Record<Exclude<SavePageResult['status'], 'saved'>, () => ApiErro
     new ApiError('validation_failed', 'Some of the input is not valid', [
       { path: 'body.doc', message: 'A picture in it is not there' },
     ]),
+  book: () =>
+    new ApiError('validation_failed', 'A plain page cannot replace a book. Keep the chapters.'),
   changed: () =>
     new ApiError('page_changed', 'Someone else changed this page, so nothing was saved'),
   live: () => new ApiError('conflict', 'Learners are reading this page, so it stays as it is'),

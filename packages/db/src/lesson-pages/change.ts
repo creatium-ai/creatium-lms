@@ -20,7 +20,7 @@ export type SavedPageRow = Pick<LessonPageRow, 'id' | 'revision'>;
  */
 export type SavePageResult =
   | { status: 'saved'; page: SavedPageRow }
-  | { status: 'not_found' | 'no_such_picture' | 'changed' | 'live' };
+  | { status: 'not_found' | 'no_such_picture' | 'changed' | 'live' | 'book' };
 
 const saved = { id: lessonPages.id, revision: lessonPages.revision };
 
@@ -103,7 +103,7 @@ export const savePage = (
     await holdCourseOf(tx, organisationId, id);
     await holdOpenCompany(tx, organisationId, 'share');
     const [held] = await tx
-      .select(saved)
+      .select({ ...saved, isBook: sql<boolean>`${lessonPages.doc} ? 'book'` })
       .from(lessonPages)
       .where(ofOrganisation(organisationId, id))
       .for('no key update');
@@ -115,6 +115,9 @@ export const savePage = (
     }
     if (held.revision !== revision) {
       return { status: 'changed' };
+    }
+    if (held.isBook && !('book' in page.doc)) {
+      return { status: 'book' };
     }
     if (!(await holdPictures(tx, organisationId, page.pictureIds))) {
       return { status: 'no_such_picture' };

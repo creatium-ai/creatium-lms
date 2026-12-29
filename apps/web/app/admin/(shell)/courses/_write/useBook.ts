@@ -15,14 +15,16 @@ export function useBook(start: PageDoc, save: (doc: PageDoc) => void) {
     setId(next);
     announce('');
   };
+  const focus = useRef<'entry' | 'title' | null>(null);
   const plain = useRef(start);
   const latest = useRef(entries);
   const current = entries.find((entry) => entry.id === id);
-  const change = (next: Chapter[], chosen?: string) => {
+  const change = (next: Chapter[], chosen?: string, where: 'entry' | 'title' | null = null) => {
     latest.current = next;
     setEntries(next);
     save(bookDoc(next));
     if (chosen) {
+      focus.current = where;
       setId(chosen);
       const entry = numbered(next).find((e) => e.id === chosen)!;
       announce(entry.title + ', now ' + entry.number);
@@ -38,9 +40,10 @@ export function useBook(start: PageDoc, save: (doc: PageDoc) => void) {
   };
   const convert = () => {
     const first = newChapter(plain.current.content);
-    change([first], first.id);
+    change([first], first.id, 'title');
   };
   const page: PageDoc = current ? { type: 'doc', content: current.content } : start;
-  return { start: page, write, book: { entries, current, change, select, convert, message } };
+  const book = { entries, current, change, select, convert, message, focus };
+  return { start: page, write, book };
 }
 export type EditingBook = ReturnType<typeof useBook>['book'];

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { bookDoc } from '@open-lms/contracts';
 import { renderInTheme } from '../../../../test/render';
 import { Book } from '../Book';
@@ -15,6 +15,7 @@ const doc = bookDoc(
 );
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
 it('turns, focuses and announces, with confirmation only at the end', () => {
@@ -27,12 +28,41 @@ it('turns, focuses and announces, with confirmation only at the end', () => {
   expect(screen.queryByText('Confirm')).toBeNull();
   fireEvent.keyDown(window, { key: 'ArrowRight' });
   expect(document.activeElement?.textContent).toBe('1.1 Owls');
-  expect(screen.getByRole('status').textContent).toBe('1.1 Owls');
+  expect(screen.queryByRole('status')).toBeNull();
   expect(window.location.search).toBe('?chapter=' + doc.book?.chapters[1]?.id);
   fireEvent.click(screen.getByRole('button', { name: 'Next: 2 Fish' }));
   expect(screen.getByText('Confirm')).toBeTruthy();
   fireEvent.keyDown(window, { key: 'ArrowLeft' });
   expect(document.activeElement?.textContent).toBe('1.1 Owls');
+});
+it('folds the contents after choosing on a phone', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  renderInTheme(
+    <Book doc={doc} pictureAt={() => ''}>
+      Confirm
+    </Book>,
+  );
+  const summary = screen.getByText('Contents');
+  fireEvent.click(summary);
+  fireEvent.click(screen.getByText('1.1 Owls'));
+  expect(summary.closest('details')?.open).toBe(false);
+  expect(document.activeElement?.textContent).toBe('1.1 Owls');
+});
+it('prints the whole book in order and returns to the same chapter', () => {
+  window.history.replaceState(null, '', '/?chapter=owls');
+  renderInTheme(
+    <Book doc={doc} pictureAt={() => ''}>
+      Confirm
+    </Book>,
+  );
+  fireEvent(window, new Event('beforeprint'));
+  expect(screen.getAllByRole('heading').map((e) => e.textContent)).toEqual([
+    'Birds',
+    'Owls',
+    'Fish',
+  ]);
+  fireEvent(window, new Event('afterprint'));
+  expect(screen.getByRole('heading').textContent).toBe('1.1 Owls');
 });
 it.each([
   'input',

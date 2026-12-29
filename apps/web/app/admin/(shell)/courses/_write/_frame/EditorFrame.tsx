@@ -2,6 +2,7 @@
 
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { Chapters } from '../Chapters';
 import { Desk, type useDesk } from '../Desk';
 import { Sheet, WriterTitle } from '../Sheet';
 import type { Writing } from '../useWriting';
@@ -61,7 +62,14 @@ function Ruler(): JSX.Element {
   );
 }
 
-/** Only the position of the controls changes. The editor, saver and exit action are shared. */
+function columns(view: FrameView): CSSProperties {
+  return {
+    gridTemplateColumns: view.wide
+      ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
+      : undefined,
+  };
+}
+
 export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
   const view = useFrameView();
   const { editor, menu } = desk;
@@ -74,17 +82,16 @@ export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
           {out}
           <FrameMenus desk={desk} view={view} />
         </S.Top>
-        <Desk {...desk}>{view.wide ? <FrameToolbar desk={desk} view={view} /> : null}</Desk>
+        <Desk {...desk}>
+          <FrameToolbar desk={desk} view={view} />
+        </Desk>
         {view.ruler && <Ruler />}
       </S.Header>
-      <S.Workspace
-        style={{
-          gridTemplateColumns: view.wide
-            ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
-            : undefined,
-        }}
-      >
-        {view.outline && <Outline editor={editor} onClose={() => view.setOutline(false)} />}
+      <S.Workspace style={columns(view)}>
+        <Chapters book={writing.book} editor={editor} />
+        {view.outline && (
+          <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
+        )}
         <S.Paper style={{ zoom: 'var(--sheet-zoom)' }}>
           <Sheet
             editor={editor}

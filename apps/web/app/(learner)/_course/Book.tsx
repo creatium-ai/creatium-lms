@@ -1,40 +1,14 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
+import { Nav, Turns, Heading } from './book-styles';
 import { chaptersOf, numbered, type PageDoc } from '@open-lms/contracts';
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
-import { VisuallyHidden } from '../../admin/_ui/parts';
+import { ChevronLeftIcon, ChevronRightIcon } from '@open-lms/maker-ui';
+import { flushSync } from 'react-dom';
 import { PageBody } from '../../_page/PageBody';
 import { turnBy } from './book-keys';
 
-const Nav = styled('nav')(({ theme }) => ({
-  color: theme.maker.text.primary,
-  '& button, & summary': {
-    display: 'block',
-    width: '100%',
-    minHeight: 44,
-    textAlign: 'start',
-    font: 'inherit',
-    color: 'inherit',
-    cursor: 'pointer',
-    border: 0,
-    background: 'transparent',
-    padding: '8px 10px',
-    overflowWrap: 'anywhere',
-    borderRadius: 8,
-    '&:focus-visible': { outline: '2px solid ' + theme.maker.border.focused },
-    '&:hover, &[aria-current]': {
-      background: theme.maker.surface.overlay,
-      textDecoration: 'underline',
-    },
-  },
-  '& [aria-current]': { fontWeight: 700 },
-  '& summary': { display: 'list-item', boxSizing: 'border-box' },
-  '& small': { display: 'block', marginBlock: 12 },
-  '@media print': { display: 'none' },
-}));
-const Heading = styled('h2')({ overflowWrap: 'anywhere', scrollMarginBlockStart: 96 });
-
+const phone = () => window.matchMedia?.('(max-width: 600px)').matches;
 type Entries = ReturnType<typeof numbered>;
 const fromAddress = () => new URLSearchParams(window.location.search).get('chapter');
 
@@ -107,12 +81,10 @@ function Contents({
   at: number;
   open: (id: string) => void;
 }): JSX.Element {
-  const [expanded, setExpanded] = useState(
-    () => !window.matchMedia?.('(max-width: 600px)').matches,
-  );
+  const [expanded] = useState(() => !phone());
   return (
     <Nav aria-label="Book contents">
-      <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <details open={expanded}>
         <summary>Contents</summary>
         {entries.map((entry, i) => (
           <button
@@ -120,7 +92,12 @@ function Contents({
             key={entry.id}
             aria-current={i === at ? 'page' : undefined}
             style={{ paddingInlineStart: entry.level === 2 ? 32 : 10 }}
-            onClick={() => open(entry.id)}
+            onClick={(event) => {
+              if (phone()) {
+                event.currentTarget.closest('details')?.removeAttribute('open');
+              }
+              open(entry.id);
+            }}
           >
             {label(entry)}
           </button>
@@ -130,15 +107,35 @@ function Contents({
     </Nav>
   );
 }
+// Mount the other chapters only for print. Reading one must not load every embed.
+function usePrinting() {
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    const before = () => flushSync(() => setPrinting(true));
+    const after = () => setPrinting(false);
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+    };
+  }, []);
+  return printing;
+}
+
 export function Book({ doc, pictureAt, children }: Props): JSX.Element {
   const entries = numbered(chaptersOf(doc));
   const { at, current, heading, open } = useChapter(entries);
+  const printing = usePrinting();
+  if (printing) {
+    return <PageBody doc={doc} pictureAt={pictureAt} />;
+  }
   const before = entries[at - 1];
   const after = entries[at + 1];
   return (
     <>
       <Contents entries={entries} at={at} open={open} />
-      <VisuallyHidden role="status">{label(current)}</VisuallyHidden>
+
       <Heading ref={heading} tabIndex={-1}>
         {label(current)}
       </Heading>
@@ -147,18 +144,20 @@ export function Book({ doc, pictureAt, children }: Props): JSX.Element {
         doc={{ type: 'doc', content: current.content }}
         pictureAt={pictureAt}
       />
-      <Nav aria-label="Turn pages">
+      <Turns aria-label="Turn pages">
         {before && (
           <button type="button" onClick={() => open(before.id)}>
-            Previous: {label(before)}
+            <ChevronLeftIcon />
+            <span>Previous: {label(before)}</span>
           </button>
         )}
         {after && (
-          <button type="button" onClick={() => open(after.id)}>
-            Next: {label(after)}
+          <button data-next="" type="button" onClick={() => open(after.id)}>
+            <span>Next: {label(after)}</span>
+            <ChevronRightIcon />
           </button>
         )}
-      </Nav>
+      </Turns>
       {!after && children}
     </>
   );

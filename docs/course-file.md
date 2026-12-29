@@ -7,10 +7,13 @@ It is for keeping a copy of one course, and for taking it along. To save the who
 Both need the permission to manage courses (`courses.manage`), and both are in the
 [audit log](audit-log.md): who did it, and how many modules and items it was.
 
-| What                      | In the API                                                  |
-| ------------------------- | ----------------------------------------------------------- |
-| Download a course         | `GET /courses/{id}/export`, answers `application/zip`       |
-| Make a course from a file | `POST /courses/import`, takes the zip as the request's body |
+| What                      | In Admin                                 | In the API                                                  |
+| ------------------------- | ---------------------------------------- | ----------------------------------------------------------- |
+| Download a course         | The course, Details, **Download course** | `GET /courses/{id}/export`, answers `application/zip`       |
+| Make a course from a file | Courses, **New course**, **From a file** | `POST /courses/import`, takes the zip as the request's body |
+
+The file has the name of the course. The browser saves it while the LMS is still reading, so it can show
+how much is there, but not how much is left.
 
 ## What is in it
 
@@ -23,16 +26,6 @@ Both need the permission to manage courses (`courses.manage`), and both are in t
 it, so has the file. Give the file only to people who may see that.
 
 ## Books in written lessons
-
-In a draft, open the page editor and choose **Make a book**. The page becomes the first chapter.
-Choose **Add chapter**, edit its title and write as usual. Select a chapter to move it up or down
-or drag its handle. **Make subchapter** puts it under the preceding chapter. A chapter with children
-moves with them. Promote or move its children before making it a subchapter.
-
-Readers can choose a title in **Contents** or use **Previous** and **Next**.
-Left Arrow goes back and Right Arrow goes forward, without modifiers, outside controls that use
-those keys. Copy the address after turning to link to that chapter. A missing chapter opens the first.
-Readers confirm completion at the end. The whole book counts as one lesson.
 
 The file keeps the chapter order, titles and pictures in the page JSON. Its optional `book` index
 (version 1) gives each chapter a stable ID, a level (1 or 2) and the zero-based position of its
@@ -49,7 +42,8 @@ title heading. Use an LMS version that supports books to open or import one. A b
 - The link of a lesson to its item in the library. The lesson comes along with what it opens, and is on
   its own from then on: later changes to the item do not reach it.
 - Lessons that open an outside tool (LTI). A tool is registered in each LMS, so the new course does not
-  have them. The API names each in `toolsLeftOut`, with its module, so that someone can add them again.
+  have them. The page names each with its module, so that someone can add them again. In the API it is
+  `toolsLeftOut`.
 
 ## Bringing it in
 

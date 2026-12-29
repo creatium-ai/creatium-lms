@@ -43,6 +43,16 @@ describe('a call that works', () => {
     expect(url).toBe(`${BASE}/thing`);
   });
 
+  it('ends an API fetch when the calling route is closed', async () => {
+    const caller = new AbortController();
+    const send = answering(json(200, { name: 'a' }));
+    await callApi({ ...CALL, signal: caller.signal }, context(send));
+    const [, init] = sentTo(send);
+    expect(init.signal?.aborted).toBe(false);
+    caller.abort();
+    expect(init.signal?.aborted).toBe(true);
+  });
+
   it('is never cached and gives up after a set time', async () => {
     const send = answering(json(200, { name: 'a' }));
     await callApi(CALL, context(send));

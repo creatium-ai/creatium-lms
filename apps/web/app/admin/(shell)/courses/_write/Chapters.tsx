@@ -1,106 +1,66 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
-import { useEditorState } from '@tiptap/react';
+import { Panel, Name } from './chapter-styles';
 import type { Editor } from '@tiptap/core';
-import { MAX_CHAPTERS, MAX_CHAPTER_TITLE, numbered, type Chapter } from '@open-lms/contracts';
-import { useLayoutEffect, useRef, type JSX } from 'react';
+import { useEditorState } from '@tiptap/react';
+import { MAX_CHAPTER_TITLE, numbered, type Chapter } from '@open-lms/contracts';
+import { BookIcon, Button, IconButton } from '@open-lms/maker-ui';
+import { useId, useLayoutEffect, useRef, type JSX } from 'react';
 import { useDrag } from '../_modules/useDrag';
-import { changeLevel, dropChapter, family, groups, move } from './chapter-order';
-import { newChapter, type EditingBook } from './useBook';
-import { Field, Quiet } from './write-styles';
+import { dropChapter, groups } from './chapter-order';
+import { ChapterActions } from './ChapterActions';
+import type { EditingBook } from './useBook';
+import { Quiet, Bad } from './write-styles';
 
-const Area = styled('section')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  color: theme.maker.text.primary,
-  cursor: 'default',
-  marginBlockEnd: 16,
-  paddingBlock: 8,
-  borderBlock: '1px solid ' + theme.maker.border.default,
-  '& button': { minHeight: 44, minWidth: 44, color: 'inherit', overflowWrap: 'anywhere' },
-  '& [aria-current]': { fontWeight: 700, textDecoration: 'underline' },
-  '& [data-item]': { paddingInlineStart: 24 },
-  '& [data-moving]': { background: theme.maker.surface.overlay },
-  '& [data-entry]': {
-    display: 'grid',
-    gridTemplateColumns: '44px minmax(0,1fr)',
-    alignItems: 'center',
-    scrollMarginBlockStart: 120,
-  },
-  '& [data-entry] button': { textAlign: 'start' },
-  '& [role="status"]': { overflowWrap: 'anywhere' },
-  '& [data-list]': { maxHeight: '30vh', overflowY: 'auto' },
-  '& input': { width: '100%', minHeight: 44 },
-  '& button:disabled': { opacity: 0.5, cursor: 'default' },
-}));
-
-function remove(book: EditingBook, at: number) {
-  const { entries, change } = book;
-  const gone = family(entries, at);
-  const titles = numbered(entries)
-    .slice(at, at + gone.length)
-    .map((e) => e.number + ' ' + e.title)
-    .join(', ');
-  const reset = entries.length === gone.length ? ' This leaves one empty chapter.' : '';
-  if (!window.confirm('Delete ' + titles + ' and all their content?' + reset)) {
-    return;
+export function ChapterTitle({ book }: { book: EditingBook }): JSX.Element | null {
+  const { entries, current, change, focus } = book;
+  const input = useRef<HTMLInputElement>(null);
+  const error = useId();
+  useLayoutEffect(() => {
+    if (focus.current === 'title') {
+      focus.current = null;
+      input.current?.focus();
+      input.current?.select();
+    }
+  }, [current?.id, focus]);
+  if (!current) {
+    return null;
   }
-  const next = entries.filter((e) => !gone.includes(e));
-  if (!next.length) {
-    next.push(newChapter());
-  }
-  change(next, (next[at] ?? next.at(-1))!.id);
-}
-
-function Actions({ book }: { book: EditingBook }): JSX.Element {
-  const { entries, change, current } = book;
-  const at = entries.indexOf(current!);
-  const up = move(entries, at, -1);
-  const down = move(entries, at, 1);
-  const nested = changeLevel(entries, at);
-  const add = () => {
-    const entry = newChapter();
-    change([...entries, entry], entry.id);
-  };
-  const id = current!.id;
+  const invalid = !current.title.trim();
+  const rename = (title: string) =>
+    change(entries.map((e) => (e === current ? { ...e, title } : e)));
   return (
-    <div>
-      <Quiet type="button" onClick={add} disabled={entries.length >= MAX_CHAPTERS}>
-        Add chapter
-      </Quiet>
-      <Quiet type="button" disabled={up === entries} onClick={() => change(up, id)}>
-        Move up
-      </Quiet>
-      <Quiet type="button" disabled={down === entries} onClick={() => change(down, id)}>
-        Move down
-      </Quiet>
-      <Quiet type="button" disabled={nested === entries} onClick={() => change(nested, id)}>
-        {current!.level === 2 ? 'Make chapter' : 'Make subchapter'}
-      </Quiet>
-      <Quiet type="button" onClick={() => remove(book, at)}>
-        Delete chapter
-      </Quiet>
-    </div>
+    <>
+      <Name
+        ref={input}
+        aria-label="Chapter title"
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? error : undefined}
+        value={current.title}
+        maxLength={MAX_CHAPTER_TITLE}
+        onChange={(event) => rename(event.target.value)}
+      />
+      {invalid && <Bad id={error}>Enter a chapter title to save.</Bad>}
+    </>
   );
 }
 
 function List({ book }: { book: EditingBook }): JSX.Element {
-  const { entries, change, current, select, message } = book;
+  const { entries, change, focus } = book;
   const list = useRef<HTMLDivElement>(null);
-  const { drag, start } = useDrag(list, (d) => change(dropChapter(entries, d), d.key));
+  const drag = useDrag(list, (d) => change(dropChapter(entries, d), d.key, 'entry'));
   const rows = numbered(entries);
   useLayoutEffect(() => {
-    const chosen = list.current?.querySelector<HTMLButtonElement>('[aria-current]');
-    chosen?.focus();
-  }, [current?.id, message]);
+    if (focus.current === 'entry') {
+      focus.current = null;
+      list.current?.querySelector<HTMLButtonElement>('[aria-current]')?.focus();
+    }
+  });
   const row = (entry: Chapter) => (
-    <Entry
-      {...{ entry, drag, start, current, select }}
-      number={rows[entries.indexOf(entry)]!.number}
-    />
+    <Entry {...{ entry, drag, book }} number={rows[entries.indexOf(entry)]!.number} />
   );
   return (
-    <div ref={list} data-list="">
+    <div ref={list} data-list="" aria-label="Chapter order" role="group">
       {groups(entries).map(({ main, items }) => (
         <div key={main.id} data-module={main.id}>
           {row(main)}
@@ -115,74 +75,77 @@ function List({ book }: { book: EditingBook }): JSX.Element {
   );
 }
 
-type EntryProps = Pick<EditingBook, 'current' | 'select'> &
-  ReturnType<typeof useDrag> & { entry: Chapter; number: string };
-function Entry({ entry, drag, start, current, select, number }: EntryProps): JSX.Element {
+interface EntryProps {
+  entry: Chapter;
+  book: EditingBook;
+  drag: ReturnType<typeof useDrag>;
+  number: string;
+}
+function Entry({ entry, drag, book, number }: EntryProps): JSX.Element {
   const { id, title, level } = entry;
-
+  const active = book.current === entry;
+  const choose = () => {
+    if (!active) {
+      book.focus.current = 'entry';
+    }
+    book.select(id);
+  };
+  const shift = drag.drag?.key === id ? drag.drag.shift : 0;
   return (
-    <div data-entry="" data-moving={drag?.key === id || undefined}>
-      <Quiet
-        type="button"
-        style={{ touchAction: 'none' }}
-        aria-label={'Select or drag ' + number}
-        onPointerDown={(event) => start(event, { key: id, of: level === 1 ? 'module' : 'item' })}
-        onClick={() => select(id)}
+    <div
+      data-row=""
+      data-active={active || undefined}
+      style={{ transform: 'translateY(' + shift + 'px)' }}
+    >
+      <IconButton
+        style={{ touchAction: 'none', cursor: 'grab' }}
+        aria-label={'Drag to reorder or select chapter ' + number}
+        onPointerDown={(event) =>
+          drag.start(event, { key: id, of: level === 1 ? 'module' : 'item' })
+        }
+        onClick={choose}
       >
-        &#9776;
-      </Quiet>
-      <Quiet
-        type="button"
-        aria-current={current === entry ? 'true' : undefined}
-        onClick={() => select(id)}
-      >
-        {number} {title}
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+          {[6, 12, 18].map((y) => (
+            <g key={y}>
+              <circle cx="9" cy={y} r="1.6" />
+              <circle cx="15" cy={y} r="1.6" />
+            </g>
+          ))}
+        </svg>
+      </IconButton>
+      <Quiet type="button" aria-current={active ? 'true' : undefined} onClick={choose}>
+        {number} {title.trim() || 'Missing title'}
       </Quiet>
     </div>
   );
 }
 
-interface Props {
-  book: EditingBook;
-  editor: Editor;
-}
-export function Chapters({ book, editor }: Props): JSX.Element {
+export function Chapters({ book, editor }: { book: EditingBook; editor: Editor }): JSX.Element {
   const packed = useEditorState({
     editor,
     selector: ({ editor: open }) =>
       open.state.doc.content.content.some((node) => node.type.name === 'package'),
   });
-  const { entries, current, change, convert } = book;
   if (packed) {
-    return <p>Books cannot contain SCORM packages.</p>;
+    return <Panel>Books cannot contain SCORM packages.</Panel>;
   }
-  if (!current) {
+  if (!book.current) {
     return (
-      <Quiet type="button" onClick={convert}>
-        Make a book
-      </Quiet>
+      <Panel>
+        <Button fullWidth variant="secondary" startIcon={<BookIcon />} onClick={book.convert}>
+          Make a book
+        </Button>
+      </Panel>
     );
   }
-  function rename(title: string) {
-    change(entries.map((e) => (e === current ? { ...e, title } : e)));
-  }
   return (
-    <Area aria-label="Chapters">
-      <List book={book} />
-      <Actions book={book} />
-      <div role="status">{book.message}</div>
-      {book.entries.some((entry) => !entry.title.trim()) && (
-        <p>Enter a title for each chapter to save.</p>
-      )}
-      <label>
-        Chapter title
-        <Field
-          value={current.title}
-          maxLength={MAX_CHAPTER_TITLE}
-          aria-invalid={!current.title.trim() || undefined}
-          onChange={(event) => rename(event.target.value)}
-        />
-      </label>
-    </Area>
+    <Panel aria-label="Chapters">
+      <details open>
+        <summary>Chapters ({book.entries.length})</summary>
+        <List book={book} />
+        <ChapterActions book={book} />
+      </details>
+    </Panel>
   );
 }

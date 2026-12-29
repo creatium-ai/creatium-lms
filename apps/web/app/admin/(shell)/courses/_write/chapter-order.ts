@@ -53,6 +53,18 @@ export function move(entries: Chapter[], at: number, step: number): Chapter[] {
   );
 }
 
+export function insert(entries: Chapter[], at: number, entry: Chapter): Chapter[] {
+  const next = entries.slice();
+  let place = at + 1;
+  if (entry.level === 1 || entries[at]?.level === 1) {
+    while (next[place]?.level === 2) {
+      place += 1;
+    }
+  }
+  next.splice(place, 0, entry);
+  return next;
+}
+
 export function family(entries: Chapter[], at: number): Chapter[] {
   const row = groups(entries).find(({ main }) => main === entries[at]);
   return row ? [row.main, ...row.items] : entries.slice(at, at + 1);

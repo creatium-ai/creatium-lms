@@ -14,7 +14,7 @@ const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
   roleplay: 'Roleplay',
 };
 const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
-  page: 'Page',
+  page: 'Written lesson',
   lti: 'Outside tool',
   ...LINKED_LABEL,
 };
