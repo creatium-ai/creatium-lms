@@ -320,6 +320,29 @@ describe('saving', () => {
     expect(sendAssign).toHaveBeenCalledTimes(2);
   });
 
+  it('warns that leaving ends the asking, once the answer was lost', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(sendAssign).mockReturnValueOnce(new Promise(() => undefined));
+    const leave = async () => {
+      fireEvent.click(screen.getByRole('link', { name: /Your courses/ }));
+      return (await screen.findByRole('alertdialog')).textContent;
+    };
+    await checked(checkOf([row(2)]));
+    save();
+    await heading('Saving 1 assignment');
+    expect(await leave()).toContain('it is saved without this page');
+    cleanup();
+
+    vi.mocked(sendAssign).mockResolvedValue(refusal('unreachable'));
+    await checked(checkOf([row(2)]));
+    save();
+    await heading(C.FINDING_TITLE);
+    const said = await leave();
+    expect(said).toContain('If you leave, it stops asking');
+    expect(said).toContain('may not be saved');
+    expect(said).not.toContain('goes on');
+  });
+
   it('does not say that nothing was saved when only the later try found a change', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(sendAssign)

@@ -76,7 +76,10 @@ export function AssignScreen(): JSX.Element {
       </S.Steps>
       <VisuallyHidden role="status">{saidOf(stage)}</VisuallyHidden>
       {stage.kind === 'saving' || stage.kind === 'finding' ? (
-        <LeaveQuestion words={C.LEAVING} home={COURSES_PATH} />
+        <LeaveQuestion
+          words={stage.kind === 'finding' ? C.LEAVING_UNSURE : C.LEAVING}
+          home={COURSES_PATH}
+        />
       ) : null}
     </SmallCard>
   );

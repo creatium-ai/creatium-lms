@@ -166,9 +166,17 @@ export const ANOTHER = 'Assign from another file';
 
 export const LEAVING = {
   title: 'Leave while this is being saved?',
-  message: 'The saving goes on without this page, but you will not see its result here.',
+  message:
+    'If your file has reached the server, it is saved without this page. You will not see the result here.',
   confirmLabel: 'Leave',
   cancelLabel: 'Stay here',
+} as const;
+/** For after a lost answer, when only this page would send the file again. */
+export const LEAVING_UNSURE = {
+  ...LEAVING,
+  title: 'Leave before we know?',
+  message:
+    'This page asks whether your file was saved, and sends it again if it was not. If you leave, it stops asking, and the file may not be saved. To find out later, check the same file again: nobody gets a course twice.',
 } as const;
 
 const PROBLEMS: Readonly<Record<ImportFileProblem, string>> = {
