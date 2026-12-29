@@ -1,6 +1,8 @@
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, exists, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { connectorConnections } from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { stillWanted } from './sync.js';
 
 interface AppChange {
   provider: string;
@@ -52,6 +54,38 @@ export async function endOthers(tx: Transaction, organisationId: string, change:
         eq(connectorConnections.provider, change.provider),
         isNotNull(connectorConnections.userId),
         madeThroughAnother(change),
+      ),
+    );
+}
+
+/**
+ * Whether the provider refused the app itself for any of `these` connections. It is over once one of
+ * them could be read, or another through the same app.
+ */
+export function isAppRefused(db: Database, these: SQL | undefined): SQL<boolean> {
+  const refused = db
+    .select({ id: connectorConnections.id })
+    .from(connectorConnections)
+    .where(and(these, eq(connectorConnections.problem, 'app_refused'), stillWanted(db)));
+  return sql<boolean>`${exists(refused)}`;
+}
+
+/** The app was saved again, so those it was refused for are read at once and not in an hour. */
+export async function readRefusedAgain(
+  tx: Transaction,
+  organisationId: string,
+  provider: string,
+): Promise<void> {
+  await tx
+    .update(connectorConnections)
+    .set({ nextSyncAt: sql`now()` })
+    .where(
+      and(
+        eq(connectorConnections.organisationId, organisationId),
+        eq(connectorConnections.provider, provider),
+        eq(connectorConnections.problem, 'app_refused'),
+        // One that is being read now sees by itself that the app is newer.
+        isNull(connectorConnections.syncClaim),
       ),
     );
 }

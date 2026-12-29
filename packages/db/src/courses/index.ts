@@ -67,6 +67,7 @@ export { readMySummary, type MySummary } from './my-summary.js';
 export * from './package-leftovers.js';
 export { type Page } from './paging.js';
 export * from './person-courses.js';
+export * from './preview/index.js';
 export * from './progress-counts.js';
 export * from './progress.js';
 export { type AddSeen } from './seen.js';
