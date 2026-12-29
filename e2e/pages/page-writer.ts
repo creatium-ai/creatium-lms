@@ -18,7 +18,8 @@ export class PageWriter {
 
   /** Whether the words are kept, or what is in the way of it. */
   get note(): Locator {
-    return this.screen.getByRole('status');
+    // The chapters panel, a fieldset, tells of its own changes.
+    return this.screen.locator('[role="status"]:not(fieldset *)');
   }
 
   get tools(): Locator {
