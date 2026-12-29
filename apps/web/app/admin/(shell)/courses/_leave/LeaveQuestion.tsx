@@ -36,7 +36,7 @@ export function LeaveQuestion({ onLeave, ...wording }: LeaveQuestionProps): JSX.
 
 export interface LeaveUnsavedProps {
   isSaving: boolean;
-  leave: () => void;
+  leave?: () => void;
 }
 
 /** Asks before the page is left with changes that are not saved. */

@@ -10,6 +10,7 @@ import {
   type TableColumn,
 } from '@open-lms/maker-ui';
 import { useRef, useState } from 'react';
+import { AdminIcon } from '../../../_ui/AdminIcon';
 import { CalmTable, LastFact, Opener, OpenerLink } from '../../../_ui/calm-list';
 import { Card } from '../../../_ui/parts';
 import { notYetIn } from '../../../../_ui/not-yet-in';
@@ -148,7 +149,7 @@ export function Catalog({ view }: { view: View }) {
     <TeamsPage>
       <CatalogHead view={view} add={() => edit(null)} />
       <CatalogRows {...{ items, jobs, label, list }} rename={edit} />
-      {!items.length && <Empty name={name} status={pages.status} />}
+      {!items.length && <Empty view={view} name={name} status={pages.status} />}
       <ListEnd pages={{ ...pages, items }} moreLabel={'Show more ' + name} list={list} />
       {jobs && editing !== undefined && <JobEditor job={null} close={close} saved={created} />}
       {!jobs && editing !== undefined && (
@@ -158,11 +159,21 @@ export function Catalog({ view }: { view: View }) {
   );
 }
 
-function Empty({ name, status }: { name: string; status: string }) {
+const EMPTY = {
+  jobs: { icon: 'users', body: 'Add your first job title, then choose the skills it needs.' },
+  skills: { icon: 'bars', body: 'Add your first skill, then choose which job titles need it.' },
+} as const;
+
+function Empty({ view, name, status }: { view: View; name: string; status: string }) {
   if (status === 'loading') {
     return <Spinner label={'Loading ' + name} />;
   }
-  return status === 'loaded' ? <EmptyState title={'No ' + name + ' yet'} /> : null;
+  const { icon, body } = EMPTY[view];
+  return status === 'loaded' ? (
+    <Card>
+      <EmptyState icon={<AdminIcon name={icon} />} title={'No ' + name + ' yet'} body={body} />
+    </Card>
+  ) : null;
 }
 interface RowsProps {
   items: Row[];

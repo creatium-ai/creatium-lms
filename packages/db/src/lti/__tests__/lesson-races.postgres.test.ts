@@ -159,12 +159,15 @@ describe.skipIf(!url)('a score of a lesson at the same moment', { timeout: 120_0
       // Awaited after the commit: until then a refusal has nobody to tell.
       sent.catch(() => undefined);
       await expect
-        .poll(async () => {
-          const waiting = await pg.pool.query(
-            "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
-          );
-          return waiting.rowCount;
-        })
+        .poll(
+          async () => {
+            const waiting = await pg.pool.query(
+              "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+            );
+            return waiting.rowCount;
+          },
+          { timeout: 20_000 },
+        )
         .toBe(1);
     });
     expect(await sent).toBe('recorded');

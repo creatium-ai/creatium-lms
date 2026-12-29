@@ -73,6 +73,8 @@ export const CreateCourseBody = z
     coverPhoto: CoverPhoto.nullable().optional(),
     /** Its lessons open one after another. Says nothing about a course that is one thing. */
     inOrder: z.boolean().optional(),
+    /** Made by the page for one course. Sent again, no second course is made. */
+    key: z.guid().toLowerCase().optional(),
     /** Nobody chose that photo, so a picture made for the course may take its place. */
     coverIsDefault: z.boolean().optional(),
   })

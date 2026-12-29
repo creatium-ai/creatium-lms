@@ -191,7 +191,11 @@ export async function countMyCode(deps: MySignInDeps, me: Me): Promise<MySignIn>
 /**
  * End the current link. An older sign-in may do it too, and doing it twice is no fault.
  */
-export async function disconnectGoogle(deps: MySignInDeps, me: Me): Promise<MySignIn> {
+export async function disconnectGoogle(
+  deps: MySignInDeps,
+  me: Me,
+  since?: string,
+): Promise<MySignIn> {
   const moment = signInOf(me.principal);
   if (!moment?.subject) {
     throw notHere();
@@ -209,8 +213,10 @@ export async function disconnectGoogle(deps: MySignInDeps, me: Me): Promise<MySi
       throw error;
     }));
   const state = stateOf(await needOf(deps.db(), me.principal), moment, account);
-  if (await endGoogleLink(deps.db(), changing(me), subject)) {
+  if (await endGoogleLink(deps.db(), changing(me), subject, since)) {
     changed(me, 'person.google_unlinked');
+  } else if (since && (await googleSince(deps.db(), subject))) {
+    throw new ApiError('conflict', 'The Google link has changed. Refresh and try again.');
   }
   return state;
 }

@@ -473,6 +473,19 @@ describe('a Google account that opens it', () => {
   };
   const disconnect = (token: string) => ask('delete', '/me/google', token);
 
+  it('keeps the current Google link when a stale confirmation arrives', async () => {
+    const me = await connected({});
+    const current = (await read(me.token)).google!;
+    const remove = (since: string) =>
+      ask('delete', `/me/google?since=${encodeURIComponent(since)}`, me.token);
+    const old = new Date(Date.parse(current.since) - 1000).toISOString();
+    expect((await remove(old)).status).toBe(409);
+    expect((await read(me.token)).google).toEqual(current);
+    expect(await actions(me.userId)).toEqual(['person.google_linked']);
+    expect((await remove(current.since)).status).toBe(200);
+    expect((await read(me.token)).google).toBeUndefined();
+  });
+
   it('is still shown after turning off two-step sign-in', async () => {
     const me = await someone({ credentials: [OLD, otp()] }, { role: 'manager' });
     const { id: subject, email } = me.account;

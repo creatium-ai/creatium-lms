@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../test/connections';
 import { signedInAs } from '../../../../test/me';
@@ -166,4 +167,61 @@ it('leaves a Google disconnect unconfirmed until the settings are read again', a
   expect(navigation.refresh).not.toHaveBeenCalled();
   unmount();
   expect(navigation.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('discards an open confirmation when a new Google link replaces the old one', async () => {
+  answer([]);
+  vi.mocked(offersGoogle).mockResolvedValue(true);
+  vi.mocked(deleteMyGoogle).mockReset();
+  const google = (since: string) => ({ ok: true as const, data: { ...MINE, google: { since } } });
+  vi.mocked(readMySignIn).mockResolvedValueOnce(google('2026-01-05T10:00:00.000Z'));
+  const { rerender } = await open();
+  await userEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+  expect(await screen.findByRole('alertdialog')).toBeTruthy();
+
+  vi.mocked(readMySignIn).mockResolvedValueOnce(google('2026-01-06T10:00:00.000Z'));
+  rerender(await SettingsPage({ searchParams: Promise.resolve({}) }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(deleteMyGoogle).not.toHaveBeenCalled();
+  expect(screen.getByText('Connected')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+  expect(await screen.findByRole('alertdialog')).toBeTruthy();
+});
+
+it('keeps an uncertain disconnect after Escape, then shows only a confirmed result', async () => {
+  answer([]);
+  vi.mocked(offersGoogle).mockResolvedValue(true);
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...MINE, google: { since: '2026-01-05T10:00:00.000Z' } },
+  });
+  vi.mocked(deleteMyGoogle)
+    .mockReset()
+    .mockRejectedValueOnce(new Error('Lost response'))
+    .mockResolvedValueOnce({ ok: true, data: MINE });
+  const { rerender } = await open();
+  const card = within(screen.getByRole('region', { name: 'Sign-in' }));
+  const retry = card.getByRole('button', { name: 'Disconnect Google' });
+  const words = /could not confirm whether Google was disconnected/i;
+
+  await userEvent.click(retry);
+  await userEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+  await card.findByText(words);
+  await userEvent.click(retry);
+  await userEvent.keyboard('{Escape}');
+  expect(card.getByText(words)).toBeTruthy();
+  expect(card.queryByText('Connected')).toBeNull();
+  expect(deleteMyGoogle).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(document.activeElement).toBe(retry));
+
+  await userEvent.click(retry);
+  await userEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+  expect(document.activeElement).toBe(await card.findByText('Not connected'));
+  expect(deleteMyGoogle).toHaveBeenCalledTimes(2);
+
+  vi.mocked(readMySignIn).mockResolvedValueOnce({ ok: true, data: MINE });
+  rerender(await SettingsPage({ searchParams: Promise.resolve({}) }));
+  expect(card.getByText('Not connected')).toBeTruthy();
+  rerender(await SettingsPage({ searchParams: Promise.resolve({}) }));
+  expect(card.getByText('Connected')).toBeTruthy();
 });

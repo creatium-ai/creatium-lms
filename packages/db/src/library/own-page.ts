@@ -1,5 +1,7 @@
+import { eq } from 'drizzle-orm';
+import { lessonPageVersions } from '../schema.js';
 import { type Transaction } from '../audit.js';
-import { ownPages } from '../lesson-pages/copy.js';
+import { isPageTaken, ownPages } from '../lesson-pages/copy.js';
 import { type LibraryContentValues } from './types.js';
 
 /**
@@ -11,11 +13,13 @@ export async function withOwnPage(
   tx: Transaction,
   content: LibraryContentValues,
   itemId: string | null,
+  previous?: string | null,
 ): Promise<LibraryContentValues | undefined> {
   const { pageId } = content;
-  if (!pageId) {
-    return content;
+  const wanted = pageId ? [{ pageId, itemId }] : [];
+  const own = await ownPages(tx, wanted, previous ? [previous] : []);
+  if (own && previous && previous !== own[0] && !(await isPageTaken(tx, previous, itemId))) {
+    await tx.delete(lessonPageVersions).where(eq(lessonPageVersions.pageId, previous));
   }
-  const own = await ownPages(tx, [{ pageId, itemId }]);
-  return own && { ...content, pageId: own[0] };
+  return own && { ...content, pageId: own[0] ?? null };
 }

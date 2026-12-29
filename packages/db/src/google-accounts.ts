@@ -144,12 +144,24 @@ export async function googleSince(db: Database, subject: string): Promise<Date |
   return found?.since;
 }
 
-/** The person ends the link of their own account. False when there was none. */
-export function endGoogleLink(db: Database, actor: SignInActor, subject: string): Promise<boolean> {
+/** End only the confirmed link. The sign-in response exposes millisecond precision. */
+export function endGoogleLink(
+  db: Database,
+  actor: SignInActor,
+  subject: string,
+  since?: string,
+): Promise<boolean> {
   return db.transaction(async (tx) => {
     const gone = await tx
       .delete(googleAccounts)
-      .where(eq(googleAccounts.subject, subject))
+      .where(
+        and(
+          eq(googleAccounts.subject, subject),
+          since
+            ? sql`date_trunc('milliseconds', ${googleAccounts.createdAt}) = ${since}::timestamptz`
+            : undefined,
+        ),
+      )
       .returning({ subject: googleAccounts.subject });
     if (gone.length === 0) {
       return false;

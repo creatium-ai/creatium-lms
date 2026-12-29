@@ -22,7 +22,7 @@ interface RestoredNoticeProps {
 function RestoredNotice(props: RestoredNoticeProps): JSX.Element | null {
   const { course, heading, saving } = props;
   // While it is being saved, or right after that failed, the step itself says how it stands.
-  const uncertain = course.sent !== null && !saving;
+  const uncertain = course.sent !== null && course.courseId === null && !saving;
   const isThere = course.restored && course.courseId !== null;
   if (!course.restored && !uncertain) {
     return null;
