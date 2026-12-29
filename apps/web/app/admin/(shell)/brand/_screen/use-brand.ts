@@ -1,11 +1,10 @@
 'use client';
 
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
-import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useRef, useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook } from '../../../../_brand/palette';
 import { useFontDraft, type FontDraft } from '../_font/use-font-draft';
-import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import {
   changedPictures,
   changesIn,
@@ -15,18 +14,17 @@ import {
   partsOf,
   picturesAfter,
   picturesOf,
-  sendAll,
   type Choice,
   type OnSaved,
   type Part,
   type Picked,
 } from './brand-parts';
-import type { BrandFailure } from './change';
-import { COPY, wordsFor } from './copy';
+import { COPY } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
 import { useChoice } from './use-choice';
 import { usePictures, type Say } from './use-pictures';
+import { usePublish, usePublishEdits } from './use-publish';
 
 /** What was changed here and not saved. */
 export interface Unsaved {
@@ -61,10 +59,7 @@ export interface BrandDraft {
    */
   watchReads: () => () => Promise<boolean>;
   remove: (kind: PictureKind) => void;
-  /**
-   * True once nothing that was read is left to save. It does not wait for a file that is still
-   * being read: what is live is said at once.
-   */
+  /** True once nothing that was read is left to save. */
   publish: () => Promise<boolean>;
   /** As of now, also for a function that began before the last change. */
   isAllLive: () => boolean;
@@ -77,57 +72,6 @@ export interface BrandDraft {
 }
 
 type PartsNow = () => readonly Part[];
-
-const messageOf = (failure: BrandFailure, someSaved: boolean): NonNullable<Message> => ({
-  tone: 'failed',
-  text: wordsFor(failure, someSaved),
-  reload: failure.kind === 'company_changed' || failure.kind === 'icon_changed',
-  unsure: failure.kind === 'unreachable',
-});
-
-/** Sends the changes and tells what came of it. */
-function usePublish(
-  setMessage: Dispatch<SetStateAction<Message>>,
-  partsNow: PartsNow,
-  onSaved: OnSaved,
-) {
-  const leaveStale = useFreshAfterLeaving();
-  const [busy, setBusy] = useState(false);
-  /** Sent, and the answer is not here: not live yet, whatever was chosen since. */
-  const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
-  /** That an answer was lost. Until another one comes, nobody here knows what is live. */
-  const [unsure, setUnsure] = useState<Message>(null);
-  const publish = async (): Promise<boolean> => {
-    const parts = partsNow();
-    setBusy(true);
-    setOnWay(parts.map(({ of }) => of));
-    setMessage(null);
-    let someSaved = false;
-    const result = await sendAll(parts, (part, brand, sent) => {
-      someSaved = true;
-      setUnsure(null);
-      setOnWay((before) => before.filter((of) => of !== part.of));
-      onSaved(part, brand, sent);
-    });
-    setBusy(false);
-    setOnWay([]);
-    if (result?.kind === 'done') {
-      // Why another file could not be read, said meanwhile, is not lost.
-      setMessage((before) => before ?? { tone: 'done', text: COPY.published });
-      return partsNow().length === 0;
-    }
-    if (result) {
-      const failed = messageOf(result, someSaved);
-      setMessage(failed);
-      if (failed.unsure) {
-        setUnsure(failed);
-        leaveStale();
-      }
-    }
-    return result === null;
-  };
-  return { busy, onWay, unsure, publish };
-}
 
 type State = Pick<BrandDraft, 'changes' | 'changed' | 'liveTheme' | 'unsaved'>;
 
@@ -188,19 +132,22 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
  * The brand in use, what was changed here and not published, and what came of publishing.
  * `fallback` is the theme learners see while none was picked.
  */
-export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDraft {
+export function useBrand(
+  current: BrandView,
+  fallback: LearnerThemeId,
+  waitForPictures = false,
+): BrandDraft {
   const [message, setMessage] = useState<Message>(null);
-  const draft = useChosen(current, fallback, setMessage);
+  const edits = usePublishEdits(setMessage);
+  const draft = useChosen(current, fallback, edits.say);
   const { saved, chosen, pictures, waiting, partsNow, onSaved, font } = draft;
-  const { busy, onWay, unsure, publish } = usePublish(setMessage, partsNow, onSaved);
-
+  const { busy, onWay, unsure, publish } = usePublish({
+    setMessage,
+    partsNow,
+    onSaved,
+    beforeSend: waitForPictures ? edits.waitFor(pictures.pendingReads) : undefined,
+  });
   const inUse = choiceOf(saved, fallback);
-  const goBack = (next: Message) => {
-    chosen.change(inUse);
-    pictures.clear();
-    font.clear();
-    setMessage(next);
-  };
   const state = stateOf(chosen.choice, inUse, pictures.picked, changesIn(onWay, waiting));
   return {
     ...chosen.choice,
@@ -209,19 +156,38 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     ...state,
     message: message ?? (state.changed ? null : unsure),
     pictures: picturesOf(pictures.picked, saved),
-    setColor: (mainColor) => chosen.edit({ look: lookFor(mainColor, saved) }),
-    suggestColor: (color) =>
-      chosen.change({ ...chosen.now.current, look: lookFor(color, draft.live.current) }),
-    setTheme: (theme) => chosen.edit({ theme }),
-    pick: pictures.pick,
-    prepare: (kind, file) => pictures.prepare(kind, file, saved.iconVersion ?? 'none'),
-    watchReads: pictures.watchReads,
-    remove: pictures.remove,
+    ...brandActions(draft, edits, inUse, unsure),
     publish,
     isAllLive: () => partsNow().length === 0,
+  };
+}
+
+function brandActions(
+  { chosen, pictures, font, saved, live }: ReturnType<typeof useChosen>,
+  edits: ReturnType<typeof usePublishEdits>,
+  inUse: Choice,
+  unsure: Message,
+) {
+  const goBack = (next: Message) => {
+    chosen.change(inUse);
+    pictures.clear();
+    font.clear();
+    edits.track(edits.say)(next);
+  };
+  return {
+    setColor: (mainColor: string) => chosen.edit({ look: lookFor(mainColor, saved) }),
+    suggestColor: edits.track((color: string) =>
+      chosen.change({ ...chosen.now.current, look: lookFor(color, live.current) }),
+    ),
+    setTheme: (theme: LearnerThemeId) => chosen.edit({ theme }),
+    pick: pictures.pick,
+    prepare: (kind: PictureKind, file: File) =>
+      edits.prepare(pictures.prepare(kind, file, saved.iconVersion ?? 'none')),
+    watchReads: pictures.watchReads,
+    remove: pictures.remove,
     reset: () => goBack(null),
     undo: () => goBack(unsure ?? { tone: 'done', text: COPY.undone }),
-    putBack: (unsaved) => {
+    putBack: (unsaved: Unsaved) => {
       chosen.edit(unsaved.look ? { look: unsaved.look } : {});
       pictures.putBack(unsaved.pictures);
     },

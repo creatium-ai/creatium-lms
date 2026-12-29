@@ -62,6 +62,38 @@ describe('statements from content', () => {
     expect((await au.send('get', 'statements', { query })).body).toMatchObject({ id: said.id });
   });
 
+  it('returns only identifiers on request and retains the exact statement', async () => {
+    const au = await start(w, await seat(w));
+    const said = au.says('initialized');
+    const detail = {
+      'https://content.example.org/example': { name: 'Leave this as sent', id: 'opaque' },
+    };
+    const id = au.opened.named('activityId');
+    const statement = {
+      ...said,
+      actor: { ...said.actor, name: 'A test learner' },
+      verb: { ...said.verb, display: { en: 'Initialized' } },
+      object: { id, definition: { name: { en: 'Ladder safety' } } },
+      context: {
+        ...said.context,
+        extensions: { ...said.context?.extensions, ...detail },
+      },
+    };
+    expect((await au.post(statement)).status).toBe(200);
+
+    const query = { statementId: statement.id };
+    const exact = await au.send('get', 'statements', { query: { ...query, format: 'exact' } });
+    expect(exact.status).toBe(200);
+    expect(exact.body).toMatchObject(statement);
+    const projected = await au.send('get', 'statements', { query: { ...query, format: 'ids' } });
+    expect(projected.status).toBe(200);
+    expect(projected.body.actor).not.toHaveProperty('name');
+    expect(projected.body.verb).toEqual({ id: said.verb.id });
+    expect(projected.body.object).toEqual({ id });
+    expect(projected.body.context.extensions).toMatchObject(detail);
+    expect((await au.send('get', 'statements', { query })).body).toEqual(exact.body);
+  });
+
   it('are kept once when they are sent again, and refused when the same id says more', async () => {
     const au = await start(w, await seat(w));
     const batch = [au.says('initialized'), au.says('completed', COMPLETED)];
@@ -78,6 +110,10 @@ describe('statements from content', () => {
     await mine.post(said);
     const read = await theirs.send('get', 'statements', { query: { statementId: said.id } });
     expect(read.status).toBe(404);
+    const ids = await theirs.send('get', 'statements', {
+      query: { statementId: said.id, format: 'ids' },
+    });
+    expect(ids.status).toBe(404);
     expect((await theirs.post({ ...theirs.says('initialized'), id: said.id })).status).toBe(409);
     const forged = { ...theirs.says('initialized'), actor: said.actor };
     expect((await theirs.post(forged)).status).toBe(403);
