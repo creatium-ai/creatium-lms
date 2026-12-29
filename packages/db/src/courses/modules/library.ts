@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type ItemContentValues } from './values.js';
@@ -77,6 +77,8 @@ async function offered(tx: Transaction, organisationId: string, ids: string[]) {
         eq(libraryItems.organisationId, organisationId),
         inArray(libraryItems.id, ids),
         isNull(libraryItems.archivedAt),
+        // Packages need their pinned launchable copies, which this path does not create.
+        notInArray(libraryItems.kind, ['scorm', 'cmi5']),
       ),
     );
   return new Map(rows.map((row) => [row.id, row]));

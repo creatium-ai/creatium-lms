@@ -8,6 +8,8 @@ import {
   MIGRATIONS_FOLDER,
   openTestDb,
   seedOrganisation,
+  SQLSTATE,
+  sqlStateOf,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
 import { libraryItems, scormPackages } from '../../schema.js';
@@ -23,6 +25,7 @@ const scormHolder = (
   org: string,
   item: string,
   kind: 'scorm' | 'cmi5',
+  version: number,
   course: string | null = null,
 ) =>
   test.db.execute(sql`
@@ -30,7 +33,7 @@ const scormHolder = (
       (id, organisation_id, course_id, library_item_id, library_kind, version,
        scorm_version, title, launch_href, settings, file_count, total_bytes, storage_prefix)
     values
-      (${randomUUID()}, ${org}, ${course}, ${item}, ${kind}, 1,
+      (${randomUUID()}, ${org}, ${course}, ${item}, ${kind}, ${version},
        '1.2', 'Safety', 'index.html', '{}', 1, 10, 'scorm/fixture/')
   `);
 
@@ -45,11 +48,11 @@ it('requires exactly one owner, in the same organization and of the correct kind
       { organisationId: org, kind: 'cmi5', title: 'Safety', completionRule: 'content_reports' },
     ])
     .returning();
-  await expect(scormHolder(org, scorm.id, 'scorm')).resolves.toBeDefined();
-  await expect(scormHolder(org, scorm.id, 'scorm', course)).rejects.toThrow();
-  await expect(scormHolder(other, scorm.id, 'scorm')).rejects.toThrow();
-  await expect(scormHolder(org, cmi5.id, 'scorm')).rejects.toThrow();
-  await expect(scormHolder(org, cmi5.id, 'cmi5')).rejects.toThrow();
+  await expect(scormHolder(org, scorm.id, 'scorm', 1)).resolves.toBeDefined();
+  expect(await sqlStateOf(scormHolder(org, scorm.id, 'scorm', 2, course))).toBe(SQLSTATE.check);
+  expect(await sqlStateOf(scormHolder(other, scorm.id, 'scorm', 3))).toBe(SQLSTATE.foreignKey);
+  expect(await sqlStateOf(scormHolder(org, cmi5.id, 'scorm', 4))).toBe(SQLSTATE.foreignKey);
+  expect(await sqlStateOf(scormHolder(org, cmi5.id, 'cmi5', 5))).toBe(SQLSTATE.check);
 });
 
 it('retains course-owned packages through upgrade', async () => {

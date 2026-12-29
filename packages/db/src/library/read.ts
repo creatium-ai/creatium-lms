@@ -62,15 +62,23 @@ function isShownAs(kind: LibraryKindName) {
     : or(isKind, eq(libraryItems.activity, kind));
 }
 
-export const inLibrary = (organisationId: string, id: string) =>
-  and(eq(libraryItems.id, id), eq(libraryItems.organisationId, organisationId));
+export const inLibrary = (organisationId: string, id: string, kinds?: readonly LibraryKindName[]) =>
+  and(
+    eq(libraryItems.id, id),
+    eq(libraryItems.organisationId, organisationId),
+    kinds ? inArray(libraryItems.kind, [...kinds]) : undefined,
+  );
 
 export async function findLibraryItem(
   db: Database,
   organisationId: string,
   id: string,
+  kinds?: readonly LibraryKindName[],
 ): Promise<LibraryItemRecord | undefined> {
-  const [item] = await db.select(record).from(libraryItems).where(inLibrary(organisationId, id));
+  const [item] = await db
+    .select(record)
+    .from(libraryItems)
+    .where(inLibrary(organisationId, id, kinds));
   return item;
 }
 

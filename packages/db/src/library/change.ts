@@ -10,6 +10,7 @@ import { findLibraryItem, inLibrary } from './read.js';
 import {
   type LibraryContentValues,
   type LibraryItemChanges,
+  type LibraryKindName,
   type LibraryItemRecord,
   type LibraryItemRow,
   type NewLibraryItem,
@@ -58,11 +59,16 @@ export const addLibraryItem = (
   });
 
 /** The item as it is, held until the transaction ends. */
-async function held(tx: Transaction, actor: AuditActor, id: string) {
+async function held(
+  tx: Transaction,
+  actor: AuditActor,
+  id: string,
+  kinds?: readonly LibraryKindName[],
+) {
   const [item] = await tx
     .select()
     .from(libraryItems)
-    .where(inLibrary(actor.organisationId, id))
+    .where(inLibrary(actor.organisationId, id, kinds))
     .for('update');
   return item as LibraryItemRow | undefined;
 }
@@ -130,11 +136,11 @@ export const updateLibraryItem = (
   db: Database,
   actor: AuditActor,
   id: string,
-  sent: LibraryItemChanges,
+  { kinds, ...sent }: LibraryItemChanges & { kinds?: readonly LibraryKindName[] },
   seenUpdatedAt?: Date,
 ): Promise<LibraryItemRecord | 'changed_elsewhere' | 'no_such_tool' | 'no_such_page' | undefined> =>
   db.transaction(async (tx) => {
-    const item = await held(tx, actor, id);
+    const item = await held(tx, actor, id, kinds);
     if (!item) {
       return undefined;
     }
@@ -167,10 +173,14 @@ export const setLibraryItemArchived = (
   actor: AuditActor,
   id: string,
   archived: boolean,
+  kinds?: readonly LibraryKindName[],
 ): Promise<LibraryItemRecord | 'no_such_tool' | undefined> =>
   db.transaction(async (tx) => {
-    const item = await held(tx, actor, id);
-    if (item && (item.archivedAt !== null) !== archived) {
+    const item = await held(tx, actor, id, kinds);
+    if (!item) {
+      return undefined;
+    }
+    if ((item.archivedAt !== null) !== archived) {
       if (!archived && !(await hasItsTool(tx, item))) {
         return 'no_such_tool';
       }

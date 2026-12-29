@@ -8,6 +8,8 @@ import {
   seedLibraryItem,
   seedModule,
 } from '@open-lms/db/testing';
+import { eq } from 'drizzle-orm';
+import { schema } from '@open-lms/db';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
@@ -97,6 +99,41 @@ describe('POST /library-items', () => {
 });
 
 describe('GET /library-items', () => {
+  it('leaves package storage out of pages and ordinary item operations', async () => {
+    const label = `Hidden packages ${crypto.randomUUID()}`;
+    const item = await seedLibraryItem(w.db, w.org, { title: label });
+    const packages = await Promise.all(
+      (['scorm', 'cmi5'] as const).map((kind) =>
+        seedLibraryItem(w.db, w.org, {
+          kind,
+          title: label,
+          contentUrl: null,
+          completionRule: 'content_reports',
+        }),
+      ),
+    );
+
+    const res = await author.call(
+      'get',
+      `/library-items?search=${encodeURIComponent(label)}&limit=1`,
+    );
+    expect(res.status).toBe(200);
+    const page = LibraryList.parse(res.body);
+    expect(page.items.map(({ id }) => id)).toEqual([item]);
+    expect({ total: page.total, next: page.nextCursor }).toEqual({ total: 1, next: null });
+
+    for (const id of packages) {
+      const path = `/library-items/${id}`;
+      expect((await author.call('get', path)).status).toBe(404);
+      expect((await author.call('patch', path, { title: 'Changed' })).status).toBe(404);
+      expect((await author.call('post', `${path}/archive`)).status).toBe(404);
+      expect((await author.call('post', `${path}/restore`)).status).toBe(404);
+      expect(
+        await w.db.select().from(schema.libraryItems).where(eq(schema.libraryItems.id, id)),
+      ).toMatchObject([{ title: label, archivedAt: null }]);
+    }
+  });
+
   it('pages with the cursor it hands out, filters by kind and says the total', async () => {
     const titled = (n: number) => ({ title: `Paged ${n}` });
     for (const n of [1, 2, 3]) {
