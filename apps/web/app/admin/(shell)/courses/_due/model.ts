@@ -1,4 +1,4 @@
-import { MAX_DUE_DAYS, type DueDate } from '@open-lms/contracts';
+import { endOfDay, MAX_DUE_DAYS, type DueDate } from '@open-lms/contracts';
 
 /** What the due date fields hold while someone fills them in. */
 export interface DueDraft {
@@ -14,8 +14,6 @@ export const NO_DUE: DueDraft = { on: false, kind: 'fixed', date: '', days: '' }
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_LENGTH = 10;
 const WHOLE = /^\d+$/;
-// The pages show dates in UTC, so a date lasts until it ends there.
-const END_OF_DAY = 'T23:59:59.000Z';
 
 export function draftOf(due: DueDate): DueDraft {
   switch (due.kind) {
@@ -47,6 +45,6 @@ export function dueOf({ on, kind, date, days }: DueDraft, now = new Date()): Due
     const fits = WHOLE.test(days.trim()) && count >= 1 && count <= MAX_DUE_DAYS;
     return fits ? { kind, days: count } : null;
   }
-  const at = `${date}${END_OF_DAY}`;
+  const at = endOfDay(date);
   return DATE.test(date) && Date.parse(at) > now.getTime() ? { kind, at } : null;
 }
