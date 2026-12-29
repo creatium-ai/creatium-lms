@@ -3,6 +3,8 @@
 import type { DueDate } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { assignCourseAction, countAssignmentAction } from '../_actions/actions';
 import type { AssignResult, Audience, CountResult, Finishers } from '../_actions/assign';
 import { useDue } from '../_due/useDue';
@@ -76,7 +78,7 @@ export function useAssign(onAssigned: OnAssigned) {
   const { choice, count, choose, clear } = useChoice(() => setFailure(null));
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
-  const unsure = useRef(false);
+  const leaveStale = useFreshAfterLeaving();
 
   const save = async (): Promise<void> => {
     const by = due.read();
@@ -90,25 +92,17 @@ export function useAssign(onAssigned: OnAssigned) {
     sending.current = false;
     setSaving(false);
     if (result.kind === 'assigned') {
-      router.refresh();
+      refreshAfterChange(router);
       onAssigned(choice, result.created);
     } else {
-      unsure.current ||= result.kind === 'unreachable';
+      if (result.kind === 'unreachable') {
+        leaveStale();
+      }
       setFailure(result);
     }
   };
 
-  /**
-   * On leaving without a yes. A save that got no answer may be in the list by now. The page is not
-   * read again before this: while the LMS is down, that would take the popup and its message away.
-   */
-  const leave = (): void => {
-    if (unsure.current) {
-      router.refresh();
-    }
-  };
-
-  return { choice, count, due, failure, saving, choose, clear, save, leave };
+  return { choice, count, due, failure, saving, choose, clear, save };
 }
 
 export type Assign = ReturnType<typeof useAssign>;

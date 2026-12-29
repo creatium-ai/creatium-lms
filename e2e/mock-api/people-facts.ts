@@ -1,5 +1,5 @@
-// What only the people list says about a person: their teams, how far their courses are and when
-// they last learned. The real API reads these with the list, not with one person.
+// What the people list says about a person: their teams, how far their courses are and when they
+// last learned. One person has the same teams, and counts the courses (see `person-learning.ts`).
 import type { OrgUnitMemberList, Person, PersonLearning } from '@open-lms/contracts';
 import { UNITS, type Tree } from './org-tree-data.ts';
 import { covers, type Scope } from './org-tree-read.ts';

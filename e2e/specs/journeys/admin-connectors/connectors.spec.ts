@@ -120,4 +120,41 @@ test.describe('the connectors learners may use', () => {
     const actions = shell.main.getByRole('button', { name: 'Actions for Google Drive' });
     await expect(actions).toBeVisible();
   });
+
+  test('closing the form after no answer shows what was saved, and keeps the keyboard there', async ({
+    page,
+    signInAs,
+  }) => {
+    const shell = new AdminShellPage(page);
+    const button = (name: string) => shell.main.getByRole('button', { name, exact: true });
+    const dialog = page.getByRole('dialog');
+    const saveWithoutAnswer = async (save: string) => {
+      const answerAgain = await loseAnswers(page, PATH);
+      await dialog.getByLabel('Client ID').fill('example-client');
+      await dialog.getByLabel('Client secret').fill('example-word');
+      await dialog.getByRole('button', { name: save, exact: true }).click();
+      await expect(dialog.getByRole('alert')).toBeVisible();
+      await answerAgain();
+      const readAgain = page.waitForResponse((answer) => answer.url().includes(`${PATH}?_rsc`));
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await readAgain;
+      await expect(dialog).toBeHidden();
+    };
+    await signInAs('admin');
+    await shell.openShell(PATH);
+
+    await test.step('one that was there: its button is still there', async () => {
+      await button('Actions for Salesforce').click();
+      await page.getByRole('menuitem', { name: 'Edit' }).click();
+      await saveWithoutAnswer('Save');
+      await expect(button('Actions for Salesforce')).toBeFocused();
+    });
+
+    await test.step('a new one: its button is another by now', async () => {
+      await button('Connect Google Drive').click();
+      await saveWithoutAnswer('Connect');
+      await expect(button('Actions for Google Drive')).toBeFocused();
+      await expect(button('Connect Google Drive')).toHaveCount(0);
+    });
+  });
 });

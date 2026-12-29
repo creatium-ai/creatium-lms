@@ -229,19 +229,19 @@ describe('uploading a package into a module', () => {
   it('always says that learners of a published course get it right away', async () => {
     show();
     await openPackage('Practice');
-    expect(said()).toContain(P.published);
+    expect(said()).toContain(E.uploadLive);
     await press(E.cancel);
     rename('Before you start');
     await openPackage('Practice');
     expect(said()).toContain(E.packageSavesLive);
-    expect(said()).not.toContain(P.published);
+    expect(said()).not.toContain(E.uploadLive);
   });
 
   it('says so too when it replaces a package', async () => {
     show();
     await userEvent.click(button(E.itemActions('Data safety')));
     await userEvent.click(await screen.findByRole('menuitem', { name: E.replace }));
-    expect(said()).toContain(P.published);
+    expect(said()).toContain(E.uploadLive);
   });
 
   it('says nothing about learners while the course is a draft', async () => {
@@ -284,6 +284,14 @@ describe('uploading a package into a module', () => {
     rename('Before you start');
     await press(C.save);
     expect(sent()[0]).toMatchObject({ revision: 5 });
+  });
+
+  it('says that it went in where the next lesson is chosen', async () => {
+    show();
+    await choosePackage('Practice');
+    await screen.findByRole('heading', { name: P.doneTitle });
+    await press(E.another);
+    expect(screen.getByRole('dialog').textContent).toContain(`${NEW.title} added to Practice.`);
   });
 
   it('says how many lessons a package became, and goes to the first', async () => {

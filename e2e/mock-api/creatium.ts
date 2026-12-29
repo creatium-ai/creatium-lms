@@ -42,8 +42,14 @@ function save(token: string, raw: unknown): Answer {
 
 function check(token: string, raw: unknown): Answer {
   const { data } = CreatiumCheckBody.safeParse(raw);
-  const ending = data?.key?.slice(-4) ?? keys.get(token)?.lastFour;
-  if (!data || ending === undefined) {
+  if (!data) {
+    return wrongKey();
+  }
+  if (!data.key && isMoved(token, data.seenChangedAt)) {
+    return moved();
+  }
+  const ending = data.key?.slice(-4) ?? keys.get(token)?.lastFour;
+  if (ending === undefined) {
     return wrongKey();
   }
   return ok({ result: ending === REFUSED_ENDING ? 'key_refused' : 'ok' });

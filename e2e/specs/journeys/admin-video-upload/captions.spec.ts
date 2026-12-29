@@ -88,6 +88,28 @@ test('the result of replacing the last file comes into view', async ({
   await expect(courses.main.getByText(/^Line 1 of this file is not right/)).toBeInViewport();
 });
 
+test('a caption timing warning still confirms the upload', async ({ pageExpecting, signInAs }) => {
+  const page = await pageExpecting([]);
+  const courses = new CoursesPage(page);
+  await signInAs('author');
+  await courses.openCourse(COURSES.uploaded);
+  await courses.link('Captions').click();
+  await page.route('**/admin-api/videos/*/captions/de*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), warningLine: 2 } });
+  });
+  await courses.button(/^Language/).click();
+  await page.getByRole('option', { name: 'German', exact: true }).click();
+  const late = file('late.srt', '1\n99:00:00,000 --> 99:00:01,000\nLate\n');
+  await courses.main.locator('form input[type="file"]').setInputFiles(late);
+  await courses.button('Add captions').click();
+
+  await expect(
+    courses.main.getByText('German added. Line 2 starts past the estimated end of the video.'),
+  ).toBeVisible();
+  await expect(courses.button('Remove: German')).toBeVisible();
+});
+
 test('captions added with the answer lost are shown as the video has them', async ({
   pageExpecting,
   signInAs,

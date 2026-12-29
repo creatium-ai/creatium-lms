@@ -27,7 +27,13 @@ export async function creatiumKeySummary(db: Database, organisationId: string) {
       changedByEmail: users.email,
     })
     .from(creatiumKeys)
-    .leftJoin(users, eq(users.id, creatiumKeys.changedBy))
+    .leftJoin(
+      users,
+      and(
+        eq(users.id, creatiumKeys.changedBy),
+        eq(users.organisationId, creatiumKeys.organisationId),
+      ),
+    )
     .where(ofOrganisation(organisationId));
   return row as typeof row | undefined;
 }

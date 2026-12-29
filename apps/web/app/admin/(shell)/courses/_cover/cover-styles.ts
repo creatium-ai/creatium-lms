@@ -143,7 +143,15 @@ export const Choice = styled('label')(({ theme }) => ({
   '&:has(:disabled)': { cursor: 'default', opacity: 0.6 },
 }));
 
-export const Upload = styled('button')(({ theme }) => ({
+/** Under the pictures: whose key a picture is made with, and that it takes a while. */
+export const Note = styled('p')(({ theme }) => ({
+  ...theme.typography.caption,
+  margin: 0,
+  color: theme.maker.text.secondary,
+}));
+
+/** A tile that does something: upload a picture, or make one. */
+export const Tile = styled('button')(({ theme }) => ({
   ...theme.typography.caption,
   display: 'grid',
   placeItems: 'center',

@@ -15,6 +15,7 @@ import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 let world: World;
 let tool: TestTool;
 let admin: Actor;
+const COURSE_TITLE = 'Launch practice';
 
 beforeAll(async () => {
   tool = await testTool(() => world.server);
@@ -35,6 +36,7 @@ async function enrolledLearner() {
     platform: { clientId: string };
   };
   const courseId = await seedCourse(world.db, world.org, {
+    title: COURSE_TITLE,
     kind: 'lti',
     ltiToolId: toolId,
     contentUrl: `${TOOL}/launch?activity=7`,
@@ -93,7 +95,9 @@ describe('an LTI launch', () => {
 
     const claims = await tool.verifyIdToken(form.fields.id_token, clientId, nonce);
     expect(claims[lti.CLAIMS.messageType]).toBe('LtiResourceLinkRequest');
-    expect(claims[lti.CLAIMS.resourceLink]).toMatchObject({ id: courseId });
+    expect(claims[lti.CLAIMS.context]).toMatchObject({ id: courseId, title: COURSE_TITLE });
+    expect(claims[lti.CLAIMS.resourceLink]).toMatchObject({ id: courseId, title: COURSE_TITLE });
+    expect(claims[lti.CLAIMS.launchPresentation]).toEqual({ document_target: 'window' });
     expect(claims[lti.CLAIMS.ags]).toMatchObject({
       scope: [...lti.SUPPORTED_SCOPES],
       lineitems: `${LMS}/lti/contexts/${courseId}/line-items`,

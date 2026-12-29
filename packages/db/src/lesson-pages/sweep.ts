@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { openOrganisation } from '../company-access.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
+import { sweepVersions } from './versions.js';
 
 // 30 days in hours: a day is 23 or 25 of them when the clocks change where the database is.
 const KEPT = sql`interval '720 hours'`;
@@ -34,7 +35,8 @@ const unusedPages: Unused = {
  * `= any(picture_ids)`, each picture would read every page again. A null in a list is no picture.
  */
 const isOnNoPage = sql`not exists (
-  select 1 from (select organisation_id, unnest(picture_ids) as id from lesson_pages) shown
+  select 1 from (select organisation_id, unnest(picture_ids) as id from lesson_pages
+    union all select organisation_id, unnest(picture_ids) from lesson_page_versions) shown
   where shown.id = f.id and shown.organisation_id = f.organisation_id)`;
 
 export const unusedPictures: Unused = {
@@ -63,5 +65,6 @@ const sweep = (db: Database, { held, remove }: Unused): Promise<number> =>
  */
 export async function sweepPages(db: Database): Promise<{ pages: number; pictures: number }> {
   const pages = await sweep(db, unusedPages);
+  await sweepVersions(db);
   return { pages, pictures: await sweep(db, unusedPictures) };
 }

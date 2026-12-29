@@ -21,6 +21,7 @@ import {
   openUpload,
   seedThings,
   setApart,
+  storeFile,
   storeVideo,
   type Db,
   type Server,
@@ -227,6 +228,7 @@ export async function openTwoOrganisations(
   const before = await start();
   await openUpload(t.db, media, mine);
   await storeVideo(t.db, media, mine);
+  await storeFile(t.db, media, mine);
 
   /** Sends one request, reads what is asked of the rows after it, and undoes it. */
   async function undone<T>(server: Server, one: Ask, things: Things, after: (r: Reply) => T) {
@@ -255,6 +257,7 @@ export async function openTwoOrganisations(
   const theirs = await seedThings(t.db, theirOrg);
   await openUpload(t.db, media, theirs);
   await storeVideo(t.db, media, theirs);
+  await storeFile(t.db, media, theirs);
   await setApart(t.db, theirOrg);
   const tables = await organisationTables(t.db);
   await moveLast(t.db, tables, mineOrg);

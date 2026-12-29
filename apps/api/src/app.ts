@@ -21,9 +21,10 @@ import { type LaunchKey } from './modules/context/launch-keys.js';
 import { PICTURE_DEFAULTS, type PictureSettings } from './modules/course-picture/settings.js';
 import { type InviteSetup } from './invites/setup.js';
 import { registerManyLms } from './my-lms/register.js';
-import { registerVideoRoutes } from './videos/register.js';
+import { registerUploadRoutes, type LessonFileOptions } from './videos/register.js';
 import { registerWaysIn } from './my-lms/ways-in.js';
 import { type ReadinessChecks } from './readiness.js';
+import { type RunningWork } from './running-work.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { registerPageDraft } from './routes/page-draft.js';
 import { type MailAdmin } from './modules/mail-settings/settings.js';
@@ -67,7 +68,7 @@ import { type ScormContent } from './scorm/launch.js';
 import { type MoveInDeps } from './move-in/deps.js';
 import { type MediaStore } from './storage/media-store.js';
 
-export interface AppOptions {
+export interface AppOptions extends LessonFileOptions {
   db?: Database;
   readiness?: ReadinessChecks;
   authenticate?: Authenticate;
@@ -112,6 +113,8 @@ export interface AppOptions {
   mail?: MailAdmin;
   /** The ready courses each new company is given. Unset: only the built-in sample, on request. */
   sampleCourses?: SampleCourses;
+  /** Counts what the routes run, so a stop can wait for it. */
+  running?: RunningWork;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
   firstAdminPage?: FirstAdminPage;
 }
@@ -201,7 +204,8 @@ export function createApp(given: AppOptions = {}): Express {
 
   const authenticate = checkCompany(options.db, options.authenticate ?? signInNotWired);
   const log = logger ? logTo(logger) : silentLog;
-  const api = createApi(app, authenticate, log, checkNoMoveFinishing(options.db));
+  const mayChange = checkNoMoveFinishing(options.db);
+  const api = createApi(app, authenticate, log, mayChange, options.running);
   registerStatusRoutes(api, options.readiness, notWorking(options));
   registerLaunchRoutes(api, options);
   const signUp = registerManyLms(api, databaseOf(options), options, log);
@@ -216,7 +220,7 @@ export function createApp(given: AppOptions = {}): Express {
   registerMoveInRoutes(api, options.moveIn);
   registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);
   registerConnectors(api, options);
-  registerVideoRoutes(api, databaseOf(options), options);
+  registerUploadRoutes(api, databaseOf(options), options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);
   mountLti(app, lti);
   app.locals.routes = api.routes;

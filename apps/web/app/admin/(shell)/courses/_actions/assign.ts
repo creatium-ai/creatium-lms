@@ -46,7 +46,7 @@ export type CountResult = ({ kind: 'counted' } & EnrolmentRuleDryRun) | Circle |
 /** `created` is false when the course was assigned to them already. */
 export type AssignResult =
   { kind: 'assigned'; created: boolean } | { kind: 'past' } | Circle | Failure;
-export type UnassignResult = { kind: 'done' } | Failure;
+export type UnassignResult = { kind: 'done' } | { kind: 'due_moved' } | Failure;
 
 const NO_DUE = { kind: 'none' } as const;
 const BROKEN = { kind: 'failed', requestId: null } as const;
@@ -155,11 +155,21 @@ export async function assignCourse(
 }
 
 /** Takes the course from whoever a rule gives it to. */
-export async function unassignCourse(courseId: unknown, ruleId: unknown): Promise<UnassignResult> {
+export async function unassignCourse(
+  courseId: unknown,
+  ruleId: unknown,
+  rawDueWas: unknown,
+): Promise<UnassignResult> {
   const params = EnrolmentRuleParams.safeParse({ courseId, ruleId });
-  if (!params.success) {
+  const dueWas = DueDate.safeParse(rawDueWas);
+  if (!params.success || !dueWas.success) {
     return BROKEN;
   }
-  const answer = await deleteRule(params.data.courseId, params.data.ruleId);
-  return answer.ok ? { kind: 'done' } : failureOf(answer);
+  const answer = await deleteRule(params.data.courseId, params.data.ruleId, dueWas.data);
+  if (answer.ok) {
+    return { kind: 'done' };
+  }
+  return answer.kind === 'conflict' && answer.paths?.includes('query.dueWas')
+    ? { kind: 'due_moved' }
+    : failureOf(answer);
 }

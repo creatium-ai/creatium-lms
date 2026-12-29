@@ -89,10 +89,15 @@ export const changeDue = (
 export const deleteAssignment = (
   id: string,
   assignmentId: string,
+  dueWas: DueDate,
   session?: ApiSession,
 ): Promise<ApiResult<null>> =>
   callAdminApi(
-    { method: 'DELETE', path: assignmentOf(id, assignmentId), shape: z.null() },
+    {
+      method: 'DELETE',
+      path: `${assignmentOf(id, assignmentId)}?${new URLSearchParams({ dueWas: JSON.stringify(dueWas) })}`,
+      shape: z.null(),
+    },
     session,
   );
 

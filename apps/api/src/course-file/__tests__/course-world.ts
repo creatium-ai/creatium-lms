@@ -6,13 +6,18 @@ import { type CourseModules, ImportedCourse } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   type COACH_ITEM,
+  FILE_ITEM,
+  fileItem,
   PAGE_ITEM,
   pageDoc,
+  READY,
   type ROLEPLAY_ITEM,
   seedCourse,
   seedCourseFile,
   seedItem,
+  seedLessonFile,
   seedModule,
+  seedVideo,
   VIDEO_ITEM,
 } from '@open-lms/db/testing';
 import { eq } from 'drizzle-orm';
@@ -22,12 +27,19 @@ import request from 'supertest';
 import { type Actor, openWorld } from '../../__tests__/world.js';
 import { type AppOptions } from '../../app.js';
 import { cmi5Zip } from '../../cmi5/__tests__/cmi5-world.js';
+import {
+  docx,
+  pdf,
+  pptx,
+  SLIDES_TYPE,
+  WORD_TYPE,
+} from '../../lesson-files/__tests__/file-bytes.js';
 import { SETTINGS } from '../../scorm/__tests__/player-world.js';
 import { manifest12, SECOND_SCO, validEntries } from '../../scorm/package/__tests__/packages.js';
 import { buildZip } from '../../scorm/package/__tests__/zip-builder.js';
 import { listZip } from '../../scorm/package/zip.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
-import { mp4 } from '../../videos/probe/__tests__/media-bytes.js';
+import { mp4, webm } from '../../videos/probe/__tests__/media-bytes.js';
 import { COURSE_FILE_LIMITS } from '../limits.js';
 
 export const EMPTY = {
@@ -73,7 +85,9 @@ export const jsonIn = (files: ReadonlyMap<string, Buffer>, name = 'course.json')
   JSON.parse((files.get(name) ?? '').toString());
 
 /** The real app on real tables, with storage in memory, and courses that hold everything. */
-export async function openCourseWorld(options: Pick<AppOptions, 'videoLimits'> = {}) {
+export async function openCourseWorld(
+  options: Pick<AppOptions, 'videoLimits' | 'lessonFileMaxBytes' | 'lti'> = {},
+) {
   const media = memoryMediaStore();
   const w = await openWorld({ ...options, media, scorm: { store: media, settings: SETTINGS } });
 
@@ -187,6 +201,59 @@ export async function openCourseWorld(options: Pick<AppOptions, 'videoLimits'> =
     return courseId;
   }
 
+  /** An uploaded video that a lesson can play. */
+  async function film(courseId: string, fileName: string, bytes: Buffer, contentType: string) {
+    const about = { ...READY, fileName, byteSize: bytes.length, durationSeconds: 60 };
+    const values = { ...about, contentType: contentType as 'video/mp4' };
+    const { id, storageKey } = await seedVideo(w.db, w.org, courseId, values);
+    await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+    return id;
+  }
+
+  /** A course whose lessons play uploaded videos: two of them the same one, with captions. */
+  async function filmLessons(): Promise<string> {
+    const courseId = await seedCourse(w.db, w.org, { ...EMPTY, title: 'Films' });
+    const [first, second] = [
+      await module(courseId, 0, 'Watch'),
+      await module(courseId, 1, 'Again'),
+    ];
+    const shared = await film(courseId, 'intro.mp4', mp4(), 'video/mp4');
+    const other = await film(courseId, 'tour.webm', webm(), 'video/webm');
+    const captions = { videoId: shared, organisationId: w.org, language: 'de', vtt: VTT };
+    await w.db.insert(schema.videoCaptions).values(captions);
+    const plays = (videoId: string, completionPercent: number) => ({
+      ...fileItem(videoId),
+      ...{ durationSeconds: 60, completionPercent },
+    });
+    await seedItem(w.db, first, 0, plays(shared, 90));
+    await seedItem(w.db, first, 1, { title: 'A site' });
+    await seedItem(w.db, first, 2, plays(other, 80));
+    await seedItem(w.db, second, 0, plays(shared, 50));
+    return courseId;
+  }
+
+  /** An uploaded PDF, Word file or slide deck that a lesson can be. */
+  async function uploadedFile(fileName: string, bytes: Buffer, contentType?: string) {
+    const about = { fileName, byteSize: bytes.length, ...(contentType && { contentType }) };
+    const id = await seedLessonFile(w.db, w.org, about as { fileName: string });
+    const options = { length: bytes.length, contentType: 'application/octet-stream' };
+    await media.put(`lesson-files/${w.org}/${id}`, Readable.from([bytes]), options);
+    return { ...FILE_ITEM, fileId: id };
+  }
+
+  /** A course with a lesson of each type of file, and one more that shares the first. */
+  async function fileLessons(): Promise<string> {
+    const courseId = await seedCourse(w.db, w.org, { ...EMPTY, title: 'Papers' });
+    const [first, second] = [await module(courseId, 0, 'Read'), await module(courseId, 1, 'Again')];
+    const shared = await uploadedFile('Regeln für Brände.pdf', pdf());
+    await seedItem(w.db, first, 0, shared);
+    await seedItem(w.db, first, 1, { title: 'A site' });
+    await seedItem(w.db, first, 2, await uploadedFile('Plan.docx', docx(), WORD_TYPE));
+    await seedItem(w.db, first, 3, await uploadedFile('Talk.pptx', pptx(), SLIDES_TYPE));
+    await seedItem(w.db, second, 0, shared);
+    return courseId;
+  }
+
   return {
     ...w,
     media,
@@ -197,6 +264,8 @@ export async function openCourseWorld(options: Pick<AppOptions, 'videoLimits'> =
     wholeCourse,
     launchedCourse,
     videoCourse,
+    filmLessons,
+    fileLessons,
   };
 }
 export type CourseWorld = Awaited<ReturnType<typeof openCourseWorld>>;

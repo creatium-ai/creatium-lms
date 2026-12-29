@@ -1,4 +1,4 @@
-import { type AuthenticatedLaunch } from '@open-lms/db';
+import { type AuthenticatedLaunch, type ChoiceLaunch } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { type InstallMode } from '../modules/context/build-context-packet.js';
 
@@ -8,7 +8,10 @@ import { type InstallMode } from '../modules/context/build-context-packet.js';
  * `connected` (the context policy's mode): an internal-only install sends nothing about people
  * out, whatever a tool's settings say.
  */
-export function personFor(launch: AuthenticatedLaunch, mode: InstallMode): lti.LaunchPerson {
+export function personFor(
+  launch: AuthenticatedLaunch | ChoiceLaunch,
+  mode: InstallMode,
+): lti.LaunchPerson {
   if (mode !== 'connected') {
     return {};
   }
