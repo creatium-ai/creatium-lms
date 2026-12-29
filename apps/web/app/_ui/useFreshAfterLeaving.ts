@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef } from 'react';
+import { refreshAfterChange } from '../_update/old-page';
 import { useHasLeft } from './useHasLeft';
 
 /**
@@ -18,7 +19,7 @@ export function useFreshAfterLeaving(): () => void {
   useEffect(
     () => () => {
       if (isStale.current) {
-        router.refresh();
+        refreshAfterChange(router);
       }
     },
     [router],
@@ -26,7 +27,7 @@ export function useFreshAfterLeaving(): () => void {
   return useCallback(() => {
     isStale.current = true;
     if (hasLeft.current) {
-      router.refresh();
+      refreshAfterChange(router);
     }
   }, [router, hasLeft]);
 }

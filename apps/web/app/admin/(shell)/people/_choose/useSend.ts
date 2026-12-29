@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { merged, retryIds, type Answer } from './results';
 
 export type Step =
@@ -10,7 +11,7 @@ export type Step =
 export type Send = (
   ids: readonly string[],
   onProgress: (done: number) => void,
-) => Promise<Answer[]>;
+) => Promise<Answer[] | null>;
 
 /** Sends the chosen once, and afterwards only those that can end differently. */
 export function useSend(send: Send) {
@@ -27,8 +28,12 @@ export function useSend(send: Send) {
     setStep({ kind: 'running', done: 0, total });
     const answers = await send(ids, (done) => setStep({ kind: 'running', done, total }));
     running.current = false;
+    if (answers === null) {
+      setStep(step);
+      return;
+    }
     setStep({ kind: 'finished', answers: before ? merged(before, answers) : answers });
-    router.refresh();
+    refreshAfterChange(router);
   };
 
   return {
