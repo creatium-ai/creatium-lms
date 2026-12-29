@@ -116,7 +116,8 @@ test('who is invited in setup has the course that was picked there', async ({
   await page.keyboard.press('Enter');
   await page.waitForTimeout(READ_MS);
   await page.getByRole('button', { name: 'Send invites' }).click();
-  await expect(heading(page)).toHaveText('Your LMS is ready');
+  await expect(page.getByText('Invite sent')).toBeVisible();
+  await press(page, 'Continue', 'Your LMS is ready');
   await page.getByRole('link', { name: 'Open the sample course' }).click();
   await courses.openTab('People');
   await expect(page.getByRole('main')).toContainText('jo@example.org');

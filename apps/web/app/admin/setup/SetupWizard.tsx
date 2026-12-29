@@ -82,7 +82,7 @@ function useWizard(props: SetupWizardProps) {
   const steps = stepsFor(isNew, mail.settings !== null);
   const screen = screenFrom(params, saved, steps);
   // The address only has to survive a reload: it changes a moment after a click.
-  const [kept, setKept] = useState(() => ({ ...keptFrom(params), title: props.courseTitle }));
+  const [kept, setKept] = useState<Kept>(() => ({ ...keptFrom(params), title: props.courseTitle }));
   const heading = useHeadingFocus(screen);
   const brand = useSetupBrand(owner, props.brand, props.fallback, screen === 'ready');
   const name = useName({ company: organisationId, owner, setup: saved, onSaved: accept });
