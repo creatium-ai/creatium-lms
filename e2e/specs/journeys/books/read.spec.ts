@@ -13,7 +13,7 @@ test('read a book, return to a subchapter and finish the lesson', async ({ page,
   const finish = button('I have finished');
   const next = button('Next: 1.1 Needles');
   await expect(next).toBeVisible();
-  await expect(page.getByText('Written lesson', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Page', { exact: true }).first()).toBeVisible();
   await expectTouchTarget(next, 'Next chapter');
   await expect(finish).toHaveCount(0);
   await expectNoHorizontalOverflow(page);

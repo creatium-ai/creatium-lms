@@ -23,6 +23,76 @@ async function chapter(page: Page, action: string, title: string, text: string) 
   await words(page).fill(text);
 }
 
+async function holdPicture(page: Page) {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const url = '**/admin-api/lesson-pictures';
+  const data = await page.evaluate(
+    () => document.createElement('canvas').toDataURL().split(',')[1]!,
+  );
+  const buffer = Buffer.from(data, 'base64');
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(url + '/**', (route) =>
+    route.fulfill({ contentType: 'image/png', body: buffer }),
+  );
+  await page.route(
+    url,
+    async (route) => {
+      await waiting;
+      await route.fulfill({ json: { id } });
+    },
+    { times: 1 },
+  );
+  await writer(page)
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'oak.png', mimeType: 'image/png', buffer });
+  const status = writer(page).getByRole('status').filter({ hasText: 'Wait for the picture' });
+  await expect(status).toBeVisible();
+  await expect(button(page, 'Done')).toBeDisabled();
+  return async () => {
+    release();
+    await expect(words(page).locator('img')).toHaveCount(1);
+    await expect(status).toHaveCount(0);
+  };
+}
+
+test('keep the editor open until the picture reaches the right chapter', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('author');
+  const modules = new ModulesPage(page);
+  await modules.open(COURSES.divided);
+  await modules.courses.startItem(DIVIDED.basics, 'Page');
+  await writer(page).getByRole('textbox', { name: 'Title', exact: true }).fill(name);
+  const uploaded = await holdPicture(page);
+  await expect(button(page, 'Make a book')).toBeDisabled();
+  await uploaded();
+  await button(page, 'Make a book').click();
+  await writer(page).getByLabel('Chapter title').fill('Leaves');
+  await chapter(page, 'Add chapter', 'Bark', 'Follow the ridges with your fingers.');
+  const added = await holdPicture(page);
+  for (const action of [
+    '1 Leaves',
+    'Move up',
+    'Make subchapter',
+    'Delete chapter',
+    'Add chapter',
+    'Add subchapter',
+    'Drag to reorder or select chapter 1',
+  ]) {
+    await expect(button(page, action)).toBeDisabled();
+  }
+  await expectNoHorizontalOverflow(page);
+  await added();
+  await button(page, '1 Leaves').click();
+  await expect(words(page).locator('img')).toHaveCount(1);
+  await button(page, '2 Bark').click();
+  await expect(words(page).locator('img')).toHaveCount(1);
+});
+
 test('write, organize and reopen a book', async ({ page, signInAs }) => {
   await signInAs('author');
   const modules = new ModulesPage(page);

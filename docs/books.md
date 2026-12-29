@@ -1,7 +1,9 @@
 # Write a book with chapters
 
-Open a Page lesson in a draft course and choose **Make a book**. Your words become the first
+Open a **Page** lesson in a draft course and choose **Make a book**. Your words become the first
 chapter. Give it a title and write as usual. Every chapter needs a title before the book can save.
+
+You can’t turn a book back into a plain page. Switching chapters clears your undo history, so undo any changes you don’t want before you switch.
 
 - **Add chapter** inserts a chapter after the selected chapter and its subchapters.
 - **Add subchapter** adds a section one level below a chapter.

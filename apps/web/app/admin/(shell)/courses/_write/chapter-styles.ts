@@ -17,11 +17,12 @@ const responsive = {
   },
 } as const;
 
-export const Panel = styled('section')(({ theme }) => ({
+export const Panel = styled('fieldset')(({ theme }) => ({
   ...theme.typography.bodySm,
   minWidth: 0,
   alignSelf: 'start',
-  marginBottom: 8,
+  margin: '0 0 8px',
+  '&:disabled button': { pointerEvents: 'none', opacity: 0.55 },
   background: theme.maker.surface.card,
   border: '1px solid ' + theme.maker.border.default,
   borderRadius: 16,

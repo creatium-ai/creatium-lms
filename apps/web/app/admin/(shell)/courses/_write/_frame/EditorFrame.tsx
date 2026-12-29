@@ -88,7 +88,7 @@ export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
         {view.ruler && <Ruler />}
       </S.Header>
       <S.Workspace style={columns(view)}>
-        <Chapters book={writing.book} editor={editor} />
+        <Chapters book={writing.book} editor={editor} isAdding={desk.isAdding} />
         {view.outline && (
           <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
         )}

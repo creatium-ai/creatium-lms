@@ -128,7 +128,7 @@ export function Book({ doc, pictureAt, children }: Props): JSX.Element {
   const { at, current, heading, open } = useChapter(entries);
   const printing = usePrinting();
   if (printing) {
-    return <PageBody doc={doc} pictureAt={pictureAt} />;
+    return <PageBody doc={doc} pictureAt={pictureAt} pictureLoading="eager" />;
   }
   const before = entries[at - 1];
   const after = entries[at + 1];

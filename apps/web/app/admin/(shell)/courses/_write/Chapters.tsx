@@ -121,7 +121,13 @@ function Entry({ entry, drag, book, number }: EntryProps): JSX.Element {
   );
 }
 
-export function Chapters({ book, editor }: { book: EditingBook; editor: Editor }): JSX.Element {
+interface ChapterProps {
+  book: EditingBook;
+  editor: Editor;
+  isAdding: boolean;
+}
+
+export function Chapters({ book, editor, isAdding }: ChapterProps): JSX.Element {
   const packed = useEditorState({
     editor,
     selector: ({ editor: open }) =>
@@ -130,22 +136,23 @@ export function Chapters({ book, editor }: { book: EditingBook; editor: Editor }
   if (packed) {
     return <Panel>Books cannot contain SCORM packages.</Panel>;
   }
-  if (!book.current) {
-    return (
-      <Panel>
+  return (
+    <Panel aria-label="Chapters" disabled={isAdding}>
+      <div role="status">
+        {isAdding &&
+          'Wait for the picture to finish uploading before changing chapters or closing the editor.'}
+      </div>
+      {book.current ? (
+        <details open>
+          <summary>Chapters ({book.entries.length})</summary>
+          <List book={book} />
+          <ChapterActions book={book} />
+        </details>
+      ) : (
         <Button fullWidth variant="secondary" startIcon={<BookIcon />} onClick={book.convert}>
           Make a book
         </Button>
-      </Panel>
-    );
-  }
-  return (
-    <Panel aria-label="Chapters">
-      <details open>
-        <summary>Chapters ({book.entries.length})</summary>
-        <List book={book} />
-        <ChapterActions book={book} />
-      </details>
+      )}
     </Panel>
   );
 }
