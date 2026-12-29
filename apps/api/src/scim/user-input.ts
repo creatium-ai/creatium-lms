@@ -2,7 +2,15 @@ import { z } from 'zod';
 import { NewPersonBody, wholeCharacters } from '@open-lms/contracts';
 import { type ScimAttributes } from '@open-lms/db';
 import { attributeValue } from './invalid-values.js';
-import { type NameCheck, NameParts, patchedName, PersonName, PersonNameIfAny } from './names.js';
+import {
+  checkDisplayName,
+  fullName,
+  type NameCheck,
+  NameParts,
+  patchedName,
+  PersonName,
+  PersonNameIfAny,
+} from './names.js';
 import {
   attributePath,
   attributes,
@@ -49,14 +57,6 @@ const Input = attributes({
   active: Active.optional(),
 });
 
-function fullName(name: ScimAttributes['name']) {
-  if (!name) {
-    return null;
-  }
-  const joined = [name.givenName, name.familyName].filter(Boolean).join(' ');
-  return name.formatted ?? (joined || null);
-}
-
 function workEmail(emails: z.infer<typeof Emails>, userName: string) {
   const work = emails.find((email) => email.type === 'work');
   const primary = emails.find((email) => email.primary);
@@ -84,7 +84,7 @@ export function userInput(body: unknown, defaultActive = true): ScimAttributes {
 const EMAIL_PATH = /^emails(?:\[\s*type\s+eq\s*"work"\s*\])?(?:\.value)?$/;
 const invalidPath = () => new ScimError(400, 'invalidPath', 'Unsupported User attribute path');
 
-type Draft = z.infer<typeof Input> & NameCheck;
+type Draft = z.infer<typeof Input> & NameCheck & { displayNameCheck: NameCheck };
 type Op = ReturnType<typeof patchOperations>[number]['op'];
 
 function setName(draft: Draft, path: string, op: Op, value: unknown) {
@@ -169,7 +169,7 @@ function apply(draft: Draft, op: Op, path: string, value: unknown) {
     case 'displayname':
       draft.displayName = remove
         ? null
-        : patchedName(draft, 'displayName', value, draft.displayName);
+        : patchedName(draft.displayNameCheck, 'displayName', value, draft.displayName);
       return;
     case 'active':
       // Taking the flag away says neither on nor off, so it turns nobody on or off.
@@ -192,6 +192,7 @@ export function userPatch(existing: ScimAttributes, body: unknown): ScimAttribut
     // Keep the stored address ahead of added primary addresses unless a work email is supplied.
     emails: [{ value: existing.email, primary: true }],
     displayName: existing.displayName,
+    displayNameCheck: {},
   };
   for (const { op, path, value } of patchOperations(body)) {
     if (path) {
@@ -208,8 +209,11 @@ export function userPatch(existing: ScimAttributes, body: unknown): ScimAttribut
       apply(draft, op, field, data);
     }
   }
-  if (draft.active !== false) {
-    draft.checkName?.();
+  if (draft.active === false) {
+    return userAttributes(draft, existing.active);
   }
-  return userAttributes(draft, existing.active);
+  draft.checkName?.();
+  const changed = userAttributes(draft, existing.active);
+  checkDisplayName(draft.displayNameCheck, changed, existing);
+  return changed;
 }

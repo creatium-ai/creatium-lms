@@ -13,6 +13,22 @@ it('preserves an existing name part only on an explicit final disable', () => {
   expect(() => patch(off, { ...name, value: 7 })).toThrow();
 });
 
+it('ignores an invisible display name only alongside another effective edit', () => {
+  const userName = 'login@example.test';
+  const start = userInput({ userName, displayName: 'Ada', active: false });
+  const patch = (value: object) =>
+    userPatch(start, {
+      Operations: [{ op: 'replace', value: { displayName: '\u200b', ...value } }],
+    });
+  expect(patch({ active: true })).toMatchObject({ active: true, displayName: 'Ada' });
+  expect(() => patch({ userName })).toThrow(
+    expect.objectContaining({ issues: [expect.objectContaining({ path: ['displayName'] })] }),
+  );
+  expect(() => patch({ userName: 42 })).toThrow(
+    expect.objectContaining({ issues: [expect.objectContaining({ path: ['userName'] })] }),
+  );
+});
+
 it('defaults active on POST and keeps the current value on PUT unless supplied', () => {
   const body = { userName: 'login@example.test' };
   expect(userInput(body).active).toBe(true);

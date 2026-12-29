@@ -557,6 +557,28 @@ describe('a name from the directory that nobody can see', () => {
     });
   });
 
+  it('keeps the stored display name when a directory reactivates the account', async () => {
+    const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
+    await patch(body.id, { op: 'replace', value: { active: false } }).expect(200);
+    const on = await patch(body.id, {
+      op: 'replace',
+      value: { active: true, displayName: UNSEEN },
+    }).expect(200);
+    expect(on.body).toMatchObject({ active: true, displayName: 'Ada' });
+    expect(await personRow(t, body.id)).toMatchObject({ status: 'invited', displayName: 'Ada' });
+  });
+
+  it('keeps the stored display name when a directory changes the work email', async () => {
+    const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
+    const work = email();
+    const changed = await patch(body.id, {
+      op: 'replace',
+      value: { displayName: UNSEEN, emails: [{ type: 'work', value: work }] },
+    }).expect(200);
+    expect(changed.body).toMatchObject({ displayName: 'Ada', emails: [{ value: work }] });
+    expect(await personRow(t, body.id)).toMatchObject({ email: work, displayName: 'Ada' });
+  });
+
   it('does not stand in the way of another change when it is from before', async () => {
     const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
     await t.db.execute(sql`update users set display_name = ${UNSEEN} where id = ${body.id}`);

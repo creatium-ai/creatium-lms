@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { canBeSeen, NewPersonBody } from '@open-lms/contracts';
+import { type ScimAttributes } from '@open-lms/db';
 import { attributeValue } from './invalid-values.js';
 import { attributes } from './protocol.js';
 
@@ -39,6 +41,31 @@ export function patchedName<T extends string | null | undefined>(
     }
   }
   return attributeValue(field, PersonName, value);
+}
+
+export function fullName(name: ScimAttributes['name']) {
+  if (!name) {
+    return null;
+  }
+  const joined = [name.givenName, name.familyName].filter(Boolean).join(' ');
+  return name.formatted ?? (joined || null);
+}
+
+/** An invisible display name counts as omitted beside a real edit. */
+export function checkDisplayName(
+  pending: NameCheck,
+  current: ScimAttributes,
+  existing: ScimAttributes,
+) {
+  if (!pending.checkName) {
+    return;
+  }
+  const unchanged = (Object.keys(current) as (keyof ScimAttributes)[]).every((key) =>
+    isDeepStrictEqual(current[key], existing[key]),
+  );
+  if (unchanged) {
+    pending.checkName();
+  }
 }
 
 const Part = z.preprocess(sentName, displayName.optional()).optional();
