@@ -126,8 +126,8 @@ export const returnsWarning = (count: number): string =>
     : `On ${number(count)} lines, saving gives back a course that was taken from the person. Check them below.`;
 export const daysWarning = (count: number): string =>
   count === 1
-    ? 'On 1 line, a date in the file is not used, because the person has the course already.'
-    : `On ${number(count)} lines, a date in the file is not used, because these people have the course already.`;
+    ? 'On 1 line, a date in the file does not count now, because the person has the course already.'
+    : `On ${number(count)} lines, a date in the file does not count now, because these people have the course already.`;
 
 export function saveLabel(counts: Counts): string {
   const main = `Save ${assignments(toSave(counts))}`;

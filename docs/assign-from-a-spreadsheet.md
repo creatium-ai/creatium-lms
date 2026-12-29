@@ -24,8 +24,9 @@ ben@example.com,Fire safety,2027-01-31,2027-06-30
 | `access ends` | No     | The last day they can open the course                                        |
 
 - Dates are used for new assignments only. To change one, open the course and go to its **People** tab.
-- [The earliest due date counts](course-due-dates.md). When a group or team makes the course due earlier, the page says which
-  day that is.
+- [The earliest due date counts](course-due-dates.md). When a group, a team or a learning path makes the
+  course due earlier, the page shows both days. The one in the file is saved too, and counts once the
+  other one no longer does, as when the person leaves the group.
 - A file can hold up to 20,000 lines and 5 MB. In Excel or Google Sheets, save it as CSV first.
 - People have to be in the LMS already. [Import them](getting-started.md) before you assign courses.
 - Capital letters and extra spaces in a title do not matter.
@@ -49,7 +50,7 @@ Lines that cannot be used are left out, and the page says why for each one. The 
 together, all of them or none. Fix the rest in your own file and choose it again. **Download these
 lines** gives you a list of what to fix.
 
-Dates that are not used, and courses that somebody gets back, are said above the button to save.
+Dates that do not count now, and courses that somebody gets back, are said above the button to save.
 
 If somebody changed something in the file's people or courses after the check, nothing is saved. The
 page then lets you check the same file again.

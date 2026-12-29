@@ -173,9 +173,9 @@ describe('what the check says', () => {
     expect(button('Save 2 assignments')).toBeTruthy();
   });
 
-  it('says above the button that dates are not used, wherever that line is', async () => {
+  it('says above the button that dates do not count, wherever that line is', async () => {
     await checked(checkOf([row(2)], { daysNotUsed: 12 }));
-    expect(screen.getByText(/^On 12 lines, a date in the file is not used/)).toBeTruthy();
+    expect(screen.getByText(/^On 12 lines, a date in the file does not count now/)).toBeTruthy();
   });
 
   it('counts the reasons once there are too many lines to read', async () => {
@@ -218,12 +218,14 @@ describe('what the check says', () => {
     expect(screen.queryByText(C.EMAILS_ON)).toBeNull();
   });
 
-  it('says which day counts when it is not the one in the file', async () => {
+  it('shows both days when another one than that of the file counts now', async () => {
     const late = row(2, { outcome: 'also', due: '2027-06-30', earlierDue: '2027-03-01' });
     await checked(checkOf([late], { daysNotUsed: 1 }));
     const [line] = lines(TO_ASSIGN);
-    expect(line).toContain('makes this due on 1 Mar 2027. The earliest date counts.');
-    expect(line).not.toContain('30 Jun');
+    expect(line).toContain('Due 30 Jun 2027');
+    expect(line).toContain(
+      'makes this due on 1 Mar 2027, so that date counts now. The date in your file is saved too',
+    );
     expect(screen.getByText(C.daysWarning(1))).toBeTruthy();
   });
 
