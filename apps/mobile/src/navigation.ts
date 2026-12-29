@@ -19,8 +19,9 @@ export function destination(origin: string, value: string, top = true): Route {
 const endpoint = '/protocol/openid-connect/';
 
 function signInForm(url: URL, from: string, origin: string) {
-  const source = webUrl(from);
-  if (source?.origin !== origin || source.pathname !== '/auth/sign-in') {
+  // The page posts itself at once, and Android can still name the page before it. That the last page
+  // of the LMS was its sign-in is kept in `until`.
+  if (webUrl(from)?.origin !== origin) {
     return false;
   }
   // The LMS puts the client and callback in hidden fields. Only the company can be in the URL.

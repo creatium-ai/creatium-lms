@@ -83,13 +83,23 @@ test('a bare action needs the top LMS sign-in form, never a frame or a link', ()
   guard.visit(signIn);
   assert.equal(guard.visit(action), 'browser');
   assert.equal(guard.visit(action, false, 1, signIn), 'inside');
-  for (const page of [home, host + '/auth/sign-in', origin + ':444/auth/sign-in']) {
+  for (const page of [host + '/auth/sign-in', origin + ':444/auth/sign-in']) {
     assert.equal(guard.visit(action, true, 1, page), 'browser');
   }
   for (const url of [host, action + '&next=bad', action.replace('https:', 'http:')]) {
     assert.equal(guard.visit(url, true, 1, signIn), 'browser');
   }
   assert.equal(guard.trusted(host), false);
+});
+
+test('Android may still name the page before the sign-in, but another page ends it', () => {
+  const guard = navigation(home);
+  const action = start + 'auth?lms_company=team-1';
+  guard.visit(signIn);
+  guard.visit(lesson);
+  assert.equal(guard.visit(action, true, 1, lesson), 'browser');
+  guard.visit(signIn);
+  assert.equal(guard.visit(action, true, 1, home), 'inside');
 });
 
 test('a redirect must return to the exact LMS origin including its port', () => {
