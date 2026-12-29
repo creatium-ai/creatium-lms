@@ -24,6 +24,17 @@ export const Form = styled('form')(({ theme }) => ({
   '& button[data-variant]': { minWidth: 130 },
   '@media (max-width: 359px)': { '& button[data-variant]': { minWidth: 0 } },
 }));
+const compactStatus = {
+  '& [role="status"]:has([data-short]) > :first-of-type': {
+    position: 'absolute',
+    clipPath: 'inset(50%)',
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+  },
+  '& [data-short]::before': { content: 'attr(data-short)' },
+};
+
 export const SetupRow = styled('div')(({ theme: { maker, typography } }) => ({
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr) auto',
@@ -50,6 +61,8 @@ export const SetupRow = styled('div')(({ theme: { maker, typography } }) => ({
     textAlign: 'right',
   },
   '& [role="alert"]': { gridColumn: '1 / -1', color: maker.input.color.messageError },
+  '& [role="alert"]:last-child': { marginBottom: -maker.space.xs },
+  '@media (max-width: 374px)': compactStatus,
   '@media (max-width: 479px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
 }));
 

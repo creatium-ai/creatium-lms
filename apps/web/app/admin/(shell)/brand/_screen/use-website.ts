@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { BrandLook, WebsiteLogo } from '@open-lms/contracts';
+import type { BrandLook, WebsiteLogo, WebsitePictures } from '@open-lms/contracts';
 import { usableSecond, websiteChoice, websiteFile } from './site-choice';
 import type { BrandDraft } from './use-brand';
 import { suggestBrand, suggestPictures } from './website';
@@ -60,12 +60,10 @@ function applyColors(result: WebsiteColors, draft: BrandDraft, edits: Turns) {
   const previous = edits.colors;
   const next = suggestedColors(result, draft, edits);
   edits.colors = next;
-  const added: Partial<BrandLook> = {};
   const changes: Partial<BrandLook> = {};
   for (const key of ['mainColor', 'accentColor'] as const) {
     const color = next[key];
     if (color && color !== draft.look[key]) {
-      added[key] = color;
       changes[key] = color;
     } else if (!color && previous?.[key]) {
       changes[key] = draft.liveLook[key];
@@ -74,7 +72,7 @@ function applyColors(result: WebsiteColors, draft: BrandDraft, edits: Turns) {
   if (Object.keys(changes).length) {
     draft.suggestLook(changes);
   }
-  return added;
+  return next;
 }
 
 type Prepared = Awaited<ReturnType<BrandDraft['prepare']>>;
@@ -82,6 +80,9 @@ type Prepared = Awaited<ReturnType<BrandDraft['prepare']>>;
 function applyPictures(draft: BrandDraft, edits: Turns, logo?: Prepared, icon?: Prepared) {
   const pictures: NonNullable<Turns['pictures']> = (edits.pictures ??= {});
   function apply(kind: 'logo' | 'icon', picture?: Prepared) {
+    if (kind === 'logo' && edits.pendingLogo) {
+      return false;
+    }
     if (!picture && pictures[kind]) {
       draft.discardPicture(kind);
     }
@@ -89,6 +90,24 @@ function applyPictures(draft: BrandDraft, edits: Turns, logo?: Prepared, icon?: 
     return pictures[kind];
   }
   return { addedLogo: apply('logo', logo), addedIcon: apply('icon', icon) };
+}
+
+function preparePictures(
+  draft: BrandDraft,
+  result: WebsitePictures,
+  edits: Turns,
+  before: ReturnType<typeof startLookup>,
+) {
+  async function suggest(kind: 'logo' | 'icon', picture: WebsiteLogo | undefined) {
+    if (!picture || before[kind] !== edits[kind]) {
+      return;
+    }
+    return draft.prepare(kind, websiteFile(picture));
+  }
+  return Promise.all([
+    suggest('logo', edits.pendingLogo ? undefined : result.logos[0]),
+    suggest('icon', result.icon),
+  ]);
 }
 
 async function lookup(
@@ -103,31 +122,20 @@ async function lookup(
   if (signal.aborted) {
     return;
   }
-  async function suggest(kind: 'logo' | 'icon', picture: WebsiteLogo | undefined) {
-    if (!picture || before[kind] !== edits[kind]) {
-      return;
-    }
-    return draft.prepare(kind, websiteFile(picture));
-  }
-  const [preparedLogo, preparedIcon] = await Promise.all([
-    suggest('logo', result.logos[0]),
-    suggest('icon', result.icon),
-  ]);
+  const [preparedLogo, preparedIcon] = await preparePictures(draft, result, edits, before);
   if (signal.aborted) {
     return;
   }
   const logo = before.logo === edits.logo ? preparedLogo : undefined;
   const icon = before.icon === edits.icon ? preparedIcon : undefined;
   const invalid = [logo, icon].find((picture) => picture?.problem);
-  const previousIcon = draft.unsaved.pictures.icon;
-  const previousLogo = draft.unsaved.pictures.logo;
-  const found = { ...result, ...(setup && { photos: [], colors: [] }), previousIcon, previousLogo };
+  const found = { ...result, ...(setup && { photos: [], colors: [] }) };
   if (invalid || result.failed) {
     invalid?.apply();
     return { ...found, added: {}, addedLogo: false, addedIcon: false };
   }
   const added = applyColors(result, draft, edits);
-  return { ...found, added, ...applyPictures(draft, edits, logo, icon) };
+  return { ...found, setup, added, ...applyPictures(draft, edits, logo, icon) };
 }
 
 function useRunning(setLoading: (loading: boolean) => void) {

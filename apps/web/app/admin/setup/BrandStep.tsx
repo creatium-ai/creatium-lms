@@ -162,13 +162,16 @@ function useSave(brand: SetupBrand, name: NameDraft | null, onNext: () => void) 
   return { saving, save };
 }
 
-/** The logo and the color, with the company's own LMS next to them as they change. */
 export function BrandStep(props: BrandStepProps): JSX.Element {
   const { brand, name, preview, standard, onNext, onSkip, canReadWebsite, ...frame } = props;
   const { brand: draft, site } = useWebsite(brand, brand.websiteEdits);
   const { saving, save } = useSave(brand, name, onNext);
   const busy = saving || brand.busy || (name?.busy ?? false);
-  const gone = brand.lost.length > 0 ? C.lost(brand.lost) : null;
+  const gone = brand.lost.length ? C.lost(brand.lost) : null;
+  const stopThen = (action: () => void) => () => {
+    site.stop();
+    action();
+  };
   return (
     <StepFrame
       {...frame}
@@ -177,26 +180,20 @@ export function BrandStep(props: BrandStepProps): JSX.Element {
       lead={C.lead}
       busy={busy}
       problem={whyNot(brand, name) ?? gone}
-      onSubmit={() => {
-        site.stop();
-        void save();
-      }}
-      onSkip={() => {
-        site.stop();
-        onSkip();
-      }}
+      onSubmit={stopThen(save)}
+      onSkip={stopThen(onSkip)}
       side={
         <S.Side>
           <Preview {...{ brand, name, preview, standard, busy }} />
         </S.Side>
       }
     >
-      <S.Gap>
+      <B.BrandGap>
         {name ? <Name name={name} busy={busy} /> : null}
         {canReadWebsite ? <WebsitePreview site={site} disabled={busy} /> : null}
         <Logo brand={draft} />
         <Color brand={draft} />
-      </S.Gap>
+      </B.BrandGap>
     </StepFrame>
   );
 }

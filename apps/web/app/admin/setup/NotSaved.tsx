@@ -19,10 +19,7 @@ interface NotSavedProps {
 /** What could not be saved on the way, and one more try. Always there, so it is read out. */
 export function NotSaved({ name, brand, heading }: NotSavedProps): JSX.Element {
   const [outcome, setOutcome] = useState<'saved' | 'failed' | null>(null);
-  const { lost, message } = brand;
-  const notSaved = allNotSaved(name, brand.notSaved);
-  const unsure = name.unsure || message?.unsure === true;
-  const why = name.problem ?? (message && <Failure message={message} />);
+  const { lost } = brand;
   const save = async () => {
     const isSaved = (!name.notSaved || (await name.save())) && (await brand.publish());
     setOutcome(isSaved ? 'saved' : 'failed');
@@ -30,6 +27,26 @@ export function NotSaved({ name, brand, heading }: NotSavedProps): JSX.Element {
       heading.current?.focus();
     }
   };
+  return (
+    <R.NotSaved role="status">
+      <RetryNotice name={name} brand={brand} save={save} failed={outcome === 'failed'} />
+      {lost.length > 0 ? <Notice tone="warning">{C.lost(lost)}</Notice> : null}
+      {outcome === 'saved' ? <Notice>{C.saved}</Notice> : null}
+    </R.NotSaved>
+  );
+}
+
+type RetryProps = Pick<NotSavedProps, 'name' | 'brand'> & { save: () => void; failed: boolean };
+
+function RetryNotice({ name, brand, save, failed }: RetryProps) {
+  const notSaved = allNotSaved(name, brand.notSaved);
+  const { message } = brand;
+  if (!notSaved.length) {
+    // A rejected tab icon has been discarded, so there is no longer a retry button.
+    return failed && message ? <Notice tone="warning">{message.text}</Notice> : null;
+  }
+  const unsure = name.unsure || message?.unsure === true;
+  const why = name.problem ?? (message && <Failure message={message} />);
   const again = (
     <Button
       size="sm"
@@ -42,14 +59,8 @@ export function NotSaved({ name, brand, heading }: NotSavedProps): JSX.Element {
     </Button>
   );
   return (
-    <R.NotSaved role="status">
-      {notSaved.length > 0 ? (
-        <Notice tone="warning" action={again}>
-          {C.notSaved(notSaved, unsure)} {outcome === 'failed' ? why : null}
-        </Notice>
-      ) : null}
-      {lost.length > 0 ? <Notice tone="warning">{C.lost(lost)}</Notice> : null}
-      {outcome === 'saved' ? <Notice>{C.saved}</Notice> : null}
-    </R.NotSaved>
+    <Notice tone="warning" action={again}>
+      {C.notSaved(notSaved, unsure)} {failed ? why : null}
+    </Notice>
   );
 }

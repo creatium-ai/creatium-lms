@@ -2,7 +2,14 @@
 
 import { styled } from '@mui/material/styles';
 import { SETUP } from '../_look/words';
-import { PHONE } from './setup-styles';
+import { Gap, PHONE } from './setup-styles';
+
+// Use the space below the fields for one line so centering the sheet keeps the title still.
+export const BrandGap = styled(Gap)(({ theme: { typography } }) => ({
+  '&:has([data-read-website] ~ [role="alert"])': {
+    marginBottom: `calc(-1 * ${typography.bodySm.fontSize} * ${typography.bodySm.lineHeight})`,
+  },
+}));
 
 export const LogoBox = styled('button')(({ theme: { maker } }) => ({
   display: 'grid',

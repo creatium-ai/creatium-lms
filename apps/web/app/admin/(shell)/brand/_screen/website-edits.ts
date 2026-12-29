@@ -5,34 +5,15 @@ import type { BrandDraft } from './use-brand';
 
 export type Turns = Record<'icon' | 'logo' | keyof BrandLook, number> & {
   main?: string;
-  started?: boolean;
+  pendingLogo?: Promise<void>;
   colors?: Partial<BrandLook>;
   pictures?: Partial<Record<'logo' | 'icon', boolean>>;
 };
 
 export const newTurns = (): Turns => ({ logo: 0, icon: 0, mainColor: 0, accentColor: 0 });
 
-/** A setup draft can already have choices from a reload or a previous visit to the step. */
-function keepDraft(draft: BrandDraft, edits: Turns) {
-  const { look, pictures } = draft.unsaved;
-  if (look && !edits.mainColor) {
-    edits.mainColor++;
-    edits.accentColor++;
-  }
-  if (pictures.logo || draft.reading.includes('logo')) {
-    edits.logo++;
-  }
-  if (pictures.icon) {
-    edits.icon++;
-  }
-}
-
 export function startLookup(draft: BrandDraft, edits: Turns, setup: boolean) {
   if (setup) {
-    if (!edits.started) {
-      keepDraft(draft, edits);
-      edits.started = true;
-    }
     // Only replace previous website suggestions. Any manual pick takes precedence.
     return { logo: 0, icon: 0 };
   }
@@ -81,6 +62,18 @@ function manualColors(
   };
 }
 
+// Protect a pending logo until decoding ends. Only a successful read changes its source.
+async function pendingLogo(edits: Turns, job: Promise<void>) {
+  edits.pendingLogo = job;
+  try {
+    await job;
+  } finally {
+    if (edits.pendingLogo === job) {
+      delete edits.pendingLogo;
+    }
+  }
+}
+
 export function manualDraft(
   draft: BrandDraft,
   edits: React.RefObject<Turns>,
@@ -98,8 +91,14 @@ export function manualDraft(
     ...draft,
     ...manualColors(draft, edits),
     pick(kind, file) {
-      manual(kind);
-      return draft.pick(kind, file);
+      if (kind !== 'logo') {
+        manual(kind);
+        return draft.pick(kind, file);
+      }
+      return pendingLogo(
+        edits.current,
+        draft.pick(kind, file, () => manual(kind)),
+      );
     },
     remove(kind) {
       manual(kind);

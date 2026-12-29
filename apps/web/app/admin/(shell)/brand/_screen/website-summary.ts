@@ -5,8 +5,7 @@ export interface Found extends WebsitePictures {
   errors: string[];
   addedLogo: boolean;
   addedIcon: boolean;
-  previousIcon: BrandDraft['unsaved']['pictures']['icon'];
-  previousLogo: BrandDraft['unsaved']['pictures']['logo'];
+  setup?: boolean;
   look: BrandLook | null;
   added: Partial<BrandLook>;
 }
@@ -23,9 +22,9 @@ function addedColors(added: Partial<BrandLook>, colors: BrandLook | null) {
 export function summary(found: Found, brand: BrandDraft): string {
   const { logo, icon } = brand.unsaved.pictures;
   const parts = [
-    found.addedLogo && logo && logo !== found.previousLogo && 'logo',
-    found.addedIcon && icon && icon !== found.previousIcon && 'tab icon',
-    addedColors(found.added, brand.unsaved.look),
+    found.addedLogo && logo && 'logo',
+    found.addedIcon && icon && 'tab icon',
+    addedColors(found.added, found.setup ? brand.look : brand.unsaved.look),
   ].filter((part): part is string => typeof part === 'string');
   if (!parts.length) {
     return choices(found);
@@ -35,6 +34,9 @@ export function summary(found: Found, brand: BrandDraft): string {
 }
 
 function choices(found: Found) {
+  if (found.setup && (found.look || found.logos.length || found.icon)) {
+    return 'Your choices are kept';
+  }
   if (found.colors.length) {
     return 'Choose a color';
   }

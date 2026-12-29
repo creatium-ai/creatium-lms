@@ -16,7 +16,7 @@ async function readFile(kind: PictureKind, file: File) {
 }
 
 /** The pictures chosen here, and taking one out once it is live. */
-function usePicked() {
+function usePicked(moveOn: (kind: PictureKind) => void) {
   const [picked, setPicked] = useState<Picked>({});
   // As it is now, also for a click made before the last picture was read.
   const now = useRef<Picked>({});
@@ -32,7 +32,11 @@ function usePicked() {
       put(kind, undefined);
     }
   };
-  return { picked, now, change, put, discard };
+  const putBack = (pictures: Picked) => {
+    BRAND_PICTURE_KINDS.forEach(moveOn);
+    change(pictures);
+  };
+  return { picked, now, change, put, discard, putBack };
 }
 
 function waitForPending(
@@ -104,8 +108,8 @@ function useReading() {
 
 /** The same with files. Reading a large one takes seconds, and more can happen meanwhile. */
 export function usePictures(say: Say) {
-  const { put, ...chosen } = usePicked();
   const { reads, isReading, moveOn, keep, fail } = useReading();
+  const { put, putBack, ...chosen } = usePicked(moveOn);
   // A canceled website lookup must not displace a manual file that is still being read.
   const prepare = async (kind: PictureKind, file: File, version?: string) => {
     const { body, problem } = await readFile(kind, file);
@@ -121,12 +125,12 @@ export function usePictures(say: Say) {
     };
     return { problem, apply };
   };
-  const pick = (kind: PictureKind, file: File): Promise<void> => {
+  const pick = (kind: PictureKind, file: File, onPicked?: () => void): Promise<void> => {
     say(null);
     const isNewest = moveOn(kind);
     const job = prepare(kind, file).then(({ apply }) => {
-      if (isNewest()) {
-        apply();
+      if (isNewest() && apply()) {
+        onPicked?.();
       }
     });
     return keep(kind, isNewest, job);
@@ -135,11 +139,6 @@ export function usePictures(say: Say) {
     say(null);
     moveOn(kind);
     put(kind, null);
-  };
-  /** Other pictures in place of all that was chosen. */
-  const putBack = (pictures: Picked) => {
-    BRAND_PICTURE_KINDS.forEach(moveOn);
-    chosen.change(pictures);
   };
   const editingIcon = () => isReading('icon') || chosen.now.current.icon !== undefined;
   const actions = { pick, prepare, remove, putBack, clear: () => putBack({}) };

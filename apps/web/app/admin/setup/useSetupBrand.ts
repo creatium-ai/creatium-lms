@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { BrandView } from '../../_api/brand';
 import { useBrand, type BrandDraft, type Unsaved } from '../(shell)/brand/_screen/use-brand';
 import { newTurns, type Turns } from '../(shell)/brand/_screen/website-edits';
+import { fromDraft, fromSaved, savedPicks, Sources, sourcesOf } from './brand-sources';
 import { useKeptDraft } from './useKeptDraft';
 
 /** The pictures setup asks for. */
@@ -26,6 +27,7 @@ const LEFT_OUT: readonly (readonly SetupPicture[])[] = [
 const Picture = PictureBody.optional();
 const Shape = z.object({
   owner: z.string(),
+  sources: Sources.optional(),
   look: BrandLook.nullable(),
   pictures: z.object({
     logo: Picture,
@@ -75,32 +77,41 @@ export interface SetupBrand extends BrandDraft {
 }
 
 /** Puts what is not saved in the tab, and tells what a reload took away. */
-function useKeptBrand(owner: string, brand: BrandDraft) {
+function useKeptBrand(owner: string, brand: BrandDraft, ready: boolean) {
+  const edits = useRef(newTurns());
+  const [saved, setSaved] = useState(() => savedPicks(newTurns()));
   const [gone, setGone] = useState<readonly SetupPicture[]>([]);
   const [tried, setTried] = useState(false);
   const { look, pictures } = brand.unsaved;
   const lost = useMemo(() => gone.filter((kind) => !pictures[kind]), [gone, pictures]);
-  const isOpen = brand.changed || lost.length > 0;
-  const drafts = useMemo(
-    () => (isOpen ? draftsOf({ look, pictures }, lost, tried) : []),
-    [isOpen, look, pictures, lost, tried],
-  );
+  const isOpen = brand.changed || lost.length > 0 || (!ready && (saved.logo || saved.mainColor));
+  const drafts = useMemo(() => {
+    if (!isOpen) {
+      return [];
+    }
+    const sources = sourcesOf(edits.current, saved);
+    return draftsOf({ look, pictures }, lost, tried).map((draft) => ({ ...draft, sources }));
+  }, [isOpen, look, pictures, lost, tried, edits, saved]);
   useKeptDraft({
     key: 'open-lms.setup-brand.v1',
     shape: Shape,
     owner,
     drafts,
     putBack: (kept) => {
+      edits.current = fromDraft(kept, kept.sources);
+      setSaved(kept.sources?.saved ?? saved);
       brand.putBack(kept);
       setGone(kept.lost);
       setTried(kept.tried);
     },
   });
-  const settle = () => {
+  const settle = (picks = saved) => {
+    setSaved(picks);
+    edits.current = fromSaved(picks);
     setGone([]);
     setTried(false);
   };
-  return { lost, tried, keepOnSkip: () => setTried(true), settle };
+  return { websiteEdits: edits, lost, tried, keepOnSkip: () => setTried(true), settle };
 }
 
 /** The brand as the Brand page has it. What is not saved yet is also kept through a reload. */
@@ -108,26 +119,20 @@ export function useSetupBrand(
   owner: string,
   current: BrandView,
   fallback: LearnerThemeId,
+  ready: boolean,
 ): SetupBrand {
   // A rejected icon cannot be retried. Reload should show the current one.
   const brand = useBrand(current, fallback, { discardConflictingIcon: true });
-  const websiteEdits = useRef(newTurns());
-  const savedEdits = useRef(newTurns());
-  const { lost, tried, keepOnSkip, settle } = useKeptBrand(owner, brand);
+  const { websiteEdits, lost, tried, keepOnSkip, settle } = useKeptBrand(owner, brand, ready);
   const publish = async () => {
     const isSaved = await brand.publish();
     if (isSaved) {
-      // Only the logo and main color can be picked by hand in setup.
-      const { logo, mainColor } = websiteEdits.current;
-      savedEdits.current = { ...newTurns(), logo, mainColor };
-      websiteEdits.current = { ...savedEdits.current };
-      settle();
+      settle(savedPicks(websiteEdits.current));
     }
     return isSaved;
   };
   const skip = () => {
     if (!tried) {
-      websiteEdits.current = { ...savedEdits.current };
       brand.reset();
       settle();
     }

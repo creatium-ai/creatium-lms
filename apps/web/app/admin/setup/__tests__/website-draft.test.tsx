@@ -80,3 +80,24 @@ it('names an unsaved tab icon and keeps it after a failed save and Skip', async 
   press('Skip');
   await screen.findByText(/Your tab icon is not saved yet/);
 });
+
+it('explains why the last tab icon cannot be saved again', async () => {
+  vi.mocked(changePictureAction).mockResolvedValueOnce({ kind: 'failed' });
+  openWizard();
+  read();
+  await result();
+  press('Continue');
+  await screen.findByText(/stay in this tab/);
+  press('Skip');
+  press('Skip');
+  press('Skip');
+  await screen.findByRole('button', { name: 'Save again' });
+  vi.mocked(changePictureAction)
+    .mockResolvedValueOnce({ kind: 'done', brand: { ...PLAIN, look, logo: '/logo' } })
+    .mockResolvedValueOnce({ kind: 'icon_changed' });
+  press('Save again');
+  const warning = await screen.findByText(/The tab icon changed/);
+  expect(warning.closest('[role="status"]')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Save again' })).toBeNull();
+  expect(sessionStorage.getItem(key)).toBeNull();
+});

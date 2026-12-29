@@ -51,7 +51,7 @@ function SetupWebsite({ site, disabled }: PreviewProps) {
     <SetupRow aria-busy={site.loading || undefined}>
       <div>
         <label htmlFor={id}>Company website</label>
-        <span role="status">{site.loading ? '' : site.summary}</span>
+        <SetupStatus text={site.loading ? '' : site.summary} />
       </div>
       <Address site={site} id={id} disabled={disabled} />
       <Button
@@ -71,6 +71,19 @@ function SetupWebsite({ site, disabled }: PreviewProps) {
       </Button>
       {site.loading ? null : <Errors site={site} />}
     </SetupRow>
+  );
+}
+
+function SetupStatus({ text }: { text: string }) {
+  const short = text.endsWith(' added') ? 'Added' : undefined;
+  return (
+    <span role="status">
+      <span>{text}</span>
+      <span
+        aria-hidden="true"
+        data-short={short ?? (text === 'Your choices are kept' ? 'Kept' : undefined)}
+      />
+    </span>
   );
 }
 
