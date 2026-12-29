@@ -37,9 +37,9 @@ export const listOf = (part: string, mainType: string, more = ''): ZipEntrySpec 
   data: `${DECLARATION}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="${PACKAGE_TYPES}relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/${part}" ContentType="${mainType}"/>${more}</Types>`,
 });
 
-const relationsTo = (part: string): ZipEntrySpec => ({
+export const relationsTo = (part: string, more = '', office = OFFICE): ZipEntrySpec => ({
   name: '_rels/.rels',
-  data: `${DECLARATION}<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${OFFICE}/officeDocument" Target="${part}"/></Relationships>`,
+  data: `${DECLARATION}<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${office}/officeDocument" Target="${part}"/>${more}</Relationships>`,
 });
 
 export const WORD_PART = 'word/document.xml';

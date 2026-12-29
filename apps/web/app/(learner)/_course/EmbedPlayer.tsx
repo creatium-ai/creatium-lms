@@ -68,8 +68,8 @@ function Cover({ course, embed }: { course: Playable; embed: Embed }): JSX.Eleme
 }
 
 /** The pressed button goes away with the answer. What is left beside it takes the focus it had. */
-export function useNextFocus(canFinish: boolean) {
-  const next = useRef<HTMLAnchorElement>(null);
+export function useNextFocus<Next extends HTMLElement = HTMLAnchorElement>(canFinish: boolean) {
+  const next = useRef<Next>(null);
   const could = useRef(canFinish);
   useEffect(() => {
     if (could.current && !canFinish && document.activeElement === document.body) {

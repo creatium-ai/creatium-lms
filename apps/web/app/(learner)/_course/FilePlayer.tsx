@@ -122,7 +122,9 @@ function useOpening({ live, file, renew }: OpenedProps, isPdf: boolean) {
 function Outside({ live, file, renew }: OpenedProps): JSX.Element {
   const isPdf = file.contentType === PDF;
   const { open, failed, wasOpened } = useOpening({ live, file, renew }, isPdf);
-  const isNext = wasOpened && live.course.state === 'in_progress';
+  const canFinish = live.course.state === 'in_progress';
+  const next = useNextFocus<HTMLButtonElement>(canFinish);
+  const isNext = wasOpened && canFinish;
   return (
     <Panel>
       <LessonMark course={live.course} />
@@ -132,6 +134,7 @@ function Outside({ live, file, renew }: OpenedProps): JSX.Element {
       </Lines>
       <Actions>
         <Button
+          ref={next}
           size="lg"
           variant={isNext ? 'secondary' : 'primary'}
           startIcon={isPdf ? undefined : <DownloadIcon />}

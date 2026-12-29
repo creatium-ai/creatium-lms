@@ -109,6 +109,16 @@ describe.each([
     expect(confirmFinished).not.toHaveBeenCalled();
     expect(finished()).toBeTruthy();
   });
+
+  it('gives the download the focus of the button that goes away', async () => {
+    const done = attemptProgress({ progress: 1, completedAt: '2026-12-20T10:00:00.000Z' });
+    vi.mocked(confirmFinished).mockResolvedValue({ ok: true, data: done });
+    await show({ fileName, contentType });
+    finished()!.focus();
+    await act(async () => void fireEvent.click(finished()!));
+    expect(finished()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Download' }));
+  });
 });
 
 it('is done when the learner says so', async () => {

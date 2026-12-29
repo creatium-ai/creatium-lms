@@ -16,9 +16,15 @@ const MAX_LIST_BYTES = 2 * 1024 ** 2;
 const MAX_TAGS = 2.5 * MAX_PARTS;
 
 const LIST = '[content_types].xml';
+/** Says which part a reader opens. */
+const RELATIONS = '_rels/.rels';
+const OPENS = new Set([
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument',
+  'http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument',
+]);
 const OPEN_XML = 'application/vnd.openxmlformats-officedocument.';
 
-/** The part each type opens with, by its name in lower case. */
+/** The part each type mostly opens with, by its name in lower case. Some programs name it otherwise. */
 const MAIN_PARTS: ReadonlyMap<string, LessonFileType> = new Map([
   ['word/document.xml', `${OPEN_XML}wordprocessingml.document`],
   ['ppt/presentation.xml', `${OPEN_XML}presentationml.presentation`],
@@ -33,9 +39,10 @@ const refuse = (why: string): never => {
   throw new Error(why);
 };
 
-/** The main part and the list of parts. Throws for macros, encryption and parts that cannot be. */
+/** The parts by name. Throws for macros, encryption and parts that cannot be. */
 class Parts {
-  private readonly found = new Map<string, Entry>();
+  private readonly all = new Map<string, Entry>();
+  private readonly twice = new Set<string>();
 
   constructor(private readonly archiveBytes: number) {}
 
@@ -50,26 +57,24 @@ class Parts {
     if (entry.relativeOffsetOfLocalHeader + entry.compressedSize > this.archiveBytes) {
       refuse('a part that runs past the end');
     }
-    if (name !== LIST && !MAIN_PARTS.has(name)) {
-      return;
+    if (this.all.has(name)) {
+      this.twice.add(name);
     }
+    this.all.set(name, entry);
+  }
+
+  find(name: string): Entry | undefined {
     // Two of one name: which of them a reader opens cannot be known.
-    if (this.found.has(name)) {
-      refuse('two parts with one name');
-    }
-    this.found.set(name, entry);
+    return this.twice.has(name) ? refuse('two parts with one name') : this.all.get(name);
   }
 
-  get list(): Entry {
-    return this.found.get(LIST) ?? refuse('no list of parts');
+  get(name: string): Entry {
+    return this.find(name) ?? refuse(`no ${name}`);
   }
 
-  get main(): { entry: Entry; name: string; type: LessonFileType } {
-    const mains = [...MAIN_PARTS].flatMap(([name, type]) => {
-      const entry = this.found.get(name);
-      return entry ? [{ entry, name, type }] : [];
-    });
-    return mains.length === 1 ? mains[0] : refuse('not one main part');
+  /** The main parts that are there under the name they mostly have. */
+  get usual(): [string, LessonFileType][] {
+    return [...MAIN_PARTS].filter(([name]) => this.find(name));
   }
 }
 
@@ -97,7 +102,7 @@ async function startOf(file: ByteSource, { relativeOffsetOfLocalHeader }: Entry)
   return relativeOffsetOfLocalHeader + LOCAL_HEADER_BYTES + names;
 }
 
-async function readList(file: ByteSource, entry: Entry): Promise<string> {
+async function readPart(file: ByteSource, entry: Entry): Promise<string> {
   if (Math.max(entry.compressedSize, entry.uncompressedSize) > MAX_LIST_BYTES) {
     refuse('a list of parts that is far too long');
   }
@@ -121,7 +126,8 @@ interface TypeOf {
 /** Names and types are compared without case, as readers do. */
 const lower = (value: string | undefined) => value?.toLowerCase();
 
-function typesIn(list: string): TypeOf[] {
+/** The tags in the outermost one of a list. */
+function tagsIn(list: string) {
   if (list.split('<', MAX_TAGS + 2).length > MAX_TAGS + 1) {
     refuse('a list with far more than parts');
   }
@@ -129,30 +135,57 @@ function typesIn(list: string): TypeOf[] {
   if (!read.ok) {
     return refuse('a list of parts that cannot be read');
   }
-  return read.root.children.map(({ name, attributes }) => ({
+  return read.root.children;
+}
+
+const typesIn = (list: string): TypeOf[] =>
+  tagsIn(list).map(({ name, attributes }) => ({
     ...(name === 'Override' && { part: lower(attributes.get('PartName')) }),
     ...(name === 'Default' && { ending: lower(attributes.get('Extension')) }),
     is: lower(attributes.get('ContentType')) ?? '',
   }));
+
+/** The part a reader opens, as the relations of the file name it. */
+function openedBy(relations: string): string {
+  const targets = tagsIn(relations).flatMap(({ attributes }) =>
+    OPENS.has(attributes.get('Type') ?? '') ? [attributes.get('Target') ?? ''] : [],
+  );
+  return targets.length === 1
+    ? targets[0].replace(/^\//, '').toLowerCase()
+    : refuse('not one main part');
+}
+
+async function mainOf(file: ByteSource, parts: Parts): Promise<string> {
+  const relations = parts.find(RELATIONS);
+  if (relations) {
+    return openedBy(await readPart(file, relations));
+  }
+  return parts.usual.length === 1 ? parts.usual[0][0] : refuse('not one main part');
 }
 
 /** Undefined for a part with no type, or with two: which of them a reader takes cannot be known. */
 function typeOfPart(types: readonly TypeOf[], name: string): string | undefined {
   const own = types.filter(({ part }) => part === `/${name}`);
-  const found = own.length > 0 ? own : types.filter(({ ending }) => ending === 'xml');
+  const found = own.length > 0 ? own : types.filter(({ ending }) => name.endsWith(`.${ending}`));
   return found.length === 1 ? found[0].is : undefined;
 }
 
 /**
- * Whether a zip is a Word file or a slide deck: it has the main part of one of the two, and its own
- * list of parts says the same. Throws for every other archive.
+ * Whether a zip is a Word file or a slide deck: its own list of parts says so of the part that a
+ * reader opens, and that is there. Throws for every other archive.
  */
 export async function officeType(file: ByteSource): Promise<LessonFileType> {
   const parts = await partsOf(file);
-  const { entry, name, type } = parts.main;
-  const types = typesIn(await readList(file, parts.list));
-  if (types.some(({ is }) => MACROS.test(is)) || typeOfPart(types, name) !== `${type}.main+xml`) {
-    refuse('its list of parts says that it is something else');
+  const name = await mainOf(file, parts);
+  const entry = parts.get(name);
+  const types = typesIn(await readPart(file, parts.get(LIST)));
+  const said = typeOfPart(types, name);
+  const type = [...MAIN_PARTS.values()].find((one) => said === `${one}.main+xml`);
+  if (!type || types.some(({ is }) => MACROS.test(is))) {
+    return refuse('its list of parts says that it is something else');
+  }
+  if (parts.usual.some(([, other]) => other !== type)) {
+    refuse('the main part of another document, too');
   }
   const start = await startOf(file, entry);
   if (start + entry.compressedSize > file.size) {

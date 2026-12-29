@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildZip } from '../../scorm/package/__tests__/zip-builder.js';
+import { buildZip, type ZipEntrySpec } from '../../scorm/package/__tests__/zip-builder.js';
 import { type ByteSource } from '../../videos/probe/source.js';
 import { lessonFileTypeOf } from '../type-of.js';
 import {
@@ -10,6 +10,7 @@ import {
   pdf,
   PDF_TYPE,
   pptx,
+  relationsTo,
   SLIDES_TYPE,
   WORD_PART,
   WORD_TYPE,
@@ -32,6 +33,10 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>';
 const [list, rels, main] = wordParts();
 const WORD_MAIN = `${WORD_TYPE}.main+xml`;
 const listed = (data: string) => ({ ...list, data });
+/** A Word file whose main part has another name, as some programs give it. */
+const named = (part: string, relations = relationsTo(part), more: ZipEntrySpec[] = []) =>
+  buildZip([listOf(part, WORD_MAIN), relations, { ...main, name: part }, ...more]);
+const STRICT = 'http://purl.oclc.org/ooxml/officeDocument/relationships';
 
 describe('what a file is, by its bytes', () => {
   it.each([
@@ -61,6 +66,13 @@ describe('what a file is, by its bytes', () => {
         listed(`<Types><Default Extension="XML" ContentType="${WORD_MAIN}"/></Types>`),
         main,
       ]),
+      WORD_TYPE,
+    ],
+    ['a Word file whose main part has another name', named('word/document2.xml'), WORD_TYPE],
+    ['one that names it from the root', named('a/b.xml', relationsTo('/a/b.xml')), WORD_TYPE],
+    [
+      'a Word file of the strict kind',
+      named(WORD_PART, relationsTo(WORD_PART, '', STRICT)),
       WORD_TYPE,
     ],
   ])('knows %s', async (_, bytes, type) => {
@@ -152,6 +164,22 @@ describe('what a file is, by its bytes', () => {
       buildZip([listOf(WORD_PART, WORD_MAIN, '<a/>'.repeat(30_000)), rels, main]),
     ],
     ['no main part', buildZip([list, rels])],
+    ['a main part that is not there', named('word/a.xml', relationsTo('word/b.xml'))],
+    [
+      'two parts to open',
+      named(
+        WORD_PART,
+        relationsTo(
+          WORD_PART,
+          String(relationsTo('word/b.xml').data).match(/<Relationship .*?\/>/)?.[0],
+        ),
+      ),
+    ],
+    ['nothing to open', named(WORD_PART, relationsTo(WORD_PART, '', 'x'))],
+    [
+      'a renamed main part and that of slides',
+      named('word/a.xml', undefined, [{ name: 'ppt/presentation.xml', data: '<main/>' }]),
+    ],
     ['no list of parts', buildZip([rels, main])],
     ['two main parts', docx([{ name: 'ppt/presentation.xml', data: '<main/>' }])],
     ['the same part twice', docx([main])],
