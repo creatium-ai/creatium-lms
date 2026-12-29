@@ -31,10 +31,8 @@ async function takeCourse(
     take,
     check: (found) => {
       check(found);
-      if (
-        (found.uploads.length > 0 && !stores.packages) ||
-        (found.videos.length > 0 && !stores.videos)
-      ) {
+      const inMedia = found.videos.length + found.lessonFiles.length;
+      if ((found.uploads.length > 0 && !stores.packages) || (inMedia > 0 && !stores.videos)) {
         throw contentOff('Uploaded');
       }
     },

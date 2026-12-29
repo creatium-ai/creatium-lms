@@ -38,6 +38,7 @@ const NOT_FROM_THE_FILE = {
     ltiToolId: 'a tool is registered in each LMS',
     pageId: 'the page comes along, under an id of its own',
     videoId: 'the video comes along, under an id of its own',
+    fileId: 'the file comes along, under an id of its own',
     removedAt: 'what was taken out is not in the file',
     createdAt: 'its own',
     updatedAt: 'its own',
@@ -74,7 +75,7 @@ const kept = (rows: Row[], left: object) =>
   rows.map((row) => Object.fromEntries(Object.entries(row).filter(([name]) => !(name in left))));
 
 describe('every column of a course', () => {
-  it.each(['wholeCourse', 'videoCourse', 'filmLessons'] as const)(
+  it.each(['wholeCourse', 'videoCourse', 'filmLessons', 'fileLessons'] as const)(
     'comes along with it, or is left out for a reason: %s',
     async (make) => {
       const first = make === 'wholeCourse' ? await w.wholeCourse(author) : await w[make]();
@@ -85,7 +86,7 @@ describe('every column of a course', () => {
         expect(kept(after[table], left)).toEqual(kept(before[table], left));
       }
       expect(after.courses[0].coverVersion !== null).toBe(before.courses[0].coverVersion !== null);
-      const plays = ({ videoId }: Row) => videoId !== null;
+      const plays = ({ videoId, fileId }: Row) => [videoId !== null, fileId !== null];
       expect(after.items.map(plays)).toEqual(before.items.map(plays));
       expect(after.courses[0].videoId !== null).toBe(before.courses[0].videoId !== null);
     },

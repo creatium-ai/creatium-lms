@@ -18,6 +18,7 @@ import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
 import { isLinked, type Choice } from './choices';
+import { FileStep } from './FileStep';
 import { LessonFields } from './LessonFields';
 import { LessonPreview } from './LessonPreview';
 import { PackageStep } from './PackageStep';
@@ -26,6 +27,7 @@ import { AddPanel } from './panel';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
+import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 import type { Steps } from './useSteps';
 
@@ -55,6 +57,7 @@ interface BodyProps extends AddDialogProps {
   form: AddForm;
   upload: PackageUpload;
   video: VideoItem;
+  file: NewFile;
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
@@ -78,9 +81,13 @@ function Step(props: BodyProps): JSX.Element | null {
       </>
     );
   }
-  const file = { into, note: packages.note, isFull: limit !== null };
+  const isFull = limit !== null;
+  const uploading = { into, note: packages.note, isFull };
   if (choice === 'package') {
-    return <PackageStep {...file} upload={upload} />;
+    return <PackageStep {...uploading} upload={upload} />;
+  }
+  if (choice === 'file') {
+    return <FileStep adding={props.file} into={into} isFull={isFull} />;
   }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;
@@ -89,7 +96,7 @@ function Step(props: BodyProps): JSX.Element | null {
     <S.WithPreview>
       <LessonFields
         {...{ form, into }}
-        upload={<UploadStep {...file} video={video} />}
+        upload={<UploadStep {...uploading} video={video} />}
         isSending={video.state.stage.kind !== 'choosing'}
       />
       {form.isUpload ? null : <LessonPreview kind={form.kind} title={nameOfNew(form.values)} />}

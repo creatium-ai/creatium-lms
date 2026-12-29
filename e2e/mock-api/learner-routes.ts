@@ -23,12 +23,13 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
+import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
-import { launchItem, readOutline } from './outline.ts';
+import { contentToRead, launchItem, readOutline } from './outline.ts';
 import {
   answerCalendar,
   answerCalendarLink,
@@ -341,6 +342,9 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       if (course.id === courseId && course.content?.kind === 'video') {
         course.content = { ...course.content, file: uploadedFile(randomUUID()) };
       }
+      if (course.id === courseId && course.content?.kind === 'file') {
+        course.content = { kind: 'file', file: LESSON_FILES.slides.file };
+      }
     }),
   // An admin turns on that the lessons of a course open in order.
   'in-order': (session, { courseId }) =>
@@ -412,8 +416,20 @@ function answerStoppedMe(req: IncomingMessage, res: ServerResponse): boolean {
   return failure !== null;
 }
 
+const answerFile = (req: IncomingMessage, res: ServerResponse, url: URL): boolean =>
+  answerLearnerFile(req, res, url, (courseId, itemId) =>
+    contentToRead(sessionFor(tokenOf(req.headers.authorization)), courseId, itemId),
+  );
+
 // Each knows its own addresses, and is false for any other.
-const CONTENT = [answerCalendar, answerUploaded, answerPackage, answerTool, answerMedia];
+const CONTENT = [
+  answerCalendar,
+  answerUploaded,
+  answerFile,
+  answerPackage,
+  answerTool,
+  answerMedia,
+];
 
 /** Answers a learner route, test address or content address. False when it is none of them. */
 export function answerLearner(req: IncomingMessage, res: ServerResponse, url: URL): boolean {

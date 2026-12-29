@@ -13,6 +13,7 @@ export const TABLES = {
   lessonPages: 'lesson_pages',
   lessonPageVersions: 'lesson_page_versions',
   lessonPictures: 'lesson_pictures',
+  lessonFiles: 'lesson_files',
 } as const;
 export const NAMES = Object.keys(TABLES).join('|');
 const TABLE = new RegExp(String.raw`^(schema\.)?(${NAMES})$`);

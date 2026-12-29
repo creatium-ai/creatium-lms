@@ -15,5 +15,6 @@ export {
   readCourseContents,
   type StoredFiles,
 } from './read.js';
+export { type FileOfLesson } from './lesson-files.js';
 export { type FileOfVideo } from './videos.js';
 export { addCourseFromFile } from './write.js';

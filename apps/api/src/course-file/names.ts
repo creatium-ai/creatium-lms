@@ -1,4 +1,9 @@
-import { type CourseContents, type FileOfVideo, type StoredFiles } from '@open-lms/db';
+import {
+  type CourseContents,
+  type FileOfLesson,
+  type FileOfVideo,
+  type StoredFiles,
+} from '@open-lms/db';
 
 const PICTURE_ENDS = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' } as const;
 export type PictureType = keyof typeof PICTURE_ENDS;
@@ -32,6 +37,17 @@ export const namedVideos = (videos: readonly FileOfVideo[]) =>
     })),
   }));
 export type NamedVideo = ReturnType<typeof namedVideos>[number];
+
+const FILE_ENDS = {
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+} as const satisfies Record<FileOfLesson['contentType'], string>;
+
+/** Each PDF, Word file and slide deck, with the name it has in the file. */
+export const namedFiles = (files: readonly FileOfLesson[]) =>
+  files.map((one, at) => ({ ...one, file: `files/${at + 1}.${FILE_ENDS[one.contentType]}` }));
+export type NamedFile = ReturnType<typeof namedFiles>[number];
 
 /** The type of a picture by its name in the file, which its bytes must bear out. */
 export const pictureTypeOf = (name: string): PictureType =>

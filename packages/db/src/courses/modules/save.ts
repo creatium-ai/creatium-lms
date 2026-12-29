@@ -1,4 +1,3 @@
-import { haveSkills } from '../../assessment-skills.js';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { countsToRecord } from '../../audit-courses.js';
 import { type Database } from '../../sign-in.js';
@@ -10,19 +9,11 @@ import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules 
 import { allFilledIn, type HeldItems } from './fill.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
-import { haveAllPages } from '../../lesson-pages/read.js';
-import { haveAllPackages } from './own-packages.js';
 import { withOwnPages } from './own-pages.js';
+import { refusalOfItems, refusalOfPackages, refusalOfParts, refusalOfSkills } from './refusals.js';
 import { overHttps, withLiveTools } from './tools.js';
 import { nextRevision } from './revision.js';
-import {
-  canBeFirstItem,
-  canBeItem,
-  canBePublished,
-  closedItem,
-  type IncomingModule,
-  type NamedItem,
-} from './values.js';
+import { canBeFirstItem, canBeItem, type IncomingModule } from './values.js';
 import { divide, writePlan } from './write.js';
 import { type SavedModules, type SaveModulesResult, type SaveRefusal } from './save-types.js';
 
@@ -30,7 +21,7 @@ export type { SavedModules, SaveModulesResult, SaveRefusal } from './save-types.
 
 type HeldModule = Omit<ReadModule, 'items'> & { items: ReadItem[] };
 
-interface Ready {
+export interface Ready {
   plan: ModulePlan;
   modules: IncomingModule[];
 }
@@ -59,25 +50,6 @@ function prepare(
     return item?.started === true && item.kind !== kind;
   });
   return kindFixed ? 'kind_in_use' : { plan, modules };
-}
-
-const pagesOf = ({ items }: ModulePlan): string[] =>
-  [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
-
-async function missingFor(
-  tx: Transaction,
-  { published, organisationId }: CourseRow,
-  { plan, modules }: Ready,
-  held: HeldItems,
-): Promise<SaveRefusal | undefined> {
-  if (published && !canBePublished(modules)) {
-    return 'not_launchable';
-  }
-  if (!(await haveSkills(tx, organisationId, [...plan.items.added, ...plan.items.changed]))) {
-    return 'no_such_skill';
-  }
-  const playedBefore = (id: string) => held.get(id)?.kind === 'scorm';
-  return (await haveAllPackages(tx, plan.items, playedBefore)) ? undefined : 'no_package';
 }
 
 function refusalBefore(
@@ -136,24 +108,13 @@ async function completed(
     : withLiveTools(tx, { organisationId, userId: id, held }, copied, mayOpenAt);
 }
 
-// One that was there before stays while the course is unpublished: its author can take it out.
-const closedIn = ({ published }: CourseRow, { plan, modules }: Ready): NamedItem | undefined =>
-  published ? closedItem(modules) : closedItem([{ items: plan.items.added }]);
-
-/** Undefined when it names a page that is not the company's, or that the sweep just took. */
-const withItsPages = async (tx: Transaction, { organisationId }: CourseRow, plan: ModulePlan) =>
-  (await haveAllPages(tx, organisationId, pagesOf(plan))) ? withOwnPages(tx, plan) : undefined;
-
-const playable = async (
-  tx: Transaction,
-  course: CourseRow,
-  ready: Ready,
-  held: HeldItems,
-): Promise<ModulePlan | SaveRefusal> =>
+const playable = async (tx: Transaction, course: CourseRow, ready: Ready, held: HeldItems) =>
+  refusalOfItems(course, ready) ??
+  (await refusalOfSkills(tx, course, ready)) ??
+  (await refusalOfPackages(tx, ready, held)) ??
+  (await refusalOfParts(tx, course, ready, held)) ??
   // The pages last: they are copied there, and a refusal after that would leave a copy behind.
-  (await missingFor(tx, course, ready, held)) ??
-  (await withItsPages(tx, course, ready.plan)) ??
-  'no_such_page';
+  (await withOwnPages(tx, ready.plan)) ?? { status: 'no_such_page' as const };
 
 async function saveInto(
   tx: Transaction,
@@ -176,13 +137,9 @@ async function saveInto(
   if (typeof ready === 'string') {
     return { status: ready };
   }
-  const closed = closedIn(course, ready);
-  if (closed) {
-    return { status: 'not_openable', item: closed };
-  }
   const plan = await playable(tx, course, ready, held);
-  if (typeof plan === 'string') {
-    return { status: plan };
+  if ('status' in plan) {
+    return plan;
   }
   if (isUnchanged(plan)) {
     return { status: 'saved', course: current, counts: null };

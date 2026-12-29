@@ -2,6 +2,9 @@
 
 import { Menu, type MenuEntry } from '@open-lms/maker-ui';
 import type { ComponentProps, JSX } from 'react';
+import { fileShownOf } from '../../../../_api/lesson-file';
+import { FILE_COPY } from '../_lesson-file/file-copy';
+import { openFile } from '../_lesson-file/open-file';
 import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
 import { LIBRARY_COPY } from '../_library/copy';
@@ -61,10 +64,15 @@ const signOf = ({ content }: DraftItem): ComponentProps<typeof KindIcon>['kind']
   ('activity' in content && content.activity) || content.kind;
 
 const typeOf = ({ content }: DraftItem): string =>
-  isUploadedVideo(content) ? LIBRARY_COPY.uploaded : itemLabel(content);
+  isUploadedVideo(content)
+    ? LIBRARY_COPY.uploaded
+    : itemLabel({ ...content, ...fileShownOf(content) });
 
 /** What the menu calls putting another file in its place, or null where that cannot be done. */
 function replaceLabel({ content, id }: DraftItem, takesPackages: boolean): string | null {
+  if (content.kind === 'file') {
+    return FILE_COPY.replace;
+  }
   if (isUploadedVideo(content)) {
     // One just picked from the library is no lesson yet to upload to.
     return id === null ? null : UPLOAD_COPY.replace;
@@ -77,6 +85,22 @@ interface ItemRowProps extends RowProps {
   module: DraftModule;
 }
 
+/** For what came from an upload: another one in its place. A file can be looked at here too. */
+function uploadEntries(
+  item: DraftItem,
+  takesPackages: boolean,
+  askReplace: () => void,
+): MenuEntry[] {
+  const { content } = item;
+  const label = replaceLabel(item, takesPackages);
+  const replace: MenuEntry[] = label ? [{ id: 'replace', label, onSelect: askReplace }] : [];
+  if (content.kind !== 'file') {
+    return replace;
+  }
+  const { fileId } = content.file;
+  return [{ id: 'open', label: FILE_COPY.open, onSelect: () => openFile(fileId) }, ...replace];
+}
+
 function entriesOf(
   { item, module, editor, hasOthers }: ItemRowProps,
   takesPackages: boolean,
@@ -84,8 +108,7 @@ function entriesOf(
   const at = module.items.indexOf(item);
   const move = (index: number) => editor.moveItem(item, { moduleKey: module.key, index });
   const askReplace = () => editor.ask({ kind: 'replace', key: item.key });
-  const label = replaceLabel(item, takesPackages);
-  const replace: MenuEntry[] = label ? [{ id: 'replace', label, onSelect: askReplace }] : [];
+  const uploaded = uploadEntries(item, takesPackages, askReplace);
   const isLast = at === module.items.length - 1;
   return [
     {
@@ -96,7 +119,7 @@ function entriesOf(
           ? editor.write(module.key, item)
           : editor.ask({ kind: 'change', key: item.key }),
     },
-    ...replace,
+    ...uploaded,
     { kind: 'divider', id: 'moving' },
     { id: 'up', label: C.up, disabled: at === 0, onSelect: () => move(at - 1) },
     { id: 'down', label: C.down, disabled: isLast, onSelect: () => move(at + 1) },

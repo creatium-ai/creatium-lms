@@ -9,6 +9,7 @@ import { contentColumns, type CourseRow } from '../content-values.js';
 import { madeBefore } from '../made-once.js';
 import { itemColumns } from '../modules/values.js';
 import { type CourseFromFile, type CourseFromFileResult } from './new-course.js';
+import { addLessonFiles } from './lesson-files.js';
 import { keepFiles } from './new-files.js';
 import { addPackages, addPages, addPictures, addVideos } from './write-files.js';
 
@@ -100,12 +101,13 @@ async function write(tx: Transaction, actor: AuditActor, file: CourseFromFile): 
   await holdTools(tx, organisationId, made);
   const places = [
     ...new Set(made.packages.map(({ storagePrefix }) => storagePrefix)),
-    ...made.videos.map(({ storageKey }) => storageKey),
+    ...[...made.videos, ...made.lessonFiles].map(({ storageKey }) => storageKey),
   ];
   if (!(await keepFiles(tx, organisationId, places))) {
     throw new FilesGone();
   }
   await addVideos(tx, actor, made.videos);
+  await addLessonFiles(tx, actor, made.lessonFiles);
   const course = await addCourse(tx, organisationId, made);
   await addPictures(tx, course, made);
   await addPages(tx, organisationId, made.pages);

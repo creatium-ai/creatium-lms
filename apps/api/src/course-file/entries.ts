@@ -10,7 +10,7 @@ import {
 import { type ObjectStore } from '../storage/object-store.js';
 import { describe } from './describe.js';
 import { COURSE_JSON } from './format.js';
-import { foldersOf, namedVideos, pagesOf, pictureName } from './names.js';
+import { foldersOf, namedFiles, namedVideos, pagesOf, pictureName } from './names.js';
 import { picturesIn, withPictures } from './pages.js';
 import { storedBytes } from './stored-bytes.js';
 import { identifiersOf } from './which-lesson.js';
@@ -19,6 +19,7 @@ import { type ZipEntry } from './zip-writer.js';
 /** Where uploads are kept. Either is missing on an install that does not have them. */
 export interface Stores {
   packages?: ObjectStore;
+  /** Lesson files are here too. */
   videos?: ObjectStore;
 }
 
@@ -103,6 +104,12 @@ async function* videoEntries(
   }
 }
 
+function* fileEntries(source: Source, { lessonFiles }: CourseContents): Generator<ZipEntry> {
+  for (const { storageKey, byteSize: size, file: name } of namedFiles(lessonFiles)) {
+    yield stored(source, 'videos', storageKey, { name, size });
+  }
+}
+
 function* packageEntries(source: Source, uploads: readonly StoredFiles[]): Generator<ZipEntry> {
   const folders = foldersOf(uploads);
   for (const { storagePrefix, files } of uploads) {
@@ -134,5 +141,6 @@ export async function* entriesOf(
   }
   yield* pageEntries(source, contents, pictures);
   yield* videoEntries(source, contents);
+  yield* fileEntries(source, contents);
   yield* packageEntries(source, contents.uploads);
 }

@@ -179,7 +179,7 @@ describe('nothing is made', () => {
   const later = (hours: number) =>
     t.db
       .update(packageLeftovers)
-      .set({ removedAt: sql`now() - make_interval(hours => ${hours})` })
+      .set({ removedAt: sql`now() - ${hours} * interval '1 hour'` })
       .where(eq(packageLeftovers.organisationId, org));
 
   it('when storing the files took so long that they may be swept away', async () => {

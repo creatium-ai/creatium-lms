@@ -77,6 +77,9 @@ export function completionOf(content: CourseContent | null): MyCourse['course'][
   if (content.kind === 'link') {
     return { rule: content.completionRule };
   }
+  if (content.kind === 'file') {
+    return { rule: 'on_confirm' };
+  }
   // A package says so itself; a coach or roleplay completes on the result its server sends back.
   return { rule: isPackage(content) ? 'content_reports' : 'on_result' };
 }
@@ -318,7 +321,7 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
 
 // This launch plays these kinds. The real API refuses any other kind, and writes nothing.
 const isPlayedHere = (content: CourseContent): boolean =>
-  ['link', 'video', 'lti'].includes(content.kind) || isPackage(content);
+  ['link', 'video', 'file', 'lti'].includes(content.kind) || isPackage(content);
 
 type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
 
@@ -495,7 +498,7 @@ export function confirmCompletion(session: Session, attemptId: string): Answer {
   if (found.attempt.completedAt !== null) {
     return ok(shown(found.attempt));
   }
-  if (content?.kind !== 'link' || content.completionRule !== 'on_confirm') {
+  if (completionOf(content)?.rule !== 'on_confirm') {
     return CONFLICT;
   }
   const now = new Date().toISOString();

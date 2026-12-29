@@ -1,8 +1,9 @@
 // Courses made of modules. Each item is kept as an enrolment of its own inside the course's, so
 // everything the mock does for a course (launch, reports, packages) works for an item too.
 import { randomUUID } from 'node:crypto';
-import type { CourseContent } from '@open-lms/contracts';
+import type { CourseContent, LessonFile } from '@open-lms/contracts';
 import type { MockAttempt, MockCourse, MockEnrolment } from './courses.ts';
+import { LESSON_FILES } from './lesson-files.ts';
 import { MOCK_API_PORT } from './personas.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
@@ -32,6 +33,8 @@ export const MODULE_COURSES = {
   wholeTool: course('8'),
   /** One of its lessons plays an uploaded file. */
   filmed: course('9'),
+  /** A PDF, a Word file and slides. */
+  files: course('10'),
 } as const;
 
 const NUMBER = {
@@ -44,6 +47,7 @@ const NUMBER = {
   withTool: 7,
   wholeTool: 8,
   filmed: 9,
+  files: 10,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -255,6 +259,22 @@ const linked = (): MockEnrolment =>
       ],
     },
   ]);
+
+const kept = ({ file }: { file: LessonFile }): CourseContent => ({ kind: 'file', file });
+
+const files = (): MockEnrolment =>
+  made('files', { title: 'Renewal calls' }, [
+    {
+      title: 'Read first',
+      items: [
+        { title: 'Price list 2027', content: kept(LESSON_FILES.pdf) },
+        { title: 'Call notes template', content: kept(LESSON_FILES.word) },
+        { title: 'The renewal deck', content: kept(LESSON_FILES.slides) },
+      ],
+    },
+  ]);
+
+export const fileCourses = (): MockEnrolment[] => [files()];
 
 const call = (slug: string): CourseContent => ({
   kind: 'lti',

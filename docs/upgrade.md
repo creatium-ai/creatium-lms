@@ -148,6 +148,10 @@ lesson at the same place. If that happened, open the course once only new APIs r
 not be there, and save its modules. Saving puts every lesson at a place of its own again. Before you save,
 people may be let past one of the two lessons in a course that is taken in order.
 
+An older API does not know PDFs, Word files and slides as lessons either. It cannot show the modules of a
+course that has one, and saving them can end in an error. A file lesson that it takes out can keep its file
+in storage until the course is deleted for good.
+
 ## Manual realm changes by release
 
 Keycloak skips existing realms on import. Edits to `lms-realm.json` only reach new realms.
@@ -185,6 +189,13 @@ Check each release you skipped and apply its listed changes by hand.
 - **Button back to the LMS** — After a password change, Keycloak shows a **Go to the LMS** button. It
   comes by itself where Keycloak starts with our script and `LMS_WEB_URL`. Otherwise set **Clients →
   lms-web → Home URL** to the web app's address.
+
+## Files as lessons
+
+The API shows lessons that are a PDF, Word file or slide deck from this release on. If you run several
+API servers and update them one after the other, a course with such a lesson fails to open on the ones
+you have not updated yet. Finish the update before authors add files, and don't go back to an older
+release once they have.
 
 ## If an upgrade fails
 

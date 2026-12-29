@@ -6,9 +6,10 @@ import { ApiError } from '../errors.js';
 import { toApiError } from '../http/error-handler.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { type ByteRange } from '../storage/object-store.js';
+import { openRange } from '../storage/read-range.js';
 import { limitStreams } from '../storage/stream-limits.js';
 import { rangeFor, STRETCH_BYTES } from './range.js';
-import { fromStorage, storageUnavailable } from './storage-errors.js';
+import { storageUnavailable } from './storage-errors.js';
 
 /** A player that takes nothing for this long is cut off; it asks again when it plays on. */
 const IDLE_MS = 60_000;
@@ -21,6 +22,8 @@ export interface Sending {
   file: MediaFile;
   /** The file to be sent now. Throws once whoever holds the address may no longer watch. */
   check: () => Promise<Pick<MediaFile, 'storageKey'>>;
+  /** Headers of the caller's own. They win over the ones a video gets. */
+  headers?: Readonly<Record<string, string>>;
 }
 
 type Reading = Sending & { signal: AbortSignal };
@@ -30,7 +33,11 @@ interface Open {
   body: Readable;
 }
 
-function writeHead(res: Response, file: MediaFile, part: ByteRange | undefined): void {
+function writeHead(
+  res: Response,
+  { file, headers }: Pick<Sending, 'file' | 'headers'>,
+  part: ByteRange | undefined,
+): void {
   const { start, end } = part ?? wholeOf(file);
   res.status(part ? 206 : 200).set({
     'Accept-Ranges': 'bytes',
@@ -39,6 +46,7 @@ function writeHead(res: Response, file: MediaFile, part: ByteRange | undefined):
     'Content-Length': String(end - start + 1),
     'Content-Type': file.contentType,
     ...(part && { 'Content-Range': `bytes ${start}-${end}/${file.byteSize}` }),
+    ...headers,
   });
 }
 
@@ -50,11 +58,7 @@ async function stretchAt(
   { end }: ByteRange,
 ): Promise<Readable> {
   const last = Math.min(end, start + STRETCH_BYTES - 1);
-  const found = await fromStorage(() => store.get(file.storageKey, { start, end: last }, signal));
-  if (!found) {
-    throw storageUnavailable(new Error('a file that is ready is missing from storage'));
-  }
-  return found.body;
+  return (await openRange(store, file.storageKey, { start, end: last }, signal)).body;
 }
 
 async function stillAllowed({ file, check }: Sending): Promise<void> {
@@ -98,7 +102,7 @@ async function send(sending: Reading, part: ByteRange | undefined, res: Response
     if (done) {
       return;
     }
-    writeHead(res, sending.file, part);
+    writeHead(res, sending, part);
     res.setTimeout(IDLE_MS, () => res.destroy());
     await pipeline(async function* () {
       yield value;
@@ -129,7 +133,7 @@ export async function sendMedia(sending: Sending, req: Request, res: Response): 
   }
   const part = asked === 'whole' ? undefined : asked;
   if (req.method === 'HEAD') {
-    writeHead(res, file, part);
+    writeHead(res, sending, part);
     res.end();
     return;
   }

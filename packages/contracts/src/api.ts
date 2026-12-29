@@ -53,6 +53,7 @@ export const ERROR_CODES = [
   'too_many_requests',
   'launch_unavailable',
   'storage_unavailable',
+  'unsupported_file',
   'unsupported_video',
   'video_unreadable',
   'playback_expired',

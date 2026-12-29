@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { ageAttempt, seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { FILE_ITEM, seedLessonFile } from '../../__tests__/file-seeds.js';
 import { seedLtiTool } from '../../__tests__/lti-seeds.js';
 import {
   LINK_ITEM,
@@ -472,6 +473,22 @@ describe('an item that was given other content while an upload for it came in', 
     expect(await attach(early.id)).toEqual({ status: 'item_changed' });
     const late = await completing(courseId, target);
     expect(await attach(late.id)).toMatchObject({ status: 'attached' });
+  });
+
+  it.each([
+    ['a file', VIDEO_ITEM],
+    ['another file', FILE_ITEM],
+  ])('keeps %s', async (_, first) => {
+    const holding = async () => ({ ...FILE_ITEM, fileId: await seedLessonFile(t.db, org) });
+    const { courseId, ids } = await aModule([first === FILE_ITEM ? await holding() : first]);
+    const early = await completing(courseId, { itemId: ids[0] });
+    const newer = { ...(await holding()), durationSeconds: null, completionPercent: null };
+    await t.db.update(courseItems).set(newer).where(eq(courseItems.id, ids[0]));
+    expect(await attach(early.id)).toEqual({ status: 'item_changed' });
+    expect(await itemRow(ids[0])).toMatchObject({ kind: 'file', fileId: newer.fileId });
+    const late = await completing(courseId, { itemId: ids[0] });
+    expect(await attach(late.id)).toMatchObject({ status: 'attached' });
+    expect(await itemRow(ids[0])).toMatchObject({ videoId: late.id, fileId: null });
   });
 
   it('is replaced all the same when only its title, its place or another item changed', async () => {

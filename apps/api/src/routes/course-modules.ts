@@ -10,6 +10,7 @@ import {
   type Database,
   findCourseModules,
   type ItemContentValues,
+  type ItemFiles,
   type KeptFile,
   type ReadModules,
   saveCourseModules,
@@ -18,8 +19,6 @@ import {
   type SentItem,
   type SentModule,
   type ShownItem,
-  videoFiles,
-  type VideoRow,
 } from '@open-lms/db';
 import { type ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -29,6 +28,7 @@ import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { noFile, notOffered } from './course-modules-refusals.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { fileGone, pageChangedSince, toFileValues } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
@@ -38,10 +38,9 @@ import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
 
-type Files = ReadonlyMap<string, VideoRow>;
-
-function toItem({ id, title, description, started, ...columns }: ShownItem, files: Files) {
-  const content = toContent(columns, files.get(columns.videoId ?? ''));
+function toItem({ id, title, description, started, ...columns }: ShownItem, files: ItemFiles) {
+  const video = files.videos.get(columns.videoId ?? '');
+  const content = toContent(columns, video, files.lessonFiles.get(columns.fileId ?? ''));
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }
@@ -51,11 +50,9 @@ function toItem({ id, title, description, started, ...columns }: ShownItem, file
 export async function toCourseModules(
   db: Database,
   organisationId: string,
-  { modules, ...course }: ReadModules,
+  { modules, files, ...course }: ReadModules,
 ): Promise<CourseModules> {
   const items = modules.flatMap((module) => module.items);
-  const ids = items.flatMap(({ videoId }) => videoId ?? []);
-  const files = await videoFiles(db, organisationId, ids);
   const packageOf = await packageTeller(db, organisationId, course.courseId, items);
   return {
     ...course,
@@ -72,6 +69,9 @@ const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLo
 function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile {
   if (content.kind === 'page' || content.kind === 'scorm') {
     return toPageValues(content);
+  }
+  if (content.kind === 'file') {
+    return toFileValues(content);
   }
   const { kind, url } = content;
   // Only a video may leave its address out to keep something: the file it has.
@@ -121,11 +121,9 @@ function registerRead(api: Api, db: () => Database): void {
   });
 }
 
-function refusalOf(
-  result: Exclude<SaveModulesResult, { status: 'saved' }>,
-  sent: readonly SavedModule[],
-  lti: () => LtiContext,
-): ApiError {
+type Refused = Exclude<SaveModulesResult, { status: 'saved' }>;
+
+function refusalOf(result: Refused, sent: readonly SavedModule[], lti: () => LtiContext): ApiError {
   switch (result.status) {
     case 'not_openable':
       return notOpenable(result.item);
@@ -133,6 +131,10 @@ function refusalOf(
       return notOffered(result.at);
     case 'no_file':
       return noFile(result.at);
+    case 'no_such_file':
+      return fileGone(sent, result.fileId);
+    case 'item_changed':
+      return pageChangedSince(result.at);
     case 'no_such_tool':
       return toolGone(result.at);
     case 'tool_not_openable':
@@ -154,6 +156,7 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
       'not_found',
       'conflict',
       'modules_changed',
+      'item_changed',
       'item_not_openable',
       'library_item_unavailable',
       'lti_unavailable',

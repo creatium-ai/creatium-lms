@@ -20,6 +20,8 @@ export interface CheckedVideo {
 /** What this install takes, which is set for each. */
 export interface TakenHere {
   maxVideoBytes: number;
+  /** Of a PDF, Word file or slide deck. */
+  maxLessonFileBytes: number;
 }
 
 const tooLarge = (size: number, { maxVideoBytes }: TakenHere, name: string) => {

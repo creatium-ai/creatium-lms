@@ -5,15 +5,16 @@ Keep content you use more than once in one place, and pick it from there each ti
 ## Add an item
 
 1. Open **Admin**, then **Library**, and choose **Add to library**.
-2. Under **By link**, choose the type.
-3. Give a link and a title.
+2. Choose **File** for a PDF, Word file or slides, or a type under **By link**.
+3. Give the file or the link, and a title.
 
-| Type            | Can go in a course |
-| --------------- | ------------------ |
-| Web page or PDF | Yes                |
-| Video           | Yes                |
-| Coach           | Not yet            |
-| Roleplay        | Not yet            |
+| Type     | Can go in a course |
+| -------- | ------------------ |
+| File     | Yes                |
+| Web page | Yes                |
+| Video    | Yes                |
+| Coach    | Not yet            |
+| Roleplay | Not yet            |
 
 To put a coach or a roleplay in a course today, choose **Add lesson** there and add its link or embed
 code. For a tool that uses LTI, see [Coaches and tools](outside-tools.md).

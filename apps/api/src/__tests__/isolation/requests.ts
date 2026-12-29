@@ -385,6 +385,15 @@ const requests: Record<string, With | With[]> = {
       (a) => ({
         revision: 0,
         modules: [
+          { title: 'New', items: [{ title: 'New', content: { kind: 'file', fileId: a.file } }] },
+        ],
+      }),
+    ),
+    at(
+      (a) => `/courses/${a.dividedCourse}/modules`,
+      (a) => ({
+        revision: 0,
+        modules: [
           { title: 'New', items: [{ title: 'New', content: { kind: 'page', pageId: a.page } }] },
         ],
       }),
@@ -429,6 +438,12 @@ const requests: Record<string, With | With[]> = {
     () => FILE,
     'application/zip',
   ),
+  'POST /lesson-files': at(
+    () => '/lesson-files?fileName=New.pdf',
+    () => Buffer.from('%PDF-1.7 %%EOF'),
+    'application/octet-stream',
+  ),
+  'GET /lesson-files/:fileId/file': at((a) => `/lesson-files/${a.file}/file`),
   'GET /page-draft': at(() => '/page-draft'),
   'POST /page-draft': at(
     () => '/page-draft',
@@ -471,10 +486,16 @@ const requests: Record<string, With | With[]> = {
   'GET /lesson-pictures/:pictureId': at((a) => `/lesson-pictures/${a.pagePicture}`),
 
   'GET /library-items': [at(() => '/library-items'), at(() => '/library-items?forCourse=true')],
-  'POST /library-items': at(
-    () => '/library-items',
-    () => NEW_ITEM,
-  ),
+  'POST /library-items': [
+    at(
+      () => '/library-items',
+      () => NEW_ITEM,
+    ),
+    at(
+      () => '/library-items',
+      (a) => ({ title: 'New', content: { kind: 'file', fileId: a.file } }),
+    ),
+  ],
   'GET /library-items/:libraryItemId': at((a) => `/library-items/${a.libraryItem}`),
   'PATCH /library-items/:libraryItemId': [
     at(
@@ -484,6 +505,10 @@ const requests: Record<string, With | With[]> = {
     at(
       (a) => `/library-items/${a.libraryItem}`,
       (a) => ({ content: { kind: 'page', pageId: a.page } }),
+    ),
+    at(
+      (a) => `/library-items/${a.libraryItem}`,
+      (a) => ({ content: { kind: 'file', fileId: a.file } }),
     ),
   ],
   'POST /library-items/:libraryItemId/archive': at(
@@ -626,6 +651,9 @@ const requests: Record<string, With | With[]> = {
   'POST /me/courses/:courseId/survey/skip': at((a) => `/me/courses/${a.course}/survey/skip`),
   'GET /me/lesson-search': at(() => '/me/lesson-search?q=real'),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
+  'GET /me/courses/:courseId/items/:itemId/file': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.fileItem}/file`,
+  ),
   'GET /me/courses/:courseId/items/:itemId/page': at(
     (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/page`,
   ),

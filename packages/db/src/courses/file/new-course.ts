@@ -1,6 +1,7 @@
 import { type WrittenPage } from '../../lesson-pages/change.js';
 import { type ProbedVideo } from '../../videos/attach.js';
 import { type CourseContentValues, type CourseRow } from '../content-values.js';
+import { type FileOfLesson } from './lesson-files.js';
 import { type NewCoursePicture } from '../cover.js';
 import { type ItemContentValues } from '../modules/values.js';
 import { type PackageFileRow } from '../package-files.js';
@@ -72,6 +73,8 @@ export interface CourseFromFile {
   packages: NewPackageRow[];
   /** Each uploaded video once, however many lessons play it. */
   videos: NewVideoFile[];
+  /** Each PDF, Word file and slide deck once, however many lessons are it. */
+  lessonFiles: FileOfLesson[];
   /** What the company stores more with it. */
   bytes: number;
 }

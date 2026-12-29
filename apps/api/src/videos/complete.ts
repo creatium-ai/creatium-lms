@@ -25,7 +25,8 @@ import { ApiError, reasonOf } from '../errors.js';
 import { describeCourse } from '../routes/course-answers.js';
 import { modulesNow } from '../routes/package-place.js';
 import { type MediaStore } from '../storage/media-store.js';
-import { probeVideo, Refused, type ByteSource } from './probe/index.js';
+import { storedFile } from '../storage/read-range.js';
+import { probeVideo, Refused } from './probe/index.js';
 import { fromStorage } from './storage-errors.js';
 import { noPlace, noSuchUpload, openVideo, type OpenVideo, type UploadContext } from './upload.js';
 
@@ -89,26 +90,6 @@ async function toAnswer(db: Database, { course, itemId }: Done): Promise<Complet
   }
   const modules = await modulesNow(db, course.organisationId, course.id);
   return { ...described, uploaded: { itemId, course: modules } };
-}
-
-/** Reads ranges of a stored object into memory; the probe bounds how much. */
-export function storedFile(store: Pick<MediaStore, 'get'>, key: string, size: number): ByteSource {
-  return {
-    size,
-    async read(start, length) {
-      if (length === 0) {
-        return Buffer.alloc(0);
-      }
-      return fromStorage(async () => {
-        const found = await store.get(key, { start, end: start + length - 1 });
-        const chunks: Buffer[] = [];
-        for await (const chunk of found?.body ?? []) {
-          chunks.push(chunk as Buffer);
-        }
-        return Buffer.concat(chunks);
-      });
-    },
-  };
 }
 
 /** Joins the parts, unless an earlier try got that far before it failed. */

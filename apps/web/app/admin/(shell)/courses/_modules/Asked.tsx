@@ -7,6 +7,7 @@ import { AddDialog } from './_add/AddDialog';
 import { itemAt, placeOf } from './changes';
 import {
   calledIn,
+  changedTo,
   isPackage,
   isUploadedVideo,
   needsUpload,
@@ -17,6 +18,7 @@ import {
 } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
+import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
 import { MoveDialog } from './MoveDialog';
 import { PackInPage } from './PackInPage';
 import { ReplaceDialog } from './ReplaceDialog';
@@ -113,12 +115,24 @@ function AskRemoveModule({ draft, editor, module }: ModuleProps): JSX.Element {
   );
 }
 
-function Replace({ editor, item, packages }: ItemProps): JSX.Element {
-  const dialog = { packages, onClose: editor.close, returnFocus: editor.back };
-  return isUploadedVideo(item.content) ? (
-    <VideoDialog {...dialog} place={atItem(item)} onAdded={() => editor.replaced(item)} />
-  ) : (
-    <ReplaceDialog {...dialog} item={item} onReplaced={() => editor.replaced(item)} />
+/** Puts another package, video or file in the place of the one the lesson has. */
+function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
+  const dialog = { onClose: editor.close, returnFocus: editor.back };
+  const onReplaced = () => editor.replaced(item);
+  if (isUploadedVideo(item.content)) {
+    return <VideoDialog {...{ packages, ...dialog }} place={atItem(item)} onAdded={onReplaced} />;
+  }
+  if (item.content.kind !== 'file') {
+    return <ReplaceDialog {...{ item, packages, onReplaced, ...dialog }} />;
+  }
+  return (
+    <ReplaceFileDialog
+      lead={C.replaceFileLead(item.title)}
+      onReplace={(file) =>
+        editor.changeItem(changedTo(item, { ...item, content: { kind: 'file', file } }), module)
+      }
+      {...dialog}
+    />
   );
 }
 

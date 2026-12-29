@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { VIDEO_PART_BYTES } from '@open-lms/contracts';
 import {
   type CourseFromFile,
+  type FileOfLesson,
   type ItemContentValues,
   type NewCourseItem,
   type NewPackageRow,
   type NewVideoFile,
   type ProbedVideo,
 } from '@open-lms/db';
+import { toFileValues } from '../routes/file-values.js';
 import { toValues } from '../routes/library.js';
 import { toPageValues } from '../routes/page-values.js';
 
@@ -15,12 +17,20 @@ import { type CheckedFile } from './check-file.js';
 import { type CheckedPackage } from './check-packages.js';
 import { type ComingAlong, type CourseFile, isTool } from './format.js';
 import { type UploadedVideo } from './check-videos.js';
-import { type Places, type Uploaded } from './store-uploads.js';
+import { type Place, type Places, type Uploaded } from './store-uploads.js';
 
 interface Made {
   checked: CheckedFile;
   places: Places;
   uploaded: Uploaded;
+}
+
+function placeOf(places: Places['lessonFiles'], file: string): Place {
+  const place = places.get(file);
+  if (!place) {
+    throw new Error(`${file} was not stored`);
+  }
+  return place;
 }
 
 /** Turns what a lesson plays into columns, and collects the page or package each one has. */
@@ -52,6 +62,8 @@ class Lessons {
         return { kind: content.kind, contentUrl: null, completionRule: 'content_reports' };
       case 'video-file':
         return this.videoValues(content);
+      case 'file':
+        return toFileValues({ fileId: placeOf(this.made.places.lessonFiles, content.file).id });
       default:
         return toValues(content) as ItemContentValues;
     }
@@ -91,6 +103,13 @@ const videosOf = ({ checked, places, uploaded }: Made): NewVideoFile[] =>
     ...(places.videos.get(file) as { id: string; storageKey: string }),
     ...(uploaded.videos.get(file) as ProbedVideo),
     ...{ fileName, byteSize, partSize: VIDEO_PART_BYTES, captions },
+  }));
+
+const lessonFilesOf = ({ checked, places, uploaded }: Made): FileOfLesson[] =>
+  checked.lessonFiles.map(({ content: { file, name: fileName }, size: byteSize }) => ({
+    ...placeOf(places.lessonFiles, file),
+    ...{ fileName, byteSize },
+    contentType: uploaded.lessonFiles.get(file) as FileOfLesson['contentType'],
   }));
 
 const coverOf = (cover: CourseFile['cover']) => ({
@@ -133,5 +152,6 @@ export function newCourse(id: string, made: Made): CourseFromFile {
     pages: lessons.pages,
     packages: lessons.packages,
     videos: videosOf(made),
+    lessonFiles: lessonFilesOf(made),
   };
 }

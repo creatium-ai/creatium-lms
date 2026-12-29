@@ -5,11 +5,13 @@ import { RECEIPT as R } from './add-copy';
 import * as S from './add-styles';
 import { isBlank, nameOfNew } from './adding';
 import { KindIcon } from '../../_outline/KindIcon';
+import { aboutFile } from '../../_lesson-file/file-copy';
 import { LessonIcon } from './ChooseStep';
 import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
+import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 
 interface ReceiptProps {
@@ -18,6 +20,7 @@ interface ReceiptProps {
   picking: Picking;
   direct: DirectState;
   tool: AddTool;
+  file: NewFile;
   /** The module it goes to. */
   into: string;
   /** Why nothing more fits, or null. */
@@ -30,9 +33,12 @@ interface About {
 }
 
 /** Of a step that adds one lesson. */
-function aboutLesson({ choice, form, tool, into }: ReceiptProps): About {
+function aboutLesson({ choice, form, tool, file, into }: ReceiptProps): About {
   if (choice === 'package') {
     return { what: R.package, where: R.place(R.allLessons, into) };
+  }
+  if (choice === 'file') {
+    return { what: file.file ? aboutFile(file.file) : R.file, where: R.place(file.title, into) };
   }
   if (choice === 'tool' && tool.view?.kind === 'list') {
     return { what: R.tool, where: R.place(tool.name, into) };
@@ -67,13 +73,21 @@ const isTiled = (choice: Choice | null): choice is Tiled =>
 const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
 
+/** Whether something of the next one is there already. */
+function isTypingIn({ choice, form, file, tool }: ReceiptProps): boolean {
+  if (choice === 'file') {
+    return file.upload.stage.kind !== 'choosing';
+  }
+  return choice === 'tool' ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
+}
+
 /** What the last press did, while there is nothing new to tell about. */
-function saidOf({ choice, form, tool, picking, limit }: ReceiptProps): string {
+function saidOf(props: ReceiptProps): string {
+  const { choice, form, picking, limit } = props;
   if (choice === 'library' && picking.chosen.length > 0) {
     return limit ?? (picking.overLimit ? R.overLimit(picking.room) : '');
   }
-  const isTyping = choice === 'tool' ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
-  return limit ?? (isTyping ? '' : (form.added.at(-1) ?? ''));
+  return limit ?? (isTypingIn(props) ? '' : (form.added.at(-1) ?? ''));
 }
 
 function Sign({ choice }: Pick<ReceiptProps, 'choice'>): JSX.Element | null {

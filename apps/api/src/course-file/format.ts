@@ -14,6 +14,7 @@ import {
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
   Title,
+  UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { MAX_COURSE_JSON, MAX_IDENTIFIER } from './limits.js';
@@ -28,8 +29,9 @@ const FORMAT = 'creatium-lms-course';
 /** One more with each change that an older LMS could not read. */
 const WRAPPED_SCORM_VERSION = 2;
 const VIDEO_LESSON_VERSION = 3;
+const FILE_LESSON_VERSION = 4;
 /** The newest that is read here. */
-export const NEWEST_VERSION = VIDEO_LESSON_VERSION;
+export const NEWEST_VERSION = FILE_LESSON_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -37,6 +39,7 @@ const PageFile = inFolder(/^pages\/[1-9]\d{0,3}\.json$/);
 export const PictureFile = inFolder(/^pictures\/[1-9]\d{0,4}\.(webp|jpg|png)$/);
 const VideoName = inFolder(/^videos\/[1-9]\d{0,2}\.(mp4|webm)$/);
 const CaptionsFile = inFolder(/^videos\/[1-9]\d{0,2}\.[A-Za-z0-9-]{2,12}\.vtt$/);
+const LessonFileName = inFolder(/^files\/[1-9]\d{0,2}\.(pdf|docx|pptx)$/);
 const PackageFolder = inFolder(/^packages\/[1-9]\d{0,2}$/);
 
 const [Link] = CourseContentInput.options;
@@ -69,6 +72,14 @@ const UploadedVideo = z.strictObject({
     ),
 });
 
+/** A PDF, Word file or slide deck. What it is, is told from its bytes and not from its name. */
+const UploadedFile = z.strictObject({
+  kind: z.literal('file'),
+  file: LessonFileName,
+  /** What its author called it. */
+  name: UploadLessonFileQuery.shape.fileName,
+});
+
 /** A sealed choice can be restored only where its original registration is still live. */
 const Tool = z.strictObject({
   kind: z.literal('tool'),
@@ -90,7 +101,7 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, ItemScorm, Cmi5, Page, Tool],
+  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -149,6 +160,9 @@ export const HEADER = { format: FORMAT, version: 1 } as const;
 
 /** The first version that knows what a lesson plays. */
 function versionOf(content: ItemContentInFile): number {
+  if (content.kind === 'file') {
+    return FILE_LESSON_VERSION;
+  }
   if (content.kind === 'video-file') {
     return VIDEO_LESSON_VERSION;
   }

@@ -156,7 +156,7 @@ const openDialog = async (tile: RegExp) => {
 };
 
 async function addPage(address = PAGE): Promise<void> {
-  await openDialog(/^Web page or PDF/);
+  await openDialog(/^Web page/);
   fill('Link', address);
   await press(ADD_LABEL.link);
   await press(EDITOR_COPY.done);
@@ -337,7 +337,7 @@ describe('a new course with nothing in it', () => {
     await userEvent.click(inDialog(ADD_COPY.back));
     expect(asks(ADD_COPY.ask)).toBeTruthy();
     expect(document.activeElement).toBe(inDialog(new RegExp(`^${name}`)));
-    expect(document.querySelectorAll('[data-choice]')).toHaveLength(10);
+    expect(document.querySelectorAll('[data-choice]')).toHaveLength(11);
   });
 
   it('opens the library, and nothing changes when it is closed again', async () => {

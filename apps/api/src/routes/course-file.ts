@@ -65,9 +65,9 @@ function registerCourseExport(
 function registerCourseImport(
   api: Api,
   db: () => Database,
-  { maxVideoBytes, settings, ...stores }: CourseFileOptions,
+  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
 ): void {
-  const here = { maxVideoBytes };
+  const here = { maxVideoBytes, maxLessonFileBytes };
   api.route({
     method: 'post',
     path: '/courses/import',

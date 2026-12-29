@@ -46,4 +46,8 @@ export type SaveModulesResult =
   | { status: 'not_openable'; item: NamedItem }
   /** `no_file`: this item was sent to keep an uploaded video, and has none. */
   | { status: 'not_offered' | 'no_file' | 'no_such_tool' | 'tool_not_openable'; at: ItemAt }
+  /** The uploaded file is not the company's, or nothing named it for a day and it is gone. */
+  | { status: 'no_such_file'; fileId: string }
+  /** The file is for the place of a page that was written on after the file was uploaded. */
+  | { status: 'item_changed'; at: ItemAt }
   | { status: SaveRefusal };

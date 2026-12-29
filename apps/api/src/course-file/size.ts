@@ -14,7 +14,7 @@ import { Room } from './kept.js';
 import { listedOver } from './listed.js';
 import { MANIFEST_NAMES } from './manifests.js';
 import { hasMoreFolders } from './folders.js';
-import { foldersOf, namedVideos, pageName, pictureName } from './names.js';
+import { foldersOf, namedFiles, namedVideos, pageName, pictureName } from './names.js';
 import { type ZipEntry, zipBytes } from './zip-writer.js';
 
 type Sized = Pick<ZipEntry, 'name' | 'size'>;
@@ -36,7 +36,7 @@ const writtenFiles = ({ written: { pages, pictures, bytes } }: CourseContents): 
  * text of a page here is never shorter than in the file.
  */
 function sizesOf(contents: CourseContents, toolKey?: Buffer): Sized[] {
-  const { played, videos, uploads } = contents;
+  const { played, videos, lessonFiles, uploads } = contents;
   const folders = foldersOf(uploads);
   const course = JSON.stringify(
     describe(contents, { toolKey, cover: contents.course.coverVersion ? COVER : undefined }),
@@ -49,6 +49,7 @@ function sizesOf(contents: CourseContents, toolKey?: Buffer): Sized[] {
       { name: file, size: byteSize },
       ...captions.map(({ file: name, bytes }) => ({ name, size: bytes })),
     ]),
+    ...namedFiles(lessonFiles).map(({ file: name, byteSize: size }) => ({ name, size })),
     ...uploads.flatMap(({ storagePrefix, files }) =>
       files.map(({ path, size }) => ({ name: `${folders.get(storagePrefix)}/${path}`, size })),
     ),

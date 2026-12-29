@@ -3,7 +3,14 @@ import { type CourseContents, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
-import { foldersOf, type NamedVideo, namedVideos, pagesOf } from './names.js';
+import {
+  foldersOf,
+  type NamedFile,
+  namedFiles,
+  type NamedVideo,
+  namedVideos,
+  pagesOf,
+} from './names.js';
 import { type Identifiers } from './which-lesson.js';
 
 type InFile = ContentInFile | ItemContentInFile;
@@ -17,6 +24,8 @@ interface Names {
   played: ReadonlyMap<string | null, PlayedPackage>;
   /** By the id of the video. */
   videos: ReadonlyMap<string, NamedVideo>;
+  /** By the id of the file. */
+  files: ReadonlyMap<string, NamedFile>;
   identifiers: Identifiers;
 }
 
@@ -81,6 +90,16 @@ function uploadedVideo({ completionPercent }: Row, video: NamedVideo): InFile {
   };
 }
 
+/** A video, PDF, Word file or slide deck that someone uploaded. */
+function uploaded(row: Row, names: Names): InFile | undefined {
+  const file = 'fileId' in row ? names.files.get(row.fileId ?? '') : undefined;
+  if (file) {
+    return { kind: 'file', file: file.file, name: file.fileName };
+  }
+  const video = names.videos.get(row.videoId ?? '');
+  return video && uploadedVideo(row, video);
+}
+
 /** The name of the page that is written in a lesson. */
 const pageOf = (row: Row, { pages }: Names): string | undefined =>
   'pageId' in row && row.pageId ? pages.get(row.pageId) : undefined;
@@ -109,9 +128,9 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
   if (page) {
     return { kind: 'page', page };
   }
-  const video = row.videoId === null ? undefined : names.videos.get(row.videoId);
-  if (video) {
-    return uploadedVideo(row, video);
+  const upload = uploaded(row, names);
+  if (upload) {
+    return upload;
   }
   return row.contentUrl === null ? null : addressed(row, row.contentUrl);
 }
@@ -145,13 +164,14 @@ export function describe(
   contents: CourseContents,
   { cover, toolKey, identifiers = new Map() }: FoundOut = {},
 ): CourseFile {
-  const { course, modules, items, played, uploads, videos } = contents;
+  const { course, modules, items, played, uploads, videos, lessonFiles } = contents;
   const names: Names = {
     toolKey,
     pages: pagesOf(items),
     folders: foldersOf(uploads),
     played: new Map(played.map((one) => [one.itemId, one])),
     videos: new Map(namedVideos(videos).map((video) => [video.id, video])),
+    files: new Map(namedFiles(lessonFiles).map((file) => [file.id, file])),
     identifiers,
   };
   const lessonsIn = (moduleId: string) =>

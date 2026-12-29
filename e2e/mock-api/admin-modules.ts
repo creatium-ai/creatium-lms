@@ -12,6 +12,7 @@ import {
   type SavedModule,
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
+import { withFile } from './lesson-files.ts';
 import { libraryContent } from './library.ts';
 import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
@@ -125,7 +126,7 @@ const wordsOf = ({ title = '', description = null }: SavedItem) => ({ title, des
 /** What an item is sent with: its own content, or that of the library item it names. */
 function sentContent(token: string, saved: SavedItem): CourseContent | undefined {
   const { content, libraryItemId } = saved;
-  return libraryItemId ? libraryContent(token, libraryItemId) : (content as CourseContent);
+  return libraryItemId ? libraryContent(token, libraryItemId) : withFile(token, content);
 }
 
 /** Where the first item is that the library does not have. */
@@ -133,6 +134,18 @@ function notInLibrary(token: string, sent: readonly SavedModule[]): string | und
   const paths = sent.flatMap(({ items }, at) =>
     items.flatMap(({ libraryItemId: id }, place) =>
       id && !libraryContent(token, id) ? [`modules.${at}.items.${place}.libraryItemId`] : [],
+    ),
+  );
+  return paths[0];
+}
+
+/** Where the first file is that this company does not have. */
+function goneFile(token: string, sent: readonly SavedModule[]): string | undefined {
+  const paths = sent.flatMap(({ items }, at) =>
+    items.flatMap(({ content }, place) =>
+      content?.kind === 'file' && !withFile(token, content)
+        ? [`modules.${at}.items.${place}.content.fileId`]
+        : [],
     ),
   );
   return paths[0];
@@ -176,6 +189,26 @@ function toolRefusal(token: string, sent: readonly SavedModule[]): Answer | null
   return gone
     ? failure('validation_failed', [{ path: gone, message: 'mock: no such tool' }])
     : null;
+}
+
+/** Why what the lessons open cannot be saved, or null. */
+function contentRefusal(
+  token: string,
+  now: CourseModules,
+  sent: readonly SavedModule[],
+): Answer | null {
+  const path = notInLibrary(token, sent);
+  if (path) {
+    return failure('library_item_unavailable', [{ path, message: 'mock: not offered' }]);
+  }
+  const gone = goneFile(token, sent);
+  if (gone) {
+    return failure('not_found', [{ path: gone, message: 'mock: no such file' }]);
+  }
+  const noAddress = withoutAddress(now, sent);
+  return noAddress
+    ? failure('validation_failed', [{ path: noAddress, message: 'mock: no address' }])
+    : toolRefusal(token, sent);
 }
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
@@ -241,15 +274,7 @@ export function saveModules(
   if (read.data.wasPublished === false && course.published) {
     return failure('conflict', [{ path: 'wasPublished', message: 'mock: published meanwhile' }]);
   }
-  const path = notInLibrary(token, read.data.modules);
-  if (path) {
-    return failure('library_item_unavailable', [{ path, message: 'mock: not offered' }]);
-  }
-  const noAddress = withoutAddress(now, read.data.modules);
-  if (noAddress) {
-    return failure('validation_failed', [{ path: noAddress, message: 'mock: no address' }]);
-  }
-  const refused = toolRefusal(token, read.data.modules);
+  const refused = contentRefusal(token, now, read.data.modules);
   if (refused) {
     return refused;
   }

@@ -67,6 +67,9 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   skillIds: row.skillIds,
   openIn: row.openIn,
   mayRecord: row.mayRecord,
+  // Shared, not copied: an uploaded file never changes.
+  fileId: row.fileId,
+  // Copied when the course is written: see `copyOf`.
   pageId: row.pageId,
 });
 

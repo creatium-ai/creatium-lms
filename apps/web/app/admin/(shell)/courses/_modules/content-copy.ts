@@ -1,7 +1,9 @@
 import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import type { Failure } from '../_actions/outcome';
 import {
+  fileGone,
   notInLibrary,
+  pageChanged,
   PUBLISHED_MEANWHILE,
   SKILL_REMOVED,
   toolRefused,
@@ -63,6 +65,19 @@ export const CONTENT_COPY = {
   back: 'Back to the course',
 } as const;
 
+/** One lesson is in the way of the whole save. */
+const LESSON_IN_THE_WAY = {
+  not_in_library: (title: string | null) =>
+    `${notInLibrary(title)} Nothing was saved. Take it out of the course, then save again.`,
+  file_gone: (title: string | null) =>
+    `${fileGone(title)} Nothing was saved. Replace the file, then save again.`,
+  page_changed: (title: string | null) => `Nothing was saved. ${pageChanged(title)}`,
+  tool_refused: (title: string | null) =>
+    `${toolRefused(title)} Nothing was saved. Change the lesson, then save again.`,
+  tools_off: (title: string | null) =>
+    `${toolsOff(title)} Nothing was saved. Take it out, then save again.`,
+} as const;
+
 const conflictText = (isLive: boolean): string =>
   isLive
     ? 'This was refused. A published course needs something to open, and each video in it needs its length. Put that right, then save again.'
@@ -81,17 +96,14 @@ const REASONS: Partial<Record<Failure['kind'], string>> = {
 
 /** Why the modules were not saved. Nothing here asks for a reload: what was changed stays. */
 export function contentFailure(failure: Failure, isLive: boolean): string {
+  if ('title' in failure) {
+    return LESSON_IN_THE_WAY[failure.kind](failure.title);
+  }
   switch (failure.kind) {
     case 'conflict':
       return conflictText(isLive);
-    case 'not_in_library':
-      return `${notInLibrary(failure.title)} Nothing was saved. Take it out of the course, then save again.`;
     case 'choice_expired':
       return CHOICE_EXPIRED;
-    case 'tool_refused':
-      return `${toolRefused(failure.title)} Nothing was saved. Change the lesson, then save again.`;
-    case 'tools_off':
-      return `${toolsOff(failure.title)} Nothing was saved. Take it out, then save again.`;
     default:
       return (
         REASONS[failure.kind] ??

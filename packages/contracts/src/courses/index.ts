@@ -21,6 +21,8 @@ export * from './deleted.js';
 export * from './embed.js';
 export * from './enrolment.js';
 export * from './for-assistants.js';
+export * from './file-name.js';
+export * from './lesson-file.js';
 export * from './item-package.js';
 export * from './lesson-history.js';
 export * from './lesson-report.js';

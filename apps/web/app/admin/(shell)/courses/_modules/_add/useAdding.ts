@@ -7,10 +7,11 @@ import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
 import { isLinked, type Choice } from './choices';
-import { useDirectLessons } from './useDirectLessons';
+import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
-import { useAddTool } from './useAddTool';
-import { useNewFiles } from './useNewFiles';
+import { useAddTool, type AddTool } from './useAddTool';
+import { useNewFile, type NewFile } from './useNewFile';
+import { useNewFiles, type NewFiles } from './useNewFiles';
 import { usePicking } from './usePicking';
 import { useSteps, type Steps } from './useSteps';
 import type { AddDialogProps } from './AddDialog';
@@ -56,37 +57,74 @@ function movesOf({ form, steps, upload, video, onWrite }: MovesProps) {
   return { onChoose, toStart, onAnother };
 }
 
+/** What closing does. Only the step that is open can have something on its way. */
+function closingOf(choice: Choice | null, { closing }: NewFiles, file: NewFile) {
+  if (choice === 'file') {
+    return { ...closing.ofPackage, ...file.closing };
+  }
+  return choice === 'video' ? closing.ofVideo : closing.ofPackage;
+}
+
+interface SubmitProps {
+  steps: Steps;
+  form: AddForm;
+  direct: DirectState;
+  file: NewFile;
+  tool: AddTool;
+  limit: string | null;
+}
+
+/** Adds what the step that is open has. */
+const submitOf =
+  ({ steps, form, direct, file, tool, limit }: SubmitProps) =>
+  (event: FormEvent) => {
+    event.preventDefault();
+    if (direct.review) {
+      void direct.add();
+    } else if (isLinked(steps.choice) && !form.isUpload) {
+      form.submit();
+    } else if (steps.choice === 'file' && limit === null) {
+      file.submit();
+    } else if (steps.choice === 'tool') {
+      tool.submit();
+    }
+  };
+
 /** Everything the dialog is made of, and what its buttons do. */
 export function useAdding(props: AddDialogProps) {
   const { draft, module, start = null, onWrite } = props;
   const formId = useId();
   const save = (item: DraftItem) => props.onSave(item, module);
   const form = useAddForm({ draft, start, into: calledIn(draft, module), onSave: save });
-  const { upload, video, closing } = useNewFiles({ ...props, wentIn: form.wentIn });
+  const uploads = useNewFiles({ ...props, wentIn: form.wentIn });
+  const { upload, video } = uploads;
   const picking = usePicking({ draft, room: roomIn(draft, module), form, onSave: save });
   const direct = useDirectLessons({ draft, room: picking.room, save, report: form.wentIn });
+  const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });
   const steps = useSteps(start);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (direct.review) {
-      void direct.add();
-    } else if (isLinked(steps.choice) && !form.isUpload) {
-      form.submit();
-    } else if (steps.choice === 'tool') {
-      tool.submit();
-    }
-  };
   const limit = limitOf(draft, module);
-  const files = [upload.stage.kind, video.state.stage.kind];
-  const state = { formId, upload, video, form, tool, picking, direct, steps, limit, onSubmit };
+  const onSubmit = submitOf({ steps, form, direct, file, tool, limit });
+  const stored = [upload.stage.kind, video.state.stage.kind];
+  const state = {
+    formId,
+    upload,
+    video,
+    file,
+    form,
+    tool,
+    picking,
+    direct,
+    steps,
+    limit,
+    onSubmit,
+  };
   return {
     ...state,
-    /** No file is on its way or in, neither a package nor a video. */
-    isChoosing: files.every((kind) => kind === 'choosing'),
-    isStored: files.includes('done'),
-    // Only the step that is open can have a file on its way.
-    closing: steps.choice === 'video' ? closing.ofVideo : closing.ofPackage,
+    /** Nothing is on its way, and no package or video is in. */
+    isChoosing: !file.isSending && stored.every((kind) => kind === 'choosing'),
+    isStored: stored.includes('done'),
+    closing: closingOf(steps.choice, uploads, file),
     ...movesOf({ form, steps, upload, video, onWrite }),
   };
 }

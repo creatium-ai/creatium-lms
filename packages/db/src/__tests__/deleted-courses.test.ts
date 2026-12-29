@@ -14,6 +14,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
+    'courses/file/lesson-files.ts lessonFilesOf',
     'courses/modules/lessons.ts addModules',
     'courses/modules/lessons.ts noRoom',
     'courses/modules/lessons.ts placeLessons',
@@ -29,6 +30,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/write.ts writePlan',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
+    'lesson-files/page-since.ts isWrittenSince',
     'lesson-pages/change.ts savePage',
     'lesson-pages/versions.ts beforeSave',
     'lesson-pages/versions.ts finishVersion',
@@ -94,6 +96,11 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     // Both the sweep and lost-answer cleanup must count references from restorable courses.
     'courses/package-leftovers.ts unusedPackageFiles',
     'company-storage.ts replacedBytes',
+    'lesson-files/in-use.ts NAMED',
+    'lesson-files/in-use.ts lessonFileBytes',
+    'lesson-files/sweep.ts claimLessonFileGarbage',
+    'lesson-files/sweep.ts forgetLessonFiles',
+    'lesson-files/sweep.ts noteUnused',
     'lesson-pages/copy.ts isPageTaken',
     'lesson-pages/sweep.ts isOnNoPage',
     'lesson-pages/sweep.ts isUnnamed',
@@ -106,16 +113,25 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/category-limit.ts requireRoom',
     'courses/category-spelling.ts categoriesInUse',
   ],
-  'it is the condition for pages and pictures itself': [
+  'it is the condition for pages, pictures and files itself': [
+    'lesson-files/findable.ts isInCourse',
     'lesson-pages/findable.ts isInCourse',
     'lesson-pages/findable.ts isOnPage',
     'lesson-pages/findable.ts shown',
+  ],
+  'an upload that no lesson names yet': [
+    'lesson-files/upload.ts dropLessonFile',
+    'lesson-files/upload.ts finishLessonFile',
+  ],
+  'the audit log says what a thing was called, also after it is gone': [
+    'audit-log/uploads.ts uploadsOf',
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
     // Its files must stay when it was made and deleted before anyone heard of it.
     'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
+    'courses/delete-for-good.ts hideFilesOf',
     'courses/delete-for-good.ts removeHeld',
     'videos/captions.ts isPlayedBy',
     // One can come back, and be published, before the page of it is written.
@@ -124,6 +140,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/versions.ts sweepVersions',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',
+    'move/files.ts filesOf',
     'move/files.ts packageFiles',
     'move/files.ts titleOfMovedFile',
     // What happened to a person keeps its name in the file of their data.

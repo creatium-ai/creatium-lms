@@ -84,14 +84,15 @@ describe('the first step', () => {
     const tiles = [...document.querySelectorAll('[data-choice]')].map((one) => one.textContent);
     expect(tiles).toEqual([
       TILE.link.name,
+      TILE.assessment.name,
       TILE.simulation.name,
       TILE.page.name + TILE.page.format,
       TILE.video.name + TILE.video.format,
+      TILE.file.name + TILE.file.format,
       TILE.package.name + TILE.package.format,
       ROW.tool + 'Connected service',
       TILE.coach.name + TILE.coach.format,
       TILE.roleplay.name + TILE.roleplay.format,
-      TILE.assessment.name + TILE.assessment.format,
       ROW.library + 'Use again',
     ]);
     expect(screen.queryByRole('textbox', { name: C.link })).toBeNull();
