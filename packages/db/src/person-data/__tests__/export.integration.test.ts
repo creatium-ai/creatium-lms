@@ -70,6 +70,16 @@ describe("one person's data", () => {
     expect(JSON.stringify(data)).not.toContain('Anonymous feedback');
   });
 
+  it('has every field of the company with its value as text, also those hidden from managers', async () => {
+    const { data } = await readAs({ ...admin, id: seeded.person.id });
+    const own = data.own_fields.map(({ field, value }) => [field, value]);
+    const names = ['choice', 'date', 'number', 'text'].map((kind) =>
+      expect.stringMatching(new RegExp(`^Own ${kind} \\d+$`)),
+    );
+    const values = ['Rye bread', '2026-12-28', '12.5', '4711'];
+    expect(own.sort()).toEqual(names.map((name, at) => [name, values[at]]));
+  });
+
   it('names nobody else, and has no secret', async () => {
     const text = JSON.stringify((await readAs(admin, seeded.person.id)).data);
     const everybody = await t.db.select().from(schema.users);
