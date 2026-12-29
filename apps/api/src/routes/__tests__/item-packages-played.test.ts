@@ -107,8 +107,9 @@ describe('a learner in a course with packages as items', () => {
       .update(schema.attempts)
       .set({ startedAt: sql`now() - interval '1 minute'` })
       .where(eq(schema.attempts.id, attemptId));
+    const firstStart = first.says('initialized');
     const firstEnd = first.says('terminated', { duration: 'PT10S' });
-    expect((await first.post(first.says('initialized'), firstEnd)).status).toBe(200);
+    expect((await first.post(firstStart, firstEnd)).status).toBe(200);
     const before = (await outline()).modules[0].items.find(({ id }) => id === cmi5Item);
     expect(before).toMatchObject({ state: 'in_progress', attempt: { timeSpentSeconds: 10 } });
 
@@ -116,16 +117,10 @@ describe('a learner in a course with packages as items', () => {
     expect(second.opened.launchId).not.toBe(first.opened.launchId);
     expect(second.opened.attemptId).toBe(attemptId);
     expect(second.opened.named('registration')).toBe(first.opened.named('registration'));
+    const secondStart = second.says('initialized');
+    const completed = second.says('completed', COMPLETED);
     const secondEnd = second.says('terminated', { duration: 'PT12S' });
-    expect(
-      (
-        await second.post(
-          second.says('initialized'),
-          second.says('completed', COMPLETED),
-          secondEnd,
-        )
-      ).status,
-    ).toBe(200);
+    expect((await second.post(secondStart, completed, secondEnd)).status).toBe(200);
     expect(await outline()).toMatchObject({
       itemCounts: { total: 2, completed: 1 },
       modules: [
