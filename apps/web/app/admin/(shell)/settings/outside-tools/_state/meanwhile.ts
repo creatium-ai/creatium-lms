@@ -3,7 +3,7 @@ import type { Theirs } from '../../../../_form/save-seen';
 import * as C from '../_copy/form';
 import { LISTS } from '../_copy/meanwhile';
 import { withMyTicks } from './allowed';
-import { readCustom } from './custom';
+import { fitsLines, readCustom } from './custom';
 import { linesOf, valuesOf, type ToolValues } from './form';
 import type { OutsideTool } from './tool';
 import type { LtiField } from '@open-lms/contracts';
@@ -15,6 +15,12 @@ const plain = (field: 'name' | 'loginUrl' | 'targetLinkUri'): Part<ToolValues> =
   fields: [field],
   say: (values) => values[field],
 });
+
+function sameRedirects(one: ToolValues, other: ToolValues): boolean {
+  const left = linesOf(one.redirectUris).sort();
+  const right = linesOf(other.redirectUris).sort();
+  return left.length === right.length && left.every((address, index) => address === right[index]);
+}
 
 const sortedCustom = ({ custom }: ToolValues): string => {
   const read = readCustom(custom);
@@ -29,8 +35,7 @@ const PARTS: readonly Part<ToolValues>[] = [
     label: LISTS.redirectUris,
     fields: ['redirectUris'],
     say: (values) => inWords(linesOf(values.redirectUris)),
-    isSame: (one, other) =>
-      String(linesOf(one.redirectUris).sort()) === String(linesOf(other.redirectUris).sort()),
+    isSame: sameRedirects,
   },
   {
     label: C.KEY_KIND,
@@ -62,8 +67,12 @@ export function keptOver(
 ): { values: ToolValues; theirs: Theirs } {
   const was = valuesOf(opened);
   const there = valuesOf(now);
-  const kept = keepParts(was, typed, there, PARTS, tried);
-  const hasOthers = PARTS.some(
+  // A parameter the form cannot show is kept by the API, and should not look empty here.
+  const parts = fitsLines(now.custom)
+    ? PARTS
+    : PARTS.filter((part) => !part.fields.includes('custom'));
+  const kept = keepParts(was, typed, there, parts, tried);
+  const hasOthers = parts.some(
     (part) => !isChanged([was, ...tried], typed, part) && isChanged([was, ...tried], there, part),
   );
   const allowedFields = withMyTicks(now.allowedFields, mine, typed.allowedFields);

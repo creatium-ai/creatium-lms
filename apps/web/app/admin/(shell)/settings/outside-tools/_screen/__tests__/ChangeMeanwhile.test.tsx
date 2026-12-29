@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aTool, TOOL_ID } from '../../../../../../../test/outside-tools';
@@ -43,7 +43,7 @@ async function edit(typed: string, tool: OutsideTool = OPENED): Promise<void> {
   await actor.click(screen.getByRole('button', { name: 'Actions for Practice coach' }));
   await actor.click(screen.getByRole('menuitem', { name: 'Edit' }));
   await actor.clear(lines());
-  await actor.type(lines(), typed);
+  await actor.paste(typed);
 }
 
 beforeEach(() => vi.mocked(changeToolAction).mockReset());
@@ -90,11 +90,75 @@ describe('saving a tool that someone else saved meanwhile', () => {
     });
   });
 
+  it('does not retry over two addresses that look like one earlier comma-containing address', async () => {
+    vi.mocked(changeToolAction)
+      .mockResolvedValueOnce({ kind: 'refused', reason: 'unreachable', requestId: null })
+      .mockResolvedValueOnce({ kind: 'meanwhile', now: aTool({ redirectUris: [HOME, THEIRS] }) })
+      .mockResolvedValue({ kind: 'changed' });
+    await edit(`${HOME},${THEIRS}`);
+    await save();
+    await dialog().findByRole('alert');
+
+    await actor.clear(lines());
+    await actor.paste(MINE);
+    await save();
+
+    const alert = await dialog().findByRole('alert');
+    expect(alert.textContent).toContain(
+      `The list of redirect addresses is now ${HOME}, ${THEIRS}.`,
+    );
+    expect(lines().value).toBe(MINE);
+    expect(sent()).toHaveLength(2);
+  });
+
+  it('protects inputs while saving and lets the admin continue after a conflict', async () => {
+    const response = Promise.withResolvers<Awaited<ReturnType<typeof changeToolAction>>>();
+    vi.mocked(changeToolAction).mockReturnValueOnce(response.promise);
+    await edit(MINE);
+    await save();
+
+    const name = dialog().getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+    try {
+      expect(sent()).toHaveLength(1);
+      expect(name.matches(':disabled')).toBe(true);
+    } finally {
+      await act(async () => response.resolve({ kind: 'meanwhile', now: THERE }));
+    }
+    expect((await dialog().findByRole('alert')).textContent).toContain('redirect addresses');
+    expect(name.matches(':disabled')).toBe(false);
+    expect(lines().value).toBe(MINE);
+  });
+
+  it('preserves newly unreadable custom parameters when the admin saves again', async () => {
+    const hidden = { note: 'one\ntwo' };
+    vi.mocked(changeToolAction)
+      .mockResolvedValueOnce({ kind: 'meanwhile', now: { ...THERE, custom: hidden } })
+      .mockResolvedValue({ kind: 'changed' });
+    await edit(MINE);
+    const custom = dialog().getByRole('textbox', { name: 'Custom parameters' });
+    await actor.click(custom);
+    await actor.paste('note=mine');
+    await save();
+    await dialog().findByRole('alert');
+
+    expect(dialog().queryByRole('textbox', { name: 'Custom parameters' })).toBeNull();
+    expect(dialog().getByText(/set through the API.*are kept/)).toBeTruthy();
+    await save();
+
+    expect(sent()).toHaveLength(2);
+    expect(sent()[1]?.[1]).toEqual({
+      redirectUris: [MINE],
+      was: { redirectUris: [HOME, THEIRS] },
+    });
+  });
+
   it('says that theirs could not be read', async () => {
     vi.mocked(changeToolAction).mockResolvedValue({ kind: 'meanwhile', now: null });
     await edit(MINE);
     await save();
-    expect((await dialog().findByRole('alert')).textContent).toContain('changed this tool');
+    expect((await dialog().findByRole('alert')).textContent).toContain(
+      'Save again in a moment. What you typed stays here.',
+    );
     expect(lines().value).toBe(MINE);
   });
 });

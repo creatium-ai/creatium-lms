@@ -92,7 +92,8 @@ function answersOf(on: Heard) {
 function useThere(tool: OutsideTool | null) {
   const [met, meet] = useState<OutsideTool | null>(null);
   const tries = useAddTries();
-  return { there: tool ?? met, seen: useSeenTool(tool, met), meet, tries };
+  const seen = useSeenTool(tool, met);
+  return { there: seen.tool, seen, meet, tries };
 }
 
 interface Sent {

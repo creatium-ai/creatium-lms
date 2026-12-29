@@ -32,6 +32,16 @@ describe('a form of a tool that someone else saved meanwhile', () => {
     });
   });
 
+  it('distinguishes one comma-containing address from two separately stored addresses', () => {
+    const typed = { ...valuesOf(opened), redirectUris: `${A},${B}` };
+    const now = { ...opened, redirectUris: [B, A] };
+    const { values, theirs } = keptOver(typed, now, before);
+    expect(values.redirectUris).toBe(typed.redirectUris);
+    expect(theirs.clashes).toEqual([
+      { label: 'The list of redirect addresses', theirs: `${B}, ${A}` },
+    ]);
+  });
+
   it('has nothing to decide when they saved what was typed, in any order', () => {
     const typed = { ...valuesOf(opened), redirectUris: `${B}\n${A}` };
     const { theirs } = keptOver(typed, { ...opened, redirectUris: [A, B] }, before);

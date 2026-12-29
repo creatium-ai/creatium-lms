@@ -46,8 +46,9 @@ const EMPTY: ToolValues = {
   allowedFields: [],
 };
 
+const customIsEditable = (tool: OutsideTool | null): boolean => !tool || fitsLines(tool.custom);
 const shownCustom = (tool: OutsideTool | null): string =>
-  tool && fitsLines(tool.custom) ? customLines(tool.custom) : '';
+  tool && customIsEditable(tool) ? customLines(tool.custom) : '';
 
 export function valuesOf(tool: OutsideTool | null): ToolValues {
   if (tool === null) {
@@ -107,8 +108,16 @@ function bodyOf(values: ToolValues) {
  * Only what this form changed, so nobody else's change is undone, and what the box of the custom
  * parameters cannot show is never lost. `tried` was sent and got no answer, so it may be saved.
  */
-function changedOf(values: ToolValues, tool: OutsideTool, tried: readonly ToolValues[]) {
+function changedOf(
+  values: ToolValues,
+  tool: OutsideTool,
+  tried: readonly ToolValues[],
+  canEditCustom: boolean,
+) {
   const body: Partial<ReturnType<typeof bodyOf>> = bodyOf(values);
+  if (!canEditCustom) {
+    delete body.custom;
+  }
   const fields = fieldsToSend(body, bodyOf(valuesOf(tool)), tried.map(bodyOf)).filter(
     (field) => !(field === 'key' && keepsKey(values, tool)),
   );
@@ -165,8 +174,9 @@ export function checkTool(
   tool: OutsideTool | null,
   tried: readonly ToolValues[] = [],
 ): ToolCheck {
-  const body = tool ? changedOf(values, tool, tried) : bodyOf(values);
-  const isCustomRight = readCustom(values.custom).ok;
+  const canEditCustom = customIsEditable(tool);
+  const body = tool ? changedOf(values, tool, tried, canEditCustom) : bodyOf(values);
+  const isCustomRight = !canEditCustom || readCustom(values.custom).ok;
   const checked = tool ? readChange(body) : LtiToolInput.safeParse(body);
   if (checked.success && isCustomRight) {
     return { ok: true, body: checked.data };

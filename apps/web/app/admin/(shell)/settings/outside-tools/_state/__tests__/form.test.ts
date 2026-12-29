@@ -142,6 +142,15 @@ describe('a tool that is there', () => {
     expect(bodyOf({ ...values, custom: '' }, tool)).toMatchObject({ custom: {} });
   });
 
+  it.each(['note=mine', 'unfinished'])(
+    'omits a leftover custom draft when stored parameters are hidden: %s',
+    (custom) => {
+      const tool = aTool({ custom: { note: 'one\ntwo' } });
+      const typed = { ...valuesOf(tool), name: 'New tool name', custom };
+      expect(bodyOf(typed, tool)).toEqual({ name: 'New tool name' });
+    },
+  );
+
   it('leaves custom parameters alone that the form cannot show', () => {
     const tool = aTool({ custom: { note: 'one\ntwo' } });
     expect(valuesOf(tool).custom).toBe('');
