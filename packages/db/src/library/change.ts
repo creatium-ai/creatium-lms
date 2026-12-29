@@ -13,6 +13,7 @@ import { findLibraryItem, held } from './read.js';
 import {
   type LibraryContentValues,
   type LibraryItemChanges,
+  type LibraryKindName,
   type LibraryItemRecord,
   type LibraryItemRow,
 } from './types.js';
@@ -129,11 +130,11 @@ export const updateLibraryItem = (
   db: Database,
   actor: AuditActor,
   id: string,
-  sent: LibraryItemChanges,
+  { kinds, ...sent }: LibraryItemChanges & { kinds?: readonly LibraryKindName[] },
   seenUpdatedAt?: Date,
 ): Promise<LibraryItemRecord | 'changed_elsewhere' | Missing | undefined> =>
   db.transaction(async (tx) => {
-    const item = await held(tx, actor, id);
+    const item = await held(tx, actor, id, kinds);
     if (!item) {
       return undefined;
     }
@@ -176,10 +177,14 @@ export const setLibraryItemArchived = (
   actor: AuditActor,
   id: string,
   archived: boolean,
+  kinds?: readonly LibraryKindName[],
 ): Promise<LibraryItemRecord | 'no_such_tool' | undefined> =>
   db.transaction(async (tx) => {
-    const item = await held(tx, actor, id);
-    if (item && (item.archivedAt !== null) !== archived) {
+    const item = await held(tx, actor, id, kinds);
+    if (!item) {
+      return undefined;
+    }
+    if ((item.archivedAt !== null) !== archived) {
       if (!archived && !(await hasItsTool(tx, item))) {
         return 'no_such_tool';
       }

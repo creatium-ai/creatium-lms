@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { cmi5PackageFiles, scormPackageFiles } from '../schema.js';
 
@@ -12,6 +13,18 @@ export interface PackageFileRow {
 
 const TABLES = { scorm: scormPackageFiles, cmi5: cmi5PackageFiles } as const;
 const FILES_PER_INSERT = 1000;
+
+/** Keep one copy of the bytes while each package row has its own file metadata. */
+export const copyPackageFiles = (
+  tx: Transaction,
+  kind: keyof typeof TABLES,
+  from: string,
+  to: string,
+) =>
+  tx.execute(sql`
+    insert into ${TABLES[kind]} (package_id, path_key, path, size, content_type)
+    select ${to}::uuid, path_key, path, size, content_type
+    from ${TABLES[kind]} where package_id = ${from}::uuid`);
 
 /** Writes the list of a package's files, a thousand at a time: one package can have many more. */
 export async function addPackageFiles(

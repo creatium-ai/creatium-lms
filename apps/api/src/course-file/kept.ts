@@ -12,6 +12,8 @@ const OURS = [
   'organisationId',
   'courseId',
   'itemId',
+  'libraryItemId',
+  'libraryKind',
   'version',
   'fileCount',
   'totalBytes',
