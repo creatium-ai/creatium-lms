@@ -1,14 +1,18 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { launchCmi5, seedCmi5Package } from '../../__tests__/cmi5-seeds.js';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { seedEnrolment, stored, type SeededEnrolment } from '../../__tests__/course-seeds.js';
 import { seedLtiLearner, startedLaunch } from '../../__tests__/lti-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
+import { commitCounting, launchScorm, seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { recordLtiScore } from '../../lti/scores.js';
 import { enrolments } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { setPublished } from '../authoring.js';
+import { changeCmi5Session } from '../cmi5/session.js';
 import { markComplete, takeBackMark } from '../completion-mark.js';
 import { launchItem } from '../items/launch.js';
 import { launchCourse } from '../launch.js';
@@ -72,6 +76,18 @@ describe.skipIf(!url)('a mark and a completion of the same moment', { timeout: 1
 
   type Finish = () => Promise<unknown>;
 
+  async function packageCourse(seed: typeof seedCmi5Package | typeof seedScormPackage) {
+    const who = await seedEnrolment(db, org, {
+      kind: null,
+      contentUrl: null,
+      completionRule: null,
+      published: false,
+    });
+    await seed(db, org, who.courseId);
+    await setPublished(db, by(), who.courseId, true);
+    return who;
+  }
+
   const WAYS: Record<string, () => Promise<{ who: SeededEnrolment; finish: Finish }>> = {
     'the learner confirms': async () => {
       const who = await seedEnrolment(db, org);
@@ -106,6 +122,21 @@ describe.skipIf(!url)('a mark and a completion of the same moment', { timeout: 1
       };
       const who = { ...learner, id: enrolmentId };
       return { who, finish: () => recordLtiScore(db, scope, score) };
+    },
+    'a SCORM package finishes': async () => {
+      const who = await packageCourse(seedScormPackage);
+      const { tokenHash } = await launchScorm(db, who);
+      return { who, finish: () => commitCounting(db, tokenHash, {}, { completed: true }) };
+    },
+    'a cmi5 package finishes': async () => {
+      const who = await packageCourse(seedCmi5Package);
+      const { grantId } = await launchCmi5(db, who);
+      const finish = () =>
+        changeCmi5Session(db, grantId, async () => ({
+          answer: 'saved',
+          changes: { result: { completed: true, progress: null, totalTimeSeconds: 0 } },
+        }));
+      return { who, finish };
     },
   };
 
