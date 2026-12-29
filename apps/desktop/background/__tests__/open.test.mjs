@@ -165,11 +165,11 @@ test('a reminder without a company cookie checks the server before navigating', 
     state.cookie = null;
     if (closed) {
       delete site.window;
-      actions.connect = () => {
+      actions.connect = async () => {
         site.window = win;
       };
     }
-    page.isDestroyed = () => false;
+    Object.assign(page, { isDestroyed: () => false });
     page.executeJavaScriptInIsolatedWorld = async (_, [script]) =>
       runInNewContext(script.code, {
         location: { origin },
