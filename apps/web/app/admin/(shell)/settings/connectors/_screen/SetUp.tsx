@@ -25,7 +25,7 @@ function useSetUp(source: Source, onDone: SetUpProps['onDone']) {
   // One for as long as the form is open, so that its button always opens the same page.
   const [mark] = useState(() => newId().slice(0, 6));
   const { busy, problem, run } = useChange(() =>
-    onDone(added ? savedText(source) : addedText(source)),
+    onDone(added ? savedText(source, value.clientId) : addedText(source)),
   );
   const submit = (event: FormEvent): void => {
     event.preventDefault();

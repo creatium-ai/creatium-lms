@@ -112,6 +112,12 @@ it('is over once somebody else was read through the app after it', async () => {
   await again(bo);
   await sync();
   expect(await refused()).toBe(false);
+  // Nor does it come back when Ada's next read is due, or asked for.
+  await again(ada);
+  expect(await refused()).toBe(false);
+  expect(await mine(ada)).toMatchObject({ status: 'failed', problem: 'unavailable' });
+  await sync();
+  expect(await mine(ada)).toMatchObject({ status: 'connected', problem: null });
 });
 
 it('does not count what is wrong with one account, or with Google', async () => {
@@ -130,7 +136,11 @@ it('does not count what is wrong with one account, or with Google', async () => 
   expect(await refused()).toBe(false);
 });
 
-it('reads again at once when the app was saved during a read that still used the old one', async () => {
+it.each([
+  ['during it', 0],
+  // A save that began before the read and ended after it began keeps the time it began at.
+  ['by a save that had begun before', HOUR_MS],
+])('reads again at once when a read used the old app, saved %s', async (_when, earlier) => {
   const drive = googleDriveProvider();
   let reads = 0;
   const open: PersonalProvider['open'] = (...given) => ({
@@ -139,6 +149,7 @@ it('reads again at once when the app was saved during a read that still used the
       reads += 1;
       if (reads === 1) {
         await saveApp();
+        await t.db.update(schema.connectorApps).set({ savedAt: new Date(Date.now() - earlier) });
         throw new ConnectorError('app_refused');
       }
       yield { kind: 'doc', id: 'a3', title: 'Read after', allowedPrincipals: [] };

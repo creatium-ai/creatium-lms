@@ -170,6 +170,17 @@ describe('connecting an app', () => {
     );
   });
 
+  it('promises no new try when the refused app is replaced by another', async () => {
+    answer({ ...added, refused: true });
+    vi.mocked(turnOnAction).mockResolvedValue({ kind: 'done' });
+    await open();
+    choose('Google Drive', 'Edit');
+    type('Client ID', 'another');
+    type('Client secret', 'word');
+    click('Save');
+    expect((await screen.findByRole('status')).textContent).toBe('Google Drive is saved.');
+  });
+
   it('warns while another client ID is typed that people have to connect again', async () => {
     answer(added);
     await open();

@@ -2,13 +2,13 @@ import { openOrganisation } from '../company-access.js';
 import { and, asc, eq, exists, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import {
-  connectorApps,
   connectorConnections,
   connectorRecords,
   users,
   type CONNECTOR_PROBLEMS,
 } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { appSavedAt, isAppNewer, noteAppWorks } from './app-in-use.js';
 import { type SealedKey } from './connections.js';
 
 /** Longer than a sync may run, so a second server only takes over from one that died. */
@@ -29,6 +29,8 @@ export interface DueConnection extends SealedKey {
   userId: string | null;
   provider: string;
   readyMadeClientId: string | null;
+  /** When the app it is read through was saved. Null when there is none. */
+  appSavedAt: Date | null;
   claim: string;
 }
 
@@ -81,6 +83,7 @@ export async function claimDueConnection(db: Database): Promise<DueConnection | 
       sealedKey: connectorConnections.sealedKey,
       sealedWith: connectorConnections.sealedWith,
       readyMadeClientId: connectorConnections.readyMadeClientId,
+      appSavedAt: appSavedAt(db),
     });
   return taken && { ...taken, claim };
 }
@@ -121,6 +124,8 @@ export function saveSync(
   read: readonly NewConnectorRecord[],
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    // Asked first: a save of the app holds that one, and then the connections.
+    const showsAppWorks = connection.userId !== null && !(await isAppNewer(tx, connection));
     const finished = await tx
       .update(connectorConnections)
       .set({
@@ -133,6 +138,9 @@ export function saveSync(
       .returning({ id: connectorConnections.id });
     if (finished.length === 0) {
       return false;
+    }
+    if (showsAppWorks) {
+      await noteAppWorks(tx, connection);
     }
     const { id: connectionId, organisationId } = connection;
     await tx.delete(connectorRecords).where(eq(connectorRecords.connectionId, connectionId));
@@ -147,23 +155,6 @@ export function saveSync(
     }
     return true;
   });
-}
-
-// The admin may have entered a new secret while this sync still used the old one. Waits for a save
-// that is under way, so that one is never missed.
-async function isAppNewer(tx: Transaction, connection: DueConnection): Promise<boolean> {
-  const { organisationId, provider, nextSyncAt } = connectorConnections;
-  const began = sql`${nextSyncAt} - make_interval(mins => ${SYNC_LEASE_MINUTES})`;
-  const [app] = await tx
-    .select({ isNewer: sql<boolean>`${connectorApps.savedAt} > ${began}` })
-    .from(connectorApps)
-    .innerJoin(
-      connectorConnections,
-      and(eq(connectorApps.organisationId, organisationId), eq(connectorApps.provider, provider)),
-    )
-    .where(held(connection))
-    .for('share', { of: connectorApps });
-  return app?.isNewer ?? false;
 }
 
 /** Notes why a sync failed and keeps the records. Without `retry` it waits for the admin. */

@@ -1,21 +1,8 @@
-import {
-  and,
-  eq,
-  exists,
-  gt,
-  isNotNull,
-  isNull,
-  lte,
-  notExists,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { and, eq, exists, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { connectorConnections } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { stillWanted, SYNC_EVERY_MINUTES } from './sync.js';
+import { stillWanted } from './sync.js';
 
 interface AppChange {
   provider: string;
@@ -72,32 +59,14 @@ export async function endOthers(tx: Transaction, organisationId: string, change:
 }
 
 /**
- * Whether the provider refused the app itself for any of `these` connections, and nobody at the
- * company could be read through it since. A refused one is planned a fixed time after it failed,
- * which gives when that was. One that is due again or being read keeps its failure until it is read.
+ * Whether the provider refused the app itself for any of `these` connections. It is over once one of
+ * them could be read, or another through the same app.
  */
 export function isAppRefused(db: Database, these: SQL | undefined): SQL<boolean> {
-  const { organisationId, provider, problem, nextSyncAt, syncClaim } = connectorConnections;
-  const other = alias(connectorConnections, 'other');
-  const failedAt = sql`${nextSyncAt} - make_interval(mins => ${SYNC_EVERY_MINUTES})`;
-  const readSince = db
-    .select({ id: other.id })
-    .from(other)
-    .where(
-      and(
-        eq(other.organisationId, organisationId),
-        eq(other.provider, provider),
-        isNotNull(other.userId),
-        gt(other.lastSyncedAt, failedAt),
-      ),
-    );
-  const isWaiting = or(isNotNull(syncClaim), lte(nextSyncAt, sql`now()`));
   const refused = db
     .select({ id: connectorConnections.id })
     .from(connectorConnections)
-    .where(
-      and(these, eq(problem, 'app_refused'), stillWanted(db), or(isWaiting, notExists(readSince))),
-    );
+    .where(and(these, eq(connectorConnections.problem, 'app_refused'), stillWanted(db)));
   return sql<boolean>`${exists(refused)}`;
 }
 

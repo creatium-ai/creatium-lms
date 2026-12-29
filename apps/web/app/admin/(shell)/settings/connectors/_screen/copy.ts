@@ -43,9 +43,9 @@ export const usedBy = ({ people: count }: Source): string =>
 export const secretText = ({ refused, uses }: Source): string | null =>
   refused && uses === 'own' ? 'Check the secret' : null;
 
-/** Said once a change to one that was on already is saved. */
-export const savedText = ({ name, refused }: Source): string =>
-  refused
+/** Said once a change to one that was on already is saved. Another app waits for its people. */
+export const savedText = ({ name, refused, clientId }: Source, savedId: string): string =>
+  refused && savedId.trim() === clientId
     ? `${name} is saved. It is tried again now, so look at its card in a minute.`
     : `${name} is saved.`;
 
