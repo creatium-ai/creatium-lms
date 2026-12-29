@@ -103,7 +103,11 @@ async function bar() {
     await setImmediate();
     return states.at(-1).due;
   };
-  return { state, page, cookies, dot };
+  const latest = async () => {
+    await setImmediate();
+    return states.at(-1);
+  };
+  return { state, site, page, cookies, dot, latest };
 }
 
 test('the overdue dot follows the company in the window', async () => {
@@ -124,4 +128,18 @@ test('the overdue dot follows the company in the window', async () => {
   const cookie = { domain: 'learn.example', path: '/', name: 'lms_company', value: other };
   cookies.emit('changed', {}, cookie, 'explicit', false);
   assert.equal(await dot(), false);
+});
+
+test('search stays when the first course check fails after sign-in', async () => {
+  const { site, page, cookies, latest } = await bar();
+  delete site.data.id;
+  const signedIn = async (found) => {
+    cookies.get = async ({ name }) => (name === 'lms_refresh_token' ? found : []);
+    page.emit('did-stop-loading');
+    return (await latest()).signedIn;
+  };
+  assert.equal(await signedIn([]), false);
+  assert.equal(await signedIn([{ name: 'lms_refresh_token' }]), true);
+  site.data.signedOut = true;
+  assert.equal(await signedIn([{ name: 'lms_refresh_token' }]), false);
 });
