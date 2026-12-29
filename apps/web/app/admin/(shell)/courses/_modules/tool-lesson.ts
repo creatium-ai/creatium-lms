@@ -8,6 +8,7 @@ import { isUnseen } from './item-form';
 
 /** What is typed about a lesson that opens an outside tool. */
 export interface ToolValues {
+  choiceId?: string;
   toolId: string | null;
   title: string;
   /** Empty: the tool's own start page. */
@@ -26,7 +27,12 @@ export const EMPTY_TOOL: ToolValues = { toolId: null, title: '', url: '' };
 
 export const toolValuesOf = ({ title, content }: DraftItem): ToolValues =>
   content.kind === 'lti'
-    ? { toolId: content.toolId, title, url: content.url }
+    ? {
+        toolId: content.toolId,
+        ...(content.choiceId && { choiceId: content.choiceId }),
+        title,
+        url: content.url,
+      }
     : { ...EMPTY_TOOL, title };
 
 /** What learners see: what was typed, else what the tool is called. */
@@ -52,10 +58,18 @@ function errorsOf(issues: LtiIssues): ToolErrors {
 }
 type LtiIssues = NonNullable<ReturnType<typeof LtiInput.safeParse>['error']>['issues'];
 
+const contentOf = ({ toolId, choiceId }: { toolId: string; choiceId?: string }, url: string) =>
+  ({ kind: 'lti', toolId, ...(choiceId && { choiceId }), url }) as const;
+
 /** The lesson as typed: a new one, or what it becomes. */
 export function checkTool({ values, tool, was, key }: ToCheck): ToolCheck {
   const url = values.url.trim();
-  const read = LtiInput.safeParse({ kind: 'lti', toolId: values.toolId, url: url || undefined });
+  const read = LtiInput.safeParse({
+    kind: 'lti',
+    toolId: values.toolId,
+    choiceId: values.choiceId,
+    url: url || undefined,
+  });
   if (!read.success) {
     return { ok: false, errors: errorsOf(read.error.issues) };
   }
@@ -63,7 +77,7 @@ export function checkTool({ values, tool, was, key }: ToCheck): ToolCheck {
   if (isUnseen(title, was)) {
     return { ok: false, errors: { title: ITEM_ERRORS.title } };
   }
-  const content = { kind: 'lti', toolId: read.data.toolId, url } as const;
+  const content = contentOf(read.data, url);
   const typed = { title, description: was?.description ?? null, content };
   return {
     ok: true,

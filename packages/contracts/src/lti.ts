@@ -39,6 +39,8 @@ const toolFields = {
   redirectUris: z.array(ContentUrl).min(1).max(MAX_REDIRECT_URIS).refine(unique, 'Each once'),
   /** Where a course of this tool starts unless the course says otherwise. */
   targetLinkUri: ContentUrl,
+  /** Optional Deep Linking target. Without it the tool accepts pasted addresses only. */
+  deepLinkUrl: ContentUrl.nullish(),
   key: LtiToolKeyInput,
   /** Sent to the tool with every launch, as LTI custom parameters. */
   custom: Custom,
@@ -90,6 +92,8 @@ export const LtiTool = z.object({
   loginUrl: z.string(),
   redirectUris: z.array(z.string()),
   targetLinkUri: z.string(),
+  /** Optional Deep Linking target. Without it the tool accepts pasted addresses only. */
+  deepLinkUrl: z.string().nullish(),
   key: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('jwks_url'), url: z.string() }),
     z.object({ kind: z.literal('public_key'), key: z.record(z.string(), z.string()) }),
@@ -133,6 +137,8 @@ export const LtiToolChoices = z.object({
       name: z.string(),
       /** Whether it ever sent this company a finished result. An older API leaves it out. */
       hasResults: z.boolean().optional(),
+      /** Whether this tool offers a content picker to authors. */
+      canChoose: z.boolean().optional(),
     }),
   ),
   isOff: z.boolean().optional(),
@@ -149,3 +155,18 @@ export const LtiPlatformKey = z.object({
 export type LtiPlatformKey = z.infer<typeof LtiPlatformKey>;
 
 export const LtiPlatformKeyList = z.object({ items: z.array(LtiPlatformKey) });
+
+export const ChoiceParams = z.object({ choiceId: z.guid() });
+export const ChoiceStart = z.object({
+  launchId: z.guid(),
+  startUrl: ContentUrl,
+  startKey: z.string().min(1),
+});
+export type ChoiceStart = z.infer<typeof ChoiceStart>;
+export const ChoiceResult = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('chosen'), title: z.string(), url: ContentUrl }),
+  z.object({ status: z.enum(['waiting', 'empty', 'error', 'expired']) }),
+]);
+export type ChoiceResult = z.infer<typeof ChoiceResult>;
+
+export const CHOICE_EXPIRED = 'The time to use this choice ran out. Choose the content again.';

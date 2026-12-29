@@ -73,7 +73,7 @@ function checkLaunch(launch: ResourceLinkLaunch, lifetimeSeconds: number): void 
   }
 }
 
-function personClaims(person: LaunchPerson = {}): Record<string, string> {
+export function personClaims(person: LaunchPerson = {}): Record<string, string> {
   const named: [string, string | undefined][] = [
     ['name', person.name],
     ['given_name', person.givenName],

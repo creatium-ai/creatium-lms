@@ -103,3 +103,14 @@ describe('changing the tool of a course', () => {
     expect(await changeTool(COURSE_ID, chosen())).toEqual({ kind: 'gone' });
   });
 });
+
+it('distinguishes an expired choice from a missing tool', async () => {
+  vi.mocked(changeCourseTool).mockResolvedValue({
+    ok: false,
+    kind: 'invalid',
+    paths: ['content.choiceId'],
+  });
+  expect(await changeTool(COURSE_ID, { ...chosen(), choiceId: crypto.randomUUID() })).toEqual({
+    kind: 'choice_expired',
+  });
+});

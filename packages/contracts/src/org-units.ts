@@ -52,7 +52,12 @@ export const RenameJobRoleBody = JobRoleBody.extend({
     .refine((name) => OrgUnitName.safeParse(name).success),
 });
 export const ListJobRolesQuery = z.strictObject({ cursor: Cursor.optional(), limit: Limit });
-export const JobRoleList = z.object({ items: z.array(JobRole), nextCursor: z.string().nullable() });
+const Count = z.number().int().nonnegative();
+const ListedTitle = JobRole.extend({ skillCount: Count, peopleCount: Count });
+export const JobRoleList = z.object({
+  items: z.array(ListedTitle),
+  nextCursor: z.string().nullable(),
+});
 export type JobRoleList = z.infer<typeof JobRoleList>;
 
 export const OrgUnitMemberParams = z.object({ id: Id, userId: Id });

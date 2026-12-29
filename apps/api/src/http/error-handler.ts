@@ -1,5 +1,6 @@
 import { type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
 import {
+  CHOICE_EXPIRED,
   companyLimitMessage,
   MOVE_FINISHING_MESSAGE,
   MOVE_WAITING_MESSAGE,
@@ -7,6 +8,7 @@ import {
   type ErrorBody,
 } from '@open-lms/contracts';
 import {
+  ChoiceExpiredError,
   CompanyClosedError,
   CompanyLimitError,
   faultOf,
@@ -39,6 +41,11 @@ const GAVE_WAY = new Set(['55P03', '40P01', '40001']);
 export const gaveWay = (err: unknown): boolean => GAVE_WAY.has(faultOf(err).code ?? '');
 
 function fromDatabase(err: unknown): ApiError | undefined {
+  if (err instanceof ChoiceExpiredError) {
+    return new ApiError('validation_failed', CHOICE_EXPIRED, [
+      { path: 'content.choiceId', message: CHOICE_EXPIRED },
+    ]);
+  }
   if (err instanceof CompanyClosedError) {
     return new ApiError('company_closed', err.message);
   }

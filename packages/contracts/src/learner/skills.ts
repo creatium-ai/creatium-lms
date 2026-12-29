@@ -18,7 +18,10 @@ export const SkillNameBody = z.strictObject({
     .refine((name) => !/[\p{Cc}\u2028\u2029]/u.test(name))
     .refine(canBeSeen, NOT_SEEN),
 });
-export const SkillList = z.object({ items: z.array(Skill), nextCursor: z.string().nullable() });
+export const SkillList = z.object({
+  items: z.array(Skill.extend({ titleCount: z.number().int().nonnegative() })),
+  nextCursor: z.string().nullable(),
+});
 export type SkillList = z.infer<typeof SkillList>;
 
 /** Gaps are measured against the role's target, not set per learner. */

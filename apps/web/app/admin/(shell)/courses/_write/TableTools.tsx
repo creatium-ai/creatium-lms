@@ -23,34 +23,22 @@ const read = ({ editor }: { editor: Editor }) => ({
 });
 type Now = ReturnType<typeof read>;
 
-/** More or fewer rows and columns, or no table. */
-function SizeTools({
-  editor,
-  now: { rows, columns, remove },
-}: {
-  editor: Editor;
-  now: Now;
-}): JSX.Element {
+/** Both menus use the same limits and last-row behavior as the table bar. */
+export function tableActions(editor: Editor, { rows, columns, remove } = read({ editor })) {
   const go = () => editor.chain().focus();
   const removeRow = () => (rows > 1 ? go().deleteRow().run() : go().deleteTable().run());
   const removeColumn = () => (columns > 1 ? go().deleteColumn().run() : go().deleteTable().run());
-  return (
-    <>
-      <Tool
-        name="addRow"
-        disabled={rows >= MAX_TABLE_ROWS}
-        onClick={() => go().addRowAfter().run()}
-      />
-      <Tool
-        name="addColumn"
-        disabled={columns >= MAX_TABLE_COLUMNS}
-        onClick={() => go().addColumnAfter().run()}
-      />
-      <Tool name="removeRow" disabled={!remove.row} onClick={removeRow} />
-      <Tool name="removeColumn" disabled={!remove.column} onClick={removeColumn} />
-      <Tool name="removeTable" onClick={() => go().deleteTable().run()} />
-    </>
-  );
+  return [
+    { name: 'addRow', disabled: rows >= MAX_TABLE_ROWS, onClick: () => go().addRowAfter().run() },
+    {
+      name: 'addColumn',
+      disabled: columns >= MAX_TABLE_COLUMNS,
+      onClick: () => go().addColumnAfter().run(),
+    },
+    { name: 'removeRow', disabled: !remove.row, onClick: removeRow },
+    { name: 'removeColumn', disabled: !remove.column, onClick: removeColumn },
+    { name: 'removeTable', disabled: false, onClick: () => go().deleteTable().run() },
+  ] as const;
 }
 
 function ColumnTools({ editor, now }: { editor: Editor; now: Now }): JSX.Element {
@@ -81,7 +69,9 @@ export function TableTools({ editor, top }: { editor: Editor; top: number }): JS
       style={{ top }}
       onKeyDown={(event) => (event.key === 'Escape' ? editor.commands.focus() : undefined)}
     >
-      <SizeTools editor={editor} now={now} />
+      {tableActions(editor, now).map((action) => (
+        <Tool key={action.name} {...action} />
+      ))}
       <ColumnTools editor={editor} now={now} />
       <Tool
         name="cellColor"

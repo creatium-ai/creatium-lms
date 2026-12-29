@@ -1,5 +1,6 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type PlayedPackage } from '@open-lms/db';
+import { seal } from '../lti/sealing.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import {
   type ContentInFile,
@@ -16,6 +17,7 @@ type Row = CourseContents['course'] | CourseContents['items'][number];
 
 /** The names that the lessons of one course have for what they play. */
 interface Names {
+  toolKey?: Buffer;
   pages: ReadonlyMap<string, string>;
   folders: ReadonlyMap<string, string>;
   played: ReadonlyMap<string | null, PlayedPackage>;
@@ -72,9 +74,22 @@ function addressed(row: Row, url: string): InFile | null {
   }
 }
 
+function sealedChoice(row: Row, key?: Buffer) {
+  if (!key || !row.ltiParams) {
+    return undefined;
+  }
+  // During upgrades an older server can change just the tool or address.
+  const saved = JSON.parse(row.ltiParams) as { toolId: string; url: string };
+  if (saved.toolId !== row.ltiToolId || saved.url !== row.contentUrl) {
+    return undefined;
+  }
+  return seal(row.ltiParams, 'choice:' + row.organisationId, key);
+}
+
 function contentOf(row: Row, itemId: string | null, names: Names): InFile | null {
   if (row.kind === 'lti') {
-    return { kind: 'tool' };
+    const choice = sealedChoice(row, names.toolKey);
+    return { kind: 'tool', ...(choice && { choice }) };
   }
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
     const page = 'pageId' in row && row.pageId ? names.pages.get(row.pageId) : undefined;
@@ -117,6 +132,7 @@ const required = <T>(content: T | null, itemId: string): T => {
 };
 
 interface FoundOut {
+  toolKey?: Buffer;
   /** The name of its uploaded picture, when it has one. */
   cover?: string;
   identifiers?: Identifiers;
@@ -125,10 +141,11 @@ interface FoundOut {
 /** What `course.json` says. */
 export function describe(
   contents: CourseContents,
-  { cover, identifiers = new Map() }: FoundOut = {},
+  { cover, toolKey, identifiers = new Map() }: FoundOut = {},
 ): CourseFile {
   const { course, modules, items, played, uploads } = contents;
   const names: Names = {
+    toolKey,
     pages: pagesOf(items),
     folders: foldersOf(uploads),
     played: new Map(played.map((one) => [one.itemId, one])),

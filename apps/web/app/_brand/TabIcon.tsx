@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { DEFAULT_ICON } from './default-icon';
+import { fitsTab } from './tab-logo';
 
 const SIZE = 64;
 const IconContext = createContext<((url: string | null) => void) | null>(null);
@@ -26,10 +27,7 @@ function usePicture(
       .decode()
       .then(() => {
         if (active) {
-          const url = square ? squareIcon(image) : address;
-          if (url) {
-            apply(url);
-          }
+          apply(square ? squareIcon(image) : address);
         }
       })
       .catch(() => {
@@ -61,8 +59,14 @@ export function TabIcon({
   );
 }
 
-/** Fit the authenticated logo inside a transparent square without stretching it. */
+/**
+ * Fit the authenticated logo inside a transparent square without stretching it. Nothing for a wide
+ * or a high one, so the tab keeps the icon it has without a logo.
+ */
 function squareIcon(image: HTMLImageElement): string | null {
+  if (!fitsTab(image)) {
+    return null;
+  }
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
   const context = canvas.getContext('2d');

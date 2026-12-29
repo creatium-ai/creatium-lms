@@ -42,8 +42,8 @@ it('returns only company skills, rejects duplicates and keeps the id on rename',
   await expect(mine.rename(foreign.id, 'Writing')).rejects.toMatchObject({ status: 404 });
   const renamed = await mine.rename(skill.id, 'Writing');
   expect(renamed).toEqual({ id: skill.id, name: 'Writing' });
-  expect(await mine.list()).toEqual({ items: [renamed], nextCursor: null });
-  expect(await other.list()).toEqual({ items: [foreign], nextCursor: null });
+  expect(await mine.list()).toEqual({ items: [{ ...renamed, titleCount: 0 }], nextCursor: null });
+  expect(await other.list()).toEqual({ items: [{ ...foreign, titleCount: 0 }], nextCursor: null });
 });
 
 it('limits the page and resumes from its cursor', async () => {
@@ -51,8 +51,11 @@ it('limits the page and resumes from its cursor', async () => {
   const last = await mine.add('Writing');
   const first = await mine.add('Editing');
   const page = await mine.list({ limit: '1' });
-  expect(page.items).toEqual([first]);
-  expect(await mine.list({ cursor: page.nextCursor })).toEqual({ items: [last], nextCursor: null });
+  expect(page.items).toEqual([{ ...first, titleCount: 0 }]);
+  expect(await mine.list({ cursor: page.nextCursor })).toEqual({
+    items: [{ ...last, titleCount: 0 }],
+    nextCursor: null,
+  });
   await expect(mine.list({ limit: '101' })).rejects.toThrow();
   await expect(mine.list({ cursor: 'invalid' })).rejects.toMatchObject({ status: 400 });
 });

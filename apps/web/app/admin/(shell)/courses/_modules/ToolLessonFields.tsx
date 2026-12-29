@@ -7,6 +7,7 @@ import { OFF } from '../../settings/outside-tools/_copy/screen';
 import { fieldId } from '../_form/useCourseForm';
 import { NoTools } from '../_tool/NoTools';
 import { TOOL_COPY } from '../_tool/tool-copy';
+import { ChooseContent } from '../_tool/ChooseContent';
 import { ToolField } from '../_tool/ToolField';
 import { ADD_COPY, SETTINGS_TEXT } from './_add/add-copy';
 import * as S from './_add/add-styles';
@@ -61,24 +62,42 @@ export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
         hint={fixed}
         onChange={lesson.choose}
       />
+      {!isOff && (
+        <ChooseContent
+          tools={view.tools}
+          id={values.toolId}
+          onPick={({ choiceId, url, title }) => set({ choiceId, url, ...(title && { title }) })}
+        />
+      )}
       <S.Two>
         <NameField {...lesson} />
         {into}
       </S.Two>
-      <TextField
-        id={fieldId('url')}
-        label={TOOL_COPY.link}
-        hint={TOOL_COPY.linkHint}
-        type="url"
-        value={values.url}
-        disabled={isOff}
-        error={errors.url}
-        onChange={(event) => set({ url: event.target.value })}
-      />
+      <LinkField {...{ values, set, errors, isOff }} />
       <div>
         <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>
         <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />
       </div>
     </S.Steps>
+  );
+}
+
+function LinkField({
+  values,
+  set,
+  errors,
+  isOff,
+}: Pick<ToolLesson, 'values' | 'set' | 'errors'> & { isOff: boolean }): JSX.Element {
+  return (
+    <TextField
+      id={fieldId('url')}
+      label={TOOL_COPY.link}
+      hint={TOOL_COPY.linkHint}
+      type="url"
+      value={values.url}
+      disabled={isOff}
+      error={errors.url}
+      onChange={(event) => set({ url: event.target.value })}
+    />
   );
 }

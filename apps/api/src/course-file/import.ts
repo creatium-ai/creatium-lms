@@ -10,6 +10,8 @@ import { addCourse } from './add-course.js';
 import { checkFile, type TakenHere } from './check-file.js';
 import { type Stores } from './entries.js';
 import { Files } from './files.js';
+import { type LtiSettings } from '../lti/settings.js';
+import { restoreChoices } from './tool-choices.js';
 import { toolsIn } from './format.js';
 import { COURSE_FILE_LIMITS } from './limits.js';
 import { idOfTry } from './once.js';
@@ -17,6 +19,7 @@ import { InnerPackageRefused, refusedZip } from './refused.js';
 import { requireStores } from './store-uploads.js';
 
 export interface ImportContext {
+  settings?: LtiSettings;
   db: Database;
   stores: Stores;
   actor: AuditActor;
@@ -52,7 +55,8 @@ async function fromFile(
 ): Promise<MadeFromFile> {
   const { db, stores, here, actor } = context;
   const checked = await checkFile(new Files(await listZip(path, COURSE_FILE_LIMITS)), here);
-  const toolsLeftOut = toolsIn(checked.course);
+  checked.tools = await restoreChoices(context, checked.course);
+  const toolsLeftOut = toolsIn(checked.course, checked.tools);
   if (before) {
     return { course: before, toolsLeftOut, isNew: false };
   }

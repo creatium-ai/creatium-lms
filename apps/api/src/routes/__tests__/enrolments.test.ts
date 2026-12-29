@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { EnrolledByHand, Enrolment, ErrorBody } from '@open-lms/contracts';
+import { EnrolledByHand, Enrolment, ErrorBody, LaunchResponse } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { seedCourse, seedEnrolment, seedPerson, stored } from '@open-lms/db/testing';
+import {
+  ageAttempt,
+  seedCourse,
+  seedEnrolment,
+  seedPerson,
+  stored,
+  VIDEO_CONTENT,
+} from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 let w: World;
@@ -122,6 +129,38 @@ describe('DELETE /courses/:courseId/enrolments/:userId', () => {
     await admin.call('delete', path(enrolment.courseId, enrolment.userId));
     const res = await admin.call('put', path(enrolment.courseId, enrolment.userId));
     expect(res.body).toMatchObject({ id: enrolment.id, removedAt: null });
+  });
+
+  it('pauses access when removed and resumes the same video progress when enrolled again', async () => {
+    const learner = await w.actor();
+    const courseId = await seedCourse(w.db, w.org, VIDEO_CONTENT);
+    const enrolmentPath = path(courseId, learner.id);
+    const launchPath = `/me/courses/${courseId}/launch`;
+    const enrolled = await admin.call('put', enrolmentPath);
+    const { id } = Enrolment.parse(enrolled.body);
+    const first = await learner.call('post', launchPath);
+    const { attempt, launchId } = LaunchResponse.parse(first.body);
+    const progressPath = `/me/attempts/${attempt.attemptId}/progress`;
+    const report = (watchedSeconds: number, positionSeconds: number) =>
+      learner.call('post', progressPath, { launchId, watchedSeconds, positionSeconds });
+    await ageAttempt(w.db, attempt.attemptId, 30);
+    expect((await report(30, 42)).status).toBe(200);
+
+    expect((await admin.call('delete', enrolmentPath)).status).toBe(200);
+    await ageAttempt(w.db, attempt.attemptId, 60);
+    const before = await stored.attemptsOf(w.db, id);
+    const denied = await report(60, 90);
+    expect([denied.status, codeOf(denied)]).toEqual([403, 'not_enrolled']);
+    expect(await stored.attemptsOf(w.db, id)).toEqual(before);
+
+    const restored = await admin.call('put', enrolmentPath);
+    expect(Enrolment.parse(restored.body)).toMatchObject({ id, removedAt: null });
+    const resumed = await learner.call('post', launchPath);
+    expect(LaunchResponse.parse(resumed.body)).toMatchObject({
+      attempt: { attemptId: attempt.attemptId, progress: 0.05, completedAt: null },
+      resumePositionSeconds: 42,
+    });
+    expect((await stored.attemptsOf(w.db, id)).map((row) => row.id)).toEqual([attempt.attemptId]);
   });
 
   it('answers 404 when the person was never enrolled', async () => {

@@ -33,6 +33,11 @@ describe('recordsOf', () => {
     expect(cellsOf(text)).toEqual([expected]);
   });
 
+  it('says which cells were in quotes', () => {
+    const [first, second] = recordsOf('"a",b,"c"x, "d"\ne\n', ',');
+    expect([first.quoted, second.quoted]).toEqual([[0, 2], []]);
+  });
+
   it('takes quotes inside a cell as text', () => {
     expect(cellsOf('Ada "The" L,5"')).toEqual([['Ada "The" L', '5"']]);
   });
