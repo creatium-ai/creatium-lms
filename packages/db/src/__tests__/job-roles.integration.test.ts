@@ -36,7 +36,10 @@ describe('job titles', () => {
     const renamed = await saveJobRole(t.db, actor, 'Artist', first);
     expect(renamed).toEqual({ ...first, name: 'Artist' });
     expect(await listJobRoles(t.db, organisationId, 25)).toEqual({
-      items: [renamed, second],
+      items: [
+        { ...renamed, skillCount: 0, peopleCount: 1 },
+        { ...second, skillCount: 0, peopleCount: 0 },
+      ],
       next: null,
     });
     expect(await t.db.select().from(roleAssignments)).toEqual(before);
@@ -78,7 +81,7 @@ describe('job titles', () => {
     await saveJobRole(t.db, actor, 'Editor', job);
     expect(await saveJobRole(t.db, other, 'Designer', job)).toEqual({ refused: 'changed' });
     expect((await listJobRoles(t.db, actor.organisationId, 25)).items).toEqual([
-      { ...job, name: 'Editor' },
+      { ...job, name: 'Editor', skillCount: 0, peopleCount: 0 },
     ]);
     const logs = await t.db.select().from(auditEvents);
     expect(
@@ -97,7 +100,9 @@ describe('job titles', () => {
     await saveJobRole(t.db, actor, 'Writer');
     await saveJobRole(t.db, other, 'Writer');
     const page = await listJobRoles(t.db, organisationId, 1);
-    expect(page.items).toEqual([{ id: synced.id, name: 'Analyst', manual: false }]);
+    expect(page.items).toEqual([
+      { id: synced.id, name: 'Analyst', manual: false, skillCount: 0, peopleCount: 0 },
+    ]);
     expect(page.next).toBeTruthy();
     expect(await listJobRoles(t.db, organisationId, 1, page.next!)).toMatchObject({
       items: [{ name: 'Writer' }],

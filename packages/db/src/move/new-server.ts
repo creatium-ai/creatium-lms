@@ -90,15 +90,29 @@ export function connectMove(
   });
 }
 
+/**
+ * Waits for whoever is giving people courses and saw the company open, as a large file does for some
+ * seconds: the copy must not begin before that is there. Nothing else is held meanwhile, as some take
+ * this lock before the company and others after it. Whoever gets it later sees the company closed.
+ */
+const letAssignmentsEnd = (db: Database, organisationId: string) =>
+  db.execute(sql`select enrolment_rules_lock(${organisationId})`);
+
 /** Closes the company for the copy. Asking again changes nothing, so a lost answer does no harm. */
 export async function pauseForMove(
   db: Database,
   key: MoveKey,
   from: FromNewLms,
 ): Promise<'paused' | 'unknown'> {
-  if ((await companyOfKey(db, key))?.paused) {
-    return 'paused';
+  const company = await companyOfKey(db, key);
+  const result = company?.paused ? 'paused' : await pause(db, key, from);
+  if (company && result === 'paused') {
+    await letAssignmentsEnd(db, company.organisationId);
   }
+  return result;
+}
+
+function pause(db: Database, key: MoveKey, from: FromNewLms): Promise<'paused' | 'unknown'> {
   return db.transaction(async (tx) => {
     const held = await heldMove(tx, byWorkingKey(key), from);
     if (!held) {

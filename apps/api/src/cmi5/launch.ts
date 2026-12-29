@@ -12,7 +12,7 @@ import { newToken, TOKEN_SECONDS } from '../scorm/content/token.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { contentOff } from '../scorm/off.js';
 import { onlyAu } from './course-structure.js';
-import { isEarned } from './outcome.js';
+import { isEarned, outcomeOf } from './outcome.js';
 import { actorOf, documentRecord, JSON_TYPE, statementRecord } from './records.js';
 
 /** How long the content has to load and ask for its token. */
@@ -35,7 +35,7 @@ interface Launching {
 }
 
 /** What is stored for a launch, and what only its answer holds. */
-type Opened = Cmi5Opening & Omit<Cmi5Launch, 'expiresAt'>;
+type Opened = Cmi5Opening & Omit<Cmi5Launch, 'expiresAt'> & { totalTimeSeconds?: number };
 
 function begin({ package: chosen, userId, webOrigin, now }: Launching, course: LaunchedCourse) {
   const { courseId, id: packageId } = chosen;
@@ -106,6 +106,7 @@ async function openingOf(launching: Launching, before: unknown): Promise<Opened>
   const { token, tokenHash } = newToken();
   const statements = [...begun.statements, ...launched.statements];
   const document = documentRecord(Buffer.from(JSON.stringify(data.document)), JSON_TYPE);
+  const abandoned = launched.statements.some(({ verb }) => verb.id === cmi5.CMI5_VERBS.abandoned);
   return {
     registrationId: data.registration,
     record: launched.registration,
@@ -116,6 +117,7 @@ async function openingOf(launching: Launching, before: unknown): Promise<Opened>
     launchData: { stateId: data.stateId, document },
     launchMethod: au.launchMethod,
     launchUrl: launchUrlOf(origin, addressOf(au, origin, token), fetchKey, data),
+    ...(abandoned && { totalTimeSeconds: outcomeOf(launched.registration).totalTimeSeconds }),
   };
 }
 
@@ -148,6 +150,7 @@ export function cmi5Launch(content: ScormContent | undefined, userId: string) {
     });
     const { launchUrl, launchMethod } = opening;
     answer = { launchUrl, launchMethod, expiresAt: expiresAt.toISOString() };
+    return opening.totalTimeSeconds;
   };
   return { open, opened: (): Cmi5Launch | null => answer };
 }

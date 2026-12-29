@@ -15,7 +15,7 @@ export type Ready =
   /** `tell` puts the reason on the page, once the dialog over it is gone. */
   | { ok: false; tell: () => void };
 
-/** What the page around the modules does for an upload. */
+/** What the page around the modules does for an upload, of a package or of a video. */
 export interface PackageHost {
   /** What happens before the file is sent and who sees it then, said before it is chosen. */
   note: string | null;
@@ -23,6 +23,8 @@ export interface PackageHost {
   /** Shows what is stored now. Nothing was changed here since it was saved. */
   take: (stored: CourseModules) => void;
   read: (courseId: string) => Promise<CourseModules | null>;
+  /** Shows what is there now besides the modules: a video left half sent is on the page. */
+  refresh: () => void;
 }
 
 export interface Place {

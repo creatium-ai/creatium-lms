@@ -6,6 +6,8 @@ export const PackageArea = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.md,
   minWidth: 0,
+  // It takes focus from a script only.
+  '&:focus': { outline: 'none' },
 }));
 
 /** A part of the upload page, without the card it has there. */

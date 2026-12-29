@@ -1,14 +1,19 @@
 # Videos and packages
 
-Upload videos and courses made in other tools. They are kept in your own file store.
+Upload videos, documents and courses made in other tools. They are kept in your own file store.
 
 ## Videos
 
-Open **Library**, choose **Add to library**, then **Upload a video**. It is assigned on its own. Inside a module, a video needs an address instead.
+You can upload a video in two places:
+
+- **Library**: choose **Add to library**, then **Upload a video**. It is assigned on its own, and you can add it to any course.
+- **A module of a course**: the video becomes a new lesson at the end of the module, named after the file. You can also upload a video in place of what a lesson has now.
 
 - Use **MP4 (H.264)** or **WebM**. Export a `.mov` file as MP4 first.
 - An upload can pause and carry on. What was sent is kept for 24 hours.
 - The largest file is 20 GiB, unless you change `VIDEO_MAX_BYTES`.
+- A video used in several courses is stored once. It is removed when nothing uses it any more.
+- When you replace a video, people in the middle of it start the new one from the beginning. People who finished stay finished.
 
 If your own proxy sits in front of the LMS, let it take uploads of 9 MB at a time. For nginx:
 
@@ -17,6 +22,18 @@ client_max_body_size 9m;
 proxy_request_buffering off;
 proxy_buffering off;
 ```
+
+## PDFs, Word files and slides
+
+Upload a PDF, a Word file (`.docx`) or a PowerPoint file (`.pptx`) as a lesson, in the library or in a module.
+
+- A PDF opens in the course page. Learners save a Word file or slides and open them on their own computer.
+- The lesson is done when the learner says so.
+- The largest file is 100 MB, unless you change `LESSON_FILE_MAX_MB`. Let your proxy take uploads that large.
+- Word and PowerPoint files with macros or a password are refused, and so are old `.doc` and `.ppt` files. Save those as `.docx`, `.pptx` or PDF first.
+- A PDF that asks for a password is not refused, but learners can't open it without that password. Save it without one first.
+
+A file no lesson uses is removed after a day.
 
 ## SCORM and cmi5
 

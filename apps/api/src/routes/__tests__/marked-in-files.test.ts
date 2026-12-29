@@ -46,12 +46,22 @@ it.each(FILES)('the file of %s has the day that was marked by hand', async (_wha
 describe('whether a course was completed by hand', () => {
   const DAY = '2026-12-01';
   const REASON = 'Attended the class on site';
+  let finishedDay: string;
+  let bothOwnDay: string;
   const mark = (userId: string) =>
     w
       .as(admin)
       .put(`/courses/${courseId}/enrolments/${userId}/completion`)
       .send({ day: DAY, reason: REASON });
   const finish = (caller: Caller) => w.as(caller).post(`/me/courses/${courseId}/launch`);
+  const ownDay = async (caller: Caller): Promise<string> => {
+    const [enrolment] = await stored.enrolmentsOf(w.db, caller.id);
+    const [attempt] = enrolment ? await stored.attemptsOf(w.db, enrolment.id) : [];
+    if (!attempt?.completedAt) {
+      throw new Error('The learner’s own completion is missing');
+    }
+    return attempt.completedAt.toISOString().slice(0, DAY.length);
+  };
   /** The status, the day it was finished, and the last cell, of the person with this name. */
   const said = (text: string, name: string): (string | undefined)[] => {
     const lines = text.trimEnd().split('\r\n');
@@ -70,22 +80,21 @@ describe('whether a course was completed by hand', () => {
 
   beforeAll(async () => {
     await called('Not yet');
-    await finish(await called('Finished it'));
+    const finished = await called('Finished it');
+    await finish(finished);
+    finishedDay = await ownDay(finished);
     await mark((await called('Marked')).id);
     const both = await called('Marked, then finished it too');
     await mark(both.id);
     await finish(both);
-    const [enrolment] = await stored.enrolmentsOf(w.db, both.id);
-    const [own] = await stored.attemptsOf(w.db, enrolment!.id);
-    expect(own?.completedAt, 'their own completion is kept').toBeInstanceOf(Date);
+    bothOwnDay = await ownDay(both);
   });
 
   it.each(FILES)('is the last column of the file of %s', async (_what, path) => {
     const { text } = await w.as(admin).get(path());
     expect(text.split('\r\n')[0]).toMatch(/"Finished \(UTC\)","Score","Completed by hand"$/);
-    const today = new Date().toISOString().slice(0, DAY.length);
     expect(said(text, 'Not yet')).toEqual(['Not started', '', 'No']);
-    expect(said(text, 'Finished it')).toEqual(['Finished', today, 'No']);
+    expect(said(text, 'Finished it')).toEqual(['Finished', finishedDay, 'No']);
     expect(said(text, 'Marked')).toEqual(['Finished', DAY, 'Yes']);
     expect(said(text, 'Marked, then finished it too')).toEqual(['Finished', DAY, 'Yes']);
     expect(text).not.toContain(REASON);
@@ -98,7 +107,6 @@ describe('whether a course was completed by hand', () => {
     const at = `/courses/${courseId}/enrolments/${people[0]!.id}/completion`;
     expect((await w.as(admin).delete(at)).status).toBe(200);
     const { text } = await w.as(admin).get(path());
-    const today = new Date().toISOString().slice(0, DAY.length);
-    expect(said(text, both)).toEqual(['Finished', today, 'No']);
+    expect(said(text, both)).toEqual(['Finished', bothOwnDay, 'No']);
   });
 });

@@ -4,15 +4,24 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
     />
-    <title>Your LMS</title>
+    <title>Notification</title>
 
     <link rel="stylesheet" href="notice.css" />
-    <script defer src="notice.js"></script>
+    <script type="module" src="notice.js"></script>
   </head>
   <body>
-    <button id="open"><small></small><strong></strong><span></span></button>
-    <button id="close" aria-label="Dismiss">×</button>
+    <main>
+      <img width="36" height="36" alt="" />
+      <div role="status"><strong></strong><small></small></div>
+      <button id="close" aria-label="Dismiss">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m1 1 10 10M11 1 1 11" /></svg>
+      </button>
+      <footer>
+        <button id="open" class="btn primary">Open</button
+        ><button id="later" class="btn" hidden>Remind me later</button>
+      </footer>
+    </main>
   </body>
 </html>
