@@ -63,7 +63,7 @@ export function AddChooser(props: AddChooserProps): JSX.Element {
       </S.Group>
       <S.Group>
         <S.GroupTitle id={byLink}>{C.byLink}</S.GroupTitle>
-        <S.Tiles aria-labelledby={byLink} data-across={3}>
+        <S.Tiles aria-labelledby={byLink}>
           <Tile icon="lti" label="Outside tool" onClick={() => setTool(true)} />
           {KIND_CHOICES.map(({ value, label }) => (
             <Tile key={value} icon={value} label={label} onClick={() => onKind(value)} />

@@ -7,7 +7,7 @@ import { LIBRARY_PATH } from './library-state';
 
 export async function addTool(input: unknown): Promise<boolean | 'choice_expired'> {
   const body = AddLibraryItemBody.safeParse(input);
-  if (!body.success || body.data.content.kind !== 'lti') {
+  if (!body.success || !body.data.key || body.data.content.kind !== 'lti') {
     return false;
   }
   const answer = await addLibraryItem(body.data);

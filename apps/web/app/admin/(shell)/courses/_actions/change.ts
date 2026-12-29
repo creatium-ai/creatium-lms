@@ -20,6 +20,7 @@ import { coursePath } from '../_course/model';
 import { defaultPhotoOf, loadedPictureOf } from '../_cover/picture';
 import { checkForm, FORM_KINDS, type FormValues } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
+import { CHANGE_COPY } from '../_tool/change-copy';
 import { categoryToSave } from './category-to-save';
 import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
 import { expiredChoice, failureOf, type Failure } from './outcome';
@@ -127,6 +128,9 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
 function refusedCreation(answer: Parameters<typeof failureOf>[0]): SaveResult {
   if (expiredChoice(answer)) {
     return { kind: 'choice_expired' };
+  }
+  if (answer.kind === 'invalid' && answer.paths.some((path) => path.endsWith('content.url'))) {
+    return { kind: 'invalid', errors: { url: CHANGE_COPY.urlWrong } };
   }
   return answer.kind === 'invalid' && answer.paths.some((path) => path.includes('content'))
     ? { kind: 'conflict' }

@@ -133,9 +133,10 @@ and unchanged registration again. Starting another choice prunes this company's 
 more than a day past expiry. Neither moves nor personal downloads carry these temporary rows.
 
 Only the initiating author may read and use the choice while it is live. Save checks the tool
-and address too. After expiry or cleanup a retry may keep the parameters already stored on
-that same course, library item or lesson ID at the same tool and address. A new item or a
-different destination requires a fresh choice. The browser cannot supply parameters. Up to 50 string values of 1,024
+and address too. After expiry or cleanup a retry must match the choice ID, tool and address
+stored on the same course, library item or lesson. Two resources can share an address, so
+a different expired choice requires a fresh selection. The browser cannot supply parameters.
+Up to 50 string values of 1,024
 characters with names up to 64 characters override registration defaults for this resource.
 A new pick replaces them, even at the same address. Title edits keep them. Changing the tool
 or address drops them. Launch also checks the stored binding in case an older API edited the row.

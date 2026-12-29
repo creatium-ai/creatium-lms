@@ -65,7 +65,10 @@ describe('a course from a file, asked for with a key', () => {
   it('restores the sealed choice only with its tool in this company', async () => {
     const tool = await seedLtiTool(w.db, w.org);
     const url = tool.targetLinkUri;
-    const params = JSON.stringify({ toolId: tool.id, url, custom: { lesson: 'Maps' } });
+    const custom = Object.fromEntries(
+      Array.from({ length: 50 }, (_, i) => [String(i), '课'.repeat(1024)]),
+    );
+    const params = JSON.stringify({ toolId: tool.id, url, custom, choiceId: randomUUID() });
     const values = { kind: 'lti', completionRule: 'tool_reports', published: false } as const;
     const about = { contentUrl: url, ltiToolId: tool.id };
     const id = await seedCourse(w.db, w.org, { ...values, ...about });

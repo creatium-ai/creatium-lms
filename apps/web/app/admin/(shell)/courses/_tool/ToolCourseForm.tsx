@@ -10,7 +10,12 @@ import type { FormValues } from '../_form/course-form';
 import { DetailFields } from '../_form/CourseFields';
 import { Problem } from '../_form/CourseForm';
 import * as S from '../_form/styles';
-import { SUBMIT_ID, useCourseForm, type Problem as SaveProblem } from '../_form/useCourseForm';
+import {
+  fieldId,
+  SUBMIT_ID,
+  useCourseForm,
+  type Problem as SaveProblem,
+} from '../_form/useCourseForm';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { ChooseContent } from './ChooseContent';
 import type { ToolChoice } from './load';
@@ -46,7 +51,7 @@ function useTool(chosen: string | null, isGone: boolean) {
   const ask = (hasName: boolean) => {
     setIsAsked(true);
     if (!isMissing && invalid && hasName) {
-      document.getElementById('tool-url')?.focus();
+      document.getElementById(fieldId('url'))?.focus();
     }
     if (isMissing && hasName) {
       document.getElementById(TOOL_FIELD_ID)?.focus();
@@ -94,7 +99,7 @@ function useToolCourse({ initial, chosen, isGone }: ToolCourseFormProps) {
     tool.ask(form.values.title.trim() !== '');
     void form.submit();
   };
-  return { form, tool, submit };
+  return { form, tool: { ...tool, error: tool.error ?? form.errors.url }, submit };
 }
 
 /** After no answer, or a broken one, the draft may be there: saving again would make a second one. */
@@ -161,7 +166,7 @@ function ToolLink({
         }}
       />
       <TextField
-        id="tool-url"
+        id={fieldId('url')}
         error={tool.error}
         label={C.link}
         hint={C.linkHint}

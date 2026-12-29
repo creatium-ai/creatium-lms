@@ -2,6 +2,7 @@
 import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
+import { newId } from '../../../../_ui/new-id';
 import { ToolLessonFields } from '../_modules/ToolLessonFields';
 import { useToolLesson } from '../_modules/useToolLesson';
 import type { AddChooserProps } from './AddChooser';
@@ -35,6 +36,7 @@ export function AddTool({
 }
 
 function useAddTool(onClose: () => void) {
+  const [key] = useState(newId);
   const lesson = useToolLesson({ was: null, isWanted: true });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
@@ -46,6 +48,7 @@ function useAddTool(onClose: () => void) {
     setBusy(true);
     const { url, ...rest } = item.content;
     const ok = await addTool({
+      key,
       title: item.title,
       content: { ...rest, url: url || undefined },
     }).catch(() => false);

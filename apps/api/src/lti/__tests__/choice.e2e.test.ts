@@ -1,6 +1,6 @@
 import { Course, CourseModules, LibraryItem, ChoiceStart, LtiTool } from '@open-lms/contracts';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { schema } from '@open-lms/db';
 import { deactivate } from '@open-lms/db/testing';
 import { lti } from '@open-lms/standards';
@@ -276,6 +276,10 @@ it('reuses stored parameters only at the saved address after expiry', async () =
     .update(schema.ltiChoices)
     .set({ expiresAt: new Date(0) })
     .where(eq(schema.ltiChoices.id, content.choiceId));
+  const other = { ...content, choiceId: crypto.randomUUID() };
+  const changed = await admin.call('patch', '/courses/' + course.id, { content: other });
+  expect(changed.status).toBe(400);
+  expect(JSON.stringify(changed.body)).toContain('The time to use this choice ran out.');
   const retry = await admin.call('patch', '/courses/' + course.id, { content });
   expect(retry.status).toBe(200);
   expect((await admin.call('patch', '/library-items/' + library.id, { content })).status).toBe(200);
@@ -293,4 +297,44 @@ it('explains a lost choice on a new item', async () => {
   const response = await admin.call('post', '/courses', { title: 'Maps', content });
   expect(response.status).toBe(400);
   expect(JSON.stringify(response.body)).toContain('The time to use this choice ran out.');
+});
+
+it('returns browser pages for oversized posts and database failures', async () => {
+  const { post, content } = await picker();
+  const large = await post('x'.repeat(600_000));
+  expect([large.status, large.type]).toEqual([400, 'text/html']);
+  const spy = vi.spyOn(world.db, 'select').mockImplementationOnce(() => {
+    throw new Error('unavailable');
+  });
+  try {
+    const broken = await post('opaque');
+    expect([broken.status, broken.type]).toEqual([500, 'text/html']);
+    expect(world.logLines()).toContainEqual(
+      expect.objectContaining({ launchId: content.choiceId, msg: 'lti launch failed' }),
+    );
+  } finally {
+    spy.mockRestore();
+  }
+});
+it('logs the key lookup failure without the assertion', async () => {
+  const { id, post, sign } = await picker();
+  await world.db
+    .update(schema.ltiTools)
+    .set({ jwksUrl: TOOL + '/missing' })
+    .where(eq(schema.ltiTools.id, id));
+  const jwt = await sign();
+  expect((await post(jwt)).status).toBe(400);
+  const lines = world.logLines().filter((line) => line.toolId === id);
+  expect(lines).toContainEqual(
+    expect.objectContaining({ msg: 'lti tool keys unavailable', reason: expect.any(String) }),
+  );
+  expect(JSON.stringify(lines)).not.toContain(jwt);
+});
+it('accepts all fifty full-length Chinese values', async () => {
+  const { sign, post } = await picker();
+  const custom = Object.fromEntries(
+    Array.from({ length: 50 }, (_, i) => [String(i), '课'.repeat(1024)]),
+  );
+  const jwt = await sign({ [DL + 'content_items']: [{ ...item, custom }] });
+  expect((await post(jwt)).status).toBe(200);
 });

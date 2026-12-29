@@ -150,7 +150,7 @@ async function choiceFor(
   const { organisationId, userId } = owner;
   const found = userId && (await readChoice(tx, id, { organisationId, userId }));
   // A draft may still carry its last reference after the temporary row was pruned.
-  if (!found && saved) {
+  if (!found && saved && (JSON.parse(saved) as { choiceId?: string }).choiceId === id) {
     return saved;
   }
   const choice = found && found.choice;

@@ -157,7 +157,10 @@ it('adds a verified choice by reference and refuses browser-supplied launch para
     false,
   );
   expect(addLibraryItem).not.toHaveBeenCalled();
-  expect(await addTool(item)).toBe(true);
+  expect(await addTool(item)).toBe(false);
+  const key = crypto.randomUUID();
+  expect(await addTool({ ...item, key })).toBe(true);
+  expect(sent()?.key).toBe(key);
   expect(sent()?.content).toEqual(content);
   expect(revalidatePath).toHaveBeenCalledWith('/admin/courses/library');
 });

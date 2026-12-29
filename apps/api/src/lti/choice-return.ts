@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { type Request, type Response } from 'express';
+import { errors, type JWTVerifyGetKey } from 'jose';
+import { codeOf } from '../errors.js';
 import { ContentUrl } from '@open-lms/contracts';
 import { type ChoiceLaunch, authenticateChoice, finishChoice, readChoice } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
@@ -33,6 +35,28 @@ export async function choiceToken(
   return token;
 }
 
+// Only a failure reading the key set is a service error. A bad JWT is a normal refusal.
+function pickerKeys(ctx: LtiContext, tool: Parameters<LtiContext['toolKeys']>[0]): JWTVerifyGetKey {
+  return async (header, token) => {
+    try {
+      return await ctx.toolKeys(tool)(header, token);
+    } catch (error) {
+      if (!(
+        error instanceof errors.JWKSNoMatchingKey ||
+        error instanceof errors.JWKSMultipleMatchingKeys
+      )) {
+        ctx.log({
+          level: 'error',
+          msg: 'lti tool keys unavailable',
+          toolId: tool.id,
+          reason: codeOf(error),
+        });
+      }
+      throw error;
+    }
+  };
+}
+
 async function accept(ctx: LtiContext, launchId: string, jwt: string) {
   const seen = await readChoice(ctx.db(), launchId);
   if (!seen) {
@@ -41,7 +65,7 @@ async function accept(ctx: LtiContext, launchId: string, jwt: string) {
   const { tool, choice } = seen;
   const expected = { ...tool, data: choice.data, issuer: ctx.settings.publicUrl };
   const result = await lti
-    .verifyChoice(jwt, expected, ctx.toolKeys(tool), new Date())
+    .verifyChoice(jwt, expected, pickerKeys(ctx, tool), new Date())
     .catch(() => undefined);
   if (!result) {
     return false;

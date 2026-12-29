@@ -16,7 +16,7 @@ import {
   Title,
 } from '@open-lms/contracts';
 import { z } from 'zod';
-import { MAX_IDENTIFIER } from './limits.js';
+import { MAX_COURSE_JSON, MAX_IDENTIFIER } from './limits.js';
 
 /**
  * What `course.json` in the file of a course says. The other files have numbers for names, and it
@@ -67,7 +67,10 @@ const UploadedVideo = z.strictObject({
 });
 
 /** A sealed choice can be restored only where its original registration is still live. */
-const Tool = z.strictObject({ kind: z.literal('tool'), choice: z.string().max(150000).optional() });
+const Tool = z.strictObject({
+  kind: z.literal('tool'),
+  choice: z.string().max(MAX_COURSE_JSON).optional(),
+});
 
 const CourseContent = z.discriminatedUnion('kind', [
   Link,

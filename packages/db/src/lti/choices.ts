@@ -148,8 +148,10 @@ async function unchanged(tx: Transaction, tool: LtiToolRow) {
 }
 
 // The binding is checked again at launch because an old API can change the address alone.
-function parameters(toolId: string, { outcome, url, custom }: Selection) {
-  return outcome === 'chosen' ? JSON.stringify({ toolId, url, custom: custom ?? {} }) : null;
+function parameters({ id: choiceId, toolId }: Choice, { outcome, url, custom }: Selection) {
+  return outcome === 'chosen'
+    ? JSON.stringify({ choiceId, toolId, url, custom: custom ?? {} })
+    : null;
 }
 
 function nonceUsed(error: unknown) {
@@ -175,7 +177,7 @@ export async function finishChoice(
       if (!(await author(tx, choice, allowed)) || !(await unchanged(tx, tool))) {
         return false;
       }
-      const params = parameters(tool.id, result);
+      const params = parameters(choice, result);
       const rows = await tx
         .update(c)
         .set({ nonce, outcome, title, url, params, expiresAt: resultExpiry(outcome) })

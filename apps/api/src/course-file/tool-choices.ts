@@ -6,6 +6,7 @@ import { type ImportContext } from './import.js';
 import { type CourseFile, lessonsOf, isTool } from './format.js';
 
 const Saved = z.strictObject({
+  choiceId: z.guid().optional(),
   toolId: z.guid(),
   url: ContentUrl,
   custom: z.record(z.string(), z.string()),
