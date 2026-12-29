@@ -18,6 +18,28 @@ function madeThroughAnother({ clientId, before }: AppChange) {
   return before && before !== clientId ? undefined : isNotNull(readyMadeClientId);
 }
 
+/** The app a person signed in through: one of these two is set. */
+export interface MadeThrough {
+  /** The client id of the organisation's own app. */
+  ownClientId: string | null;
+  readyMadeClientId?: string | null;
+}
+
+/**
+ * Why a new connection cannot be used with the app there is now, if it cannot. The admin may have
+ * removed or changed that one while the person was at the provider.
+ */
+export function whyNotThrough(
+  app: { clientId: string | null } | undefined,
+  { ownClientId, readyMadeClientId }: MadeThrough,
+): 'no_app' | 'other_app' | undefined {
+  if (!app) {
+    return 'no_app';
+  }
+  const isSame = app.clientId === null ? Boolean(readyMadeClientId) : app.clientId === ownClientId;
+  return isSame ? undefined : 'other_app';
+}
+
 // A token works only with the app it was made through, so these people have to connect again. They
 // are told at once, not after the next read failed.
 export async function endOthers(tx: Transaction, organisationId: string, change: AppChange) {

@@ -309,6 +309,25 @@ describe('after connecting', () => {
     ]);
   });
 
+  it('asks me again when the company changes its app while I connect', async () => {
+    await connect(ada, 'ada');
+    const drive = googleDriveProvider();
+    const another = { clientId: 'another-client', clientSecret: 'another-secret' };
+    google.otherApp = another;
+    const finishLate: typeof drive.finish = async (...given) => {
+      const token = await drive.finish(...given);
+      await saveApp(another).expect(204);
+      return token;
+    };
+    connectors.personal = { returnUrl: RETURN_URL, providers: [{ ...drive, finish: finishLate }] };
+    const back = google.approve(await urlFor(ada), 'ada');
+    const { body } = await finish(ada, back).expect(400);
+    expect(body.error.message).toContain('Connect again');
+    expect(await mine(ada)).toMatchObject([
+      { status: 'needs_reconnecting', problem: 'key_refused' },
+    ]);
+  });
+
   it('recovers by itself once the admin fixes the app secret', async () => {
     await connect(ada, 'ada');
     await sync();

@@ -147,6 +147,8 @@ export interface Finished {
   coachesMayUse: boolean;
   beganAt: Date;
   readyMadeClientId: string | null;
+  /** The organisation's own app the token is made through. Null for the ready-made one. */
+  ownClientId: string | null;
   /** Throws `ConnectorError` when the provider does not give a token that can read. */
   token: () => Promise<string>;
 }
@@ -181,7 +183,8 @@ export async function resumeSignIn(
     await provider.open(app, lasting, renewed).check(signal);
     return lasting;
   };
-  return { provider, coachesMayUse, beganAt, readyMadeClientId, token };
+  const ownClientId = readyMadeClientId === null ? app.clientId : null;
+  return { provider, coachesMayUse, beganAt, readyMadeClientId, ownClientId, token };
 }
 
 /**
