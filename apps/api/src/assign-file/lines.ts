@@ -18,6 +18,7 @@ const COLUMNS: Columns<AssignFileColumn> = {
     ['course name', 'course'],
     ['due', 'due'],
     ['due date', 'due'],
+    ['ends', 'ends'],
     ['access ends', 'ends'],
     ['access end', 'ends'],
     ['access end date', 'ends'],
