@@ -1,38 +1,22 @@
 'use client';
 
-import { Button, Notice, Spinner } from '@open-lms/maker-ui';
-import { Book } from './Book';
+import type { LaunchResponse } from '@open-lms/contracts';
+import { Button, Notice } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
+import { Book } from './Book';
 import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { PageBody, type PageBodyProps } from '../../_page/PageBody';
 import { useCalls } from './calls';
-import { Actions, Panel } from './CourseView.styles';
 import { useFinish } from './LinkPlayer';
 import { Under, useLessonFrame } from './look';
+import { NotOpen } from './NotOpen';
 import { Finish, FrameTitle, Sheet } from './PagePlayer.styles';
 import type { PlayerProps } from './players';
-import { usePage } from './use-page';
+import { useArrival } from './use-arrival';
 import { Stage } from './Video.styles';
 
-const FINISHED = 'I have finished';
-
-export function NotOpen({ failed, again }: { failed: boolean; again: () => void }): JSX.Element {
-  return (
-    <Panel>
-      {failed ? (
-        <>
-          <Notice tone="warning">The page could not be opened.</Notice>
-          <Actions>
-            <Button onClick={again}>Try again</Button>
-          </Actions>
-        </>
-      ) : (
-        <Spinner label="Opening the page" />
-      )}
-    </Panel>
-  );
-}
+const wordsOf = ({ page }: LaunchResponse) => page;
 
 interface WrittenProps extends Pick<PlayerProps, 'live'>, Pick<PageBodyProps, 'doc' | 'packaged'> {
   children?: ReactNode;
@@ -64,10 +48,10 @@ export function Written({ live, doc, packaged, children }: WrittenProps): JSX.El
 
 /** A lesson that is read here: its words, then the way to say it was read. */
 export function PagePlayer({ live }: PlayerProps): JSX.Element {
-  const { doc, failed, again } = usePage(live);
+  const { opened: doc, failed, again } = useArrival(live, wordsOf);
   const finish = useFinish(live);
   if (doc === null) {
-    return <NotOpen failed={failed} again={again} />;
+    return <NotOpen what="page" failed={failed} again={again} />;
   }
   return (
     <Stage>
@@ -76,7 +60,7 @@ export function PagePlayer({ live }: PlayerProps): JSX.Element {
           <Under>
             <Finish>
               <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
-                {FINISHED}
+                I have finished
               </Button>
             </Finish>
           </Under>

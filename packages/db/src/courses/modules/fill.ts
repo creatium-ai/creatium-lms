@@ -1,20 +1,21 @@
 import type { CopiedItem, CopiedModule } from './library.js';
 import type { ReadItem } from './read.js';
-import { type IncomingItem, type IncomingModule, itemColumns } from './values.js';
+import { type IncomingItem, type IncomingModule, itemColumns, keepsFile } from './values.js';
 
-type HeldItems = ReadonlyMap<string, ReadItem>;
+/** The items that are there, by id. */
+export type HeldItems = ReadonlyMap<string, ReadItem>;
 
 /** The item as it should be, or undefined when it keeps something the course does not have. */
 function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
-  if (content) {
+  const before = held.get(item.id ?? '');
+  if (content && !keepsFile(content)) {
     return { ...item, ...itemColumns(content) };
   }
-  const kept = held.get(item.id ?? '');
-  if (!kept) {
+  if (!before) {
     return undefined;
   }
-  const { started: _started, ...values } = kept;
-  return { ...values, ...item };
+  const { started: _started, ...values } = before;
+  return { ...values, ...item, ...(content && { completionPercent: content.completionPercent }) };
 }
 
 export function allFilledIn(

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sampleBook } from '../../../__tests__/page-seeds.js';
-import { type CourseFromFile, type NewPackageRow } from '../new-course.js';
+import { PART } from '../../../__tests__/video-seeds.js';
+import { type CourseFromFile, type NewPackageRow, type NewVideoFile } from '../new-course.js';
 
 /** What a course from a file has when the file says no more than its name. */
 export const bareCourse = (changes: Partial<CourseFromFile> = {}): CourseFromFile => ({
@@ -17,9 +18,29 @@ export const bareCourse = (changes: Partial<CourseFromFile> = {}): CourseFromFil
   pictures: [],
   pages: [],
   packages: [],
+  videos: [],
+  lessonFiles: [],
   bytes: 0,
   ...changes,
 });
+
+/** An uploaded video whose file is stored already, with captions. */
+export function videoFile(organisationId: string): NewVideoFile {
+  const id = randomUUID();
+  return {
+    ...{ id, storageKey: `videos/${organisationId}/${id}`, fileName: 'video.mp4' },
+    ...{ byteSize: 50, partSize: PART },
+    ...{ contentType: 'video/mp4', codecs: 'avc1.64001f', durationSeconds: 7 },
+    captions: [{ language: 'en', read: () => Promise.resolve('WEBVTT\n') }],
+  };
+}
+
+/** What a course or a lesson has that plays it. */
+export const playing = ({ id: videoId, durationSeconds }: NewVideoFile, completionPercent = 80) =>
+  ({
+    ...{ kind: 'video', contentUrl: null, completionRule: 'watched_share' },
+    ...{ videoId, durationSeconds, completionPercent },
+  }) as const;
 
 export const scormRow = (
   storagePrefix: string,

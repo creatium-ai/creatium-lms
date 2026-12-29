@@ -23,6 +23,7 @@ import {
   canOpen,
   copyModules,
   counted,
+  coursesPlaying,
   isDivided,
   publishedUnseen,
   readModules,
@@ -33,6 +34,7 @@ import { hasOpenAiKey, wantsPictures } from './ai-provider.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
 import { categoriesToFill, categoryRefused } from './category-limit.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
+import { mark, takeBack } from './completion-mark.ts';
 import {
   changeDates,
   changeRuleDue,
@@ -313,9 +315,15 @@ function withCourse(call: Call, id: string | undefined, run: (course: Course) =>
 export const courseNow = (token: string, id: string): Course | undefined =>
   stateFor(token).courses.find((course) => course.id === id);
 
+/** In how many courses a video is a lesson. A deleted one keeps its modules, and does not count. */
+const playedIn = (token: string, { content }: Course): number =>
+  coursesPlaying(token, content).filter((id) => courseNow(token, id)).length;
+
 // The courses that play an uploaded video are in the library too.
 readUploadsWith((token) =>
-  stateFor(token).courses.filter(({ content }) => content?.kind === 'video' && content.file),
+  stateFor(token)
+    .courses.filter(({ content }) => content?.kind === 'video' && content.file)
+    .map((course) => ({ course, usedInCourses: playedIn(token, course) })),
 );
 
 const isStarted = ({ state }: Call, { id }: Course): boolean =>
@@ -418,6 +426,11 @@ function change(call: Call, course: Course): Answer {
   return ok(counted(call.token, Object.assign(course, next)));
 }
 
+type AfterDelete = (token: string, id: string) => void;
+let afterDelete: AfterDelete | undefined;
+/** What else goes with a course. The uploads read this file, so it cannot read theirs. */
+export const whenDeleted = (run: AfterDelete): void => void (afterDelete = run);
+
 /** As in the real API: a course that anyone was ever enrolled in stays, also after they left it. */
 function deleteCourse({ token, state }: Call, course: Course): Answer {
   const { id } = course;
@@ -428,6 +441,7 @@ function deleteCourse({ token, state }: Call, course: Course): Answer {
   state.deleted.unshift(deletedOf(counted(token, course), rules));
   state.rules = state.rules.filter((rule) => rule.courseId !== id);
   state.courses = state.courses.filter((one) => one.id !== id);
+  afterDelete?.(token, id);
   return ok({ id });
 }
 
@@ -451,6 +465,7 @@ const enrolmentOf = ({
   email: _email,
   dueAt: _dueAt,
   overdue: _overdue,
+  completionMark: _mark,
   ...row
 }: Enrolled) => ({ id: enrolmentId, ...row }) satisfies Enrolment;
 
@@ -513,6 +528,18 @@ function redate(call: Call, course: Course, userId: string | undefined): Answer 
   return refused || !row ? (refused ?? failure('not_found')) : ok(enrolmentOf(shown(call, row)));
 }
 
+/** A change of the mark on one enrolment, and the enrolment after it. */
+const marking =
+  <Sent>(change: (row: Enrolled | undefined, body: Sent) => Answer | null) =>
+  (call: Call, [id, userId]: string[]): Answer =>
+    withCourse(call, id, (course) => {
+      const row = rowOf(call, course, userId);
+      const refused = change(row, call.body as unknown as Sent);
+      return refused || !row
+        ? (refused ?? failure('not_found'))
+        : ok(enrolmentOf(shown(call, row)));
+    });
+
 function newCourse(body: Call['body']): Course {
   const now = new Date().toISOString();
   return {
@@ -538,12 +565,31 @@ function draftIn(state: State, body: Call['body']): Course {
   return course;
 }
 
+// The course each key made, so that a try sent again makes no second one.
+const coursesMade = new Map<string, string>();
+
+/** As the API: a try sent again writes nothing and answers the course as it is. */
+function sentAgain(state: State, id: string): Answer {
+  const course = state.courses.find((known) => known.id === id);
+  return course ? ok(course, CREATED) : failure('conflict');
+}
+
 function create({ token, state, body }: Call): Answer {
+  const { key } = body as { key?: string };
+  const asked = key && `${token} ${key}`;
+  const before = asked ? coursesMade.get(asked) : undefined;
+  if (before) {
+    return sentAgain(state, before);
+  }
+  // Only a course that is new is counted: a try sent again writes nothing.
   const refused = categoryRefused(state.courses, body.category);
   if (refused) {
     return refused;
   }
   const course = draftIn(state, body);
+  if (asked) {
+    coursesMade.set(asked, course.id);
+  }
   if (body.coverIsDefault && wantsPictures(token)) {
     state.making.set(course.id, 0);
   }
@@ -642,6 +688,7 @@ function byCategory(call: Call): Answer {
 
 const ONE = String.raw`\/courses\/([^/]+)`;
 const RULES = String.raw`${ONE}\/enrolment-rules`;
+const MARK = String.raw`${ONE}\/enrolments\/([^/]+)\/completion`;
 const at = (path: string): RegExp => new RegExp(`^${path}$`);
 const MANAGE: Permission = 'courses.manage';
 const ENROL: Permission = 'enrolments.manage';
@@ -924,6 +971,8 @@ const ROUTES: readonly Route[] = [
     access: ENROL,
     run: (call, [id, userId]) => withCourse(call, id, (course) => remove(call, course, userId)),
   },
+  { method: 'PUT', pattern: at(MARK), access: ENROL, run: marking(mark) },
+  { method: 'DELETE', pattern: at(MARK), access: ENROL, run: marking(takeBack) },
   {
     method: 'GET',
     pattern: at(RULES),

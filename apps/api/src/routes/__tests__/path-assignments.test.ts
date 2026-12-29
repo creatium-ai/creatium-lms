@@ -27,6 +27,8 @@ afterAll(async () => {
 
 const at = (when: string) => ({ kind: 'fixed', at: when });
 const assignments = (pathId: string, rest = '') => `/learning-paths/${pathId}/assignments${rest}`;
+const seenAt = (path: string, id: string, dueWas: unknown) =>
+  assignments(path, `/${id}?${new URLSearchParams({ dueWas: JSON.stringify(dueWas) })}`);
 const mineOf = async (person: Actor) =>
   MyPaths.parse((await person.call('get', '/me/learning-paths')).body).items;
 
@@ -201,6 +203,59 @@ describe('an assignment', () => {
     expect(MyPathDetail.parse(again.body)).toMatchObject({ completedCourses: 1, totalCourses: 1 });
   });
 
+  it('keeps a rescheduled assignment until the administrator reviews and retries', async () => {
+    const learner = await w.actor();
+    const path = await to.path([await to.course('Safety')]);
+    const id = await to.give(path, toPerson(learner.id));
+    const due = at('2099-06-10T09:00:00.000Z');
+    const update = await admin.call('patch', assignments(path, `/${id}`), { due, dueWas: NO_DUE });
+    expect(update.status).toBe(200);
+    const before = w.logLines().length;
+
+    const rejected = await admin.call('delete', seenAt(path, id, NO_DUE));
+    expect([rejected.status, errorOf(rejected).code]).toEqual([409, 'conflict']);
+    expect(errorOf(rejected).details).toMatchObject([{ path: 'query.dueWas' }]);
+    expect(
+      w
+        .logLines()
+        .slice(before)
+        .some(({ msg }) => msg === 'learning path unassigned'),
+    ).toBe(false);
+    expect((await mineOf(learner)).map(({ id: owned }) => owned)).toEqual([path]);
+
+    const refreshed = AssignmentsPage.parse((await admin.call('get', assignments(path))).body);
+    expect(refreshed.items).toMatchObject([{ id, due }]);
+    expect((await admin.call('delete', seenAt(path, id, refreshed.items[0].due))).status).toBe(204);
+    expect(await mineOf(learner)).toEqual([]);
+  });
+
+  it('accepts an equivalent fixed instant with an encoded positive offset', async () => {
+    const path = await to.path();
+    const learner = await w.actor();
+    const due = at('2099-06-10T09:00:00.000Z');
+    const { id } = AssignmentSaved.parse((await to.assign(path, toPerson(learner.id), due)).body);
+    expect(
+      (await admin.call('delete', seenAt(path, id, at('2099-06-09T14:30:00+05:30')))).status,
+    ).toBe(409);
+    expect(
+      (await admin.call('delete', seenAt(path, id, at('2099-06-10T14:30:00+05:30')))).status,
+    ).toBe(204);
+  });
+
+  it('rejects malformed or wrongly shaped dates and accepts an explicit no due date', async () => {
+    const path = await to.path();
+    const id = await to.give(path, toPerson((await w.actor()).id));
+    const invalidJson = assignments(path, `/${id}?dueWas=broken`);
+    for (const url of [
+      invalidJson,
+      seenAt(path, id, null),
+      seenAt(path, id, { kind: 'relative', days: 0 }),
+    ]) {
+      expect((await admin.call('delete', url)).status).toBe(400);
+    }
+    expect((await admin.call('delete', seenAt(path, id, NO_DUE))).status).toBe(204);
+  });
+
   it('is found only under its own path and organisation', async () => {
     const path = await to.path();
     const id = await to.give(path, toPerson((await w.actor()).id));
@@ -210,6 +265,7 @@ describe('an assignment', () => {
       await admin.call('patch', elsewhere, { due: NO_DUE }),
       await admin.call('delete', elsewhere),
       await other.call('delete', assignments(path, `/${id}`)),
+      await other.call('delete', seenAt(path, id, NO_DUE)),
       await other.call('patch', assignments(path, `/${id}`), { due: NO_DUE }),
       await other.call('get', assignments(path)),
     ]) {

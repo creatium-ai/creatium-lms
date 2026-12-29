@@ -18,7 +18,8 @@ import { answerRoleExport } from './role-export.ts';
 import { answerDataExport, isDataExportPath } from './data-export.ts';
 import { answerGoogle, isGooglePath } from './google.ts';
 import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
-import { answerWritten, isWrittenPath } from './written.ts';
+import { answerLessonFiles, isLessonFilesPath } from './lesson-files.ts';
+import { answerLessonPages, isLessonPagesPath } from './lesson-pages.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp, answerMcpConnection, controlMcp } from './mcp.ts';
@@ -128,6 +129,7 @@ const AREAS: readonly Area[] = [
   { holds: isCompanyPath, answer: answerCompany },
   { holds: isUploadsPath, answer: answerUploads },
   { holds: isPackagesPath, answer: answerPackages },
+  { holds: isLessonFilesPath, answer: answerLessonFiles },
   { holds: isAuditPath, answer: answerAudit },
   { holds: isCourseFilePath, answer: answerCourseFile },
   // Before the courses: the reports of the paths sit under theirs.
@@ -136,7 +138,7 @@ const AREAS: readonly Area[] = [
   { holds: isAiProviderPath, answer: answerAiProvider },
   { holds: isConnectorAppsPath, answer: answerConnectorApps },
   { holds: isContextPolicyPath, answer: answerContextPolicy },
-  { holds: isWrittenPath, answer: answerWritten },
+  { holds: isLessonPagesPath, answer: answerLessonPages },
   { holds: isLibraryPath, answer: answerLibrary },
   {
     holds: isOrgTreePath,

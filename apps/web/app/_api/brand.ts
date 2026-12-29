@@ -27,6 +27,8 @@ export type BrandView = {
   theme: LearnerThemeId | null;
   /** The API gave no usable answer, so nothing here says what was picked. */
   isUnread?: true;
+  /** On only after an admin has shared the app. */
+  desktopApp?: true;
 } & Record<PictureKind, string | null>;
 
 const PLAIN: BrandView = {
@@ -49,6 +51,7 @@ export const viewOf = (brand: Brand): BrandView => ({
   name: brand.name,
   look: brand.look,
   theme: brand.theme,
+  ...(brand.desktopApp ? { desktopApp: true as const } : {}),
   ...(brand.icon && { iconVersion: brand.icon.version }),
   ...Object.fromEntries(BRAND_PICTURE_KINDS.map((kind) => [kind, addressOf(kind, brand[kind])])),
 });

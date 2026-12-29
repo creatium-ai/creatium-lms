@@ -171,7 +171,9 @@ describe('loading', () => {
       // None yet: an author adds what the organisation has.
       library_items: 0,
       // None, as for library items: an author writes a page in the LMS.
+      lesson_files: 0,
       lesson_pages: 0,
+      lesson_page_versions: 0,
       lesson_pictures: 0,
       enrolments: counts.enrolments,
       enrolment_rules: 0,
@@ -212,6 +214,7 @@ describe('loading', () => {
       // None: a tool is an outside service, and an invented one would open nothing.
       lti_tools: 0,
       lti_launches: 0,
+      lti_choices: 0,
       lti_line_items: 0,
       lti_results: 0,
       lti_access_tokens: 0,
@@ -228,6 +231,8 @@ describe('loading', () => {
       org_unit_members: counts['unit members'],
       org_units: counts.units,
       organisation_setups: counts['completed setup'],
+      // None: no lesson of the sample opens an outside tool.
+      assessment_skills: 0,
       // None: a field is what a company wants to know besides what the LMS keeps itself.
       own_fields: 0,
       own_field_options: 0,

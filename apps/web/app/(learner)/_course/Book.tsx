@@ -4,8 +4,8 @@ import { Nav, Turns, Heading } from './book-styles';
 import { chaptersOf, numbered, type PageDoc } from '@open-lms/contracts';
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '@open-lms/maker-ui';
-import { flushSync } from 'react-dom';
 import { PageBody } from '../../_page/PageBody';
+import { usePrinting } from '../../_page/use-printing';
 import { turnBy } from './book-keys';
 
 const phone = () => window.matchMedia?.('(max-width: 600px)').matches;
@@ -106,21 +106,6 @@ function Contents({
       <small>Use the left arrow for the previous chapter and the right arrow for the next.</small>
     </Nav>
   );
-}
-// Mount the other chapters only for print. Reading one must not load every embed.
-function usePrinting() {
-  const [printing, setPrinting] = useState(false);
-  useEffect(() => {
-    const before = () => flushSync(() => setPrinting(true));
-    const after = () => setPrinting(false);
-    window.addEventListener('beforeprint', before);
-    window.addEventListener('afterprint', after);
-    return () => {
-      window.removeEventListener('beforeprint', before);
-      window.removeEventListener('afterprint', after);
-    };
-  }, []);
-  return printing;
 }
 
 export function Book({ doc, pictureAt, children }: Props): JSX.Element {

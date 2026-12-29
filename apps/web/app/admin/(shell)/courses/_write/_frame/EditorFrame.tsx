@@ -9,6 +9,9 @@ import type { Writing } from '../useWriting';
 import { FrameMenus } from './FrameMenus';
 import { FrameToolbar } from './FrameToolbar';
 import { Outline } from './Outline';
+import { PrintPage, usePrint } from './PrintPage';
+import { PageMenu } from './PageMenu';
+import { SelectionTools } from './SelectionTools';
 import * as S from './styles';
 
 interface Props {
@@ -18,7 +21,8 @@ interface Props {
   out: ReactNode;
 }
 
-function useFrameView() {
+function useFrameView({ editor }: Props['desk'], lessonTitle: string) {
+  const printPage = usePrint(editor, lessonTitle);
   const wide = useMediaQuery('(min-width: 1280px)');
   const [zoom, setZoom] = useState(100);
   const [outline, setOutline] = useState<boolean>();
@@ -26,6 +30,7 @@ function useFrameView() {
   const title = useRef<HTMLTextAreaElement>(null);
   return {
     title,
+    printPage,
     wide,
     zoom,
     setZoom,
@@ -71,10 +76,11 @@ function columns(view: FrameView): CSSProperties {
 }
 
 export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
-  const view = useFrameView();
-  const { editor, menu } = desk;
+  const view = useFrameView(desk, writing.title);
+  const { editor } = desk;
   return (
-    <S.Frame style={{ '--sheet-zoom': view.zoom / 100 } as CSSProperties}>
+    <S.Frame data-lesson-print style={{ '--sheet-zoom': view.zoom / 100 } as CSSProperties}>
+      <PrintPage />
       <S.Header>
         <S.Top>
           <WriterTitle editor={editor} writing={writing} inputRef={view.title} />
@@ -87,21 +93,30 @@ export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
         </Desk>
         {view.ruler && <Ruler />}
       </S.Header>
-      <S.Workspace style={columns(view)}>
-        <Chapters book={writing.book} editor={editor} isAdding={desk.isAdding} />
-        {view.outline && (
-          <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
-        )}
-        <S.Paper style={{ zoom: 'var(--sheet-zoom)' }}>
-          <Sheet
-            editor={editor}
-            writing={writing}
-            menu={menu}
-            zoom={view.zoom / 100}
-            heading={<Heading view={view} title={writing.title} />}
-          />
-        </S.Paper>
-      </S.Workspace>
+      <Workspace desk={desk} writing={writing} view={view} />
+      <SelectionTools desk={desk} />
+      <PageMenu desk={desk} />
     </S.Frame>
+  );
+}
+
+function Workspace({ desk, writing, view }: Pick<Props, 'desk' | 'writing'> & { view: FrameView }) {
+  const { editor, menu } = desk;
+  return (
+    <S.Workspace data-lesson-print style={columns(view)}>
+      <Chapters book={writing.book} editor={editor} isAdding={desk.isAdding} />
+      {view.outline && (
+        <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
+      )}
+      <S.Paper data-lesson-print style={{ zoom: 'var(--sheet-zoom)' }}>
+        <Sheet
+          editor={editor}
+          writing={writing}
+          menu={menu}
+          zoom={view.zoom / 100}
+          heading={<Heading view={view} title={writing.title} />}
+        />
+      </S.Paper>
+    </S.Workspace>
   );
 }

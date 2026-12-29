@@ -91,6 +91,10 @@ export const CaptionsList = z.object({
 });
 export type CaptionsList = z.infer<typeof CaptionsList>;
 
+/** The saved list, with the first visible cue that may start after playback ends. */
+export const CaptionsUpload = CaptionsList.extend({ warningLine: z.int().positive().optional() });
+export type CaptionsUpload = z.infer<typeof CaptionsUpload>;
+
 /** One file of captions: WebVTT, written anew by the LMS from the cues of what was uploaded. */
 export const Captions = z.object({ language: CaptionLanguage, vtt: z.string() });
 export type Captions = z.infer<typeof Captions>;

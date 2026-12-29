@@ -1,3 +1,4 @@
+import { textblockTypeInputRule } from '@tiptap/core';
 import { Blockquote } from '@tiptap/extension-blockquote';
 import { Heading } from '@tiptap/extension-heading';
 import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
@@ -19,8 +20,19 @@ import { WRITE_COPY } from './write-copy';
 /** The title of the lesson is over the page, so what was a title elsewhere is a heading here. */
 const LEVEL: Readonly<Record<string, 2 | 3>> = { h1: 2, h2: 2, h3: 3, h4: 3, h5: 3, h6: 3 };
 
+/** What turns into a heading as it is typed at the start of a line: the same two sizes. */
+const TYPED = [
+  { find: /^#{1,2}\s$/, level: 2 },
+  { find: /^###\s$/, level: 3 },
+] as const;
+
 const PageHeading = Heading.extend({
   parseHTML: () => Object.entries(LEVEL).map(([tag, level]) => ({ tag, attrs: { level } })),
+  addInputRules() {
+    return TYPED.map(({ find, level }) =>
+      textblockTypeInputRule({ find, type: this.type, getAttributes: { level } }),
+    );
+  },
 }).configure({ levels: [2, 3] });
 
 const IN_LIST = 'paragraph (paragraph | bulletList | orderedList | taskList)*';

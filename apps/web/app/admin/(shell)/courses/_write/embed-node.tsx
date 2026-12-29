@@ -28,7 +28,7 @@ function EmbedView(view: ReactNodeViewProps): JSX.Element {
     </>
   );
   return (
-    <Frame view={view} field={field}>
+    <Frame view={view} field={field} printName={attrs.title || C.embed}>
       <EmbedHere {...attrs} isStill />
     </Frame>
   );
