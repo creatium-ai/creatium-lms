@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type AttemptState } from '../attempt-state.js';
@@ -85,7 +85,12 @@ function inOrder(modules: readonly MyModule[]): MyModule[] {
   return modules.map((module) => ({ ...module, items: module.items.map(withBefore) }));
 }
 
-async function modulesOf(db: Database, course: MyCourse): Promise<MyModule[]> {
+/** A course's modules, with how far an enrolment is in each item. Without one nothing is started. */
+export async function modulesOf(
+  db: Database,
+  { courseId, enrolmentId }: { courseId: string; enrolmentId: string | null },
+): Promise<MyModule[]> {
+  const isTheirs = enrolmentId === null ? sql`false` : eq(attempts.enrolmentId, enrolmentId);
   const rows = await db
     .select({
       moduleId: courseModules.id,
@@ -104,11 +109,8 @@ async function modulesOf(db: Database, course: MyCourse): Promise<MyModule[]> {
         isNull(courseItems.removedAt),
       ),
     )
-    .leftJoin(
-      attempts,
-      and(eq(attempts.enrolmentId, course.enrolmentId), eq(attempts.itemId, courseItems.id)),
-    )
-    .where(eq(courseModules.courseId, course.course.id))
+    .leftJoin(attempts, and(isTheirs, eq(attempts.itemId, courseItems.id)))
+    .where(eq(courseModules.courseId, courseId))
     .orderBy(asc(courseModules.position), asc(courseItems.position));
   const modules = new Map<string, MyModule>();
   for (const { moduleId, moduleTitle, item, attempt } of rows) {
@@ -122,7 +124,11 @@ async function modulesOf(db: Database, course: MyCourse): Promise<MyModule[]> {
 }
 
 // A course that was never divided is one module with one item, and both have the course's id.
-function asOneItem({ course, state, attempt }: MyCourse): MyModule[] {
+export function asOneItem({
+  course,
+  state,
+  attempt,
+}: Pick<MyCourse, 'course' | 'state' | 'attempt'>): MyModule[] {
   const { id, title, description, kind, durationSeconds, linkHost, completion, video } = course;
   if (kind === null || completion === null) {
     return [];
@@ -141,7 +147,10 @@ export async function findMyOutline(
     return result;
   }
   const { course } = result;
-  const modules = course.itemCounts ? await modulesOf(db, course) : asOneItem(course);
+  const { enrolmentId } = course;
+  const modules = course.itemCounts
+    ? await modulesOf(db, { courseId: course.course.id, enrolmentId })
+    : asOneItem(course);
   // Counted from the items shown, so the two agree when the course changes between the reads.
   const items = modules.flatMap((module) => module.items);
   const completed = items.filter(({ state }) => state === 'completed').length;
