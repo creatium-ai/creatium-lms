@@ -1,8 +1,6 @@
 import type { PictureBody } from '@open-lms/contracts';
-import type { CourseModules } from '../../../../_api/course-shape';
 import {
   addCourseAction,
-  changeCourseAction,
   findUnansweredAction,
   readModulesAction,
   saveModulesAction,
@@ -10,17 +8,16 @@ import {
 } from '../_actions/actions';
 import type { SaveResult } from '../_actions/change';
 import type { FoundResult } from '../_actions/modules';
-import type { Failure } from '../_actions/outcome';
 import { withPhoto } from '../_cover/picture';
 import { shownOfMet } from '../_form/course-met';
-import type { FieldErrors, FormValues } from '../_form/course-form';
+import type { FormValues } from '../_form/course-form';
 import type { SeenForm } from '../_form/seen-form';
-import type { TheirChanges } from '../_form/their-changes';
 import { asNew, editOf, isStored, lostWith, type Edit } from '../_modules/edit';
-import type { Clashes } from '../_modules/merge';
 import { saveEdit } from '../_modules/save-edit';
-import { detailsOf, keepSeen } from './details-sent';
+import type { CourseEnd } from './course-end';
+import { adoptUntouched } from './draft-retry';
 import { keyedTry } from './kept-course';
+import { sendDetails } from './save-details';
 import type { KeptCourseState } from './useKeptCourse';
 import type { NewCourseState } from './useNewCourse';
 
@@ -38,22 +35,6 @@ export interface CourseToSave extends Omit<KeptCourseState, 'restored' | 'startA
   met: { current: SeenForm | null };
 }
 
-export type CourseEnd =
-  | { kind: 'saved'; id: string; modules: CourseModules | null }
-  | { kind: 'invalid'; errors: FieldErrors }
-  /** Someone else changed the course in between. Nothing of this side is lost, or saved yet. */
-  | { kind: 'merged'; clashes: Clashes }
-  /** The course of an earlier try was changed by somebody else: it is shown, and not saved. */
-  | { kind: 'met'; theirs: TheirChanges; published?: true }
-  /** `made`: the course is there, and only what is in it is not saved. */
-  | {
-      kind: 'refused';
-      failure: Failure;
-      made: boolean;
-      /** The lessons whose files went with the course that is gone, by name. */
-      lost?: readonly string[];
-    };
-
 const LOST = { kind: 'unreachable' } as const;
 
 const isRefusal = ({ kind }: SaveResult): boolean =>
@@ -64,7 +45,14 @@ type Made = { id: string; isSaved: boolean } | Exclude<SaveResult, { kind: 'save
 
 /** Puts what somebody else has made of the course into the wizard, to be looked over. */
 function meet(course: CourseToSave, now: SeenForm): CourseEnd {
-  const theirs = shownOfMet(course.values, now, course.picturePending);
+  const tries = keyedTry(course.sent)?.tries;
+  const wasSaved = course.courseId !== null && tries?.length === 1;
+  const before = course.met.current?.initial ?? (wasSaved ? tries?.[0] : undefined);
+  const taken = adoptUntouched(course.values, now.initial, before);
+  // The wizard has no lesson-order control, so keep the order from the same reviewed snapshot.
+  const values = { ...taken.values, inOrder: now.initial.inOrder };
+  const shown = shownOfMet(values, now, course.picturePending);
+  const theirs = { ...shown, hasOthers: shown.hasOthers || taken.hasOthers };
   course.met.current = now;
   course.markMade(now.course.id);
   course.set(theirs.values);
@@ -77,8 +65,9 @@ function sendTry(course: CourseToSave): Promise<SaveResult> {
   // The API must leave the cover alone when the person's own picture is on its way.
   const sent = picturePending ? withPhoto(values, values.title) : values;
   const { key, earlier } = course.markSent(sent);
+  const wasPublished = course.courseId !== null && course.isLive;
   const request = picturePending
-    ? addCourseAction(sent, key, earlier, true)
+    ? addCourseAction(sent, key, earlier, true, wasPublished)
     : addCourseAction(sent, key, earlier);
   return request.catch((): SaveResult => LOST);
 }
@@ -134,16 +123,8 @@ async function createOrRetry(course: CourseToSave): Promise<Made> {
 
 /** The details of a course that was met, or made before there was a key, as the form says now. */
 async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd | null> {
-  const met = course.met.current;
-  if (keyedTry(course.sent)) {
-    course.markSent(course.values);
-  }
-  const input = detailsOf(course, met);
-  const result = await changeCourseAction(id, input).catch((): SaveResult => LOST);
+  const result = await sendDetails(id, course);
   if (result.kind === 'saved') {
-    if (met) {
-      keepSeen(course, met, result.updatedAt);
-    }
     return null;
   }
   if (result.kind === 'changed_meanwhile' && result.now) {
@@ -152,14 +133,19 @@ async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd 
   if (result.kind === 'invalid') {
     return result;
   }
+  if (result.kind === 'published_meanwhile') {
+    return { kind: 'refused', failure: result, part: 'details' };
+  }
   // Nothing is known of what is stored now: the next try reads it again and compares.
-  course.met.current = null;
+  if (result.kind !== 'category_moved') {
+    course.met.current = null;
+  }
   if (result.kind === 'gone') {
     startAnew(course);
-    return { kind: 'refused', failure: result, made: false, lost: lostWith(course.edit) };
+    return { kind: 'refused', failure: result, part: 'creation', lost: lostWith(course.edit) };
   }
   const failure = result.kind === 'changed_meanwhile' ? LOST : result;
-  return { kind: 'refused', failure, made: true };
+  return { kind: 'refused', failure, part: 'details' };
 }
 
 async function saveContent(id: string, course: CourseToSave): Promise<CourseEnd> {
@@ -177,7 +163,7 @@ async function saveContent(id: string, course: CourseToSave): Promise<CourseEnd>
   course.markEdit(end.edit);
   return end.kind === 'merged'
     ? { kind: 'merged', clashes: end.clashes }
-    : { kind: 'refused', failure: end.failure, made: true };
+    : { kind: 'refused', failure: end.failure, part: 'lessons' };
 }
 
 type Saved = Extract<CourseEnd, { kind: 'saved' }>;
@@ -187,9 +173,11 @@ async function savePicture(end: Saved, course: CourseToSave): Promise<CourseEnd>
   if (course.picture === null) {
     return end;
   }
-  const coverVersion = course.met.current?.course.coverVersion;
-  const picture = coverVersion ? { ...course.picture, coverVersion } : course.picture;
-  const result = await sendPictureAction(end.id, picture).catch((): SaveResult => LOST);
+  const coverVersion = course.met.current?.course.coverVersion ?? null;
+  const picture = { ...course.picture, coverVersion };
+  const result = await sendPictureAction(end.id, picture, course.isLive).catch(
+    (): SaveResult => LOST,
+  );
   if (result.kind === 'saved') {
     return end;
   }
@@ -199,8 +187,8 @@ async function savePicture(end: Saved, course: CourseToSave): Promise<CourseEnd>
   if (result.kind === 'changed_meanwhile' && result.now) {
     return meet(course, result.now);
   }
-  const failure = result.kind === 'no_picture' ? result : ({ kind: 'no_picture' } as const);
-  return { kind: 'refused', failure, made: true };
+  const said = result.kind === 'no_picture' || result.kind === 'published_meanwhile';
+  return { kind: 'refused', failure: said ? result : { kind: 'no_picture' }, part: 'picture' };
 }
 
 /** How the whole save ends when there is no course to go on with. */
@@ -212,9 +200,13 @@ function notMade(course: CourseToSave, result: Exclude<Made, { id: string }>): C
     return result;
   }
   if (result.kind === 'gone') {
-    return { kind: 'refused', failure: result, made: false, lost: lostWith(course.edit) };
+    return { kind: 'refused', failure: result, part: 'creation', lost: lostWith(course.edit) };
   }
-  return { kind: 'refused', failure: result, made: course.courseId !== null };
+  return {
+    kind: 'refused',
+    failure: result,
+    part: course.courseId === null ? 'creation' : 'details',
+  };
 }
 
 /**
