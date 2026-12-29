@@ -16,6 +16,7 @@ export * from './mail-settings.js';
 export * from './mcp-settings.js';
 export * from './audit-log/index.js';
 export * from './ai-coach.js';
+export * from './desktop-app.js';
 export * from './brand.js';
 export * from './brand-fonts/index.js';
 export * from './calendar-links.js';
@@ -54,6 +55,9 @@ export * from './scim-tokens.js';
 export * from './setup.js';
 export * from './org-tree-change.js';
 export * from './job-roles.js';
+export * from './job-read.js';
+export * from './job-write.js';
+export * from './own-fields/index.js';
 // A role over a unit is changed from outside only through people/unit-role-changes, which first
 // asks whether the actor may change the person. The unchecked functions stay in the package.
 export {
@@ -79,7 +83,9 @@ export function createDb(url = process.env.DATABASE_URL, onLost?: OnLost) {
   if (!url) {
     throw new Error('DATABASE_URL is not set');
   }
-  const db = drizzle(url, { schema });
+  // A connection that nobody uses does not keep a process from ending.
+  const connection = { connectionString: url, allowExitOnIdle: true };
+  const db = drizzle({ connection, schema });
   outliveLostConnections(db.$client, onLost);
   return db;
 }

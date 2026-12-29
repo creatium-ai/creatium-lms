@@ -57,7 +57,7 @@ export function createCourse(
   return db.transaction(async (tx) => {
     const [category] = await holdCategories(tx, organisationId, [sent.category]);
     await requireRoom(tx, organisationId, [category]);
-    const held = content && (await withLiveTool(tx, organisationId, content));
+    const held = content && (await withLiveTool(tx, organisationId, content, actor.id));
     if (content && !held) {
       return undefined;
     }
@@ -154,7 +154,7 @@ export async function changeCourse(
   if (!current) {
     return { status: 'not_found' };
   }
-  const held = content && (await withLiveTool(tx, organisationId, content));
+  const held = content && (await withLiveTool(tx, organisationId, content, actor?.id, current));
   if (content && !held) {
     return { status: 'no_such_tool' };
   }

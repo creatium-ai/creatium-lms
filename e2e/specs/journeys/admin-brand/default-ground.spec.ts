@@ -14,6 +14,9 @@ test('sign-in and the admin home share the light paper', async ({ page, signInAs
   await expect(page.getByRole('heading', { name: ADMIN_SIGN_IN })).toBeVisible();
   await expect(page.getByRole('main')).toHaveCSS('background-color', PAPER);
   await expectNoHorizontalOverflow(page);
+  const signIn = await page
+    .getByRole('main')
+    .evaluate((main) => main.style.getPropertyValue('--entry-photo'));
 
   await signInAs('it-admin');
   await new AdminShellPage(page).openShell();
@@ -22,6 +25,18 @@ test('sign-in and the admin home share the light paper', async ({ page, signInAs
   const card = page.locator('main .MuiCard-root').first();
   await expect(card).toHaveCSS('background-color', isMobile ? 'rgba(0, 0, 0, 0)' : WHITE);
   await expectNoHorizontalOverflow(page);
+  const home = await page
+    .locator('[data-home-banner]')
+    .evaluate((banner) => banner.style.getPropertyValue('--home-photo'));
+
+  await page.goto('/admin/brand');
+  for (const [kind, photo] of [
+    ['signIn', signIn],
+    ['adminHome', home],
+  ] as const) {
+    const src = await page.locator('img[data-kind="' + kind + '"]').getAttribute('src');
+    expect(photo).toBe('url("' + src + '")');
+  }
 });
 
 for (const theme of ['atlas', 'paper'] as const) {

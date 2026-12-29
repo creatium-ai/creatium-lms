@@ -1,3 +1,4 @@
+import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import { notInLibrary, toolRefused, toolsOff } from '../_copy/reasons';
 import type { Step } from './steps';
 import type { SaveProblem } from './useSaveCourse';
@@ -98,6 +99,9 @@ function contentFailed(failed: NotSaved & { part: keyof typeof publishedDuring }
 
 /** Why the course was not saved. Nothing here asks for a reload: that would lose what was typed. */
 export function saveFailed(failed: NotSaved): string {
+  if (failed.problem.kind === 'choice_expired') {
+    return CHOICE_EXPIRED;
+  }
   if (failed.problem.kind === 'category_moved') {
     const category = failed.problem.category || 'Uncategorized';
     return `Someone changed the category to “${category}”. Save again to use your category.`;
@@ -110,7 +114,11 @@ export function saveFailed(failed: NotSaved): string {
   if (failed.part !== 'creation') {
     return contentFailed({ ...failed, part: failed.part });
   }
-  switch (failed.problem.kind) {
+  return creationFailed(failed.problem);
+}
+
+function creationFailed(problem: NotSaved['problem']): string {
+  switch (problem.kind) {
     case 'signed_out':
       return 'Your session has ended. Sign in again in another tab, then try again here. What you typed is still here.';
     case 'forbidden':

@@ -49,6 +49,7 @@ export function openWizard(step = '', props: Partial<SetupWizardProps> = {}) {
       initial={FRESH}
       product={{ name: 'Your LMS', picture: null }}
       brand={PLAIN}
+      canReadWebsite
       fallback="paper"
       standard={null}
       person="Ria Shah"

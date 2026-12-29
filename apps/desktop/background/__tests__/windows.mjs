@@ -1,61 +1,20 @@
-/* global window, document */
+/* global window, document, URL */
 import assert from 'node:assert/strict';
 import { info } from 'node:console';
-import { once } from 'node:events';
-import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { settings } from './manage.mjs';
+import { requests, server, courses, course, address } from './window-fixture.mjs';
+import { mkdir, mkdtemp } from 'node:fs/promises';
+
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { _electron as electron, expect as check } from '@playwright/test';
-import { executablePath, port } from '../../__tests__/runtime.mjs';
-import { companyCookie, companyPage, openTool } from '../../__tests__/settings.mjs';
+import { executablePath, nextSite, openFixture } from '../../__tests__/runtime.mjs';
+import { openTool } from '../../__tests__/settings.mjs';
 
 const expect = check.configure({ timeout: 30000 });
 const profile = await mkdtemp(path.join(tmpdir(), 'your-lms-background-'));
 const output = process.env.DESKTOP_EVIDENCE;
-const day = 86400000;
-const courses = ['Field notes', 'Lighting a portrait', 'Studio safety'].map((title, i) => ({
-  course: { title, id: '92e82ca8-98d9-435e-a496-4d0bd7e45bf' + i },
-  enrolmentId: '597253e5-8cb3-44c0-83ef-e890670f535' + i,
-  dueAt: new Date(Math.floor(Date.now() / day) * day + day * [1, 2, 0][i] - 1).toISOString(),
-  state: i === 0 ? 'in_progress' : 'not_started',
-  available: true,
-}));
-const lesson = await readFile(
-  path.resolve(import.meta.dirname, '../../../web/public/entry/sample.html'),
-);
-const picture = await readFile(
-  path.resolve(import.meta.dirname, '../../../web/public/entry/sample.webp'),
-);
-const requests = [];
-const server = createServer((request, response) => {
-  if (request.url.startsWith('/learner-api/me/courses?')) {
-    const authorized =
-      request.headers.cookie?.includes('fictional=one') &&
-      request.headers['sec-fetch-site'] === 'same-origin';
-    requests.push(Boolean(authorized));
-    response.writeHead(authorized ? 200 : 401, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify({ items: courses }));
-  } else if (request.url.endsWith('.webp')) {
-    response.writeHead(200, { 'Content-Type': 'image/webp' }).end(picture);
-  } else if (request.url.startsWith('/courses/')) {
-    response.writeHead(200, { 'Content-Type': 'text/html' }).end(companyPage + lesson);
-  } else {
-    response.setHeader('Set-Cookie', [
-      'fictional=one; HttpOnly; SameSite=Lax; Path=/; Max-Age=600',
-      companyCookie,
-    ]);
-    response
-      .writeHead(200, { 'Content-Type': 'text/html' })
-      .end(companyPage + '<h1>Learner home</h1>');
-  }
-});
-
-server.listen(0, '127.0.0.1');
-await once(server, 'listening');
-const address = 'http://127.0.0.1:' + port(server);
-const course = address + '/courses/' + courses[0].course.id;
 /** @type {import('@playwright/test').ElectronApplication} */
 let app;
 
@@ -74,9 +33,8 @@ async function start(background = false) {
     // starts. In that case the reminder itself must be the first window.
     return app.firstWindow({ timeout: 60000 });
   }
-  const chooser = await app.firstWindow();
-  await expect(chooser.getByLabel('LMS address')).toBeVisible();
-  return chooser;
+  await app.firstWindow();
+  return openFixture(app, address);
 }
 
 async function capture(page, name) {
@@ -100,11 +58,7 @@ async function clickAndClose(page, button) {
   await Promise.all([closed, click]);
 }
 
-async function connect(launcher) {
-  await launcher.getByLabel('LMS address').fill(address);
-  const opened = app.waitForEvent('window');
-  await launcher.getByLabel('LMS address').press('Enter');
-  const home = await opened;
+async function connect(home) {
   await expect(home.locator('h1')).toHaveText('Learner home');
   assert.equal(await home.evaluate(() => 'preferences' in window || 'notice' in window), false);
   const editor = await openTool(app, home, 'course-notifications');
@@ -141,7 +95,7 @@ async function arm(home, first) {
   await home.close();
   if (hint) {
     const page = await hint;
-    await expect(page.locator('strong')).toHaveText('Your LMS is still running');
+    await expect(page.locator('strong')).toHaveText(new URL(address).host + ' is still running');
     await capture(page, 'first-close');
     await clickAndClose(page, page.getByLabel('Dismiss'));
   }
@@ -155,11 +109,14 @@ async function empty() {
   info('Confirmed zero BrowserWindows.');
 }
 
-async function clickReminder(title = 'Course reminder', restored) {
+async function clickReminder(title = 'Field notes is due today', restored) {
   const toast = restored ?? (await app.waitForEvent('window', { timeout: 60000 }));
   await expect(toast.locator('strong')).toHaveText(title);
-  await capture(toast, title === 'Course reminder' ? 'reminder' : 'overdue');
-  const opened = app.waitForEvent('window', { timeout: 30000 });
+  await expect(toast.locator('#later')).toBeVisible();
+  await expect(toast.locator('#later')).toHaveText('Remind me later');
+  await expect(toast.locator('#open')).toHaveText('Continue');
+  await capture(toast, title === 'Field notes is due today' ? 'reminder' : 'overdue');
+  const opened = nextSite(app, 30000);
   await clickAndClose(toast, toast.locator('#open'));
   const destination = await opened;
   await expect(destination).toHaveURL(course);
@@ -181,73 +138,29 @@ async function courseReminder(home) {
   await clickAndClose(editor, editor.getByText('Save changes'));
   await home.close();
   await empty();
-  return clickReminder('A course is overdue');
+  return clickReminder('Field notes is overdue');
 }
 
 async function email(app, raw) {
   await app.evaluate(({ app }, raw) => app.emit('second-instance', {}, ['app', raw]), raw);
 }
 
-async function settings() {
-  const saved = JSON.parse(await readFile(path.join(profile, 'background.json'), 'utf8'));
-  const partition = 'persist:lms-' + saved.sites[0].partition;
-  const opened = app.waitForEvent('window');
-  await app.evaluate(({ Menu }) => {
-    const file = Menu.getApplicationMenu().items.find((entry) => entry.label === 'File');
-    file.submenu.items.find((entry) => entry.label === 'Settings…').click();
-  });
-  const page = await opened;
-  await expect(page.locator('li')).toHaveCount(1);
-  await capture(page, 'settings');
-  const win = await app.browserWindow(page);
-  for (const width of [390, 1440]) {
-    await win.evaluate((win, width) => win.setContentSize(width, 560), width);
-    if ((await page.evaluate(() => window.innerWidth)) !== width) {
-      await page.setViewportSize({ width, height: 560 });
-    }
-    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
-    await capture(page, 'settings-' + width);
-  }
-  await win.evaluate((win) => win.setContentSize(520, 540));
-  if (page.viewportSize()) {
-    await page.setViewportSize({ width: 520, height: 540 });
-  }
-  await page.getByText('Remove', { exact: true }).click();
-  await capture(page, 'remove');
-  await page.getByText('Remove LMS', { exact: true }).click();
-  await expect(page.locator('li')).toHaveCount(0);
-  await expect
-    .poll(() =>
-      app.evaluate(async ({ session }, name) => {
-        const cookies = await session.fromPartition(name).cookies.get({ name: 'fictional' });
-        return cookies.length;
-      }, partition),
-    )
-    .toBe(0);
-  const cleared = JSON.parse(await readFile(path.join(profile, 'background.json'), 'utf8'));
-  assert.deepEqual(cleared.sites, []);
-  await capture(page, 'empty');
-}
-
 try {
-  const launcher = await start();
-  await arm(await connect(launcher), true);
+  await arm(await connect(await start()), true);
   const first = await clickReminder();
   await arm(first, false);
   await app.close();
   const restored = await start(true);
   assert.equal(app.windows().length, 1);
-  const afterRestart = await clickReminder('Course reminder', restored);
+  const afterRestart = await clickReminder('Field notes is due today', restored);
   const late = await courseReminder(afterRestart);
   const raw = 'yourlms://open?site=' + encodeURIComponent(address) + '&path=%2Flearner';
   await email(app, raw.replace('learner', 'logout'));
   await expect(late).toHaveURL(course);
   await email(app, raw);
   await expect(late).toHaveURL(address + '/learner');
-  await settings();
-  await email(app, raw);
-  await expect.poll(() => app.windows().length).toBe(1);
-  info('Restart, second click and removal passed.');
+  await settings(app, profile, capture);
+  info('Restart, second click and single-site settings passed.');
 } finally {
   server.close();
   await app?.close();

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NewPersonBody } from '@open-lms/contracts';
+import { NewPersonBody, wholeCharacters } from '@open-lms/contracts';
 import { type ScimAttributes } from '@open-lms/db';
 import { attributeValue } from './invalid-values.js';
 import {
@@ -11,9 +11,13 @@ import {
   USER_SCHEMA,
 } from './protocol.js';
 
-const { email: Address, displayName: Text } = NewPersonBody.shape;
+// Repair a damaged label so the directory can still deactivate a person.
+// Never repair identifiers, since that could combine distinct accounts.
+const Text = NewPersonBody.shape.displayName.overwrite((name) => name.replace(/\p{Cs}/gu, '�'));
+const Address = NewPersonBody.shape.email.refine(wholeCharacters);
 const UserName = z
   .string()
+  .refine(wholeCharacters)
   .trim()
   .min(1)
   .max(512)

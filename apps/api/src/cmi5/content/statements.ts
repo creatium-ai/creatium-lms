@@ -52,7 +52,7 @@ function statementId(value: string): string {
 export const postStatements =
   (options: StoreOptions): RequestHandler =>
   async (req, res) => {
-    const statements = readStatements(await readBody(req, res));
+    const statements = readStatements(await readBody(req, res, 'content'));
     await store(res, options, statements);
     res.json(statements.map(({ id }) => id));
   };
@@ -62,7 +62,7 @@ export const putStatement =
   (options: StoreOptions): RequestHandler =>
   async (req, res) => {
     const id = statementId(neededParameter(req, STATEMENT_ID));
-    const body = await readBody(req, res);
+    const body = await readBody(req, res, 'content');
     if (Array.isArray(body)) {
       throw notValid('body', 'It must be one statement');
     }

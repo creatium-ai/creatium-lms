@@ -233,6 +233,7 @@ describe('adding an item', () => {
         url: 'https://learn.example.org/p',
         title: 'Price talk',
       }),
+      [],
     );
     expect(await screen.findByText('Price talk is in the library.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -257,6 +258,7 @@ describe('adding an item', () => {
         activity: 'assessment',
         openIn: 'frame',
       }),
+      [],
     );
   });
 
@@ -270,6 +272,7 @@ describe('adding an item', () => {
     await send();
     expect(actions.addItemAction).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'link', activity: 'video', openIn: 'frame' }),
+      [],
     );
   });
 
@@ -318,4 +321,51 @@ describe('adding an item', () => {
       'Price talk',
     );
   });
+});
+
+describe('the form for something new, after an answer that was lost', () => {
+  it('sends it again under the same key', async () => {
+    actions.addItemAction
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ kind: 'added', title: 'Price talk' });
+    show(rows());
+    await openForm();
+    await type(/^Link/, 'https://learn.example.org/p');
+    await type(/^Title/, 'Price talk');
+    await send();
+    await send();
+
+    const keys = actions.addItemAction.mock.calls.map(
+      ([values]) => (values as { key?: string }).key,
+    );
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[\da-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+  });
+});
+
+const toolSave = vi.hoisted(() => vi.fn());
+vi.mock('../add-tool-action', () => ({ addTool: toolSave }));
+vi.mock('../../_tool/useLessonTools', () => ({
+  useLessonTools: () => ({
+    view: { kind: 'list', tools: [{ id: '33333333-3333-4333-8333-333333333333', name: 'Maps' }] },
+  }),
+}));
+it('keeps four columns for links and retries a tool with the same key', async () => {
+  show(rows());
+  await openChooser();
+  const across = chooser().getByRole('list', { name: 'By link' }).getAttribute('data-across');
+  await choose('Outside tool');
+  toolSave.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(true);
+  const submit = () =>
+    userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Add to library' }),
+    );
+  await submit();
+  await submit();
+  expect(toolSave).toHaveBeenCalledTimes(2);
+  const keys = toolSave.mock.calls.map(([item]) => item.key);
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).toBe(keys[0]);
+  expect(across).not.toBe('3');
 });

@@ -9,7 +9,7 @@ import { ToolIcon } from './ToolIcon';
 import { WRITE_COPY as C } from './write-copy';
 
 const PackageView = (view: ReactNodeViewProps): JSX.Element => (
-  <Frame view={view}>
+  <Frame view={view} printName={C.package}>
     <PackageCard>
       <ToolIcon name="package" />
       <b>{C.package}</b>

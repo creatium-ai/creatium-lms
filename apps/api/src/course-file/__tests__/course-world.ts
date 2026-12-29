@@ -73,7 +73,7 @@ export const jsonIn = (files: ReadonlyMap<string, Buffer>, name = 'course.json')
   JSON.parse((files.get(name) ?? '').toString());
 
 /** The real app on real tables, with storage in memory, and courses that hold everything. */
-export async function openCourseWorld(options: Pick<AppOptions, 'videoLimits'> = {}) {
+export async function openCourseWorld(options: Pick<AppOptions, 'videoLimits' | 'lti'> = {}) {
   const media = memoryMediaStore();
   const w = await openWorld({ ...options, media, scorm: { store: media, settings: SETTINGS } });
 

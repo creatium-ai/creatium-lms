@@ -177,6 +177,7 @@ export async function assignCourseAction(
 export async function unassignCourseAction(
   courseId: unknown,
   ruleId: unknown,
+  dueWas: unknown,
 ): Promise<UnassignResult> {
-  return unassignCourse(courseId, ruleId);
+  return unassignCourse(courseId, ruleId, dueWas);
 }

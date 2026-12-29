@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
+import { type Transaction } from '../audit.js';
 import { lessonPages } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { pageCanBeFound } from './findable.js';
@@ -7,6 +8,20 @@ export type LessonPageRow = Pick<typeof lessonPages.$inferSelect, 'id' | 'revisi
 
 export const ofOrganisation = (organisationId: string, pageId: string) =>
   and(eq(lessonPages.id, pageId), eq(lessonPages.organisationId, organisationId), pageCanBeFound);
+
+/** Keep a visible page from being swept without blocking a non-key edit. */
+export async function holdPageKey(
+  tx: Transaction,
+  organisationId: string,
+  pageId: string,
+): Promise<boolean> {
+  const [page] = await tx
+    .select({ id: lessonPages.id })
+    .from(lessonPages)
+    .where(ofOrganisation(organisationId, pageId))
+    .for('key share');
+  return page !== undefined;
+}
 
 const theseOf = (organisationId: string, pageIds: readonly string[]) =>
   and(

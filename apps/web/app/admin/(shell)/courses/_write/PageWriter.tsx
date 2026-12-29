@@ -4,6 +4,7 @@ import Modal from '@mui/material/Modal';
 import type { LessonPage } from '@open-lms/contracts';
 import { Button, Notice, Spinner } from '@open-lms/maker-ui';
 import { useEffect, useState, type JSX } from 'react';
+import { useOldPage } from '../../../../_update/old-page';
 import { placed, type Packing } from './packing';
 import { PAGE_CALLS } from './pages-client';
 import { useWriting, type Written } from './useWriting';
@@ -24,6 +25,8 @@ export interface PageWriterProps {
   onWritten: (written: Written) => void;
   onClose: () => void | Promise<boolean>;
   onLeave: () => void;
+  /** What holds the page was changed by somebody else: said here, over the words. */
+  meanwhile?: string | null;
 }
 
 type Opened = { page: LessonPage | null } | 'opening' | 'failed';
@@ -84,10 +87,19 @@ export default function PageWriter(props: PageWriterProps): JSX.Element {
   // What is being written keeps its place, whatever its holder calls its page meanwhile.
   const [{ pageId, round }, setReading] = useState({ pageId: props.pageId, round: 0 });
   const again = () => setReading({ pageId: props.pageId, round: round + 1 });
+  // Both would hold the focus, and take it from each other without an end.
+  const { isAsked: hasNotice } = useOldPage();
   return (
     // The menu's Escape listener runs on document. Let the event reach it.
-    <Modal open hideBackdrop disableEscapeKeyDown aria-label={C.screen}>
-      <S.Screen role="dialog" aria-modal="true" aria-label={C.screen}>
+    <Modal
+      open
+      hideBackdrop
+      disableEnforceFocus={hasNotice}
+      disableEscapeKeyDown
+      aria-label={C.screen}
+      data-lesson-print
+    >
+      <S.Screen data-lesson-print role="dialog" aria-modal="true" aria-label={C.screen}>
         <Reader key={round} {...props} pageId={pageId} round={round} onAgain={again} />
       </S.Screen>
     </Modal>

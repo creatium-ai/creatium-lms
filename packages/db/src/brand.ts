@@ -3,6 +3,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from './company-storage.js';
 import { recordAudit, type AuditActor } from './audit.js';
 import { holdOpenCompany } from './company-access.js';
+import { companyShown } from './desktop-app.js';
 import {
   adminHomePictures,
   brandIcons,
@@ -49,6 +50,7 @@ export type LearnerThemeRow = (typeof organisations.$inferSelect)['learnerTheme'
 export type BrandRow = {
   name: string;
   look: BrandLookRow | null;
+  desktopApp?: true;
   theme: LearnerThemeRow;
 } & Record<BrandPictureKind, { version: string } | null>;
 
@@ -93,23 +95,19 @@ async function versionOf(db: Database, org: string, kind: BrandPictureKind) {
 
 /** How the organisation looks, without the bytes of its pictures. */
 export async function findBrand(db: Database, organisationId: string): Promise<BrandRow> {
-  const [[look], [organisation], logo, icon, background, signIn, adminHome] = await Promise.all([
+  const [[look], company, logo, icon, background, signIn, adminHome] = await Promise.all([
     db
       .select({ mainColor: brandLooks.mainColor, accentColor: brandLooks.accentColor })
       .from(brandLooks)
       .where(eq(brandLooks.organisationId, organisationId)),
-    db
-      .select({ name: organisations.name, theme: organisations.learnerTheme })
-      .from(organisations)
-      .where(eq(organisations.id, organisationId)),
+    companyShown(db, organisationId),
     versionOf(db, organisationId, 'logo'),
     versionOf(db, organisationId, 'icon'),
     versionOf(db, organisationId, 'background'),
     versionOf(db, organisationId, 'signIn'),
     versionOf(db, organisationId, 'adminHome'),
   ]);
-  const { name, theme } = organisation;
-  return { name, look: look ?? null, theme, logo, icon, background, signIn, adminHome };
+  return { ...company, look: look ?? null, logo, icon, background, signIn, adminHome };
 }
 
 export async function findBrandPicture(
@@ -181,13 +179,14 @@ export function removeBrandPicture(
 export async function saveBrandLook(
   db: Database,
   actor: AuditActor,
-  look: BrandLookRow,
+  look: Partial<BrandLookRow>,
 ): Promise<void> {
   const { organisationId } = actor;
   await db.transaction(async (tx) => {
     await tx
       .insert(brandLooks)
-      .values({ organisationId, ...look })
+      // Defaults apply only on insert. On conflict Postgres updates just the submitted columns.
+      .values({ organisationId, mainColor: '#10515A', accentColor: '#D9A73E', ...look })
       .onConflictDoUpdate({
         target: brandLooks.organisationId,
         set: { ...look, updatedAt: sql`now()` },

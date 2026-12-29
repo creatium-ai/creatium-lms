@@ -262,6 +262,33 @@ describe('changing an assignment', () => {
     expect(await deleteAssignment(t.db, actor, elsewhere)).toBe('not_found');
   });
 
+  it.each([
+    [NONE, { kind: 'relative', days: 14 } as const],
+    [{ kind: 'relative', days: 7 } as const, NONE],
+  ])(
+    'keeps the assignment and learner access after a stale removal from %j to %j',
+    async (dueWas, due) => {
+      const assigned = await assign(toPerson(), dueWas);
+      if (!('assignment' in assigned)) {
+        throw new Error('Expected the path assignment to be created');
+      }
+      const where = { pathId: path, assignmentId: assigned.assignment.id };
+      expect(await changeAssignmentDue(t.db, actor, { ...where, dueWas, due })).toMatchObject({
+        status: 'changed',
+      });
+      const before = await recorded();
+      const request = { ...where, dueWas };
+      const status = await deleteAssignment(t.db, actor, request);
+      expect({
+        status,
+        learners: await onPath(t.db, path),
+        enrolled: await standing(t.db, first),
+        audit: await recorded(),
+      }).toEqual({ status: 'due_moved', learners: [someone], enrolled: [someone], audit: before });
+      expect(await deleteAssignment(t.db, actor, { ...where, dueWas: due })).toBe('deleted');
+    },
+  );
+
   it('taken away, the path and its courses go, and the assignment leaves the list', async () => {
     const where = await given();
     expect(await deleteAssignment(t.db, actor, where)).toBe('deleted');

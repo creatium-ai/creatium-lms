@@ -12,7 +12,16 @@ import { draftOf, FIRST_DRAFT, type Draft } from '../../draft';
 import { EDITOR_COPY, LIMIT_COPY } from '../../editor-copy';
 import { ModulesEditor } from '../../ModulesEditor';
 import { AddDialog } from '../AddDialog';
-import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, ROW, TILE, TITLE } from '../add-copy';
+import {
+  ADD_COPY as C,
+  ADD_LABEL,
+  ADDRESS_ERRORS,
+  ROW,
+  SETTINGS_TEXT,
+  TILE,
+  TITLE,
+} from '../add-copy';
+import { EMPTY_ITEM } from '../../item-form';
 import type { LinkedKind, Tiled } from '../choices';
 
 const item = vi.hoisted(() => ({ addItemAction: vi.fn() }));
@@ -313,7 +322,7 @@ describe('a lesson by its link or embed code', () => {
 
   it.each<[LinkedKind, string, string]>([
     ['coach', '', ADDRESS_ERRORS.link],
-    ['link', 'learn.example.org', ADDRESS_ERRORS.scheme],
+    ['link', 'guide', ADDRESS_ERRORS.scheme],
     ['roleplay', '<iframe title="A roleplay"></iframe>', ADDRESS_ERRORS.code],
   ])('is not added as a %s at "%s", which says what to do', async (kind, address, words) => {
     await openAt(kind);
@@ -328,6 +337,36 @@ describe('a lesson by its link or embed code', () => {
     expect(screen.queryByText(words)).toBeNull();
   });
 });
+
+it('says what was wrong with an address until another one is typed', async () => {
+  await openAt('coach');
+  await press(ADD_LABEL.coach);
+  expect(screen.getByText(ADDRESS_ERRORS.link)).toBeTruthy();
+  type(C.name, 'First call');
+  expect(screen.getByText(ADDRESS_ERRORS.link)).toBeTruthy();
+  type(C.link, CALL);
+  expect(screen.queryByText(ADDRESS_ERRORS.link)).toBeNull();
+});
+
+it('takes an address without its https://, and plays a video in the course all the same', async () => {
+  await openAt('video');
+  type(C.link, WATCH.replace('https://', ''));
+  await press(ADD_LABEL.video);
+  expect(lessons()[0]?.content).toMatchObject({ url: WATCH, openIn: 'frame' });
+});
+
+it.each(['', 'https://'])(
+  'has the settings of a video file at an address with "%s"',
+  async (scheme) => {
+    await openAt('video');
+    type(C.link, `${scheme}files.example.org/talk.mp4`);
+    expect(told()).toContain(SETTINGS_TEXT.file(EMPTY_ITEM.percent));
+    expect(box(C.link)).toHaveProperty('value', `${scheme}files.example.org/talk.mp4`);
+    await press(ADD_LABEL.video);
+    const content = { kind: 'video', url: 'https://files.example.org/talk.mp4' };
+    expect(lessons()[0]?.content).toMatchObject(content);
+  },
+);
 
 describe('"Change"', () => {
   it('sets where it opens, when it is done and what is said about it', async () => {

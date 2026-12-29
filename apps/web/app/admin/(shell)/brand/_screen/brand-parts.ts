@@ -38,19 +38,17 @@ export const picturesOf = (
 
 export interface Part {
   of: PartOf;
+  colors?: Partial<BrandLook>;
   /** What is sent, for a part that is a picture. */
   picture?: { kind: PictureKind; body: PictureBody | null };
-  send: () => Promise<BrandResult>;
+  send: (previous?: BrandView) => Promise<BrandResult>;
 }
-
-/** Parts awaiting an answer and changes still in the draft. */
-export const changesIn = (
-  onWay: readonly PartOf[],
-  waiting: readonly Part[],
-): readonly PartOf[] => [...new Set([...onWay, ...waiting.map(({ of }) => of)])];
 
 /** What is chosen, and not a picture. */
 export interface Choice {
+  explicitGold?: boolean;
+  /** A withdrawn website suggestion follows even a publish already in progress. */
+  followLive?: readonly (keyof BrandLook)[];
   look: BrandLook;
   theme: LearnerThemeId;
 }
@@ -61,7 +59,7 @@ export const choiceOf = ({ look, theme }: BrandView, fallback: LearnerThemeId): 
 });
 
 /** Going back to the color in use brings back the accent in use with it. */
-export const lookFor = (mainColor: string, { look }: BrandView): BrandLook =>
+export const lookFor = (mainColor: string, look: BrandLook | null): BrandLook =>
   look?.mainColor === mainColor ? look : lookOf(mainColor);
 
 /** Without the kinds that go back to none where none is in use: nothing changes there. */
@@ -75,6 +73,41 @@ export function changedPictures(picked: Picked, saved: BrandView): Picked {
   return changed;
 }
 
+/** What was sent and has no answer yet, and what was changed here. */
+export const changesIn = (
+  onWay: readonly PartOf[],
+  waiting: readonly Part[],
+): readonly PartOf[] => [...new Set([...onWay, ...waiting.map(({ of }) => of)])];
+
+/** What was changed here and is not live, beside what is. */
+export function stateOf(
+  { look }: Choice,
+  inUse: Choice,
+  pictures: Picked,
+  changes: readonly PartOf[],
+) {
+  return {
+    changes,
+    changed: changes.length > 0,
+    liveTheme: inUse.theme,
+    unsaved: { look: sameLook(look, inUse.look) ? null : look, pictures },
+  };
+}
+
+/** The pictures chosen here. An icon also says which version it replaces. */
+const pictureParts = (picked: Picked, iconVersion = 'none'): Part[] =>
+  BRAND_PICTURE_KINDS.flatMap((kind): Part[] => {
+    const body = picked[kind];
+    if (body === undefined) {
+      return [];
+    }
+    const send = () =>
+      kind === 'icon'
+        ? changePictureAction(kind, body, picked.iconVersion ?? iconVersion)
+        : changePictureAction(kind, body);
+    return [{ of: kind, picture: { kind, body }, send }];
+  });
+
 /** Only what changed is sent, one part at a time. */
 export function partsOf(
   choice: Choice,
@@ -83,25 +116,29 @@ export function partsOf(
   iconVersion?: string,
 ): Part[] {
   const { look, theme } = choice;
-  const pictures = BRAND_PICTURE_KINDS.flatMap((kind): Part[] => {
-    const body = picked[kind];
-    if (body === undefined) {
-      return [];
-    }
-    const send = () =>
-      kind === 'icon'
-        ? changePictureAction(kind, body, picked.iconVersion ?? iconVersion ?? 'none')
-        : changePictureAction(kind, body);
-    return [{ of: kind, picture: { kind, body }, send }];
-  });
   const parts: Part[] = [];
   if (theme !== inUse.theme) {
     parts.push({ of: 'theme', send: () => changeThemeAction(theme) });
   }
   if (!sameLook(look, inUse.look)) {
-    parts.push({ of: 'look', send: () => changeLookAction(look) });
+    const colors = {
+      ...(look.mainColor !== inUse.look.mainColor && { mainColor: look.mainColor }),
+      ...(look.accentColor !== inUse.look.accentColor && { accentColor: look.accentColor }),
+    };
+    parts.push({
+      of: 'look',
+      colors,
+      send: (previous) => {
+        if (colors.mainColor && colors.accentColor) {
+          return changeLookAction(colors);
+        }
+        // Publishing the theme first may have revealed a newer color.
+        const latest = previous ? (previous.look ?? STANDARD_LOOK) : inUse.look;
+        return changeLookAction(colors, colors.mainColor ? latest.accentColor : latest.mainColor);
+      },
+    });
   }
-  return [...parts, ...pictures];
+  return [...parts, ...pictureParts(picked, iconVersion)];
 }
 
 const isAmong = (parts: readonly Part[], of: PartOf): boolean => parts.some((one) => one.of === of);
@@ -111,13 +148,20 @@ const isAmong = (parts: readonly Part[], of: PartOf): boolean => parts.some((one
  * part since. One that was not changed here goes along with it, and one that is being sent does not.
  */
 export function choiceAfter(
-  { look, theme }: Choice,
+  { look, theme, explicitGold, followLive }: Choice,
   before: Choice,
   now: Choice,
   sent: readonly Part[],
 ): Choice {
+  const pending = sent.find((part) => part.of === 'look')?.colors;
+  const color = (key: keyof BrandLook) => {
+    const keep = pending?.[key] && !followLive?.includes(key);
+    return !keep && look[key] === before.look[key] ? now.look[key] : look[key];
+  };
   return {
-    look: !isAmong(sent, 'look') && sameLook(look, before.look) ? now.look : look,
+    followLive,
+    explicitGold: explicitGold && color('accentColor') === look.accentColor,
+    look: { mainColor: color('mainColor'), accentColor: color('accentColor') },
     theme: !isAmong(sent, 'theme') && theme === before.theme ? now.theme : theme,
   };
 }
@@ -139,14 +183,15 @@ export async function sendAll(
   parts: readonly Part[],
   onSaved: OnSaved,
 ): Promise<BrandResult | null> {
-  let last: BrandResult | null = null;
+  let previous: BrandView | undefined;
   for (const [at, part] of parts.entries()) {
     // A call that never left throws; the person needs the same words as for no answer.
-    last = await part.send().catch((): BrandResult => ({ kind: 'unreachable' }));
+    const last = await part.send(previous).catch((): BrandResult => ({ kind: 'unreachable' }));
     if (last.kind !== 'done') {
       return last;
     }
+    previous = last.brand;
     onSaved(part, last.brand, parts.slice(at));
   }
-  return last;
+  return previous ? { kind: 'done', brand: previous } : null;
 }
