@@ -38,7 +38,7 @@ function formatOf(filled: Filled<ItemValues>, typed: string, now: Format): Forma
   if (filled.embed || isEmbedCode(typed)) {
     return 'embed';
   }
-  return ContentUrl.safeParse(typed.trim()).success ? 'link' : now;
+  return ContentUrl.safeParse(withScheme(typed).trim()).success ? 'link' : now;
 }
 
 export function typedIn(was: Adding, change: Partial<ItemValues>): Adding {
@@ -110,6 +110,10 @@ export function addressError(adding: Adding, otherwise: string): string {
   }
   if (isEmbedCode(url)) {
     return embedAddress(url) === undefined ? E.code : otherwise;
+  }
+  if (withScheme(url) !== url) {
+    // The https:// is not what is missing.
+    return otherwise;
   }
   const isBare = !/^[a-z][a-z\d+.-]*:\/\//i.test(url) && URL.canParse(`https://${url}`);
   return isBare ? E.scheme : otherwise;

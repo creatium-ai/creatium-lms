@@ -78,6 +78,7 @@ describe('the way it is added', () => {
     expect(typed('coach', CODE).format).toBe('embed');
     const asked = startOf('coach', 'embed');
     expect(typedIn(asked, { url: 'https://coach.example.org/call' }).format).toBe('link');
+    expect(typedIn(asked, { url: 'coach.example.org/call' }).format).toBe('link');
     expect(typedIn(asked, { url: 'coach' }).format).toBe('embed');
   });
 
@@ -117,6 +118,12 @@ describe('the microphone and camera', () => {
 });
 
 describe('an address without its https://', () => {
+  it('is not told to add that where something else is wrong with it', () => {
+    const long = `example.org/${'a'.repeat(3000)}`;
+    expect(addressError(typed('link', long), 'Too long')).toBe('Too long');
+    expect(addressError(typed('link', 'guide'), 'Too long')).toBe(E.scheme);
+  });
+
   const FILES = 'files.example.org';
 
   it('keeps what its author said of the file, also once the rest is typed', () => {
