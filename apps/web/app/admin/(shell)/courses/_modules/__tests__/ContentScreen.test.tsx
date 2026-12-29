@@ -275,7 +275,6 @@ describe('uploading a package into a module', () => {
     show();
     await choosePackage('Practice');
     await screen.findByRole('heading', { name: P.doneTitle });
-    expect(screen.getByRole('dialog').textContent).toContain(`${NEW.title} added to Practice.`);
     expect(saveModulesAction).not.toHaveBeenCalled();
     const place = { kind: 'module', id: moduleId(2) };
     expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({ place, kind: 'scorm' });
@@ -285,6 +284,14 @@ describe('uploading a package into a module', () => {
     rename('Before you start');
     await press(C.save);
     expect(sent()[0]).toMatchObject({ revision: 5 });
+  });
+
+  it('says that it went in where the next lesson is chosen', async () => {
+    show();
+    await choosePackage('Practice');
+    await screen.findByRole('heading', { name: P.doneTitle });
+    await press(E.another);
+    expect(screen.getByRole('dialog').textContent).toContain(`${NEW.title} added to Practice.`);
   });
 
   it('says how many lessons a package became, and goes to the first', async () => {

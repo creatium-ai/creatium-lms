@@ -141,7 +141,7 @@ describe('the words about it', () => {
   it.each([
     [startOf('coach'), E.link],
     [startOf('coach', 'embed'), E.embed],
-    [typed('coach', 'the call'), E.scheme],
+    [typed('coach', 'call'), E.scheme],
     [typed('coach', '<iframe title="A coach"></iframe>'), E.code],
     [typed('coach', 'ftp://coach.example.org'), 'as it was'],
   ])('say what to do about an address that will not do', (adding, words) => {
