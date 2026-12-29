@@ -78,6 +78,7 @@ function useEntryFields() {
 export function useDirectLessons({ draft, room, save, report }: Props) {
   const fields = useEntryFields();
   const { overflow, rows, review, setReview, setText, setRows } = fields;
+  const submitted = useRef<readonly Entry[] | null>(null);
   const library = useCopy();
   const disabled = overflow || !rows.length || !room || library.busy;
   const back = () => {
@@ -87,12 +88,16 @@ export function useDirectLessons({ draft, room, save, report }: Props) {
     }
   };
   const add = async () => {
-    if (disabled) {
+    if (disabled || submitted.current === rows) {
       return;
     }
     const { accepted, remaining } = checkedEntries(rows, draft, room);
     const [one] = accepted;
+    if (one) {
+      submitted.current = rows;
+    }
     if (review && library.keep && one && !(await library.copy(one))) {
+      submitted.current = null;
       return;
     }
     if (accepted.length) {

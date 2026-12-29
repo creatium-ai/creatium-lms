@@ -34,16 +34,38 @@ describe('changing the brand', () => {
   ] as const)('saves the %s, gives its new address and redraws every page', async (kind, end) => {
     const data = { ...NONE, [kind]: { version: VERSION } };
     vi.mocked(savePicture).mockResolvedValue({ ok: true, data });
-    const brand = { ...NONE, [kind]: `/learner-api/me/${end}?v=${VERSION}` };
-    expect(await changePicture(kind, BODY)).toEqual({ kind: 'done', brand });
-    expect(savePicture).toHaveBeenCalledWith(kind, BODY);
+    const brand = {
+      ...NONE,
+      [kind]: `/learner-api/me/${end}?v=${VERSION}`,
+      ...(kind === 'icon' && { iconVersion: VERSION }),
+    };
+    const version = kind === 'icon' ? 'none' : undefined;
+    expect(await changePicture(kind, BODY, version)).toEqual({ kind: 'done', brand });
+    expect(savePicture).toHaveBeenCalledWith(kind, BODY, undefined, version);
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+  });
+
+  it('asks an older editor to reload when it sends no icon version', async () => {
+    expect(await changePicture('icon', BODY)).toEqual({ kind: 'icon_changed' });
+    expect(await changePicture('icon', null)).toEqual({ kind: 'icon_changed' });
+    expect(savePicture).not.toHaveBeenCalled();
+    expect(removePicture).not.toHaveBeenCalled();
+  });
+
+  it('sends the icon version on replacement and reset and reports a stale edit', async () => {
+    vi.mocked(savePicture).mockResolvedValue({ ok: false, kind: 'conflict' });
+    vi.mocked(removePicture).mockResolvedValue({ ok: false, kind: 'conflict' });
+    expect(await changePicture('icon', BODY, VERSION)).toEqual({ kind: 'icon_changed' });
+    expect(savePicture).toHaveBeenCalledWith('icon', BODY, undefined, VERSION);
+    expect(await changePicture('icon', null, VERSION)).toEqual({ kind: 'icon_changed' });
+    expect(removePicture).toHaveBeenCalledWith('icon', undefined, VERSION);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('takes a picture away', async () => {
     vi.mocked(removePicture).mockResolvedValue({ ok: true, data: NONE });
     expect(await changePicture('logo', null)).toEqual({ kind: 'done', brand: NONE });
-    expect(removePicture).toHaveBeenCalledWith('logo');
+    expect(removePicture).toHaveBeenCalledWith('logo', undefined, undefined);
   });
 
   it('saves the colors', async () => {
