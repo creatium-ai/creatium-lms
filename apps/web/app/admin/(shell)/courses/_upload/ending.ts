@@ -48,7 +48,11 @@ export async function throwAway(
   if (answer.code !== 'not_found') {
     return 'kept';
   }
-  const end = await whatBecameOf(tools, uploadId);
+  // Only to hear what it became: nothing may go into a course that is published.
+  const end = await whatBecameOf(
+    { ...tools, complete: (id) => tools.complete(id, false) },
+    uploadId,
+  );
   if (end.kind === 'done') {
     return end;
   }

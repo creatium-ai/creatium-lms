@@ -22,6 +22,8 @@ export interface DeskTools extends CancelTools {
   /** Runs the work, or answers null when another tab is sending the same upload. */
   alone: <T>(uploadId: string, work: () => Promise<T>) => Promise<T | null>;
   wait: RunOptions['wait'];
+  /** Whether the page shows a published course right now. Left out where it does not know. */
+  isPublished?: () => boolean | undefined;
   now: () => number;
   /** Words of its own for some codes, where the file is not for a whole course. */
   words?: Readonly<Record<string, string>>;

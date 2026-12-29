@@ -41,13 +41,13 @@ export async function launchAnswer(
   { attempt, course, item, launchId }: Launched,
   log: Log,
 ): Promise<Omit<ItemLaunchResponse, 'scorm' | 'cmi5' | 'lti'> | undefined> {
-  const { videoId } = item ?? course;
+  const opened = item ?? course;
+  const { videoId } = opened;
   const files = videoId ? await videoFiles(db, owner.organisationId, [videoId]) : undefined;
   const content = toContent({ ...course, ...item }, files?.get(videoId ?? ''));
   if (!content) {
     return undefined;
   }
-  const opened = item ?? course;
   const request = { ...owner, attemptId: attempt.id, launchId };
   const playback = await playbackOf(db, request, videoId, log);
   if (playback === undefined) {

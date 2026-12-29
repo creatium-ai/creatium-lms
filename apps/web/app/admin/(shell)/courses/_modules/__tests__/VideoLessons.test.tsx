@@ -29,6 +29,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 vi.mock('../../_upload/look', () => ({ problemWith: () => Promise.resolve(null) }));
 vi.mock('../../_upload/fingerprint', () => ({ fingerprintOf: () => Promise.resolve('film') }));
 vi.mock('../../_upload/api', () => ({
+  PUBLISHED_MEANWHILE: 'published_meanwhile',
   startUpload: vi.fn(),
   openUploads: vi.fn(),
   cancelUpload: vi.fn(),

@@ -11,6 +11,8 @@ export type Stage =
       progress: Progress;
       secondsLeft: number | null;
     }
+  /** All is sent, but the course was published meanwhile: the person has to say so once more. */
+  | { kind: 'asking'; upload: VideoUpload }
   | { kind: 'done'; course: CompletedUpload };
 
 export interface DeskState {
@@ -22,6 +24,8 @@ export interface DeskState {
   canRetry: boolean;
   /** For a screen reader: what just happened, when nothing else on the page says it. */
   said: string;
+  /** Publication learned from an upload since the page last received a draft. */
+  live?: boolean;
 }
 
 /** How a page starts, with the uploads that were found open. */
@@ -33,9 +37,13 @@ export const deskWith = (open: readonly VideoUpload[]): DeskState => ({
   said: '',
 });
 
+/** The upload that the page is at, if it is at one. */
+export const uploadAt = (stage: Stage): VideoUpload | null =>
+  'upload' in stage ? stage.upload : null;
+
 /** Whether this upload is the one that the page is at. */
 export const isAt = (stage: Stage, uploadId: string): boolean =>
-  (stage.kind === 'sending' || stage.kind === 'paused') && stage.upload.uploadId === uploadId;
+  uploadAt(stage)?.uploadId === uploadId;
 
 /** Whether an upload can still be thrown away: not once it is in the course, or being checked. */
 export const canCancel = ({ stage, open }: DeskState, uploadId: string | null): boolean =>

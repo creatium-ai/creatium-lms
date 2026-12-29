@@ -14,6 +14,7 @@ import {
   movedText,
   perhapsOwnText,
   problemText,
+  timingWarning,
   type Change,
 } from './captions-copy';
 import { useSeen, type SeenCaptions } from './useSeen';
@@ -54,7 +55,10 @@ interface Asked {
 
 function settledBy(answer: CaptionsAnswer, { language, change, isPerhapsOwn }: Asked): Settled {
   if (answer.ok) {
-    return { list: answer.list, message: { ok: true, text: doneText(language, change) } };
+    const { warningLine, ...list } = answer.list;
+    const done = doneText(language, change);
+    const text = warningLine === undefined ? done : `${done} ${timingWarning(warningLine)}`;
+    return { list, message: { ok: true, text } };
   }
   if (isMoved(answer.problem)) {
     const text = (isPerhapsOwn ? perhapsOwnText : movedText)(language, change);

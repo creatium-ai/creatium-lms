@@ -24,9 +24,11 @@ export interface ProbedVideo {
 /**
  * `has_modules`: it was divided into modules while the file came in. `no_place`: the module or the
  * item it was for is no longer in the course. `item_changed`: the item holds something else than
- * when the upload began, such as a newer upload.
+ * when the upload began, such as a newer upload. `published_meanwhile`: the course was a draft when
+ * the caller saw it.
  */
-export type AttachRefusal = 'not_found' | 'not_completing' | 'item_changed' | UploadPlaceRefusal;
+export type AttachRefusal =
+  'not_found' | 'not_completing' | 'item_changed' | 'published_meanwhile' | UploadPlaceRefusal;
 export type AttachResult =
   | {
       status: 'attached';
@@ -37,6 +39,11 @@ export type AttachResult =
       itemId: string | null;
     }
   | { status: AttachRefusal };
+
+/** What the caller saw before it sent the video. Left out: it does not say. */
+export interface CourseSeenToAttach {
+  wasPublished?: boolean;
+}
 
 async function lockedFor(tx: Transaction, organisationId: string, videoId: string) {
   const mine = and(eq(videos.id, videoId), eq(videos.organisationId, organisationId));
@@ -163,6 +170,7 @@ export function attachVideo(
   actor: AuditActor,
   videoId: string,
   probed: ProbedVideo,
+  { wasPublished }: CourseSeenToAttach = {},
 ): Promise<AttachResult> {
   return givingWay(db, async (tx) => {
     const { video, course } = await lockedFor(tx, actor.organisationId, videoId);
@@ -177,6 +185,10 @@ export function attachVideo(
       (await refusalOfPlace(tx, course, target)) ?? (await changedSince(tx, course, video));
     if (refused) {
       return { status: refused };
+    }
+    // Last, as the file is kept for a second try: no such try helps against the others.
+    if (wasPublished === false && course.published) {
+      return { status: 'published_meanwhile' };
     }
     const attached =
       !target || isForCourse(course, target)
