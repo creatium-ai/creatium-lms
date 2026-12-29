@@ -27,7 +27,7 @@ function restoreIcon(site) {
   site.iconFile = join(folder, site.data.partition + '.ico');
   try {
     mkdirSync(folder, { recursive: true });
-    if (statSync(site.file).size > 600 * 1024) {
+    if (!site.data.publicName || statSync(site.file).size > 600 * 1024) {
       return;
     }
     const bytes = readFileSync(site.file);

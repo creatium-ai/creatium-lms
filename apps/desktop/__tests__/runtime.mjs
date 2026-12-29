@@ -47,7 +47,6 @@ export async function openFixture(app, address) {
     const original = dialog.showMessageBox;
     Object.assign(dialog, {
       showMessageBox: async (options) => {
-        dialog.showMessageBox = original;
         return { response: options.detail.endsWith('\n\n' + new URL(home).href) ? 1 : 0 };
       },
     });
@@ -58,6 +57,7 @@ export async function openFixture(app, address) {
       '',
       {},
     );
+    dialog.showMessageBox = original;
   }, address);
   const page = await opened;
   await page.waitForLoadState();

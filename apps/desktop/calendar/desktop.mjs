@@ -3,8 +3,8 @@ import path from 'node:path';
 import { URL } from 'node:url';
 import { app, Menu, clipboard, dialog, shell } from 'electron';
 import { pageOf } from '../chrome/page.mjs';
-import { companyPage, pageName, siteDetails } from '../site-name.mjs';
-import { companyCookie, confirmPage, pageCompany } from '../background/company.mjs';
+import { companyPage } from '../site-name.mjs';
+import { calendarName, companyCookie, confirmPage, pageCompany } from '../background/company.mjs';
 import { learningTime } from './event.mjs';
 import { Subscription, learner } from './link.mjs';
 
@@ -94,13 +94,11 @@ function bindCalendar(win, owner, page, live, site) {
   const call = learner(page, origin, company, () => current(false));
   const link = new Subscription(origin, call, (url) => clipboard.writeText(url));
   const unwatch = watchOwner(win, owner, link);
-  const ready = verifiedCompany(page, origin).then((id) => {
-    if (id && !disposed && live()) {
+  const ready = verifiedCompany(page, origin).then(async (id) => {
+    const name = id && (await calendarName(page, data, id).catch(() => undefined));
+    if (name && !disposed && live()) {
       company.id = id;
-      if (id === (data.homeId ?? data.id) && data.name) {
-        return data.name;
-      }
-      return pageName(page, data) || siteDetails(data).host;
+      return name;
     }
   });
   return {

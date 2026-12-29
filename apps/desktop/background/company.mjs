@@ -1,20 +1,61 @@
 /* global localStorage, location, fetch, AbortSignal, DOMParser */
 import { URL } from 'node:url';
 import { name as fallback } from '../brand.mjs';
-import { cleanName, pageName } from '../site-name.mjs';
+import { cleanName, pageName, siteDetails } from '../site-name.mjs';
 
 export const validId = (value) =>
   typeof value === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
 
 // A company's own page signs in with its logo and switches to it. Shared pages open the last company.
-const SHARED = /^\/(?:(?:learner|admin|account|auth|sign-in|sign-up)(?:\/.*)?)?$/;
+const shared = new Set([
+  'account',
+  'admin',
+  'admin-api',
+  'analytics',
+  'api',
+  'assets',
+  'auth',
+  'coach',
+  'connections',
+  'connectors',
+  'courses',
+  'docs',
+  'entry',
+  'health',
+  'install-prompt.txt',
+  'invite',
+  'learner',
+  'learner-api',
+  'llms-full.txt',
+  'llms.txt',
+  'maker-icon.svg',
+  'play',
+  'robots.txt',
+  'settings',
+  'sign-in',
+  'sign-up',
+  'sitemap.xml',
+  'skills',
+  'start',
+]);
+
+export function sharedHome(pathname) {
+  try {
+    return pathname === '/' || shared.has(decodeURIComponent(pathname.split('/')[1]));
+  } catch {
+    return false;
+  }
+}
 
 export function homeUrl(data) {
   const id = data.homeId ?? data.id;
-  const shared = SHARED.test(new URL(data.address).pathname);
-  return shared && validId(id) && !data.signedOut
+  return sharedHome(new URL(data.address).pathname) && validId(id) && !data.signedOut
     ? new URL('/account/lms/open?id=' + id, data.address).href
     : data.address;
+}
+
+export function needsMembership(data) {
+  return !data.homeId && (data.id || data.paused) && !sharedHome(new URL(data.address).pathname);
 }
 
 export async function pageCompany(page) {
@@ -54,7 +95,11 @@ async function membership(origin, address, id) {
   const matches = [...list.querySelectorAll('a[href]')].filter(
     (link) => link.querySelector('[data-address]')?.textContent === address,
   );
-  if (matches.length === 1 && matches[0].getAttribute('href') === '/account/lms/open?id=' + id) {
+  if (
+    matches.length === 1 &&
+    matches[0].getAttribute('href') === '/account/lms/open?id=' + id &&
+    localStorage.getItem('lms_open') === id
+  ) {
     return { id, name: matches[0].querySelector('strong')?.textContent };
   }
 }
@@ -67,20 +112,34 @@ function knownHome(page, data) {
 }
 
 export async function confirmedHome(page, data, id) {
-  if (data.homeId || data.id) {
+  if (data.homeId) {
     return knownHome(page, data);
   }
   const { origin, host, pathname } = new URL(data.address);
-  const path = decodeURIComponent(pathname).replace(/\/$/, '');
-  if (!path || ['/learner', '/courses', '/admin'].includes(path)) {
+  if (sharedHome(pathname)) {
     return { name: page && pageName(page, data) };
   }
+  if (!page) {
+    return;
+  }
+  const path = decodeURIComponent(pathname).replace(/\/$/, '');
   const args = JSON.stringify([origin, host + path, id]);
   const code = '(' + membership.toString() + ')(...' + args + ')';
   const match = await page.executeJavaScriptInIsolatedWorld(1001, [{ code }]);
   if (match?.id === id) {
     return { name: cleanName(match.name) };
   }
+}
+
+export async function calendarName(page, data, id) {
+  if (needsMembership(data)) {
+    const home = await confirmedHome(page, data, id);
+    return home && (home.name || siteDetails(data).host);
+  }
+  if (id === (data.homeId ?? data.id) && data.name) {
+    return data.name;
+  }
+  return pageName(page, data) || siteDetails(data).host;
 }
 
 // Runs in the isolated world. The API rejects ?lms when its chosen company differs.

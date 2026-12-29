@@ -15,6 +15,7 @@ import {
 } from './desktop-fixture.mjs';
 import { watchName } from '../../site-name.mjs';
 import { firstLoad } from '../../chrome/start.mjs';
+import { viewActions } from '../../chrome/actions.mjs';
 
 test('a website switch controls the bar and window title across public look refreshes', async () => {
   const data = newSite('https://learn.example/first');
@@ -53,6 +54,17 @@ test('a website switch controls the bar and window title across public look refr
   assert.equal(title, 'learn.example');
 });
 
+async function retryFromMenu(win, site, calls) {
+  const reload = viewActions()[0];
+  assert.equal(reload.accelerator, 'CmdOrCtrl+R');
+  reload.click(null, win);
+  reload.click(null, win);
+  assert.equal(await site.opening, true);
+  assert.equal(calls(), 2);
+  reload.click(null, win);
+  assert.equal(calls(), 3);
+}
+
 test('HTTP errors offer a retry while a lost connection stays offline', async () => {
   for (const status of [400, 404, 500, 503, 0]) {
     const page = Object.assign(new EventEmitter(), {
@@ -84,9 +96,8 @@ test('HTTP errors offer a retry while a lost connection stays offline', async ()
     assert.equal(state.message, status ? 'This page could not be opened' : 'You’re offline');
 
     assert.equal(state.reload, false);
-    site.retry();
-    assert.equal(await site.opening, true);
-    assert.equal(calls, 2);
+    Object.assign(page, { reload: () => calls++ });
+    await retryFromMenu(win, site, () => calls);
     page.emit('destroyed');
   }
 });
@@ -164,17 +175,12 @@ test('the public icon refreshes by version, survives offline restarts and clears
   icon = base + newSite(address).partition;
   await refreshBrand(site, background, fetcher, convert);
   assert.equal(decoded, 2);
-  const restored = { data, window: win };
-  applyBrand(restored);
-  assert.equal(restored.picture, image.toDataURL());
-  await refreshBrand(
-    site,
-    background,
-    async () => {
-      throw new Error('offline');
-    },
-    convert,
-  );
+  for (const publicName of [true, false]) {
+    const restored = { data: { ...data, publicName }, window: win };
+    applyBrand(restored);
+    assert.equal(restored.picture, publicName ? image.toDataURL() : undefined);
+  }
+  await refreshBrand(site, background, () => Promise.reject(new Error('offline')), convert);
   assert.equal(site.picture, image.toDataURL());
   icon = null;
   await refreshBrand(site, background, fetcher, convert);

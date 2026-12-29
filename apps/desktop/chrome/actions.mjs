@@ -1,6 +1,7 @@
 import { URL } from 'node:url';
 import { activeRows } from '../background/planner.mjs';
 import { pageOf } from './page.mjs';
+import { reload } from './start.mjs';
 import { pageName } from '../site-name.mjs';
 
 export function due(data, now) {
@@ -76,17 +77,18 @@ export function viewActions() {
     accelerator,
     click: (_item, win) => {
       if (win) {
-        run(pageOf(win));
+        run(win);
       }
     },
   });
-  const zoom = (by) => (page) => {
+  const zoom = (by) => (win) => {
+    const page = pageOf(win);
     page.zoomLevel = Math.max(-3, Math.min(5, page.zoomLevel + by));
   };
   return [
-    item('Reload', 'CmdOrCtrl+R', (page) => page.reload()),
-    item('Actual Size', 'CmdOrCtrl+0', (page) => {
-      page.zoomLevel = 0;
+    item('Reload', 'CmdOrCtrl+R', reload),
+    item('Actual Size', 'CmdOrCtrl+0', (win) => {
+      pageOf(win).zoomLevel = 0;
     }),
     item('Zoom In', 'CmdOrCtrl+Plus', zoom(1)),
     item('Zoom Out', 'CmdOrCtrl+-', zoom(-1)),

@@ -10,10 +10,9 @@ import { owner, registerPanels, today } from './panels.mjs';
 import { preferences } from './preferences.mjs';
 import { clearPartition, openStore, newSite } from './store.mjs';
 import { rememberSize, trackSite } from './track.mjs';
-import { watchWindow } from './account.mjs';
+import { pauseUnverified, watchWindow } from './account.mjs';
 import { watchBadge } from './badge.mjs';
 import { installLinks, openAddress } from './links.mjs';
-import { shortcut } from '../provision.mjs';
 import { stillRunning } from './notice.mjs';
 
 const temporary = process.argv.includes('--hidden');
@@ -41,6 +40,7 @@ export class Background {
         this.warn('Could not clear LMS data. Cleanup will retry on restart.'),
       );
     }
+    this.data.sites.forEach(pauseUnverified);
     this.badge = watchBadge(this.data.sites);
     this.badge();
     registerPanels();
@@ -76,11 +76,11 @@ export class Background {
     this.tick();
   }
 
-  launch(address = undefined) {
+  launch(address = undefined, build = undefined) {
     app.on('activate', () => this.open());
-    const linked = this.#links(this);
+    const linked = this.#links(this, build);
     const login = process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin;
-    if (address && !shortcut(process.argv)) {
+    if (address && !linked) {
       void openAddress(this, address);
     } else if (!linked && !process.argv.includes('--background') && !login) {
       void this.open();

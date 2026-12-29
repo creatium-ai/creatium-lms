@@ -29,9 +29,6 @@ const background = new Background(connect, waitForSetup);
 const portable = process.env.PORTABLE_EXECUTABLE_FILE;
 
 function waitForSetup() {
-  if (background.active()) {
-    return background.open();
-  }
   if (waiting) {
     return reveal(waiting);
   }
@@ -60,6 +57,9 @@ async function connect(value) {
     return null;
   }
   const win = siteWindow(background.prepare(address), background.data.size);
+  if (process.platform === 'darwin' && app.isPackaged) {
+    background.data.checkedDisk = true;
+  }
   sites.set(address, win);
   win.once('closed', () => sites.delete(address));
   const site = background.attach(win, address);
@@ -118,17 +118,6 @@ function reportSettings({ readOnly, backup }) {
   }
 }
 
-function diskChecked() {
-  if (process.platform !== 'darwin' || !app.isPackaged) {
-    return false;
-  }
-  if (background.data.checkedDisk) {
-    return true;
-  }
-  background.data.checkedDisk = true;
-  background.store.remember();
-  return false;
-}
 async function start() {
   if (await checkUpdates()) {
     return;
@@ -150,11 +139,11 @@ async function start() {
         platform: process.platform,
         portable,
         saved: background.addresses().length > 0,
-        checkedDisk: diskChecked(),
+        checkedDisk: background.data.checkedDisk,
         environment: app.isPackaged ? undefined : process.env.DESKTOP_LMS_URL,
         build: buildHome,
       });
-  background.launch(address);
+  background.launch(address, sample ? address : buildHome);
 }
 
 if (!app.requestSingleInstanceLock(portable ? { portable } : {})) {

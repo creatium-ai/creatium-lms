@@ -1,5 +1,20 @@
 import { pageOf } from '../chrome/page.mjs';
 import { URL } from 'node:url';
+import { needsMembership } from './company.mjs';
+
+export function pauseUnverified(data) {
+  if (!needsMembership(data)) {
+    return;
+  }
+  if (!data.paused) {
+    pauseReminders(data, data.id, data.rows ?? []);
+  }
+  data.rows = [];
+  delete data.id;
+  delete data.name;
+  delete data.color;
+  delete data.publicName;
+}
 
 export function pauseReminders(site, id, rows) {
   site.paused = { id, rows };

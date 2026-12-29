@@ -2,7 +2,7 @@ import { siteAddress, webUrl } from '../address.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
 import { isColor } from '../look.mjs';
 import { cleanName } from '../site-name.mjs';
-import { pauseReminders } from './account.mjs';
+import { pauseReminders, pauseUnverified } from './account.mjs';
 import { signOut, snapshot } from './planner.mjs';
 import { validId } from './reader.mjs';
 const boolean = (value) => typeof value === 'boolean';
@@ -81,6 +81,7 @@ function restoreCourses(site, saved) {
   }
   if (saved.paused !== undefined || site.signedOut) {
     if (!validId(saved.paused?.id) || !site.rows) {
+      pauseUnverified(site);
       signOut(site);
       return;
     }

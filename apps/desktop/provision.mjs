@@ -30,6 +30,7 @@ export async function confirmSetup(address, ask, connect) {
   if (response === 1) {
     await connect(address);
   }
+  return response === 1;
 }
 
 export function shortcut(args = []) {

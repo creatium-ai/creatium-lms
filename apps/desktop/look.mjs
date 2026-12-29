@@ -2,7 +2,7 @@
 import { Buffer } from 'node:buffer';
 import { URL } from 'node:url';
 import { cleanName } from './site-name.mjs';
-import { validId } from './background/reader.mjs';
+import { sharedHome, validId } from './background/company.mjs';
 
 const max = 600 * 1024;
 
@@ -46,7 +46,7 @@ function pictureUrl(raw, base, origin) {
 export async function publicLook(address, fetcher) {
   const { origin, pathname } = new URL(address);
   const slug = /^\/([a-z0-9-]{3,40})\/?$/.exec(pathname)?.[1];
-  if (!slug) {
+  if (!slug || sharedHome(pathname)) {
     return;
   }
   const base = '/learner-api/companies/' + slug;
