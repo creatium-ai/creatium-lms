@@ -20,6 +20,17 @@ it.each([
 });
 
 it.each([
+  [0.6, 2],
+  [0.9, 3],
+  [1.125, 4],
+  [1.35, 5],
+])('maps %s out of 1.5 to the start of level %s', (scoreGiven, level) => {
+  const grade = { ...graded, scoreMaximum: 1.5 };
+  expect(assessmentLevel({ ...grade, scoreGiven })).toBe(level);
+  expect(assessmentLevel({ ...grade, scoreGiven: scoreGiven - 0.000001 })).toBe(level - 1);
+});
+
+it.each([
   { scoreGiven: null },
   { scoreMaximum: null },
   { scoreMaximum: 0 },

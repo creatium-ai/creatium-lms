@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { act, cleanup, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -7,8 +7,10 @@ import { EditAssessmentDialog } from '../../_library/change/EditAssessmentDialog
 import { EditItemDialog } from '../../_library/change/EditItemDialog';
 import { changeItemAction } from '../../_library/change/actions';
 import { changesOf, itemValuesOf } from '../../_library/change/item-values';
+import { lessonToolsAction } from '../../_tool/tools-action';
 import { LessonFields } from '../_add/LessonFields';
 import { useAddForm } from '../_add/useAddForm';
+import { useAddTool } from '../_add/useAddTool';
 import { emptyModule, type DraftItem } from '../draft';
 import { ItemDialog } from '../ItemDialog';
 import { ToolItemDialog } from '../ToolItemDialog';
@@ -30,7 +32,7 @@ vi.mock('../../_form/assessment-skills', () => ({
   assessmentSkills: vi.fn(async () => [writing, editing]),
 }));
 vi.mock('../../_tool/tools-action', () => ({
-  lessonToolsAction: async () => ({ kind: 'list', tools: [{ id: toolId, name: 'Check' }] }),
+  lessonToolsAction: vi.fn(async () => ({ kind: 'list', tools: [{ id: toolId, name: 'Check' }] })),
 }));
 
 afterEach(() => {
@@ -93,6 +95,28 @@ it('keeps hidden skills when changing a library link', async () => {
     seenUpdatedAt: opened.updatedAt,
     content: { ...assessment, url: url + 'new' },
   });
+});
+
+it('keeps only the tool when adding another lesson after an assessment', () => {
+  const form = { isFresh: false, wentIn: vi.fn() };
+  const onSave = vi.fn();
+  const { result } = renderHook(() => useAddTool({ draft: [], form, isWanted: false, onSave }));
+  const values = { toolId, title: 'Quiz', url, assessment: true, skillIds: [writing.id] };
+  act(() => result.current.set(values));
+  act(() => result.current.submit());
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ content: toolAssessment }));
+  expect(result.current.values).toMatchObject({ toolId, assessment: false, skillIds: [] });
+});
+
+it('disables assessment settings and skill changes while outside tools are off', async () => {
+  const tools = [{ id: toolId, name: 'Check' }];
+  vi.mocked(lessonToolsAction).mockResolvedValueOnce({ kind: 'list', tools, isOff: true });
+  edit(toolAssessment);
+  const remove = await screen.findByRole('button', { name: 'Remove Writing' });
+  const toggle = screen.getByRole('switch', { name: 'Assessment' });
+  for (const control of [toggle, button(picker), remove]) {
+    expect(control.matches(':disabled')).toBe(true);
+  }
 });
 
 it('adds and removes tool skills with the keyboard and saves the assessment', async () => {

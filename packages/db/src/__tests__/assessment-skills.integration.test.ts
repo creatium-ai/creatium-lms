@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, assert, beforeAll, expect, it } from 'vitest';
 import { copyCourse } from '../courses/copy/index.js';
 import { deleteCourse } from '../courses/delete.js';
@@ -53,6 +53,17 @@ const first = async (courseId: string, organisationId = org) =>
 const count = async (id: string) =>
   (await listSkills(t.db, org, 100)).items.find((item) => item.id === id)?.assessmentCount;
 
+it('replaces both activity checks without scanning existing lessons during migration', async () => {
+  const { rows } = await t.db.execute(sql`
+    select conname, convalidated from pg_constraint
+    where conname in ('course_items_activity_fits_kind', 'library_items_activity_fits_kind')
+    order by conname`);
+  expect(rows).toEqual([
+    { conname: 'course_items_activity_fits_kind', convalidated: false },
+    { conname: 'library_items_activity_fits_kind', convalidated: false },
+  ]);
+});
+
 it('copies the selection independently into a course and its duplicate', async () => {
   const skill = await seedSkill(t.db, org);
   const library = await addLibraryItem(t.db, unnamed(org), quiz([skill]));
@@ -94,7 +105,7 @@ it('returns the edited skills when a keyed retry refers to a deleted skill', asy
 it('rejects a foreign skill on both paths and enforces the tenant keys in SQL', async () => {
   const foreign = await seedSkill(t.db, other);
   const courseId = await draft();
-  expect(await save(courseId, [quiz([foreign])])).toEqual({ status: 'unknown' });
+  expect(await save(courseId, [quiz([foreign])])).toEqual({ status: 'no_such_skill' });
   expect(await addLibraryItem(t.db, unnamed(org), quiz([foreign]))).toBe('no_such_skill');
   await save(courseId, [quiz([])]);
   const item = await first(courseId);

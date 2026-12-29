@@ -78,6 +78,16 @@ it.each(['link', 'lti'])('keeps %s skills across keyed retries and edits', async
   expect(await add()).toEqual(cleared);
 });
 
+it('reports a missing skill separately from a missing course', async () => {
+  const course = Course.parse((await author.call('post', '/courses', { title: 'Course' })).body);
+  const toolId = (await seedLtiTool(w.db, w.org)).id;
+  const content = { kind: 'lti', toolId, activity: 'assessment', skillIds: [crypto.randomUUID()] };
+  const modules = [{ title: 'Module', items: [{ title: 'Quiz', content }] }];
+  const res = await author.call('put', `/courses/${course.id}/modules`, { revision: 0, modules });
+  expect(res.status).toBe(409);
+  expect(res.body).toMatchObject({ error: { code: 'conflict', details: [{ path: 'skillIds' }] } });
+});
+
 it('refuses to attach a skill from another company', async () => {
   const id = await seedSkill(w.db, w.otherOrg, 'Accuracy');
   const content = {

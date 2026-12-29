@@ -19,8 +19,8 @@ export interface SavedModules {
  * `modules_changed`: someone saved after the author read them. `published_meanwhile`: the author
  * saw a draft, and learners would get this at once. `started`: the course was never divided, and
  * now cannot be. `not_an_item`: it plays something that is not an item yet. `unknown`: an id is not
- * one of this course's or an available skill. `no_such_page`: a page is not the company's. `no_package`: an item was sent
- * as a package and none was uploaded to it.
+ * one of this course's. `no_such_skill`: a selected skill is unavailable. `no_such_page`: a page
+ * is not the company's. `no_package`: an item was sent as a package and none was uploaded to it.
  */
 export type SaveRefusal =
   | 'not_found'
@@ -31,6 +31,7 @@ export type SaveRefusal =
   | 'unknown'
   | 'kind_in_use'
   | 'not_launchable'
+  | 'no_such_skill'
   | 'no_such_page'
   | 'no_package';
 

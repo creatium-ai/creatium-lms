@@ -6,6 +6,9 @@ import { type ScoreRecord } from './scores.js';
 
 type Grade = Pick<ScoreRecord, 'gradingProgress' | 'scoreGiven' | 'scoreMaximum'>;
 
+// Match the precision of the scaled score in AGS scoreOutcome.
+const SIGNIFICANT_DIGITS = 12;
+
 /** Extra credit earns the same level as full marks. */
 export function assessmentLevel({ gradingProgress, scoreGiven, scoreMaximum }: Grade) {
   if (gradingProgress !== 'FullyGraded' || scoreGiven === null) {
@@ -14,7 +17,7 @@ export function assessmentLevel({ gradingProgress, scoreGiven, scoreMaximum }: G
   if (scoreMaximum === null || scoreMaximum <= 0) {
     return null;
   }
-  const score = Math.min(1, scoreGiven / scoreMaximum);
+  const score = Number((scoreGiven / scoreMaximum).toPrecision(SIGNIFICANT_DIGITS));
   if (score >= 0.9) {
     return 5;
   }

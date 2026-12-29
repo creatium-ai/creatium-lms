@@ -17,10 +17,11 @@ ALTER TABLE "assessment_skills" ADD CONSTRAINT "assessment_skills_course_organis
 ALTER TABLE "assessment_skills" ADD CONSTRAINT "assessment_skills_library_organisation_fk" FOREIGN KEY ("library_item_id","organisation_id") REFERENCES "public"."library_items"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assessment_skills" ADD CONSTRAINT "assessment_skills_skill_organisation_fk" FOREIGN KEY ("skill_id","organisation_id") REFERENCES "public"."skills"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "assessment_skills_skill" ON "assessment_skills" USING btree ("skill_id");--> statement-breakpoint
+-- Both migrators run all pending files in one transaction, so validation would scan under exclusive locks.
 ALTER TABLE "library_items" ADD CONSTRAINT "library_items_activity_fits_kind" CHECK ("library_items"."activity" is null or ("library_items"."kind" = 'lti' and "library_items"."activity" = 'assessment')
       or ("library_items"."kind" = 'link'
-      and "library_items"."activity" in ('video', 'assessment', 'roleplay', 'coach', 'simulation')));--> statement-breakpoint
+      and "library_items"."activity" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))) NOT VALID;--> statement-breakpoint
 ALTER TABLE "course_items" ADD CONSTRAINT "course_items_activity_fits_kind" CHECK ("course_items"."activity" is null or ("course_items"."kind" = 'lti' and "course_items"."activity" = 'assessment')
       or ("course_items"."kind" = 'link'
-      and "course_items"."activity" in ('video', 'assessment', 'roleplay', 'coach', 'simulation')));--> statement-breakpoint
+      and "course_items"."activity" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))) NOT VALID;--> statement-breakpoint
 SET LOCAL lock_timeout TO DEFAULT;

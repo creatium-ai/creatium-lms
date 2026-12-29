@@ -67,7 +67,7 @@ async function missingFor(
     return 'not_launchable';
   }
   if (!(await haveSkills(tx, organisationId, [...plan.items.added, ...plan.items.changed]))) {
-    return 'unknown';
+    return 'no_such_skill';
   }
   const playedBefore = (id: string) => held.get(id)?.kind === 'scorm';
   return (await haveAllPackages(tx, plan.items, playedBefore)) ? undefined : 'no_package';
