@@ -93,8 +93,8 @@ it('opens a link with credentials but leaves the page and history untouched on r
   });
   const before = await stored();
   expect(await first.call('post', restore, { revision: 3 })).toMatchObject({
-    status: 409,
-    body: { error: { code: 'conflict' } },
+    status: 400,
+    body: { error: { code: 'validation_failed' } },
   });
   expect(await stored()).toEqual(before);
 });

@@ -19,9 +19,12 @@ const one = path + '/:versionId';
 function readForRestore(doc: unknown) {
   const input = PageDocInput.safeParse(doc);
   if (!input.success) {
-    // Only a readable version can conflict with today's rules for saving a page.
+    // Not "conflict": that means learners are reading the page, and a copy of it would help.
     PageVersion.parse({ doc });
-    throw new ApiError('conflict', 'This version no longer meets the rules for saving a page');
+    throw new ApiError(
+      'validation_failed',
+      'This version no longer meets the rules for saving a page',
+    );
   }
   return written(input.data);
 }
