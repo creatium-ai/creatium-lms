@@ -155,6 +155,25 @@ it('leaves out the empty line that is there to go on writing after a package', a
   expect(isLeftOut(last([{ type: 'package' }, words('See you tomorrow.')]))).toBe(false);
 });
 
+it('leaves no space under the last block, which could take a page of its own', async () => {
+  const { body, editor } = await openEditor();
+  const hasNoSpace = (block: Element | null) =>
+    printRules().some(
+      ({ style, selectorText }) =>
+        style?.getPropertyValue('margin-bottom') === '0px' && block?.matches(selectorText),
+    );
+  const words = { type: 'paragraph', content: [{ type: 'text', text: 'That is all.' }] };
+  act(
+    () => void editor.commands.setContent({ type: 'doc', content: [words, { type: 'package' }] }),
+  );
+  const pack = body.lastElementChild?.previousElementSibling ?? null;
+  expect(hasNoSpace(pack)).toBe(true);
+  expect(hasNoSpace(pack?.previousElementSibling ?? null)).toBe(false);
+  act(() => void editor.commands.setContent({ type: 'doc', content: [words, words] }));
+  expect(hasNoSpace(body.lastElementChild)).toBe(true);
+  expect(hasNoSpace(body.firstElementChild)).toBe(false);
+});
+
 it('suppresses the caret, gap cursor and space for the background-only note icon', async () => {
   await openEditor();
   expect(printRule('.ProseMirror').getPropertyValue('caret-color')).toBe('transparent');

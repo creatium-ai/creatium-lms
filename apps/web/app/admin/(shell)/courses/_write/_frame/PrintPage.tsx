@@ -40,6 +40,13 @@ const print = `@media print {
   [data-lesson-sheet] .ProseMirror > p:last-child:has(> .ProseMirror-trailingBreak:only-child) {
     display: none !important;
   }
+  /* So would the space under the last block, on a page that is just full. */
+  [data-lesson-sheet] .ProseMirror > :last-child,
+  [data-lesson-sheet] .ProseMirror > :last-child > *,
+  [data-lesson-sheet] .ProseMirror:has(> p:last-child > .ProseMirror-trailingBreak:only-child) > :nth-last-child(2),
+  [data-lesson-sheet] .ProseMirror:has(> p:last-child > .ProseMirror-trailingBreak:only-child) > :nth-last-child(2) > * {
+    margin-bottom: 0 !important;
+  }
   [data-lesson-sheet] .ProseMirror-gapcursor { display: none !important; }
   [data-lesson-sheet] aside::before { display: none !important; }
   [data-lesson-sheet] aside { padding-inline-start: 20px !important; }
