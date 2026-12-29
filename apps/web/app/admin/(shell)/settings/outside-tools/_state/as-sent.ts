@@ -1,4 +1,4 @@
-import { createPublicKey, type JsonWebKey } from 'node:crypto';
+import { createPublicKey } from 'node:crypto';
 import type { AddLtiToolBody, LtiTool } from '@open-lms/contracts';
 
 const listed = (values: readonly string[]): string => JSON.stringify([...values].sort());
