@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import type { DueResult } from '../_actions/due';
 import type { ChangeDueProps } from './ChangeDue';
 import { dueFailed, dueMoved } from './due-copy';
@@ -37,13 +38,13 @@ export function useChangeDue({ due: current, send, onSaved }: ChangeDueProps) {
     const result = await send(next, seen).catch(() => ({ kind: 'unreachable' }) as const);
     setSaving(false);
     if (result.kind === 'done') {
-      router.refresh();
+      refreshAfterChange(router);
       onSaved();
       return;
     }
     setRefused(result);
     if (result.kind === 'moved') {
-      startRefresh(() => router.refresh());
+      startRefresh(() => refreshAfterChange(router));
     } else if (result.kind === 'unreachable') {
       leaveStale();
     }

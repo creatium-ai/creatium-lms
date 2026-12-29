@@ -12,7 +12,10 @@ import { EnrolPeople } from '../EnrolPeople';
 
 const said = vi.fn();
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => router,
+}));
 vi.mock('../../_actions/actions', () => ({
   assignCourseAction: vi.fn(),
   countAssignmentAction: vi.fn(),

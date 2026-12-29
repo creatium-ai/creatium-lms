@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../../_update/old-page';
 import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import type { Refused } from '../_actions/outcome';
 import { movedText, reasonText } from '../_copy/reasons';
@@ -68,7 +69,11 @@ export function useChanges(): Changes {
       busy.current = false;
       setPending(false);
       if (leavesPageStale(result)) {
-        router.refresh();
+        if (result.kind === 'refused') {
+          router.refresh();
+        } else {
+          refreshAfterChange(router);
+        }
       } else if (isUnsure(result)) {
         leaveStale();
       }
