@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readJobs, requestRetry, schema, takeEmail } from '@open-lms/db';
+import { emailFailed, readJobs, requestRetry, schema, takeEmail } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { type LogEntry } from '../../http/request-context.js';
 import { trackJob } from '../../jobs/track.js';
@@ -201,6 +201,31 @@ describe('looking at the queue', () => {
       { level: 'warn', msg: 'email may not have arrived', ...about },
       { level: 'info', msg: 'email sent', kind: 'news', personId: next },
     ]);
+  });
+
+  it('counts an expired grouped retry once after releasing its claim', async () => {
+    const [person] = await queue();
+    await t.db.insert(mailQueue).values({
+      organisationId: org,
+      userId: person,
+      kind: 'news',
+      key: 'second item',
+    });
+    await t.db.update(mailQueue).set({ tries: 3 });
+    const taken = await takeEmail(t.db, { kinds: ['news'] });
+    if (!taken) throw new Error('Expected a grouped delivery');
+    await emailFailed(t.db, taken, { is: 'later', failure: 'BUSY' });
+    const waiting = await t.db.select().from(mailQueue);
+    expect(waiting).toHaveLength(2);
+    for (const row of waiting) {
+      expect(row).toMatchObject({ state: 'waiting', tries: 4, claim: null });
+    }
+    await t.db.update(mailQueue).set({ giveUpAt: new Date(0) });
+    const mailer = fakeMailer();
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 1 });
+    expect(await statesOf()).toEqual(['failed', 'failed']);
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 0 });
+    expect(mailer.sent).toEqual([]);
   });
 
   it('counts a stopped delivery once for all rows with that claim', async () => {
