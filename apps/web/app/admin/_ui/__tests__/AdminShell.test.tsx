@@ -287,8 +287,8 @@ describe('the way to connect an assistant, in the account menu', () => {
   it('stands before signing out, and leads to its page', async () => {
     show(Promise.resolve(WAY));
     expect(await items()).toEqual(['Your account', 'My learning', NAME, 'Sign out']);
-    fireEvent.click(screen.getByRole('menuitem', { name: NAME }));
-    expect(navigation.push).toHaveBeenCalledWith('/admin/connect');
+    const link = screen.getByRole('menuitem', { name: NAME });
+    expect(link.getAttribute('href')).toBe('/admin/connect');
   });
 
   it.each([
@@ -324,15 +324,15 @@ describe('the account menu', () => {
   it('leads to their own account', async () => {
     renderShell(MANAGER);
     const list = await openAccountMenu(/Daniel Okafor/);
-    fireEvent.click(within(list).getByRole('menuitem', { name: 'Your account' }));
-    expect(navigation.push).toHaveBeenCalledWith('/admin/settings/account');
+    const link = within(list).getByRole('menuitem', { name: 'Your account' });
+    expect(link.getAttribute('href')).toBe('/admin/settings/account');
   });
 
   it('leads to the learner area', async () => {
     renderShell(MANAGER);
     const list = await openAccountMenu(/Daniel Okafor/);
-    fireEvent.click(within(list).getByRole('menuitem', { name: 'My learning' }));
-    expect(navigation.push).toHaveBeenCalledWith('/learner');
+    const link = within(list).getByRole('menuitem', { name: 'My learning' });
+    expect(link.getAttribute('href')).toBe('/learner');
   });
 
   it('has no sign-out item while sign-out is not wired', async () => {
