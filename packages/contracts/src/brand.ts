@@ -41,6 +41,12 @@ export const BrandColor = z
 export const BrandLook = z.strictObject({ mainColor: BrandColor, accentColor: BrandColor });
 export type BrandLook = z.infer<typeof BrandLook>;
 
+/** Older clients send both colors. A missing color keeps its current value. */
+export const BrandLookChange = BrandLook.partial().refine(
+  ({ mainColor, accentColor }) => mainColor !== undefined || accentColor !== undefined,
+  'Choose at least one color',
+);
+
 /** The looks the learner app can have. The first one is the default. */
 export const LEARNER_THEMES = ['atlas', 'paper', 'studio'] as const;
 export const LearnerThemeId = z.enum(LEARNER_THEMES);
