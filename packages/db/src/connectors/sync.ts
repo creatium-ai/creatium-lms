@@ -52,6 +52,15 @@ const stillWanted = (db: Database) =>
     ),
   );
 
+/** Whether a sync may go on. Not once the person or the admin changed what it would read with. */
+export async function isStillClaimed(db: Database, connection: DueConnection): Promise<boolean> {
+  const found = await db
+    .select({ id: connectorConnections.id })
+    .from(connectorConnections)
+    .where(held(connection));
+  return found.length > 0;
+}
+
 /** Takes the connection that has waited longest, so that no other server syncs it too. */
 export async function claimDueConnection(db: Database): Promise<DueConnection | undefined> {
   const claim = crypto.randomUUID();
