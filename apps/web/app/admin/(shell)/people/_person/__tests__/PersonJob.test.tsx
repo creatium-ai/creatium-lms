@@ -114,10 +114,8 @@ it('compares with the title seen when the window opened, and holds the choice wh
     Response.json({ ok: true, data: { items: [], nextCursor: null } }),
   );
   const next = { id: crypto.randomUUID(), name: 'Reviewer', manual: true };
-  const fresh = {
-    ok: true,
-    data: { title: next, skills: [skill(4, 5)], nextCursor: null },
-  } as const;
+  const data: PersonJob = { title: next, skills: [skill(4, 5)], nextCursor: null };
+  const fresh = { ok: true as const, data };
   const late = Promise.withResolvers<typeof fresh>();
   vi.mocked(personJob).mockReset().mockReturnValueOnce(late.promise).mockResolvedValue(fresh);
   vi.mocked(assignTitle)
