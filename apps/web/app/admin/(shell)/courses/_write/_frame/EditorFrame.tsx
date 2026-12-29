@@ -2,6 +2,7 @@
 
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { Chapters } from '../Chapters';
 import { Desk, type useDesk } from '../Desk';
 import { Sheet, WriterTitle } from '../Sheet';
 import type { Writing } from '../useWriting';
@@ -66,6 +67,14 @@ function Ruler(): JSX.Element {
   );
 }
 
+function columns(view: FrameView): CSSProperties {
+  return {
+    gridTemplateColumns: view.wide
+      ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
+      : undefined,
+  };
+}
+
 export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
   const view = useFrameView(desk, writing.title);
   const { editor } = desk;
@@ -94,14 +103,8 @@ export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
 function Workspace({ desk, writing, view }: Pick<Props, 'desk' | 'writing'> & { view: FrameView }) {
   const { editor, menu } = desk;
   return (
-    <S.Workspace
-      data-lesson-print
-      style={{
-        gridTemplateColumns: view.wide
-          ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
-          : undefined,
-      }}
-    >
+    <S.Workspace data-lesson-print style={columns(view)}>
+      <Chapters book={writing.book} editor={editor} isAdding={desk.isAdding} />
       {view.outline && (
         <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
       )}

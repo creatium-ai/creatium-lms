@@ -14,6 +14,8 @@ export type ModulesResult =
   | { ok: false; kind: 'not_in_library'; path: string }
   /** This server opens no outside tools. `path` says where the lesson that has one is sent. */
   | { ok: false; kind: 'tools_off'; path: string }
+  /** Someone wrote on the page at `path` after the file that would replace it was uploaded. */
+  | { ok: false; kind: 'page_changed'; path: string }
   | ({ ok: false } & ApiFailure);
 
 const CONFLICT = 409;
@@ -22,6 +24,12 @@ const WAS_PUBLISHED = 'wasPublished' satisfies keyof SaveModulesBody;
 const pathOf = (courseId: string): string => `/courses/${encodeURIComponent(courseId)}/modules`;
 
 type OwnRefusal = Exclude<ModulesResult, { ok: true } | ({ ok: false } & ApiFailure)>;
+
+const AT_A_LESSON: Partial<Record<CallFailure['code'], 'not_in_library' | 'page_changed'>> = {
+  library_item_unavailable: 'not_in_library',
+  // Not `modules_changed`: the revision is the same, so catching up would be refused again.
+  item_changed: 'page_changed',
+};
 
 /** The refusals that only a save of modules has, or null for any other. */
 function ownRefusalOf({ status, code, paths }: CallFailure): OwnRefusal | null {
@@ -38,7 +46,8 @@ function ownRefusalOf({ status, code, paths }: CallFailure): OwnRefusal | null {
   if (code === 'conflict' && path === WAS_PUBLISHED) {
     return { ok: false, kind: 'published_meanwhile' };
   }
-  return code === 'library_item_unavailable' ? { ok: false, kind: 'not_in_library', path } : null;
+  const kind = AT_A_LESSON[code];
+  return kind ? { ok: false, kind, path } : null;
 }
 
 async function call(

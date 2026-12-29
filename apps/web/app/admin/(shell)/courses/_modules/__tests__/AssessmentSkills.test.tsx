@@ -63,7 +63,7 @@ it('does not ask for skills on a web page', () => {
 it('does not offer skills when adding an assessment by link', () => {
   function AddAssessment() {
     const form = useAddForm({ draft: [], start: 'assessment', into: 'Module', onSave: vi.fn() });
-    return <LessonFields form={form} into={null} />;
+    return <LessonFields form={form} into={null} upload={null} isSending={false} />;
   }
   renderInTheme(<AddAssessment />);
   expect(screen.queryByText('Skills it checks')).toBeNull();

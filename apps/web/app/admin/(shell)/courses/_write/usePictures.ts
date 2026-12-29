@@ -31,11 +31,12 @@ async function addOne(editor: Editor, file: File): Promise<string | null> {
 
 /** Puts pictures from the computer in the page: each is made small, kept, and then drawn. */
 export function usePictures() {
-  const [isAdding, setAdding] = useState(false);
+  // A paste can start while a previous batch is still uploading.
+  const [pending, setPending] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const add = useCallback(async (editor: Editor, files: readonly File[]) => {
     setProblem(null);
-    setAdding(true);
+    setPending((count) => count + 1);
     for (const file of files) {
       const trouble = await addOne(editor, file).catch(() => C.notAdded);
       if (trouble !== null) {
@@ -43,7 +44,7 @@ export function usePictures() {
         break;
       }
     }
-    setAdding(false);
+    setPending((count) => count - 1);
   }, []);
   /** Says that a paste had pictures that are not on the page. The next key takes only that away. */
   const leaveOut = useCallback((some: boolean) => {
@@ -56,5 +57,5 @@ export function usePictures() {
   }, []);
   const [tableProblem, setTableProblem] = useState<string | null>(null);
   const message = [problem, tableProblem].filter(Boolean).join(' ') || null;
-  return { isAdding, problem: message, add, leaveOut, setTableProblem };
+  return { isAdding: pending > 0, problem: message, add, leaveOut, setTableProblem };
 }

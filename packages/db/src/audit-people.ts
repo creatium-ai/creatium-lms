@@ -1,3 +1,28 @@
+import { fieldsOf, id } from './audit-roles.js';
+
+const PERSON_FIELDS = [
+  'displayName',
+  'email',
+  'userName',
+  'name',
+  'externalId',
+  'invite',
+  'ownFields',
+] as const;
+export type PersonField = (typeof PERSON_FIELDS)[number];
+
+export interface PersonChange {
+  changed: PersonField[];
+  /** Which of the company's own fields, by id. Never what is in them. */
+  ownFields?: string[];
+}
+
+const changedFields = fieldsOf(PERSON_FIELDS);
+export const personChange = ({ changed, ownFields }: PersonChange): PersonChange => ({
+  ...changedFields({ changed }),
+  ...(ownFields && { ownFields: ownFields.map(id) }),
+});
+
 /** How many people a file held, as text: every detail of a record is. */
 export interface ImportCounts {
   added: string;

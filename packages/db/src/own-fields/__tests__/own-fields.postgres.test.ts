@@ -4,7 +4,8 @@ import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgr
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { type PeopleActor } from '../../people/types.js';
-import { changeOwnField, createOwnField, deleteOwnField, orderOwnFields } from '../change.js';
+import { changeOwnField, createOwnField, orderOwnFields } from '../change.js';
+import { deleteOwnField } from '../delete.js';
 import { listOwnFields } from '../read.js';
 import { madeField, newField, RULES } from './seeds.js';
 
@@ -79,7 +80,7 @@ describe.skipIf(!url)('two admins and one company’s fields', { timeout: 60_000
     const id = made.ok ? made.field.id : '';
     const again = await whileChanging(
       pg,
-      (other) => deleteOwnField(partOf(other), two, id, 0),
+      (other) => deleteOwnField(partOf(other), two, id, { revision: 0 }),
       () => createOwnField(db, one, given, RULES),
     );
     expect(again).toEqual({ ok: false, refused: 'deleted_meanwhile' });
@@ -90,7 +91,7 @@ describe.skipIf(!url)('two admins and one company’s fields', { timeout: 60_000
     const { id } = await madeField(db, one);
     const second = await whileChanging(
       pg,
-      (other) => deleteOwnField(partOf(other), one, id, 0),
+      (other) => deleteOwnField(partOf(other), one, id, { revision: 0 }),
       () => changeOwnField(db, two, id, { revision: 0, managersSee: true }, RULES),
     );
     expect(second).toEqual({ ok: false, refused: 'not_found' });

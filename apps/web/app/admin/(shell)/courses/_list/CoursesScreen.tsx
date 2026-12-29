@@ -1,6 +1,6 @@
 'use client';
 
-import { BookIcon, Button, EmptyState, PageHeader } from '@open-lms/maker-ui';
+import { BookIcon, EmptyState, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, type JSX, type ReactNode, type RefObject } from 'react';
 import { NumberedPager } from '../../../_list/NumberedPager';
@@ -10,7 +10,7 @@ import { PastEnd } from '../../../_list/PastEnd';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { Renaming } from '../_category/Renaming';
 import { useRenaming } from '../_category/useRenaming';
-import { countText, LIST_COPY, NEW_COURSE } from '../_copy/courses';
+import { countText, LIST_COPY } from '../_copy/courses';
 import { deletedHref } from '../_deleted/deleted-state';
 import { OwnPills } from '../_library/OwnPills';
 import { AREAS, type Area, type AreaName } from './areas';
@@ -19,14 +19,8 @@ import { CourseSections } from './CourseSections';
 import { CourseTable } from './CourseTable';
 import { CoursesProblem } from './CoursesProblem';
 import { CourseToolbar } from './CourseToolbar';
-import {
-  ADD_PATH,
-  clearedHref,
-  hasFilters,
-  listHref,
-  OWN_PATH,
-  type ListState,
-} from './list-state';
+import { HeadActions } from './HeadActions';
+import { clearedHref, hasFilters, listHref, OWN_PATH, type ListState } from './list-state';
 import { ListNotices } from './ListNotices';
 import type { ListView } from './load';
 import { useListNavigation } from './navigation';
@@ -165,17 +159,14 @@ function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JS
   );
 }
 
-function NewCourse(): JSX.Element {
-  const router = useRouter();
-  return <Button onClick={() => router.push(ADD_PATH)}>{NEW_COURSE}</Button>;
-}
-
 export interface CoursesScreenProps {
   view: ListView;
   area?: AreaName;
   refusedSearch?: boolean;
   /** The course the person came from was just deleted. */
   deleted?: boolean;
+  /** The person may assign courses, so the way to assign many is shown. */
+  mayAssign?: boolean;
   /** Stands beside the heading in place of the way to add a course. */
   actions?: ReactNode;
   /** What was just done here. */
@@ -188,6 +179,7 @@ export function CoursesScreen({
   area: name = 'library',
   refusedSearch = false,
   deleted = false,
+  mayAssign = false,
   actions,
   said,
 }: CoursesScreenProps): JSX.Element {
@@ -197,7 +189,7 @@ export function CoursesScreen({
       <PageHeader
         title={area.title}
         description={area.intro}
-        actions={actions ?? (area.canAdd ? <NewCourse /> : undefined)}
+        actions={actions ?? (area.canAdd ? <HeadActions mayAssign={mayAssign} /> : undefined)}
       />
       {said}
       {view.kind === 'problem' ? (

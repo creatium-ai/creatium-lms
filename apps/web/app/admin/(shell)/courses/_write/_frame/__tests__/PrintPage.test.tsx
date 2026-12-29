@@ -56,3 +56,27 @@ it('keeps the page and title and excludes the modal background, controls and out
   expect(style.textContent).toContain('break-inside: avoid');
   expect(style.textContent).toContain('attr(href)');
 });
+
+it('prints every chapter of a book, not only the open one', async () => {
+  const { body, editor } = await openEditor();
+  act(() => void editor.commands.setContent('<p>First words</p>'));
+  await userEvent.click(button('Make a book'));
+  await userEvent.click(await screen.findByRole('button', { name: 'Add chapter' }));
+  const title = await screen.findByLabelText('Chapter title');
+  await userEvent.clear(title);
+  await userEvent.type(title, 'Second');
+  expect(body.isConnected && body.textContent).not.toBe('First words');
+  const whole = () => document.querySelector('[data-print-book]');
+  expect(whole()).toBeNull();
+  fireEvent(window, new Event('beforeprint'));
+  expect(whole()?.textContent).toContain('First words');
+  expect(whole()?.textContent).toContain('Second');
+  const style = document.querySelector<HTMLStyleElement>('style[data-page-print]')!;
+  const rules = Array.from((style.sheet!.cssRules[0] as CSSMediaRule).cssRules) as CSSStyleRule[];
+  const rest = rules.find((rule) => rule.selectorText?.includes('[data-print-book] ~'))!;
+  expect(rest.style.display).toBe('none');
+  expect(screen.getByLabelText('Chapter title').matches(rest.selectorText)).toBe(true);
+  expect(document.querySelector('[data-lesson-words]')?.matches(rest.selectorText)).toBe(true);
+  fireEvent(window, new Event('afterprint'));
+  expect(whole()).toBeNull();
+});

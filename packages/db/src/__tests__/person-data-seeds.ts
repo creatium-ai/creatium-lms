@@ -45,6 +45,30 @@ interface Around {
   mentor: Named;
 }
 
+/** A value of each kind. */
+async function fillOwnFields(db: TestDb, place: { organisationId: string; userId: string }) {
+  const { organisationId } = place;
+  const add = async (kind: 'text' | 'number' | 'date' | 'choice', position: number) => {
+    const name = `Own ${kind} ${counter}`;
+    const [field] = await db
+      .insert(schema.ownFields)
+      .values({ organisationId, about: 'person', name, kind, position })
+      .returning();
+    return { ...place, fieldId: field.id, kind, isUnique: false };
+  };
+  const list = await add('choice', 3);
+  const [option] = await db
+    .insert(schema.ownFieldOptions)
+    .values({ organisationId, fieldId: list.fieldId, name: 'Rye bread', position: 0 })
+    .returning();
+  await db.insert(schema.personFieldValues).values([
+    { ...(await add('text', 0)), textValue: '4711' },
+    { ...(await add('number', 1)), numberValue: 12.5 },
+    { ...(await add('date', 2)), dateValue: '2026-12-28' },
+    { ...list, optionId: option.id },
+  ]);
+}
+
 async function placeInCompany(db: TestDb, { organisationId, person, admin }: Around) {
   const place = { organisationId, userId: person.id };
   const unit = await seedUnit(db, organisationId, { name: `Bakery ${counter}` });
@@ -71,6 +95,7 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
     .insert(schema.learnerSkillLevels)
     .values({ ...place, skillId: skill.id, level: 3, source: 'manual' });
   await db.insert(schema.learnerActivity).values({ ...place, lastActiveAt: new Date() });
+  await fillOwnFields(db, place);
   await recordConsent(db, { ...place, source: 'hr', granted: true, noticeVersion: 'v1' });
   const answer = { ...place, source: 'crm', granted: false, noticeVersion: 'v1' } as const;
   await recordConsent(db, { ...answer, actorId: admin.id });

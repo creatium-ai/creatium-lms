@@ -121,3 +121,27 @@ describe('the foot of the list of courses', () => {
     expect(screen.queryByRole('navigation', { name: 'Pages of courses' })).toBeNull();
   });
 });
+
+describe('the ways beside the heading', () => {
+  // The menu is there on a phone only, so it is hidden here.
+  const hidden = { hidden: true };
+  const assign = () =>
+    screen.queryAllByRole('button', { name: /Assign from a|More for courses/, ...hidden });
+
+  it('lead to a new course, and to assigning many for a person who may', async () => {
+    renderInTheme(<CoursesScreen view={FIRST} mayAssign />);
+    await press('New course');
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses/new');
+    await press('Assign from a spreadsheet');
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses/assign');
+    await userEvent.click(screen.getByRole('button', { name: 'More for courses', ...hidden }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Assign from a spreadsheet' }));
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses/assign');
+    expect(router.push).toHaveBeenCalledTimes(3);
+  });
+
+  it('do not offer to assign to a person who may not', () => {
+    show(FIRST);
+    expect(assign()).toEqual([]);
+  });
+});
