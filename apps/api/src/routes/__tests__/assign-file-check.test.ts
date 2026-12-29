@@ -341,6 +341,38 @@ describe('checking a file', () => {
     ]);
   });
 
+  it('says which day counts when a learning path makes the course due earlier', async () => {
+    const ana = await person('ana@example.test');
+    await person('ben@example.test');
+    const fire = await seedCourse(w.db, org, { title: 'Fire' });
+    const [early, middle, later] = [dayFromNow(10), dayFromNow(15), dayFromNow(20)];
+    const ofOrg = { organisationId: org };
+    const [path] = await w.db
+      .insert(schema.learningPaths)
+      .values({ ...ofOrg, title: 'First week' })
+      .returning();
+    await w.db
+      .insert(schema.learningPathCourses)
+      .values({ ...ofOrg, pathId: path.id, courseId: fire, position: 0 });
+    await w.db.insert(schema.learningPathAssignments).values({
+      ...{ ...ofOrg, pathId: path.id, kind: 'person', userId: ana },
+      dueAt: new Date(endOfDay(early)),
+    });
+    await w.db.insert(schema.enrolmentRules).values({
+      ...{ ...ofOrg, courseId: fire, kind: 'organisation' },
+      dueAt: new Date(endOfDay(middle)),
+    });
+
+    const { rows } = await check(
+      csv(`ana@example.test,Fire,${later},`, `ben@example.test,Fire,${later},`),
+    );
+
+    expect(rows.map(({ outcome, due, earlierDue }) => [outcome, due, earlierDue])).toEqual([
+      ['also', later, early],
+      ['also', later, middle],
+    ]);
+  });
+
   it('says that somebody had completed what they get back', async () => {
     const [ana, ben] = [await person('ana@example.test'), await person('ben@example.test')];
     const fire = await seedCourse(w.db, org, { title: 'Fire' });
@@ -352,6 +384,40 @@ describe('checking a file', () => {
       ['returns', ['completed']],
       ['returns', []],
     ]);
+  });
+
+  it('does not learn how dates are written from a line with cells out of place', async () => {
+    await person('ana@example.test');
+    await seedCourse(w.db, org, { title: 'Fire' });
+    await seedCourse(w.db, org, { title: 'Water, part 2' });
+    const unclear = 'ana@example.test,Fire,3/4/2090,';
+    expect(
+      said(
+        await check(
+          csv(
+            unclear,
+            'ana@example.test,Smoke, first aid,14/1/2090,',
+            'ana@example.test,Water, part 2,14/1/2090',
+          ),
+        ),
+      ),
+    ).toEqual({ 2: 'unclear_date', 3: 'unknown_course', 4: 'extra_cells' });
+    // One whose cells are in their places does tell, also when it is refused.
+    const told = csv(unclear, 'nobody@example.test,Fire,14/1/2090,');
+    expect(said(await check(told))).toEqual({ 2: 'new', 3: 'unknown_person' });
+  });
+
+  it('lets quotes tell a course and its notes from a title with a comma', async () => {
+    await person('ana@example.test');
+    await person('ben@example.test');
+    await seedCourse(w.db, org, { title: 'Fire' });
+    await seedCourse(w.db, org, { title: 'Fire, part 2' });
+    const file = [
+      'email,course,notes',
+      'ana@example.test,"Fire","part 2"',
+      'ben@example.test,Fire,part 2',
+    ].join('\n');
+    expect(said(await check(file))).toEqual({ 2: 'new', 3: 'extra_cells' });
   });
 
   it('counts the first good line, not one that is refused', async () => {

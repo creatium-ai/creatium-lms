@@ -46,6 +46,13 @@ const pairsOf = (placed: readonly Placed[]): PersonAndCourse[] =>
     person && course ? [{ userId: person.id, courseId: course.id }] : [],
   );
 
+/**
+ * The dates of a line whose course was found. On any other its cells can be out of place, as after a
+ * title that was cut at its comma, and what stands where a date should be can be anything.
+ */
+const datesIn = ({ line: { typed }, course }: Placed): string[] =>
+  course ? [typed.due, typed.ends] : [];
+
 /** Holds every line against the company as it is now. Changes nothing. */
 export async function weighLines(
   db: Database,
@@ -66,7 +73,7 @@ export async function weighLines(
   );
   return judgeAll(placed, {
     heldOf: ({ person, course }) => held.get(keyOf({ userId: person.id, courseId: course.id })),
-    dayPlace: dayPlaceIn(lines.flatMap(({ typed }) => [typed.due, typed.ends])),
+    dayPlace: dayPlaceIn(placed.flatMap(datesIn)),
     now: await databaseNow(db),
   });
 }
