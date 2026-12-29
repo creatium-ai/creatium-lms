@@ -9,13 +9,14 @@ check_app() {
   codesign --verify --deep --strict --verbose=2 "$1"
   xcrun stapler validate "$1"
   spctl --assess --type execute --verbose=4 "$1"
-  lipo "$1/Contents/MacOS/$name" -verify_arch "$2"
+  # Apple calls Intel x86_64.
+  lipo "$1/Contents/MacOS/$name" -verify_arch "${2/#x64/x86_64}"
 }
 
 sign_image() {
   local dmg="$1" result status id
   local notary=(--key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
-  codesign --force --sign "$identity" --timestamp "$dmg"
+  codesign --force --sign "$identity" ${CSC_KEYCHAIN:+--keychain "$CSC_KEYCHAIN"} --timestamp "$dmg"
   result="$(xcrun notarytool submit "$dmg" "${notary[@]}" --wait --timeout 12m --output-format json)"
   status="$(printf '%s' "$result" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')"
   # The tool can exit successfully for a rejected submission.
