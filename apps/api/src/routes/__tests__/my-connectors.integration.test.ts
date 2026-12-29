@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { googleDriveProvider } from '@open-lms/connectors/providers';
 import { startFakeGoogle, type FakeGoogle } from '@open-lms/connectors/testing';
 import { readableRecords, schema } from '@open-lms/db';
@@ -314,6 +314,19 @@ describe('after connecting', () => {
     expect(await mine(ada)).toMatchObject([
       { status: 'needs_reconnecting', problem: 'key_refused', records: 3 },
     ]);
+  });
+
+  it('does not take my sign-in to an app the company changed to while I was at Google', async () => {
+    const drive = googleDriveProvider();
+    const exchange = vi.fn(drive.finish);
+    connectors.personal = { returnUrl: RETURN_URL, providers: [{ ...drive, finish: exchange }] };
+    const back = google.approve(await urlFor(ada), 'ada');
+    google.otherApp = { clientId: 'another-client', clientSecret: 'another-secret' };
+    await saveApp(google.otherApp).expect(204);
+    const { body } = await finish(ada, back).expect(400);
+    expect(body.error.message).toContain('Connect again');
+    expect(exchange).not.toHaveBeenCalled();
+    expect(await connections()).toEqual([]);
   });
 
   it('asks me again when the company changes its app while I connect', async () => {
