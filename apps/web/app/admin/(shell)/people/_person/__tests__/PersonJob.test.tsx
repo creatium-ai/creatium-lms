@@ -52,7 +52,13 @@ it('shows courses, skills and job title before roles on a phone and protects syn
       .map((h) => h.textContent)
       .filter((name) => names.includes(name ?? '')),
   ).toEqual(names);
-  for (const text of ['On target', 'Level 2, needs 4', 'Not checked yet', 'Level 1', 'Synced']) {
+  for (const text of [
+    'Level 4, on target',
+    'Level 2, needs 4',
+    'Not checked yet',
+    'Level 1',
+    'Synced',
+  ]) {
     expect(screen.getByText(text)).toBeTruthy();
   }
   expect(screen.queryByText('Change')).toBeNull();

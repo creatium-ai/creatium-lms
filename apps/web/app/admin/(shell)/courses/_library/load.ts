@@ -23,6 +23,7 @@ export interface LibraryCard {
   pageId?: string;
   /** What it opens. Missing for a page, an outside tool, and a type newer than this build. */
   content?: FormContent;
+  assessment?: Extract<LibraryItem['content'], { kind: 'lti' }>;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
   /** What a file is. */
@@ -50,7 +51,9 @@ const courseOf = ({ courseId, coverPhoto, coverVersion }: LibraryItem) =>
   courseId ? { courseId, coverPhoto, coverVersion } : {};
 
 const contentOf = ({ content }: LibraryItem) => {
-  // There is no form for an outside tool here.
+  if (content.kind === 'lti' && content.activity === 'assessment') {
+    return { assessment: content, activity: content.activity };
+  }
   if (content.kind === 'other' || content.kind === 'lti') {
     return {};
   }

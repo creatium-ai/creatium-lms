@@ -1,4 +1,4 @@
-import { LibraryContent, type LibraryItem } from '@open-lms/contracts';
+import { LibraryContent, type LibraryItem, type LibraryListQuery } from '@open-lms/contracts';
 import { type LibraryItemRecord, type UploadedVideo } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { iso, isoOrNull, toContent } from './course-shapes.js';
@@ -41,3 +41,7 @@ export function found(item: LibraryItemRecord | undefined): LibraryItem {
   }
   return toLibraryItem(item);
 }
+
+/** An uploaded video cannot be put away. */
+export const holdsUploads = ({ kind, archived }: LibraryListQuery): boolean =>
+  !archived && (kind === undefined || kind === 'video');

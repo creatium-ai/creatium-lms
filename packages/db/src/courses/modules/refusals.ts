@@ -1,3 +1,4 @@
+import { haveSkills } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import { isWrittenSince } from '../../lesson-files/page-since.js';
 import { holdLessonFiles } from '../../lesson-files/read.js';
@@ -27,6 +28,16 @@ export function refusalOfItems(
     return { status: 'not_openable', item: closed };
   }
   return published && !canBePublished(modules) ? { status: 'not_launchable' } : undefined;
+}
+
+/** Refuses an assessment of a skill that is gone. The others are held until it is saved. */
+export async function refusalOfSkills(
+  tx: Transaction,
+  { organisationId }: CourseRow,
+  { plan: { items } }: Ready,
+): Promise<SaveModulesResult | undefined> {
+  const areThere = await haveSkills(tx, organisationId, [...items.added, ...items.changed]);
+  return areThere ? undefined : { status: 'no_such_skill' };
 }
 
 /** Refuses an item that starts to play a package and has none. */

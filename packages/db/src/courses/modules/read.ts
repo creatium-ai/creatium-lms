@@ -1,4 +1,5 @@
 import { and, asc, eq, exists, inArray, isNull } from 'drizzle-orm';
+import { courseSkillIds } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
@@ -53,6 +54,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
       item: {
         id: courseItems.id,
         position: courseItems.position,
+        skillIds: courseSkillIds,
         kind: courseItems.kind,
         title: courseItems.title,
         description: courseItems.description,

@@ -1,5 +1,7 @@
 import { ContextLaunchResponse, ErrorBody, LaunchResultResponse } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
 import { COACH_CONTENT, stored } from '@open-lms/db/testing';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -41,6 +43,22 @@ async function send(launchId: string, body: object, token?: string, options?: Ap
 const codeOf = (res: { body: unknown }) => ErrorBody.parse(res.body).error.code;
 
 describe('POST /me/launches/:launchId/result', () => {
+  it('accepts a browser score without adding or changing any skill level', async () => {
+    const { launchId } = await launched();
+    const { learnerSkillLevels: levels } = schema;
+    const read = () =>
+      w.t.db
+        .select()
+        .from(levels)
+        .where(eq(levels.userId, w.learner.userId))
+        .orderBy(levels.skillId);
+    const before = await read();
+    expect(before.length).toBeGreaterThan(0);
+    const { res } = await send(launchId, { score: 1 }, w.learner.token);
+    expect(res.status).toBe(200);
+    expect(await read()).toEqual(before);
+  });
+
   it('completes my course and answers what is stored', async () => {
     const { launchId, enrolmentId } = await launched();
 

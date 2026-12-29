@@ -13,6 +13,7 @@ export type Failure =
   | { kind: 'conflict' }
   /** The page showed a draft, and learners would get what was sent at once by now. */
   | { kind: 'published_meanwhile' }
+  | { kind: 'no_such_skill' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
   /** An uploaded file is no longer kept. Null: which lesson it is of is not known. */
@@ -40,6 +41,7 @@ export type Failure =
 
 type OfOneScreen =
   | 'published_meanwhile'
+  | 'no_such_skill'
   | 'not_in_library'
   | 'file_gone'
   | 'page_changed'

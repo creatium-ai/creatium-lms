@@ -12,6 +12,8 @@ import {
   WEB,
   type InviteWorld,
 } from '../../__tests__/invites.js';
+import { startCatcher } from '../../mail/__tests__/catcher.js';
+import { smtpMailer } from '../../mail/smtp.js';
 
 const SLUG = 'harbour';
 const COLOR = '#123456';
@@ -66,4 +68,32 @@ it('names no company address where companies have none', async () => {
   expect(mail.html).not.toContain(SLUG);
   expect(mail.html).not.toContain(COLOR);
   expect(await opened(token)).not.toHaveProperty('company');
+});
+
+it('sends an admin-requested invite without the automatic mail header', async () => {
+  const catcher = await startCatcher();
+  const mailer = smtpMailer({
+    host: '127.0.0.1',
+    port: catcher.port,
+    secure: false,
+    from: 'no-reply@lms.test',
+  });
+  try {
+    const email = anAddress();
+    const response = await as(w, w.admin, { mailer })
+      .post('/invites')
+      .send({ emails: [email] });
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ results: [{ mail: 'sent' }] });
+    expect(catcher.mails).toMatchObject([
+      {
+        recipients: [email],
+        autoSubmitted: '',
+        parts: { 'text/plain': expect.stringContaining(`${WEB}/${SLUG}/invite/`) },
+      },
+    ]);
+  } finally {
+    mailer.close();
+    await catcher.close();
+  }
 });

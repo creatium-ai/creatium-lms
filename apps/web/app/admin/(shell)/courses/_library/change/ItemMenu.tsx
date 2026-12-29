@@ -42,7 +42,7 @@ export function ItemMenu(props: ItemMenuProps): JSX.Element {
       <Menu
         label={actionsFor(item.title)}
         items={[
-          ...(item.content || item.pageId ? [entry('edit')] : []),
+          ...(item.content || item.pageId || item.assessment ? [entry('edit')] : []),
           ...fileEntries(props),
           entry(archived ? 'restore' : 'archive'),
         ]}

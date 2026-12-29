@@ -5,6 +5,7 @@ import {
   notInLibrary,
   pageChanged,
   PUBLISHED_MEANWHILE,
+  SKILL_REMOVED,
   toolRefused,
   toolsOff,
 } from '../_copy/reasons';
@@ -82,6 +83,17 @@ const conflictText = (isLive: boolean): string =>
     ? 'This was refused. A published course needs something to open, and each video in it needs its length. Put that right, then save again.'
     : 'This was refused. Check the modules and lessons, then save again.';
 
+const REASONS: Partial<Record<Failure['kind'], string>> = {
+  signed_out:
+    'Your session has ended. Sign in again in another tab, then save again here. What you changed is still here.',
+  forbidden: 'You can no longer change this course. Your roles may have changed.',
+  gone: 'This course is no longer there. Someone may have deleted it.',
+  no_such_skill: SKILL_REMOVED,
+  published_meanwhile: PUBLISHED_MEANWHILE,
+  unreachable:
+    'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.',
+};
+
 /** Why the modules were not saved. Nothing here asks for a reload: what was changed stays. */
 export function contentFailure(failure: Failure, isLive: boolean): string {
   if ('title' in failure) {
@@ -90,25 +102,12 @@ export function contentFailure(failure: Failure, isLive: boolean): string {
   switch (failure.kind) {
     case 'conflict':
       return conflictText(isLive);
-    case 'published_meanwhile':
-      return PUBLISHED_MEANWHILE;
     case 'choice_expired':
       return CHOICE_EXPIRED;
-    case 'unreachable':
-      return 'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.';
     default:
-      return otherFailure(failure);
-  }
-}
-function otherFailure(failure: Failure): string {
-  switch (failure.kind) {
-    case 'signed_out':
-      return 'Your session has ended. Sign in again in another tab, then save again here. What you changed is still here.';
-    case 'forbidden':
-      return 'You can no longer change this course. Your roles may have changed.';
-    case 'gone':
-      return 'This course is no longer there. Someone may have deleted it.';
-    default:
-      return 'Something went wrong on our side, and your changes may not be saved. Save again: nothing is added twice.';
+      return (
+        REASONS[failure.kind] ??
+        'Something went wrong on our side, and your changes may not be saved. Save again: nothing is added twice.'
+      );
   }
 }

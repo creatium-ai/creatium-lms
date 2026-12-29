@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { theModules } from '../../../../../../test/modules';
 import type { Course } from '../../../../../_api/course-shape';
@@ -35,6 +35,16 @@ describe('saving the modules', () => {
   it('sends nothing that is not a list of modules', async () => {
     expect(await saveCourseModules(COURSE_ID, { modules: 'all' })).toEqual({ kind: 'conflict' });
     expect(saveModules).not.toHaveBeenCalled();
+  });
+
+  it('asks the author to check skills when a selected skill was removed', async () => {
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['skillIds'] });
+    const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
+    assert(result.kind === 'no_such_skill');
+    expect(contentFailure(result, false)).toBe(
+      'A skill was removed. Check the skills and save again.',
+    );
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('names the item that the library no longer offers', async () => {
@@ -75,7 +85,9 @@ describe('saving the modules', () => {
     const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
     expect(result).toEqual({ kind: 'gone' });
   });
+});
 
+describe('saving lessons that open outside tools', () => {
   it.each([
     ['content.toolId', { content: { kind: 'lti', toolId: COURSE_ID } }],
     ['content.url', { content: { kind: 'lti', toolId: COURSE_ID, url: 'http://t.example/' } }],
@@ -106,7 +118,9 @@ describe('saving the modules', () => {
     });
     expect(toolsOff('First call')).toContain('“First call”');
   });
+});
 
+describe('saving after someone else changed the course', () => {
   it.each(['modules_changed', 'published_meanwhile'] as const)(
     'passes on %s, and drops nothing',
     async (kind) => {

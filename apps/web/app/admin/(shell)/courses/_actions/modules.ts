@@ -8,6 +8,7 @@ import {
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import type { ApiFailure } from '../../../../_api/admin-call';
 import { fetchModules, saveModules, type ModulesResult } from '../../../../_api/course-modules';
 import type { CourseModules } from '../../../../_api/course-shape';
 import { fetchCourses } from '../../../../_api/courses';
@@ -36,6 +37,9 @@ function itemAt(path: string, sent: SaveModulesBody | undefined): SavedItem | un
 const titleAt = (path: string, sent: SaveModulesBody | undefined): string | null =>
   itemAt(path, sent)?.title ?? null;
 
+const missingSkill = (failure: ApiFailure) =>
+  failure.kind === 'conflict' && failure.paths?.includes('skillIds');
+
 /** The lesson whose tool the API refused. One from the library has its tool from there. */
 function refusedTool(
   { paths }: { paths: readonly string[] },
@@ -59,6 +63,9 @@ function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer 
   const file = goneFile(result);
   if (file !== undefined) {
     return { kind: 'file_gone', title: titleAt(file, sent) };
+  }
+  if (missingSkill(result)) {
+    return { kind: 'no_such_skill' };
   }
   if (expiredChoice(result)) {
     return { kind: 'choice_expired' };

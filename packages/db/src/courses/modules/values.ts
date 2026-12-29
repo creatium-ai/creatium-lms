@@ -1,3 +1,4 @@
+import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
 import {
   linkColumns,
@@ -15,7 +16,8 @@ export type CourseItemKindName = CourseItemRow['kind'];
 
 /** What an item plays. */
 export type ItemContentValues = Omit<PlacedContent, 'kind'> &
-  LinkShown & {
+  LinkShown &
+  Selection & {
     kind: CourseItemKindName;
     /** A page has one, and a SCORM package can: what is written around it. */
     pageId?: string | null;
@@ -41,6 +43,7 @@ export function itemColumns({
   videoId = null,
   ...content
 }: ItemContentValues) {
+  const skillIds = selected({ kind, ...content });
   return {
     ...placedColumns({ kind, ...content }),
     ...linkColumns(content),
@@ -48,6 +51,7 @@ export function itemColumns({
     pageId,
     fileId,
     videoId,
+    ...(skillIds.length > 0 && { skillIds }),
   };
 }
 
@@ -102,7 +106,7 @@ export function closedItem(
 }
 
 /** What an author sets on an item. */
-export interface ItemValues {
+export interface ItemValues extends Selection {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
@@ -117,7 +121,7 @@ export interface ItemValues {
   /** Only a tool has one: the tool its address belongs to. */
   ltiToolId: string | null;
   ltiParams?: string | null;
-  /** Only a link has one: what someone does there. */
+  /** What someone does at a link or an assessment tool. */
   activity: LinkActivityName | null;
   /** Only a link can open in a frame. */
   openIn: LinkOpeningName;

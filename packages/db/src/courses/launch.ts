@@ -162,7 +162,7 @@ export const LAUNCHED_AGAIN: SQL = sql`
   last_activity_at = greatest(attempts.last_activity_at, now()),
   -- A new player counts from the credited time, and an older player's reports stop counting.
   state = case when ${playsAnother(sql`excluded.state->>'videoId'`)} then ${STARTED_OVER}
-    else attempts.state end - 'watchedSeconds' || excluded.state,
+    else attempts.state end - 'watchedSeconds' - 'reportSequence' || excluded.state,
   progress = greatest(attempts.progress, excluded.progress),
   completed_at = coalesce(attempts.completed_at, excluded.completed_at)`;
 

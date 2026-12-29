@@ -46,6 +46,8 @@ export const CHANGED_MEANWHILE =
 
 export const LOOK_AGAIN = 'Someone changed the lessons. Look again, then publish.';
 
+export const SKILL_REMOVED = 'A skill was removed. Check the skills and save again.';
+
 /** Nobody publishes what they could not look at. */
 export const UNREAD =
   'What is in this course could not be loaded, so it cannot be published right now. Nothing is lost.';
@@ -60,6 +62,7 @@ const ALWAYS = {
   forbidden:
     'You can no longer do this. Your roles may have changed. Reload to see what you can do.',
   gone: 'This course no longer exists. It may have been deleted.',
+  no_such_skill: SKILL_REMOVED,
   changed_meanwhile: CHANGED_MEANWHILE,
   published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:

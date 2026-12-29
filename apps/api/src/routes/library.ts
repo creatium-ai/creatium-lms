@@ -28,7 +28,7 @@ import { requireOpenTool } from './course-content.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
 import { toFileValues } from './file-values.js';
 import { noSuchPage, withItsParts } from './library-refusals.js';
-import { found, toEntry } from './library-shapes.js';
+import { found, holdsUploads, toEntry } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
@@ -66,10 +66,6 @@ async function requirePage(
     throw noSuchPage();
   }
 }
-
-/** An uploaded video cannot be put away. */
-const holdsUploads = ({ kind, archived }: LibraryListQuery): boolean =>
-  !archived && (kind === undefined || kind === 'video');
 
 function registerList(api: Api, db: () => Database): void {
   api.route({

@@ -10,6 +10,8 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
+import { type AuditActor, type Transaction } from '../audit.js';
+import { librarySkillIds } from '../assessment-skills.js';
 import { hasText } from '../search-text.js';
 import { notDeletedIn } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
@@ -44,7 +46,7 @@ const usedInCourses = sql<number>`(
   join courses c on c.id = used.course_id and ${notDeletedIn('c')}
   where used.library_item_id = library_items.id and used.removed_at is null)`;
 
-const record = { ...getTableColumns(libraryItems), usedInCourses };
+const record = { ...getTableColumns(libraryItems), usedInCourses, skillIds: librarySkillIds };
 const itsFile = eq(lessonFiles.id, libraryItems.fileId);
 
 const LABELLED = ['video', 'coach', 'roleplay'] as const;
@@ -65,6 +67,30 @@ function isShownAs(kind: LibraryKindName) {
 
 export const inLibrary = (organisationId: string, id: string) =>
   and(eq(libraryItems.id, id), eq(libraryItems.organisationId, organisationId));
+
+/** The item as it is, held until the transaction ends. */
+export async function held(tx: Transaction, actor: AuditActor, id: string) {
+  const [item] = await tx
+    .select()
+    .from(libraryItems)
+    .where(inLibrary(actor.organisationId, id))
+    .for('update');
+  if (!item) {
+    return undefined;
+  }
+  // The lock may have waited for an edit. Read its committed skill links in a fresh statement.
+  const skillIds =
+    item.kind === 'lti' && item.activity === 'assessment' ? await heldSkillIds(tx, id) : [];
+  return { ...item, skillIds };
+}
+
+async function heldSkillIds(tx: Transaction, id: string) {
+  const [row] = await tx
+    .select({ skillIds: librarySkillIds })
+    .from(libraryItems)
+    .where(eq(libraryItems.id, id));
+  return row.skillIds;
+}
 
 export async function findLibraryItem(
   db: Database,
