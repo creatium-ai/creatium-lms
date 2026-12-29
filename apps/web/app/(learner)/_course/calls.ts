@@ -6,10 +6,12 @@ import {
   captionsAddress,
   confirmFinished,
   launchItem,
+  launchPractice,
   mediaAddress,
   readItemPage,
   readOutline,
   renewPlayback,
+  sendLaunchResult,
   sendProgress,
 } from '../_client/learner-api';
 import { coverOf } from '../_courses/cover';
@@ -26,6 +28,9 @@ export interface LessonCalls {
   confirmFinished: typeof confirmFinished;
   sendProgress: typeof sendProgress;
   renewPlayback: typeof renewPlayback;
+  /** Opens a coach or a roleplay. */
+  launchPractice: typeof launchPractice;
+  sendLaunchResult: typeof sendLaunchResult;
   /** The uploaded video itself. */
   mediaAddress: typeof mediaAddress;
   captionsAddress(playback: Playback, language: CaptionLanguage): string;
@@ -50,6 +55,8 @@ export const LEARNER_CALLS: LessonCalls = {
   confirmFinished,
   sendProgress,
   renewPlayback,
+  launchPractice,
+  sendLaunchResult,
   mediaAddress,
   captionsAddress: ({ videoId }, language) => captionsAddress(videoId, language),
   stillAddress: (id) => `/learner-api/media/courses/${encodeURIComponent(id)}/preview`,

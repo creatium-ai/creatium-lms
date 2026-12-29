@@ -3,7 +3,8 @@
 import type { ContextLaunchResponse } from '@open-lms/contracts';
 import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
 import { useCallback, useRef, useState, type JSX } from 'react';
-import { isTransient, launchPractice, type ClientFailure } from '../_client/learner-api';
+import { isTransient, type ClientFailure } from '../_client/learner-api';
+import { useCalls } from '../_course/calls';
 import { Actions, Lines, Panel } from '../_course/CourseView.styles';
 import { LessonMark } from '../_course/LessonMark';
 import { useLessonFrame } from '../_course/look';
@@ -36,6 +37,7 @@ function usePracticeStart({ course, refresh, fail }: LivePlayable) {
   const [status, setStatus] = useState<Status>('idle');
   const busy = useRef(false);
   const leaveStale = useFreshAfterLeaving();
+  const { launchPractice } = useCalls();
   const courseId = course.course.id;
   const refused = useCallback(
     async (failure: ClientFailure) => {
@@ -65,7 +67,7 @@ function usePracticeStart({ course, refresh, fail }: LivePlayable) {
     const origin = frameOrigin(result.data.launchUrl, window.location.origin);
     setOpen(origin === null ? null : { launch: result.data, origin });
     setStatus(origin === null ? 'unavailable' : 'idle');
-  }, [courseId, refused, leaveStale]);
+  }, [launchPractice, courseId, refused, leaveStale]);
   const close = useCallback(() => {
     setOpen(null);
     void refresh();

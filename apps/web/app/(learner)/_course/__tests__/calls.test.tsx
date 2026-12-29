@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { attemptProgress, playback, uploadedLaunch } from '../../../../test/learning';
+import { attemptProgress, LAUNCH_ID, playback, uploadedLaunch } from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { changed, done, inOrder, itemAnswer, ITEMS, only, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
@@ -20,11 +20,16 @@ vi.mock('../../_player/takeover', async () => ({
   openTabChannel: () => null,
 }));
 
-const PATHS = { signInPath: null, signOutPath: null };
 const PICTURE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
 const ELSEWHERE = '/elsewhere';
+const PATHS = { signInPath: `${ELSEWHERE}/sign-in`, signOutPath: null };
 const attempt = attemptProgress();
 const saved = { ok: true, data: attempt } as const;
+const refused = (code: string, status: number) => ({
+  ok: false as const,
+  failure: { code, status, requestId: null },
+});
+const COACH_SITE = 'https://coach.example.org';
 
 /** Calls that are none of a learner's: each address and each answer is from another place. */
 const others = (): LessonCalls => ({
@@ -34,6 +39,14 @@ const others = (): LessonCalls => ({
   confirmFinished: vi.fn(async () => saved),
   sendProgress: vi.fn(async () => saved),
   renewPlayback: vi.fn<LessonCalls['renewPlayback']>(),
+  launchPractice: vi.fn(async () => ({
+    ok: true as const,
+    data: { launchId: LAUNCH_ID, launchUrl: `${COACH_SITE}/session`, signedPacket: null },
+  })),
+  sendLaunchResult: vi.fn(async () => ({
+    ok: true as const,
+    data: { attempt, score: null, recordedAt: '2026-12-05T10:00:00.000Z' },
+  })),
   mediaAddress: () => `${ELSEWHERE}/video`,
   captionsAddress: (_playback, language) => `${ELSEWHERE}/captions/${language}`,
   stillAddress: (id) => `${ELSEWHERE}/still/${id}`,
@@ -59,8 +72,9 @@ const press = (name: string | RegExp) =>
   });
 const as = (itemId: string, over: Partial<MyItem>) =>
   changed(outline(), (item) => (item.id === itemId ? ({ ...item, ...over } as MyItem) : item));
+// What a coach or a roleplay is framed from is its own site, wherever it was opened.
 const addresses = () =>
-  [...document.querySelectorAll('[href], [src], [action]')].flatMap((element) =>
+  [...document.querySelectorAll('[href], [src]:not(iframe), [action]')].flatMap((element) =>
     ['href', 'src', 'action'].flatMap((name) => element.getAttribute(name) ?? []),
   );
 
@@ -127,6 +141,48 @@ describe('lessons with calls that are not a learner’s own', () => {
     expect(calls.sendProgress).toHaveBeenCalled();
   });
 
+  it.each([
+    { kind: 'coach', start: 'Start coaching', ends: 'coach:session-ended' },
+    { kind: 'roleplay', start: 'Start roleplay', ends: 'creatium:roleplay:completed' },
+  ] as const)('opens a $kind through them and saves how it ended', async (practice) => {
+    const calls = others();
+    vi.mocked(calls.sendLaunchResult)
+      .mockResolvedValueOnce(refused('unauthenticated', 401))
+      .mockResolvedValueOnce(refused('not_found', 404));
+    const { kind, start, ends } = practice;
+    await show(
+      calls,
+      as(ITEMS.pricing, { kind, completion: { rule: 'on_result' } }),
+      ITEMS.pricing,
+    );
+    await press(start);
+    expect(calls.launchPractice).toHaveBeenCalledExactlyOnceWith(ITEMS.pricing);
+
+    const source = document.querySelector('iframe')?.contentWindow;
+    await act(async () => {
+      const data = { type: ends, data: {} };
+      window.dispatchEvent(new MessageEvent('message', { data, origin: COACH_SITE, source }));
+    });
+    expect(calls.sendLaunchResult).toHaveBeenCalledExactlyOnceWith(LAUNCH_ID, {});
+    const signIn = screen.getByRole('link', { name: 'Sign in in a new tab' });
+    expect(signIn.getAttribute('href')).toMatch(/returnTo=%2Felsewhere%2Fhome$/);
+    await press('Save again');
+    expect(screen.getByRole('link', { name: /^Open The other place/ })).toBeTruthy();
+  });
+
+  it.each(['not_enrolled', 'access_ended', 'course_not_published'])(
+    'leads to their place when the course ends meanwhile: %s',
+    async (code) => {
+      const calls = others();
+      vi.mocked(calls.launchItem).mockResolvedValue(refused(code, 403));
+      await show(calls, outline(), ITEMS.objections);
+      await press('Play video');
+
+      const link = screen.getByRole('link', { name: 'Back to The other place' });
+      expect(link.getAttribute('href')).toBe(`${ELSEWHERE}/home`);
+    },
+  );
+
   it('leads from a locked lesson to the one that opens', async () => {
     await show(others(), inOrder(), ITEMS.game);
     expect(screen.getByRole('link', { name: /^Go to / })).toBeTruthy();
@@ -163,7 +219,7 @@ it('has no player that asks past them', () => {
     `import \\{[^}]*\\b(${names})\\b[^}]*\\} from '[^']*(learner-api|_ui/routes|cover)'|/learner-api/`,
   );
   const own = new Set(['calls.ts', 'use-course.ts', 'CourseView.tsx']);
-  const asking = ['..', '../../_player'].flatMap((folder) =>
+  const asking = ['..', '../../_player', '../../_practice'].flatMap((folder) =>
     readdirSync(join(__dirname, folder))
       .filter((name) => /\.tsx?$/.test(name) && !own.has(name))
       .filter((name) => direct.test(readFileSync(join(__dirname, folder, name), 'utf8'))),
