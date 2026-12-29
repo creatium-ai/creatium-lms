@@ -1,0 +1,6 @@
+# A list of its own: React Native needs short, flat folders, and no server image should carry it.
+packages:
+  - .
+nodeLinker: hoisted
+ignoredBuiltDependencies:
+  - esbuild

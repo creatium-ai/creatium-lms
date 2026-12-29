@@ -1,5 +1,7 @@
 packages:
   - apps/*
+  # The phone app keeps a package list of its own, so no server image carries React Native.
+  - '!apps/mobile'
   - packages/*
   - e2e
 onlyBuiltDependencies:

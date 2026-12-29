@@ -1,0 +1,44 @@
+name: Phone app
+on:
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/contracts/desktop*.mjs'
+      - 'eslint.config.mjs'
+      - '.github/workflows/mobile-test.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/contracts/desktop*.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phone-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  phone-app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      # The app is not in the workspace. It borrows the lint rules from it.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: apps/mobile
+      - name: Only licenses that fit ours
+        run: node ../../scripts/check-licenses.mjs
+        working-directory: apps/mobile
+      - run: pnpm lint && pnpm typecheck && pnpm test
+        working-directory: apps/mobile
+      - name: Bundle for both phones
+        run: pnpm exec expo export --platform android --platform ios
+        working-directory: apps/mobile
