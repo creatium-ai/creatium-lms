@@ -24,8 +24,7 @@ export async function previewVideo(
 ): Promise<PreviewVideo | undefined> {
   const { organisationId } = asked;
   const found = await previewItem(tx, asked);
-  // A lesson in a module has no file of its own yet.
-  const videoId = found.status === 'found' && found.item === null ? found.course.videoId : null;
+  const videoId = found.status === 'found' ? (found.item ?? found.course).videoId : null;
   const file = videoId && (await videoFiles(tx, organisationId, [videoId])).get(videoId);
   if (!file || file.state !== 'ready') {
     return undefined;
