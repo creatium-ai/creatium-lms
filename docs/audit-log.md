@@ -78,6 +78,8 @@ within 30 minutes of the first save count as one version. Restoring always start
 The LMS keeps up to 50 earlier versions for up to 90 days after replacement, with their
 pictures. A deleted course hides them until it is restored. Once it is deleted for good
 nobody can open them, and the cleanup removes them with the page.
+The LMS also removes versions when a lesson leaves its course or a library item changes
+from a page to another kind of content.
 Versions belong to the company and stay out of personal data exports. Deleting a writer's
 account removes their name from the history.
 

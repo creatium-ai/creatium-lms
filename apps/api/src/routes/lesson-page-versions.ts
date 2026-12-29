@@ -8,12 +8,23 @@ import {
   SavedPage,
 } from '@open-lms/contracts';
 import { type Database, findPageVersion, pageVersions, savePage } from '@open-lms/db';
+import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { noSuchPage, saved, written } from './lesson-pages.js';
 
 const access = 'courses.manage';
 const path = '/lesson-pages/:pageId/versions';
 const one = path + '/:versionId';
+
+function readForRestore(doc: unknown) {
+  const input = PageDocInput.safeParse(doc);
+  if (!input.success) {
+    // Only a readable version can conflict with today's rules for saving a page.
+    PageVersion.parse({ doc });
+    throw new ApiError('conflict', 'This version no longer meets the rules for saving a page');
+  }
+  return written(input.data);
+}
 
 function registerRestore(api: Api, db: () => Database): void {
   api.route({
@@ -26,8 +37,7 @@ function registerRestore(api: Api, db: () => Database): void {
     errors: ['not_found', 'page_changed', 'conflict'],
     handler: async ({ principal, params, body }) => {
       const page = { id: params.pageId, revision: body.revision };
-      const read = (doc: unknown) => written(PageDocInput.parse(doc));
-      const restore = { versionId: params.versionId, read };
+      const restore = { versionId: params.versionId, read: readForRestore };
       return saved(await savePage(db(), principal.organisationId, page, restore, principal.id));
     },
   });
