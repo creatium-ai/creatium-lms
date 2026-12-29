@@ -19,8 +19,7 @@ export function destination(origin: string, value: string, top = true): Route {
 const endpoint = '/protocol/openid-connect/';
 
 function signInForm(url: URL, from: string, origin: string) {
-  // The page posts itself at once, and Android can still name the page before it. That the last page
-  // of the LMS was its sign-in is kept in `until`.
+  // Android can still name the page before the sign-in. `until` says that the sign-in came last.
   if (webUrl(from)?.origin !== origin) {
     return false;
   }
@@ -44,8 +43,12 @@ function session(origin: string) {
   let until = 0;
   let hosted = '';
   let logout = false;
+  let left = { host: '', until: 0 };
 
   function record(path: string, now: number) {
+    if (hosted) {
+      left = { host: hosted, until: now + 5000 };
+    }
     hosted = '';
     logout = path === '/auth/sign-out';
     until = logout || path === '/auth/sign-in' ? now + 600000 : 0;
@@ -72,12 +75,26 @@ function session(origin: string) {
     const url = webUrl(value);
     return !!url && (url.origin === origin || (now < until && url.origin === hosted));
   }
-  return { record, allows, trusted };
+
+  // The notice that a page started comes late, often after the next page was let through. So it can
+  // begin a sign-in but never end one, and the server just left is not opened in the browser.
+  function started(value: string, now = Date.now()): Route {
+    const url = webUrl(value);
+    if (url?.origin === origin) {
+      if (now >= until && url.pathname.startsWith('/auth/sign-')) {
+        record(url.pathname, now);
+      }
+      return 'inside';
+    }
+    const known = trusted(value, now) || (!!url && url.origin === left.host && now < left.until);
+    return known ? 'inside' : destination(origin, value);
+  }
+  return { record, allows, trusted, started };
 }
 
 export function navigation(address: string) {
   const origin = new URL(address).origin;
-  const { record, allows, trusted } = session(origin);
+  const { record, allows, trusted, started } = session(origin);
   function visit(value: string, top?: boolean, now = Date.now(), postFrom?: string): Route {
     const route = destination(origin, value, top);
     if (top === false || route === 'blocked') {
@@ -90,7 +107,7 @@ export function navigation(address: string) {
     }
     return allows(url, now, postFrom) ? 'inside' : 'browser';
   }
-  return { visit, trusted, origin };
+  return { visit, trusted, started, origin };
 }
 
 export function back(canGoBack: boolean, goBack: () => void) {

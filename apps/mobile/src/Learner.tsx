@@ -66,7 +66,7 @@ function events(page: Page): WebViewProps {
     },
     onLoadStart: ({ nativeEvent: { url } }) => {
       // Also check history changes and native loads of the initial source.
-      const route = guard.visit(url);
+      const route = guard.started(url);
       if (route !== 'inside') {
         view.current?.stopLoading();
         if (route === 'browser') {

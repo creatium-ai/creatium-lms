@@ -102,6 +102,26 @@ test('Android may still name the page before the sign-in, but another page ends 
   assert.equal(guard.visit(action, true, 1, home), 'inside');
 });
 
+test('a late notice of a page neither ends a sign-in nor opens the browser', () => {
+  const guard = navigation(home);
+  const action = start + 'auth?lms_company=team-1';
+  guard.visit(signIn, true, 0);
+  assert.equal(guard.started(home, 1), 'inside');
+  assert.equal(guard.visit(action, true, 2, signIn), 'inside');
+  assert.equal(guard.started(signIn, 3), 'inside');
+  assert.equal(guard.started(action, 4), 'inside');
+  guard.visit(origin + '/auth/callback?code=1', true, 5);
+  assert.equal(guard.started(action, 6), 'inside');
+  assert.equal(guard.started(action, 6000), 'browser');
+  assert.equal(guard.visit(action, true, 7, signIn), 'browser');
+});
+
+test('a sign-in opened as the first page can still go on to its server', () => {
+  const guard = navigation(home);
+  guard.started(signIn, 0);
+  assert.equal(guard.visit(auth, true, 1), 'inside');
+});
+
 test('a redirect must return to the exact LMS origin including its port', () => {
   const guard = navigation(origin + ':8443/team-1');
   guard.visit(origin + ':8443/auth/sign-in');
