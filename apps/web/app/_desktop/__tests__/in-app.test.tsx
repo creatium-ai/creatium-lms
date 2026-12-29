@@ -22,7 +22,7 @@ it.each(['Windows NT', 'Macintosh'])('offers the page link inside the app on %s'
   const admin = os === 'Windows NT';
   const page = admin ? link.replace('/settings/', '/admin/settings/general/') : link;
   const props = { company, address, link: page, initial, admin, visible: true };
-  const test = { test: true as const, name: 'Sample LMS', bytes: 1234, version: '0.1.0' };
+  const test = { test: true as const, name: 'LMS', bytes: 1234, version: '0.1.0', build: 'abc' };
   render(
     <MakerProvider>
       <Download {...props} files={admin ? test : files}>

@@ -1,6 +1,12 @@
 import 'server-only';
+import { SIGN_IN_PATH } from '../_auth/session';
+import { isSameOrigin } from '../learner-api/learner-route';
 import { unavailable } from './company';
 import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS } from './links';
+
+export function checkRequest(request: Request) {
+  return request.method === 'GET' && isSameOrigin(request) ? null : unavailable(403);
+}
 
 function wantsPage(request: Request) {
   return request.headers
@@ -46,7 +52,7 @@ async function startFile(body: ReadableStream<Uint8Array>, headers: Headers) {
 
 function message({ status, headers }: Response) {
   if (status === 409) {
-    return 'There is a newer version.';
+    return 'This download has changed. Open the page again.';
   }
   if (status === 429) {
     return 'Too many downloads. ' + retry(Number(headers.get('retry-after')));
@@ -57,6 +63,34 @@ function message({ status, headers }: Response) {
   return null;
 }
 
+function explain({ status, headers }: Response, reason: string, href: string, label: string) {
+  const page = `<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desktop app</title><main><p>${reason}</p>
+<a href="${href}">${label}</a></main></html>`;
+  headers.set('Content-Type', 'text/html; charset=utf-8');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+  return new Response(page, { status, headers });
+}
+
+export function downloadRefusal(
+  request: Request,
+  reason: 'signed_out' | 'disabled',
+  admin: boolean,
+) {
+  const response = unavailable(403);
+  if (!wantsPage(request)) {
+    return response;
+  }
+  if (reason === 'disabled') {
+    return explain(response, 'This download is turned off.', '/settings', 'Back to settings');
+  }
+  const returnTo = admin ? ADMIN_DOWNLOADS : LEARNER_DOWNLOADS;
+  const href = SIGN_IN_PATH + '?' + new URLSearchParams({ returnTo });
+  return explain(response, 'Sign in again to download the app.', href, 'Sign in');
+}
+
 export async function downloadAnswer(request: Request, response: Response, admin: boolean) {
   if (!wantsPage(request)) {
     return response;
@@ -65,17 +99,6 @@ export async function downloadAnswer(request: Request, response: Response, admin
     response = await startFile(response.body, response.headers).catch(() => unavailable(502));
   }
   const reason = message(response);
-  if (!reason) {
-    return response;
-  }
-  const { status, headers } = response;
   const back = admin ? ADMIN_DOWNLOADS : LEARNER_DOWNLOADS;
-  const page = `<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Desktop app</title><main><p>${reason}</p>
-<a href="${back}">Back to downloads</a></main></html>`;
-  headers.set('Content-Type', 'text/html; charset=utf-8');
-  headers.set('X-Content-Type-Options', 'nosniff');
-  headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
-  return new Response(page, { status, headers });
+  return reason ? explain(response, reason, back, 'Back to downloads') : response;
 }

@@ -114,6 +114,35 @@ it('counts attempts across platforms per person', async () => {
 const browser = (accept = 'text/html,application/xhtml+xml,*/*;q=0.8') =>
   get('windows', id, undefined, accept);
 
+it('offers sign-in only for an ended session on a same-origin page', async () => {
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
+  const response = await browser();
+  expect(response.status).toBe(403);
+  const page = await response.text();
+  expect(page).toContain('Sign in again to download the app.');
+  expect(page).toContain('href="/auth/sign-in?returnTo=%2Fsettings%2Fdesktop"');
+  expect(await (await get()).text()).toBe('');
+  const other = await get('windows', id, undefined, 'text/html', 'cross-site');
+  expect(other.status).toBe(403);
+  expect(await other.text()).toBe('');
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'company_changed' });
+  expect(await (await browser()).text()).toBe('');
+  expect(mirror).not.toHaveBeenCalled();
+});
+
+it('explains disabled downloads only when the company setting is known', async () => {
+  vi.mocked(loadBrand).mockResolvedValueOnce({ ...brand, isUnread: true });
+  expect(await (await browser()).text()).toBe('');
+  vi.mocked(loadBrand).mockResolvedValue({ ...brand, desktopApp: undefined });
+  const response = await browser();
+  expect(response.status).toBe(403);
+  const page = await response.text();
+  expect(page).toContain('This download is turned off.');
+  expect(page).toContain('href="/settings"');
+  expect(await (await get()).text()).toBe('');
+  expect(mirror).not.toHaveBeenCalled();
+});
+
 it('sends the learner back without fetching a replacement file', async () => {
   vi.mocked(release).mockReturnValue({
     ...files,
@@ -125,7 +154,7 @@ it('sends the learner back without fetching a replacement file', async () => {
   expect(response.headers.has('content-disposition')).toBe(false);
   expect(response.headers.get('content-type')).toContain('text/html');
   const page = await response.text();
-  expect(page).toContain('There is a newer version.');
+  expect(page).toContain('This download has changed. Open the page again.');
   expect(page).toContain('href="/settings/desktop"');
 });
 

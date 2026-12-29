@@ -133,7 +133,7 @@ it.each(['windows', 'apple', 'intel'] as const)(
     expect(setup.getAttribute('href')).toBe('yourlms://setup?site=' + encodeURIComponent(address));
     const heading = screen.getByRole('heading', { name: 'Example School for desktop' });
     const icon = heading.querySelector('img')!;
-    expect(icon.src).toBe(new URL(company.icon, document.baseURI).href);
+    expect(icon.src).toBe(new URL(company.icon + '&lms=school', document.baseURI).href);
     fireEvent.error(icon);
     expect(heading.querySelector('svg')).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
@@ -173,7 +173,7 @@ it('keeps the setup state free of any release, visibility or email controls', ()
 
 it('offers the guarded Windows file only to admins and never offers to share it', () => {
   vi.mocked(device).mockResolvedValue('windows');
-  const test = { test: true as const, name: 'Sample LMS', bytes: 12345678, version: '0.1.0' };
+  const test = { test: true as const, name: 'LMS', bytes: 1234, version: '0.1.0', build: 'abc' };
   const props = { company, files: test, address, link, visible: true };
   const page = render(
     <MakerProvider>
@@ -185,7 +185,7 @@ it('offers the guarded Windows file only to admins and never offers to share it'
   expect(screen.getByText('Test version')).toBeTruthy();
   expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.getByRole('link', { name: 'Download for Windows' }).getAttribute('href')).toBe(
-    '/admin/settings/general/desktop/test?company=school',
+    '/admin/settings/general/desktop/test?company=school&build=abc',
   );
   page.rerender(
     <MakerProvider>

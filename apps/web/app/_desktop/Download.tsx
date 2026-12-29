@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { BookIcon, CalendarIcon, ChevronLeftIcon, SearchIcon } from '@open-lms/maker-ui';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
+import { forLms } from '../_lms/page-param';
 import { device, type Device } from './device';
 import { Files } from './Files';
 import type { Release } from './release';
@@ -115,13 +116,14 @@ function Choices({ platform, files, company, address, link, admin, canEmail }: A
 
 function Actions(props: ActionProps) {
   const { files, company } = props;
+  const icon = company.icon && forLms(company.icon, company.id);
   const test = 'test' in files;
   return (
     <div className={s.actions}>
       <div>
         {test ? <strong className={s.badge}>Test version</strong> : null}
         <h2>
-          <CompanyIcon key={company.icon} icon={company.icon} />
+          <CompanyIcon key={icon} icon={icon} />
           {company.name ?? files.name ?? 'Your LMS'} for desktop
         </h2>
         <p>Your courses, reminders and due dates in one app.</p>

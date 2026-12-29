@@ -1,12 +1,11 @@
 import { loadBrand } from '../../../_api/brand';
 import { loadMe } from '../../../_api/me';
-import { downloadAnswer } from '../../../_desktop/answer';
+import { checkRequest, downloadAnswer, downloadRefusal } from '../../../_desktop/answer';
 import { checkDownload, desktopHome, unavailable } from '../../../_desktop/company';
 import { fromMirror } from '../../../_desktop/mirror';
 import { release } from '../../../_desktop/release';
 import { decidePage } from '../../../admin/_guard/decide';
 import { entryByKey } from '../../../admin/_menu/menu';
-import { isSameOrigin } from '../../learner-route';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,18 +13,24 @@ function supported(platform: string) {
   return platform === 'windows' || platform === 'apple' || platform === 'intel';
 }
 
-async function downloadBrand(admin: boolean) {
+async function downloadBrand(request: Request, admin: boolean) {
   const brand = await loadBrand();
-  return brand.isUnread || (!admin && !brand.desktopApp) ? null : brand;
+  if (brand.isUnread) {
+    return unavailable(403);
+  }
+  return !admin && !brand.desktopApp ? downloadRefusal(request, 'disabled', admin) : brand;
 }
 
 export async function GET(request: Request, context: { params: Promise<{ platform: string }> }) {
-  if (request.method !== 'GET' || !isSameOrigin(request)) {
-    return unavailable(403);
+  const blocked = checkRequest(request);
+  if (blocked) {
+    return blocked;
   }
   const session = await loadMe();
   if (session.kind !== 'ok') {
-    return unavailable(403);
+    return session.kind === 'signed_out'
+      ? downloadRefusal(request, session.kind, false)
+      : unavailable(403);
   }
   const admin = decidePage(session, entryByKey('general')).kind === 'allow';
   const { platform } = await context.params;
@@ -38,9 +43,9 @@ export async function GET(request: Request, context: { params: Promise<{ platfor
   if (refusal) {
     return downloadAnswer(request, refusal, admin);
   }
-  const brand = await downloadBrand(admin);
-  if (!brand) {
-    return unavailable(403);
+  const brand = await downloadBrand(request, admin);
+  if (brand instanceof Response) {
+    return brand;
   }
   if (query.get('sha256') !== files[platform].sha256) {
     return downloadAnswer(request, unavailable(409), admin);

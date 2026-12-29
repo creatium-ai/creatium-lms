@@ -12,11 +12,13 @@ vi.mock('../../_api/brand', () => ({ loadBrand: async () => ({ name: 'Example Sc
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 
 vi.mock('../release', () => ({ release: vi.fn() }));
-const fixture = vi.hoisted(() => ({ isFile: () => true, size: 4, dev: 1, ino: 2 }));
+const fixture = vi.hoisted(() => ({ isFile: () => true, size: 4 }));
+const opened = vi.hoisted(() => vi.fn(async () => fixture));
 vi.mock('node:fs/promises', () => ({
   lstat: async () => fixture,
   open: async () => ({
-    stat: async () => fixture,
+    stat: opened,
+    close: vi.fn(),
     createReadStream: () => Readable.from([Buffer.from('demo')]),
   }),
 }));
@@ -32,6 +34,7 @@ function enable() {
   vi.stubEnv('DESKTOP_TEST_NAME', 'Sample');
 }
 afterEach(() => {
+  fixture.size = 4;
   vi.unstubAllEnvs();
   vi.resetAllMocks();
 });
@@ -51,15 +54,16 @@ it.each([
   enable();
   vi.stubEnv(key, value);
   expect(await testApp()).toBeNull();
-  expect((await downloadTest()).status).toBe(404);
+  expect((await downloadTest(null, null, null)).status).toBe(404);
 });
 
-function request(method = 'GET', headers?: HeadersInit) {
-  return new Request(
-    'https://staging.example.org/admin/settings/general/desktop/test?company=' +
-      personWith().organisationId,
-    { method, headers },
-  );
+function request(method = 'GET', headers?: HeadersInit, build?: string) {
+  const url = new URL('https://staging.example.org/admin/settings/general/desktop/test');
+  url.searchParams.set('company', personWith().organisationId);
+  if (build) {
+    url.searchParams.set('build', build);
+  }
+  return new Request(url, { method, headers });
 }
 
 it('refuses HEAD without spending any of the three downloads', async () => {
@@ -70,8 +74,9 @@ it('refuses HEAD without spending any of the three downloads', async () => {
   expect(head.status).toBe(403);
   expect(head.headers.get('Cache-Control')).toContain('no-store');
   expect(await head.text()).toBe('');
+  const build = (await testApp())!.build;
   for (let count = 0; count < 3; count++) {
-    expect(await (await GET(request())).text()).toBe('demo');
+    expect(await (await GET(request('GET', {}, build))).text()).toBe('demo');
   }
   expect((await GET(request())).status).toBe(429);
 });
@@ -88,19 +93,65 @@ it.each([{ kind: 'signed_out' } as const, signedInAs('author')])(
   },
 );
 
+it('offers sign-in to a signed-out admin only on same-origin pages', async () => {
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
+  const accept = 'text/html';
+  const response = await GET(request('GET', { accept }));
+  expect(response.status).toBe(403);
+  const page = await response.text();
+  expect(page).toContain('Sign in again to download the app.');
+  expect(page).toContain('href="/auth/sign-in?returnTo=%2Fadmin%2Fsettings%2Fgeneral%2Fdesktop"');
+  const other = await GET(request('GET', { accept, 'sec-fetch-site': 'cross-site' }));
+  expect(await other.text()).toBe('');
+});
+
+it.each(['missing', 'version', 'replacement', 'during open'])(
+  'rejects a stale test build (%s) without sending an attachment',
+  async (change) => {
+    enable();
+    vi.stubEnv('COMPANY_ADDRESSES', 'false');
+    const me = { ...personWith('admin'), id: change };
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me });
+    const build = change === 'missing' ? undefined : (await testApp())!.build;
+    if (change === 'version') {
+      vi.stubEnv('DESKTOP_TEST_VERSION', '0.0.9');
+    } else if (change === 'replacement') {
+      fixture.size++;
+    } else if (change === 'during open') {
+      opened.mockResolvedValue({ ...fixture, size: fixture.size + 1 });
+    }
+    const response = await GET(request('GET', { accept: 'text/html' }, build));
+    expect(response.status).toBe(409);
+    expect(response.headers.has('content-disposition')).toBe(false);
+    const page = await response.text();
+    expect(page).toContain('This download has changed. Open the page again.');
+    expect(page).toContain('href="/admin/settings/general/desktop"');
+    const plain = await GET(request('GET', {}, build));
+    expect(plain.status).toBe(409);
+    expect(await plain.text()).toBe('');
+  },
+);
+
 it('prefers the signed release and hides the unsigned file', async () => {
   enable();
   vi.mocked(release).mockReturnValue({} as NonNullable<ReturnType<typeof release>>);
   expect(await testApp()).toBeNull();
-  expect((await downloadTest()).status).toBe(404);
+  expect((await downloadTest(null, null, null)).status).toBe(404);
 });
 
 it('keeps the server path private and serves the administrator file as an attachment', async () => {
   enable();
-  expect(await testApp()).toEqual({ test: true, name: 'Sample', version: '0.1.0', bytes: 4 });
+  const app = await testApp();
+  expect(app).toEqual({
+    test: true,
+    name: 'Sample',
+    version: '0.1.0',
+    bytes: 4,
+    build: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
   vi.mocked(loadMe).mockResolvedValueOnce(signedInAs('admin'));
   vi.stubEnv('COMPANY_ADDRESSES', 'false');
-  const response = await GET(request());
+  const response = await GET(request('GET', {}, app!.build));
   expect(response.headers.get('Cache-Control')).toContain('no-store');
   const name = downloadName('Example School', 'https://staging.example.org/', 'exe');
   expect(response.headers.get('Content-Disposition')).toBe('attachment; filename="' + name + '"');
@@ -116,8 +167,9 @@ it('asks the same as the signed download before checking access or counting a tr
   }
   expect((await GET(request('GET', { origin: 'https://other.example.org' }))).status).toBe(403);
   expect(loadMe).not.toHaveBeenCalled();
+  const build = (await testApp())!.build;
   const browser = () =>
-    GET(request('GET', { 'sec-fetch-site': 'same-origin', accept: 'text/html' }));
+    GET(request('GET', { 'sec-fetch-site': 'same-origin', accept: 'text/html' }, build));
   for (let count = 0; count < 3; count++) {
     expect(await (await browser()).text()).toBe('demo');
   }

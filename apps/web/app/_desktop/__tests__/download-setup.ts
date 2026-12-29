@@ -31,11 +31,17 @@ const brand: BrandView = {
 const mirror = vi.fn<typeof fetch>();
 let person = 0;
 
-function get(platform = 'windows', company = id, signal?: AbortSignal, accept = '*/*') {
+function get(
+  platform = 'windows',
+  company = id,
+  signal?: AbortSignal,
+  accept = '*/*',
+  site = 'same-origin',
+) {
   const url = 'https://wrong.example.org/learner-api/desktop/' + platform + '?company=' + company;
   const request = new Request(url + '&sha256=' + sha256, {
     signal,
-    headers: { accept, 'x-forwarded-host': 'wrong.example.org' },
+    headers: { accept, 'x-forwarded-host': 'wrong.example.org', 'sec-fetch-site': site },
   });
   return GET(request, { params: Promise.resolve({ platform }) });
 }

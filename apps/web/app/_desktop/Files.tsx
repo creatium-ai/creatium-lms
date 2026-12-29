@@ -40,11 +40,12 @@ function Details({ files }: { files: FilesForDisplay }) {
 }
 
 function TestFile({ files, company }: { files: TestApp; company: string }) {
+  const query = new URLSearchParams({ company, build: files.build });
   return (
     <>
       <a
         className={s.primary}
-        href={'/admin/settings/general/desktop/test?company=' + encodeURIComponent(company)}
+        href={'/admin/settings/general/desktop/test?' + query}
         referrerPolicy="no-referrer"
       >
         <DownloadIcon size={20} />
