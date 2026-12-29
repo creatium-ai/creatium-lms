@@ -41,6 +41,14 @@ interface Uploads {
   videoLimits?: UploadLimits;
 }
 
+/** Learning paths: what is in them, who has them and how far those are. */
+function registerPaths(api: Api, db: () => Database): void {
+  registerLearningPathRoutes(api, db);
+  registerPathAssignmentRoutes(api, db);
+  registerMyPathRoutes(api, db);
+  registerPathReportRoutes(api, db);
+}
+
 /** Courses, enrolments, learning, progress and learning paths. */
 export function registerContentRoutes(
   api: Api,
@@ -78,8 +86,5 @@ export function registerContentRoutes(
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);
-  registerLearningPathRoutes(api, db);
-  registerPathAssignmentRoutes(api, db);
-  registerMyPathRoutes(api, db);
-  registerPathReportRoutes(api, db);
+  registerPaths(api, db);
 }
