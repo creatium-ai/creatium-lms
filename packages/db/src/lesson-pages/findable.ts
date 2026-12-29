@@ -17,8 +17,12 @@ const IS_IN_LIBRARY = sql`exists (
 export const pageCanBeFound: SQL = sql`(${isInCourse(notDeleted)} or ${IS_IN_LIBRARY}
   or (${lessonPages.courseGoneAt} is null and not ${isInCourse(isDeleted)}))`;
 
+/** Earlier versions are kept for 90 days after they were replaced. */
+export const VERSIONS_SINCE = sql`now() - interval '2160 hours'`;
+
 const shown = sql`(select id as page_id, organisation_id, picture_ids from lesson_pages
-  union all select page_id, organisation_id, picture_ids from lesson_page_versions) shown`;
+  union all select page_id, organisation_id, picture_ids from lesson_page_versions
+    where kept_at >= ${VERSIONS_SINCE}) shown`;
 
 const isOnPage = (which: SQL): SQL =>
   sql`exists (select 1 from ${shown} join ${lessonPages} on ${lessonPages.id} = shown.page_id

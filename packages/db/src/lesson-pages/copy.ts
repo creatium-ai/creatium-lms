@@ -32,7 +32,7 @@ export async function copyPages(tx: Transaction, pageIds: readonly string[]): Pr
 }
 
 /** Whether another lesson of a course, or another item of the library, has this page. */
-async function isPageTaken(
+export async function isPageTaken(
   tx: Transaction,
   pageId: string,
   itemId: string | null,

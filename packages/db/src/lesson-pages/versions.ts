@@ -3,10 +3,10 @@ import { type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
 import { lessonPages, lessonPageVersions, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { VERSIONS_SINCE as cutoff } from './findable.js';
 import { ofOrganisation } from './read.js';
 
 const LIMIT = 50;
-const cutoff = sql`now() - interval '2160 hours'`;
 const { id, pageId, writtenAt, keptAt, authorId, doc } = lessonPageVersions;
 const recent = gte(keptAt, cutoff);
 

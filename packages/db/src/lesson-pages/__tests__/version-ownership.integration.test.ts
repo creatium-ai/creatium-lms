@@ -119,6 +119,47 @@ it('keeps pictures for authors only, then sweeps them with the expired version',
   expect(await picture()).toBeUndefined();
 });
 
+it('shows no picture of a deleted course through an expired version of another page', async () => {
+  await t.db
+    .update(lessonPages)
+    .set({ pictureIds: [pictureId] })
+    .where(eq(lessonPages.id, pageId));
+  const other = (await seedPage(t.db, org, 'Other')).pageId;
+  await t.db.insert(lessonPageVersions).values({
+    organisationId: org,
+    pageId: other,
+    doc: pageDoc('Old', [pictureId]),
+    pictureIds: [pictureId],
+    keptAt: sql`now() - interval '91 days'`,
+  });
+  await deleteCourse(t.db, unnamed(org), courseId);
+  expect(await picture()).toBeUndefined();
+  await t.db
+    .update(lessonPageVersions)
+    .set({ keptAt: sql`now()` })
+    .where(eq(lessonPageVersions.pageId, other));
+  expect(await picture()).toBeDefined();
+});
+
+it.each(['course', 'library'])(
+  'keeps the history of a page the %s gives up while the other has it',
+  async (from) => {
+    await t.db.update(schema.courses).set({ published: false });
+    const [shared] = await t.db
+      .insert(schema.libraryItems)
+      .values({ ...PAGE_ITEM, organisationId: org, pageId })
+      .returning();
+    if (from === 'course') {
+      expect(await change(0)).toMatchObject({ status: 'saved' });
+    } else {
+      await updateLibraryItem(t.db, unnamed(org), shared.id, {
+        content: { kind: 'link', contentUrl: 'https://example.test', completionRule: 'on_confirm' },
+      });
+    }
+    expect(await version()).toBeDefined();
+  },
+);
+
 it('hides versions and pictures of a deleted course, and erases them after it is gone for good', async () => {
   const actor = unnamed(org);
   await deleteCourse(t.db, actor, courseId);

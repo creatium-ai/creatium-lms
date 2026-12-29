@@ -2,7 +2,7 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { courseItems, lessonPageVersions } from '../../schema.js';
 import { finishVersion, pruneVersions } from '../../lesson-pages/versions.js';
-import { ownPages } from '../../lesson-pages/copy.js';
+import { isPageTaken, ownPages } from '../../lesson-pages/copy.js';
 import { rowsOf } from '../raw.js';
 import { type ModulePlan, type PlacedItem } from './plan.js';
 
@@ -59,7 +59,8 @@ export async function withOwnPages(
   const pageOf = new Map(wanted.map(({ itemId }, at) => [itemId, pages[at]]));
   for (const { id, pageId } of before) {
     const next = pageOf.get(id);
-    if (pageId && next !== pageId) {
+    // Something else that has the page keeps its history.
+    if (pageId && next !== pageId && !(await isPageTaken(tx, pageId, id))) {
       await replace(tx, pageId, next);
     }
   }
