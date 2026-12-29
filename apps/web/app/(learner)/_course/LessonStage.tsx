@@ -10,7 +10,7 @@ import { Focused } from './Focused';
 import { LessonMark } from './LessonMark';
 import { LockedLesson } from './LockedLesson';
 import type { Place } from './outline-model';
-import { playerOf } from './players';
+import { OpenedPlayer } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useItem } from './use-item';
 import type { Live } from './use-live';
@@ -33,12 +33,12 @@ function NotHere({ course, why }: { course: Playable; why: string }): JSX.Elemen
 }
 
 function OpenStage({ place, played, paths }: Omit<StageProps, 'live'> & { played: LivePlayable }) {
-  const why = useCalls().whyNotHere?.(place.item);
+  const { item } = place;
+  const why = useCalls().whyNotHere?.(item);
   if (why) {
     return <NotHere course={played.course} why={why} />;
   }
-  const Player = playerOf(place.item);
-  return <Player live={played} paths={paths} />;
+  return <OpenedPlayer key={`${item.id}:${item.kind}`} item={item} live={played} paths={paths} />;
 }
 
 /** The player of the lesson, or why there is none to show. */

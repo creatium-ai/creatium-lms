@@ -77,6 +77,9 @@ export const previewCalls = (progress: PreviewProgress, courseId: string): Lesso
   confirmFinished: async (attemptId) => known(progress.finish(attemptId)),
   sendProgress: async (attemptId, report) => known(progress.watched(attemptId, report)),
   renewPlayback: (attemptId) => playbackOf(courseId, attemptId),
+  // `whyNotHere` stands where a coach or a roleplay would start: neither begins or ends one here.
+  launchPractice: async () => NOT_FOUND,
+  sendLaunchResult: async () => NOT_FOUND,
   mediaAddress,
   captionsAddress: ({ url }, language) =>
     forLms(`${ROOT}${url.replace(/video$/, 'captions')}/${language}`, pageLms()),
