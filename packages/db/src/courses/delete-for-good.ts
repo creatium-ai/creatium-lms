@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, notExists, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { isHeldOpen, openOrganisation } from '../company-access.js';
-import { courseItems, courses, enrolments, lessonPages, lessonPageVersions } from '../schema.js';
+import { courseItems, courses, enrolments, lessonPages } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type CourseRow } from './content-values.js';
 import { type CourseDeleteResult, wasEnrolledIn } from './delete.js';
@@ -33,7 +33,6 @@ async function removeHeld(
     .update(lessonPages)
     .set({ courseGoneAt: sql`now()` })
     .where(inArray(lessonPages.id, itsPages));
-  await tx.delete(lessonPageVersions).where(inArray(lessonPageVersions.pageId, itsPages));
   await tx.delete(courses).where(eq(courses.id, id));
   const details = { name };
   await recordAudit(tx, actor, { action: 'course.deleted_for_good', targetId: id, details });

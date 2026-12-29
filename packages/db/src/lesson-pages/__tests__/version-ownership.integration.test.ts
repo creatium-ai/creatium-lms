@@ -119,7 +119,7 @@ it('keeps pictures for authors only, then sweeps them with the expired version',
   expect(await picture()).toBeUndefined();
 });
 
-it('hides versions and pictures until restoration and erases history on permanent deletion', async () => {
+it('hides versions and pictures of a deleted course, and erases them after it is gone for good', async () => {
   const actor = unnamed(org);
   await deleteCourse(t.db, actor, courseId);
   expect(await pageVersions(t.db, org, pageId)).toBeUndefined();
@@ -135,7 +135,33 @@ it('hides versions and pictures until restoration and erases history on permanen
   expect(await picture()).toBeDefined();
   await deleteCourse(t.db, actor, courseId);
   await deleteCourseForGood(t.db, actor, courseId, await stored.deletion(t.db, courseId));
+  expect(await version()).toBeUndefined();
+  expect(await picture()).toBeUndefined();
+  expect(await savePage(t.db, org, { id: next, revision: 1 }, page)).toEqual({
+    status: 'no_such_picture',
+  });
+  await t.db.update(lessonPages).set({ updatedAt: new Date(0) });
+  await t.db.update(lessonPictures).set({ createdAt: new Date(0) });
+  await sweepPages(t.db);
   expect(await t.db.$count(lessonPageVersions)).toBe(0);
+  expect(await t.db.$count(lessonPictures, eq(lessonPictures.id, pictureId))).toBe(0);
+});
+
+it('keeps the published words when the new page already has 50 newer versions', async () => {
+  const next = (await seedPage(t.db, org, 'Third')).pageId;
+  const kept = { doc: pageDoc('Draft'), keptAt: sql`now() - interval '1 minute'` };
+  await t.db
+    .insert(lessonPageVersions)
+    .values(Array.from({ length: 50 }, () => ({ organisationId: org, pageId: next, ...kept })));
+  await t.db
+    .update(lessonPages)
+    .set({ updatedAt: sql`now() - interval '60 days'` })
+    .where(eq(lessonPages.id, pageId));
+  expect(await change(0, next)).toMatchObject({ status: 'saved' });
+  const versions = await pageVersions(t.db, org, next);
+  expect(versions).toHaveLength(50);
+  const last = versions!.at(-1)!;
+  expect(await findPageVersion(t.db, org, next, last.id)).toEqual(pageDoc('Second'));
 });
 
 it('starts separate histories on course and library copies', async () => {

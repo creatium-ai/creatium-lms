@@ -15,7 +15,7 @@ export async function pruneVersions(db: Database, page?: string) {
   const scope = page ? eq(pageId, page) : openOrganisation(lessonPageVersions.organisationId);
   await db.execute(sql`delete from lesson_page_versions where id in (
     select id from (
-      select id, kept_at, row_number() over (partition by page_id order by written_at desc, id desc) as place
+      select id, kept_at, row_number() over (partition by page_id order by kept_at desc, written_at desc, id desc) as place
       from lesson_page_versions where kept_at is not null and ${scope}
     ) ranked where kept_at < ${cutoff} or place > ${LIMIT})`);
 }
