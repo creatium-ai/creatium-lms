@@ -15,7 +15,7 @@ import {
   replaceOptions,
 } from './options.js';
 import { findOwnField, isField, listOwnFields, wasDeleted } from './read.js';
-import { choicesToLose } from './use.js';
+import { areAsSeen, counted, holdLostChoices } from './use.js';
 import {
   type NewOwnField,
   type OwnFieldAboutName,
@@ -138,9 +138,9 @@ export const changeOwnField = (
       return refused(reason);
     }
     const { name, managersSee, isUnique } = changes;
-    const inUse = options ? await choicesToLose(tx, before, options) : [];
-    if (inUse.length > 0) {
-      return refused('option_in_use', inUse);
+    const lost = await holdLostChoices(tx, before, options ?? before.options);
+    if (!areAsSeen(lost, changes.seenPeopleHash)) {
+      return refused('option_in_use', lost);
     }
     await tx
       .update(ownFields)
@@ -149,8 +149,8 @@ export const changeOwnField = (
     if (options && changed.includes('options')) {
       await replaceOptions(tx, { organisationId, fieldId: id }, options);
     }
-    const event = { action: 'own_field.updated', targetId: id, details: { changed } } as const;
-    await recordAudit(tx, actor, event);
+    const details = { changed, ...counted(lost) };
+    await recordAudit(tx, actor, { action: 'own_field.updated', targetId: id, details });
     return saved(tx, organisationId, id);
   });
 

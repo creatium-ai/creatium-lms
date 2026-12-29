@@ -157,7 +157,7 @@ describe('what is refused', () => {
 });
 
 it('is only for those who manage the organization, but for the list of fields', () => {
-  expect(api.routes).toHaveLength(5);
+  expect(api.routes).toHaveLength(6);
   const admin = { ...PERSON, permissions: ['org.manage' as const] };
   expect(api.routes.every(({ access }) => allows(access, admin))).toBe(true);
   const reader = { ...PERSON, permissions: ['people.manage' as const, 'people.read' as const] };

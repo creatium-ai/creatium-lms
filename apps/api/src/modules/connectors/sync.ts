@@ -17,6 +17,7 @@ import {
 } from '@open-lms/db';
 import { reasonOf } from '../../errors.js';
 import { type Log } from '../../http/request-context.js';
+import { jobSchedule } from '../../jobs/track.js';
 import { forgetEnded } from './forget-ended.js';
 import { openOwn } from './personal.js';
 import { type Connectors } from './settings.js';
@@ -96,11 +97,13 @@ async function syncOne(db: Database, connectors: Connectors, due: DueConnection,
   };
   const connector = await openConnector(db, connectors, due);
   if (typeof connector === 'string') {
-    return fail(connector);
+    await fail(connector);
+    return 'failed';
   }
   // The app was read after the token. Changed in between, it must not be shown a token of the other.
   if (!(await isStillClaimed(db, due))) {
-    return log({ level: 'info', msg: DROPPED, ...about });
+    log({ level: 'info', msg: DROPPED, ...about });
+    return 'deferred';
   }
   try {
     const rows = await readAll(connector, due.userId, () =>
@@ -109,14 +112,16 @@ async function syncOne(db: Database, connectors: Connectors, due: DueConnection,
     const saved = await saveSync(db, due, rows);
     const msg = saved ? 'connector synced' : DROPPED;
     log({ level: 'info', msg, ...about, records: rows.length });
+    return saved ? 'worked' : 'deferred';
   } catch (err) {
     if (err instanceof CompanyClosedError) {
-      return;
+      return 'deferred';
     }
     if (!(err instanceof ConnectorError)) {
       log({ level: 'error', msg: 'connector broke', ...about, reason: reasonOf(err) });
     }
     await fail(err instanceof ConnectorError ? err.reason : 'unavailable');
+    return 'failed';
   }
 }
 
@@ -136,14 +141,23 @@ async function syncUntilNoneDue(
   connectors: Connectors,
   log: Log,
   stopping?: AbortSignal,
-): Promise<void> {
-  while (!stopping?.aborted) {
-    const due = await claimDueConnection(db);
-    if (!due) {
-      return;
+) {
+  const counts = { succeeded: 0, failed: 0 };
+  try {
+    while (!stopping?.aborted) {
+      const due = await claimDueConnection(db);
+      if (!due) {
+        break;
+      }
+      const result = await syncOne(db, connectors, due, log);
+      counts.succeeded += Number(result === 'worked');
+      counts.failed += Number(result === 'failed');
     }
-    await syncOne(db, connectors, due, log);
+  } catch (err) {
+    counts.failed += 1;
+    log({ level: 'error', msg: 'connector sync could not run', reason: reasonOf(err) });
   }
+  return counts;
 }
 
 /**
@@ -156,16 +170,20 @@ export async function syncDue(
   log: Log,
   atOnce = AT_ONCE,
   stopping?: AbortSignal,
-): Promise<void> {
+) {
   await forgetEnded(db, connectors, log);
   await forgetLeftBehind(db, connectors, log);
   const lanes = Array.from({ length: atOnce }, () =>
     syncUntilNoneDue(db, connectors, log, stopping),
   );
-  const broken = (await Promise.allSettled(lanes)).find((lane) => lane.status === 'rejected');
-  if (broken) {
-    throw broken.reason;
-  }
+  const results = await Promise.all(lanes);
+  return results.reduce(
+    (all, lane) => ({
+      succeeded: all.succeeded + lane.succeeded,
+      failed: all.failed + lane.failed,
+    }),
+    { succeeded: 0, failed: 0 },
+  );
 }
 
 /** Looks for due connections every minute. Any number of servers may run it at once. */
@@ -176,24 +194,17 @@ export function startConnectorSync(
   everyMs = LOOK_EVERY_MS,
 ): () => void {
   const stopping = new AbortController();
-  let running = false;
-  const look = async () => {
-    if (running) {
-      return;
-    }
-    running = true;
+  const work = async () => {
     try {
-      await syncDue(db, connectors, log, AT_ONCE, stopping.signal);
+      return await syncDue(db, connectors, log, AT_ONCE, stopping.signal);
     } catch (err) {
       log({ level: 'error', msg: 'connector sync could not run', reason: reasonOf(err) });
-    } finally {
-      running = false;
+      return { succeeded: 0, failed: 1 };
     }
   };
-  const timer = setInterval(() => void look(), everyMs);
-  timer.unref();
+  const stop = jobSchedule({ db, name: 'connector-sync', log, everyMs, work, immediate: false });
   return () => {
-    clearInterval(timer);
     stopping.abort();
+    return stop();
   };
 }

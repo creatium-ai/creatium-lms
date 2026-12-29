@@ -29,6 +29,7 @@ async function join(browser: Browser, link: string, name: string): Promise<Page>
 }
 
 // The sign-up code, the proof, the pass and the authenticator setup must stay out of CI artifacts.
+// Playwright also writes the page as text (error-context.md), which real-install.yml leaves out.
 test.use({ baseURL: 'http://localhost:3000', trace: 'off', screenshot: 'off', video: 'off' });
 
 test('one email opens the new company’s setup, after the authenticator this install requires', async ({

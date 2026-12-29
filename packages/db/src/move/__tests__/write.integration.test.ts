@@ -1,5 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { sampleBook, seedPicture } from '../../__tests__/page-seeds.js';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { applyAll, joinGroup } from '../../__tests__/enrolment-rules.js';
 import { seedLibraryItem } from '../../__tests__/library-seeds.js';
@@ -77,6 +78,10 @@ beforeAll(async () => {
   await seedInModules(old.db, oak, [{ title: 'First call', ...FRAMED }]);
   await seedLibraryItem(old.db, oak, { title: 'First call', ...FRAMED });
   await seedToolLesson();
+  const pictureIds = [await seedPicture(old.db, oak)];
+  await old.db
+    .insert(schema.lessonPages)
+    .values({ organisationId: oak, doc: sampleBook(pictureIds), pictureIds });
   rules = await addRules(old.db, oak);
   copy = await copyOf(old.db, oak);
   counts = await countMovedRows(old.db, oak);
@@ -111,6 +116,7 @@ describe('writing a company into a new LMS', () => {
   it('gives back exactly what was read: no second enrollment and no new due date', async () => {
     await arrive(t.db, adminId, copy);
     const written = await copyOf(t.db, oak);
+    expect(JSON.stringify(written.lesson_pages)).toContain('chapters');
     for (const table of Object.keys(copy)) {
       expect(written[table], table).toEqual(copy[table]);
     }
