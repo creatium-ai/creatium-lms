@@ -19,6 +19,7 @@ vi.mock('../actions', () => ({
   changePictureAction: vi.fn(),
   changeThemeAction: vi.fn(),
 }));
+vi.mock('../../../../_ui/photos/home.webp', () => ({ default: { src: '/home.webp' } }));
 vi.mock('../website', () => ({ suggestBrand: vi.fn(), suggestPictures: vi.fn() }));
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
 
@@ -87,10 +88,10 @@ const logos = {
 };
 const start = () => click('Get my brand');
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
-const both = 'Logo and color added';
+const both = 'Logo and colors added';
 const found = () => screen.findByRole('button', { name: 'Change website' });
 const logo = () =>
-  screen.getByText('Your logo').closest('[data-over]')?.querySelector('img')?.getAttribute('src');
+  screen.getByText('Logo').closest('[data-over]')?.querySelector('img')?.getAttribute('src');
 
 describe('a website on the Brand page', () => {
   it('submits both routes on Enter, stages only logo and color and returns focus on Change', async () => {
@@ -99,6 +100,8 @@ describe('a website on the Brand page', () => {
     await show();
     expect(suggestBrand).not.toHaveBeenCalled();
     expect(suggestPictures).not.toHaveBeenCalled();
+    await click('Second color, #D9A73E');
+    await userEvent.keyboard('{Escape}');
     screen.getByLabelText('Company website').focus();
     await userEvent.keyboard('{Enter}');
     await screen.findByText(both);
@@ -110,16 +113,24 @@ describe('a website on the Brand page', () => {
     }
     expect(shrinkFor).toHaveBeenCalledExactlyOnceWith('logo', expect.any(File));
     expect(logo()).toBe('data:image/webp;base64,UklGRg==');
-    expect(radio('#123456').checked).toBe(true);
+    expect(radio('From your website').checked).toBe(true);
+    expect(screen.getByRole('button', { name: 'Second color, #DD8034' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Wine and copper' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Slate and blue' })).toBeNull();
+    await click('Your own colors');
+    expect(screen.getByRole('radiogroup', { name: 'From your website' })).toBeTruthy();
     await userEvent.click(radio('#DD8034'));
-    expect(radio('#DD8034').checked).toBe(true);
+    expect(screen.getByDisplayValue('#DD8034')).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(radio('Green and mustard'));
+    expect(radio('Green and mustard').checked).toBe(true);
     expect(changePictureAction).not.toHaveBeenCalled();
     expect(changeLookAction).not.toHaveBeenCalled();
     await click('Change website');
     expect(document.activeElement).toBe(screen.getByDisplayValue('sample.example'));
     await click(COPY.undo);
     expect(logo()).toBe('/original.svg');
-    expect(radio('Teal').checked).toBe(true);
+    expect(radio('Teal and gold').checked).toBe(true);
     expect(screen.getByPlaceholderText<HTMLInputElement>('yourcompany.com').value).toBe('');
   });
   it('offers dots without changing the color when the site has no main color', async () => {
@@ -137,7 +148,7 @@ describe('a website on the Brand page', () => {
     await show();
     await start();
     await screen.findByText('Choose a color');
-    expect(radio('#123456').checked).toBe(false);
+    expect(radio('Teal and gold').checked).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(
       true,
     );
@@ -145,7 +156,7 @@ describe('a website on the Brand page', () => {
     vi.mocked(suggestPictures).mockResolvedValue(logos);
     await start();
     await screen.findByText('Logo added');
-    expect(radio('#123456').checked).toBe(false);
+    expect(radio('Teal and gold').checked).toBe(true);
   });
   it('says when only photos were found', async () => {
     await show();
@@ -157,13 +168,13 @@ describe('a website on the Brand page', () => {
     vi.mocked(suggestPictures).mockRejectedValue(new Error());
     await show();
     await start();
-    await screen.findByText('Color added');
+    await screen.findByText('Colors added');
     expect(
       screen.getByText(
         'We could not read this website. Check the address, or add your logo below.',
       ),
     ).toBeTruthy();
-    expect(radio('#123456').checked).toBe(true);
+    expect(radio('From your website').checked).toBe(true);
     await click('Change website');
     vi.mocked(suggestBrand).mockResolvedValue({ kind: 'busy' });
     vi.mocked(suggestPictures).mockResolvedValue(logos);
@@ -180,9 +191,9 @@ describe('a website on the Brand page', () => {
     await show();
     await start();
     await screen.findByText('Nothing found.');
-    const input = screen.getByLabelText('Change Your logo', { selector: 'input' });
+    const input = screen.getByLabelText('Change Logo', { selector: 'input' });
     const choose = vi.spyOn(input, 'click');
-    await click('Change Your logo');
+    await click('Change Logo');
     expect(choose).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -204,16 +215,16 @@ describe('a website on the Brand page', () => {
         .closest('form')
         ?.getAttribute('aria-busy'),
     ).toBe('true');
-    await userEvent.click(radio('Gold'));
-    await userEvent.click(radio('Teal'));
-    const row = screen.getByText('Your logo').closest('[data-over]') as HTMLElement;
+    await userEvent.click(radio('Plum and coral'));
+    await userEvent.click(radio('Teal and gold'));
+    const row = screen.getByText('Logo').closest('[data-over]') as HTMLElement;
     const file = new File(['manual'], 'my.png', { type: 'image/png' });
     fireEvent.drop(row, { dataTransfer: { files: [file] } });
     await act(async () => finish());
     await found();
     expect(shrinkFor).toHaveBeenCalledExactlyOnceWith('logo', file);
     expect(screen.queryByText(/added$/)).toBeNull();
-    expect(radio('#123456').checked).toBe(false);
+    expect(radio('Teal and gold').checked).toBe(true);
     expect(logo()).toContain(saved.data);
   });
   it('ignores a late answer and Undo invalidates an ongoing search', async () => {
@@ -233,18 +244,18 @@ describe('a website on the Brand page', () => {
     await act(async () => finish());
     expect(shrinkFor).not.toHaveBeenCalled();
     await start();
-    await userEvent.click(radio('Gold'));
+    await userEvent.click(radio('Plum and coral'));
     await click(COPY.undo);
     await act(async () => finish());
     expect(shrinkFor).not.toHaveBeenCalled();
-    expect(radio('Teal').checked).toBe(true);
+    expect(radio('Teal and gold').checked).toBe(true);
   });
   it('uses the selected destination only on confirmation, then permits publishing during lookup', async () => {
     await show();
     await start();
     await found();
-    expect(screen.queryByRole('button', { name: 'Change Sign-in page' })).toBeNull();
-    await click('Change Learner home');
+    expect(screen.queryByRole('button', { name: 'Change sign-in page picture' })).toBeNull();
+    await click('Change standard learner home picture');
     await screen.findByText(/Pick only pictures your company may use/);
     expect(shrinkFor).not.toHaveBeenCalled();
     await click('Use picture');
@@ -264,7 +275,7 @@ describe('a website on the Brand page', () => {
     await show();
     await start();
     await found();
-    const change = screen.getByRole('button', { name: 'Change Your logo' });
+    const change = screen.getByRole('button', { name: 'Change Logo' });
     await userEvent.click(change);
     await screen.findByRole('dialog', { name: 'Logo' });
     expect(useIsOnLight).toHaveBeenCalledWith('data:image/png;base64,AHg=');
@@ -284,7 +295,7 @@ describe('a website on the Brand page', () => {
     await show(true);
     await start();
     await found();
-    await click('Change Sign-in page');
+    await click('Change sign-in page picture');
     await screen.findByRole('button', { name: 'Upload a picture' });
     await waitFor(() => expect(document.activeElement).toBe(radio('picture 1')));
     await userEvent.keyboard('{ArrowRight}');
@@ -320,7 +331,7 @@ it('allows uploading a local file from the picker without applying a website pho
   await found();
   const file = screen.getByLabelText('Change Admin home', { selector: 'input' });
   const choose = vi.spyOn(file, 'click');
-  await click('Change Admin home');
+  await click('Change admin home picture');
   await click('Upload a picture');
   expect(choose).toHaveBeenCalledOnce();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -364,7 +375,7 @@ it('keeps the icon version from lookup when a color save reveals another icon', 
     ...current,
     icon: '/new',
     iconVersion: 'new',
-    look: { mainColor: '#E0A63A', accentColor: '#D9A73E' },
+    look: { mainColor: '#1F3A68', accentColor: '#E07A3F' },
   };
   vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand });
   vi.mocked(changePictureAction).mockImplementation(async (kind) =>
@@ -373,7 +384,7 @@ it('keeps the icon version from lookup when a color save reveals another icon', 
   await show(false, 'original');
   await start();
   await waitFor(() => expect(shrinkFor).toHaveBeenCalledWith('icon', expect.any(File)));
-  await userEvent.click(radio('Gold'));
+  await userEvent.click(radio('Navy and orange'));
   await click(COPY.publish);
   await screen.findByText(COPY.published);
   await act(async () => logoRead.resolve(saved));
@@ -394,9 +405,9 @@ it('stages nothing when a website icon cannot be decoded', async () => {
   await start();
   await screen.findByText(COPY.unreadable);
   expect(logo()).toBe('/original.svg');
-  expect(radio('#123456').checked).toBe(false);
+  expect(screen.getByRole('button', { name: 'Main color, #10515A' })).toBeTruthy();
   await click('Change website');
-  expect(radio('Teal').checked).toBe(true);
+  expect(radio('Teal and gold').checked).toBe(true);
   expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(true);
 });
 
@@ -408,11 +419,13 @@ it('names only the website changes still in the draft', async () => {
   });
   await show();
   await start();
-  await screen.findByText('Logo, tab icon, and color added');
-  await userEvent.click(radio('#DD8034'));
+  await screen.findByText('Logo, tab icon, and colors added');
+  await userEvent.click(radio('Green and mustard'));
   await screen.findByText('Logo and tab icon added');
+  await click('Change Logo');
   await click('Reset: use the original logo');
   await screen.findByText('Tab icon added');
+  await click('Change Tab icon');
   await click('Reset: use the default tab icon');
   await screen.findByText('Choose a color');
   expect(changePictureAction).not.toHaveBeenCalled();
@@ -439,7 +452,7 @@ it('discards the decoded icon and color if the address changes while the logo is
     '/maker-icon.svg',
   );
   expect(logo()).toBe('/original.svg');
-  expect(radio('Teal').checked).toBe(true);
+  expect(radio('Teal and gold').checked).toBe(true);
   expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(true);
 });
 
@@ -502,4 +515,43 @@ it('keeps a manually chosen tab icon while the website is being read', async () 
   await screen.findByText('Logo added');
   expect(shrinkFor).toHaveBeenCalledTimes(2);
   expect(shrinkFor).toHaveBeenCalledWith('icon', file);
+});
+
+it('keeps explicit gold after Done when the website supplies Main later', async () => {
+  const pending = Promise.withResolvers<typeof look>();
+  vi.mocked(suggestBrand).mockReturnValueOnce(pending.promise);
+  await show();
+  await start();
+  await click('Second color, #D9A73E');
+  const code = screen.getByLabelText('Color code');
+  await userEvent.clear(code);
+  await userEvent.type(code, '#D9A73E');
+  await click('Done');
+  await act(async () => pending.resolve(look));
+  await screen.findByRole('button', { name: 'Main color, #123456' });
+  expect(screen.getByRole('button', { name: 'Second color, #D8A63D' })).toBeTruthy();
+  const pair = { mainColor: '#123456', accentColor: '#D8A63D' };
+  vi.mocked(changeLookAction).mockResolvedValueOnce({
+    kind: 'done',
+    brand: { ...current, look: pair },
+  });
+  await click(COPY.publish);
+  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(pair);
+});
+
+it('keeps a second color picked while reading and still offers the original website pair', async () => {
+  const pending = Promise.withResolvers<typeof look>();
+  vi.mocked(suggestBrand).mockReturnValueOnce(pending.promise);
+  await show();
+  await start();
+  await click('Second color, #D9A73E');
+  fireEvent.change(screen.getByLabelText('Color code'), { target: { value: '#CC2266' } });
+  await click('Done');
+  await act(async () => pending.resolve(look));
+  await screen.findByText('Color added');
+  expect(screen.getByRole('button', { name: 'Second color, #CC2266' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Main color, #123456' })).toBeTruthy();
+  expect(radio('From your website').checked).toBe(false);
+  await userEvent.click(radio('From your website'));
+  expect(screen.getByRole('button', { name: 'Second color, #DD8034' })).toBeTruthy();
 });

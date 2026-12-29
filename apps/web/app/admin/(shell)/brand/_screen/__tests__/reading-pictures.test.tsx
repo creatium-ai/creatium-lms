@@ -86,15 +86,20 @@ it('shows nothing of the first file while the second is still being read', async
   show();
   const [first, second] = [await drop(LOGO), await drop(LOGO)];
   await first('AAAA');
+  expect(rowOf(LOGO).querySelector('[data-spinner-ring]')).toBeTruthy();
+  expect(rowOf(HOME).querySelector('[data-spinner-ring]')).toBeNull();
   expect([sourceOf(LOGO), waits()]).toEqual(['/original.svg', '']);
   await second('BBBB');
+  expect(rowOf(LOGO).querySelector('[data-spinner-ring]')).toBeNull();
   expect(sourceOf(LOGO)).toBe(shown('BBBB'));
 });
 
 it('stays reset when a file was still being read', async () => {
   show({ logo: '/logo?v=1' });
   const end = await drop(LOGO);
+  await userEvent.click(screen.getByRole('button', { name: 'Change Logo' }));
   await userEvent.click(screen.getByRole('button', { name: resetNameOf('logo') }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await end('AAAA');
   expect([sourceOf(LOGO), waits()]).toEqual([
     '/original.svg',
@@ -122,8 +127,10 @@ it('still says why the file chosen last could not be read', async () => {
 it('reads the logo and another picture apart from each other', async () => {
   show({ background: '/home?v=1' });
   const [logo, home] = [await drop(LOGO), await drop(HOME)];
+  await userEvent.click(screen.getByRole('button', { name: 'Change learner home picture' }));
   await userEvent.click(screen.getByRole('button', { name: resetNameOf('background') }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await logo('AAAA');
   await home('HHHH');
-  expect([sourceOf(LOGO), sourceOf(HOME)]).toEqual([shown('AAAA'), '/standard.webp']);
+  expect([sourceOf(LOGO), sourceOf(HOME)]).toEqual([shown('AAAA'), undefined]);
 });
