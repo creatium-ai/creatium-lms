@@ -353,19 +353,17 @@ describe('after connecting', () => {
     const drive = googleDriveProvider();
     const { connectorConnections: account } = schema;
     const asked = vi.fn();
-    let change: Promise<unknown> | undefined;
+    const changes: Promise<unknown>[] = [];
     const open: typeof drive.open = (...given) => {
       // What saving another app does to a sync that is under way.
-      change = t.db
-        .update(account)
-        .set({ problem: 'key_refused', nextSyncAt: null, syncClaim: null })
-        .execute();
+      const ended = { problem: 'key_refused', nextSyncAt: null, syncClaim: null } as const;
+      changes.push(t.db.update(account).set(ended).execute());
       return { ...drive.open(...given), records: asked };
     };
     connectors.personal = { returnUrl: RETURN_URL, providers: [{ ...drive, open }] };
     await sync();
-    await change;
-    expect(change).toBeDefined();
+    await Promise.all(changes);
+    expect(changes).toHaveLength(1);
     expect(asked).not.toHaveBeenCalled();
     expect(await mine(ada)).toMatchObject([{ problem: 'key_refused' }]);
   });
