@@ -17,8 +17,7 @@ const refusals = ['sign_in_again', 'conflict', 'too_many_requests', 'auth_unavai
 
 // Every route acts on the caller only. Whose account it is comes from the token, never the input.
 export function registerMySignInRoutes(api: Api, db: () => Database, invites: InviteSetup): void {
-  const { accounts, mailer } = invites;
-  const deps = { db, own: accounts.own, mailer, changes: attemptCap(CHANGES) };
+  const deps = { db, own: invites.accounts.own, changes: attemptCap(CHANGES) };
 
   /** How the caller signs in, and what they may change about it here. */
   api.route({

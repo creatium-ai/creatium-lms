@@ -28,10 +28,17 @@ export function plainName(typed: string): string {
   return plain === line || HAS_WORDS.test(plain) ? plain : '';
 }
 
+// In account mail, even a bare domain or email address could turn into a link.
+const looksLikeLink = (name: string): boolean =>
+  /[@。]|[.:]\S|[\\/]{2}/u.test(name.normalize('NFKC'));
+
 /** The company, with the words that go around it in "to join the Acme learning platform". */
-export function companyWords(typed: string): { the: string; name: string; platform: string } {
+export function companyWords(
+  typed: string,
+  { noLinks = false } = {},
+): { the: string; name: string; platform: string } {
   const name = plainName(typed);
-  if (name === '') {
+  if (name === '' || (noLinks && looksLikeLink(name))) {
     return { the: '', name: YOUR_COMPANY, platform: "'s learning platform" };
   }
   return {
@@ -48,5 +55,5 @@ export const withPlainTitles = <T extends { title: string }>(courses: readonly T
 /** Stricter, for who has not shown yet that the address is theirs: no domain and no email either. */
 export function companyInSignUp(typed: string): string {
   const name = oneLine(typed);
-  return /[@。]|[.:]\S|[\\/]{2}/u.test(name.normalize('NFKC')) ? YOUR_COMPANY : name;
+  return looksLikeLink(name) ? YOUR_COMPANY : name;
 }

@@ -3,6 +3,25 @@
 The emails the LMS sends by itself wait in the table `mail_queue`. Invites, sign-in codes and test
 emails do not: they are sent at once, while somebody waits for the answer.
 
+## Sign-in changes
+
+A person gets an email each time they add or change their password under **Your account**, turn
+two-step sign-in on or off, or disconnect Google. A first password chosen from an invite sends none.
+There is no switch for these emails.
+
+- **What it says**: the change, the company where they made it, and when, in UTC. It has the logo and
+  colors of the company when it has an address of its own. It holds no link, password or code. A
+  company whose name could become a link, as "acme.com", is "your company" in it.
+- **One email a change, in order.** The next one waits until it is known how the one before went.
+- **It always goes to the owner of the account**, also when they are deactivated or the company is
+  closed before it is sent. Otherwise somebody who takes over an account could keep them from
+  hearing of it.
+- **The change never waits for the mail server.** If the email cannot be added to the queue, the
+  change stands, and the API logs `own sign-in: notice not queued`.
+- **Two-step sign-in** is turned on at the sign-in server. Where it is required of admins, the LMS
+  sends the email when it first sees the new authenticator on the person's page, within a day. The
+  time in it is that of the setup.
+
 ## For whoever runs the server
 
 Each API server looks once a minute and sends up to 30 emails, one after the other. Several servers
@@ -28,8 +47,10 @@ go out even when thousands of reminders are ahead of it.
   that works. It is back in line about a minute after it may be sent. Its 12 hours start then. A
   reminder more than 7 UTC days past its scheduled day is skipped.
 - **There is no mail server**, or no `LMS_WEB_URL` for the links. The emails wait for 12 hours as well.
+  Those about a sign-in have no link, and go out without `LMS_WEB_URL`.
 - **A company is closed, or a person is deactivated.** Their emails wait for a day, in case that is undone.
-  Then they have failed, so somebody who is activated again after months gets no old news.
+  Then they have failed, so somebody who is activated again after months gets no old news. Those about
+  a sign-in go out all the same.
 - **A backup is put back.** What waited in it may have been sent since the backup was made, so none
   of it is sent. The LMS sees this by itself for a dump of the database, however old. For a copy of
   the disk it sees it when the copy is more than a day old. From a newer one, an email that waited
@@ -66,7 +87,8 @@ What comes with time and not with a change, as a reminder does, is added by `fil
 Then add a writer for the kind in the same file. It is called at the moment of
 sending, reads what is true then, and answers nothing when there is nothing left to say.
 
-All that waits for one person, and is of one kind, goes into one email. Only what failed before waits
+All that waits for one person, and is of one kind, goes into one email, except changes to a sign-in:
+each has its own (`OWN_SIGN_IN`). Only what failed before waits
 for its own next try. While one is on its way, nothing else of that kind is taken for the same person:
 what the next one says can depend on how the first one went. The writer reads what it says through `readForEmail`, as `readCourseLetter`
 does. That first puts back what may not be sent any more since the email was taken, as its course is

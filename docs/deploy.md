@@ -1634,7 +1634,11 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
 
-With email set up, an admin can also [email learners about new courses](course-emails.md) and
+Once email is set up, the LMS automatically sends [sign-in notices](mail-queue.md#sign-in-changes).
+These emails have no links. With mail settings saved in the LMS, the API can send them even
+without `LMS_WEB_URL`.
+
+An admin can also [email learners about new courses](course-emails.md) and
 [remind them of due dates](due-reminders.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when

@@ -1,5 +1,8 @@
 import { sql } from 'drizzle-orm';
 
+/** What a person is told of a change to their own sign-in, one email a change. */
+export const OWN_SIGN_IN = 'own_sign_in';
+
 export const GIVE_UP_AFTER_HOURS = 12;
 
 export const GIVE_UP_AT = sql`coalesce(give_up_at, now() + make_interval(hours => ${GIVE_UP_AFTER_HOURS}))`;
@@ -10,18 +13,22 @@ export const GIVE_UP_AT = sql`coalesce(give_up_at, now() + make_interval(hours =
  * first, and could not come in from another email once that one ran out. A changed address ends it
  * as well. A directory adds people who know of the LMS.
  *
+ * What warns of a change to a sign-in may always go out. Else somebody who takes over an account
+ * could keep its owner from hearing of it, by having the person deactivated or the company closed.
+ *
  * Each value is looked up by its key for one row, and never as a join or an `exists`: Postgres can
  * plan those for the queue as it was before thousands were added, and compare all with all.
  */
 export const mayBeTold = (alias: string) => {
   const q = sql.raw(alias);
-  return sql`((select o.closed_at is null from organisations o where o.id = ${q}.organisation_id)
+  return sql`(${q}.kind = ${OWN_SIGN_IN} or (
+    (select o.closed_at is null from organisations o where o.id = ${q}.organisation_id)
     and (${q}.course_id is null
       or (select c.published from courses c where c.id = ${q}.course_id))
     and (select u.status = 'active' or (u.status = 'invited' and (u.source = 'scim' or coalesce((
         select i.last_mail_outcome = 'sent' and i.expires_at > now() from person_invites i
         where i.user_id = u.id and i.cancelled_at is null and i.accepted_at is null), false)))
-      from users u where u.id = ${q}.user_id))`;
+      from users u where u.id = ${q}.user_id)))`;
 };
 
 /** Whether the row `alias` waits, and may be sent once it is time. */

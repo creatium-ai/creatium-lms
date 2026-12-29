@@ -73,12 +73,12 @@ export async function endOverdueEmails(
     )),
     ...(await end(
       sql`state = 'failed', failure = 'CLOSED'`,
-      sql`${waits} and ${CLOSED_AT} < ${hoursAgo(STANDSTILL_HOURS)}`,
+      sql`${waits} and q.held and ${CLOSED_AT} < ${hoursAgo(STANDSTILL_HOURS)}`,
     )),
-    // They may be back months later, and it would be old news.
+    // They may be back months later, and it would be old news. What is not held still goes out.
     ...(await end(
       sql`state = 'failed', failure = 'DEACTIVATED'`,
-      sql`${waits} and ${DEACTIVATED_AT} < ${hoursAgo(STANDSTILL_HOURS)}`,
+      sql`${waits} and q.held and ${DEACTIVATED_AT} < ${hoursAgo(STANDSTILL_HOURS)}`,
     )),
     ...(await end(
       sql`state = 'failed'`,

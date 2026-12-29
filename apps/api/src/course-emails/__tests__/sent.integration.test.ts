@@ -151,8 +151,7 @@ it('leads to the address of the company, where companies have one', async () => 
 it('gives up when the LMS has no web address, instead of sending it all months later', async () => {
   await give('Links');
   await minutesGoBy(10);
-  const { mailer: none, writers } = queueMail(mailer, undefined);
-  const without = { db: world.db, log: silentLog, mailer: none, writers };
+  const without = { db: world.db, log: silentLog, ...queueMail(mailer, undefined) };
   await lookAtMailQueue(without, new AbortController().signal);
   const [row] = await world.db.select().from(mailQueue);
   expect(row).toMatchObject({ state: 'waiting', failure: 'NO_MAIL_SERVER' });

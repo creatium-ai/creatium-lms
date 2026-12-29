@@ -4,8 +4,8 @@ import { sendWaiting, type MailQueue } from './send.js';
 
 const EVERY_MS = 60_000;
 
-async function endOverdue({ db, log, writers }: MailQueue): Promise<void> {
-  const kinds = Object.keys(writers);
+async function endOverdue({ db, log, writers, needLinks = [] }: MailQueue): Promise<void> {
+  const kinds = [...Object.keys(writers), ...needLinks];
   const ended = [...(await endRestoredEmails(db)), ...(await endOverdueEmails(db, kinds))];
   for (const { state, failure, kind, userId } of ended) {
     const about = { kind, personId: userId, reason: failure };
@@ -21,7 +21,7 @@ async function endOverdue({ db, log, writers }: MailQueue): Promise<void> {
 export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal): Promise<void> {
   const { configured } = queue.mailer;
   try {
-    if (!configured) {
+    if (!configured || queue.needLinks) {
       await noteNoMailServer(queue.db);
     }
     await endOverdue(queue);

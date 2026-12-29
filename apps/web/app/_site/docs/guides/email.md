@@ -39,6 +39,14 @@ chmod 600 .env
 
 4. Invite an address of your own that is not in the LMS yet. The link in the email works for 7 days.
 
+## Emails about sign-in changes
+
+Once email is set up, the LMS emails people when they add or change a password under **Your account**, turn two-step sign-in on or off, or disconnect Google. There is no separate setting.
+
+Each change takes effect right away. The LMS sends one email per change, in order. If the mail server is down, the LMS tries again for up to 12 hours.
+
+Each email names the company, shows when the change happened in UTC and has no links. See [what to do if you don’t recognize a change](learner-guide.md#if-you-get-an-email-about-a-sign-in-change).
+
 ## Emails about new courses
 
 Once email works, learners can get an email when they get a course.

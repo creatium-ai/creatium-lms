@@ -122,7 +122,7 @@ Nothing, until you turn it on.
 
 | What                      | Sends                                                        | Turned on by                                         |
 | ------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
-| **Email**                 | Invites, codes and password resets                           | [Your mail settings](deploy.md#email-invites)        |
+| **Email**                 | Invites, codes, password resets and sign-in notices          | [Your mail settings](deploy.md#email-invites)        |
 | **LTI tools**             | An id. Name, email or role only when an admin allows it      | [LTI](architecture/lti.md)                           |
 | **Coaches and roleplays** | Only what the admin allows and the learner agreed to         | [The context packet](architecture/context-packet.md) |
 | **Connectors**            | A request to the service a learner connected. They only read | [Connectors](connectors.md)                          |
