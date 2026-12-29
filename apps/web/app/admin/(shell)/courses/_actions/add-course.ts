@@ -1,5 +1,5 @@
 import 'server-only';
-import { LtiToolParams } from '@open-lms/contracts';
+import { LtiInput } from '@open-lms/contracts';
 import { z } from 'zod';
 import { createCourse, createToolCourse } from '../../../../_api/courses';
 import type { Course } from '../../../../_api/course-shape';
@@ -8,9 +8,10 @@ import { changeOfMet } from '../_form/course-met';
 import { seenFormOf } from '../_form/seen-form';
 import { isAsForm, isAsSent, photoFor } from '../_form/sent-course';
 import { MOST_TRIES } from '../_library/tries';
+import { CHANGE_COPY } from '../_tool/change-copy';
 import { changeCourse, type SaveResult } from './change';
 import { BROKEN, done, Values } from './form-input';
-import { failureOf } from './outcome';
+import { expiredChoice, failureOf } from './outcome';
 import { atFields } from './refused-save';
 
 const TryKey = z.guid().optional();
@@ -123,7 +124,9 @@ export async function addCourse(
 /** Creates a course that opens an outside tool, as a draft. A tool that is gone is a `conflict`. */
 export async function addToolCourse(input: unknown, tool: unknown): Promise<SaveResult> {
   const values = Values.safeParse(input);
-  const params = LtiToolParams.safeParse({ toolId: tool });
+  const params = LtiInput.safeParse(
+    typeof tool === 'string' ? { kind: 'lti', toolId: tool } : tool,
+  );
   if (!values.success || !params.success) {
     return BROKEN;
   }
@@ -131,10 +134,9 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const content = { kind: 'lti', toolId: params.data.toolId } as const;
   const answer = await createToolCourse({
     ...checked.body,
-    content,
+    content: params.data,
     ...coverOf(values.data),
   });
   if (answer.ok) {
@@ -142,6 +144,16 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   }
   if (answer.kind === 'tools_off') {
     return { kind: answer.kind, title: null };
+  }
+  return refusedCreation(answer);
+}
+
+function refusedCreation(answer: Parameters<typeof failureOf>[0]): SaveResult {
+  if (expiredChoice(answer)) {
+    return { kind: 'choice_expired' };
+  }
+  if (answer.kind === 'invalid' && answer.paths.some((path) => path.endsWith('content.url'))) {
+    return { kind: 'invalid', errors: { url: CHANGE_COPY.urlWrong } };
   }
   return answer.kind === 'invalid' && answer.paths.some((path) => path.includes('content'))
     ? { kind: 'conflict' }

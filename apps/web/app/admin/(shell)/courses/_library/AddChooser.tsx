@@ -2,7 +2,8 @@
 
 import { Dialog } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useId, type JSX, type RefObject } from 'react';
+import { AddTool } from './AddTool';
+import { useState, useId, type JSX, type RefObject } from 'react';
 import { KindIcon } from '../_outline/KindIcon';
 import { newFilePath } from '../_own/paths';
 import { useTakesPackages } from '../_package/PackagesStatus';
@@ -51,6 +52,10 @@ export function AddChooser(props: AddChooserProps): JSX.Element {
   const takesPackages = useTakesPackages();
   const pages = OWN_PAGES.filter(({ id }) => id !== 'package' || takesPackages);
   const [byLink, alone, note] = [useId(), useId(), useId()];
+  const [tool, setTool] = useState(false);
+  if (tool) {
+    return <AddTool onClose={onClose} returnFocus={returnFocus} />;
+  }
   return (
     <Dialog open size="lg" title={C.title} onClose={onClose} returnFocus={returnFocus}>
       <S.Group>
@@ -58,7 +63,8 @@ export function AddChooser(props: AddChooserProps): JSX.Element {
       </S.Group>
       <S.Group>
         <S.GroupTitle id={byLink}>{C.byLink}</S.GroupTitle>
-        <S.Tiles aria-labelledby={byLink} data-across={4}>
+        <S.Tiles aria-labelledby={byLink}>
+          <Tile icon="lti" label="Outside tool" onClick={() => setTool(true)} />
           {KIND_CHOICES.map(({ value, label }) => (
             <Tile key={value} icon={value} label={label} onClick={() => onKind(value)} />
           ))}

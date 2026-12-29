@@ -38,6 +38,12 @@ export const FIELDS: Readonly<Record<PlainField, FieldCopy>> = {
     placeholder: 'https://tool.example.org/login',
     error: ADDRESS_ERROR,
   },
+  deepLinkUrl: {
+    label: 'Content picker address (optional)',
+    hint: 'Enter the Deep Linking URL if this tool lets authors choose content. Leave it blank to turn the picker off.',
+    placeholder: 'https://tool.example.org/choose',
+    error: ADDRESS_ERROR,
+  },
   targetLinkUri: {
     label: 'Launch address',
     hint: 'Where a course opens the tool. Also called the target link URI.',

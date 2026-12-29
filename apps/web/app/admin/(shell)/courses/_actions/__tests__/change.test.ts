@@ -76,7 +76,32 @@ describe('adding a course that opens an outside tool', () => {
     expect(createToolCourse).not.toHaveBeenCalled();
   });
 
+  it('passes the chosen activity through and reports an expired choice', async () => {
+    const content = {
+      kind: 'lti',
+      toolId: TOOL_ID,
+      choiceId: 'c1879d31-d319-45d5-b45c-7b433a27116c',
+      url: 'https://tool.example.org/launch',
+    };
+    vi.mocked(createToolCourse).mockResolvedValueOnce({ ok: true, data: aToolCourse() });
+    expect(await addToolCourse(VALUES, content)).toEqual({ kind: 'saved', id: aToolCourse().id });
+    expect(createToolCourse).toHaveBeenCalledWith(expect.objectContaining({ content }));
+
+    vi.mocked(createToolCourse).mockResolvedValueOnce({
+      ok: false,
+      kind: 'invalid',
+      paths: ['body.content.choiceId'],
+    });
+    expect(await addToolCourse(VALUES, content)).toEqual({ kind: 'choice_expired' });
+  });
+
   it('tells a tool that is gone from a field that is wrong', async () => {
+    refuse(['content.url']);
+    const link = { kind: 'lti', toolId: TOOL_ID, url: 'http://tool.example.org/' };
+    expect(await addToolCourse(VALUES, link)).toEqual({
+      kind: 'invalid',
+      errors: { url: 'Enter a full web address that starts with https://.' },
+    });
     refuse(['content.toolId']);
     expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'conflict' });
     refuse(['body.title']);

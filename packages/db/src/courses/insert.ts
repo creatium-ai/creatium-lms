@@ -24,7 +24,7 @@ export async function insertCourse(
   id?: string,
 ) {
   const { organisationId } = actor;
-  const held = content && (await withLiveTool(tx, organisationId, content));
+  const held = content && (await withLiveTool(tx, organisationId, content, actor.id));
   if (content && !held) {
     return 'no_such_tool';
   }

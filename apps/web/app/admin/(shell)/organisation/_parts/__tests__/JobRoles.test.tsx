@@ -1,138 +1,64 @@
-import type { JobRole } from '@open-lms/contracts';
-import { cleanup, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { resetNavigation } from '../../../../../../test/next-navigation';
+import { cleanup, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, it, vi } from 'vitest';
 import { show } from '../../../../../../test/org-screen';
+import { renderInTheme } from '../../../../../../test/render';
 import { saveJobRoleAction } from '../../_actions/actions';
+import { JobScreen } from '../../_job/JobScreen';
+import { Catalog } from '../Catalog';
 
-// Other Teams tests replace the same server actions with just the ones they exercise.
-vi.hoisted(() => vi.resetModules());
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../_actions/actions', () => ({ saveJobRoleAction: vi.fn() }));
-
-beforeEach(() => resetNavigation('/admin/organisation'));
 afterEach(() => {
   cleanup();
-  vi.mocked(saveJobRoleAction).mockReset();
   vi.unstubAllGlobals();
+  vi.clearAllMocks();
 });
-
 const button = (name: string) => screen.getByRole('button', { name });
-const page = (items: JobRole[], nextCursor: string | null = null) =>
+const job = { id: crypto.randomUUID(), name: 'Writer', manual: true };
+const page = (items: unknown[], nextCursor: string | null = null) =>
   Response.json({ ok: true, data: { items, nextCursor } });
-
-it('keeps the job title controls off the page for a team manager', () => {
-  const { api } = show([], { canManage: false });
-  expect(screen.queryByText('Job titles')).toBeNull();
-  expect(api.asked).toEqual([]);
-});
-
-it('adds two job titles and renames one by keyboard', async () => {
-  const { user } = show([]);
-  const jobs: JobRole[] = [];
-  const read = vi.fn(async () => page(jobs));
+function list(read: ReturnType<typeof vi.fn>) {
   vi.stubGlobal('fetch', read);
-  vi.mocked(saveJobRoleAction).mockImplementation(async (input) => {
-    const { id, name } = input as JobRole;
-    const job = { id: id ?? crypto.randomUUID(), name, manual: true };
-    if (id) {
-      jobs.splice(
-        jobs.findIndex((item) => item.id === id),
-        1,
-        job,
-      );
-    } else {
-      jobs.push(job);
-    }
-    return { ok: true, data: job };
-  });
-  expect(read).not.toHaveBeenCalled();
-  button('Job titles').focus();
-  await user.keyboard('{Enter}');
-  await screen.findByText('No job titles yet');
-  for (const name of ['Designer', 'Editor']) {
-    await user.click(button('Add job title'));
-    await user.keyboard(name + '{Enter}');
-    expect(saveJobRoleAction).toHaveBeenCalled();
-    await screen.findByText(name);
-  }
-  const first = jobs[0]?.id;
-  expect(first).toBeTruthy();
-  button('Designer Rename').focus();
-  await user.keyboard('{Enter}');
-  const input = within(screen.getByRole('dialog')).getByLabelText('Job title');
-  await user.clear(input);
-  await user.keyboard('Artist{Enter}');
-  await screen.findByText('Artist');
-  expect(screen.getByText('Editor')).toBeTruthy();
-  expect(screen.queryByText('Designer')).toBeNull();
-  expect(saveJobRoleAction).toHaveBeenLastCalledWith({
-    id: first,
-    name: 'Artist',
-    expectedName: 'Designer',
-  });
+  renderInTheme(<Catalog view="jobs" />);
+  return userEvent.setup();
+}
+it('shows tabs with separate addresses only to managers of the organization', () => {
+  show([], { canManage: false });
+  expect(screen.queryByText('Job titles')).toBeNull();
+  cleanup();
+  show([]);
+  expect(screen.getAllByRole('tab').map((tab) => tab.getAttribute('href'))).toEqual([
+    '/admin/organisation',
+    '/admin/organisation/job-titles',
+    '/admin/organisation/skills',
+  ]);
 });
-
-it('keeps a new title visible past 25 rows and never duplicates it when loading more', async () => {
-  const { user } = show([]);
-  const job = (name: string) => ({ id: crypto.randomUUID(), name, manual: true });
-  const titles = Array.from({ length: 25 }, (_, index) => job(`Analyst ${index}`));
-  const saved = job('Writer');
+it('opens a title from its row, shows counts and keeps additions while paging', async () => {
+  const first = { ...job, id: crypto.randomUUID(), name: 'Editor', peopleCount: 1, skillCount: 4 };
   const read = vi
     .fn()
-    .mockResolvedValueOnce(page(titles, 'more'))
-    .mockResolvedValueOnce(page([job('Editor'), saved]));
-  vi.stubGlobal('fetch', read);
-  vi.mocked(saveJobRoleAction).mockResolvedValue({ ok: true, data: saved });
-  await user.click(button('Job titles'));
-  await screen.findByText('Analyst 24');
+    .mockResolvedValueOnce(page([first], 'more'))
+    .mockResolvedValueOnce(page([job, { ...first, id: '2', name: 'Artist' }]));
+  const user = list(read);
+  expect((await screen.findByRole('link', { name: 'Editor' })).getAttribute('href')).toBe(
+    '/admin/organisation/job-titles/' + first.id,
+  );
+  expect(screen.getByText('4 skills')).toBeTruthy();
+  expect(screen.getByText('1 person')).toBeTruthy();
+  vi.mocked(saveJobRoleAction).mockResolvedValue({ ok: true, data: job });
   await user.click(button('Add job title'));
   await user.keyboard('Writer{Enter}');
-  await screen.findByRole('button', { name: 'Writer Rename' });
-  expect(read).toHaveBeenCalledTimes(1);
+  await screen.findByText('None yet');
   await user.click(button('Show more job titles'));
-  await screen.findByText('Editor');
+  await screen.findByText('Artist');
   expect(screen.getAllByText('Writer')).toHaveLength(1);
-  expect(screen.getByText('Analyst 24')).toBeTruthy();
 });
-
-it('warns when another admin has renamed the title and keeps the unsaved name', async () => {
-  const { user } = show([]);
-  const title = { id: crypto.randomUUID(), name: 'Writer', manual: true };
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockResolvedValueOnce(page([title]))
-      .mockResolvedValueOnce(page([{ ...title, name: 'Editor' }])),
-  );
-  vi.mocked(saveJobRoleAction).mockResolvedValue({
-    ok: false,
-    kind: 'conflict',
-    paths: ['body.expectedName'],
-  });
-  await user.click(button('Job titles'));
-  await user.click(await screen.findByRole('button', { name: 'Writer Rename' }));
-  await user.clear(screen.getByLabelText('Job title'));
-  await user.keyboard('Author{Enter}');
-  await screen.findByText(/Someone renamed this job title/);
-  expect(screen.getByDisplayValue('Author')).toBeTruthy();
-  await user.click(button('Cancel'));
-  await user.click(button('Job titles'));
-  await user.click(button('Job titles'));
-  await screen.findByText('Editor');
-});
-
-it('retries a failed read and keeps a rejected name in the editor', async () => {
-  const { user } = show([]);
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(page([])),
-  );
-  await user.click(button('Job titles'));
+it('retries a failed read and keeps a rejected name', async () => {
+  const user = list(vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(page([])));
   await user.click(await screen.findByRole('button', { name: 'Try again' }));
   await screen.findByText('No job titles yet');
   vi.mocked(saveJobRoleAction).mockResolvedValue({
@@ -141,8 +67,80 @@ it('retries a failed read and keeps a rejected name in the editor', async () => 
     paths: ['body.name'],
   });
   await user.click(button('Add job title'));
-  await user.keyboard('Analyst{Enter}');
-  expect(saveJobRoleAction).toHaveBeenCalled();
+  await user.keyboard('Writer{Enter}');
   await screen.findByText('That job title already exists.');
-  expect(screen.getByDisplayValue('Analyst')).toBeTruthy();
+  expect(screen.getByDisplayValue('Writer')).toBeTruthy();
+});
+it('renames from the title page by keyboard and retains a stale edit', async () => {
+  const user = userEvent.setup();
+  renderInTheme(
+    <JobScreen
+      initial={{
+        ...job,
+        peopleCount: 0,
+        people: [],
+        targets: [],
+        nextCursor: null,
+        nextTargetCursor: null,
+      }}
+    />,
+  );
+  vi.mocked(saveJobRoleAction)
+    .mockResolvedValueOnce({ ok: false, kind: 'conflict', paths: ['body.expectedName'] })
+    .mockResolvedValueOnce({ ok: true, data: { ...job, name: 'Author' } });
+  button('Rename').focus();
+  await user.keyboard('{Enter}');
+  await user.clear(screen.getByLabelText('Job title'));
+  await user.keyboard('Author{Enter}');
+  await screen.findByText(/Someone renamed/);
+  expect(screen.getByDisplayValue('Author')).toBeTruthy();
+  expect(saveJobRoleAction).toHaveBeenCalledWith({
+    id: job.id,
+    name: 'Author',
+    expectedName: 'Writer',
+  });
+  await user.click(button('Save name'));
+  await screen.findByRole('heading', { name: 'Author' });
+});
+
+function phoneStyles(element: Element) {
+  const sheets = Array.from(document.styleSheets);
+  const media = sheets
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter(
+      (rule): rule is CSSMediaRule =>
+        rule instanceof CSSMediaRule && rule.conditionText.includes('max-width'),
+    );
+  const rules = media.flatMap((rule) => Array.from(rule.cssRules));
+  return rules
+    .filter(
+      (rule): rule is CSSStyleRule =>
+        rule instanceof CSSStyleRule &&
+        rule.selectorText.includes('button') &&
+        element.matches(rule.selectorText),
+    )
+    .map((rule) => rule.style);
+}
+
+it('keeps all three tab bars inside the same header with 24px below', async () => {
+  show([]);
+  const header = () =>
+    screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!.parentElement!;
+  const shared = header().className;
+  expect(header().contains(screen.getByRole('tablist'))).toBe(true);
+  expect(getComputedStyle(header().parentElement!).gap).toBe('24px');
+  const add = button('Add team');
+  expect(phoneStyles(add).some((style) => style.height === '44px')).toBe(true);
+  expect(phoneStyles(add.querySelector('svg')!).some((style) => style.display === 'block')).toBe(
+    true,
+  );
+  for (const view of ['jobs', 'skills'] as const) {
+    cleanup();
+    vi.stubGlobal('fetch', async () => page([]));
+    renderInTheme(<Catalog view={view} />);
+    await screen.findByText(/No .* yet/);
+    expect(header().className).toBe(shared);
+    expect(header().contains(screen.getByRole('tablist'))).toBe(true);
+    expect(getComputedStyle(header().parentElement!).gap).toBe('24px');
+  }
 });

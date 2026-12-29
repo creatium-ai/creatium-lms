@@ -47,6 +47,8 @@ export interface Part {
 /** What is chosen, and not a picture. */
 export interface Choice {
   explicitGold?: boolean;
+  /** A withdrawn website suggestion follows even a publish already in progress. */
+  followLive?: readonly (keyof BrandLook)[];
   look: BrandLook;
   theme: LearnerThemeId;
 }
@@ -57,7 +59,7 @@ export const choiceOf = ({ look, theme }: BrandView, fallback: LearnerThemeId): 
 });
 
 /** Going back to the color in use brings back the accent in use with it. */
-export const lookFor = (mainColor: string, { look }: BrandView): BrandLook =>
+export const lookFor = (mainColor: string, look: BrandLook | null): BrandLook =>
   look?.mainColor === mainColor ? look : lookOf(mainColor);
 
 /** Without the kinds that go back to none where none is in use: nothing changes there. */
@@ -146,15 +148,18 @@ const isAmong = (parts: readonly Part[], of: PartOf): boolean => parts.some((one
  * part since. One that was not changed here goes along with it, and one that is being sent does not.
  */
 export function choiceAfter(
-  { look, theme, explicitGold }: Choice,
+  { look, theme, explicitGold, followLive }: Choice,
   before: Choice,
   now: Choice,
   sent: readonly Part[],
 ): Choice {
   const pending = sent.find((part) => part.of === 'look')?.colors;
-  const color = (key: keyof BrandLook) =>
-    pending?.[key] === undefined && look[key] === before.look[key] ? now.look[key] : look[key];
+  const color = (key: keyof BrandLook) => {
+    const keep = pending?.[key] && !followLive?.includes(key);
+    return !keep && look[key] === before.look[key] ? now.look[key] : look[key];
+  };
   return {
+    followLive,
     explicitGold: explicitGold && color('accentColor') === look.accentColor,
     look: { mainColor: color('mainColor'), accentColor: color('accentColor') },
     theme: !isAmong(sent, 'theme') && theme === before.theme ? now.theme : theme,

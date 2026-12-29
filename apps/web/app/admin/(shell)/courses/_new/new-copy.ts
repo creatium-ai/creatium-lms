@@ -1,3 +1,4 @@
+import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import { notInLibrary, toolRefused, toolsOff } from '../_copy/reasons';
 import type { Step } from './steps';
 import type { SaveProblem } from './useSaveCourse';
@@ -94,6 +95,9 @@ function contentFailed(failed: NotSaved): string {
 
 /** Why the course was not saved. Nothing here asks for a reload: that would lose what was typed. */
 export function saveFailed(failed: NotSaved): string {
+  if (failed.problem.kind === 'choice_expired') {
+    return CHOICE_EXPIRED;
+  }
   if (failed.made) {
     return contentFailed(failed);
   }

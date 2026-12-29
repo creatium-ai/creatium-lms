@@ -1,6 +1,6 @@
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import type { DraftItem } from '../draft';
+import { isStoredAs, type DraftItem } from '../draft';
 import { checkTool, nameOfTool, toolValuesOf, type ToolValues } from '../tool-lesson';
 
 const COACH = '44444444-4444-4444-8444-444444444401';
@@ -74,4 +74,18 @@ describe('a lesson in an outside tool that is changed', () => {
     expect(checked).toMatchObject({ ok: true, item: { content: { url: '' } } });
     expect(checked.ok && checked.item.libraryItemId).toBeUndefined();
   });
+});
+
+it('keeps the choice reference while a draft lesson is edited', () => {
+  const choiceId = crypto.randomUUID();
+  const result = check(typed({ choiceId }));
+  expect(result.ok).toBe(true);
+  if (result.ok) {
+    expect(toolValuesOf(result.item)).toMatchObject({ choiceId });
+    expect(isStoredAs(result.item.content, { kind: 'lti', toolId: COACH, url: LINK })).toBe(true);
+    expect(isStoredAs(result.item.content, { kind: 'lti', toolId: COACH, url: LINK + '2' })).toBe(
+      false,
+    );
+    expect(result.item.content).toMatchObject({ choiceId, toolId: COACH, url: LINK });
+  }
 });

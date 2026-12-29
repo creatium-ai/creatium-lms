@@ -1,3 +1,5 @@
+import { sql } from 'drizzle-orm';
+
 /** Rows to a list: more than two of the largest pages. */
 export const ROWS = 240;
 
@@ -45,3 +47,12 @@ export const ALIKE = {
   statuses: ['active', 'invited'],
   actions: ['person.created', 'person.updated'],
 } as const;
+
+interface Row {
+  id: string;
+}
+
+export const each = <T>(make: (index: number) => T): T[] =>
+  Array.from({ length: ROWS }, (_, i) => make(i));
+export const at = (index: number) => sql`${momentOf(index)}::timestamptz`;
+export const idsOf = (rows: Row[]): string[] => rows.map(({ id }) => id);

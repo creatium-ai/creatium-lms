@@ -10,8 +10,8 @@ import { AdminShellPage } from '../../../pages/admin-shell-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const LOGO = Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 50" width="200" height="50">' +
-    '<rect width="200" height="50" rx="8" fill="#ffffff"/></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 50" width="70" height="50">' +
+    '<rect width="70" height="50" rx="8" fill="#ffffff"/></svg>',
 );
 
 /** What an admin's own link is drawn in, which follows the main color. */
