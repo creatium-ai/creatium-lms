@@ -172,5 +172,6 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   '/progress/people/:id/courses': ENROLMENTS,
   '/progress/units': UNITS,
+  '/assessment-skills': renamed('skills'),
   '/skills': renamed('skills'),
 };

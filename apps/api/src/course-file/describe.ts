@@ -2,6 +2,7 @@ import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type PlayedPackage } from '@open-lms/db';
 import { toLinkShown } from '../routes/link-shown.js';
 import {
+  ASSESSMENT_SKILLS_VERSION,
   type ContentInFile,
   type CourseFile,
   HEADER,
@@ -122,6 +123,16 @@ interface FoundOut {
   identifiers?: Identifiers;
 }
 
+// Use the oldest format that preserves every lesson.
+function versionOf(items: CourseContents['items']) {
+  if (items.some((item) => item.skillNames?.length)) {
+    return ASSESSMENT_SKILLS_VERSION;
+  }
+  return items.some((item) => item.kind === 'scorm' && item.pageId)
+    ? WRAPPED_SCORM_VERSION
+    : HEADER.version;
+}
+
 /** What `course.json` says. */
 export function describe(
   contents: CourseContents,
@@ -141,13 +152,11 @@ export function describe(
         title: item.title,
         description: item.description,
         content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
+        ...(item.skillNames?.length && { skillNames: item.skillNames }),
       }));
   return {
     ...HEADER,
-    // Leave ordinary exports readable by earlier installations.
-    version: items.some((item) => item.kind === 'scorm' && item.pageId)
-      ? WRAPPED_SCORM_VERSION
-      : HEADER.version,
+    version: versionOf(items),
     title: course.title,
     description: course.description,
     objectives: course.objectives,

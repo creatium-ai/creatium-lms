@@ -15,6 +15,7 @@ export interface LinkValues {
   /** `page` for a link without a label. */
   activity: LinkActivity | 'page';
   openIn: LinkOpening;
+  skillIds?: string[];
   /** Asked only of a lesson that can. */
   mayRecord: boolean;
 }
@@ -42,13 +43,15 @@ export const asksToRecord = ({ activity, openIn }: Omit<LinkValues, 'mayRecord'>
   activity !== 'page' && canRecord({ activity, openIn });
 
 /** As it is sent: only what is not so already for a plain web page. */
-export const linkShownOf = ({ activity, openIn, mayRecord }: LinkValues): LinkShown => ({
+export const linkShownOf = ({ activity, openIn, mayRecord, skillIds }: LinkValues): LinkShown => ({
+  ...(activity === 'assessment' && skillIds?.length ? { skillIds } : {}),
   ...(activity === 'page' ? {} : { activity }),
   ...(openIn === 'tab' ? {} : { openIn }),
   ...(mayRecord && asksToRecord({ activity, openIn }) ? { mayRecord } : {}),
 });
 
-export const linkValuesOf = ({ activity, openIn, mayRecord }: LinkShown): LinkValues => ({
+export const linkValuesOf = ({ activity, openIn, mayRecord, skillIds }: LinkShown): LinkValues => ({
+  ...(skillIds?.length ? { skillIds } : {}),
   activity: activity ?? 'page',
   openIn: openIn ?? 'tab',
   mayRecord: mayRecord ?? false,

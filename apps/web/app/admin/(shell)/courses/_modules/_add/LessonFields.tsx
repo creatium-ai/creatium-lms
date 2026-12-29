@@ -3,6 +3,7 @@
 import { MAX_EMBED_LENGTH, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { CheckIcon, Notice, Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
+import { AssessmentSkills } from '../../_form/AssessmentSkills';
 import { FORM_COPY } from '../../_form/form-copy';
 import { asksToRecord, pasteEmbed } from '../../_form/link-shown';
 import { fieldId } from '../../_form/useCourseForm';
@@ -112,6 +113,9 @@ export function LessonFields({ form, into }: LessonFieldsProps): JSX.Element {
         {into}
       </S.Two>
       {isSpoken(form) ? null : <RecordField form={form} />}
+      {values.kind === 'link' && values.activity === 'assessment' && (
+        <AssessmentSkills skillIds={values.skillIds} onChange={(skillIds) => set({ skillIds })} />
+      )}
       <MoreSettings form={form} />
     </S.Steps>
   );

@@ -3,6 +3,7 @@ import type { LinkActivity, LinkOpening } from '@open-lms/contracts';
 /** What only a link has: what someone does there, and where it opens. */
 export interface LinkShown {
   activity?: LinkActivity;
+  skillIds?: string[];
   openIn?: LinkOpening;
   /** Its frame may use the microphone, the camera and the screen. */
   mayRecord?: boolean;

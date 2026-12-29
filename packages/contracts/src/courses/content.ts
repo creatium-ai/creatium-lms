@@ -1,17 +1,7 @@
 import { z } from 'zod';
+import { assessmentOnly, ltiAssessment, skillIds, validSkills } from './assessment.js';
 
-export const COURSE_KINDS = [
-  'link',
-  'video',
-  'coach',
-  'roleplay',
-  'scorm',
-  'cmi5',
-  'lti',
-  'page',
-] as const;
-export const CourseKind = z.enum(COURSE_KINDS);
-export type CourseKind = z.infer<typeof CourseKind>;
+export { COURSE_KINDS, CourseKind } from './course-kind.js';
 
 export const MAX_URL_LENGTH = 2048;
 export const MAX_VIDEO_SECONDS = 86_400;
@@ -59,6 +49,7 @@ export type LinkOpening = z.infer<typeof LinkOpening>;
 
 /** What only a link that is an item has: of a course, or of the library. */
 const linkShown = {
+  skillIds,
   activity: LinkActivity.optional(),
   /** Left out, it opens in a new tab. */
   openIn: LinkOpening.optional(),
@@ -104,6 +95,7 @@ const LinkInput = z.strictObject({
  * frame without a word to this page, so opening one never completes it.
  */
 export const ItemLinkInput = LinkInput.extend(linkShown)
+  .refine(validSkills, assessmentOnly)
   .refine(({ url, openIn }) => openIn !== 'frame' || url.startsWith('https:'), {
     path: ['url'],
     message: 'Give an https address to show it inside the course page',
@@ -125,13 +117,15 @@ const VideoInput = z.strictObject({
   completionPercent: Percent.default(DEFAULT_WATCHED_PERCENT),
 });
 
-export const LtiInput = z.strictObject({
+const CourseTool = z.strictObject({
   kind: z.literal('lti'),
   /** A registered LTI tool of the organisation; the tool reports completion. */
   toolId: z.guid(),
   /** Where in the tool this course or lesson starts. Unset: the tool's own target link. */
   url: ContentUrl.optional(),
 });
+
+export const LtiInput = CourseTool.extend(ltiAssessment).refine(validSkills, assessmentOnly);
 
 const CourseVideoInput = VideoInput.extend({
   /** Left out to keep the course's uploaded file, and change only the share to watch. */
@@ -145,7 +139,7 @@ const CourseVideoInput = VideoInput.extend({
 export const CourseContentInput = z.discriminatedUnion('kind', [
   LinkInput,
   CourseVideoInput,
-  LtiInput,
+  CourseTool,
 ]);
 export type CourseContentInput = z.infer<typeof CourseContentInput>;
 
@@ -189,7 +183,7 @@ export const CourseContent = z.discriminatedUnion('kind', [
   }),
   launchedContent('coach'),
   launchedContent('roleplay'),
-  z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string() }),
+  z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string(), ...ltiAssessment }),
   /** An item can have a page around its package. */
   z.object({ kind: z.literal('scorm'), pageId: z.guid().optional() }),
   z.object({ kind: z.literal('cmi5') }),

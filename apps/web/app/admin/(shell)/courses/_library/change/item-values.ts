@@ -57,6 +57,7 @@ const CONTENT_FIELDS = [
 ] as const satisfies readonly (keyof ItemValues)[];
 
 const isOtherContent = (was: ItemValues, now: ItemValues): boolean =>
+  (was.skillIds ?? []).join() !== (now.skillIds ?? []).join() ||
   CONTENT_FIELDS.some((field) => was[field] !== now[field]);
 
 /** A null `body`: nothing changed, which the API would refuse to save. */

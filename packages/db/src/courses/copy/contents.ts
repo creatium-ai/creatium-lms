@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, isNull } from 'drizzle-orm';
+import { courseSkillIds, courseSkillNames } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import { cmi5Packages, courseItems, courseModules, scormPackages } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
@@ -21,9 +22,12 @@ export const modulesIn = (tx: Transaction, courseId: string) =>
     .orderBy(asc(courseModules.position));
 
 /** What is in its modules now, without what was taken out. */
-export const itemsIn = (tx: Transaction, courseId: string) =>
+export const itemsIn = (tx: Transaction, courseId: string, target: 'copy' | 'file') =>
   tx
-    .select()
+    .select({
+      ...getTableColumns(courseItems),
+      checked: target === 'file' ? courseSkillNames : courseSkillIds,
+    })
     .from(courseItems)
     .where(and(eq(courseItems.courseId, courseId), isNull(courseItems.removedAt)))
     .orderBy(asc(courseItems.position));

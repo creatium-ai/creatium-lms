@@ -48,7 +48,7 @@ export interface NewCourseItem {
   id: string;
   title: string;
   description: string | null;
-  content: ItemContentValues;
+  content: Omit<ItemContentValues, 'skillIds'> & { skillNames?: string[] };
 }
 
 /** A whole course that is not there yet. Its files are stored already. */

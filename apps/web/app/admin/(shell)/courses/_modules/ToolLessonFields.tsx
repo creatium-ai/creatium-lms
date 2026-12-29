@@ -1,9 +1,10 @@
 'use client';
 
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
-import { TextField } from '@open-lms/maker-ui';
+import { Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { OFF } from '../../settings/outside-tools/_copy/screen';
+import { AssessmentSkills } from '../_form/AssessmentSkills';
 import { fieldId } from '../_form/useCourseForm';
 import { NoTools } from '../_tool/NoTools';
 import { TOOL_COPY } from '../_tool/tool-copy';
@@ -41,6 +42,21 @@ const NameField = ({ values, set }: Pick<ToolLesson, 'values' | 'set'>): JSX.Ele
   />
 );
 
+function Assessment({ values, set }: Pick<ToolLesson, 'values' | 'set'>) {
+  return (
+    <>
+      <Switch
+        label="Assessment"
+        checked={values.assessment ?? false}
+        onChange={(assessment) => set({ assessment })}
+      />
+      {values.assessment && (
+        <AssessmentSkills skillIds={values.skillIds} onChange={(skillIds) => set({ skillIds })} />
+      )}
+    </>
+  );
+}
+
 /** A lesson in an outside tool: which one, what it is called, and where in the tool it starts. */
 export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
   const { lesson, isStarted = false, into } = props;
@@ -74,6 +90,7 @@ export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
         error={errors.url}
         onChange={(event) => set({ url: event.target.value })}
       />
+      <Assessment values={values} set={set} />
       <div>
         <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>
         <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />

@@ -25,7 +25,7 @@ export interface CourseContentValues {
 export type LinkActivityName = NonNullable<(typeof courseItems.$inferSelect)['activity']>;
 export type LinkOpeningName = (typeof courseItems.$inferSelect)['openIn'];
 
-/** What only a link that is an item has, of a course or of the library. */
+/** How an item opens. A tool may have the assessment activity. */
 export interface LinkShown {
   /** What someone does there. Without one it is a web page. */
   activity?: LinkActivityName | null;

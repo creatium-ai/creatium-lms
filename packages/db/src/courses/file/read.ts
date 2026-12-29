@@ -24,14 +24,12 @@ import { type CourseItemRow, type CourseModuleRow } from '../modules/values.js';
 import { notDeleted } from '../not-deleted.js';
 import { type ScormPackageRow } from '../scorm/packages.js';
 
-/** The stored files of one upload. Several lessons can play from it. */
 export interface StoredFiles {
   kind: PackageKind;
   storagePrefix: string;
   files: { path: string; size: number }[];
 }
 
-/** What one lesson, or the course itself, plays of an upload. */
 export interface PlayedPackage {
   /** Null for a course without modules. */
   itemId: string | null;
@@ -56,7 +54,7 @@ export interface FileOfVideo {
 export interface CourseContents {
   course: CourseRow;
   modules: CourseModuleRow[];
-  items: CourseItemRow[];
+  items: (CourseItemRow & { skillNames?: string[] })[];
   played: PlayedPackage[];
   uploads: StoredFiles[];
   video?: FileOfVideo;
@@ -64,7 +62,6 @@ export interface CourseContents {
   written: { pages: number; pictures: number; bytes: number };
 }
 
-/** Each can refuse the course by throwing. Then nothing is recorded. */
 export interface CourseLimits {
   /** The package of each lesson as it is stored, before its files and the next one are read. */
   take: (row: ScormPackageRow | Cmi5PackageRow) => void;
@@ -180,8 +177,8 @@ export const readCourseContents = (
       return undefined;
     }
     const modules = await modulesIn(tx, courseId);
-    const placed = await itemsIn(tx, courseId);
-    // The files are numbered in this order, so the same course always makes the same file.
+    const rows = await itemsIn(tx, courseId, 'file');
+    const placed = rows.map(({ checked: skillNames, ...item }) => ({ ...item, skillNames }));
     const items = modules.flatMap(({ id }) => placed.filter(({ moduleId }) => moduleId === id));
     const contents = {
       course,

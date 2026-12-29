@@ -1,5 +1,11 @@
 import 'server-only';
-import { LibraryKind, LinkActivity, LinkOpening, MAX_TITLE_LENGTH } from '@open-lms/contracts';
+import {
+  LibraryKind,
+  LinkActivity,
+  LinkOpening,
+  MAX_TITLE_LENGTH,
+  SKILL_IDS_MAX,
+} from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { addLibraryItem, changeLibraryItem } from '../../../../_api/library';
@@ -23,6 +29,7 @@ const Values = z.strictObject({
   activity: LinkActivity.or(z.literal('page')),
   openIn: LinkOpening,
   mayRecord: z.boolean(),
+  skillIds: z.array(z.guid()).max(SKILL_IDS_MAX).optional(),
 });
 
 const PageTitle = z.string().max(MAX_TITLE_LENGTH);
