@@ -119,6 +119,16 @@ describe('making a field again after a lost answer', () => {
     const text = await create({ ...given, kind: 'text', options: undefined });
     expect(text).toEqual({ ok: false, refused: 'made_otherwise' });
   });
+
+  it('answers with the field as it is, whatever the name, once it was changed', async () => {
+    const given = { name: 'Site', key: randomUUID() };
+    const first = await create(given);
+    const id = first.ok ? first.field.id : '';
+    const renamed = await change(id, { revision: 0, name: 'Office' });
+    expect(await create({ ...given, name: 'Building' })).toEqual(renamed);
+    expect(await names()).toEqual(['Office']);
+    expect(await said(id)).toHaveLength(2);
+  });
 });
 
 describe('changing a field', () => {
