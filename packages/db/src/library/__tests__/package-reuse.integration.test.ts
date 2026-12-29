@@ -12,7 +12,7 @@ import {
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
 import { companyStorageBytes } from '../../company-storage.js';
-import { changeCmi5Session } from '../../courses/cmi5/session.js';
+import { changeCmi5Session, findCmi5File } from '../../courses/cmi5/session.js';
 import { deleteCourse } from '../../courses/delete.js';
 import { deleteCourseForGood } from '../../courses/delete-for-good.js';
 import { publishModules } from '../../courses/modules/publish.js';
@@ -34,6 +34,7 @@ import { findCourseModules } from '../../courses/modules/read.js';
 import { saveCourseModules } from '../../courses/modules/save.js';
 import { packageLeftoversOf } from '../../courses/package-leftovers.js';
 import { openScormPage } from '../../courses/scorm/page.js';
+import { findScormFile } from '../../courses/scorm/session.js';
 import type { Database } from '../../sign-in.js';
 import { attachLibraryPackage } from '../attach-package.js';
 import { setLibraryItemArchived } from '../change.js';
@@ -345,7 +346,7 @@ async function reportScorm(learners: Awaited<ReturnType<typeof enrol>>[], itemId
   expect(
     await commitCounting(db(), first.tokenHash, { page: 1 }, { completed: true, settled: true }),
   ).toMatchObject({ status: 'stored' });
-  return [first.attemptId, second.attemptId];
+  return [first, second] as const;
 }
 
 async function reportCmi5(learners: Awaited<ReturnType<typeof enrol>>[], itemId: string) {
@@ -360,17 +361,30 @@ async function reportCmi5(learners: Awaited<ReturnType<typeof enrol>>[], itemId:
       changes: { result: { completed: true, progress: 1, totalTimeSeconds: 0 } },
     })),
   ).toBe('reported');
-  return [first.attemptId, second.attemptId];
+  return [first, second] as const;
 }
 
 it.each([
-  { kind: 'scorm', table: scormPackages, report: reportScorm },
-  { kind: 'cmi5', table: cmi5Packages, report: reportCmi5 },
+  { kind: 'scorm', table: scormPackages, report: reportScorm, findFile: findScormFile },
+  { kind: 'cmi5', table: cmi5Packages, report: reportCmi5, findFile: findCmi5File },
 ] as const)(
   'keeps $kind files and learner results after removing one copy',
-  async ({ kind, table, report }) => {
+  async ({ kind, table, report, findFile }) => {
     const organisationId = await seedOrganisation(test.db);
     const { actor, prefix, removed, remaining } = await attachCopies(kind, organisationId);
+    expect(await publishModules(db(), actor, remaining.courseId)).toMatchObject({
+      status: 'updated',
+    });
+    const learners = await Promise.all([
+      enrol(organisationId, remaining.courseId),
+      enrol(organisationId, remaining.courseId),
+    ]);
+    const [reported, untouched] = await report(learners, remaining.itemId);
+    const read = (id: string) => test.db.select().from(attempts).where(eq(attempts.id, id));
+    const before = await read(reported.attemptId);
+    expect(before).toMatchObject([
+      { enrolmentId: learners[0].id, progress: 1, completedAt: expect.any(Date) },
+    ]);
     const draft = await findCourseModules(db(), organisationId, removed.courseId);
     if (!draft) {
       throw new Error('Could not read the draft to remove the package');
@@ -387,19 +401,12 @@ it.each([
       1,
     );
     expect((await packageLeftoversOf(db())).map((row) => row.storagePrefix)).not.toContain(prefix);
-    expect(await publishModules(db(), actor, remaining.courseId)).toMatchObject({
-      status: 'updated',
+    expect(await findFile(db(), untouched, 'index.html')).toMatchObject({
+      userId: learners[1].userId,
+      storageKey: `${prefix}index.html`,
     });
-    const learners = await Promise.all([
-      enrol(organisationId, remaining.courseId),
-      enrol(organisationId, remaining.courseId),
-    ]);
-    const [reported, untouched] = await report(learners, remaining.itemId);
-    const read = (id: string) => test.db.select().from(attempts).where(eq(attempts.id, id));
-    expect(await read(reported)).toMatchObject([
-      { enrolmentId: learners[0].id, progress: 1, completedAt: expect.any(Date) },
-    ]);
-    expect(await read(untouched)).toMatchObject([
+    expect(await read(reported.attemptId)).toEqual(before);
+    expect(await read(untouched.attemptId)).toMatchObject([
       { enrolmentId: learners[1].id, progress: 0, completedAt: null },
     ]);
   },
