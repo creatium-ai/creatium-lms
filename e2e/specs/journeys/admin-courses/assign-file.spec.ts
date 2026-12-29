@@ -94,9 +94,12 @@ test.describe('assigning courses from a file', () => {
       const course = new CoursesPage(page);
       await page.goto(`/admin/courses/${COURSES.draft}`);
       await course.openTab('People');
-      const ben = course.learners
-        .getByRole(isMobile ? 'listitem' : 'row')
-        .filter({ has: page.getByRole('button', { name: 'Ben Carter' }) });
+      // The list of a phone has no dates: what opens from it has.
+      const ben = isMobile
+        ? await course.openLearner('Ben Carter')
+        : course.learners
+            .getByRole('row')
+            .filter({ has: page.getByRole('button', { name: 'Ben Carter' }) });
       await expect(ben).toContainText(`4 Mar ${YEAR}`);
     });
   });
