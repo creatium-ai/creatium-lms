@@ -36,6 +36,18 @@ export async function checkedContent(
   return (await haveSkills(tx, organisationId, [content])) ? content : ('no_such_skill' as const);
 }
 
+/** An edit can omit the skill picker. An explicit empty selection still clears the assessment. */
+function keepSelection(item: LibraryItemRow & Selection, content: LibraryContentValues) {
+  if (
+    content.kind === item.kind &&
+    content.activity === 'assessment' &&
+    content.skillIds === undefined
+  ) {
+    return { ...content, skillIds: item.skillIds };
+  }
+  return content;
+}
+
 function differentContent(item: LibraryItemRow & Selection, content: LibraryContentValues) {
   if (selected(content).join() !== item.skillIds?.join()) {
     return true;
@@ -108,7 +120,9 @@ export const updateLibraryItem = (
     if (!item) {
       return undefined;
     }
-    const content = sent.content && (await checkedContent(tx, actor.organisationId, sent.content));
+    const content =
+      sent.content &&
+      (await checkedContent(tx, actor.organisationId, keepSelection(item, sent.content)));
     if (typeof content === 'string') {
       return content;
     }

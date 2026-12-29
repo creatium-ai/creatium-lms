@@ -4,8 +4,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { assessmentSkills } from '../../_form/assessment-skills';
 import { EditAssessmentDialog } from '../../_library/change/EditAssessmentDialog';
+import { EditItemDialog } from '../../_library/change/EditItemDialog';
 import { changeItemAction } from '../../_library/change/actions';
 import { changesOf, itemValuesOf } from '../../_library/change/item-values';
+import { LessonFields } from '../_add/LessonFields';
+import { useAddForm } from '../_add/useAddForm';
 import { emptyModule, type DraftItem } from '../draft';
 import { ItemDialog } from '../ItemDialog';
 import { ToolItemDialog } from '../ToolItemDialog';
@@ -16,6 +19,8 @@ const toolId = crypto.randomUUID();
 const url = 'https://test.example.org/';
 const link = { kind: 'link', url, completionRule: 'on_confirm' } as const;
 const assessment = { ...link, activity: 'assessment' as const, skillIds: [writing.id] };
+const tool = { kind: 'lti' as const, toolId, url };
+const toolAssessment = { ...tool, activity: 'assessment' as const, skillIds: [writing.id] };
 const item = { title: 'Test', description: null, content: assessment };
 const picker = /^Skills it checks/;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -54,13 +59,47 @@ it('does not ask for skills on a web page', () => {
   expect(assessmentSkills).not.toHaveBeenCalled();
 });
 
-it('adds and removes skills with the keyboard and saves the assessment', async () => {
-  const user = userEvent.setup();
+it('does not offer skills when adding an assessment by link', () => {
+  function AddAssessment() {
+    const form = useAddForm({ draft: [], start: 'assessment', into: 'Module', onSave: vi.fn() });
+    return <LessonFields form={form} into={null} />;
+  }
+  renderInTheme(<AddAssessment />);
+  expect(screen.queryByText('Skills it checks')).toBeNull();
+  expect(assessmentSkills).not.toHaveBeenCalled();
+});
+
+it('keeps saved skills without offering them when editing a linked lesson', async () => {
   const save = edit(assessment);
+  expect(screen.queryByText('Skills it checks')).toBeNull();
+  expect(assessmentSkills).not.toHaveBeenCalled();
+  await userEvent.click(button('Save'));
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({ content: assessment }),
+    expect.anything(),
+  );
+});
+
+it('keeps hidden skills when changing a library link', async () => {
+  const user = userEvent.setup();
+  const opened = { ...item, id: crypto.randomUUID(), updatedAt: new Date().toISOString() };
+  vi.mocked(changeItemAction).mockResolvedValueOnce({ kind: 'changed', title: item.title });
+  renderInTheme(<EditItemDialog item={opened} onSaved={vi.fn()} onClose={vi.fn()} />);
+  expect(screen.queryByText('Skills it checks')).toBeNull();
+  expect(assessmentSkills).not.toHaveBeenCalled();
+  await user.type(screen.getByDisplayValue(url), 'new');
+  await user.click(button('Save'));
+  expect(changeItemAction).toHaveBeenCalledWith(opened.id, {
+    seenUpdatedAt: opened.updatedAt,
+    content: { ...assessment, url: url + 'new' },
+  });
+});
+
+it('adds and removes tool skills with the keyboard and saves the assessment', async () => {
+  const user = userEvent.setup();
+  const save = edit(toolAssessment);
   const remove = await screen.findByRole('button', { name: 'Remove Writing' });
-  expect(
-    screen.getByText('Only scores sent directly by an LTI tool update skill levels.'),
-  ).toBeTruthy();
+  expect(screen.getByText("A score this tool sends sets the learner's level.")).toBeTruthy();
   button(picker).focus();
   await user.keyboard('{ArrowDown}');
   expect(screen.queryByRole('option', { name: 'Writing' })).toBeNull();
@@ -71,14 +110,13 @@ it('adds and removes skills with the keyboard and saves the assessment', async (
   expect(document.activeElement).toBe(button(picker));
   await user.click(button('Save'));
   expect(save).toHaveBeenCalledWith(
-    expect.objectContaining({ content: { ...assessment, skillIds: [editing.id] } }),
+    expect.objectContaining({ content: { ...toolAssessment, skillIds: [editing.id] } }),
     expect.anything(),
   );
 });
 
 it('shows the picker only when the tool is an assessment', async () => {
   const user = userEvent.setup();
-  const tool = { kind: 'lti', toolId, url } as const;
   const save = edit(tool);
   const toggle = await screen.findByRole('switch', { name: 'Assessment' });
   expect(assessmentSkills).not.toHaveBeenCalled();
@@ -98,13 +136,6 @@ it('shows the picker only when the tool is an assessment', async () => {
 
 it('removes the last skill from a library tool assessment without changing the tool', async () => {
   const user = userEvent.setup();
-  const tool = {
-    kind: 'lti',
-    activity: 'assessment',
-    toolId,
-    url,
-    skillIds: [writing.id],
-  } as const;
   const card = {
     id: crypto.randomUUID(),
     kind: tool.kind,
@@ -113,15 +144,16 @@ it('removes the last skill from a library tool assessment without changing the t
     thumbnailUrl: null,
     usedInCourses: 0,
     updatedAt: new Date().toISOString(),
-    assessment: { ...tool, skillIds: [...tool.skillIds] },
+    assessment: toolAssessment,
   };
   vi.mocked(changeItemAction).mockResolvedValueOnce({ kind: 'changed', title: card.title });
   renderInTheme(<EditAssessmentDialog item={card} saved={vi.fn()} close={vi.fn()} />);
   await user.click(await screen.findByRole('button', { name: 'Remove Writing' }));
+  expect(screen.getByText("A score this tool sends sets the learner's level.")).toBeTruthy();
   await user.click(button('Save'));
   expect(changeItemAction).toHaveBeenCalledWith(card.id, {
     seenUpdatedAt: card.updatedAt,
-    content: { ...tool, skillIds: [] },
+    content: { ...toolAssessment, skillIds: [] },
   });
 });
 

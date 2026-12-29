@@ -87,7 +87,7 @@ function labelFor(skills: Skill[] | null | undefined) {
 function hintFor(full: boolean) {
   return full
     ? `Choose up to ${SKILL_IDS_MAX} skills.`
-    : 'Only scores sent directly by an LTI tool update skill levels.';
+    : "A score this tool sends sets the learner's level.";
 }
 
 export function AssessmentSkills(props: Props) {

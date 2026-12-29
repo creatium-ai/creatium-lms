@@ -38,7 +38,12 @@ type NewContent = NonNullable<UpdateLibraryItemBody['content']>;
 function withKept(was: LinkedContent, next: NewContent): NewContent {
   if (was.kind === 'link' && next.kind === 'link') {
     const { completionRule } = was;
-    return { ...next, completionRule: ruleOf({ openIn: next.openIn ?? 'tab', completionRule }) };
+    const skillIds = next.skillIds ?? was.skillIds;
+    return {
+      ...next,
+      ...(next.activity === 'assessment' && skillIds && { skillIds }),
+      completionRule: ruleOf({ openIn: next.openIn ?? 'tab', completionRule }),
+    };
   }
   return was.kind === 'video' && next.kind === 'video'
     ? { ...next, completionPercent: was.completionPercent }
@@ -57,7 +62,7 @@ const CONTENT_FIELDS = [
 ] as const satisfies readonly (keyof ItemValues)[];
 
 const isOtherContent = (was: ItemValues, now: ItemValues): boolean =>
-  (was.skillIds ?? []).join() !== (now.skillIds ?? []).join() ||
+  (now.skillIds !== undefined && (was.skillIds ?? []).join() !== now.skillIds.join()) ||
   CONTENT_FIELDS.some((field) => was[field] !== now[field]);
 
 /** A null `body`: nothing changed, which the API would refuse to save. */

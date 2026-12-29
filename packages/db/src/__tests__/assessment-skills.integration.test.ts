@@ -76,6 +76,21 @@ it('copies the selection independently into a course and its duplicate', async (
   expect(await count(skill)).toBe(0);
 });
 
+it('returns the edited skills when a keyed retry refers to a deleted skill', async () => {
+  const original = await seedSkill(t.db, org);
+  const replacement = await seedSkill(t.db, org);
+  const actor = unnamed(org);
+  const request = { ...quiz([original]), key: crypto.randomUUID() };
+  const added = await addLibraryItem(t.db, actor, request);
+  assert(typeof added === 'object');
+  const { content } = quiz([replacement]);
+  const edited = await updateLibraryItem(t.db, actor, added.id, { content });
+  expect(edited).toMatchObject({ skillIds: [replacement] });
+  await t.db.delete(skills).where(eq(skills.id, original));
+  expect(await addLibraryItem(t.db, actor, request)).toEqual(edited);
+  expect(await count(replacement)).toBe(1);
+});
+
 it('rejects a foreign skill on both paths and enforces the tenant keys in SQL', async () => {
   const foreign = await seedSkill(t.db, other);
   const courseId = await draft();

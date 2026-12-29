@@ -46,6 +46,38 @@ it.each(['link', 'lti'])(
   },
 );
 
+it.each(['link', 'lti'])('keeps %s skills across keyed retries and edits', async (kind) => {
+  const tool = kind === 'lti' ? { toolId: (await seedLtiTool(w.db, w.org)).id } : {};
+  const content = { kind, ...tool, activity: 'assessment', url: 'https://example.test/start' };
+  const item = {
+    key: crypto.randomUUID(),
+    title: 'Quiz',
+    content: { ...content, skillIds: [skillId] },
+  };
+  const add = async () =>
+    LibraryItem.parse((await author.call('post', '/library-items', item)).body);
+  const first = await add();
+  expect(first.content).toMatchObject(item.content);
+  expect(await add()).toEqual(first);
+  const path = '/library-items/' + first.id;
+  const patch = async (body: object) =>
+    LibraryItem.parse((await author.call('patch', path, body)).body);
+  const renamed = await patch({ title: 'New quiz' });
+  expect(renamed.content).toEqual(first.content);
+  const changed = { ...content, url: 'https://example.test/next' };
+  const edit = { seenUpdatedAt: renamed.updatedAt, content: changed };
+  const saved = await patch(edit);
+  expect(saved.content).toMatchObject({ ...changed, skillIds: [skillId] });
+  expect(await patch(edit)).toEqual(saved);
+  const next = await seedSkill(w.db, w.org);
+  const updated = await patch({ content: { ...changed, skillIds: [next] } });
+  expect(updated.content).toMatchObject({ skillIds: [next] });
+  expect(await add()).toEqual(updated);
+  const cleared = await patch({ content: { ...changed, skillIds: [] } });
+  expect(cleared.content).not.toHaveProperty('skillIds');
+  expect(await add()).toEqual(cleared);
+});
+
 it('refuses to attach a skill from another company', async () => {
   const id = await seedSkill(w.db, w.otherOrg, 'Accuracy');
   const content = {

@@ -4,11 +4,21 @@ import { hideItem } from '../../__tests__/course-item-seeds.js';
 import { scoreFor, seedToolLessons, startedLesson } from '../../__tests__/lti-lesson-seeds.js';
 import {
   openTestDb,
+  seedJobRole,
   seedOrganisation,
   seedSkill,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { assessmentSkills, courseItems, learnerSkillLevels, skills } from '../../schema.js';
+import { readPersonJob } from '../../job-read.js';
+import {
+  assessmentSkills,
+  courseItems,
+  learnerProfiles,
+  learnerSkillLevels,
+  roleSkillTargets,
+  skills,
+} from '../../schema.js';
+import { listSkills } from '../../skills.js';
 import { recordLtiScore } from '../scores.js';
 
 let t: OpenTestDb;
@@ -27,21 +37,49 @@ const earlier = '2026-01-01T10:00:00.000001Z';
 const later = '2026-01-01T10:00:00.000002Z';
 const latest = '2026-01-01T10:00:00.000003Z';
 
-async function assessment() {
-  const learner = await seedToolLessons(t.db, organisationId);
+async function assessment(org = organisationId) {
+  const learner = await seedToolLessons(t.db, org);
   const [courseItemId, otherId] = learner.items;
   await t.db
     .update(courseItems)
     .set({ activity: 'assessment' })
     .where(inArray(courseItems.id, learner.items));
-  const skillId = await seedSkill(t.db, organisationId);
-  const link = { organisationId, courseItemId, skillId };
+  const skillId = await seedSkill(t.db, org);
+  const link = { organisationId: org, courseItemId, skillId };
   await t.db.insert(assessmentSkills).values(link);
   const started = await startedLesson(t.db, learner, courseItemId);
   const levels = () =>
     t.db.select().from(learnerSkillLevels).where(eq(learnerSkillLevels.userId, learner.userId));
   return { learner, link, started, levels, otherId };
 }
+
+it('shows a scored level with and without a target and counts titles and assessments separately', async () => {
+  const { db } = t;
+  const org = await seedOrganisation(db);
+  const { learner, link, started, otherId } = await assessment(org);
+  const { userId } = learner;
+  const { skillId } = link;
+  const jobRoleId = await seedJobRole(db, org);
+  const first = await seedSkill(db, org, 'Editing');
+  await db.insert(assessmentSkills).values({ ...link, courseItemId: otherId });
+  await db
+    .insert(roleSkillTargets)
+    .values({ organisationId: org, jobRoleId, skillId, targetLevel: 4 });
+  expect(await recordLtiScore(db, learner, scoreFor(started))).toBe('recorded');
+  const person = () => readPersonJob(db, org, userId, { limit: 1 });
+  expect(await person()).toMatchObject({
+    title: null,
+    skills: [{ skillId, level: 3, target: null }],
+  });
+  await db.insert(learnerProfiles).values({ organisationId: org, userId, jobRoleId });
+  expect(await person()).toMatchObject({ skills: [{ skillId, level: 3, target: 4 }] });
+  const page = await listSkills(db, org, 1);
+  expect(page.items).toMatchObject([{ id: first, titleCount: 0, assessmentCount: 0 }]);
+  expect(await listSkills(db, org, 1, page.next!)).toMatchObject({
+    items: [{ id: skillId, titleCount: 1, assessmentCount: 2 }],
+    next: null,
+  });
+});
 
 it('keeps the newest grade across assessments, even if lower, to the microsecond', async () => {
   const { learner, link, started, levels, otherId } = await assessment();
