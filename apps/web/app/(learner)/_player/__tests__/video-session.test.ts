@@ -159,6 +159,37 @@ describe('a video session', () => {
     expect(new Set(named)).toEqual(new Set([OTHER_LAUNCH]));
   });
 
+  it('sequences reports for a supported launch across session remounts', async () => {
+    const launch = launchAnswer({ supportsReportSequence: true });
+    const first = await open(launch);
+    await first.loaded();
+    await first.play(30);
+    await first.session.dispose();
+    const remounted = await open({ ...launch });
+    await remounted.loaded();
+    await remounted.play(30);
+
+    const [initial, next] = vi.mocked(sendProgress).mock.calls.map(([, body]) => body);
+    expect(initial.reportSequence).toEqual(expect.any(Number));
+    expect(next.reportSequence).toBe(initial.reportSequence! + 1);
+  });
+
+  it('orders the pause and hide requests even when a rewind does not add watch time', async () => {
+    vi.mocked(sendProgress).mockReturnValueOnce(new Promise(() => undefined));
+    const player = await open(launchAnswer({ supportsReportSequence: true }));
+    await player.loaded();
+    await player.play(10);
+    player.pause();
+    player.seek(2);
+    setVisibility('hidden');
+
+    const [paused, hidden] = vi.mocked(sendProgress).mock.calls.map(([, body]) => body);
+    expect(paused).toMatchObject({ positionSeconds: 10, watchedSeconds: 10 });
+    expect(hidden).toMatchObject({ positionSeconds: 2, watchedSeconds: 10 });
+    expect(paused.reportSequence).toEqual(expect.any(Number));
+    expect(hidden.reportSequence).toBe(paused.reportSequence! + 1);
+  });
+
   it('counts on from the play time the server had at launch', async () => {
     const launch = launchAnswer({ attempt: attemptProgress({ timeSpentSeconds: 100 }) });
     const player = await open(launch);
@@ -488,6 +519,34 @@ describe('an API from before the parts of a video', () => {
       { ...figures, positionSeconds: 60, watchedSeconds: 60 },
     ]);
     expect(player.views.every(({ stopped, retrying }) => stopped === null && !retrying)).toBe(true);
+  });
+
+  it('keeps the same supported sequence when retrying a report without parts', async () => {
+    old();
+    const launch = launchAnswer({ launchId: OTHER_LAUNCH, supportsReportSequence: true });
+    const player = await open(launch);
+    await player.loaded();
+    await player.play(60);
+    const [first, unsequenced, withoutSeen, next] = bodies();
+    expect(first.reportSequence).toEqual(expect.any(Number));
+    expect(unsequenced.reportSequence).toBeUndefined();
+    expect(withoutSeen.reportSequence).toBe(first.reportSequence);
+    expect(withoutSeen.seen).toBeUndefined();
+    expect(next.reportSequence).toBe(first.reportSequence! + 1);
+  });
+
+  it('keeps seen ranges when an older server refuses the sequence during an update', async () => {
+    vi.mocked(sendProgress).mockResolvedValueOnce(REFUSED);
+    const player = await open(launchAnswer({ supportsReportSequence: true }));
+    await player.loaded();
+    await player.play(60);
+
+    const [reported, fallback, next] = bodies();
+    expect(reported.reportSequence).toEqual(expect.any(Number));
+    expect(fallback.reportSequence).toBeUndefined();
+    expect(fallback.seen).toEqual(reported.seen);
+    expect(next.reportSequence).toBe(reported.reportSequence! + 1);
+    expect(next.seen).toBeDefined();
   });
 
   it('stops the player as before when it refuses the report without them too', async () => {

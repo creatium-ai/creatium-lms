@@ -41,6 +41,8 @@ export const LaunchResponse = z.object({
   content: CourseContent,
   resumePositionSeconds: z.number().min(0),
   reportEverySeconds: z.int().positive(),
+  /** Older APIs reject extra report fields. Only send a sequence when advertised. */
+  supportsReportSequence: z.literal(true).optional(),
   /** New on every launch. Reports carry it; those of an earlier launch are refused. */
   launchId: z.guid(),
   /**
@@ -70,6 +72,8 @@ const MAX_SENT_STRETCHES = 1000;
 export const ProgressReportBody = z.strictObject({
   /** The `launchId` of the launch that started this player. */
   launchId: z.guid(),
+  /** Orders resume positions within this launch. Never used to award watch time. */
+  reportSequence: z.int().positive().optional(),
   positionSeconds: z.number().min(0).max(MAX_VIDEO_SECONDS),
   watchedSeconds: z.number().min(0).max(MAX_VIDEO_SECONDS),
   /**

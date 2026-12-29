@@ -41,6 +41,7 @@ export async function launchAnswer(
     content,
     resumePositionSeconds: attempt.positionSeconds,
     reportEverySeconds: REPORT_EVERY_SECONDS,
+    ...(content.kind === 'video' && { supportsReportSequence: true as const }),
     launchId,
     ...(await writtenIn(db, owner, item?.pageId ?? null)),
     playback: videoId ? await playbackFor(db, request, log) : null,
