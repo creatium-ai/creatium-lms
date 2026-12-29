@@ -3,126 +3,109 @@
 import { styled } from '@mui/material/styles';
 import { PageStack } from '../../../_ui/parts';
 
-/** An even part of the room, never wider for what is in it. */
-const SHARE = 'minmax(0, 1fr)';
+const WIDE = '@media (min-width: 1200px)';
+const PHONE = '@media (max-width: 700px)';
 
-/** The heading, what is live and the groups share one calm column in the middle of the page. */
-export const Column = styled(PageStack)({
-  // In a grid the bar could stay in view only within its own row.
+const wideColumn = { maxWidth: 1056, width: 'calc(100% + 48px)', marginInline: '-32px -16px' };
+export const Column = styled(PageStack)(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
+  gap: 0,
   width: '100%',
   maxWidth: 720,
   margin: '0 auto',
-});
-
-export const Groups = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: theme.maker.space.lg,
-  width: '100%',
-}));
-
-/** Side by side, as many as there are. On a phone one below the other. */
-export const Tiles = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gridAutoFlow: 'column',
-  gridAutoColumns: SHARE,
-  gap: theme.maker.space.md,
-  minWidth: 0,
-  [theme.breakpoints.down('sm')]: { gridAutoFlow: 'row', gap: 18 },
-}));
-
-/** A picture, its name and its buttons. A file can be dropped anywhere on it. */
-export const PictureRow = styled('div')(({ theme }) => ({
-  ...theme.typography.body,
-  display: 'grid',
-  gridTemplateColumns: 'auto minmax(0, 1fr) auto',
-  alignItems: 'center',
-  gap: 12,
-  minWidth: 0,
-  color: theme.maker.text.primary,
-  borderRadius: theme.maker.corner.controlLg,
-  '&[data-over="true"]': {
-    outline: `2px dashed ${theme.maker.border.focused}`,
-    outlineOffset: 6,
+  [WIDE]: wideColumn,
+  '& button': { minHeight: theme.maker.controlHeight.input },
+  '& button[data-variant]': {
+    fontSize: theme.typography.bodySm.fontSize,
+    fontWeight: 500,
+    letterSpacing: 0,
+    paddingInline: 19,
+    borderRadius: theme.maker.corner.controlMd,
+  },
+  '& button[data-variant]:not(:disabled)': { backgroundImage: 'none', boxShadow: 'none' },
+  '& button[data-variant="secondary"]:not(:hover)': {
+    backgroundColor: theme.maker.surface.card,
+    borderColor: '#DDD3C2',
+    color: theme.maker.rail.bg,
+  },
+  '& button[data-variant="primary"]:not(:disabled):not(:hover)': {
+    backgroundColor: theme.maker.rail.bg,
+    color: theme.maker.scale.paper.white,
+  },
+  '& button[data-variant="primary"]:disabled': {
+    background: '#F0E9DD',
+    color: '#6F6A60',
+    opacity: 1,
+  },
+  '@media (max-width: 359.95px)': {
+    '& button[data-variant]': { paddingInline: theme.maker.space.xs },
+  },
+  '& [data-over="true"]': {
+    outline: '2px dashed ' + theme.maker.border.focused,
+    outlineOffset: 4,
     background: theme.maker.input.color.dragoverFill,
   },
-  // On a phone the buttons go under the name, easy to hit with a thumb.
-  [theme.breakpoints.down('sm')]: {
-    gridTemplateColumns: 'auto minmax(0, 1fr)',
-    rowGap: 6,
-    '& > i': { gridRow: 'span 2' },
-  },
-  // From a tablet on its buttons lie on the picture, in the corner.
-  '&[data-tile]': {
-    // The paper of a learner page is as pale as the card.
-    '& > i': { boxShadow: `0 0 0 1px ${theme.maker.border.default}` },
-    [theme.breakpoints.up('sm')]: {
-      gridTemplateColumns: SHARE,
-      alignContent: 'start',
-      gap: 10,
-      '& > i': {
-        gridArea: '1 / 1',
-        width: '100%',
-        height: 'auto',
-        aspectRatio: '8 / 5',
-        margin: 0,
-      },
-      '& > div': { gridArea: '1 / 1', placeSelf: 'end', flexWrap: 'wrap', margin: 8 },
-      '& > span': { gridRow: 2 },
-    },
-  },
 }));
 
-/** Takes a line of its own under the name. */
-export const Place = styled('span')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  flexBasis: '100%',
-  color: theme.maker.text.secondary,
-}));
-
-/** With the mark that it is not live yet, where it has one. */
-export const PictureName = styled('span')({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: '4px 12px',
-  minWidth: 0,
-  overflowWrap: 'anywhere',
+export const Columns = styled('div')({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  alignItems: 'start',
+  gap: 44,
+  [WIDE]: { gridTemplateColumns: '400px minmax(0,1fr)', gap: 64 },
+});
+export const Groups = styled('div')({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  gap: 44,
 });
 
-/** Reset comes on the side with room, so Change never moves. */
-export const Buttons = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'row-reverse',
-  gap: 4,
-  '& button': { minHeight: 44, flex: 'none' },
-  [theme.breakpoints.down('sm')]: { flexDirection: 'row' },
+export const Card = styled('section')(({ theme }) => ({
+  ...theme.typography.fieldValue,
+  lineHeight: 1.5,
+  fontWeight: 400,
+  color: theme.maker.text.primary,
+  background: theme.maker.surface.card,
+  border: '1px solid #EFE7D8',
+  borderRadius: theme.maker.additive.card.corner,
+  padding: '6px 28px',
+  minWidth: 0,
+  containerType: 'inline-size',
+  [PHONE]: { padding: '4px 20px' },
+  '& > button:not(:first-of-type), & > div:first-of-type': { borderTop: '1px solid #F3EDE1' },
+  '& > div:last-child': { paddingBottom: theme.maker.space.md },
 }));
-
-export const Thumb = styled('i')(({ theme }) => ({
-  display: 'grid',
-  // A picture's own size must not make the row taller than the box: it would sit too low.
-  gridTemplateRows: '100%',
-  placeItems: 'center',
-  width: 104,
-  height: 62,
-  marginRight: 4,
-  overflow: 'hidden',
-  borderRadius: 12,
-  background: theme.maker.surface.inset,
-  '& > img': { width: '100%', height: '100%', objectFit: 'cover' },
-  // As people will see the logo in the menu.
-  '&[data-kind="logo"]': { background: theme.maker.rail.bg },
-  '&[data-on-light]': { background: theme.maker.additive.shell.onRail },
-  '&[data-kind="logo"] > img': { width: '76%', height: '70%', objectFit: 'contain' },
-  '&[data-empty]': {
-    ...theme.typography.caption,
-    fontStyle: 'normal',
-    color: theme.maker.text.secondary,
-    background: 'none',
-    border: `1.5px dashed ${theme.maker.border.bold}`,
+export const Row = styled('button')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  width: '100%',
+  background: 'none',
+  padding: 0,
+  border: 0,
+  font: 'inherit',
+  color: 'inherit',
+  cursor: 'pointer',
+  textAlign: 'left',
+  '&&': { minHeight: 84, [PHONE]: { minHeight: 76 } },
+  '&&[data-color]': { minHeight: 56 },
+  '& > span:first-of-type': { flex: 1 },
+  '&[aria-busy] > i': { marginRight: 10 },
+  '& > svg': { marginLeft: 14, color: '#948B78' },
+  '&:hover > span:first-of-type': {
+    color: theme.maker.text.link,
+    textDecoration: 'underline',
+    textUnderlineOffset: 3,
   },
-  [theme.breakpoints.down('sm')]: { width: 104, height: 78 },
+  '&:focus-visible': { outline: '2px solid ' + theme.maker.border.focused, outlineOffset: 2 },
+}));
+export const Thumb = styled('i')(({ theme }) => ({
+  display: 'flex',
+  borderRadius: theme.maker.corner.controlSm,
+  '& > img': { height: 38, maxWidth: 130, objectFit: 'contain' },
+  '&[data-kind="icon"] > img': { height: 24, width: 24 },
+  '&[data-kind="logo"]:not([data-original])': { background: theme.maker.rail.bg },
+  '&[data-kind="logo"][data-on-light]:not([data-original])': {
+    background: theme.maker.additive.shell.onRail,
+  },
 }));

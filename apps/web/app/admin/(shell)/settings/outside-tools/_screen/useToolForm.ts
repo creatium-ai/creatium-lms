@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, type FormEvent } from 'react';
+import { newId } from '../../../../../_ui/new-id';
 import type { Changes } from '../../sign-in/_screen/useChanges';
 import { addToolAction } from '../_actions/actions';
 import type { AddResult, ChangeResult } from '../_actions/tools';
@@ -9,7 +10,6 @@ import { SAID } from '../_copy/screen';
 import { TOOL_FIELDS, valuesOf, type ToolField, type ToolValues } from '../_state/form';
 import { movedTool } from '../_state/moved-tool';
 import type { OutsideTool } from '../_state/tool';
-import { useAddTries } from './useAddTries';
 import { useSeenTool } from './useSeenTool';
 import type { LtiToolChange } from '@open-lms/contracts';
 import type { Theirs } from '../../../../_form/save-seen';
@@ -91,9 +91,8 @@ function answersOf(on: Heard) {
 /** The tool the form changes: the given one, or one that an earlier try to add had made. */
 function useThere(tool: OutsideTool | null) {
   const [met, meet] = useState<OutsideTool | null>(null);
-  const tries = useAddTries();
   const seen = useSeenTool(tool, met);
-  return { there: seen.tool, seen, meet, tries };
+  return { there: seen.tool, seen, meet };
 }
 
 interface Sent {
@@ -101,16 +100,16 @@ interface Sent {
   values: ToolValues;
   there: OutsideTool | null;
   seen: ReturnType<typeof useSeenTool>;
-  tries: ReturnType<typeof useAddTries>;
+  addKey: string;
 }
 
 /** Adds the tool, or saves the change of it. */
-async function sendTool({ body, values, there, seen, tries }: Sent): Promise<Answered> {
+async function sendTool({ body, values, there, seen, addKey }: Sent): Promise<Answered> {
   if (there) {
     return seen.save(there.id, body as LtiToolChange, values);
   }
-  const added = { ...(body as object), addKey: tries.addKey };
-  return { result: await addToolAction(added, tries.sending(values)), values };
+  const added = { ...(body as object), addKey };
+  return { result: await addToolAction(added), values };
 }
 
 interface Submitting {
@@ -138,7 +137,8 @@ const submitterOf =
 /** The form that adds a tool, or changes one. */
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
   const base = useId();
-  const { there, seen, meet, tries } = useThere(tool);
+  const { there, seen, meet } = useThere(tool);
+  const [addKey, setAddKey] = useState(newId);
   const [values, setValues] = useState(() => valuesOf(tool));
   const [state, setState] = useState<FormState>(CLEAN);
   const [added, setAdded] = useState<OutsideTool | null>(null);
@@ -152,7 +152,7 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
   const send = async (body: unknown): Promise<void> => {
     let saved: Answered = { result: null, values };
     const result = await changes.run(async () => {
-      saved = await sendTool({ body, values, there, seen, tries });
+      saved = await sendTool({ body, values, there, seen, addKey });
       return saved.result as AddResult | ChangeResult;
     });
     const { values: sent, theirs, now } = saved;
@@ -161,6 +161,9 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
       setValues(sent);
     }
     const onRefused = (refused: Refused) => {
+      if (there === null && refused.reason === 'gone') {
+        setAddKey(newId());
+      }
       seen.hear(refused, sent);
       setState({ wrong: [], problem: reasonText(refused.reason, refused.requestId) });
     };

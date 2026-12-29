@@ -4,8 +4,9 @@ import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { connectorApps, connectorConnections, connectorRecords } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { whyNotThrough, type MadeThrough } from './app-connections.js';
 import { appOf } from './apps.js';
-import { settleConsents, type CoachSource } from './coach-use.js';
+import { settleConsents, stillStands, type CoachSource, type CoachYes } from './coach-use.js';
 
 export interface SealedKey {
   sealedKey: string;
@@ -58,10 +59,11 @@ export async function listConnections(
 }
 
 type NewConnection = SealedKey & { provider: string; readyMadeClientId?: string | null };
-type OwnConnection = NewConnection & {
-  /** What the person said yes to by connecting. Left out when they were not asked. */
-  agreed?: readonly CoachSource[];
-};
+type OwnConnection = NewConnection &
+  MadeThrough & {
+    /** What the person said yes to by connecting, and when. Left out when they were not asked. */
+    agreed?: CoachYes;
+  };
 
 // The new key may open another account at the provider, so what the old one read goes, and a
 // sync still running with it can no longer save.
@@ -69,7 +71,7 @@ async function putConnection(
   tx: Transaction,
   { organisationId, userId }: ConnectionOwner,
   { provider, sealedKey, sealedWith, readyMadeClientId = null }: NewConnection,
-  agreed = false,
+  mayUse: boolean | null = null,
 ): Promise<{ id: string; coachesMayUse: boolean | null }> {
   const fresh = {
     sealedKey,
@@ -87,7 +89,7 @@ async function putConnection(
   const kept = sql`coalesce(${connectorConnections.coachesMayUse}, excluded.coaches_may_use)`;
   const [saved] = await tx
     .insert(connectorConnections)
-    .values({ organisationId, userId, provider, ...fresh, coachesMayUse: agreed || null })
+    .values({ organisationId, userId, provider, ...fresh, coachesMayUse: mayUse })
     .onConflictDoUpdate({ target: [org, name, person], set: { ...fresh, coachesMayUse: kept } })
     .returning({
       id: connectorConnections.id,
@@ -121,8 +123,8 @@ export function saveOwnConnection(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  { agreed = [], ...connection }: OwnConnection,
-): Promise<'saved' | 'not_allowed' | 'no_app'> {
+  { agreed, ...connection }: OwnConnection,
+): Promise<'saved' | 'not_allowed' | 'no_app' | 'other_app'> {
   return db.transaction(async (tx) => {
     if (!(await openScene(tx, actor, policy))) {
       return 'not_allowed';
@@ -134,19 +136,16 @@ export function saveOwnConnection(
       .from(connectorApps)
       .where(appOf(organisationId, connection.provider))
       .for('share');
-    // The admin may have changed to the other kind of app while this person was at the provider.
-    if (!app || (app.clientId === null) !== Boolean(connection.readyMadeClientId)) {
-      return 'no_app';
+    const problem = whyNotThrough(app, connection);
+    if (problem) {
+      return problem;
     }
     const person = { organisationId, userId };
-    const { id: targetId, coachesMayUse } = await putConnection(
-      tx,
-      person,
-      connection,
-      agreed.length > 0,
-    );
-    if (coachesMayUse) {
-      await settleConsents(tx, person, agreed, true);
+    // They may have said no in the meantime, on another page.
+    const mayUse = agreed?.to.length ? await stillStands(tx, person, agreed) : null;
+    const { id: targetId, coachesMayUse } = await putConnection(tx, person, connection, mayUse);
+    if (agreed && coachesMayUse) {
+      await settleConsents(tx, person, agreed.to, true);
     }
     const details = { provider: connection.provider };
     await recordAudit(tx, actor, { action: 'connector.own_connected', targetId, details });
@@ -204,7 +203,10 @@ export function removeConnection(
   });
 }
 
-/** Makes a connection due now. One whose sync is still running is left to finish. */
+/**
+ * Makes a connection due now. One whose sync is still running is left to finish. One whose key is
+ * refused waits for a new sign-in: a read could only hide that behind another problem.
+ */
 export async function requestSync(
   db: Database,
   owner: ConnectionOwner,
@@ -215,10 +217,11 @@ export async function requestSync(
     isNull(connectorConnections.syncClaim),
     lte(connectorConnections.nextSyncAt, sql`now()`),
   );
+  const mayWork = sql`${connectorConnections.problem} is distinct from 'key_refused'`;
   await db
     .update(connectorConnections)
     .set({ nextSyncAt: sql`now()` })
-    .where(and(target, idle));
+    .where(and(target, idle, mayWork));
   const found = await db
     .select({ id: connectorConnections.id })
     .from(connectorConnections)

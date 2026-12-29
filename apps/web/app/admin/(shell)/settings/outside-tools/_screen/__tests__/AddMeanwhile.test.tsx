@@ -1,5 +1,5 @@
 import type { LtiTool, LtiToolChange } from '@open-lms/contracts';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anLtiTool } from '../../../../../../../test/outside-tools';
@@ -43,13 +43,7 @@ const field = (name: string) => dialog().getByRole<HTMLInputElement>('textbox', 
 const box = (name: RegExp) => dialog().getByRole<HTMLInputElement>('checkbox', { name });
 const press = (name: string) => userEvent.click(dialog().getByRole('button', { name }));
 
-/** The first try gets no answer; the second finds the tool as someone else has left it. */
-async function retried(found = theirs, tick: readonly RegExp[] = []): Promise<void> {
-  api.createLtiTool
-    .mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' })
-    .mockResolvedValue({ ok: true, data: found });
-  // A change of the ticks reads them again first.
-  api.fetchLtiTools.mockResolvedValue({ ok: true, data: { items: [found] } });
+async function fillNewTool(): Promise<void> {
   renderInTheme(
     <ToolFormDialog open tool={null} sharesPersonData changes={changes} onClose={vi.fn()} />,
   );
@@ -57,6 +51,16 @@ async function retried(found = theirs, tick: readonly RegExp[] = []): Promise<vo
   await userEvent.type(field('Login address'), typed.loginUrl);
   await userEvent.type(field('Launch address'), typed.targetLinkUri);
   await userEvent.type(field('Key address'), 'https://tool.example.org/jwks');
+}
+
+/** The first try gets no answer; the second finds the tool as someone else has left it. */
+async function retried(found = theirs, tick: readonly RegExp[] = []): Promise<void> {
+  api.createLtiTool
+    .mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' })
+    .mockResolvedValue({ ok: true, data: found });
+  // A change of the ticks reads them again first.
+  api.fetchLtiTools.mockResolvedValue({ ok: true, data: { items: [found] } });
+  await fillNewTool();
   for (const name of tick) {
     await userEvent.click(box(name));
   }
@@ -70,6 +74,24 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(cleanup);
+
+it('starts a fresh add only after the retry definitively finds the old tool gone', async () => {
+  api.createLtiTool
+    .mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' })
+    .mockResolvedValueOnce({ ok: false, kind: 'conflict' })
+    .mockResolvedValueOnce({ ok: true, data: { ...theirs, name: typed.name, custom: {} } });
+  await fillNewTool();
+  await press('Add tool');
+  await press('Add tool');
+
+  expect(api.createLtiTool).toHaveBeenCalledTimes(2);
+  expect(field('Name').value).toBe(typed.name);
+  await press('Add tool');
+  const keys = api.createLtiTool.mock.calls.map(([input]) => input.addKey);
+  expect(keys[0]).toBe(keys[1]);
+  expect(keys[2]).not.toBe(keys[1]);
+  expect(dialog().getByRole('group', { name: /Our addresses/ })).toBeTruthy();
+});
 
 describe('a tool that someone else changed after the answer to adding it was lost', () => {
   it('does not say it is added: the form keeps what was typed and takes the rest', async () => {
@@ -145,10 +167,12 @@ describe('a pasted key that was changed here between two tries', () => {
     key: { kind: 'public_key', key: { kty: 'RSA', n: 'first', e: 'AQAB' } },
   });
 
-  async function pasted(second: string): Promise<void> {
-    api.createLtiTool
-      .mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' })
-      .mockResolvedValue({ ok: true, data: stored });
+  const first = JSON.stringify({ kty: 'RSA', n: 'first', e: 'AQAB' });
+  async function pasted(second: string, rejected = false): Promise<void> {
+    const answer = rejected
+      ? { ok: false, kind: 'invalid', paths: ['key.key'] }
+      : { ok: false, kind: 'unavailable', reason: 'network' };
+    api.createLtiTool.mockResolvedValueOnce(answer).mockResolvedValue({ ok: true, data: stored });
     renderInTheme(
       <ToolFormDialog open tool={null} sharesPersonData changes={changes} onClose={vi.fn()} />,
     );
@@ -156,10 +180,10 @@ describe('a pasted key that was changed here between two tries', () => {
     await userEvent.type(field('Login address'), typed.loginUrl);
     await userEvent.type(field('Launch address'), typed.targetLinkUri);
     await userEvent.click(dialog().getByRole('radio', { name: /^Pasted here/ }));
-    await userEvent.type(field('Public key'), 'the first key');
+    fireEvent.change(field('Public key'), { target: { value: rejected ? 'bad' : first } });
     await press('Add tool');
     await userEvent.clear(field('Public key'));
-    await userEvent.type(field('Public key'), second);
+    fireEvent.change(field('Public key'), { target: { value: second } });
     await press('Add tool');
   }
 
@@ -171,8 +195,14 @@ describe('a pasted key that was changed here between two tries', () => {
   });
 
   it('says it is added when the same key was sent both times', async () => {
-    await pasted('the first key');
+    await pasted(first);
 
     expect(dialog().queryByText(/pasted key cannot be compared/)).toBeNull();
+    expect(dialog().getByRole('group', { name: /Our addresses/ })).toBeTruthy();
+  });
+
+  it('shows the connection details after a rejected key is corrected', async () => {
+    await pasted(first, true);
+    expect(dialog().getByRole('group', { name: /Our addresses/ })).toBeTruthy();
   });
 });

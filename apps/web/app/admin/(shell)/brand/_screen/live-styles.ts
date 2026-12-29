@@ -1,19 +1,9 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { Notice, SHORT_SCREEN } from '@open-lms/maker-ui';
+import { SHORT_SCREEN } from '@open-lms/maker-ui';
+import { companyGround, companyPhoto, paperGround } from '../../../_look/ground';
 
-/** The bar's own height, in one row or in two. Its place is as high before it comes, so nothing jumps. */
-const ONE_ROW = 72;
-const TWO_ROWS = 100;
-/** Where the words and the buttons no longer fit beside each other. */
-const NARROW = '@container live (max-width: 480px)';
-/** Where the name of the one change fits only in slightly smaller letters. */
-const SMALL = '@container live (max-width: 339.95px)';
-/** Where it would break to a second line even so. */
-const TINY = '@container live (max-width: 299.95px)';
-/** As high as the mark beside a title. */
-const MARK = 26;
 const ON_PHONE = '[data-layout="phone"] &';
 
 /** How far from the top the bar stands while the page scrolls. */
@@ -26,83 +16,85 @@ const topsOf = (theme: Theme) => ({
 
 /**
  * What a browser keeps free at the top, so a focused control is never under the bar. The frame has a
- * rule of its own for a phone's bar (`clearOfTopBar`). The second attribute makes this one stronger.
+ * rule of its own for a phone's bar (`clearOfTopBar`). The attribute makes this one stronger.
  */
 function scrollRoom(theme: Theme): CSSObject {
   const { wide, phone, short } = topsOf(theme);
-  const room = (top: number) => ({ scrollPaddingTop: top + TWO_ROWS + theme.maker.space.sm });
+  const room = (top: number) => ({
+    scrollPaddingTop: top + theme.maker.controlHeight.md * 2 + theme.maker.space.sm,
+  });
   return {
-    'html:has(&[data-stays])': room(wide),
-    'html:has([data-layout="phone"] &[data-live-state][data-stays])': {
+    'html:has(&)': room(wide),
+    'html:has([data-layout="phone"] &[data-live-state])': {
       ...room(phone),
       [SHORT_SCREEN]: room(short),
     },
   };
 }
 
-/** Its place at the top of the page. While it says something it stays there as the page scrolls. */
-export const Place = styled('div')(({ theme }) => ({
+export const Place = styled('header')(({ theme }) => ({
   ...scrollRoom(theme),
-  containerType: 'inline-size',
-  containerName: 'live',
-  // As near to the cards as they are to each other: it is about them.
-  marginBottom: `calc(${theme.maker.space.lg}px - var(--maker-page-gap, ${theme.maker.space.lg}px))`,
-  '&[data-stays]': {
-    position: 'sticky',
-    top: topsOf(theme).wide,
-    zIndex: theme.zIndex.appBar - 2,
-    [ON_PHONE]: { top: topsOf(theme).phone, [SHORT_SCREEN]: { top: topsOf(theme).short } },
-  },
-}));
-
-export const Inside = styled('div')(({ theme }) => ({
-  ...theme.typography.bodySm,
+  position: 'sticky',
+  top: topsOf(theme).wide,
+  zIndex: theme.zIndex.appBar - 2,
+  [ON_PHONE]: { top: topsOf(theme).phone, [SHORT_SCREEN]: { top: topsOf(theme).short } },
   display: 'grid',
-  alignContent: 'center',
-  minHeight: ONE_ROW,
-  color: theme.maker.text.secondary,
-  [NARROW]: { minHeight: TWO_ROWS },
-}));
-
-export const Bar = styled(Notice)(({ theme }) => ({
-  ...theme.typography.body,
-  boxSizing: 'border-box',
-  minHeight: ONE_ROW,
-  color: theme.maker.text.primary,
-  boxShadow: `inset 0 0 0 1px ${theme.maker.scale.gold['200']}`,
-  [NARROW]: {
-    minHeight: TWO_ROWS,
-    rowGap: theme.maker.space.sm,
-    '& > :last-child': { flex: '1 1 100%' },
-  },
-  // The line stays as high as it is, and so does the bar.
-  [SMALL]: { fontSize: 15, lineHeight: '24px' },
-}));
-
-export const Words = styled('span')({
-  '& > b': { fontWeight: 600 },
-  // A phone has no room for all the names. Each part is marked too, and a screen reader still says them.
-  [NARROW]: { '&[data-many] > span': { display: 'none' } },
-  [TINY]: { '& > span': { display: 'none' } },
-});
-
-export const Actions = styled('span')(({ theme }) => ({
-  display: 'flex',
-  gap: theme.maker.space.xs,
-  '& > button': { minHeight: 44, flex: '1 1 auto' },
-}));
-
-/** What came of publishing: in the bar, or at its height where it takes the bar's place. */
-export const Said = styled('div')({ outline: 0 });
-
-/** A title, and beside it whether the part is live. As high with the mark as without. */
-export const Titled = styled('span')(({ theme }) => ({
-  ...theme.typography.sectionTitle,
-  display: 'flex',
-  flexWrap: 'wrap',
+  gridTemplateColumns: '1fr auto auto',
   alignItems: 'center',
-  gap: `${theme.maker.space.xxs}px ${theme.maker.space.sm}px`,
-  minHeight: MARK,
-  // A size smaller, so a title and its mark still share a line and nothing moves.
-  '@media (max-width: 359.95px)': { fontSize: 20 },
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    inset: 0,
+    zIndex: -1,
+    background: paperGround(theme.maker.surface.page, 'var(--maker-ground-image)'),
+    backgroundAttachment: 'fixed',
+    '[data-company-look] &': companyGround,
+    '[data-company-photo] &': companyPhoto,
+  },
+  marginBottom: 26,
+  marginTop: -2,
+  '&&& h1[data-page-title]': {
+    color: theme.maker.rail.bg,
+    lineHeight: 1.2,
+    fontWeight: 500,
+    letterSpacing: '-.04em',
+    fontSize: 38,
+  },
+  '@media (max-width: 700px)': {
+    gridTemplateColumns: '1fr auto',
+    marginBottom: 20,
+    marginTop: 2,
+    paddingBottom: 24,
+    '&&& h1[data-page-title]': { fontSize: 30 },
+  },
+}));
+
+export const Waiting = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
+  whiteSpace: 'nowrap',
+  marginRight: theme.maker.space.sm,
+  '@media (max-width: 700px)': {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    fontSize: 14,
+    marginRight: 0,
+    lineHeight: '21px',
+  },
+}));
+
+export const Actions = styled('div')(({ theme }) => ({
+  display: 'flex',
+  gap: theme.maker.corner.controlMd,
+  '@media (max-width: 700px)': { gridArea: '1 / 2' },
+  '@media (max-width: 359.95px)': {
+    gap: 0,
+    '& > button': { paddingInline: theme.maker.space.xs },
+  },
+}));
+
+export const Said = styled('div')(({ theme }) => ({
+  outline: 0,
+  '&:not(:empty)': { marginBottom: theme.maker.space.lg },
 }));

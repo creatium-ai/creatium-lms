@@ -16,6 +16,7 @@ interface About {
   id: string | null;
   key?: string;
   seenUpdatedAt?: string;
+  previousPageId?: string | null;
   was?: string[];
 }
 type Sent = About & Partial<Written>;
@@ -44,15 +45,17 @@ export interface Told {
 export class Keeper {
   private last = Promise.resolve();
   private inLibrary: InLibrary;
+  /** The page the writer can replace, even after a lost reply or a title-only save. */
+  private previousPageId: string | null;
   /** Of a new page: the same for every try to add it, so it is added once. */
   private readonly key = newId();
-  /** What was written here since the page was opened: only that is ever sent. */
+  /** Only edits that the library has not yet acknowledged. */
   private readonly typed = new Set<keyof Written>();
   /** Somebody else's change is on screen. Nothing is sent until "Done" is chosen under it. */
   private isHeld = false;
   /** What each try of a new page said. Any of them may be what the library has. */
   private readonly tries: Partial<Written>[] = [];
-  /** Set until it is known what a save over an earlier try left stored: what it was read as. */
+  /** The version an automatic retry or a confirmed overwrite may replace. */
   private seenUpdatedAt?: string;
 
   /** What it was called for the writer. Any other name in the library is that of someone else. */
@@ -63,6 +66,7 @@ export class Keeper {
     private readonly told: Told,
   ) {
     this.inLibrary = { title: now.title, pageId: now.pageId };
+    this.previousPageId = now.pageId;
     this.names = [now.title];
   }
 
@@ -122,7 +126,14 @@ export class Keeper {
     if (id === null || seenUpdatedAt !== undefined) {
       this.tries.push({ title, pageId: pageId ?? undefined });
     }
-    const about = id === null ? { key: this.key } : { was: this.names, seenUpdatedAt };
+    const about =
+      id === null
+        ? { key: this.key }
+        : {
+            was: this.names,
+            seenUpdatedAt,
+            previousPageId: this.previousPageId,
+          };
     const result = await send({ id, ...about, ...changes });
     await this.answered(changes, result, seenUpdatedAt);
   }
@@ -138,6 +149,15 @@ export class Keeper {
       return;
     }
     this.seenUpdatedAt = undefined;
+    if (changes.pageId !== undefined) {
+      this.previousPageId = result.pageId;
+    }
+    // A later edit may already be queued while this answer was on its way.
+    for (const field of ['title', 'pageId'] as const) {
+      if (changes[field] === this.now[field] && changes[field] === result[field]) {
+        this.typed.delete(field);
+      }
+    }
     if (result.kind === 'stale') {
       await this.meet(changes, result, seenUpdatedAt);
     } else {
@@ -147,7 +167,13 @@ export class Keeper {
 
   /** Refused: by an earlier try of this page that did arrive, or else by someone, or elsewhere. */
   private async meet(sent: Partial<Written>, now: KeptPage, refused?: string): Promise<void> {
+    const renamedOnly = this.inLibrary.pageId === now.pageId && this.inLibrary.title !== now.title;
     this.inLibrary = { title: now.title, pageId: now.pageId };
+    if (renamedOnly && sent.pageId !== undefined && isRenamed(sent, now)) {
+      // The page itself has not changed, so the only new decision is which title to keep.
+      await this.send();
+      return;
+    }
     // Read the same again, it would be refused again.
     if (now.updatedAt !== refused && this.wasSent(now)) {
       this.seenUpdatedAt = now.updatedAt;
@@ -162,13 +188,24 @@ export class Keeper {
     const theirs = isRenamed(sent, there) ? there.title : null;
     const isOther = isOtherPage(sent, there);
     const choice = isOther || theirs === null ? null : this.choiceOf(theirs);
-    this.isHeld = isOther || (isRefused && choice === null);
-    this.told.onMoved(this.isHeld ? movedPageText(theirs, isOther) : null);
+    if (isOther || (isRefused && choice === null)) {
+      this.hold(movedPageText(theirs, isOther), there.updatedAt);
+    } else {
+      this.told.onMoved(null);
+    }
     this.told.onRenamed(choice);
     // Any other name that came along was not shown to the writer.
     if (sent.title !== undefined && choice === null) {
       this.names = [there.title];
     }
+  }
+
+  private hold(said: string, updatedAt: string): void {
+    // A later edit can restore an earlier title. It still needs a new confirmation.
+    this.tries.length = 0;
+    this.seenUpdatedAt = updatedAt;
+    this.isHeld = true;
+    this.told.onMoved(said);
   }
 
   private readonly choiceOf = (theirs: string): Renamed => ({

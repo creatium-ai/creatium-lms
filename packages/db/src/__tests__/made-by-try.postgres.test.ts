@@ -10,6 +10,7 @@ import { findLtiTool } from '../lti/tools.js';
 import { type PeopleActor } from '../people/types.js';
 import { learningPaths, libraryItems, ltiTools } from '../schema.js';
 import { ltiPolicy, TOOL_VALUES } from './lti-seeds.js';
+import { PAGE_ITEM, seedPage } from './page-seeds.js';
 import { seedActor } from './people.js';
 import { openRealPostgres, type RealPostgres } from './real-postgres.js';
 import { seedOrganisation, type TestDb } from './test-db.js';
@@ -130,6 +131,27 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
     expect(await findLibraryItem(db, org, id)).toMatchObject({ title: 'Theirs' });
   });
 
+  it('lets the editor holding the item lock its page while a retry waits', async () => {
+    const { pageId } = await seedPage(db, org);
+    const { title, ...page } = PAGE_ITEM;
+    const item = {
+      key: randomUUID(),
+      title,
+      description: null,
+      thumbnailUrl: null,
+      content: { ...page, pageId },
+    };
+    const { id } = (await addLibraryItem(db, sender, item)) as { id: string };
+    const answer = await whileChanging(
+      pg,
+      (other) => other.execute(sql`select from library_items where id = ${id} for update`),
+      () => addLibraryItem(db, sender, item),
+      (other) =>
+        other.execute(sql`select from lesson_pages where id = ${pageId} for no key update nowait`),
+    );
+    expect(answer).toMatchObject({ id, pageId });
+  });
+
   it('writes nothing over a learning path the colleague is saving', async () => {
     const given = { key: randomUUID(), title: 'Mine' };
     const { id } = (await createPath(db, sender, given)) as { id: string };
@@ -147,12 +169,20 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
   /** Enough tries and rounds for two inserts to meet, which one of each does not. */
   const ROUNDS = 30;
   const AT_ONCE = 8;
-  async function twiceAtOnce(send: (key: string) => Promise<unknown>): Promise<void> {
+  async function twiceAtOnce(
+    send: (key: string) => Promise<unknown>,
+    table: typeof libraryItems | typeof learningPaths | typeof ltiTools,
+  ): Promise<void> {
     for (let round = 0; round < ROUNDS; round += 1) {
+      const before = await db.$count(table);
       const key = randomUUID();
       const tries = Array.from({ length: AT_ONCE }, () => send(key));
       const answers = (await Promise.all(tries)) as { id: string }[];
+      for (const answer of answers) {
+        expect(answer.id).toMatch(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/);
+      }
       expect(new Set(answers.map(({ id }) => id)).size).toBe(1);
+      expect(await db.$count(table)).toBe(before + 1);
     }
   }
 
@@ -171,10 +201,15 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
           },
           thumbnailUrl: null,
         }),
+      libraryItems,
     ],
-    ['learning path', (key: string) => createPath(db, sender, { key, title: 'Mine' })],
-    ['tool', (key: string) => addTool(key)],
-  ])('makes one %s of many tries at the same moment', async (_name, send) => {
-    await twiceAtOnce(send);
+    [
+      'learning path',
+      (key: string) => createPath(db, sender, { key, title: 'Mine' }),
+      learningPaths,
+    ],
+    ['tool', (key: string) => addTool(key), ltiTools],
+  ])('makes one %s of many tries at the same moment', async (_name, send, table) => {
+    await twiceAtOnce(send, table);
   });
 });

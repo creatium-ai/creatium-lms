@@ -2,17 +2,23 @@
 
 import { styled } from '@mui/material/styles';
 
-const PICTURE_RADIUS = 16;
+export const Group = styled('section')(({ theme }) => ({
+  '& h2': {
+    ...theme.typography.sectionHeader,
+    fontSize: 18,
+    lineHeight: 1.5,
+    fontWeight: 500,
+    letterSpacing: '-.015em',
+    color: theme.maker.rail.bg,
+    margin: '0 0 18px',
+  },
+}));
 
-/** Side by side. On a phone one below the other, each with its name beside its picture. */
 export const Tiles = styled('div')(({ theme }) => ({
   display: 'grid',
   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-  gap: theme.maker.space.lg,
-  [theme.breakpoints.down('sm')]: {
-    gridTemplateColumns: 'minmax(0, 1fr)',
-    gap: theme.maker.space.sm,
-  },
+  gap: theme.maker.space.md + theme.maker.space.xxs,
+  '@media (max-width: 700px)': { gap: theme.maker.space.sm },
 }));
 
 export const Tile = styled('label')(({ theme }) => {
@@ -20,16 +26,11 @@ export const Tile = styled('label')(({ theme }) => {
   return {
     position: 'relative',
     display: 'grid',
-    gap: theme.maker.space.xs,
+    gap: theme.maker.space.sm,
+    lineHeight: 1,
     minWidth: 0,
     cursor: 'pointer',
-    [theme.breakpoints.down('sm')]: {
-      gridTemplateColumns: '128px minmax(0, 1fr)',
-      gap: theme.maker.space.sm,
-      alignItems: 'center',
-    },
-    // Room beside it for a name and its mark on one line.
-    '@media (max-width: 359.95px)': { gridTemplateColumns: '88px minmax(0, 1fr)' },
+    '@media (max-width: 700px)': { gap: theme.maker.space.xs },
     // Over the whole tile and unseen, so a screen reader's focus is drawn around all of it.
     '& input': {
       position: 'absolute',
@@ -44,48 +45,68 @@ export const Tile = styled('label')(({ theme }) => {
       display: 'block',
       width: '100%',
       height: 'auto',
-      borderRadius: PICTURE_RADIUS,
-      boxShadow: `0 0 0 1px ${border.default}`,
+      borderRadius: theme.maker.corner.controlLg,
+      boxShadow: `0 0 0 1px #EFE7D8`,
     },
     '&:hover > svg': { boxShadow: `0 0 0 1px ${border.input}` },
     // Off the picture, so it is as clear around a dark one. Forced colors keep an outline.
-    '& input:checked ~ svg': { outline: `3px solid ${border.selected}`, outlineOffset: 3 },
+    '& input:checked ~ svg': { outline: `2px solid ${border.selected}`, outlineOffset: 3 },
     '&:has(input:focus-visible)': {
       outline: `${focusRing.width}px solid ${border.focused}`,
       outlineOffset: 8,
-      borderRadius: PICTURE_RADIUS,
+      borderRadius: theme.maker.corner.controlLg,
     },
   };
 });
 
-/** Beside or below the picture. */
-export const About = styled('span')({ display: 'block', minWidth: 0, paddingInline: 4 });
+export const About = styled('span')({ display: 'block', minWidth: 0 });
 
-export const Line = styled('span')(({ theme }) => ({
-  ...theme.typography.bodySm,
+const caption = {
+  fontSize: 14,
+  fontWeight: 400,
+  lineHeight: 1.5,
+  letterSpacing: 0,
+  '@media (max-width: 700px)': { fontSize: 13 },
+};
+export const Name = styled('span')(({ theme }) => ({
+  ...caption,
   display: 'block',
   color: theme.maker.text.secondary,
+  'input:checked ~ * &': { color: theme.maker.rail.bg, fontWeight: 500 },
 }));
-
-export const Name = styled('span')(({ theme }) => ({
-  ...theme.typography.cardTitle,
+export const Photo = styled('button')(({ theme }) => ({
+  ...caption,
   display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  justifyContent: 'space-between',
-  gap: `0 ${theme.maker.space.xs}px`,
+  flexDirection: 'column',
+  gap: theme.maker.space.sm,
+  '@media (max-width: 700px)': { fontSize: 13, gap: theme.maker.space.xs },
+  color: theme.maker.text.secondary,
+  background: 'none',
+  border: 0,
+  padding: 0,
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+  textAlign: 'left',
   minWidth: 0,
-  minHeight: 36,
-  color: theme.maker.text.primary,
-}));
-
-export const Check = styled('span')(({ theme }) => ({
-  display: 'none',
-  placeItems: 'center',
-  width: 26,
-  height: 26,
-  borderRadius: '50%',
-  color: theme.maker.text.onAction,
-  background: theme.maker.surface.selected,
-  'input:checked ~ * &': { display: 'grid' },
+  '& > span:first-of-type': {
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.maker.space.xs,
+    '& svg': { color: theme.maker.rail.bg, '@media (max-width: 700px)': { display: 'none' } },
+  },
+  '& img, & > i': {
+    width: '100%',
+    aspectRatio: '16 / 10',
+    objectFit: 'cover',
+    borderRadius: theme.maker.corner.controlLg,
+    boxShadow: '0 0 0 1px #EFE7D8',
+  },
+  '& > i': {
+    display: 'grid',
+    placeItems: 'center',
+    fontStyle: 'normal',
+    background: theme.maker.surface.card,
+  },
+  '&:hover img, &:hover > i': { boxShadow: '0 0 0 1px ' + theme.maker.border.input },
+  '&:focus-visible': { outline: '2px solid ' + theme.maker.border.focused, outlineOffset: 4 },
 }));

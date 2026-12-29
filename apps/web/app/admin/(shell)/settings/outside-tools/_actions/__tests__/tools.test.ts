@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createPublicKey } from 'node:crypto';
 import type { LtiField, LtiToolChange } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -27,7 +28,7 @@ const INPUT = {
   loginUrl: 'https://tool.example.org/login',
   redirectUris: ['https://tool.example.org/launch'],
   targetLinkUri: 'https://tool.example.org/launch',
-  key: { kind: 'public_key', key: PASTED_KEY },
+  key: { kind: 'public_key', key: JSON.stringify({ kty: 'RSA', n: PASTED_KEY, e: 'AQAB' }) },
 };
 const ok = <T>(data: T) => ({ ok: true, data });
 const no = (kind: string, more: object = {}) => ({ ok: false, kind, ...more });
@@ -44,6 +45,20 @@ beforeEach(() => {
 });
 
 describe('adding a tool', () => {
+  it('reports a removed tool when a retry finds it gone', async () => {
+    api.createLtiTool.mockResolvedValue(no('conflict'));
+    expect(await addTool({ ...INPUT, addKey: TOOL_ID })).toEqual(refused('gone'));
+  });
+
+  it('warns when another pasted key is on the tool after a lost answer', async () => {
+    api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
+    const key = { kind: 'public_key', key: JSON.stringify({ kty: 'RSA', n: 'other', e: 'AQAB' }) };
+    expect(await addTool({ ...INPUT, key, addKey: TOOL_ID })).toMatchObject({
+      kind: 'moved',
+      isOtherKey: true,
+    });
+  });
+
   it('gives the tool back with our addresses, and without the key that was pasted', async () => {
     api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
     const result = await addTool(INPUT);
@@ -52,6 +67,32 @@ describe('adding a tool', () => {
     expect(api.createLtiTool).toHaveBeenCalledWith({ ...INPUT, custom: {}, allowedFields: [] });
     expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
   });
+
+  it.each(['single line', 'indented', 'blank lines'])(
+    'recognizes the same SPKI key with %s',
+    async (layout) => {
+      const exported = createPublicKey({
+        key: JSON.parse(INPUT.key.key),
+        format: 'jwk',
+      })
+        .export({ format: 'pem', type: 'spki' })
+        .toString();
+      const lines = exported.trim().split('\n');
+      const body = lines.slice(1, -1);
+      const pem =
+        layout === 'single line'
+          ? lines.join('')
+          : [
+              lines[0],
+              ...body.map((line) => (layout === 'indented' ? `  ${line}` : `${line}\n`)),
+              lines.at(-1),
+            ].join('\n');
+      api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
+      expect(await addTool({ ...INPUT, key: { ...INPUT.key, key: pem }, addKey: TOOL_ID })).toEqual(
+        { kind: 'added', tool: aTool({ keyUrl: null }) },
+      );
+    },
+  );
 
   it('logs the id only', async () => {
     api.createLtiTool.mockResolvedValue(ok(anLtiTool()));
