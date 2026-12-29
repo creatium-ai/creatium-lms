@@ -8,8 +8,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { info } from 'node:console';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, port } from '../../__tests__/runtime.mjs';
-import { openTool, companyPage } from '../../__tests__/settings.mjs';
+import { executablePath, port, openFixture } from '../../__tests__/runtime.mjs';
+import { openTool, companyPage, companyCookie } from '../../__tests__/settings.mjs';
 
 const profile = await mkdtemp(path.join(tmpdir(), 'lms-calendar-'));
 const output = process.env.DESKTOP_EVIDENCE;
@@ -19,8 +19,8 @@ let signedOut = false;
 const server = createServer((request, response) => {
   if (!request.url.startsWith('/learner-api/me/calendar-link?lms=')) {
     return response
-      .writeHead(200, { 'Content-Type': 'text/html' })
-      .end(companyPage + '<h1>Courses</h1>');
+      .writeHead(200, { 'Content-Type': 'text/html', 'Set-Cookie': companyCookie })
+      .end(companyPage + '<title>Courses · School</title><h1>Courses</h1>');
   }
   if (signedOut) {
     return response.writeHead(401).end();
@@ -74,14 +74,9 @@ try {
     executablePath,
     args: [path.resolve(import.meta.dirname, '../..'), '--hidden', '--user-data-dir=' + profile],
   });
-  const launcher = await app.firstWindow();
-  const address = launcher.getByLabel('LMS address');
-  await address.fill('http://127.0.0.1:' + port(server));
-  const opened = app.waitForEvent('window');
-  await address.press('Enter');
-  const site = await opened;
+  await app.firstWindow();
+  const site = await openFixture(app, 'http://127.0.0.1:' + port(server));
   await expect(site.locator('h1')).toBeVisible();
-  await expect(address).toHaveValue('');
   assert.ok(await site.evaluate(() => !('calendar' in window || 'require' in window)));
   const file = path.join(profile, 'Learning time.ics');
   await app.evaluate(({ dialog, shell, clipboard }, file) => {

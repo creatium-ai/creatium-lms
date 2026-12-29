@@ -1,13 +1,47 @@
 import assert from 'node:assert/strict';
 import { cp, mkdir, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { join, sep } from 'node:path';
+import { icon } from '../brand.mjs';
 
 // Preserve the checkout layout for relative font and cover URLs.
 const desktop = [
+  icon,
+  'brand.mjs',
+  'chrome/picture.mjs',
+  'company-links.mjs',
+  'look.mjs',
+  'identity.mjs',
+  'build-home.mjs',
+  'provision.mjs',
+  'waiting.html',
+  'chrome/status.css',
+  'chrome/actions.mjs',
+  'chrome/bar.cjs',
+  'chrome/bar.css',
+  'chrome/bar.html',
+  'chrome/bar.js',
+  'chrome/bar.mjs',
+  'chrome/base.css',
+  'chrome/covers.mjs',
+  'chrome/frame.mjs',
+  'chrome/page.mjs',
+  'chrome/settings.css',
+  'chrome/settings.js',
+  'chrome/site.mjs',
+  'chrome/start.mjs',
+  'navigation.mjs',
+  'background/popover.mjs',
+  'background/presentation.mjs',
+  'background/settings.mjs',
+  'background/restore.mjs',
+  'background/track.mjs',
+  'quick/windows.mjs',
+  'today/dates.mjs',
+  'today/size.js',
   'address.mjs',
   'auth.mjs',
   'background/account.mjs',
+  'background/company.mjs',
   'background/badge.mjs',
   'background/base.css',
   'background/book-dark.png',
@@ -43,7 +77,6 @@ const desktop = [
   'background/store.mjs',
   'background/times.mjs',
   'background/tray.mjs',
-  'calendar/calendar.cjs',
   'calendar/calendar.css',
   'calendar/calendar.html',
   'calendar/calendar.js',
@@ -51,11 +84,7 @@ const desktop = [
   'calendar/event.mjs',
   'calendar/link.mjs',
   'calendar/time.mjs',
-  'daylight.jpg',
   'downloads.mjs',
-  'launcher.css',
-  'launcher.html',
-  'launcher.js',
   'lessons.mjs',
   'main.mjs',
   'packaging/entry.mjs',
@@ -63,21 +92,18 @@ const desktop = [
   'packaging/sample.mjs',
   'permissions.mjs',
   'permissions/frames.mjs',
-  'preload.cjs',
   'quick/desktop.mjs',
   'quick/quick.cjs',
   'quick/quick.css',
   'quick/quick.html',
   'quick/quick.js',
   'quick/search.mjs',
-  'quick/settings.cjs',
   'quick/settings.html',
   'quick/settings.js',
   'quick/settings.mjs',
   'quick/shortcut.mjs',
   'reminders/learner.mjs',
   'reminders/policy.mjs',
-  'reminders/settings.cjs',
   'reminders/settings.js',
   'settings-file.mjs',
   'site-name.mjs',
@@ -92,7 +118,7 @@ const desktop = [
   'windows.mjs',
 ];
 const photos = 'web/app/admin/(shell)/courses/_cover/photos/';
-const files = [
+const appFiles = [
   ...desktop.map((file) => 'desktop/' + file),
   'web/public/assets/site/fonts/inter.woff2',
   'web/public/assets/site/fonts/LICENSE.txt',
@@ -108,6 +134,12 @@ const files = [
   photos + 'two-people-plans.webp',
 ];
 
+const files = [
+  ...appFiles.map((file) => 'apps/' + file),
+  'packages/contracts/desktop-address.mjs',
+  'packages/contracts/desktop.mjs',
+];
+
 export async function stage(source, metadata, productName) {
   await mkdir(source, { recursive: true });
   const manifest = {
@@ -117,19 +149,15 @@ export async function stage(source, metadata, productName) {
     version: metadata.version,
     author: 'Your LMS contributors',
     type: 'module',
-    main: 'desktop/packaging/entry.mjs',
+    main: 'apps/desktop/packaging/entry.mjs',
   };
   await writeFile(join(source, 'package.json'), JSON.stringify(manifest));
   for (const file of files) {
-    await cp(join(import.meta.dirname, '../..', file), join(source, file));
+    await cp(join(import.meta.dirname, '../../..', file), join(source, file));
   }
 }
 
-// Use the archive reader shipped with the pinned builder.
-const builder = createRequire(import.meta.resolve('electron-builder'));
-export const asar = createRequire(builder.resolve('app-builder-lib'))('@electron/asar');
-
-export function checkArchive(archive) {
+export function checkArchive(archive, asar) {
   const contents = asar
     .listPackage(archive)
     .map((path) => path.slice(1))
