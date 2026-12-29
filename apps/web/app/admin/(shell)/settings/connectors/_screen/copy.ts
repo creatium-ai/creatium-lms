@@ -41,6 +41,16 @@ const people = (count: number): string => `${count} ${count === 1 ? 'person' : '
 export const usedBy = ({ people: count }: Source): string =>
   count === 0 ? 'Nobody yet' : people(count);
 
+/** The admin can put it right with a new secret. A ready-made app has none that they can change. */
+export const secretText = ({ refused, uses }: Source): string | null =>
+  refused && uses === 'own' ? 'Check the secret' : null;
+
+/** Said once a change to one that was on already is saved. Another app waits for its people. */
+export const savedText = ({ name, refused, clientId }: Source, savedId: string): string =>
+  refused && savedId.trim() === clientId
+    ? `${name} is saved. It is tried again now. Reload this page in a minute to see if it works.`
+    : `${name} is saved.`;
+
 export const addedText = ({ name }: Source): string =>
   `${name} is added. Connect your own account to check that it works.`;
 

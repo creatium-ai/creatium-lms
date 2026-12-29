@@ -8,11 +8,12 @@ import {
   type CONNECTOR_PROBLEMS,
 } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { appSavedAt, isAppNewer, noteAppWorks } from './app-in-use.js';
 import { type SealedKey } from './connections.js';
 
 /** Longer than a sync may run, so a second server only takes over from one that died. */
 export const SYNC_LEASE_MINUTES = 30;
-const SYNC_EVERY_MINUTES = 60;
+export const SYNC_EVERY_MINUTES = 60;
 const ROWS_PER_INSERT = 1000;
 
 export type ConnectorProblem = (typeof CONNECTOR_PROBLEMS)[number];
@@ -28,6 +29,8 @@ export interface DueConnection extends SealedKey {
   userId: string | null;
   provider: string;
   readyMadeClientId: string | null;
+  /** When the app it is read through was saved. Null when there is none. */
+  appSavedAt: Date | null;
   claim: string;
 }
 
@@ -41,7 +44,7 @@ const held = ({ id, claim }: DueConnection) =>
   );
 
 // The account of someone who was deactivated is not read any more.
-const stillWanted = (db: Database) =>
+export const stillWanted = (db: Database) =>
   or(
     isNull(connectorConnections.userId),
     exists(
@@ -89,6 +92,7 @@ export async function claimDueConnection(db: Database): Promise<DueConnection | 
       sealedKey: connectorConnections.sealedKey,
       sealedWith: connectorConnections.sealedWith,
       readyMadeClientId: connectorConnections.readyMadeClientId,
+      appSavedAt: appSavedAt(db),
     });
   return taken && { ...taken, claim };
 }
@@ -129,6 +133,8 @@ export function saveSync(
   read: readonly NewConnectorRecord[],
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    // Asked first: a save of the app holds that one, and then the connections.
+    const showsAppWorks = connection.userId !== null && !(await isAppNewer(tx, connection));
     const finished = await tx
       .update(connectorConnections)
       .set({
@@ -141,6 +147,9 @@ export function saveSync(
       .returning({ id: connectorConnections.id });
     if (finished.length === 0) {
       return false;
+    }
+    if (showsAppWorks) {
+      await noteAppWorks(tx, connection);
     }
     const { id: connectionId, organisationId } = connection;
     await tx.delete(connectorRecords).where(eq(connectorRecords.connectionId, connectionId));
@@ -157,21 +166,29 @@ export function saveSync(
   });
 }
 
+// A try that did not get far enough says nothing new about an app that was refused.
+const unlessRefused = (problem: ConnectorProblem) =>
+  sql<ConnectorProblem>`case when ${connectorConnections.problem} = 'app_refused' then 'app_refused' else ${problem} end`;
+
 /** Notes why a sync failed and keeps the records. Without `retry` it waits for the admin. */
-export async function failSync(
+export function failSync(
   db: Database,
   connection: DueConnection,
   problem: ConnectorProblem,
   retry: boolean,
 ): Promise<void> {
-  await db
-    .update(connectorConnections)
-    .set({
-      problem,
-      nextSyncAt: retry ? inMinutes(SYNC_EVERY_MINUTES) : null,
-      syncClaim: null,
-    })
-    .where(held(connection));
+  return db.transaction(async (tx) => {
+    const isOutdated = problem === 'app_refused' && (await isAppNewer(tx, connection));
+    const later = retry ? inMinutes(SYNC_EVERY_MINUTES) : null;
+    await tx
+      .update(connectorConnections)
+      .set({
+        problem: retry ? unlessRefused(problem) : problem,
+        nextSyncAt: isOutdated ? sql`now()` : later,
+        syncClaim: null,
+      })
+      .where(held(connection));
+  });
 }
 
 /** Stores the same provider key sealed with the install's new key. */
