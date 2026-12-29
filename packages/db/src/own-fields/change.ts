@@ -5,6 +5,7 @@ import { type OwnFieldPart } from '../audit-own-fields.js';
 import { inSmallLetters, sameId } from '../courses/sample.js';
 import { ownFields } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { isAsAsked } from './as-asked.js';
 import { changingFields, refused } from './hold.js';
 import {
   addOptions,
@@ -37,18 +38,6 @@ async function saved(tx: Transaction, organisationId: string, id: string) {
   const field = await findOwnField(tx, organisationId, id);
   return field ? ({ ok: true, field } as const) : refused('not_found');
 }
-
-/**
- * Whether a field already made can be what is asked for again. Its kind never changes. The rest is
- * only known until its first change: after that, somebody may have named it otherwise.
- */
-const isAsAsked = (made: OwnFieldRow, { options = [], ...given }: NewOwnField): boolean =>
-  made.kind === given.kind &&
-  (made.revision > 0 ||
-    (made.name === given.name &&
-      made.isUnique === given.isUnique &&
-      made.managersSee === given.managersSee &&
-      made.options.map(({ name }) => name).join('\n') === options.join('\n')));
 
 /**
  * Makes a field, as the last one. With a `key`, asking again answers with the one already made, and
