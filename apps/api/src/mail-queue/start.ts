@@ -1,13 +1,11 @@
-import { endOverdueEmails, endRestoredEmails, noteNoMailServer } from '@open-lms/db';
+import { endOverdueEmails, endRestoredEmails, noteNoMailServer, type EndedRow } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import { jobSchedule } from '../jobs/track.js';
 import { sendWaiting, type MailQueue } from './send.js';
 
 const EVERY_MS = 60_000;
 
-async function endOverdue({ db, log, writers }: MailQueue): Promise<number> {
-  const kinds = Object.keys(writers);
-  const ended = [...(await endRestoredEmails(db)), ...(await endOverdueEmails(db, kinds))];
+function logEnded(log: MailQueue['log'], ended: readonly EndedRow[]): void {
   for (const { state, failure, kind, userId } of ended) {
     const about = { kind, personId: userId, reason: failure };
     log(
@@ -16,18 +14,22 @@ async function endOverdue({ db, log, writers }: MailQueue): Promise<number> {
         : { level: 'error', msg: 'email given up', ...about },
     );
   }
-  return ended.length;
 }
 
 /** One round: says what nobody will send any more, and sends what it is time for. */
 export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal) {
   const { configured } = queue.mailer;
   let ended = 0;
+  const countEnded = (batch: EndedRow[]) => {
+    ended += batch.length;
+    logEnded(queue.log, batch);
+  };
   try {
     if (!configured) {
       await noteNoMailServer(queue.db);
     }
-    ended = await endOverdue(queue);
+    countEnded(await endRestoredEmails(queue.db));
+    countEnded(await endOverdueEmails(queue.db, Object.keys(queue.writers)));
     if (!configured) {
       return { succeeded: 0, failed: ended };
     }

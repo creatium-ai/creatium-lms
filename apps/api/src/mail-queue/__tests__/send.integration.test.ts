@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readJobs, requestRetry, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { type LogEntry } from '../../http/request-context.js';
@@ -201,6 +201,36 @@ describe('looking at the queue', () => {
       { level: 'warn', msg: 'email may not have arrived', ...about },
       { level: 'info', msg: 'email sent', kind: 'news', personId: next },
     ]);
+  });
+
+  it('keeps restored mail counts when the overdue sweep fails', async () => {
+    await lookAtMailQueue(queueOf(noMailer), go);
+    const people = await queue(2);
+    await t.db.update(mailQueueLook).set({ lookedAt: new Date(0) });
+    const execute = t.db.execute.bind(t.db);
+    const broken = vi
+      .spyOn(t.db, 'execute')
+      .mockImplementationOnce(execute)
+      .mockRejectedValueOnce(new Error('overdue sweep failed'));
+    const mailer = fakeMailer();
+    try {
+      const result = await lookAtMailQueue(queueOf(mailer), go);
+      expect(await statesOf()).toEqual(['unsure', 'unsure']);
+      expect(mailer.sent).toEqual([]);
+      expect(result).toEqual({ succeeded: 0, failed: 3 });
+      for (const personId of people) {
+        expect(logged).toContainEqual({
+          level: 'warn',
+          msg: 'email may not have arrived',
+          personId,
+          kind: 'news',
+          reason: 'RESTORED',
+        });
+      }
+    } finally {
+      broken.mockRestore();
+    }
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 0 });
   });
 
   it('keeps terminal counts if filling the queue then fails', async () => {
