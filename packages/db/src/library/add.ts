@@ -27,15 +27,9 @@ async function addedBefore(tx: Transaction, actor: AuditActor, id: string) {
 /** Only for an item that is there: a try that arrives again must leave no copy of a page behind. */
 async function onItsOwnPage(tx: Transaction, item: LibraryItemRow, content: LibraryContentValues) {
   const pageId = (await withOwnPage(tx, content, item.id))?.pageId ?? null;
-  if (pageId === item.pageId) {
-    return item;
+  if (pageId !== item.pageId) {
+    await tx.update(libraryItems).set({ pageId }).where(eq(libraryItems.id, item.id));
   }
-  const [stored] = await tx
-    .update(libraryItems)
-    .set({ pageId })
-    .where(eq(libraryItems.id, item.id))
-    .returning();
-  return stored;
 }
 
 /**
@@ -81,6 +75,6 @@ export const addLibraryItem = (
       targetId: item.id,
       details: {},
     });
-    const stored = await onItsOwnPage(tx, item as LibraryItemRow, content);
-    return { ...stored, usedInCourses: 0 };
+    await onItsOwnPage(tx, item as LibraryItemRow, content);
+    return (await findLibraryItem(tx, actor.organisationId, item.id)) as LibraryItemRecord;
   });
