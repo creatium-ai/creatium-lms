@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   ChangeEnrolmentRuleBody,
   CourseRulesParams,
+  DeleteEnrolmentRuleQuery,
   EnrolmentRule,
   EnrolmentRuleDryRun,
   EnrolmentRuleDryRunBody,
@@ -181,19 +182,33 @@ export function registerEnrolmentRuleRoutes(api: Api, db: () => Database): void 
     },
   });
 
-  /** Deletes a rule. People only it covered lose the course; what they did stays recorded. */
+  registerDelete(api, db);
+}
+
+/** Deletes a rule. People only it covered lose the course; what they did stays recorded. */
+function registerDelete(api: Api, db: () => Database): void {
   api.route({
     method: 'delete',
     path: `${RULES}/:ruleId`,
     access: ACCESS,
     params: EnrolmentRuleParams,
+    query: DeleteEnrolmentRuleQuery,
     response: z.null(),
     status: 204,
     errors: ['not_found', 'conflict'],
-    handler: async ({ principal, requestId, params }) => {
+    handler: async ({ principal, requestId, params, query }) => {
       const actor = actorOf(principal, requestId);
-      if ((await deleteEnrolmentRule(db(), actor, params)) === 'not_found') {
+      const request = { ...params, ...(query.dueWas && { dueWas: query.dueWas }) };
+      const result = await deleteEnrolmentRule(db(), actor, request);
+      if (result === 'not_found') {
         throw noSuchRule();
+      }
+      if (result === 'due_moved') {
+        throw new ApiError(
+          'conflict',
+          'The due date changed. Review it before removing the assignment.',
+          [{ path: 'query.dueWas', message: 'This is not the due date any more' }],
+        );
       }
       return null;
     },

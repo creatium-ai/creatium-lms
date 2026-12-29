@@ -32,9 +32,9 @@ export interface ItemLaunchRequest extends LaunchRequest {
 }
 
 // The course is held for sharing, so an item found here is not taken out before the launch ends.
-async function findItem(
+export async function findItem(
   tx: Transaction,
-  { courseId, itemId }: ItemLaunchRequest,
+  { courseId, itemId }: Pick<ItemLaunchRequest, 'courseId' | 'itemId'>,
 ): Promise<CourseItemRow | undefined> {
   const [item] = await tx
     .select()

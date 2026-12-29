@@ -122,7 +122,7 @@ const runOver = (calls: readonly SetCall[], options: ReplayOptions, log: Log) =>
 export function commitSession({ db, settings, atOnce, log }: SessionOptions): RequestHandler {
   return async (req, res) => {
     const address = launchOf(settings, req);
-    const { page, from, calls, end } = parseCommit(await readBody(req, res));
+    const { page, from, calls, end } = parseCommit(await readBody(req, res, 'content'));
     const finish = end === 'finish';
     const maxBytes = settings.maxStateBytes + LEEWAY_BYTES;
     const run = runOver(calls, { finish, maxBytes }, log);
