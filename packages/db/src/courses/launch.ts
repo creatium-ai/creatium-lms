@@ -5,6 +5,7 @@ import { type Database } from '../sign-in.js';
 import { stillOpen } from './access.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from './attempt-state.js';
 import { type CourseKindName, type CourseRow } from './authoring.js';
+import { creditLaunchTime } from './content-result.js';
 import { type CourseItemRow } from './modules/values.js';
 import { notDeleted, notDeletedIn } from './not-deleted.js';
 import { playsAnother, STARTED_OVER } from './played-file.js';
@@ -98,8 +99,8 @@ async function whyWrongKind(db: Database, request: LaunchRequest): Promise<Launc
   return why === 'changed' ? 'wrong_kind' : why;
 }
 
-/** More to write for a launch, in its transaction: all of it lands, or none. */
-export type Alongside = (tx: Transaction, launched: Launched) => Promise<void>;
+/** More to write for a launch, possibly giving the content's new total time in seconds. */
+export type Alongside = (tx: Transaction, launched: Launched) => Promise<number | void>;
 
 /** Held to the end of a launch: no change of the course lands between the attempt and the answer. */
 export async function holdCourse(
@@ -137,8 +138,8 @@ export async function launchCourse(
     if (!attempt) {
       return undefined;
     }
-    await alongside?.(tx, { attempt, course, item: null, launchId });
-    return { attempt, course };
+    const time = await alongside?.(tx, { attempt, course, item: null, launchId });
+    return { attempt: await creditLaunchTime(tx, attempt, time), course };
   });
   if (launched === 'wrong_kind') {
     return { status: await whyWrongKind(db, request) };

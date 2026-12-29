@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import express from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import { silentLog } from '../../../http/request-context.js';
 import { openPlayerWorld, type PlayerWorld } from '../../../scorm/__tests__/player-world.js';
 import { inTurn } from '../../../scorm/content/at-once.js';
 import {
+  ageSession,
   askToken,
   type Au,
   COMPLETED,
@@ -47,39 +48,25 @@ async function verbsOf(au: Au): Promise<string[]> {
 }
 
 describe('a cmi5 course', () => {
-  it('carries abandoned cmi5 time into the attempt when the next session sends a statement', async () => {
+  it('credits abandoned cmi5 time on relaunch without waiting for another statement', async () => {
     const at = await seat(w);
     const first = await start(w, at);
     const registration = first.opened.named('registration');
     const { attemptId } = first.opened;
     expect((await first.post(first.says('initialized'))).status).toBe(200);
-    const [stored] = await w.db
-      .select({ record: schema.cmi5Registrations.record })
-      .from(schema.cmi5Registrations)
-      .where(eq(schema.cmi5Registrations.id, registration));
-    const record = stored.record as cmi5.Cmi5Registration;
-    const session = record.session;
-    if (!session?.lastReceivedAt) {
-      throw new Error('No initialized cmi5 session');
-    }
-    const launchedAt = new Date(Date.parse(session.lastReceivedAt) - 12_000).toISOString();
-    await w.db
-      .update(schema.cmi5Registrations)
-      .set({ record: { ...record, session: { ...session, launchedAt } } })
-      .where(eq(schema.cmi5Registrations.id, registration));
-    await w.db
-      .update(schema.attempts)
-      .set({ startedAt: sql`now() - interval '1 minute'` })
-      .where(eq(schema.attempts.id, attemptId));
+    await ageSession(w, first.opened, 12);
 
     const second = await start(w, at);
     expect(second.opened.attemptId).toBe(attemptId);
     expect(second.opened.named('registration')).toBe(registration);
     expect(second.opened.launchId).not.toBe(first.opened.launchId);
     expect(await verbsOf(first)).toContain('abandoned');
+    const time = { timeSpentSeconds: 12, completedAt: null };
+    expect(second.opened.attempt).toMatchObject(time);
+    expect(await mine(at)).toMatchObject({ attempt: time, state: 'in_progress' });
 
     expect((await second.post(second.says('initialized'))).status).toBe(200);
-    expect(await mine(at)).toMatchObject({ attempt: { timeSpentSeconds: 12 } });
+    expect(await mine(at)).toMatchObject({ attempt: time, state: 'in_progress' });
   });
 
   it('is launched, played and completed by what its content says', async () => {
