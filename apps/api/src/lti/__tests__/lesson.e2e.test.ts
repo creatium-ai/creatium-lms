@@ -275,3 +275,25 @@ describe('a lesson that opens an outside tool', () => {
     expect(JSON.stringify(lines)).not.toMatch(/A call|activity=|example/);
   });
 });
+
+it.each(['picker', 'learner'])(
+  'logs a refused HTTP login for a %s without the address',
+  async (kind) => {
+    const registration = w.tool.registration({ deepLinkUrl: TOOL + '/list' });
+    const saved = await w.admin.call('post', '/admin/lti/tools', registration);
+    const { id: toolId } = saved.body as { id: string };
+    const { courseId, call } = await courseOf({ toolId, clientId: '' });
+    const learner = await enrol(courseId);
+    const response =
+      kind === 'picker'
+        ? { body: { lti: (await w.admin.call('post', '/lti-tools/' + toolId + '/choices')).body } }
+        : await launch(learner, courseId, call.id);
+    const loginUrl = 'http://tool.example.test/login';
+    await w.db.update(schema.ltiTools).set({ loginUrl }).where(eq(schema.ltiTools.id, toolId));
+    const { launchId, res } = await startOf(response);
+    expect(res.status).toBe(409);
+    const lines = w.logLines().filter((line) => line.launchId === launchId);
+    expect(lines).toMatchObject([{ msg: 'lti launch refused', reason: 'http_login', toolId }]);
+    expect(JSON.stringify(lines)).not.toContain(loginUrl);
+  },
+);

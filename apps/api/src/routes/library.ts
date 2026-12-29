@@ -26,7 +26,7 @@ import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchTool, requireOpenTool } from './course-content.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
-import { found, toLibraryItem, toUploadedItem } from './library-shapes.js';
+import { found, holdsUploads, toLibraryItem, toUploadedItem } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
@@ -64,24 +64,20 @@ async function requirePage(
   }
 }
 
-function withItsTool<Item>(item: Item | 'no_such_tool'): Item {
+function withReferences<Item>(
+  item: Item | 'no_such_tool' | 'no_such_skill' | 'no_such_page',
+): Item {
+  if (item === 'no_such_skill') {
+    throw new ApiError('not_found', 'There is no such skill');
+  }
   if (item === 'no_such_tool') {
     throw noSuchTool();
   }
-  return item;
-}
-
-/** The page can go after `requirePage` found it: the sweep takes old ones that nothing names. */
-function withItsPage<Item>(item: Item | 'no_such_page'): Item {
   if (item === 'no_such_page') {
     throw noSuchPage();
   }
   return item;
 }
-
-/** An uploaded video cannot be put away, nor go into another course. */
-const holdsUploads = ({ kind, forCourse, archived }: LibraryListQuery): boolean =>
-  !forCourse && !archived && (kind === undefined || kind === 'video');
 
 function registerList(api: Api, db: () => Database): void {
   api.route({
@@ -142,7 +138,7 @@ function registerAdd(api: Api, db: () => Database, lti: () => LtiContext): void 
         description: description || null,
         content: toValues(content),
       });
-      return toLibraryItem(withItsTool(withItsPage(item)));
+      return toLibraryItem(withReferences(item));
     },
   });
 }
@@ -181,7 +177,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
       if (item === 'changed_elsewhere') {
         throw new ApiError('conflict', 'This item was changed since it was read');
       }
-      return found(withItsTool(withItsPage(item)));
+      return found(withReferences(item));
     },
   });
 }

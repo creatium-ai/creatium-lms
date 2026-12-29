@@ -28,6 +28,9 @@ const PALE = 0.82;
 /** As dark as words are. */
 const DARK = 0.35;
 
+/** What Bootstrap 4 and 5 paint links and buttons with where a website sets nothing of its own. */
+const BOOTSTRAP = new Set(['#007BFF', '#17A2B8', '#0D6EFD', '#0DCAF0']);
+
 const PAGE = /^(body|html|:root)$/i;
 const CARD = /^[.\w-]*\bcard$/i;
 const GROUND = ['background', 'background-color'];
@@ -59,8 +62,10 @@ function brandColors(colorful: readonly Candidate[], dark: string | null): Brand
     return { main: dark, second: null, accent: null };
   }
   const named = colorful.filter(({ isSecond }) => isSecond);
-  const second = nextOf([...named, ...colorful], [main]);
-  const accent = second && nextOf([...named, ...colorful], [main, second]);
+  // Beside another color, that of a tool is left over, unless the website itself calls it second.
+  const others = [...named, ...colorful.filter(({ color }) => !BOOTSTRAP.has(color))];
+  const second = nextOf(others, [main]);
+  const accent = second && nextOf(others, [main, second]);
   return { main, second, accent };
 }
 

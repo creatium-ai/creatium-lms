@@ -104,6 +104,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.sign_in_picture_removed': ['organisation', {}],
   'brand.admin_home_picture_changed': ['organisation', {}],
   'brand.admin_home_picture_removed': ['organisation', {}],
+  'brand.desktop_changed': ['organisation', {}],
   'brand.theme_changed': ['organisation', {}],
   'course.created': ['course', { copiedFrom: ID }],
   'course.updated': [
@@ -165,6 +166,12 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.created': ['unit', {}],
   'job_role.created': ['job_role', {}],
   'job_role.renamed': ['job_role', {}],
+  'job_role.targets_updated': ['job_role', {}],
+  'person.job_title_changed': ['person', {}],
+  'own_field.created': ['own_field', {}],
+  'own_field.updated': ['own_field', { changed: ['name', 'managersSee', 'isUnique', 'options'] }],
+  'own_field.deleted': ['own_field', { name: 'Cost center' }],
+  'own_field.reordered': ['organisation', {}],
   'unit.updated': ['unit', { changed: ['name', 'kind', 'parentId'] }],
   'unit.deleted': ['unit', { name: 'Field sales' }],
   'unit.member_added': ['person', { unitId: ID }],
@@ -233,6 +240,9 @@ describe('the details of a record', () => {
 
   it('names changed fields, roles and statuses in plain words', () => {
     expect(linesOf({ changed: ['displayName', 'email'] })).toEqual(['Changed: name, email']);
+    expect(linesOf({ changed: ['isUnique'] }, {}, 'own_field')).toEqual([
+      'Changed: whether two people can have the same value',
+    ]);
     expect(linesOf({ role: 'it_admin' })).toEqual(['Role: Admin']);
     expect(linesOf({ provider: 'hubspot' })).toEqual(['Connector: HubSpot']);
     expect(linesOf({ provider: 'google', changed: ['key'] })).toEqual([

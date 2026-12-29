@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState, type RefObject } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { useFocusKept } from '../../../_ui/useFocusKept';
 import { enrolRoundAction, removeLearnerAction } from '../_actions/actions';
 import { failureText } from '../_copy/reasons';
@@ -86,7 +87,7 @@ export function useLearnerActions(courseId: string, shown: LearnersShown) {
     sending.current = false;
     setBusy(false);
     answered();
-    router.refresh();
+    refreshAfterChange(router);
   };
 
   return {

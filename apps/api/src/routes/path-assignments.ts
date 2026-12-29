@@ -6,6 +6,7 @@ import {
   AssignmentsPage,
   AssignmentsQuery,
   ChangeAssignmentBody,
+  DeleteAssignmentDueQuery,
   NewAssignmentBody,
   PathParams,
 } from '@open-lms/contracts';
@@ -22,7 +23,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { EnrolmentListKey } from './course-shapes.js';
-import { dueMoved } from './due-errors.js';
+import { deleteDueMoved, dueMoved } from './due-errors.js';
 import { noSuchPath, toAssignment } from './path-shapes.js';
 
 // The permission enrolment rules need: giving a path enrols people.
@@ -148,13 +149,18 @@ export function registerPathAssignmentRoutes(api: Api, db: () => Database): void
     path: ONE,
     access: ACCESS,
     params: AssignmentParams,
+    query: DeleteAssignmentDueQuery,
     response: z.null(),
     status: 204,
     errors: ['not_found', 'conflict'],
-    handler: async ({ principal, requestId, params, log }) => {
-      const result = await deleteAssignment(db(), actorOf(principal, requestId), params);
+    handler: async ({ principal, requestId, params, query, log }) => {
+      const request = { ...params, ...(query.dueWas && { dueWas: query.dueWas }) };
+      const result = await deleteAssignment(db(), actorOf(principal, requestId), request);
       if (result === 'not_found') {
         throw noSuchAssignment();
+      }
+      if (result === 'due_moved') {
+        throw deleteDueMoved();
       }
       log({ level: 'info', msg: 'learning path unassigned', ...params });
       return null;

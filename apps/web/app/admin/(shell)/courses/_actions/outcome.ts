@@ -13,8 +13,11 @@ export type Failure =
   | { kind: 'conflict' }
   /** The page showed a draft, and learners would get what was sent at once by now. */
   | { kind: 'published_meanwhile' }
+  | { kind: 'no_such_skill' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
+  /** What the author chose in the tool's own window can no longer be saved. */
+  | { kind: 'choice_expired' }
   /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
   | { kind: 'tool_refused'; title: string | null }
   /** This server opens no outside tools. `title`: the lesson that would open one, when known. */
@@ -38,7 +41,9 @@ export function failureOf(failure: ApiFailure): Exclude<
   {
     kind:
       | 'published_meanwhile'
+      | 'no_such_skill'
       | 'not_in_library'
+      | 'choice_expired'
       | 'tool_refused'
       | 'tools_off'
       | 'no_picture'
@@ -65,4 +70,8 @@ export function failureOf(failure: ApiFailure): Exclude<
     default:
       return { kind: 'failed', requestId: null };
   }
+}
+
+export function expiredChoice(answer: ApiFailure): boolean {
+  return answer.kind === 'invalid' && answer.paths.some((path) => path.endsWith('.choiceId'));
 }

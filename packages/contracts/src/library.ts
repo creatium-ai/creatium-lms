@@ -80,11 +80,14 @@ export const AddLibraryItemBody = z.strictObject({
   description: ItemDescription.default(null),
   content: LibraryContentInput,
   thumbnailUrl: Thumbnail.default(null),
+  /** Made by the page for one item. Sent again, nothing is added twice. */
+  key: z.guid().toLowerCase().optional(),
 });
 export type AddLibraryItemBody = z.infer<typeof AddLibraryItemBody>;
 
 /**
- * Only the fields sent change. `content` is replaced as a whole. With `seenUpdatedAt`, the
+ * Only the fields sent change. Replacing content on the same kind of assessment keeps omitted
+ * skill IDs. Send an empty list to clear them. With `seenUpdatedAt`, the
  * `updatedAt` of the item as the sender read it, answers 409 `conflict` once it has changed.
  */
 export const UpdateLibraryItemBody = z

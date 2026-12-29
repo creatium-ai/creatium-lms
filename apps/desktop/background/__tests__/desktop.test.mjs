@@ -1,43 +1,13 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { registerHooks } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
+import { newSite } from '../store.mjs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { dialog, handlers, session } from './electron.mjs';
-import { newSite } from '../store.mjs';
+import { address, barState, fixture } from './desktop-fixture.mjs';
 
-const hooks = registerHooks({
-  resolve(name, context, next) {
-    return name === 'electron'
-      ? { shortCircuit: true, url: import.meta.resolve('./electron.mjs') }
-      : next(name, context);
-  },
-});
-const { Background } = await import('../desktop.mjs');
-const { loadSite } = await import('../../windows.mjs');
-hooks.deregister();
-
-const address = 'https://learn.example/admin';
 const tool = 'https://lesson.example';
-
-function fixture(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'desktop-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const file = join(dir, 'background.json');
-  const start = () => {
-    const background = new Background(
-      () => {},
-      () => {},
-    );
-    background.startTray = () => {};
-    background.start(file);
-    return background;
-  };
-  return { file, start, saved: () => JSON.parse(readFileSync(file, 'utf8')) };
-}
 
 test('removal records the partition before cleanup and retries until a restart succeeds', async (t) => {
   const { file, start, saved } = fixture(t);
@@ -139,31 +109,39 @@ test('Settings shows and changes only the chosen tool and device', async (t) => 
   assert.deepEqual(saved().sites[0].devices, devices);
 });
 
-test('initial loading accepts only an authorized hosted redirect', async () => {
-  const hosted = 'https://accounts.example/login';
-  for (const authorized of [true, false]) {
-    let request;
-    const page = Object.assign(new EventEmitter(), {
-      session: { webRequest: { onBeforeRequest: (_filter, handler) => (request = handler) } },
-      setWindowOpenHandler() {},
-      getURL: () => hosted,
-    });
-    const win = {
-      webContents: page,
-      isDestroyed: () => false,
-      setTitle() {},
-      async loadURL() {
-        if (authorized) {
-          request({ url: 'https://learn.example/auth/sign-in', method: 'GET' }, () => {});
-          page.emit('will-redirect', { url: hosted, isMainFrame: true });
-        }
-        page.emit('did-navigate', {}, hosted, 200);
-      },
-    };
-    try {
-      assert.equal(await loadSite(win, address), authorized);
-    } finally {
-      page.emit('destroyed');
-    }
-  }
+test('old profiles open the last saved company, with switching and removal only for multiple sites', async (t) => {
+  const { file, start, saved } = fixture(t);
+  const one = newSite('https://learn.example/acme');
+  const two = newSite('https://learn.example/acme-west');
+  t.mock.method(session, 'fromPartition', () => ({
+    cookies: new EventEmitter(),
+    closeAllConnections: async () => {},
+    clearData: async () => {},
+    clearAuthCache: async () => {},
+  }));
+  writeFileSync(file, JSON.stringify({ sites: [one, two], active: two.address }));
+  const bg = start();
+  const opened = [];
+  bg.connect = async (address) => {
+    opened.push(address);
+  };
+  bg.launch();
+  assert.deepEqual(opened, [two.address]);
+  const page = {
+    getURL: () => two.address,
+    getTitle: () => 'Home',
+    navigationHistory: { canGoBack: () => false, canGoForward: () => false },
+    isLoadingMainFrame: () => false,
+  };
+  const state = () => barState(page, bg.active(), bg);
+  assert.ok(state().multiple);
+  const { webContents: sender } = bg.settings('sites');
+  const event = { sender, senderFrame: sender.mainFrame };
+  const remove = (address) => handlers.get('desktop-remove')(event, address);
+  await remove(one.address);
+  assert.equal(state().multiple, false);
+  await remove(two.address);
+  assert.deepEqual(bg.addresses(), [two.address]);
+  assert.deepEqual(saved().sites, [two]);
+  assert.equal(bg.active().data.partition, two.partition);
 });

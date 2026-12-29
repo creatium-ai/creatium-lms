@@ -71,6 +71,7 @@ async function swapIn(tx: Transaction, course: CourseRow, videoId: string, probe
       contentUrl: null,
       launchTargetId: null,
       ltiToolId: null,
+      ltiParams: null,
       durationSeconds: probed.durationSeconds,
       completionRule: 'watched_share',
       // As one item it is another now, so a save of its modules from before is refused.
