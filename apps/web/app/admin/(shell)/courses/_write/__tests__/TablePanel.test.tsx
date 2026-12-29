@@ -71,6 +71,21 @@ it('starts at three by three, and is chosen with the arrow keys', async () => {
   expect(rows()).toEqual([4]);
 });
 
+it('marks the cells in high contrast mode too, which takes other colors away', () => {
+  const inHighContrast = [...document.styleSheets]
+    .flatMap(({ cssRules }) => [...cssRules])
+    .filter((rule) => rule instanceof CSSMediaRule)
+    .filter(({ media }) => media.mediaText.includes('forced-colors: active'))
+    .flatMap(({ cssRules }) => [...cssRules])
+    .filter((rule) => rule instanceof CSSStyleRule);
+  const isMarked = (one: Element) =>
+    inHighContrast.some(
+      ({ cssText, selectorText }) => cssText.includes('Highlight') && one.matches(selectorText),
+    );
+  expect(isMarked(cell('3 columns, 3 rows'))).toBe(true);
+  expect(isMarked(cell('4 columns, 3 rows'))).toBe(false);
+});
+
 it('closes with Escape and leaves the page as it was', async () => {
   await userEvent.keyboard('{Escape}');
   expect(onClose).toHaveBeenCalledOnce();
