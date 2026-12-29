@@ -1,4 +1,4 @@
-import { schema } from '@open-lms/db';
+import { saveJobTargets, schema, setJobTitle } from '@open-lms/db';
 import {
   openTestDb,
   seedJobRole,
@@ -104,6 +104,25 @@ describe('getLearnerProfile: a profile with a job role but no levels', () => {
 });
 
 describe('getLearnerProfile: updatedAt', () => {
+  it('keeps the profile at least as recent as the newest target after removal', async () => {
+    const { db } = t;
+    const id = await seedPerson(db, orgA);
+    const actor = { organisationId: orgA, id, requestId: null };
+    const jobRoleId = await seedJobRole(db, orgA);
+    await setJobTitle(db, actor, id, jobRoleId, null);
+    const target = { skillId: await seedSkill(db, orgA), targetLevel: 3 };
+    const updatedAt = new Date('2030-01-02T03:04:05.000Z');
+    await db
+      .insert(schema.roleSkillTargets)
+      .values({ ...target, organisationId: orgA, jobRoleId, updatedAt });
+    const before = await getLearnerProfile(db, orgA, id);
+    expect(before?.updatedAt).toBe(updatedAt.toISOString());
+    await saveJobTargets(db, actor, jobRoleId, { expected: [target], targets: [] });
+    const after = await getLearnerProfile(db, orgA, id);
+    expect(after?.skills).toEqual([]);
+    expect(Date.parse(after!.updatedAt)).toBeGreaterThanOrEqual(Date.parse(before!.updatedAt));
+  });
+
   it('dates the profile by its latest change', async () => {
     const later = new Date('2030-01-02T03:04:05.000Z');
     const userId = await seedPerson(t.db, orgA);

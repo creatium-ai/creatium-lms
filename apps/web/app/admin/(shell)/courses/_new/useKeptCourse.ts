@@ -1,11 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { newId } from '../../../../_ui/new-id';
 import { EMPTY_FORM, type FieldErrors, type FormValues } from '../_form/course-form';
+import { MOST_TRIES } from '../_library/tries';
 import { NEW_EDIT, type Edit } from '../_modules/edit';
 import {
   forgetKeptCourse,
   keepCourse,
+  keyedTry,
   readKeptCourse,
   type KeptCourse,
   type SentCourse,
@@ -35,8 +38,11 @@ interface Form {
 
 /** What a save tells the tab, at once: a reload can come before React runs another effect. */
 export interface SaveMarks {
-  /** The course is being made under this name, and no answer may ever come. */
-  markSent: (title: string) => void;
+  /**
+   * These values are about to be sent, and no answer may ever come. Gives the key of the course
+   * and what was sent before under it.
+   */
+  markSent: (values: FormValues) => { key: string; earlier: readonly FormValues[] };
   markRefused: () => void;
   /** The course is there. Null: it was, and someone deleted it. */
   markMade: (courseId: string | null) => void;
@@ -79,11 +85,13 @@ function useSending(typed: Typed, setEdit: Form['setEdit'], over: { current: boo
     keepCourse(owner, latest.current);
   };
   const marks: SaveMarks = {
-    markSent: (title) => {
+    markSent: (values) => {
       // An earlier try of the same course may be the one that arrives.
-      const at = sent?.title === title ? sent.at : Date.now();
-      keepNow({ sent: { title, at } });
-      setSending({ sent: { title, at }, courseId: null });
+      const { key = newId(), tries = [] } = keyedTry(latest.current.sent) ?? {};
+      const next = { key, tries: [...tries, values].slice(-MOST_TRIES) };
+      keepNow({ sent: next });
+      setSending((now) => ({ ...now, sent: next }));
+      return { key, earlier: tries };
     },
     // A refusal on retry cannot rule out an earlier, unanswered save.
     markRefused: () => {
@@ -91,8 +99,10 @@ function useSending(typed: Typed, setEdit: Form['setEdit'], over: { current: boo
       setSending({ sent, courseId });
     },
     markMade: (id) => {
-      keepNow({ sent: undefined, courseId: id ?? undefined });
-      setSending({ sent: null, courseId: id });
+      // The tries stay with a course that is there: a later one asks for it again and compares.
+      const next = id === null ? undefined : keyedTry(latest.current.sent);
+      keepNow({ sent: next, courseId: id ?? undefined });
+      setSending({ sent: next ?? null, courseId: id });
     },
     markEdit: (next) => {
       keepNow({ edit: next });

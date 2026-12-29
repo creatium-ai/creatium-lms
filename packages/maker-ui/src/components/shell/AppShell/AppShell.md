@@ -69,6 +69,7 @@ Extends `HTMLAttributes<HTMLDivElement>` (without `title`).
   - **Rail:** a v14 flyout opens beside the rail. It shows the section name, a close button, and each page with its `description`. Focus moves to the current page, else the first; Escape or the close button returns focus to the button; a pointer outside or choosing a page closes it.
   - **Full sidebar and phone drawer:** the pages are listed under the row, open while one of them is current.
   - Entries without `items` render exactly as before.
+- **A bar of the app's own above everything:** set `--maker-window-top` on the root to its height. The sidebar, the phone bar, the drawer and every dialog then start under it. In code it is `WINDOW_TOP`, and the height that is left is `WINDOW_HEIGHT`.
 - The drawer slide honours reduced motion.
 
 ## Account menu

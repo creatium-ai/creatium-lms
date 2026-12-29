@@ -72,6 +72,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'lti_tool.removed': ['lti_tool', {}],
   'lti_key.rotated': ['lti_platform_key', {}],
+  'lesson_file.uploaded': ['lesson_file', { contentType: 'application/pdf' }],
+  'lesson_file.refused': ['lesson_file', {}],
   'video_upload.started': ['video', {}],
   'video_upload.cancelled': ['video', {}],
   'video_upload.refused': ['video', { reason: 'not_a_video' }],
@@ -104,6 +106,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.sign_in_picture_removed': ['organisation', {}],
   'brand.admin_home_picture_changed': ['organisation', {}],
   'brand.admin_home_picture_removed': ['organisation', {}],
+  'brand.desktop_changed': ['organisation', {}],
   'brand.theme_changed': ['organisation', {}],
   'course.created': ['course', { copiedFrom: ID }],
   'course.updated': [
@@ -165,6 +168,12 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.created': ['unit', {}],
   'job_role.created': ['job_role', {}],
   'job_role.renamed': ['job_role', {}],
+  'job_role.targets_updated': ['job_role', {}],
+  'person.job_title_changed': ['person', {}],
+  'own_field.created': ['own_field', {}],
+  'own_field.updated': ['own_field', { changed: ['name', 'managersSee', 'isUnique', 'options'] }],
+  'own_field.deleted': ['own_field', { name: 'Cost center' }],
+  'own_field.reordered': ['organisation', {}],
   'unit.updated': ['unit', { changed: ['name', 'kind', 'parentId'] }],
   'unit.deleted': ['unit', { name: 'Field sales' }],
   'unit.member_added': ['person', { unitId: ID }],
@@ -235,6 +244,9 @@ describe('the details of a record', () => {
 
   it('names changed fields, roles and statuses in plain words', () => {
     expect(linesOf({ changed: ['displayName', 'email'] })).toEqual(['Changed: name, email']);
+    expect(linesOf({ changed: ['isUnique'] }, {}, 'own_field')).toEqual([
+      'Changed: whether two people can have the same value',
+    ]);
     expect(linesOf({ role: 'it_admin' })).toEqual(['Role: Admin']);
     expect(linesOf({ provider: 'hubspot' })).toEqual(['Connector: HubSpot']);
     expect(linesOf({ provider: 'google', changed: ['key'] })).toEqual([
@@ -258,6 +270,10 @@ describe('the details of a record', () => {
   it('says why a video was refused, and keeps the ids of videos to itself', () => {
     const refused = (reason: string) => linesOf({ reason }, {}, 'video');
     expect(refused('codec')).toEqual(['Why: browsers cannot play it']);
+    expect(refused('no_place')).toEqual(['Why: its module, lesson or course was removed']);
+    expect(refused('item_changed')).toEqual([
+      'Why: its lesson was changed after the upload started',
+    ]);
     expect(refused('something_new')).toEqual(['Why: something_new']);
     const attached = { videoId: 'v2', replacedVideoId: 'v1', contentType: 'video/mp4' };
     expect(linesOf(attached)).toEqual([]);
@@ -444,6 +460,7 @@ describe('the details of a record', () => {
     expect(linesOf(details, {}, 'organisation')).toEqual([
       'Changed: organization name, sign-in, people, content',
     ]);
+    expect(linesOf({ changed: [] }, {}, 'organisation')).toEqual([]);
   });
 
   it('says what a rule for a sign-in group was before, for what changed only', () => {

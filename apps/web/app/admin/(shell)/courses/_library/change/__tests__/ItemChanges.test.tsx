@@ -150,7 +150,7 @@ describe('writing a new title over a page that a search found', () => {
     const library = searched([written, { ...PAGE, id: '2', title: 'Pricing in brief' }]);
     pages.keepPageAction.mockImplementation(async ({ id, title }: Renamed & { id: string }) => {
       library.rename(id, { title });
-      return { kind: 'kept', id };
+      return { kind: 'kept', id, title, pageId: written.pageId, updatedAt: written.updatedAt };
     });
     navigation.refresh.mockImplementationOnce(library.readAgain);
     await choose('Edit');

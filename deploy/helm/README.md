@@ -238,6 +238,8 @@ Run one upgrade per database at a time. Keep migrations compatible with the runn
 Helm rollback cannot undo database changes, and neither can `--atomic`. To go back after the migration
 has run, use the backup and the old images together, as in
 [If an upgrade fails](../../docs/upgrade.md#if-an-upgrade-fails). The commands there are for Compose.
+The old and the new API run side by side for a moment. See
+[More than one API](../../docs/upgrade.md#more-than-one-api) for what not to edit until then.
 
 1. Back up PostgreSQL, and wait until it is done. Don't upgrade while any backup runs: the migration
    may have to wait for it, and people who use the LMS then wait behind the migration.
@@ -253,7 +255,9 @@ has run, use the backup and the old images together, as in
 
 5. If you changed `keycloakSession`, [apply the session limits](../../docs/deploy.md#apply-changes)
    using the command from `helm get notes open-lms -n lms` **after** the upgrade.
-6. Repeat the [installation checks](../../docs/deploy.md#check-the-installation).
+6. An old pod may still be there for up to a minute, while it
+   [ends what it has begun](../../docs/deploy.md#when-a-server-stops).
+7. Repeat the [installation checks](../../docs/deploy.md#check-the-installation).
 
 ## Email (invites)
 

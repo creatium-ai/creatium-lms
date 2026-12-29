@@ -20,6 +20,18 @@
     "networkPolicy"
   ],
   "properties": {
+    "desktopTest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "LMS_DEPLOYMENT_TIER": { "type": "string" },
+        "DESKTOP_TEST_ORIGIN": { "type": "string" },
+        "DESKTOP_TEST_ENABLED": { "type": "string" },
+        "DESKTOP_TEST_FILE": { "type": "string" },
+        "DESKTOP_TEST_NAME": { "type": "string" },
+        "DESKTOP_TEST_VERSION": { "type": "string" }
+      }
+    },
     "imagePullSecrets": {
       "type": "array",
       "items": {
@@ -161,6 +173,9 @@
       ],
       "properties": {
         "DB_EXTRA_SCHEMAS": { "type": "string" },
+        "DESKTOP_DOWNLOADS_URL": { "type": "string" },
+        "DESKTOP_RELEASE": { "type": "string" },
+        "DESKTOP_PUBLIC_KEY": { "type": "string" },
         "SCORM_CONTENT_ORIGIN": {
           "description": "Origin of course content. A * as its first label gives each package a host name.",
           "pattern": "^(https?://(\\*\\.)?[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?)?$",
@@ -238,6 +253,10 @@
         "COMPANY_MAX_PEOPLE": { "type": "string", "pattern": "^(0*[1-9][0-9]*)?$" },
         "COMPANY_MAX_STORAGE_MB": { "type": "string", "pattern": "^(0*[1-9][0-9]*)?$" },
         "VIDEO_MAX_BYTES": { "type": "string", "pattern": "^(0*[1-9][0-9]*)?$" },
+        "LESSON_FILE_MAX_MB": {
+          "type": "string",
+          "pattern": "^([1-9][0-9]{0,2}|10[01][0-9]|102[0-4])?$"
+        },
         "OIDC_ISSUER": { "$ref": "#/definitions/httpUrl" },
         "OIDC_JWKS_URL": { "$ref": "#/definitions/optionalUrl" },
         "OIDC_AUDIENCE": { "type": "string", "pattern": "\\S" },
@@ -277,6 +296,7 @@
         }
       }
     },
+    "terminationGracePeriodSeconds": { "type": "integer", "minimum": 10 },
     "topologySpreadConstraints": {
       "type": "array",
       "items": {

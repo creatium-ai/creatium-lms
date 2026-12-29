@@ -1,7 +1,7 @@
 import type { AttemptProgress, ProgressReportBody } from '@open-lms/contracts';
 
 /** What a report says; the session adds which launch it comes from. */
-export type ReportFigures = Omit<ProgressReportBody, 'launchId'>;
+export type ReportFigures = Omit<ProgressReportBody, 'launchId' | 'reportSequence'>;
 
 export interface PlayerReading {
   positionSeconds: number;
@@ -9,6 +9,8 @@ export interface PlayerReading {
   watchedSeconds: number;
   /** The parts of the video shown since the launch. */
   seen?: ReportFigures['seen'];
+  /** The uploaded file they are parts of. */
+  videoId?: ReportFigures['videoId'];
   playing: boolean;
   /** False while the tab is in the background. */
   visible: boolean;
@@ -22,6 +24,7 @@ export const figuresOf = (reading: PlayerReading): ReportFigures => ({
   positionSeconds: clamp(reading.positionSeconds),
   watchedSeconds: clamp(reading.watchedSeconds),
   seen: reading.seen,
+  videoId: reading.videoId,
 });
 
 /** Whether two reports say the same. */

@@ -65,8 +65,9 @@ function registerUse(api: Api, db: GetDb, ai: AiProviders): void {
     access: ACCESS,
     params: AiProviderParams,
     response: AiProviderSettings,
-    errors: ['not_found'],
+    errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params: { provider } }) => {
+      boxOf(ai);
       const actor = actorOf(principal, requestId);
       const result = await chooseAiProvider(db(), actor, policy, provider);
       if (result !== 'done') {

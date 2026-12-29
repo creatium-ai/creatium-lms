@@ -119,7 +119,7 @@ test('a card asks for a link of its kind, and is back once the course is empty a
     ['Video', 'Add a video'],
     ['Coach', 'Add a coach'],
     ['Roleplay', 'Add a roleplay'],
-    ['Web page', 'Add a web page or PDF'],
+    ['Web page', 'Add a web page'],
   ] as const) {
     // Its short line, which a phone does not show, is part of what a card is called.
     const card = courses.button(new RegExp(`^${name}`));

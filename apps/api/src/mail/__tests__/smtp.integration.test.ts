@@ -57,6 +57,16 @@ describe('smtpMailer', () => {
     expect(caught.parts['text/html']).toContain(`<a href="${LINK}"`);
   });
 
+  it('says of a mail the LMS sends by itself that nobody wrote it, and not of an invite', async () => {
+    catcher = await startCatcher(PORT);
+    mailer = smtpMailer(settings());
+
+    await mailer.send({ ...mail, automatic: true });
+    await mailer.send(mail);
+
+    expect(catcher.mails.map(({ autoSubmitted }) => autoSubmitted)).toEqual(['auto-generated', '']);
+  });
+
   it('sends a list over the few connections it keeps open', async () => {
     catcher = await startCatcher(PORT);
     mailer = smtpMailer(settings());

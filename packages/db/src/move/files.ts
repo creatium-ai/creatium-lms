@@ -6,10 +6,10 @@ const FILES = 500;
 
 /** Which file it is. The old LMS is asked with this, and never with a place in its storage. */
 export interface MovedFileName {
-  of: 'video' | 'scorm' | 'cmi5';
-  /** The id of the video or of the package. */
+  of: 'video' | 'scorm' | 'cmi5' | 'file';
+  /** The id of the video, of the package or of the uploaded lesson file. */
   id: string;
-  /** The `path_key` in the package. A video is one file, and has an empty one. */
+  /** The `path_key` in the package. A video or a lesson file is one file, and has an empty one. */
   path: string;
 }
 
@@ -37,11 +37,13 @@ const packageFiles = (of: 'scorm' | 'cmi5', organisationId: string): SQL => sql`
       where earlier.organisation_id = p.organisation_id
         and earlier.storage_prefix = p.storage_prefix and earlier.id < p.id)`;
 
-/** Every file of one company. A video that is still being uploaded has none yet. */
+/** Every file of one company. What is still being uploaded has none yet. */
 const filesOf = (organisationId: string): SQL => sql`(
   select 'video'::text as "of", id, ''::text as path, storage_key as key, byte_size as size,
     content_type
   from videos where organisation_id = ${organisationId} and state = 'ready'
+  union all select 'file'::text, id, ''::text, storage_key, byte_size, content_type
+  from lesson_files where organisation_id = ${organisationId} and state = 'ready'
   union all ${packageFiles('scorm', organisationId)}
   union all ${packageFiles('cmi5', organisationId)}
 ) as file`;
@@ -88,15 +90,17 @@ export async function findMovedFile(
   return found && fileOf(found);
 }
 
-/** What a person calls a file: the name of the video they uploaded, or the package it is in. */
+const ONE_FILE = { video: 'videos', file: 'lesson_files' } as const;
+
+/** What a person calls a file: the name of the one they uploaded, or the package it is in. */
 export async function titleOfMovedFile(
   db: Database,
   organisationId: string,
   { of, id, path }: MovedFileName,
 ): Promise<string> {
   const source =
-    of === 'video'
-      ? sql`select file_name as title from videos`
+    of === 'video' || of === 'file'
+      ? sql`select file_name as title from ${sql.identifier(ONE_FILE[of])}`
       : sql`select title from ${sql.identifier(`${of}_packages`)}`;
   const [found] = await rowsOf<{ title: string }>(
     db,

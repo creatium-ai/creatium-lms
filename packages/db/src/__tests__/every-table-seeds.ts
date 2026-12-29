@@ -7,12 +7,13 @@ import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
+import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
-import { LINK_ITEM, seedItem, seedModule } from './module-seeds.js';
-import { PAGE_ITEM, seedPage } from './page-seeds.js';
+import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
+import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
-import { seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
+import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
 
 // The people functions take their rules from the API; any rule will do to make one change.
 export const anyone: PeoplePolicy = {
@@ -85,6 +86,16 @@ async function seedSurvey(db: TestDb, enrolment: typeof schema.enrolments.$infer
   });
 }
 
+async function seedOwnField(db: TestDb, organisationId: string): Promise<void> {
+  const [field] = await db
+    .insert(schema.ownFields)
+    .values({ organisationId, about: 'person', name: 'Real field', kind: 'choice', position: 0 })
+    .returning();
+  await db
+    .insert(schema.ownFieldOptions)
+    .values({ organisationId, fieldId: field.id, name: 'Real choice', position: 0 });
+}
+
 /** An organisation with at least one row in every table that belongs to one. */
 export async function seedEveryTable(db: TestDb): Promise<string> {
   const org = await seedOrganisation(db);
@@ -150,11 +161,25 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await seedItem(db, module);
   const { pageId } = await seedPage(db, org);
   await seedItem(db, module, 1, { ...PAGE_ITEM, pageId });
+  const film = await seedVideo(db, org, divided.id, READY);
+  const filmId = await seedItem(db, module, 2, fileItem(film.id));
+  await db.update(schema.videos).set({ itemId: filmId }).where(eq(schema.videos.id, film.id));
   await db.insert(schema.libraryItems).values({ ...LINK_ITEM, organisationId: org });
   const kept = await seedPage(db, org);
+  await db.insert(schema.lessonPageVersions).values({
+    organisationId: org,
+    pageId: kept.pageId,
+    authorId: lead,
+    keptAt: new Date(),
+    doc: pageDoc('Earlier words'),
+  });
   await db
     .insert(schema.libraryItems)
     .values({ ...PAGE_ITEM, organisationId: org, pageId: kept.pageId });
+  // One file that an item of a course and one of the library share.
+  const fileId = await seedLessonFile(db, org, { uploadedBy: lead });
+  await seedItem(db, module, 2, { ...FILE_ITEM, fileId });
+  await db.insert(schema.libraryItems).values({ ...FILE_ITEM, organisationId: org, fileId });
   await db
     .insert(schema.activeCourses)
     .values({ organisationId: org, userId: lead, courseId: course.id });
@@ -187,6 +212,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.roleSkillTargets)
     .values({ organisationId: org, jobRoleId: job.id, skillId: skill.id, targetLevel: 3 });
+  await seedOwnField(db, org);
   await db.insert(schema.learnerProfiles).values({ organisationId: org, userId: lead });
   await db
     .insert(schema.learnerSkillLevels)
@@ -327,6 +353,10 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     anyone,
     tokenFor('Real directory'),
   );
-  await seedEveryLtiTable(db, org);
+  const toolId = await seedEveryLtiTable(db, org);
+  const test = await seedItem(db, module, 2, { ...toolItem(toolId), activity: 'assessment' });
+  await db
+    .insert(schema.assessmentSkills)
+    .values({ organisationId: org, courseItemId: test, skillId: skill.id });
   return org;
 }

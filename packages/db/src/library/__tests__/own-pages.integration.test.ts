@@ -4,6 +4,7 @@ import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import { openTestDb, type OpenTestDb, seedOrganisation } from '../../__tests__/test-db.js';
+import { deleteCourse } from '../../courses/delete.js';
 import { saveCourseModules } from '../../courses/modules/index.js';
 import { findPage, savePage } from '../../lesson-pages/index.js';
 import { lessonPages } from '../../schema.js';
@@ -27,12 +28,20 @@ async function lessonPage() {
   const courseId = await seedCourse(t.db, org, { ...EMPTY, hasModules: true });
   const module = await seedModule(t.db, { organisationId: org, courseId });
   await seedItem(t.db, module, 0, { ...PAGE_ITEM, pageId: page.pageId });
-  return page;
+  return { ...page, courseId };
 }
 
-async function added(pageId: string) {
-  const item = { title, description: null, thumbnailUrl: null, content: { ...PAGE, pageId } };
-  const stored = await addLibraryItem(t.db, unnamed(org), item);
+const adding = (pageId: string, key?: string) =>
+  addLibraryItem(t.db, unnamed(org), {
+    key,
+    title,
+    description: null,
+    thumbnailUrl: null,
+    content: { ...PAGE, pageId },
+  });
+
+async function added(pageId: string, key?: string) {
+  const stored = await adding(pageId, key);
   if (typeof stored === 'string') {
     throw new Error('it was refused');
   }
@@ -58,6 +67,15 @@ const rewrite = (id: string | null, words: string) =>
 const wordsOf = async (id: string | null) => (await findPage(t.db, org, id ?? randomUUID()))?.doc;
 
 describe('a page of the library', () => {
+  it('returns the version that can be edited immediately after copying a shared page', async () => {
+    const { id, updatedAt } = await added((await lessonPage()).pageId);
+    const changes = { title: 'Edited' };
+    expect(await updateLibraryItem(t.db, unnamed(org), id, changes, updatedAt)).toMatchObject({
+      id,
+      ...changes,
+    });
+  });
+
   it('is its own when it comes from a lesson, whichever of the two is written on', async () => {
     const { pageId, pictureId } = await lessonPage();
     const item = await added(pageId);
@@ -91,8 +109,34 @@ describe('a page of the library', () => {
   });
 });
 
+const pages = () => t.db.$count(lessonPages);
+
+it('does not add the page of a deleted course to the library', async () => {
+  const { pageId, courseId } = await lessonPage();
+  expect(await deleteCourse(t.db, unnamed(org), courseId)).toBe('deleted');
+  const before = await pages();
+  expect(await adding(pageId)).toBe('no_such_page');
+  expect(await pages()).toBe(before);
+});
+
+it('does not add a page from a different organisation', async () => {
+  const other = await seedOrganisation(t.db);
+  const { pageId } = await seedPage(t.db, other);
+  expect(await adding(pageId)).toBe('no_such_page');
+});
+
+it('a try that arrives again leaves no copy of a page behind', async () => {
+  const { pageId } = await lessonPage();
+  const key = randomUUID();
+  const first = await added(pageId, key);
+  expect(first.pageId).not.toBe(pageId);
+  const before = await pages();
+
+  expect(await added(pageId, key)).toMatchObject({ id: first.id, pageId: first.pageId });
+  expect(await pages()).toBe(before);
+});
+
 describe('a change that is refused leaves no copy of a page behind', () => {
-  const pages = () => t.db.$count(lessonPages);
   const EARLIER = new Date('2026-01-01T00:00:00Z');
 
   it('when someone else changed the library item meanwhile', async () => {
