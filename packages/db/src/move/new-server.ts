@@ -7,10 +7,12 @@ import { companyMoves as moves, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { byWorkingKey, companyOfKey, type MoveKey } from './key.js';
 import {
+  closedForGood,
   endMove,
   goingOn,
   holdCompany,
   isPausedForMove,
+  letAssignmentsEnd,
   recordMove,
   type Move,
 } from './move-out.js';
@@ -90,14 +92,6 @@ export function connectMove(
   });
 }
 
-/**
- * Waits for whoever is giving people courses and saw the company open, as a large file does for some
- * seconds: the copy must not begin before that is there. Nothing else is held meanwhile, as some take
- * this lock before the company and others after it. Whoever gets it later sees the company closed.
- */
-const letAssignmentsEnd = (db: Database, organisationId: string) =>
-  db.execute(sql`select enrolment_rules_lock(${organisationId})`);
-
 /** Closes the company for the copy. Asking again changes nothing, so a lost answer does no harm. */
 export async function pauseForMove(
   db: Database,
@@ -131,21 +125,6 @@ function pause(db: Database, key: MoveKey, from: FromNewLms): Promise<'paused' |
     await recordMove(tx, maker, 'move_paused');
     return 'paused';
   });
-}
-
-/**
- * Finished, and the company is closed since that very moment. Once the operator opened it again,
- * the copy in the new LMS may be outdated, so a later closing or another move counts for nothing.
- * An API from before `finished_at` may have marked the move as canceled afterwards. That changes
- * nothing: the new LMS is still the one in use.
- */
-async function closedForGood(tx: Transaction, keyHash: string): Promise<boolean> {
-  const [found] = await tx
-    .select({ id: moves.id })
-    .from(moves)
-    .innerJoin(organisations, eq(organisations.id, moves.organisationId))
-    .where(and(eq(moves.keyHash, keyHash), eq(organisations.closedAt, moves.finishedAt)));
-  return found !== undefined;
 }
 
 /**

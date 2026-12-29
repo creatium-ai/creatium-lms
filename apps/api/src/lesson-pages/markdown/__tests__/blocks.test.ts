@@ -1,4 +1,4 @@
-import { MAX_PAGE_LENGTH, PageDoc } from '@open-lms/contracts';
+import { bookDoc, MAX_PAGE_LENGTH, PageDoc } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { pageBlocks } from '../blocks.js';
 import { br, ESCAPED, FORMS, li, link, ol, p, SIDE_BY_SIDE, text, ul } from './forms.js';
@@ -8,6 +8,19 @@ const page = (...content: unknown[]) => ({ type: 'doc', content });
 const one = (block: unknown) => pageBlocks(page(block)).join('\n\n');
 
 describe('a page as Markdown', () => {
+  it('reads every chapter and subchapter in order', () => {
+    const doc = bookDoc([
+      { id: 'start', title: 'Water', level: 1, content: [] },
+      {
+        id: 'details',
+        title: 'Ice',
+        level: 2,
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Frozen' }] }],
+      },
+    ]);
+    expect(pageBlocks(doc)).toEqual(['## Water', '### Ice', 'Frozen']);
+  });
+
   it('keeps checklist words, nesting and ticks without notes for line styling', () => {
     const doc = page(
       { type: 'heading', attrs: { level: 2, align: 'end' }, content: [text('Steps')] },

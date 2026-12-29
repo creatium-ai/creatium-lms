@@ -9,7 +9,7 @@ import { LocalDate } from '../_courses/LocalDate';
 import { Step, StepsRow } from './AfterItem.styles';
 import { useCalls } from './calls';
 import { DoneBanner, Outcome } from './CourseView.styles';
-import { doneIn, itemsOf, type Place } from './outline-model';
+import { doneIn, isMarkedSingle, itemsOf, type Place } from './outline-model';
 import { completedOn } from '../_courses/completed-on';
 
 interface AfterItemProps {
@@ -24,14 +24,13 @@ const allDone = (outline: MyOutline): boolean => {
 };
 
 /** Announced when it appears, without moving focus: the learner may still be watching. */
-export function CompletionNotice({ outline, place }: AfterItemProps): JSX.Element {
+function CompletionNotice({ outline, place }: AfterItemProps): JSX.Element {
   const { state, attempt } = place.item;
-  const marked = outline.state === 'completed' && outline.completedByHand === true;
-  const isCourse = marked || allDone(outline);
+  const isCourse = isMarkedSingle(outline) || allDone(outline);
   const completedAt = isCourse ? completedOn(outline) : (attempt?.completedAt ?? null);
   return (
     <div role="status">
-      {marked || state === 'completed' ? (
+      {isCourse || state === 'completed' ? (
         <DoneBanner>
           <CheckCircleIcon size={20} />
           <b>{isCourse ? 'Course completed' : 'Lesson completed'}</b>

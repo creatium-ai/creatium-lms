@@ -978,6 +978,10 @@ and checks all domains when you turn joining back on. It allows ten saves that n
 per company per minute, per API process. It does not check for later changes of ownership.
 Remove a domain before giving it up. After a move to another server, prove ownership there again.
 
+A [closed company](#list-close-or-reopen-a-company) keeps its domains too, so it can go on as before
+when you open it again. Remove them before you close it if another company on the server needs them.
+If it is closed already, open it, let one of its admins remove the domain, and close it again.
+
 **What employees see**
 
 Choose **Join with a work email**, enter the address and choose **Send code**. Enter the ten digits
@@ -1220,6 +1224,9 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Code checks and confirmations from one client address.                                                                                                    |
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
+
+A client address is one IPv4 address, or one IPv6 network: everything that shares the first 64 bits
+counts together.
 
 The API log warns when the companies reach 80%, 90% and all of `COMPANY_SIGN_UP_MAX_COMPANIES`, and
 at each start from 80% on: `companies near the limit` or `company limit reached, no new company can

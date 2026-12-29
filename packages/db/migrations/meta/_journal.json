@@ -691,8 +691,15 @@
     {
       "idx": 100,
       "version": "7",
-      "when": 1798560805561,
-      "tag": "0100_domain_join",
+      "when": 1798561765572,
+      "tag": "0100_background_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798567206852,
+      "tag": "0101_domain_join",
       "breakpoints": true
     }
   ]

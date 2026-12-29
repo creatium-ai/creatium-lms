@@ -147,3 +147,4 @@ export async function ping(db: Db): Promise<boolean> {
 }
 export * from './lti/index.js';
 export * from './overview/index.js';
+export * from './background-jobs/index.js';

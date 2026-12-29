@@ -136,7 +136,7 @@ export function changeLtiTool(
     if (!before) {
       return { status: 'not_found' };
     }
-    const clash = changedMeanwhile(before, changes.allowedFields, was);
+    const clash = changedMeanwhile(before, changes, was);
     if (clash) {
       return clash;
     }

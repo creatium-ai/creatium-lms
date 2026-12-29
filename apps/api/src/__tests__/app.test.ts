@@ -363,6 +363,7 @@ describe('the routes', () => {
       'get /own-fields': {
         anyOf: ['org.manage', 'people.manage', { permission: 'people.read', over: 'unit' }],
       },
+      'get /own-fields/:id/use': 'org.manage',
       'post /own-fields': 'org.manage',
       'put /own-fields/order': 'org.manage',
       'patch /own-fields/:id': 'org.manage',
@@ -416,6 +417,8 @@ describe('the routes', () => {
       'get /courses/:courseId/modules': 'courses.manage',
       'get /courses/:courseId/preview/outline': 'courses.manage',
       'post /courses/:courseId/preview/items/:itemId/open': 'courses.manage',
+      'get /courses/:courseId/preview/items/:itemId/video': 'courses.manage',
+      'get /courses/:courseId/preview/items/:itemId/captions/:language': 'courses.manage',
       'get /courses/:courseId/content': 'courses.manage',
       'put /courses/:courseId/modules': 'courses.manage',
       'get /courses/:courseId/survey': 'courses.manage',

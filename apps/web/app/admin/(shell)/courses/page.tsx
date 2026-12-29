@@ -1,4 +1,5 @@
 import { adminPage, adminTitle } from '../../_guard/admin-page';
+import { abilitiesOf } from './_course/abilities';
 import { CoursesScreen } from './_list/CoursesScreen';
 import { parseListState, searchRefused, type AddressParams } from './_list/list-state';
 import { loadList } from './_list/load';
@@ -17,6 +18,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       view={view}
       refusedSearch={searchRefused(params)}
       deleted={params.deleted === '1'}
+      mayAssign={abilitiesOf(me.permissions).enrol}
     />
   );
 });

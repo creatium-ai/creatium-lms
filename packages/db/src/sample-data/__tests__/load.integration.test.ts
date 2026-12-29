@@ -69,6 +69,41 @@ async function snapshot(): Promise<string> {
 }
 
 describe('loading', () => {
+  it('accounts for every table without an organization column', async () => {
+    await loadSampleData(t.db, FIFTY);
+    const owned = new Set(await organisationTables());
+    const { rows } = await t.db.execute<{ table_name: string }>(sql`
+      select table_name from information_schema.tables
+      where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name`);
+    const stored: Record<string, number> = {};
+    for (const { table_name: table } of rows) {
+      if (!owned.has(table)) {
+        const { rows: counts } = await t.db.execute<{ n: number }>(
+          sql`select count(*)::int as n from ${sql.identifier(table)}`,
+        );
+        stored[table] = counts[0].n;
+      }
+    }
+    expect(stored).toEqual({
+      // Loading sample data does not start a background worker.
+      background_jobs: 0,
+      cmi5_launches: 0,
+      cmi5_package_files: 0,
+      company_sign_up_wrong_codes: 0,
+      google_accounts: 0,
+      lti_assertions: 0,
+      lti_platform_keys: 0,
+      mail_queue_look: 0,
+      mail_queue_turn: 0,
+      mail_settings: 0,
+      mail_test_attempts: 0,
+      organisations: 1,
+      scorm_launches: 0,
+      scorm_package_files: 0,
+      xapi_documents: 0,
+    });
+  });
+
   it('writes the organisation under its fixed id, dated before everything in it', async () => {
     await loadSampleData(t.db, FIFTY);
 
