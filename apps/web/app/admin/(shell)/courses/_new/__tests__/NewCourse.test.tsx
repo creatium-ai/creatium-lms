@@ -50,8 +50,8 @@ vi.mock('next/navigation', () => ({
 }));
 const PAGE_ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
 const calls = vi.hoisted(() => ({ read: vi.fn(), add: vi.fn(), save: vi.fn() }));
-vi.mock('../../_write/pages-client', async (actual) => ({
-  ...(await actual<typeof import('../../_write/pages-client')>()),
+vi.mock('../../_write/pages-client', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../../_write/pages-client')),
   PAGE_CALLS: calls,
 }));
 const wait = vi.hoisted(() => ({ ms: 0 }));
