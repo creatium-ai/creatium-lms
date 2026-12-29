@@ -85,6 +85,12 @@ export async function findApp(
     : { provider, clientId, sealedKey, sealedWith };
 }
 
+// Two admins who add the first app have no row to hold. The second waits, and then sees the first.
+const oneAtATime = (tx: Transaction, organisationId: string, provider: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`connector_apps:${organisationId}:${provider}`}, 0))`,
+  );
+
 /** The app that is there now, held until the change is made. */
 async function holdApp(tx: Transaction, organisationId: string, provider: string) {
   const [app] = await tx
@@ -126,6 +132,7 @@ export function saveApp(
     if (!(await openScene(tx, actor, policy))) {
       return 'not_allowed';
     }
+    await oneAtATime(tx, actor.organisationId, provider);
     const before = await holdApp(tx, actor.organisationId, provider);
     if (!isAsSeen(before, seen)) {
       return 'changed';
