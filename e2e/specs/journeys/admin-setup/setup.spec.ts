@@ -103,7 +103,11 @@ test('an unnamed install can preview a website on a phone and save it with Conti
   await expect(page.getByRole('button', { name: 'Second color, #145A67' })).toBeVisible();
 });
 
-test('who is invited in setup has the course that was picked there', async ({ page, signInAs }) => {
+test('who is invited in setup has the course that was picked there', async ({
+  page,
+  courses,
+  signInAs,
+}) => {
   await signInAs('new-admin');
   await page.goto('/admin/setup?step=content');
   await press(page, 'Continue', 'Invite your team');
@@ -114,7 +118,7 @@ test('who is invited in setup has the course that was picked there', async ({ pa
   await page.getByRole('button', { name: 'Send invites' }).click();
   await expect(heading(page)).toHaveText('Your LMS is ready');
   await page.getByRole('link', { name: 'Open the sample course' }).click();
-  await page.getByRole('main').getByRole('tab', { name: /^People/ }).click();
+  await courses.openTab('People');
   await expect(page.getByRole('main')).toContainText('jo@example.org');
 });
 
