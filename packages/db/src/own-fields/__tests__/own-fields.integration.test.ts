@@ -96,6 +96,29 @@ describe('making a field again after a lost answer', () => {
     const changed = await change(id, { revision: 0, name: 'Cost centre' });
     expect(await create(given)).toEqual(changed);
   });
+
+  it('refuses another field with the same key, and leaves the first as it is', async () => {
+    const given = { name: 'Site', kind: 'choice', options: ['A', 'B'], key: randomUUID() } as const;
+    const first = await create(given);
+    const others = [
+      { name: 'Office' },
+      { options: ['A', 'C'] },
+      { options: ['B', 'A'] },
+      { managersSee: true },
+      { kind: 'text', options: undefined },
+    ] as const;
+    for (const other of others) {
+      const refused = { ok: false, refused: 'made_otherwise' };
+      expect(await create({ ...given, ...other })).toEqual(refused);
+    }
+    expect(await create(given)).toEqual(first);
+    expect(await names()).toEqual(['Site']);
+    // Also once somebody has changed it: a kind never changes, so this is no retry.
+    const id = first.ok ? first.field.id : '';
+    await change(id, { revision: 0, name: 'Office' });
+    const text = await create({ ...given, kind: 'text', options: undefined });
+    expect(text).toEqual({ ok: false, refused: 'made_otherwise' });
+  });
 });
 
 describe('changing a field', () => {

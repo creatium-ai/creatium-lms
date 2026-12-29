@@ -134,6 +134,15 @@ describe('what is refused', () => {
     expect(await list()).toEqual([]);
   });
 
+  it('another field with the key of one already made', async () => {
+    const given = { ...TEXT, key: randomUUID() };
+    const { body: field } = await create(given).expect(201);
+    expect(paths(await create({ ...given, name: 'Number' }).expect(409))).toEqual([
+      'own_field.made_otherwise',
+    ]);
+    expect(await list()).toEqual([field]);
+  });
+
   it('a deletion that does not say what was seen', async () => {
     const { body: field } = await create(TEXT).expect(201);
     await request(app).delete(`/own-fields/${field.id}`).expect(400);
