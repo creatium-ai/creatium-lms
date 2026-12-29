@@ -18,7 +18,7 @@ interface MidwayMessageProps extends Pick<LearnerMessageProps, 'course'> {
 
 /** What is on screen stopped being available while the learner was in it; the message takes focus. */
 export function MidwayMessage({ midway, paths, course, endsAt }: MidwayMessageProps): JSX.Element {
-  const { home } = useCalls();
+  const { home, words } = useCalls();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
   return (
@@ -26,7 +26,7 @@ export function MidwayMessage({ midway, paths, course, endsAt }: MidwayMessagePr
       <LearnerMessage
         kind={midway.kind}
         requestId={midway.requestId}
-        body={midwayWords(midway, endsAt)}
+        body={words?.[midway.kind] ?? midwayWords(midway, endsAt)}
         course={course ?? home}
         {...paths}
       />

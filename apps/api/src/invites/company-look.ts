@@ -34,7 +34,7 @@ export async function companyLookOf(
     return undefined;
   }
   const { id, look } = company;
-  const address = `${webOrigin}/learner-api/companies/${slug}/logo`;
+  const address = `${webOrigin}/learner-api/companies/${slug}/mail-logo`;
   const logo = webOrigin && company.logo && (await logoOf(db, id, address));
   return {
     slug,
