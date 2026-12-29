@@ -219,5 +219,8 @@ export const EnrolmentListKey = z.strictObject({
   id: z.guid(),
 });
 
-/** The same for the person's own courses. A cursor from before late ones came first has no `late`. */
-export const MyCoursesListKey = EnrolmentListKey.extend({ late: z.boolean().default(false) });
+/** The learner list preserves the clock of its first page. Older cursors may omit it or the late rank. */
+export const MyCoursesListKey = EnrolmentListKey.extend({
+  late: z.boolean().default(false),
+  asOf: EnrolmentListKey.shape.at.optional(),
+});

@@ -6,6 +6,7 @@ import {
   CaptionsList,
   CaptionsParams,
   CaptionsSeen,
+  CaptionsUpload,
   VideoParams,
 } from '@open-lms/contracts';
 import { callApi, type ApiCall, type ApiCallContext, type ApiResult } from './call';
@@ -49,7 +50,7 @@ export async function forwardCaptions(
   request: Request,
   given: Readonly<Record<string, string>>,
   context?: ApiCallContext,
-): Promise<ApiResult<CaptionsList>> {
+): Promise<ApiResult<CaptionsUpload>> {
   const path = placeOf(given);
   const query = seenBy(request);
   const announced = request.headers.get('content-length') ?? '';
@@ -61,7 +62,7 @@ export async function forwardCaptions(
     return refused('payload_too_large', 413);
   }
   const file = { type: CAPTIONS_MEDIA_TYPE, bytes: await request.arrayBuffer() };
-  return change({ method: 'PUT', path, query, file }, context);
+  return callApi({ method: 'PUT', path, query, file, shape: CaptionsUpload }, context);
 }
 
 export async function deleteCaptions(
