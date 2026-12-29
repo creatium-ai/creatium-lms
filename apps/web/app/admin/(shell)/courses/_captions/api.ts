@@ -1,6 +1,6 @@
 import {
   CAPTIONS_MEDIA_TYPE,
-  CaptionsList,
+  CaptionsUpload,
   type CaptionLanguage,
   type SeenTime,
 } from '@open-lms/contracts';
@@ -15,7 +15,7 @@ interface Asked {
 }
 
 export type CaptionsAnswer =
-  { ok: true; list: CaptionsList } | { ok: false; problem: CaptionsProblem };
+  { ok: true; list: CaptionsUpload } | { ok: false; problem: CaptionsProblem };
 
 const no = (problem: CaptionsProblem): CaptionsAnswer => ({ ok: false, problem });
 
@@ -37,7 +37,7 @@ async function call(path: string, init?: RequestInit): Promise<CaptionsAnswer> {
     const refusal = UploadRefusal.safeParse(json);
     return no(refusal.success ? refusal.data.error : { code: 'unexpected' });
   }
-  const list = CaptionsList.safeParse(json);
+  const list = CaptionsUpload.safeParse(json);
   return list.success ? { ok: true, list: list.data } : no({ code: 'unexpected' });
 }
 

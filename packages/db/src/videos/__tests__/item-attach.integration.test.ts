@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { ageAttempt, seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from '../../__tests__/file-seeds.js';
+import { seedLtiTool } from '../../__tests__/lti-seeds.js';
 import {
   LINK_ITEM,
   SCORM_ITEM,
@@ -347,6 +348,28 @@ describe('an item that was given other content while an upload for it came in', 
     const before = await itemRow(ids[0]);
     expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
     expect(await itemRow(ids[0])).toEqual(before);
+  });
+
+  it('keeps a newer choice in its tool, at the same address', async () => {
+    const { id: ltiToolId } = await seedLtiTool(t.db, org);
+    const chosen = {
+      kind: 'lti',
+      contentUrl: 'https://tool.example.test/launch',
+      completionRule: 'tool_reports',
+      ltiToolId,
+      ltiParams: '{"chapter":"1"}',
+    } as const;
+    const { courseId, ids } = await aModule([chosen]);
+    const target = { itemId: ids[0] };
+    const upload = await completing(courseId, target);
+    const ltiParams = '{"chapter":"2"}';
+    await t.db.update(courseItems).set({ ltiParams }).where(eq(courseItems.id, ids[0]));
+
+    expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
+    expect(await itemRow(ids[0])).toMatchObject({ kind: 'lti', ltiParams, videoId: null });
+    // One that began after that knows the choice it replaces.
+    const late = await completing(courseId, target);
+    expect(await attach(late.id)).toMatchObject({ status: 'attached' });
   });
 
   it.each([

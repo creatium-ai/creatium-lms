@@ -1,4 +1,8 @@
-import { type CompletedVideoUpload } from '@open-lms/contracts';
+import {
+  type CompletedVideoUpload,
+  type CompleteVideoUploadQuery,
+  type VideoUploadParams,
+} from '@open-lms/contracts';
 import {
   attachVideo,
   claimCompletion,
@@ -42,6 +46,10 @@ const itemChanged = () => {
     'This item was given other content or captions after the upload began, so nothing was replaced';
   return new PlaceGone(new ApiError('item_changed', why), 'item_changed');
 };
+const publishedMeanwhile = () =>
+  new ApiError('conflict', 'This course was published meanwhile, so the video was not put in', [
+    { path: 'wasPublished', message: 'The course is published now' },
+  ]);
 const courseGone = () => gone('The course of this upload is no longer there');
 
 // A course stays divided, and what people started keeps its kind. A module or course that is full
@@ -54,6 +62,9 @@ function notAttached(status: AttachRefusal, video: OpenVideo): Error {
   }
   if (status === 'not_found') {
     return courseGone();
+  }
+  if (status === 'published_meanwhile') {
+    return publishedMeanwhile();
   }
   if (status === 'no_place') {
     const what = video.moduleId === null ? 'item' : 'module';
@@ -164,7 +175,8 @@ async function removeIfForgotten({ db, store, log }: UploadContext, video: Video
  */
 export async function completeUpload(
   context: UploadContext,
-  uploadId: string,
+  { uploadId }: VideoUploadParams,
+  seen: CompleteVideoUploadQuery,
 ): Promise<CompletedVideoUpload> {
   const { db, store, actor } = context;
   const claimed = await claimCompletion(db, actor.organisationId, uploadId);
@@ -177,7 +189,7 @@ export async function completeUpload(
     }
     const video = openVideo(claimed);
     const probed = await checkedFile(store, video);
-    const result = await attachVideo(db, actor, uploadId, probed);
+    const result = await attachVideo(db, actor, uploadId, probed, seen);
     if (result.status !== 'attached') {
       throw notAttached(result.status, video);
     }

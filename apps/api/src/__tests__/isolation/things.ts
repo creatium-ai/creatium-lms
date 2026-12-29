@@ -23,6 +23,7 @@ type Row = Record<string, unknown> & { id: string };
 export interface Things {
   iconVersion: string;
   lead: string;
+  leadEmail: string;
   person: string;
   group: string;
   /** One the company directory keeps, which only SCIM changes. */
@@ -85,7 +86,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     }
     return row;
   };
-  const lead = (await first(schema.users, (row) => row.externalId === `real-${org}`)).id;
+  const { id: lead, email } = await first(schema.users, (row) => row.externalId === `real-${org}`);
   const course = await first(schema.courses, (row) => row.title === 'Real course');
   const module = await first(schema.courseModules);
   const enrolment = await first(
@@ -102,6 +103,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   return {
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
+    leadEmail: email as string,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,

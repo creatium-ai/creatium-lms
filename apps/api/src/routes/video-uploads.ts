@@ -2,6 +2,7 @@ import { type ZodType } from 'zod';
 import {
   CancelledVideoUpload,
   CompletedVideoUpload,
+  CompleteVideoUploadQuery,
   CourseParams,
   CreateVideoUploadBody,
   type ErrorCode,
@@ -152,9 +153,10 @@ function registerForUpload(api: Api, options: VideoOptions): void {
     path: `${ONE}/complete`,
     access: ACCESS,
     params: VideoUploadParams,
+    query: CompleteVideoUploadQuery,
     response: CompletedVideoUpload,
     errors: COMPLETE_ERRORS,
-    handler: (input) => completeUpload(contextOf(options, input), input.params.uploadId),
+    handler: (input) => completeUpload(contextOf(options, input), input.params, input.query),
   });
 
   api.route({

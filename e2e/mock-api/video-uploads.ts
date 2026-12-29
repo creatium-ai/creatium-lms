@@ -8,6 +8,7 @@ import { contentAt, isDivided, placeRefusal, putPackage, type Place } from './ad
 import type { Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { BROKEN_REQUEST_ID } from './personas.ts';
+import { liveUnseen } from './upload-seen.ts';
 import { PART_BYTES } from './video-part-size.ts';
 
 export const UPLOADED_SECONDS = 754;
@@ -251,7 +252,12 @@ function refusedFor(
   return isSame ? null : 'item_changed';
 }
 
-function complete(token: string, state: State, upload: VideoUpload): Answer {
+function complete(
+  token: string,
+  state: State,
+  upload: VideoUpload,
+  query: URLSearchParams,
+): Answer {
   const course = courseNow(token, upload.courseId);
   const refusal = course ? refusedFor(token, state, course, upload) : 'not_found';
   if (!course || refusal === 'not_found') {
@@ -262,6 +268,10 @@ function complete(token: string, state: State, upload: VideoUpload): Answer {
   }
   if (refusal) {
     return endNowhere(state, upload, refusal);
+  }
+  const waits = liveUnseen(course, query);
+  if (waits) {
+    return waits;
   }
   state.uploads = state.uploads.filter((other) => other !== upload);
   if (state.unreadable) {
@@ -281,7 +291,7 @@ whenDeleted((token, courseId) => {
 function finishAll(token: string, state: State): void {
   for (const upload of state.uploads) {
     upload.receivedParts = Array.from({ length: upload.partCount }, (_, index) => index + 1);
-    complete(token, state, upload);
+    complete(token, state, upload, new URLSearchParams());
   }
 }
 
@@ -308,7 +318,7 @@ async function answerOne(
     return takePart(req, state, upload, Number(part));
   }
   if (verb === 'complete') {
-    return complete(token, state, upload);
+    return complete(token, state, upload, new URL(req.url ?? '', 'http://mock').searchParams);
   }
   if (req.method === 'DELETE') {
     state.uploads = state.uploads.filter((other) => other !== upload);

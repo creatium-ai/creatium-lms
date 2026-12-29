@@ -10,11 +10,12 @@ import { StorageText } from '../_deleted/StorageText';
 import { Page } from '../_form/styles';
 import { COURSES_PATH } from '../_list/list-state';
 import { startUpload } from './api';
+import { AskLive } from './AskLive';
 import { useCloseWarning, useHeldBack, useHeldLinks, useScreenOn } from './browser';
 import { CancelQuestion } from './CancelQuestion';
 import { Choosing, saidOf } from './Choosing';
 import type { DeskState, UploadDesk } from './desk';
-import { canCancel } from './desk-state';
+import { canCancel, uploadAt } from './desk-state';
 import { Done } from './Done';
 import { OpenUploads } from './OpenUploads';
 import { Sending } from './Sending';
@@ -105,6 +106,15 @@ function Current(props: {
   if (stage.kind === 'done') {
     return <Done course={stage.course} />;
   }
+  if (stage.kind === 'asking') {
+    return (
+      <AskLive
+        upload={stage.upload}
+        onPutIn={() => void desk.resume()}
+        onCancel={() => onCancel(stage.upload.uploadId)}
+      />
+    );
+  }
   if (stage.kind !== 'sending' && stage.kind !== 'paused') {
     return (
       <Choosing desk={desk} state={state} note={state.open.length > 0 ? C.lastWins : undefined} />
@@ -125,18 +135,20 @@ export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenPro
   const { desk, state } = useDesk(
     { start: (body) => startUpload({ courseId: course.id }, body) },
     open,
+    course,
   );
   const { stage, problem } = state;
   const { questions, askCancel } = useQuestions(desk, state);
-  const running = stage.kind === 'sending' || stage.kind === 'paused' ? stage : null;
+  const at = uploadAt(stage);
   const picker = useSameFile(desk);
-  const isBusy = running !== null || stage.kind === 'starting';
-  const others = state.open.filter((upload) => upload.uploadId !== running?.upload.uploadId);
+  const isBusy = at !== null || stage.kind === 'starting';
+  const others = state.open.filter(({ uploadId }) => uploadId !== at?.uploadId);
+  const known = { ...course, published: course.published || state.live === true };
   return (
     <Page>
       <Header course={course} has={has} />
-      {stage.kind === 'done' ? null : <Ahead {...{ course, has, hasCaptions }} />}
-      {problem !== null && running ? (
+      {stage.kind === 'done' ? null : <Ahead course={known} has={has} hasCaptions={hasCaptions} />}
+      {problem !== null && at ? (
         <div role="alert">
           <Notice tone="warning">
             <StorageText>{problem}</StorageText>

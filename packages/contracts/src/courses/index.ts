@@ -3,6 +3,7 @@ export { soonestDueAt } from './soonest-due.js';
 export { SKILL_IDS_MAX } from './assessment.js';
 export * from './assign-file.js';
 export * from './attempt.js';
+export * from './person-course.js';
 export * from './captions.js';
 export * from './catalog.js';
 export * from './category.js';

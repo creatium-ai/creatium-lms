@@ -35,8 +35,8 @@ it('says what a lesson holds as the release before files could be lessons did', 
     return all;
   });
   expect(said).toEqual([
-    `link - - - - - ${contentUrl} -`,
-    `page - - ${pageId}@1 - - - -`,
-    `file - - ${fileId} - - - -`,
+    `link - - - - - - ${contentUrl} -`,
+    `page - - - ${pageId}@1 - - - -`,
+    `file - - - ${fileId} - - - -`,
   ]);
 });

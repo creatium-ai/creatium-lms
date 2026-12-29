@@ -71,7 +71,7 @@ export async function contentHeld(
   const { itemId } = target;
   const [item] = await tx.select().from(courseItems).where(eq(courseItems.id, itemId));
   // A course without modules is one item with the course's own id.
-  const { kind, contentUrl, videoId, ltiToolId, launchTargetId } = item ?? course;
+  const { kind, contentUrl, videoId, ltiToolId, ltiParams, launchTargetId } = item ?? course;
   const packages = { scorm: scormPackages, cmi5: cmi5Packages };
   const packageId =
     kind === 'scorm' || kind === 'cmi5'
@@ -81,6 +81,8 @@ export async function contentHeld(
     kind,
     videoId,
     ltiToolId,
+    // What was chosen in the tool: another choice can be at the same address.
+    ltiParams,
     item && (await fileOrPage(tx, item)),
     packageId,
     launchTargetId,
