@@ -9,6 +9,8 @@ import { Tool } from '../Tool';
 import type { FrameView } from './EditorFrame';
 import { EditTools } from '../EditTools';
 import { ToolRow, useMore } from './ToolRow';
+import { useRoller } from './useRoller';
+import { Marks, Panels } from './TextTools';
 import { FontChoice, MoreWordTools, plain, Size } from '../WordTools';
 import { WRITE_COPY as C } from '../write-copy';
 import * as S from '../tool-styles';
@@ -41,56 +43,6 @@ function StyleChoice({ editor }: { editor: Editor }): JSX.Element {
   );
 }
 
-const MARKS = ['bold', 'italic', 'underline'] as const;
-const PALETTE = ['color', 'highlight'] as const;
-const LINKS = ['link', 'embed'] as const;
-function Marks({ editor }: { editor: Editor }): JSX.Element {
-  const active = useEditorState({
-    editor,
-    selector: () => MARKS.filter((name) => editor.isActive(name)),
-  });
-  return (
-    <>
-      {MARKS.map((name) => (
-        <Tool
-          key={name}
-          name={name}
-          isOn={active.includes(name)}
-          onClick={() => editor.chain().focus().toggleMark(name).run()}
-        />
-      ))}
-    </>
-  );
-}
-
-function Panels({
-  desk,
-  names,
-  onPanel,
-}: {
-  desk: Desk;
-  names: typeof PALETTE | typeof LINKS;
-  onPanel: (next: Panel) => void;
-}): JSX.Element {
-  const { editor, panel } = desk;
-  const active = useEditorState({
-    editor,
-    selector: () => names.filter((name) => editor.isActive(name)),
-  });
-  return (
-    <>
-      {names.map((name) => (
-        <Tool
-          key={name}
-          name={name}
-          isOn={panel === name || active.includes(name)}
-          onClick={() => onPanel(name)}
-        />
-      ))}
-    </>
-  );
-}
-
 function Lists({ editor }: { editor: Editor }): JSX.Element {
   const on = useEditorState({
     editor,
@@ -110,7 +62,7 @@ function Lists({ editor }: { editor: Editor }): JSX.Element {
   );
 }
 
-function History({ editor }: { editor: Editor }): JSX.Element {
+function History({ editor, roller }: { editor: Editor; roller: JSX.Element }): JSX.Element {
   const can = useEditorState({
     editor,
     selector: () => ({ undo: editor.can().undo(), redo: editor.can().redo() }),
@@ -119,6 +71,7 @@ function History({ editor }: { editor: Editor }): JSX.Element {
     <>
       <Tool name="undo" disabled={!can.undo} onClick={() => editor.chain().focus().undo().run()} />
       <Tool name="redo" disabled={!can.redo} onClick={() => editor.chain().focus().redo().run()} />
+      {roller}
     </>
   );
 }
@@ -159,18 +112,19 @@ function useToolActions({ panel, setPanel, put }: Desk) {
 export function FrameToolbar({ desk, view }: { desk: Desk; view: FrameView }): JSX.Element {
   const { editor, panel } = desk;
   const { more, togglePanel, picture } = useToolActions(desk);
+  const roller = useRoller(editor);
   return (
     <ToolRow
       more={more}
       groups={{
-        history: <History editor={editor} />,
+        history: <History editor={editor} roller={roller} />,
         zoom: <Zoom view={view} />,
         style: <StyleChoice editor={editor} />,
         font: <FontChoice editor={editor} />,
         size: <Size editor={editor} />,
         marks: <Marks editor={editor} />,
-        palette: <Panels desk={desk} names={PALETTE} onPanel={togglePanel} />,
-        links: <Panels desk={desk} names={LINKS} onPanel={togglePanel} />,
+        palette: <Panels desk={desk} names={['color', 'highlight']} onPanel={togglePanel} />,
+        links: <Panels desk={desk} names={['link', 'embed']} onPanel={togglePanel} />,
         picture: <Tool name="picture" disabled={desk.isAdding} onClick={picture} />,
         align: <Alignment editor={editor} />,
         spacing: <Spacing editor={editor} />,
