@@ -4,6 +4,7 @@ import {
   BRAND_PICTURES,
   BrandLookChange,
   BrandPicture,
+  DesktopChoice,
   LearnerThemeChoice,
   type BrandPictureKind,
   type Permission,
@@ -17,6 +18,7 @@ import {
   saveBrandLook,
   saveBrandPicture,
   SAMPLE_ORGANISATION_ID,
+  showDesktopApp,
   saveLearnerTheme,
   type Database,
 } from '@open-lms/db';
@@ -153,6 +155,18 @@ export function registerBrandRoutes(api: Api, db: () => Database): void {
   }
   registerReadRoutes(api, db);
   registerThemeRoute(api, db);
+  api.route({
+    method: 'put',
+    path: '/admin/desktop-app',
+    access: 'platform.manage',
+    body: DesktopChoice,
+    response: Brand,
+    handler: async ({ principal, requestId, body }) => {
+      await showDesktopApp(db(), actorOf(principal, requestId), body.visible);
+      return brandOf(db(), principal.organisationId);
+    },
+  });
+
   BRAND_PICTURE_KINDS.forEach((kind) => registerPictureRoutes(api, db, kind));
   // Older servers ignore the version on the original route.
   registerPictureRoutes(api, db, 'icon', '/admin/brand/v2/icon');

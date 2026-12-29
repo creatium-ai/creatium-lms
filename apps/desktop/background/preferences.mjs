@@ -3,7 +3,8 @@ import process from 'node:process';
 import { app, dialog } from 'electron';
 import { deviceQuestion, saveAnswer } from '../permissions.mjs';
 import { startupControl } from './startup.mjs';
-import { localAction, notifications, panel } from './panels.mjs';
+import { settingsWindow } from './settings.mjs';
+import { localAction } from './panels.mjs';
 
 const file = path.join(import.meta.dirname, 'preferences');
 function deviceSettings(actions, label) {
@@ -18,7 +19,7 @@ export function preferences(actions) {
     process.execPath,
     process.env.PORTABLE_EXECUTABLE_FILE,
   );
-  const host = {};
+  const show = settingsWindow(actions);
   const handle = (name, action) => localAction('desktop-' + name, file + '.html', action);
   handle('preferences', () => ({
     startup: startup.read(),
@@ -39,13 +40,12 @@ export function preferences(actions) {
     }
   });
   handle('startup', (_host, value) => startup.set(value));
-  handle('add', () => actions.add());
-  handle('remove', (_host, address) => actions.remove(address));
+  handle('remove', (_host, address) => actions.labels().length > 1 && actions.remove(address));
   handle('editor', (_host, address) => {
     const site = actions.find(address);
     if (site) {
-      notifications(site);
+      show('notifications', site);
     }
   });
-  return () => panel(host, 'settings', 'Settings', file, { width: 540, height: 540 });
+  return show;
 }

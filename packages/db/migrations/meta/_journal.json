@@ -649,8 +649,22 @@
     {
       "idx": 94,
       "version": "7",
-      "when": 1798549202559,
-      "tag": "0094_domain_join",
+      "when": 1798546349948,
+      "tag": "0094_assessment_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798548790102,
+      "tag": "0095_desktop_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798552117906,
+      "tag": "0096_domain_join",
       "breakpoints": true
     }
   ]

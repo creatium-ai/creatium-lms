@@ -48,8 +48,10 @@ export type AssignFileReason = z.infer<typeof AssignFileReason>;
 export const ASSIGN_FILE_NOTES = [
   'not_published',
   'not_signed_in',
-  /** The file has another day than the one they have, or one nobody can read. Theirs stays. */
+  /** The file has another day than they have, or one nobody can read. For `existing`, theirs stay. */
   'keeps_days',
+  /** The same for the end of a course that a rule gives them. The due date of the file is saved. */
+  'keeps_end',
   'access_ended',
   /** They had completed the course before it was taken from them. That stays. */
   'completed',
@@ -59,6 +61,7 @@ export type AssignFileNote = z.infer<typeof AssignFileNote>;
 
 const Line = z.int().min(1);
 const Count = z.int().min(0);
+const Seen = z.string().regex(/^[\da-f]{128}$/);
 
 export const AssignFileRow = z.object({
   /** The line of the file it starts on; the first line is 1. */
@@ -92,8 +95,27 @@ export const AssignFileCheckResponse = z.object({
   }),
   /** Whether learners are emailed about a course they get. */
   courseEmails: z.boolean(),
+  /** Lines with a day that is not used, as another one stays or counts. */
+  daysNotUsed: Count,
   /** Every refused line, every one that gives a course back, then the first of the others. */
   rows: z.array(AssignFileRow),
   rowsLeftOut: Count,
+  /** Stands for exactly what the file would assign now. Left out when that is nothing. */
+  seen: Seen.optional(),
 });
 export type AssignFileCheckResponse = z.infer<typeof AssignFileCheckResponse>;
+
+/** The `seen` of the check: nothing is saved when the file would by now assign something else. */
+export const AssignFileQuery = z.object({ seen: Seen });
+export type AssignFileQuery = z.infer<typeof AssignFileQuery>;
+
+/** What became of the lines. All zero but the last two when all of it was there already. */
+export const AssignFileResponse = z.object({
+  assigned: Count,
+  returned: Count,
+  also: Count,
+  existing: Count,
+  /** Lines that cannot be used. */
+  leftOut: Count,
+});
+export type AssignFileResponse = z.infer<typeof AssignFileResponse>;

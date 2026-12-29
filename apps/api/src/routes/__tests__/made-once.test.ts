@@ -93,8 +93,13 @@ describe('an item of the library', () => {
   ])('is left as a colleague %s it in between', async (what, change) => {
     const key = randomUUID();
     const first = await add(`Mine ${what}`, key);
-    await change(idOf(first));
+    expect((await change(idOf(first))).status).toBe(200);
     const before = await itemAt(idOf(first));
+    if (what === 'renamed') {
+      expect(before.title).toBe('Theirs');
+    } else {
+      expect(before.archivedAt).not.toBeNull();
+    }
 
     const again = await add(`Mine ${what}, longer`, key);
 

@@ -16,6 +16,13 @@ describe('the way from one course to another over the rules', () => {
     expect(wayBetween(given, from, to)).toEqual(way);
   });
 
+  it('reconstructs the ordered path through 20,000 rules', () => {
+    const courses = Array.from({ length: 20_001 }, (_, index) => `course-${index}`);
+    const given = courses.slice(1).map((to, index) => ({ from: courses[index], to }));
+
+    expect(wayBetween(given, courses[0], courses[20_000])).toEqual(courses);
+  });
+
   it('is found at once among rules that meet again and again', () => {
     // Two courses at every level, each after both of the level above: 2^30 ways.
     const levels = Array.from({ length: 30 }, (_, level) => level);

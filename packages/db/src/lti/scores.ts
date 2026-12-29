@@ -5,6 +5,7 @@ import { saveContentResult } from '../courses/content-result.js';
 import { type LearningEvent, type OnLearned } from '../courses/events.js';
 import { FIRST_COMPLETION, holdAttempt } from '../courses/items/total.js';
 import { type Database } from '../sign-in.js';
+import { setAssessmentLevels } from './assessment-levels.js';
 import { rowsIn } from './launches.js';
 import { LIVE_LINE_ITEMS, type ToolScope } from './line-items.js';
 
@@ -166,6 +167,9 @@ export async function recordLtiScore(
     }
     if (!(await keepIfNewer(tx, scope, record, learner))) {
       return 'stale';
+    }
+    if (learner.isLesson) {
+      await setAssessmentLevels(tx, scope, record, learner.userId);
     }
     const move = learner.isLesson ? moveLesson : moveCourse;
     events = await move(tx, learner.attemptId, record.completed);

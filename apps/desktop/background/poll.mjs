@@ -6,7 +6,8 @@ export function firstCheck(now, random = Math.random) {
 
 // A due reminder can bring a regular poll forward, but cannot shorten a retry delay.
 function ready(site, now, first, due) {
-  if (!site.id || now < first || now < site.retryAt) {
+  const company = site.id ?? site.homeId;
+  if (!company || site.signedOut || now < first || now < site.retryAt) {
     return false;
   }
   return (site.next ?? 0) <= now || (due && !site.failures);
