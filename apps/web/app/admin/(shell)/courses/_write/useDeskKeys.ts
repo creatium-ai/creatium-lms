@@ -1,6 +1,7 @@
 'use client';
 
 import type { Editor } from '@tiptap/core';
+import { NodeSelection } from '@tiptap/pm/state';
 import { useEffect, useRef } from 'react';
 
 type Asked = 'find' | 'link';
@@ -14,6 +15,11 @@ const isLinkKey = (event: KeyboardEvent): boolean =>
 
 const isFindKey = (event: KeyboardEvent): boolean =>
   (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'h';
+
+/** Only words can have a link: not a picture that is chosen, nor what is typed under it. */
+const canLink = ({ state }: Editor, { target }: KeyboardEvent): boolean =>
+  !(state.selection instanceof NodeSelection) &&
+  !(target instanceof Element && target.closest('input, textarea, select, button'));
 
 /** False when the panel to find words is not open yet. */
 function backToFind(dom: HTMLElement): boolean {
@@ -35,8 +41,11 @@ export function useDeskKeys(editor: Editor, open: (panel: Asked) => void): void 
     const { dom } = editor.view;
     const press = (event: KeyboardEvent) => {
       if (isLinkKey(event)) {
+        // Also where there can be no link, as the browser would leave the page for its own search.
         event.preventDefault();
-        latest.current('link');
+        if (canLink(editor, event)) {
+          latest.current('link');
+        }
       } else if (isFindKey(event)) {
         event.preventDefault();
         if (!backToFind(dom)) {

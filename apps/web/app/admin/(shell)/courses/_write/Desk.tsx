@@ -65,6 +65,7 @@ const readPacked = ({ editor }: { editor: Editor }): boolean =>
 /** Leave a selected equation or footnote so its edit panel does not hide the requested tool. */
 function usePanel(editor: Editor) {
   const [panel, showPanel] = useState<Panel | null>(null);
+  const [times, setTimes] = useState(0);
   const setPanel = (next: Panel | null) => {
     if (
       (next === 'math' || next === 'footnote' || next === 'accessibility') &&
@@ -73,13 +74,14 @@ function usePanel(editor: Editor) {
       editor.commands.setTextSelection(editor.state.selection.to);
     }
     showPanel(next);
+    setTimes((before) => before + 1);
   };
-  return { panel, setPanel };
+  return { panel, setPanel, times };
 }
 
 /** What the toolbar and the menu over the page can both ask for. */
 export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
-  const { panel, setPanel } = usePanel(editor);
+  const { panel, setPanel, times } = usePanel(editor);
   const { picker, pick } = usePicturePicker({ editor, pictures });
   useDeskKeys(editor, setPanel);
   const put = (name: AddName): void => {
@@ -115,17 +117,20 @@ export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
   const isPacked = useEditorState({ editor, selector: readPacked });
   const choices = namesHere(onPackage !== null && !isPacked);
   const menu = useAddMenu(editor, choices, put);
-  return { editor, panel, setPanel, picker, menu, choices, put, isAdding: pictures.isAdding };
+  const { isAdding } = pictures;
+  return { editor, panel, setPanel, times, picker, menu, choices, put, isAdding };
 }
 type DeskState = ReturnType<typeof useDesk>;
 
 interface AskedProps {
   editor: Editor;
   panel: Panel | null;
+  /** How often a tool was asked for. */
+  times: number;
   onClose: () => void;
 }
 
-function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
+function Asked({ panel, times, ...rest }: AskedProps): JSX.Element | null {
   switch (panel) {
     case null:
       return null;
@@ -143,7 +148,8 @@ function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
     case 'math':
       return <MathPanel {...rest} />;
     default:
-      return <AddressPanel key={panel} panel={panel} {...rest} />;
+      // Asked for again, it is about the words that are chosen now.
+      return <AddressPanel key={`${panel} ${times}`} panel={panel} {...rest} />;
   }
 }
 
@@ -152,6 +158,7 @@ export function Desk({
   editor,
   panel,
   setPanel,
+  times,
   picker,
   children,
 }: DeskState & { children: ReactNode }): JSX.Element {
@@ -164,6 +171,7 @@ export function Desk({
         key={chosen?.at}
         editor={editor}
         panel={chosen?.name ?? panel}
+        times={times}
         onClose={() => setPanel(null)}
       />
       {picker}
