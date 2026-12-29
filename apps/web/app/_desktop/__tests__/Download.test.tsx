@@ -46,6 +46,10 @@ const brand = {
   adminHome: null,
 };
 
+it('keeps Maker UI in the preview behind a client boundary', () => {
+  expect(readFileSync(join(__dirname, '../Preview.tsx'), 'utf8')).toMatch(/^['"]use client['"]/);
+});
+
 it('offers a retry while the learner brand is unread', async () => {
   vi.mocked(release).mockReturnValue(files);
   vi.mocked(loadBrand).mockResolvedValue({ ...brand, isUnread: true });
@@ -113,6 +117,8 @@ it('recognizes both chips when available and keeps tablets off desktop downloads
   expect(classify('Linux', 0)).toBe('other');
 });
 
+const href = (id: 'windows' | 'apple' | 'intel') =>
+  `/learner-api/desktop/${id}?company=school&sha256=${files[id].sha256}`;
 it.each(['windows', 'apple', 'intel'] as const)(
   'offers the %s file first and both alternatives',
   async (platform) => {
@@ -121,9 +127,7 @@ it.each(['windows', 'apple', 'intel'] as const)(
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     open();
     const primary = await screen.findByRole('link', { name: /Download for/ });
-    expect(primary.getAttribute('href')).toBe(
-      '/learner-api/desktop/' + platform + '?company=school',
-    );
+    expect(primary.getAttribute('href')).toBe(href(platform));
     expect(screen.getAllByRole('link')).toHaveLength(5);
     const setup = screen.getByRole('link', { name: 'Open the app' });
     expect(setup.getAttribute('href')).toBe('yourlms://setup?site=' + encodeURIComponent(address));
@@ -151,9 +155,9 @@ it('shows the server choice immediately and refines a Mac choice after hydration
     </MakerProvider>,
   );
   const button = screen.getByRole('link', { name: 'Download for Mac' });
-  expect(button.getAttribute('href')).toBe('/learner-api/desktop/apple?company=school');
+  expect(button.getAttribute('href')).toBe(href('apple'));
   await screen.findByText('Mac with Apple chip');
-  expect(button.getAttribute('href')).toBe('/learner-api/desktop/intel?company=school');
+  expect(button.getAttribute('href')).toBe(href('intel'));
 });
 
 it('keeps the setup state free of any release, visibility or email controls', () => {

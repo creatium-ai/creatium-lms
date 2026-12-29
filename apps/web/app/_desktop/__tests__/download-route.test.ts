@@ -114,6 +114,29 @@ it('counts attempts across platforms per person', async () => {
 const browser = (accept = 'text/html,application/xhtml+xml,*/*;q=0.8') =>
   get('windows', id, undefined, accept);
 
+it('sends the learner back without fetching a replacement file', async () => {
+  vi.mocked(release).mockReturnValue({
+    ...files,
+    windows: { ...files.windows, sha256: 'b'.repeat(64) },
+  });
+  const response = await browser();
+  expect(mirror).not.toHaveBeenCalled();
+  expect(response.status).toBe(409);
+  expect(response.headers.has('content-disposition')).toBe(false);
+  expect(response.headers.get('content-type')).toContain('text/html');
+  const page = await response.text();
+  expect(page).toContain('There is a newer version.');
+  expect(page).toContain('href="/settings/desktop"');
+});
+
+it('sends an admin back to desktop settings when the release is gone', async () => {
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: personWith('admin') });
+  vi.mocked(release).mockReturnValue(null);
+  const response = await browser();
+  expect(response.status).toBe(404);
+  expect(await response.text()).toContain('href="/admin/settings/general/desktop"');
+});
+
 it('says when to try again on the fourth browser request', async () => {
   for (let count = 0; count < 3; count++) {
     expect(await (await browser()).text()).toBe('demo');

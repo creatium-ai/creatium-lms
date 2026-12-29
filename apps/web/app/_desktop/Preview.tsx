@@ -1,3 +1,5 @@
+'use client';
+
 import { BookIcon, ClockIcon, RefreshIcon } from '@open-lms/maker-ui';
 import s from './preview.module.css';
 

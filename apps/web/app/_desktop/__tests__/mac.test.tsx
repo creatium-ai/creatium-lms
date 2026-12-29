@@ -6,7 +6,12 @@ import s from '../desktop.module.css';
 
 const agent = 'Macintosh; Intel Mac OS X';
 const file = { name: 'file', bytes: 123, sha256: 'a'.repeat(64) };
-const files = { version: '1.0.0', windows: file, apple: file, intel: file };
+const files = {
+  version: '1.0.0',
+  windows: file,
+  apple: { ...file, sha256: 'b'.repeat(64) },
+  intel: { ...file, sha256: 'c'.repeat(64) },
+};
 
 afterEach(() => {
   cleanup();
@@ -24,9 +29,14 @@ it.each([undefined, '', 'unknown'])('offers both Mac chips equally for hint %s',
   expect(apple.parentElement).toBe(intel.parentElement);
   expect(apple.className).toBe(s.primary);
   expect(intel.className).toBe(apple.className);
-  expect(apple.getAttribute('href')).toBe('/learner-api/desktop/apple?company=team');
-  expect(intel.getAttribute('href')).toBe('/learner-api/desktop/intel?company=team');
-  expect(screen.getByRole('link', { name: 'Windows' }).className).not.toBe(apple.className);
+  const windows = screen.getByRole('link', { name: 'Windows' });
+  expect(windows.className).not.toBe(apple.className);
+  const links = { apple, intel, windows };
+  for (const platform of ['apple', 'intel', 'windows'] as const) {
+    expect(links[platform].getAttribute('href')).toBe(
+      `/learner-api/desktop/${platform}?company=team&sha256=${files[platform].sha256}`,
+    );
+  }
   expect(screen.getAllByRole('link')).toHaveLength(3);
 });
 

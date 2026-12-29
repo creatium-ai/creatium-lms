@@ -33,7 +33,7 @@ let person = 0;
 
 function get(platform = 'windows', company = id, signal?: AbortSignal, accept = '*/*') {
   const url = 'https://wrong.example.org/learner-api/desktop/' + platform + '?company=' + company;
-  const request = new Request(url, {
+  const request = new Request(url + '&sha256=' + sha256, {
     signal,
     headers: { accept, 'x-forwarded-host': 'wrong.example.org' },
   });

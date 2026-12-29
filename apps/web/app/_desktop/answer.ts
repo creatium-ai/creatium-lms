@@ -44,6 +44,19 @@ async function startFile(body: ReadableStream<Uint8Array>, headers: Headers) {
   return new Response(stream, { headers });
 }
 
+function message({ status, headers }: Response) {
+  if (status === 409) {
+    return 'There is a newer version.';
+  }
+  if (status === 429) {
+    return 'Too many downloads. ' + retry(Number(headers.get('retry-after')));
+  }
+  if (status === 502 || status === 404) {
+    return 'The download failed. Try again in a minute.';
+  }
+  return null;
+}
+
 export async function downloadAnswer(request: Request, response: Response, admin: boolean) {
   if (!wantsPage(request)) {
     return response;
@@ -51,17 +64,15 @@ export async function downloadAnswer(request: Request, response: Response, admin
   if (response.ok && response.body) {
     response = await startFile(response.body, response.headers).catch(() => unavailable(502));
   }
-  const { status, headers } = response;
-  if (status !== 429 && status !== 502 && status !== 404) {
+  const reason = message(response);
+  if (!reason) {
     return response;
   }
+  const { status, headers } = response;
   const back = admin ? ADMIN_DOWNLOADS : LEARNER_DOWNLOADS;
-  const reason = status === 429 ? 'Too many downloads.' : 'The download failed.';
-  const when =
-    status === 429 ? retry(Number(headers.get('retry-after'))) : 'Try again in a minute.';
   const page = `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Desktop app</title><main><p>${reason} ${when}</p>
+<title>Desktop app</title><main><p>${reason}</p>
 <a href="${back}">Back to downloads</a></main></html>`;
   headers.set('Content-Type', 'text/html; charset=utf-8');
   headers.set('X-Content-Type-Options', 'nosniff');

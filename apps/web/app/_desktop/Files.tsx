@@ -16,9 +16,8 @@ const names = {
 type Computer = Exclude<Device, 'phone' | 'app'>;
 type FilesForDisplay = Omit<Release, 'base'>;
 
-function download(platform: (typeof platforms)[number], company: string) {
-  return '/learner-api/desktop/' + platform + '?company=' + encodeURIComponent(company);
-}
+type Download = (platform: (typeof platforms)[number]) => string;
+type Choices = { platform: Computer; download: Download };
 
 function Details({ files }: { files: FilesForDisplay }) {
   return (
@@ -59,16 +58,11 @@ function TestFile({ files, company }: { files: TestApp; company: string }) {
   );
 }
 
-function MacChoices({ company }: { company: string }) {
+function MacChoices({ download }: { download: Download }) {
   return (
     <div className={controls.chips} role="group" aria-label="Download for Mac">
       {(['apple', 'intel'] as const).map((chip) => (
-        <a
-          key={chip}
-          className={s.primary}
-          href={download(chip, company)}
-          referrerPolicy="no-referrer"
-        >
+        <a key={chip} className={s.primary} href={download(chip)} referrerPolicy="no-referrer">
           <DownloadIcon size={20} />
           {chips[chip]}
         </a>
@@ -77,22 +71,22 @@ function MacChoices({ company }: { company: string }) {
   );
 }
 
-function MainDownload({ platform, company }: { platform: Computer; company: string }) {
+function MainDownload({ platform, download }: Choices) {
   if (platform === 'mac') {
-    return <MacChoices company={company} />;
+    return <MacChoices download={download} />;
   }
   if (platform === 'other') {
     return <strong>Available for Windows and Mac</strong>;
   }
   return (
-    <a className={s.primary} href={download(platform, company)} referrerPolicy="no-referrer">
+    <a className={s.primary} href={download(platform)} referrerPolicy="no-referrer">
       <DownloadIcon size={20} />
       Download for {platform === 'windows' ? 'Windows' : 'Mac'}
     </a>
   );
 }
 
-function Alternatives({ company, platform }: { company: string; platform: Computer }) {
+function Alternatives({ download, platform }: Choices) {
   const others = platforms.filter((id) =>
     platform === 'mac' ? id === 'windows' : id !== platform,
   );
@@ -100,7 +94,7 @@ function Alternatives({ company, platform }: { company: string; platform: Comput
     <div className={s.others}>
       Also for{' '}
       {others.map((id) => (
-        <a key={id} href={download(id, company)} referrerPolicy="no-referrer">
+        <a key={id} href={download(id)} referrerPolicy="no-referrer">
           {names[id]}
         </a>
       ))}
@@ -120,17 +114,21 @@ export function Files({
   if ('test' in files) {
     return <TestFile files={files} company={company} />;
   }
+  const download: Download = (id) => {
+    const query = new URLSearchParams({ company, sha256: files[id].sha256 });
+    return '/learner-api/desktop/' + id + '?' + query;
+  };
   const main = platform === 'other' || platform === 'mac' ? null : platform;
   return (
     <>
-      <MainDownload platform={platform} company={company} />
+      <MainDownload platform={platform} download={download} />
       <div className={s.meta}>
         Version {files.version}
         {main ? ' · ' + Math.round(files[main].bytes / 1e6) + ' MB' : ''}
         {main && main !== 'windows' ? ' · ' + chips[main] : ''}
         <Details files={files} />
       </div>
-      <Alternatives platform={platform} company={company} />
+      <Alternatives platform={platform} download={download} />
     </>
   );
 }
