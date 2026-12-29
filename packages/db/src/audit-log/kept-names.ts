@@ -10,6 +10,7 @@ export const KEEPS_NAME: ReadonlySet<string> = new Set([
   'learning_path',
   'unit',
   'group',
+  'own_field',
 ]);
 
 interface Gone {

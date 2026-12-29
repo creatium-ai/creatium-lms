@@ -7,7 +7,7 @@ import { findCourse } from './authoring.js';
 import { holdAnyCategory } from './category-lock.js';
 import { type CourseRow } from './content-values.js';
 import { addReadyCourses, readyCourseId, type ReadyCourse } from './ready-courses.js';
-import { sameId } from './sample.js';
+import { sameId } from '../same-id.js';
 
 type ReadyCourses = readonly [ReadyCourse, ...ReadyCourse[]];
 

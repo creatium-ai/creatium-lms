@@ -160,6 +160,20 @@ const requests: Record<string, With | With[]> = {
     (a) => `/job-roles/${a.jobRole}`,
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
+  'GET /own-fields': at(() => '/own-fields'),
+  'POST /own-fields': at(
+    () => '/own-fields',
+    () => ({ name: 'New field', kind: 'text' }),
+  ),
+  'PUT /own-fields/order': at(
+    () => '/own-fields/order',
+    (a) => ({ seenOrder: '0'.repeat(16), ids: [a.ownField] }),
+  ),
+  'PATCH /own-fields/:id': at(
+    (a) => `/own-fields/${a.ownField}`,
+    () => ({ revision: 0, name: 'Updated field' }),
+  ),
+  'DELETE /own-fields/:id': at((a) => `/own-fields/${a.ownField}?revision=0`),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
   'POST /org-units': at(
@@ -443,6 +457,11 @@ const requests: Record<string, With | With[]> = {
     (a) => `/library-items/${a.libraryItem}/restore`,
   ),
 
+  'POST /enrolments/spreadsheet/check': at(
+    () => '/enrolments/spreadsheet/check',
+    (a) => Buffer.from(`email,course\nlearner@example.test,${a.course}\n`),
+    'text/csv',
+  ),
   'PUT /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),

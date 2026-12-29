@@ -23,7 +23,11 @@ function statusOf(props: SaveNoteProps) {
     writing: { state },
     isStuck,
     hasSavedPage,
+    meanwhile,
   } = props;
+  if (meanwhile) {
+    return { text: meanwhile };
+  }
   const hint = hintOf(props);
   if (isStuck) {
     return { text: state === 'saved' ? C.notKept : STATE_TEXT[state] };
