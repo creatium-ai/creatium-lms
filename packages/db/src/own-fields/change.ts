@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type OwnFieldPart } from '../audit-own-fields.js';
-import { inSmallLetters, sameId } from '../courses/sample.js';
+import { inSmallLetters, sameId } from '../same-id.js';
 import { ownFields } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { isAsAsked } from './as-asked.js';

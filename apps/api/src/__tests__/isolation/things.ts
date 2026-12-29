@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
@@ -23,6 +23,7 @@ type Row = Record<string, unknown> & { id: string };
 export interface Things {
   iconVersion: string;
   lead: string;
+  leadEmail: string;
   person: string;
   group: string;
   /** One the company directory keeps, which only SCIM changes. */
@@ -47,9 +48,15 @@ export interface Things {
   /** Kept in the library, so nobody is reading it. */
   page: string;
   pagePicture: string;
+  /** An uploaded file that is in storage, and the item of the divided course that it is. */
+  file: string;
+  fileItem: string;
+  pageVersion: string;
   /** A page in the divided course, and the picture in it. */
   pageItem: string;
   itemPicture: string;
+  /** An item of the divided course that plays a file in storage. */
+  videoItem: string;
   attempt: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
@@ -61,6 +68,7 @@ export interface Things {
   /** One that was deleted, and can be brought back. */
   deletedCourse: string;
   ltiTool: string;
+  ltiChoice: string;
   lineItem: string;
   scimToken: string;
 }
@@ -81,7 +89,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     }
     return row;
   };
-  const lead = (await first(schema.users, (row) => row.externalId === `real-${org}`)).id;
+  const { id: lead, email } = await first(schema.users, (row) => row.externalId === `real-${org}`);
   const course = await first(schema.courses, (row) => row.title === 'Real course');
   const module = await first(schema.courseModules);
   const enrolment = await first(
@@ -92,11 +100,13 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
+  const fileItem = await first(schema.courseItems, ({ kind }) => kind === 'file');
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
+    leadEmail: email as string,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
@@ -113,9 +123,13 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     lineItem: lineItem.id,
     module: module.id,
     item: (await first(schema.courseItems, ({ kind }) => kind === 'link')).id,
+    file: fileItem.fileId as string,
+    fileItem: fileItem.id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
+    videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,
     page: kept.pageId as string,
+    pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
     rule: (await first(schema.enrolmentRules)).id,
     path: (await first(schema.learningPaths)).id,
@@ -124,6 +138,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     attempt: attempt.id,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
+    ltiChoice: (await first(schema.ltiChoices)).id,
     scimToken: (await first(schema.scimTokens)).id,
   };
 }
@@ -131,6 +146,14 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
 /** `seedEveryTable` leaves these apart. Joined, a request that parts them has work to do. */
 async function join(db: Db, organisationId: string, things: Found): Promise<void> {
   const { lead, person, unit, group, scimGroup, dividedCourse } = things;
+  await db
+    .update(schema.ltiTools)
+    .set({ deepLinkUrl: schema.ltiTools.targetLinkUri })
+    .where(eq(schema.ltiTools.id, things.ltiTool));
+  await db
+    .update(schema.ltiChoices)
+    .set({ userId: lead, expiresAt: new Date(Date.now() + 3_600_000) })
+    .where(eq(schema.ltiChoices.id, things.ltiChoice));
   const held = { organisationId, userId: person };
   await db.insert(schema.orgUnitMembers).values({ ...held, orgUnitId: unit });
   await db.insert(schema.groupMembers).values([
@@ -191,18 +214,32 @@ async function videoToWatch(
   return { playedCourse: course.id, playedVideo: video.id };
 }
 
-/** Puts the bytes of `playedCourse` in storage. */
+/** Puts the bytes of `playedCourse` in storage, and of `videoItem` when the course of that is named. */
 export async function storeVideo(
   db: Db,
   media: ObjectStore,
-  things: Pick<Things, 'playedCourse'>,
+  { playedCourse, dividedCourse }: Pick<Things, 'playedCourse'> & Partial<Things>,
 ): Promise<void> {
-  const isIts = eq(schema.videos.courseId, things.playedCourse);
+  const courseIds = [playedCourse, ...(dividedCourse ? [dividedCourse] : [])];
   const bytes = Buffer.from('video');
-  const [{ storageKey }] = await db
+  const files = await db
     .update(schema.videos)
     .set({ byteSize: bytes.length })
-    .where(isIts)
+    .where(inArray(schema.videos.courseId, courseIds))
+    .returning();
+  const contentType = 'application/octet-stream';
+  for (const { storageKey } of files) {
+    await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+  }
+}
+
+/** Puts the bytes of `file` in storage. */
+export async function storeFile(db: Db, media: ObjectStore, { file }: Things): Promise<void> {
+  const bytes = Buffer.from('%PDF-1.7 %%EOF');
+  const [{ storageKey }] = await db
+    .update(schema.lessonFiles)
+    .set({ byteSize: bytes.length })
+    .where(eq(schema.lessonFiles.id, file))
     .returning();
   const contentType = 'application/octet-stream';
   await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });

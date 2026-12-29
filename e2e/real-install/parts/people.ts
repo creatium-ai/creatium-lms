@@ -133,6 +133,23 @@ export async function setUpCode(page: Page): Promise<string> {
   return secret;
 }
 
+/** Keycloak may keep the account name when re-authenticating an existing session. */
+export async function setUpOwnCode(page: Page, who: Someone): Promise<string> {
+  const setup = page.locator('input[name=totp]:visible');
+  const password = page.locator('input[name=password]:visible');
+  await expect(setup.or(password).first()).toBeVisible();
+  if (await password.isVisible()) {
+    const username = page.locator('input[name=username]:visible:enabled:not([readonly])');
+    if (await username.count()) {
+      await username.fill(who.email);
+    }
+    await password.fill(OWN_PASSWORD);
+    await send(password);
+  }
+  await expect(setup).toBeVisible();
+  return setUpCode(page);
+}
+
 /**
  * What Keycloak asks of a new account that has a temporary password: a name, a one-time code and an
  * own password. Keycloak decides the order, so this takes the pages as they come, each of them once.

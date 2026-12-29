@@ -86,6 +86,34 @@ describe('adding a key', () => {
     expect(await screen.findByText(/Paste the whole key/)).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('API key').value).toBe('short');
   });
+
+  it('describes a key limit and a missing model on their fields', async () => {
+    action.mockResolvedValue({
+      kind: 'invalid',
+      fields: ['key', 'model'],
+      feedback: { key: 'too_long', model: 'required' },
+    });
+    show(settings());
+    await press('Save');
+    expect(await screen.findByText('Use at most 1,000 characters for the API key.')).toBeTruthy();
+    expect(screen.getByText('Enter a model name.')).toBeTruthy();
+    expect(screen.getByLabelText('API key').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('Model').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('uses the deployment label for Azure model limits', async () => {
+    action.mockResolvedValue({
+      kind: 'invalid',
+      fields: ['model'],
+      feedback: { model: 'too_long' },
+    });
+    show(settings({ inUse: 'azure_openai' }));
+    await press('Save');
+    expect(
+      await screen.findByText('Use at most 128 characters for the deployment name.'),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Deployment name').getAttribute('aria-invalid')).toBe('true');
+  });
 });
 
 describe('a saved key', () => {

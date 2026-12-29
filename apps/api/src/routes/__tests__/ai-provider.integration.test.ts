@@ -248,14 +248,24 @@ describe('who may use it', () => {
 });
 
 describe('an install that is not set up', () => {
-  it.each([undefined, { ...ai, status: 'internal_only' as const }])(
-    'saves nothing and calls nobody, but still removes a key: %#',
+  it.each([
+    undefined,
+    { status: 'bad_install_key' as const },
+    { ...ai, status: 'internal_only' as const },
+  ])(
+    'saves and selects nothing and calls nobody, but still removes a key: %#',
     async (aiProviders) => {
-      await save();
+      await save().expect(200);
+      await save({ model: 'm1', key: KEY }, 'anthropic').expect(200);
       const limited = serverWith(aiProviders);
       const body = { model: 'm2', key: KEY };
       await ask('put', '/openai', admin, limited).send(body).expect(409);
       await ask('post', '/openai/check', admin, limited).send(body).expect(409);
+      const selection = await ask('post', '/anthropic/use', admin, limited).expect(409);
+      expect(selection.body).toMatchObject({
+        error: { code: 'conflict', message: 'This install is not set up to use an AI provider' },
+      });
+      expect((await read()).inUse).toBe('openai');
       await expect(generate(aiProviders ?? { status: 'no_install_key' })).rejects.toMatchObject({
         reason: 'not_set_up',
       });

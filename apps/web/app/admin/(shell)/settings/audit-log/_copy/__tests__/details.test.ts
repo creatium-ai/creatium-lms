@@ -75,6 +75,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'lti_tool.removed': ['lti_tool', {}],
   'lti_key.rotated': ['lti_platform_key', {}],
+  'lesson_file.uploaded': ['lesson_file', { contentType: 'application/pdf' }],
+  'lesson_file.refused': ['lesson_file', {}],
   'video_upload.started': ['video', {}],
   'video_upload.cancelled': ['video', {}],
   'video_upload.refused': ['video', { reason: 'not_a_video' }],
@@ -107,6 +109,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.sign_in_picture_removed': ['organisation', {}],
   'brand.admin_home_picture_changed': ['organisation', {}],
   'brand.admin_home_picture_removed': ['organisation', {}],
+  'brand.desktop_changed': ['organisation', {}],
   'brand.theme_changed': ['organisation', {}],
   'course.created': ['course', { copiedFrom: ID }],
   'course.updated': [
@@ -168,6 +171,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.created': ['unit', {}],
   'job_role.created': ['job_role', {}],
   'job_role.renamed': ['job_role', {}],
+  'job_role.targets_updated': ['job_role', {}],
+  'person.job_title_changed': ['person', {}],
   'own_field.created': ['own_field', {}],
   'own_field.updated': [
     'own_field',
@@ -269,6 +274,10 @@ describe('the details of a record', () => {
   it('says why a video was refused, and keeps the ids of videos to itself', () => {
     const refused = (reason: string) => linesOf({ reason }, {}, 'video');
     expect(refused('codec')).toEqual(['Why: browsers cannot play it']);
+    expect(refused('no_place')).toEqual(['Why: its module, lesson or course was removed']);
+    expect(refused('item_changed')).toEqual([
+      'Why: its lesson was changed after the upload started',
+    ]);
     expect(refused('something_new')).toEqual(['Why: something_new']);
     const attached = { videoId: 'v2', replacedVideoId: 'v1', contentType: 'video/mp4' };
     expect(linesOf(attached)).toEqual([]);

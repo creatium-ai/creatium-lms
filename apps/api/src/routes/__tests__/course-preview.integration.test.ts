@@ -11,6 +11,7 @@ import {
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  FILE_ITEM,
   hideItem,
   PAGE_ITEM,
   pageDoc,
@@ -19,6 +20,7 @@ import {
   seedCourseFile,
   type seedInModules,
   seedItem,
+  seedLessonFile,
   seedLtiTool,
   seedModule,
   seedPage,
@@ -76,6 +78,8 @@ const pageItem = async (): Promise<NewItem> => {
 };
 
 // Every kind is named here: a new one fails this file until someone says what the preview does.
+const fileItem = async () => ({ ...FILE_ITEM, fileId: await seedLessonFile(w.db, w.org) });
+
 const KINDS: Record<CourseKind, { opens: boolean; item: () => Promise<NewItem> }> = {
   link: { opens: true, item: async () => LINK },
   page: { opens: true, item: pageItem },
@@ -85,6 +89,7 @@ const KINDS: Record<CourseKind, { opens: boolean; item: () => Promise<NewItem> }
   lti: { opens: false, item: async () => toolItem((await seedLtiTool(w.db, w.org)).id) },
   coach: { opens: false, item: async () => COACH_ITEM },
   roleplay: { opens: false, item: async () => ROLEPLAY_ITEM },
+  file: { opens: false, item: fileItem },
 };
 
 describe('the outline of a course in the preview', () => {

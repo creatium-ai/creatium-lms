@@ -62,6 +62,7 @@ const PATH = {
   plus: 'M12 5v14M5 12h14',
   undo: 'M9 7L4.500 11.500 9 16M5 11.500h9a5 5 0 0 1 0 8h-2',
   redo: 'M15 7l4.500 4.500L15 16M19 11.500h-9a5 5 0 0 0 0 8h2',
+  paint: 'M4 4h13v6H4zM17 7h3v6h-9v3M9.5 16h3v5h-3z',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
 } as const;
 

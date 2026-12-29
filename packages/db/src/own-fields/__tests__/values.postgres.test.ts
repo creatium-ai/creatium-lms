@@ -36,8 +36,8 @@ describe.skipIf(!url)('a value and its field at one moment', { timeout: 60_000 }
     person = await seedPerson(db, org);
   });
 
-  const give = (on: TestDb, id: string, value: string, who = person) =>
-    updatePerson(on, one, policy('people'), who, { ownFields: [{ id, value }] });
+  const give = (on: TestDb, id: string, value: string, who = person, by = one) =>
+    updatePerson(on, by, policy('people'), who, { ownFields: [{ id, value }] });
   const values = () => ownValuesOf(db, one.organisationId, person, 'all');
 
   it('a deletion waits for a value that is being saved, and then counts it', async () => {
@@ -77,15 +77,18 @@ describe.skipIf(!url)('a value and its field at one moment', { timeout: 60_000 }
     expect(await values()).toEqual([{ id, value: options[0].id }]);
   });
 
-  it('of two people who are given one number, the first has it', async () => {
+  it('of two people who are given one text, the first has it', async () => {
     const { id } = await madeField(db, one, { isUnique: true });
     const other = await seedPerson(db, one.organisationId);
+    // By two admins: one admin's second save waits for the first, and then sees the text itself.
     const second = await whileChanging(
       pg,
       (tx) => give(partOf(tx), id, 'A-17'),
-      () => give(db, id, 'a-17', other),
+      () => give(db, id, 'a-17', other, two),
     );
-    expect(second).toMatchObject({ ok: false, refused: 'own_value_taken' });
+    // No field is named: only the database noticed.
+    expect(second).toEqual({ ok: false, refused: 'own_value_taken', ownFields: [] });
+    expect(await ownValuesOf(db, one.organisationId, other, 'all')).toEqual([]);
     expect(await values()).toEqual([{ id, value: 'A-17' }]);
   });
 });

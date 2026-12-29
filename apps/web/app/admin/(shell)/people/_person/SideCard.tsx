@@ -3,6 +3,7 @@
 import type { Person } from '@open-lms/contracts';
 import { useState, type JSX } from 'react';
 import { AccountCard, StatusSection } from './AccountSection';
+import { JobTitle, type JobView } from './JobTitle';
 import { GroupsSection } from './GroupsSection';
 import * as L from './layout';
 import type { OwnFieldsView } from './load-own-fields';
@@ -10,7 +11,7 @@ import { OwnFieldsSection } from './OwnFieldsSection';
 import type { PersonGroupsView } from './person-groups';
 import { RolesDialog } from './RolesDialog';
 import { RolesSection } from './RolesSection';
-import type { Abilities, Viewer } from './rules';
+import { cannotBeGiven, type Abilities, type Viewer } from './rules';
 import type { TeamRolesView } from './team-roles';
 import { TeamsSection } from './TeamsSection';
 import type { Outcome, PersonChanges } from './usePersonChanges';
@@ -22,6 +23,7 @@ export interface SideCardProps {
   changes: PersonChanges;
   teamRoles?: TeamRolesView | null;
   groups?: PersonGroupsView | null;
+  job?: JobView;
   ownFields?: OwnFieldsView | null;
 }
 
@@ -44,6 +46,15 @@ export function SideCard(props: SideCardProps): JSX.Element {
   return (
     <L.SideColumn>
       <L.Side>
+        {props.job && (
+          <JobTitle
+            key={person.status}
+            id={person.id}
+            job={props.job}
+            clearOnly={cannotBeGiven(person)}
+            manage={viewer.permissions.includes('org.manage')}
+          />
+        )}
         {ownFields ? (
           <OwnFieldsSection
             view={ownFields}

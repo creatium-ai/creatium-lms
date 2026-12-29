@@ -12,6 +12,8 @@ export const LIBRARY_PATH = '/admin/courses/library';
 export const ARCHIVED_PATH = `${LIBRARY_PATH}?archived=1`;
 /** The items, for focus to go to when the card it was on is gone. */
 export const LIBRARY_LIST_ID = 'library-items';
+/** How many names of a page the writing screen remembers while no answer comes. */
+export const MOST_NAMES = 20;
 /** Where this tab keeps the trail of pages of the library. */
 export const LIBRARY_TRAIL = 'lms_library_trail';
 /** Two rows of three. The rest comes when it is asked for. */
