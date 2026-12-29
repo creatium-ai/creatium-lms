@@ -4,14 +4,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { personWith, signedInAs } from '../../../../test/me';
 import type { ApiFailure } from '../../../_api/admin-call';
 import { loadMe } from '../../../_api/me';
-import { addSample } from '../../../_api/courses';
+import { addSample, fetchCourse, fetchReportCourses } from '../../../_api/courses';
+import { aCourse, COURSE_ID } from '../../../../test/courses';
 import { fetchSetup, putSetup } from '../../../_api/setup';
 import { invitePeople } from '../../(shell)/people/_actions/invites';
-import { addSampleAction, finishSetup, inviteTeamAction, saveSetup } from '../actions';
+import {
+  addSampleAction,
+  finishSetup,
+  inviteTeamAction,
+  saveSetup,
+  unassignedAction,
+} from '../actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
-vi.mock('../../../_api/courses', () => ({ addSample: vi.fn() }));
+vi.mock('../../../_api/courses', () => ({
+  addSample: vi.fn(),
+  fetchCourse: vi.fn(),
+  fetchReportCourses: vi.fn(),
+}));
 vi.mock('../../(shell)/people/_actions/invites', () => ({ invitePeople: vi.fn() }));
 vi.mock('../../../_api/setup', () => ({ fetchSetup: vi.fn(), putSetup: vi.fn() }));
 
@@ -195,4 +206,44 @@ it('adds and sends nothing once another tab is signed in to another company', as
   vi.mocked(invitePeople).mockResolvedValue(sent);
   expect(await inviteTeamAction(organisationId, body)).toEqual(sent);
   expect(invitePeople).toHaveBeenCalledExactlyOnceWith(body);
+});
+
+describe('a course of setup that nobody has', () => {
+  const has = (learners: number, published = true) => {
+    const course = aCourse({ published });
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: course });
+    const { id, title } = course;
+    const row = { id, title, published, coverPhoto: null, coverVersion: null };
+    const items = [{ ...row, learners, completed: 0 }];
+    vi.mocked(fetchReportCourses).mockResolvedValue({
+      ok: true,
+      data: { items, nextCursor: null },
+    });
+  };
+  const ask = (id: unknown = COURSE_ID) => unassignedAction(organisationId, id);
+
+  it('is live, or a draft to publish first', async () => {
+    has(0);
+    expect(await ask()).toBe('live');
+    has(0, false);
+    expect(await ask()).toBe('draft');
+  });
+
+  it('is not one that somebody has, or whose number is not known', async () => {
+    has(1);
+    expect(await ask()).toBeNull();
+    vi.mocked(fetchReportCourses).mockResolvedValue({ ok: false, kind: 'forbidden' });
+    expect(await ask()).toBeNull();
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'not_found' });
+    expect(await ask()).toBeNull();
+  });
+
+  it('is asked for only by who can enroll people in this company', async () => {
+    has(0);
+    expect(await ask('../../evil')).toBeNull();
+    expect(await unassignedAction('different', COURSE_ID)).toBeNull();
+    vi.mocked(loadMe).mockResolvedValue(signedInAs('manager'));
+    expect(await ask()).toBeNull();
+    expect(fetchCourse).not.toHaveBeenCalled();
+  });
 });

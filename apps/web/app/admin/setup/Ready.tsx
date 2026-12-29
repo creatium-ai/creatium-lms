@@ -10,10 +10,12 @@ import { NotSaved } from './NotSaved';
 import * as R from './ready-styles';
 import { Title } from './setup-styles';
 import type { Kept } from './steps';
+import { Unassigned } from './Unassigned';
 import type { NameDraft } from './useName';
 import type { SetupBrand } from './useSetupBrand';
 
 export interface ReadyProps {
+  organisationId: string;
   heading: RefObject<HTMLHeadingElement | null>;
   name: NameDraft;
   brand: SetupBrand;
@@ -37,18 +39,17 @@ function waysOn({ start, course }: Kept) {
 
 /** The company's own LMS, its address and the way in. */
 export function Ready(props: ReadyProps): JSX.Element {
-  const { heading, name, brand, preview, standard, address, kept } = props;
+  const { organisationId, heading, name, brand, preview, standard, address, kept } = props;
   const { main, other } = waysOn(kept);
-  const { logo, background } = brand.pictures;
   return (
     <R.Middle>
       <R.Card>
         <R.Frame>
           <LmsPreview
             {...preview}
-            logo={logo}
+            logo={brand.pictures.logo}
             look={brand.look}
-            picture={background ?? standard}
+            picture={brand.pictures.background ?? standard}
             large
           />
         </R.Frame>
@@ -68,6 +69,7 @@ export function Ready(props: ReadyProps): JSX.Element {
             />
           </R.Address>
         ) : null}
+        {kept.course ? <Unassigned {...{ organisationId }} course={kept.course} /> : null}
         <R.Ways>
           <R.Open href={main.href}>{main.words}</R.Open>
           <R.Other href={other.href}>{other.words}</R.Other>

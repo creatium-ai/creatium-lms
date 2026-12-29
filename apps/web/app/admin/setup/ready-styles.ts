@@ -76,6 +76,22 @@ export const Address = styled('div')(({ theme }) => ({
   [PHONE]: { gap: '2px 10px', marginTop: 10, fontSize: 15, '&& > button': { fontSize: 14 } },
 }));
 
+/** The course that nobody has yet, in a line like that of the address. */
+export const Unassigned = styled('div')({
+  display: 'flex',
+  flexWrap: 'wrap',
+  justifyContent: 'center',
+  alignItems: 'center',
+  gap: '2px 14px',
+  margin: '14px 14px 0',
+  fontSize: 16,
+  lineHeight: 1.55,
+  color: SOFT,
+  // Not hidden, or a screen reader would miss the words that come into it.
+  '&:empty': { margin: 0 },
+  [PHONE]: { gap: '2px 10px', fontSize: 15, '&:not(:empty)': { marginTop: 10 } },
+});
+
 export const Ways = styled('div')({
   display: 'flex',
   justifyContent: 'center',

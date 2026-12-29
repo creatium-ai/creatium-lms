@@ -1,12 +1,14 @@
 'use server';
 
-import { CompleteSetup, type Setup } from '@open-lms/contracts';
+import { CompleteSetup, CourseParams, type Setup } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type { ApiFailure } from '../../_api/admin-call';
 import { mayBeDone } from '../../_api/may-be-done';
 import { loadMe } from '../../_api/me';
-import { addSample } from '../../_api/courses';
+import { addSample, fetchCourse } from '../../_api/courses';
 import { fetchSetup, putSetup } from '../../_api/setup';
+import { abilitiesOf } from '../(shell)/courses/_course/abilities';
+import { loadCountsOf } from '../(shell)/courses/_course/draft-counts';
 import { COURSES_PATH } from '../(shell)/courses/_list/list-state';
 import { invitePeople, type SendResult } from '../(shell)/people/_actions/invites';
 import { ADMIN_HOME, entryByKey } from '../_menu/menu';
@@ -133,6 +135,32 @@ export async function addSampleAction(organisationId: string): Promise<SampleRes
   }
   revalidatePath(COURSES_PATH);
   return { kind: 'added', course: course.data.id };
+}
+
+/** A course that nobody has: one to enroll people in, or a draft that has to be published first. */
+export type Unassigned = 'live' | 'draft';
+
+const mayHandOut = async (): Promise<boolean> => {
+  const user = await loadMe();
+  const can = abilitiesOf(user.kind === 'ok' ? user.me.permissions : []);
+  return can.enrol && can.readProgress && can.manageCourses;
+};
+
+/** Null when someone has the course, when this person cannot give it to people, or when it is not known. */
+export async function unassignedAction(
+  organisationId: string,
+  id: unknown,
+): Promise<Unassigned | null> {
+  const asked = CourseParams.safeParse({ courseId: id });
+  if (!asked.success || (await whyNot(organisationId)) || !(await mayHandOut())) {
+    return null;
+  }
+  const course = await fetchCourse(asked.data.courseId);
+  const counts = course.ok ? await loadCountsOf(course.data) : null;
+  if (!course.ok || counts?.learners !== 0) {
+    return null;
+  }
+  return course.data.published ? 'live' : 'draft';
 }
 
 export type TeamResult = SendResult | { kind: 'other_company' };

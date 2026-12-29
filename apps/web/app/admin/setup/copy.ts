@@ -117,6 +117,14 @@ export const PEOPLE = {
     'We did not get a clear answer from the server, so some invites may have been created. Look in People before you try again.',
 } as const;
 
+export const UNASSIGNED = {
+  live: { said: 'Nobody has this course yet.', way: 'Enroll people' },
+  draft: {
+    said: 'Nobody has this course yet. It has to be published first.',
+    way: 'Publish the course',
+  },
+} as const;
+
 export const READY = {
   title: 'Your LMS is ready',
   copy: 'Copy',

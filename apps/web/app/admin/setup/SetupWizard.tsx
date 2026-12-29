@@ -146,7 +146,9 @@ function CurrentStep(props: StepProps): JSX.Element {
   const preview = { company: saved.name, person, firstName };
   switch (screen) {
     case 'ready':
-      return <Ready {...{ heading, preview, standard, name, brand, kept, address }} />;
+      return (
+        <Ready {...{ organisationId, heading, preview, standard, name, brand, kept, address }} />
+      );
     case 'people':
       return (
         <PeopleStep
