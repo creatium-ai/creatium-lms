@@ -37,12 +37,11 @@ const refusedKey = (file: string, judged: readonly Judged[]): string =>
  */
 export function seenKey(file: Buffer, judged: readonly Judged[], courseEmails: boolean): string {
   const key = sha256(file);
-  const written = judged
-    .filter(isWritten)
-    .map(({ line, outcome, person, course, due, ends }) => [
-      ...[line.line, outcome, person?.id, course?.id],
-      ...[due, ends],
-    ]);
+  const written = judged.filter(isWritten).map(({ line, outcome, person, course, ...days }) => [
+    ...[line.line, outcome, person?.id, course?.id, days.due, days.ends],
+    // Not written, but the check showed them: they say until when, and by when.
+    ...[days.keptEnd, days.earlierDue],
+  ]);
   return sha256(JSON.stringify([key, courseEmails, written])) + refusedKey(key, judged);
 }
 

@@ -270,6 +270,38 @@ describe('what changed since the check', () => {
     },
   );
 
+  it.each([
+    ['its access ends sooner now', { endsAt: instant(dayFromNow(15)) }, {}],
+    ['the group makes it due sooner now', {}, { dueAt: instant(dayFromNow(5)) }],
+  ])('stops it when a group gives the course and %s', async (_what, enrolment, rule) => {
+    const { enrolmentRules, groups, groupMembers } = schema;
+    const ofOrg = { organisationId: org };
+    const [group] = await w.db
+      .insert(groups)
+      .values({ ...ofOrg, name: 'Night shift' })
+      .returning();
+    await w.db.insert(groupMembers).values({ ...ofOrg, groupId: group.id, userId: ana });
+    await w.db.insert(enrolmentRules).values({
+      ...{ ...ofOrg, courseId: fire, kind: 'group', groupId: group.id, dueAt: instant(SOON) },
+    });
+    await w.db
+      .update(enrolments)
+      .set({ endsAt: instant(LATER) })
+      .where(eq(enrolments.userId, ana));
+    const one = csv(`ana@example.test,Fire,${dayFromNow(12)},`);
+    const { seen, rows } = await check(one);
+    expect(rows).toMatchObject([{ outcome: 'also', earlierDue: SOON }]);
+    if (enrolment.endsAt) {
+      await w.db.update(enrolments).set(enrolment).where(eq(enrolments.userId, ana));
+    }
+    if (rule.dueAt) {
+      await w.db.update(enrolmentRules).set(rule).where(eq(enrolmentRules.groupId, group.id));
+    }
+    const before = await held();
+    await expectChanged(await saveAs(seen, one));
+    expect(await held()).toEqual(before);
+  });
+
   it('finds everything there beside the same lines that cannot be used', async () => {
     const mixed = csv('ana@example.test,Fire', 'nobody@example.test,Fire');
     const { seen } = await check(mixed);
