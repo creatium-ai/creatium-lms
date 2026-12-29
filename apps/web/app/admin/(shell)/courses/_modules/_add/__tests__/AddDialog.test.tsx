@@ -12,7 +12,16 @@ import { draftOf, FIRST_DRAFT, type Draft } from '../../draft';
 import { EDITOR_COPY, LIMIT_COPY } from '../../editor-copy';
 import { ModulesEditor } from '../../ModulesEditor';
 import { AddDialog } from '../AddDialog';
-import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, ROW, TILE, TITLE } from '../add-copy';
+import {
+  ADD_COPY as C,
+  ADD_LABEL,
+  ADDRESS_ERRORS,
+  ROW,
+  SETTINGS_TEXT,
+  TILE,
+  TITLE,
+} from '../add-copy';
+import { EMPTY_ITEM } from '../../item-form';
 import type { LinkedKind, Tiled } from '../choices';
 
 const item = vi.hoisted(() => ({ addItemAction: vi.fn() }));
@@ -345,6 +354,19 @@ it('takes an address without its https://, and plays a video in the course all t
   await press(ADD_LABEL.video);
   expect(lessons()[0]?.content).toMatchObject({ url: WATCH, openIn: 'frame' });
 });
+
+it.each(['', 'https://'])(
+  'has the settings of a video file at an address with "%s"',
+  async (scheme) => {
+    await openAt('video');
+    type(C.link, `${scheme}files.example.org/talk.mp4`);
+    expect(told()).toContain(SETTINGS_TEXT.file(EMPTY_ITEM.percent));
+    expect(box(C.link)).toHaveProperty('value', `${scheme}files.example.org/talk.mp4`);
+    await press(ADD_LABEL.video);
+    const content = { kind: 'video', url: 'https://files.example.org/talk.mp4' };
+    expect(lessons()[0]?.content).toMatchObject(content);
+  },
+);
 
 describe('"Change"', () => {
   it('sets where it opens, when it is done and what is said about it', async () => {

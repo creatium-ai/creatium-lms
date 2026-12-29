@@ -8,7 +8,8 @@ import {
 import { isVideo, isVideoFile } from '../../_form/video-page';
 import { emptyModule, nextKey, type Draft, type DraftItem } from '../draft';
 import { checkItem } from '../item-form';
-import { addressError, shownOf, startOf, typedIn, withScheme } from './adding';
+import { withScheme } from '../../_form/whole-address';
+import { addressError, shownOf, startOf, typedIn } from './adding';
 import { TO_PRACTICE, type LinkedKind } from './choices';
 
 export interface Entry {

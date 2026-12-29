@@ -4,6 +4,7 @@ import {
   addressError,
   asKind,
   canBeFile,
+  completed,
   nameOfNew,
   setAside,
   settingsText,
@@ -11,9 +12,9 @@ import {
   startOf,
   switchedTo,
   typedIn,
-  withScheme,
   type Adding,
 } from '../adding';
+import { withScheme } from '../../../_form/whole-address';
 
 const WATCH = 'https://www.youtube.com/watch?v=abcDEF123_-';
 const FILE = 'https://files.example.org/talk.mp4?signature=ab12';
@@ -116,6 +117,16 @@ describe('the microphone and camera', () => {
 });
 
 describe('an address without its https://', () => {
+  const FILES = 'files.example.org';
+
+  it('keeps what its author said of the file, also once the rest is typed', () => {
+    const said = { ...typed('video', `${FILES}/v/12`), isFile: true };
+    expect(canBeFile(completed(said))).toBe(true);
+    expect(shownOf(completed(said))).toMatchObject({ kind: 'video', url: `https://${FILES}/v/12` });
+    expect(typedIn(said, { url: `https://${FILES}/v/12` }).isFile).toBe(true);
+    expect(typedIn(said, { url: `${FILES}/v/13` }).isFile).toBeNull();
+  });
+
   it.each(['example.org', 'www.example.org/a?b=1', 'example.org:8080/a', 'example.org#top'])(
     'is made whole: %s',
     (typed) => expect(withScheme(` ${typed} `)).toBe(`https://${typed}`),
@@ -129,6 +140,8 @@ describe('an address without its https://', () => {
     'me@example.org',
     'guide.pdf',
     'talk.mp4',
+    'intro.webm',
+    'Photo.JPG',
     'localhost:3000/a',
     '<iframe src="example.org"></iframe>',
     '',

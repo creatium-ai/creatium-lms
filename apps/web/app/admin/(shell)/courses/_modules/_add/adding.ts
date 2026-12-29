@@ -1,6 +1,7 @@
 import { ContentUrl, embedAddress, isEmbedCode } from '@open-lms/contracts';
 import { filledIn, pageOf, type Filled } from '../../_form/link-shown';
 import { isVideo, isVideoFile } from '../../_form/video-page';
+import { withScheme } from '../../_form/whole-address';
 import { isVideoPage } from '../../../../../_ui/embed-address';
 import { addressName, EMPTY_ITEM, type ItemValues } from '../item-form';
 import { ADDRESS_ERRORS as E, SETTINGS_TEXT as T } from './add-copy';
@@ -18,6 +19,9 @@ export interface Adding {
   /** Whether the link is that of a video file. Null: its name tells. */
   isFile: boolean | null;
 }
+
+/** The page of an address, with or without its https://. */
+const wholePageOf = ({ values }: Filled<ItemValues>): string => pageOf(withScheme(values.url));
 
 const activityOf = (kind: LinkedKind): ItemValues['activity'] => (kind === 'link' ? 'page' : kind);
 
@@ -44,7 +48,7 @@ export function typedIn(was: Adding, change: Partial<ItemValues>): Adding {
     ...was,
     filled,
     // It was said of the link that was there.
-    isFile: pageOf(filled.values.url) === pageOf(was.filled.values.url) ? was.isFile : null,
+    isFile: wholePageOf(filled) === wholePageOf(was.filled) ? was.isFile : null,
     format: url === undefined ? was.format : formatOf(filled, url, was.format),
     isPlaceChosen: was.isPlaceChosen || openIn !== undefined,
   };
@@ -78,21 +82,11 @@ export function canBeFile({ kind, filled }: Adding): boolean {
 export const isFileOf = (adding: Adding): boolean =>
   canBeFile(adding) && (adding.isFile ?? isVideoFile(adding.filled.values.url));
 
-const BARE = /^(?:[a-z\d-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$/i;
-const FILE_NAME = /^[^/?#:]+\.(?:pdf|docx?|pptx?|xlsx?|html?|txt|zip)$/i;
-
-/** "example.org/guide", as copied from a browser that leaves out the https:// it opens it with. */
-export const withScheme = (typed: string): string => {
-  const url = typed.trim();
-  return BARE.test(url) && !FILE_NAME.test(url) ? `https://${url}` : typed;
-};
-
-/** The same lesson, its address made whole. */
-export const completed = (adding: Adding): Adding => {
-  const { url } = adding.filled.values;
-  const whole = withScheme(url);
-  return whole === url ? adding : typedIn(adding, { url: whole });
-};
+/** The same lesson, its address made whole. Nothing that was chosen about it changes. */
+export function completed(adding: Adding): Adding {
+  const { values, embed } = adding.filled;
+  return { ...adding, filled: { values: { ...values, url: withScheme(values.url) }, embed } };
+}
 
 /** The lesson as it goes in: a video file plays here, and a video that can be shown is. */
 export function shownOf(adding: Adding): ItemValues {

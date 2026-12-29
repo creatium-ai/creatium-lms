@@ -90,6 +90,14 @@ function useErrors(address: string) {
   };
 }
 
+/** The lesson as it goes in, whose settings are shown, while the field keeps what was typed. */
+function read(adding: Adding) {
+  const next = completed(adding);
+  const whole = shownOf(next);
+  const values = { ...whole, url: adding.filled.values.url };
+  return { whole, values, isFileAsked: canBeFile(next) };
+}
+
 export interface AddFormOptions {
   draft: Draft;
   /** The step the dialog opens at. */
@@ -105,14 +113,14 @@ export function useAddForm({ draft, start, into, onSave }: AddFormOptions) {
   const { errors, setErrors } = useErrors(adding.filled.values.url);
   const submitted = useRef<Adding | null>(null);
   const added = useAdded(into);
-  const values = shownOf(adding);
+  const { whole, values, isFileAsked } = read(adding);
 
   const submit = () => {
     // A second press while it says "Added" is a double click, not a form sent empty.
     if (submitted.current === adding || (added.isFresh && isBlank(values))) {
       return focusAddress();
     }
-    const checked = checkItem(shownOf(completed(adding)), null, nextKey(draft));
+    const checked = checkItem(whole, null, nextKey(draft));
     setErrors(checked.ok ? {} : errorsOf(adding, checked.errors));
     if (checked.ok) {
       submitted.current = adding;
@@ -136,7 +144,7 @@ export function useAddForm({ draft, start, into, onSave }: AddFormOptions) {
     kind: adding.kind,
     format: adding.format,
     isRecognized: adding.filled.embed !== undefined,
-    canBeFile: canBeFile(adding),
+    canBeFile: isFileAsked,
     values,
     errors,
     submit,
