@@ -184,6 +184,7 @@ const requests: Record<string, With | With[]> = {
     (a) => `/job-roles/${a.jobRole}`,
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
+  'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
   'GET /own-fields': at(() => '/own-fields'),
   'POST /own-fields': at(
     () => '/own-fields',

@@ -91,6 +91,7 @@ export const AUDIT_ACTIONS = [
   'unit.created',
   'job_role.created',
   'job_role.renamed',
+  'job_role.deleted',
   'job_role.targets_updated',
   'person.job_title_changed',
   'own_field.created',
