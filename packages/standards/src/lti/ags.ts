@@ -21,6 +21,15 @@ export const MAX_COMMENT = 4000;
 const storable = (text: string): boolean => !text.includes('\0');
 const NUL_REFUSED = 'must not contain a NUL character';
 
+// A character that starts at the last position may need two UTF-16 code units.
+function limitComment(text: string): string {
+  if (text.length <= MAX_COMMENT) {
+    return text;
+  }
+  const last = text.codePointAt(MAX_COMMENT - 1)!;
+  return text.slice(0, last > 0xffff ? MAX_COMMENT - 1 : MAX_COMMENT);
+}
+
 // The format allows times Postgres refuses: a year 0, an offset past any real one (14 hours is the
 // furthest in use), or endless fractions of a second.
 const MAX_TIMESTAMP = 64;
@@ -35,11 +44,7 @@ export const Score = z
     userId: z.string().min(1).max(255).refine(storable, NUL_REFUSED),
     scoreGiven: z.number().finite().min(0).optional(),
     scoreMaximum: z.number().finite().positive().optional(),
-    comment: z
-      .string()
-      .refine(storable, NUL_REFUSED)
-      .transform((text) => text.slice(0, MAX_COMMENT))
-      .optional(),
+    comment: z.string().refine(storable, NUL_REFUSED).transform(limitComment).optional(),
     timestamp: z.iso.datetime({ offset: true }).max(MAX_TIMESTAMP).regex(STORABLE_TIME),
     activityProgress: z.enum(ACTIVITY_PROGRESS),
     gradingProgress: z.enum(GRADING_PROGRESS),

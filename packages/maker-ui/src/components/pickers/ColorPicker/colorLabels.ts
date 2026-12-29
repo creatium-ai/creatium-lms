@@ -8,6 +8,7 @@ export interface ColorPickerLabels {
   shade: string;
   /** Name of the hue slider. */
   hue: string;
+  hueValue: (degrees: number) => string;
   /** Name of the hex field. */
   hex: string;
   /** Error for a hex that does not parse. */
@@ -30,6 +31,7 @@ export const defaultColorPickerLabels: ColorPickerLabels = {
   recent: 'Recent',
   shade: 'Shade',
   hue: 'Hue',
+  hueValue: (degrees) => degrees + ' degrees',
   hex: 'Hex colour',
   invalidHex: 'Use a hex colour of 3 or 6 digits.',
   contrast: (ratio) => `Contrast ${ratio}`,

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { wholeCharacters } from '@open-lms/contracts';
 
 export type { ScimApi, ScimContext } from './context.js';
 
@@ -9,6 +10,7 @@ const PATCH_SCHEMA = 'urn:ietf:params:scim:api:messages:2.0:PatchOp';
 export const MAX_COUNT = 100;
 export const ExternalId = z
   .string()
+  .refine(wholeCharacters)
   .min(1)
   .max(512)
   .regex(/^[^\p{Cc}]*$/u);
