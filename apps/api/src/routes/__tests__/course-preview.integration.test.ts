@@ -144,10 +144,12 @@ describe('a lesson in the preview', () => {
     const { courseId, items } = await draftOf([await item()]);
     const before = await everyRow(w);
 
-    await outline(courseId);
+    const seen = await outline(courseId);
     const res = await open(courseId, items[0]);
 
     expect(changedIn(before, await everyRow(w))).toEqual([]);
+    expect(seen.status).toBe(200);
+    expect(MyOutline.parse(seen.body).modules[0].items).toMatchObject([{ id: items[0], kind }]);
     expect(res.status).toBe(opens ? 200 : 409);
     if (opens) {
       const opened = ItemLaunchResponse.parse(res.body);
