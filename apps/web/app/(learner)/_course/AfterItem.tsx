@@ -6,8 +6,8 @@ import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
 import { CertificateButton, type CertificateView } from '../_certificates/Certificate';
 import { LocalDate } from '../_courses/LocalDate';
-import { coursePath, itemPath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { Step, StepsRow } from './AfterItem.styles';
+import { useCalls } from './calls';
 import { DoneBanner, Outcome } from './CourseView.styles';
 import { doneIn, itemsOf, type Place } from './outline-model';
 
@@ -49,6 +49,7 @@ const offered = (item: Place['next']): Place['next'] => (item?.opensAfter ? null
 
 /** Beside the title, and at the bottom of a phone. Nothing moves on by itself. */
 export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
+  const { itemPath } = useCalls();
   const { item } = place;
   const previous = offered(place.previous);
   const next = offered(place.next);
@@ -95,10 +96,11 @@ function whereTo(left: number): string {
 
 /** Nothing to go on to from here: back to the rest of the course, or to the other courses. */
 function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
+  const { coursePath, home } = useCalls();
   const items = itemsOf(outline);
   return allDone(outline) ? (
-    <ActionLink href={MY_COURSES_PATH}>
-      Back to {MY_COURSES_TITLE}
+    <ActionLink href={home.href}>
+      Back to {home.title}
       <ArrowRightIcon />
     </ActionLink>
   ) : (
