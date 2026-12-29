@@ -128,14 +128,13 @@ function StepTitle({ at, step, title, isFirst }: HeadingProps): JSX.Element {
 /** A new course in three steps. Nothing is sent before the last one. */
 export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
   const course = useNewCourse(owner);
-  const { step, values, picture, reading } = course;
-  const { draft } = course.edit;
+  const { step, values, picture, reading, edit } = course;
   const saved = useSaveCourse(course);
   const { save, saving, failed, isLive } = saved;
-  const isFirst = step === 'content' && isUntouched(draft);
+  const isFirst = step === 'content' && isUntouched(edit.draft);
   const title = useFocusOnStep(step, isFirst);
   const guard = useDoubleTapGuard(step);
-  const main = mainStepOf(stateOfDraft(draft));
+  const main = mainStepOf(stateOfDraft(edit.draft));
   // While it is being saved, what was sent stays as it is.
   const go = (next: Step) => {
     if (saving === null) {
@@ -152,6 +151,7 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
         course={{ ...course, startAgain: saved.startAgain }}
         heading={title}
         saving={saving !== null}
+        isLive={isLive}
       >
         {step === 'details' ? (
           <DetailsStep at={title} course={course} categories={categories} />
@@ -160,7 +160,7 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
         )}
         {step === 'content' ? <ContentStep {...{ course, saved }} /> : null}
         {step === 'preview' ? (
-          <PreviewStep {...{ values, picture, reading, draft, failed, go, isLive }} />
+          <PreviewStep draft={edit.draft} {...{ values, picture, reading, failed, go, isLive }} />
         ) : null}
       </NoticedBody>
       <StepButtons {...course} {...{ go, saving, save, main, isFirst, isLive }} />

@@ -796,17 +796,26 @@ describe('saving a new course', () => {
     expect(addCourseAction).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the recovered publication before saving the changed details', async () => {
+  it('stops calling a restored course a draft when the save reveals its publication', async () => {
+    const values = { ...EMPTY_FORM, title: 'Price talk' };
+    const sent = { key: crypto.randomUUID(), tries: [values] };
+    keepCourse(ADMIN, { step: 'preview', values, edit: NEW_EDIT, courseId: ID, sent });
     const theirs = aCourse({ id: ID, title: 'Their title', content: null, published: true });
     vi.mocked(addCourseAction).mockResolvedValue({
       kind: 'changed_meanwhile',
       now: seenFormOf(theirs),
     });
-    await toContent();
-    await press(STEP_NAME.preview);
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(await screen.findByText(NEW_COPY.halfSaved)).toBeTruthy();
     await press(/^Save/);
 
     expect(screen.getByRole('alert').textContent).toContain(NEW_COPY.publishedSinceAdded);
+    expect(screen.queryByText(NEW_COPY.halfSaved)).toBeNull();
+    expect(screen.getByText(NEW_COPY.restored)).toBeTruthy();
+    expect(screen.getByRole('link', { name: NEW_COPY.viewCourses }).getAttribute('href')).toBe(
+      '/admin/courses',
+    );
+    expect(button(NEW_COPY.startAgain)).toHaveProperty('disabled', false);
     expect(changeCourseAction).not.toHaveBeenCalled();
     await press(NEW_COPY.saveLive);
     expect(changeCourseAction).toHaveBeenCalledOnce();
