@@ -6,9 +6,21 @@ export interface DrainingHttp {
   startDraining: () => void;
 }
 
+type PendingAnswers = Map<Socket, Set<ServerResponse>>;
+
+/** A disconnected socket may have queued responses whose own close events have not run. */
+function forgetClosedConnections(server: Server, pending: PendingAnswers): void {
+  server.on('connection', (socket) => {
+    socket.once('close', () => {
+      pending.get(socket)?.clear();
+      pending.delete(socket);
+    });
+  });
+}
+
 /** Lets accepted requests finish and stops admitting work on existing sockets. */
 export function drainingHttp(handle: RequestListener): DrainingHttp {
-  const pending = new Map<Socket, Set<ServerResponse>>();
+  const pending: PendingAnswers = new Map();
   let draining = false;
   const server = createServer((request, response) => {
     const { socket } = request;
@@ -34,6 +46,7 @@ export function drainingHttp(handle: RequestListener): DrainingHttp {
     response.once('close', finished);
     handle(request, response);
   });
+  forgetClosedConnections(server, pending);
   const startDraining = () => {
     draining = true;
     for (const answers of pending.values()) {

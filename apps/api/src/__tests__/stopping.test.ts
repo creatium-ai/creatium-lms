@@ -1,6 +1,13 @@
 import { once } from 'node:events';
-import { Agent, get, type IncomingMessage, type RequestListener } from 'node:http';
-import { connect, type AddressInfo } from 'node:net';
+import {
+  Agent,
+  get,
+  type IncomingMessage,
+  type RequestListener,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
+import { connect, type AddressInfo, type Socket } from 'node:net';
 import { afterEach, expect, it, vi } from 'vitest';
 import { drainingHttp } from '../draining-http.js';
 import { fakeMailer } from '../mail/mailer.js';
@@ -107,6 +114,54 @@ it('finishes a busy response and tells the client to use a new connection', asyn
 
 const wireRequest = (path: string) => `GET /${path} HTTP/1.1\r\nHost: localhost\r\n\r\n`;
 
+async function openWire(server: Server): Promise<Socket> {
+  const { port } = server.address() as AddressInfo;
+  const socket = connect({ host: '127.0.0.1', port });
+  ends.push(() => socket.destroy());
+  await once(socket, 'connect');
+  return socket;
+}
+
+it('drops queued responses when the client abruptly closes their socket', async () => {
+  const queued = Promise.withResolvers<{ owner: Socket; response: ServerResponse }>();
+  const { http, server } = await listening((req, response) => {
+    if (req.url === '/queued') {
+      queued.resolve({ owner: req.socket, response });
+    }
+  });
+  const client = await openWire(server);
+  client.write(wireRequest('first') + wireRequest('queued'));
+  const { owner, response } = await queued.promise;
+  const stopped = Promise.withResolvers<void>();
+  owner.once('close', () => {
+    void stopApi({ http, running: runningWork(), stopMail: nothing, mailer: mailServer() }).then(
+      stopped.resolve,
+      stopped.reject,
+    );
+  });
+  client.resetAndDestroy();
+  await stopped.promise;
+
+  expect(response.getHeader('Connection')).toBeUndefined();
+});
+
+it('keeps the socket close listener count stable while reusing a connection', async () => {
+  const sockets = new Set<Socket>();
+  const counts = new Set<number>();
+  const { http, ask } = await listening((req, res) => {
+    sockets.add(req.socket);
+    counts.add(req.socket.listenerCount('close'));
+    res.end('ok');
+  });
+  for (let i = 0; i < 4; i += 1) {
+    expect((await ask()).statusCode).toBe(200);
+  }
+  await stopApi({ http, running: runningWork(), stopMail: nothing, mailer: mailServer() });
+
+  expect(sockets.size).toBe(1);
+  expect(counts.size).toBe(1);
+});
+
 it('drains admitted pipeline responses without starting buffered requests', async () => {
   const [parsed, finish] = [gate(), gate()];
   const handled: string[] = [];
@@ -119,12 +174,9 @@ it('drains admitted pipeline responses without starting buffered requests', asyn
     }
     void finish.passed.then(() => res.end('accepted'));
   });
-  const { port } = server.address() as AddressInfo;
-  const socket = connect({ host: '127.0.0.1', port });
-  ends.push(() => socket.destroy());
+  const socket = await openWire(server);
   let wire = '';
   socket.setEncoding('utf8').on('data', (chunk: string) => (wire += chunk));
-  await once(socket, 'connect');
   const closed = once(socket, 'close');
   socket.write(wireRequest('first') + wireRequest('second') + wireRequest('buffered'));
   await parsed.passed;
