@@ -105,11 +105,11 @@ async function bringIn(
   const { organisationId } = course;
   const deletionSeen = await lastDeletionOf(db, { organisationId, courseId });
   const target = { courseId, deletionSeen, store, log, actor: creatiumCourseActor(course) };
-  const lesson: typeof CREATIUM_LESSON = {
-    ...CREATIUM_LESSON,
-    add: (_db, actor, stored, launch) =>
-      fillCreatiumDraft(db, course, courseId, (tx) =>
+    // In the transaction it is given, so the course is only ready once its files are kept.
+    add: (keeping, actor, stored, launch) =>
+      fillCreatiumDraft(keeping, course, courseId, (tx) =>
         CREATIUM_LESSON.add(tx, actor, stored, launch),
+      ),
       ),
   };
   try {

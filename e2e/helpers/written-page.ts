@@ -6,7 +6,7 @@ import { MOCK_API_PORT } from '../mock-api/personas';
 const MODULES_OF = (courseId: string) =>
   `http://localhost:${MOCK_API_PORT}/courses/${courseId}/modules`;
 
-/** The mock API keeps no written pages, so the test answers for the one of a lesson or an item itself. */
+/** Answer for the empty page referenced by a seeded lesson or library item. */
 async function answerPage(page: Page, pageId: string): Promise<void> {
   await page.route('**/admin-api/lesson-pages/**', async (route) => {
     const isSave = route.request().method() === 'PUT';

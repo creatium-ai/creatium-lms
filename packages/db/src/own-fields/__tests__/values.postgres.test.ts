@@ -36,8 +36,8 @@ describe.skipIf(!url)('a value and its field at one moment', { timeout: 60_000 }
     person = await seedPerson(db, org);
   });
 
-  const give = (on: TestDb, id: string, value: string, who = person) =>
-    updatePerson(on, one, policy('people'), who, { ownFields: [{ id, value }] });
+  const give = (on: TestDb, id: string, value: string, who = person, by = one) =>
+    updatePerson(on, by, policy('people'), who, { ownFields: [{ id, value }] });
   const values = () => ownValuesOf(db, one.organisationId, person, 'all');
 
   it('a deletion waits for a value that is being saved, and then counts it', async () => {
@@ -45,10 +45,10 @@ describe.skipIf(!url)('a value and its field at one moment', { timeout: 60_000 }
     const deletion = await whileChanging(
       pg,
       (other) => give(partOf(other), id, 'a'),
-      () => deleteOwnField(db, two, id, 0),
+      () => deleteOwnField(db, two, id, { revision: 0 }),
     );
     const inUse = [{ name, people: 1 }];
-    expect(deletion).toMatchObject({ ok: false, refused: 'in_use', inUse });
+    expect(deletion).toMatchObject({ ok: false, refused: 'in_use', lost: { people: 1, inUse } });
     expect(await values()).toEqual([{ id, value: 'a' }]);
   });
 
@@ -56,7 +56,7 @@ describe.skipIf(!url)('a value and its field at one moment', { timeout: 60_000 }
     const { id } = await madeField(db, one);
     const saved = await whileChanging(
       pg,
-      (other) => deleteOwnField(partOf(other), two, id, 0),
+      (other) => deleteOwnField(partOf(other), two, id, { revision: 0 }),
       () => give(db, id, 'a'),
     );
     expect(saved).toEqual({ ok: false, refused: 'own_field_gone', ownFields: [id] });
@@ -70,22 +70,25 @@ describe.skipIf(!url)('a value and its field at one moment', { timeout: 60_000 }
       () => changeOwnField(db, two, id, { revision: 0, options: [options[1]] }, RULES),
     );
     const inUse = [{ name: 'A', people: 1 }];
-    expect(change).toMatchObject({ ok: false, refused: 'option_in_use', inUse });
+    expect(change).toMatchObject({ ok: false, refused: 'option_in_use', lost: { inUse } });
     expect((await listOwnFields(db, one.organisationId, 'person')).fields).toMatchObject([
       { options },
     ]);
     expect(await values()).toEqual([{ id, value: options[0].id }]);
   });
 
-  it('of two people who are given one number, the first has it', async () => {
+  it('of two people who are given one text, the first has it', async () => {
     const { id } = await madeField(db, one, { isUnique: true });
     const other = await seedPerson(db, one.organisationId);
+    // By two admins: one admin's second save waits for the first, and then sees the text itself.
     const second = await whileChanging(
       pg,
       (tx) => give(partOf(tx), id, 'A-17'),
-      () => give(db, id, 'a-17', other),
+      () => give(db, id, 'a-17', other, two),
     );
-    expect(second).toMatchObject({ ok: false, refused: 'own_value_taken' });
+    // No field is named: only the database noticed.
+    expect(second).toEqual({ ok: false, refused: 'own_value_taken', ownFields: [] });
+    expect(await ownValuesOf(db, one.organisationId, other, 'all')).toEqual([]);
     expect(await values()).toEqual([{ id, value: 'A-17' }]);
   });
 });
