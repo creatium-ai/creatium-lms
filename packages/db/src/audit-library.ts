@@ -1,10 +1,16 @@
+import {
+  LESSON_FILE_DETAILS,
+  LESSON_FILE_TARGETS,
+  type LessonFileAudit,
+} from './audit-lesson-files.js';
 import { oneOf } from './audit-roles.js';
 
 /** What an author can change on a library item. Only these names are recorded, never the values. */
 const LIBRARY_FIELDS = ['title', 'description', 'content', 'thumbnail'] as const;
 export type LibraryField = (typeof LIBRARY_FIELDS)[number];
 
-export interface LibraryAudit {
+/** The library, and the uploaded files that lessons and library items name. */
+export interface LibraryAudit extends LessonFileAudit {
   'library_item.created': Record<string, never>;
   'library_item.updated': { changed: LibraryField[] };
   'library_item.archived': Record<string, never>;
@@ -20,6 +26,7 @@ export const LIBRARY_DETAILS = {
   }),
   'library_item.archived': none,
   'library_item.restored': none,
+  ...LESSON_FILE_DETAILS,
 };
 
 export const LIBRARY_TARGETS = {
@@ -27,4 +34,5 @@ export const LIBRARY_TARGETS = {
   'library_item.updated': 'library_item',
   'library_item.archived': 'library_item',
   'library_item.restored': 'library_item',
+  ...LESSON_FILE_TARGETS,
 } as const satisfies Record<keyof LibraryAudit, string>;

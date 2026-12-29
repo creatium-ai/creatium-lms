@@ -34,3 +34,20 @@ export function saveContentResult(
         ${RETURNING_ATTEMPT}`,
   );
 }
+
+/** Credits time closed by the launch without changing its progress, completion or events. */
+export async function creditLaunchTime(
+  tx: Transaction,
+  attempt: AttemptState,
+  totalTimeSeconds: number | void,
+): Promise<AttemptState> {
+  if (totalTimeSeconds === undefined || totalTimeSeconds <= attempt.timeSpentSeconds) {
+    return attempt;
+  }
+  const saved = await saveContentResult(tx, attempt.id, {
+    completed: false,
+    progress: null,
+    totalTimeSeconds,
+  });
+  return saved ? { ...attempt, timeSpentSeconds: saved.timeSpentSeconds } : attempt;
+}

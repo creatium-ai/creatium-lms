@@ -14,7 +14,7 @@ import { Room } from './kept.js';
 import { listedOver } from './listed.js';
 import { MANIFEST_NAMES } from './manifests.js';
 import { hasMoreFolders } from './folders.js';
-import { captionsName, foldersOf, pageName, pictureName, videoName } from './names.js';
+import { foldersOf, namedFiles, namedVideos, pageName, pictureName } from './names.js';
 import { type ZipEntry, zipBytes } from './zip-writer.js';
 
 type Sized = Pick<ZipEntry, 'name' | 'size'>;
@@ -35,21 +35,21 @@ const writtenFiles = ({ written: { pages, pictures, bytes } }: CourseContents): 
  * One entry for each file that goes in, `course.json` first. At least as large as what goes in: the
  * text of a page here is never shorter than in the file.
  */
-function sizesOf(contents: CourseContents): Sized[] {
-  const { played, video, uploads } = contents;
+function sizesOf(contents: CourseContents, toolKey?: Buffer): Sized[] {
+  const { played, videos, lessonFiles, uploads } = contents;
   const folders = foldersOf(uploads);
   const course = JSON.stringify(
-    describe(contents, { cover: contents.course.coverVersion ? COVER : undefined }),
+    describe(contents, { toolKey, cover: contents.course.coverVersion ? COVER : undefined }),
   );
   return [
     // Which lessons they are is read later, from the packages.
     { name: COURSE_JSON, size: Buffer.byteLength(course) + played.length * MAX_IDENTIFIER_BYTES },
     ...writtenFiles(contents),
-    ...(video ? [{ name: videoName(video.contentType), size: video.byteSize }] : []),
-    ...(video?.captions ?? []).map(({ language, bytes }) => ({
-      name: captionsName(language),
-      size: bytes,
-    })),
+    ...namedVideos(videos).flatMap(({ file, byteSize, captions }) => [
+      { name: file, size: byteSize },
+      ...captions.map(({ file: name, bytes }) => ({ name, size: bytes })),
+    ]),
+    ...namedFiles(lessonFiles).map(({ file: name, byteSize: size }) => ({ name, size })),
     ...uploads.flatMap(({ storagePrefix, files }) =>
       files.map(({ path, size }) => ({ name: `${folders.get(storagePrefix)}/${path}`, size })),
     ),
@@ -103,9 +103,9 @@ function checkManifests({ uploads }: CourseContents): void {
 }
 
 /** Refuses a course whose file would be larger than what an import takes, before any of it is sent. */
-export function checkSize(contents: CourseContents): void {
+export function checkSize(contents: CourseContents, toolKey?: Buffer): void {
   checkManifests(contents);
-  const sizes = sizesOf(contents);
+  const sizes = sizesOf(contents, toolKey);
   const { maxFiles, maxUploadBytes, maxFileBytes } = COURSE_FILE_LIMITS;
   const [course] = sizes;
   if (course.size > MAX_COURSE_JSON) {
@@ -125,7 +125,7 @@ export function checkSize(contents: CourseContents): void {
 }
 
 /** Counts while the lessons are read, so that no more is read of a course that is too large. */
-export function exportLimits(): CourseLimits {
+export function exportLimits(toolKey?: Buffer): CourseLimits {
   const room = new Room(manifestsTooLarge);
   const files = new Map<string, number>();
   return {
@@ -138,6 +138,6 @@ export function exportLimits(): CourseLimits {
         throw tooLarge();
       }
     },
-    check: checkSize,
+    check: (contents) => checkSize(contents, toolKey),
   };
 }

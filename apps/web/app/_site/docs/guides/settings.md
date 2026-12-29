@@ -20,21 +20,23 @@ On your own server, every setting is a line in one file, `.env`. The full list, 
 
 ## Your look
 
-| Setting             | What it is                                          |
-| ------------------- | --------------------------------------------------- |
-| `LMS_NAME`          | The name beside the menu and in the browser tab     |
-| `LMS_LOGO`          | Your logo for dark backgrounds, as an https address |
-| `LMS_LOGO_ON_LIGHT` | The same logo for light pages                       |
+| Setting             | What it is                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `LMS_NAME`          | The name beside the menu and in the browser tab                                       |
+| `LMS_ICON`          | Browser tab icon for the LMS and Keycloak, as an https address or a path on this site |
+| `LMS_LOGO`          | Your logo for dark backgrounds, as an https address                                   |
+| `LMS_LOGO_ON_LIGHT` | The same logo for light pages                                                         |
 
 See [Name, logo and coach](brand.md) for where each one shows.
 
 ## Your content
 
-| Setting                | What it is                                      |
-| ---------------------- | ----------------------------------------------- |
-| `VIDEO_MAX_BYTES`      | The largest video, in bytes. Empty means 20 GiB |
-| `SCORM_CONTENT_ORIGIN` | A separate address that SCORM courses play from |
-| `LMS_COACH_URL`        | The coach on the learners' home page            |
+| Setting                | What it is                                                       |
+| ---------------------- | ---------------------------------------------------------------- |
+| `VIDEO_MAX_BYTES`      | The largest video, in bytes. Empty means 20 GiB                  |
+| `LESSON_FILE_MAX_MB`   | The largest PDF, Word file or slide deck, in MB. Empty means 100 |
+| `SCORM_CONTENT_ORIGIN` | A separate address that SCORM courses play from                  |
+| `LMS_COACH_URL`        | The coach on the learners' home page                             |
 
 ## Turn things on
 

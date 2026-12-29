@@ -92,13 +92,14 @@ export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
   // A stale request whose item has gone must never leave the editor inert.
   const dialog = dialogFor({ draft, editor, packages });
   const moduleKey = draft[0]?.key ?? '';
+  // A page is written on a screen of its own, with nothing to ask before it.
+  const start = (as: Choice) =>
+    as === 'page' ? editor.write(moduleKey) : editor.ask({ kind: 'add', moduleKey, as });
   return (
     <>
       <S.Editor aria-label={C.editor} inert={dialog !== null}>
         {first ? (
-          <div data-menu={moduleKey}>
-            {first((as) => editor.ask({ kind: 'add', moduleKey, as }), busy)}
-          </div>
+          <div data-menu={moduleKey}>{first(start, busy)}</div>
         ) : (
           <List {...{ draft, editor, busy }} />
         )}

@@ -505,6 +505,46 @@ describe('an answer to an earlier report after a later one failed', () => {
     expect(player.view()).toMatchObject({ retrying: false, waiting: false });
   });
 
+  /** Three requests overlap, and the answer to the latest is lost. */
+  async function failedWithTwoOutstanding() {
+    const player = setUp();
+    player.reporter.wake();
+    await player.pass(EVERY + 5);
+    player.reporter.leaving();
+    await player.pass(5);
+    player.pause();
+    player.reporter.leaving();
+    await player.answerLast(OFFLINE);
+    return player;
+  }
+  // The database may have stored the latest total even though its answer was lost.
+  const STORED = ok({ timeSpentSeconds: EVERY + 10 });
+
+  it('keeps the retry when two earlier answers are still outstanding', async () => {
+    const player = await failedWithTwoOutstanding();
+    await player.answer(STORED);
+    await player.answer(STORED);
+    expect(player.view()).toMatchObject({ retrying: true, waiting: true });
+    await player.pass(2);
+    expect(player.sent.map(({ watchedSeconds }) => watchedSeconds)).toEqual([30, 35, 40, 40]);
+    await player.answer(STORED);
+    expect(player.view()).toMatchObject({ retrying: false, waiting: false });
+  });
+
+  it('queues one retry if the timer runs before the last earlier answer', async () => {
+    const player = await failedWithTwoOutstanding();
+    await player.answer(STORED);
+    await player.pass(2);
+    expect(player.sent).toHaveLength(3);
+
+    await player.answer(STORED);
+    expect(player.sent.map(({ watchedSeconds }) => watchedSeconds)).toEqual([30, 35, 40, 40]);
+    await player.pass(10);
+    expect(player.sent).toHaveLength(4);
+    await player.answer(STORED);
+    expect(player.view()).toMatchObject({ retrying: false, waiting: false });
+  });
+
   it('leaves the later one to be sent when the page goes', async () => {
     const player = await hiddenBesideAReport();
     await player.answer(EARLIER);

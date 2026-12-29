@@ -10,14 +10,17 @@ export const CreatiumKey = z
   .trim()
   .max(1000)
   .regex(/^(?:sk|ck)_live_[\x21-\x7e]{8,}$/, {
-    message: 'Paste the whole Creatium key. It starts with sk_live_',
+    message: 'Paste the whole Creatium key. It starts with sk_live_ or ck_live_',
   });
 
 export const CreatiumKeyBody = z.strictObject({ ...AiKeySeen.shape, key: CreatiumKey });
 export type CreatiumKeyBody = z.infer<typeof CreatiumKeyBody>;
 
 /** What to check. Without `key`, the saved one is checked. */
-export const CreatiumCheckBody = z.strictObject({ key: CreatiumKey.optional() });
+export const CreatiumCheckBody = z.strictObject({
+  ...AiKeySeen.shape,
+  key: CreatiumKey.optional(),
+});
 export type CreatiumCheckBody = z.infer<typeof CreatiumCheckBody>;
 
 /** How the install stands and what is known of the saved key. Never the key. */

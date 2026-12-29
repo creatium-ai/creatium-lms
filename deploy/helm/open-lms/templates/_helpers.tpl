@@ -131,6 +131,7 @@ NEXT_TELEMETRY_DISABLED: "1"
 {{- /* Server-side calls such as /me stay inside the cluster; the NetworkPolicy allows web to api. */}}
 API_BASE_URL: {{ printf "http://%s-api:%v" (include "open-lms.fullname" .root) .root.Values.api.service.port | quote }}
 LMS_NAME: {{ .root.Values.learner.name | quote }}
+LMS_ICON: {{ .root.Values.learner.icon | quote }}
 LMS_LOGO: {{ .root.Values.learner.logo | quote }}
 LMS_LOGO_ON_LIGHT: {{ .root.Values.learner.logoOnLight | quote }}
 LMS_FRONT_PAGE: {{ .root.Values.learner.frontPage.enabled | quote }}
@@ -143,6 +144,15 @@ LMS_COACH_URL: {{ .root.Values.learner.coach.url | quote }}
 LMS_COACH_NAME: {{ .root.Values.learner.coach.name | quote }}
 LMS_COACH_IMAGE: {{ .root.Values.learner.coach.image | quote }}
 LEARNER_THEME: {{ .root.Values.learner.theme | quote }}
+{{- with .root.Values.config.DESKTOP_DOWNLOADS_URL }}
+DESKTOP_DOWNLOADS_URL: {{ . | quote }}
+{{- end }}
+{{- with .root.Values.config.DESKTOP_RELEASE }}
+DESKTOP_RELEASE: {{ . | quote }}
+{{- end }}
+{{- with .root.Values.config.DESKTOP_PUBLIC_KEY }}
+DESKTOP_PUBLIC_KEY: {{ . | quote }}
+{{- end }}
 OIDC_ISSUER: {{ .root.Values.config.OIDC_ISSUER | quote }}
 OIDC_INTERNAL_ISSUER: {{ .root.Values.webInternalIssuer | quote }}
 LMS_WEB_URL: {{ include "open-lms.webUrl" .root | quote }}
@@ -151,6 +161,9 @@ COMPANY_ADDRESSES: {{ . | quote }}
 {{- end }}
 {{- with .root.Values.config.COMPANY_SIGN_UP }}
 COMPANY_SIGN_UP: {{ . | quote }}
+{{- end }}
+{{- range $key, $value := .root.Values.desktopTest }}
+{{ $key }}: {{ $value | quote }}
 {{- end }}
 {{- with .root.Values.config.SCIM_BASE_URL }}
 SCIM_BASE_URL: {{ . | quote }}

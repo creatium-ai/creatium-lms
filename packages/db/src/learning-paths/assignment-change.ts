@@ -80,13 +80,20 @@ export function changeAssignmentDue(
 export function deleteAssignment(
   db: Database,
   actor: PathActor,
-  target: AssignmentOfPath,
-): Promise<'deleted' | 'not_found'> {
+  target: AssignmentOfPath & { dueWas?: DueValues },
+): Promise<'deleted' | 'not_found' | 'due_moved'> {
   return db.transaction(async (tx) => {
     await lockRules(tx, actor.organisationId);
+    const where = ofPath(actor.organisationId, target);
+    if (target.dueWas !== undefined) {
+      const [current] = await tx.select().from(a).where(where).for('update');
+      if (!current || !sameDue(dueOf(current), target.dueWas)) {
+        return current ? 'due_moved' : 'not_found';
+      }
+    }
     const [gone] = await tx
       .delete(a)
-      .where(ofPath(actor.organisationId, target))
+      .where(where)
       .returning({ id: a.id, kind: a.kind, dueAt: a.dueAt, dueDays: a.dueDays });
     if (!gone) {
       return 'not_found';

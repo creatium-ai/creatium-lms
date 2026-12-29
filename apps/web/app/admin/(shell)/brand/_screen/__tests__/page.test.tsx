@@ -19,7 +19,7 @@ vi.mock('../../../../_guard/admin-page', () => ({
 }));
 
 const open = async () => renderInTheme(await (Page as unknown as () => Promise<ReactNode>)());
-const color = () => screen.queryByRole('button', { name: 'Your own color, #7A1F2B' });
+const color = () => screen.queryByRole('button', { name: 'Main color, #7A1F2B' });
 
 afterEach(cleanup);
 
@@ -27,7 +27,15 @@ it('starts from the saved colors', async () => {
   const look = { mainColor: '#7A1F2B', accentColor: '#C2410C' };
   vi.mocked(readBrandToEdit).mockResolvedValue({
     ok: true,
-    data: { look, logo: null, background: null, signIn: null, adminHome: null, theme: null },
+    data: {
+      look,
+      logo: null,
+      background: null,
+      signIn: null,
+      icon: null,
+      adminHome: null,
+      theme: null,
+    },
   } as Awaited<ReturnType<typeof readBrandToEdit>>);
   await open();
   expect(color()).toBeTruthy();

@@ -1,7 +1,7 @@
 import { schema } from '@open-lms/db';
 import { openTestDb, seedCourse, seedEveryTable, seedPerson, seedUnit } from '@open-lms/db/testing';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
-import { type Db, seedThings, storeVideo, type Things } from '../isolation/things.js';
+import { type Db, seedThings, storeFile, storeVideo, type Things } from '../isolation/things.js';
 import { type Reply, send, serverWith } from '../isolation/two-organisations.js';
 import { signedInAs } from '../test-app.js';
 import { type Name, principalOf } from './callers.js';
@@ -55,6 +55,7 @@ export async function openCompany() {
   const outside = await seedOutside(t.db, org);
   const media = memoryMediaStore();
   await storeVideo(t.db, media, things);
+  await storeFile(t.db, media, things);
 
   /**
    * What `who` is answered to each read. The app is a new one each time, because it keeps some

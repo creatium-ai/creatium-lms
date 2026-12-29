@@ -43,6 +43,7 @@ import { Menu } from '@open-lms/maker-ui';
 - Typeahead: typed letters jump to the next matching item; repeating a letter cycles; the query clears after 500ms.
 - Select (click, Enter or Space) runs `onSelect`, closes and returns focus to the trigger first, so a dialog opened from `onSelect` returns there too.
 - Escape closes with focus back on the trigger; an outside click closes without moving focus; Tab closes and moves on.
+- Up to 680px high, and never higher than the window; longer lists scroll. Where it fits neither under nor over the trigger it moves over it.
 - Registers as the top layer while open, so Escape inside a Dialog closes only the menu.
 
 ## Do

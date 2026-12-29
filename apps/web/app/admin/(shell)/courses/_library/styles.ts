@@ -10,6 +10,13 @@ export const Cell = styled('li')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { '&[data-menu] > :first-child': { paddingInlineEnd: 48 } },
 }));
 
+export const WithIcon = styled('span')({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  '& > svg': { flex: 'none' },
+});
+
 /** On the corner of the picture, or at the end of the row on a phone. */
 export const CardMenu = styled('div')(({ theme }) => ({
   position: 'absolute',

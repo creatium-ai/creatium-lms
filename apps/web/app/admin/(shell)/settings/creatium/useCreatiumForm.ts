@@ -9,7 +9,7 @@ export type Doing = CreatiumAction['do'];
 
 /** What an action sends. A check without a typed key is of the saved one. */
 function actionOf(what: Doing, key: string, saved: CreatiumSettings['key']): CreatiumAction {
-  // A key that somebody else saved since is not replaced or removed.
+  // A key that somebody else saved since is not checked, replaced or removed.
   const seenChangedAt = saved?.changedAt ?? 'none';
   switch (what) {
     case 'remove':
@@ -17,7 +17,7 @@ function actionOf(what: Doing, key: string, saved: CreatiumSettings['key']): Cre
     case 'save':
       return { do: what, body: { key, seenChangedAt } };
     case 'check':
-      return { do: what, body: key ? { key } : {} };
+      return { do: what, body: key ? { key } : { seenChangedAt } };
   }
 }
 

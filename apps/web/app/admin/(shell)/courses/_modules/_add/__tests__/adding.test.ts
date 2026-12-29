@@ -4,6 +4,7 @@ import {
   addressError,
   asKind,
   canBeFile,
+  completed,
   nameOfNew,
   setAside,
   settingsText,
@@ -13,6 +14,7 @@ import {
   typedIn,
   type Adding,
 } from '../adding';
+import { withScheme } from '../../../_form/whole-address';
 
 const WATCH = 'https://www.youtube.com/watch?v=abcDEF123_-';
 const FILE = 'https://files.example.org/talk.mp4?signature=ab12';
@@ -76,6 +78,7 @@ describe('the way it is added', () => {
     expect(typed('coach', CODE).format).toBe('embed');
     const asked = startOf('coach', 'embed');
     expect(typedIn(asked, { url: 'https://coach.example.org/call' }).format).toBe('link');
+    expect(typedIn(asked, { url: 'coach.example.org/call' }).format).toBe('link');
     expect(typedIn(asked, { url: 'coach' }).format).toBe('embed');
   });
 
@@ -114,11 +117,51 @@ describe('the microphone and camera', () => {
   );
 });
 
+describe('an address without its https://', () => {
+  it('is not told to add that where something else is wrong with it', () => {
+    const long = `example.org/${'a'.repeat(3000)}`;
+    expect(addressError(typed('link', long), 'Too long')).toBe('Too long');
+    expect(addressError(typed('link', 'guide'), 'Too long')).toBe(E.scheme);
+  });
+
+  const FILES = 'files.example.org';
+
+  it('keeps what its author said of the file, also once the rest is typed', () => {
+    const said = { ...typed('video', `${FILES}/v/12`), isFile: true };
+    expect(canBeFile(completed(said))).toBe(true);
+    expect(shownOf(completed(said))).toMatchObject({ kind: 'video', url: `https://${FILES}/v/12` });
+    expect(typedIn(said, { url: `https://${FILES}/v/12` }).isFile).toBe(true);
+    expect(typedIn(said, { url: `${FILES}/v/13` }).isFile).toBeNull();
+  });
+
+  it.each(['example.org', 'www.example.org/a?b=1', 'example.org:8080/a', 'example.org#top'])(
+    'is made whole: %s',
+    (typed) => expect(withScheme(` ${typed} `)).toBe(`https://${typed}`),
+  );
+
+  it.each([
+    'https://example.org',
+    'ftp://example.org',
+    'javascript:alert(1)',
+    'the guide',
+    'me@example.org',
+    'guide.pdf',
+    'talk.mp4',
+    'intro.webm',
+    'Photo.JPG',
+    'localhost:3000/a',
+    '<iframe src="example.org"></iframe>',
+    '',
+  ])('is left as it was typed where it is something else: %s', (typed) =>
+    expect(withScheme(typed)).toBe(typed),
+  );
+});
+
 describe('the words about it', () => {
   it.each([
     [startOf('coach'), E.link],
     [startOf('coach', 'embed'), E.embed],
-    [typed('coach', 'coach.example.org/call'), E.scheme],
+    [typed('coach', 'call'), E.scheme],
     [typed('coach', '<iframe title="A coach"></iframe>'), E.code],
     [typed('coach', 'ftp://coach.example.org'), 'as it was'],
   ])('say what to do about an address that will not do', (adding, words) => {

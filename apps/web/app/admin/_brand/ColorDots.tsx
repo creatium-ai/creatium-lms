@@ -105,12 +105,14 @@ export interface ColorDotsProps {
   named?: boolean;
   suggestions?: readonly string[];
   onChange: (color: string) => void;
+  onPreview?: (color?: string) => void;
 }
 
 type OwnProps = Omit<ColorDotsProps, 'labelledBy'> & { set: boolean };
 
 /** A "+" until a color of their own is chosen; from then on that color, to open again. */
-function OwnColor({ value, set, logo, disabled, named, onChange }: OwnProps): JSX.Element {
+function OwnColor(props: OwnProps): JSX.Element {
+  const { value, set, logo, disabled, named, onChange, onPreview } = props;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
     <>
@@ -129,7 +131,7 @@ function OwnColor({ value, set, logo, disabled, named, onChange }: OwnProps): JS
       </Own>
       {anchor ? (
         <ColorCard
-          {...{ anchor, value, logo, onChange }}
+          {...{ anchor, value, logo, onChange, onPreview }}
           label={OWN}
           onClose={() => setAnchor(null)}
         />
@@ -140,7 +142,7 @@ function OwnColor({ value, set, logo, disabled, named, onChange }: OwnProps): JS
 
 /** Three colors that go well with the pages, and any other. */
 export function ColorDots(props: ColorDotsProps): JSX.Element {
-  const { labelledBy, value, logo, disabled = false, named = false, onChange } = props;
+  const { labelledBy, value, disabled = false, named = false, onChange } = props;
   const group = useId();
   const dots = props.suggestions?.length
     ? props.suggestions.map((color) => ({ name: color, value: color, shown: color }))
@@ -168,7 +170,7 @@ export function ColorDots(props: ColorDotsProps): JSX.Element {
           </Dot>
         ))}
       </Radios>
-      <OwnColor {...{ value, logo, disabled, named, onChange }} set={!isDot} />
+      <OwnColor {...props} set={!isDot} />
     </Row>
   );
 }

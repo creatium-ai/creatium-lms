@@ -230,9 +230,12 @@ const ROUTES: Route[] = [
     run: (call, parts) =>
       withId(parts, (id) => {
         const person = call.state.people.find((candidate) => candidate.id === id);
-        return person
-          ? { status: 200, body: { ...shown(person), learning: learningNow(call.token, id) } }
-          : failure('not_found');
+        if (!person) {
+          return failure('not_found');
+        }
+        const { teams } = listed(treeNow(call.token), unitsOf(callerOf(call.token)), person);
+        const learning = learningNow(call.token, id);
+        return { status: 200, body: { ...shown(person), learning, teams } };
       }),
   },
   {
@@ -477,6 +480,12 @@ export function permissionsNow(token: string): string[] {
   return Object.hasOwn(PEOPLE, key)
     ? meNow(token, PEOPLE[key as keyof typeof PEOPLE]).permissions
     : [];
+}
+
+/** The company of whoever holds this token. */
+export function companyOf(token: string): string | undefined {
+  const key = token.replace(NONCE, '');
+  return Object.hasOwn(PEOPLE, key) ? PEOPLE[key as keyof typeof PEOPLE].organisationId : undefined;
 }
 
 /** The people and groups routes, which share one organisation per token. */

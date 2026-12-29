@@ -6,6 +6,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { recordChange } from './change-records.js';
+import { type ChangedMeanwhile } from './changed-meanwhile.js';
 import { type CourseRow } from './content-values.js';
 import { courseInScope } from './course-scope.js';
 import { notDeleted } from './not-deleted.js';
@@ -80,7 +81,9 @@ export function changeCover(
     notDeleted,
   );
   return db.transaction(async (tx) => {
-    const [before] = await tx.select().from(courses).where(mine).for('update');
+    // No key update: whoever adds a person holds the company, which this asks for next, while the
+    // rules enrol them in this course.
+    const [before] = await tx.select().from(courses).where(mine).for('no key update');
     if (!before) {
       return undefined;
     }
@@ -117,14 +120,31 @@ export async function putPicture(
   return { coverVersion: row.version, coverPhoto: null, thumbnailUrl: null };
 }
 
-/** Sets or replaces it. */
-export const saveCoursePicture = (
+/** Check the version under the same course lock as the file and storage writes. */
+export async function saveCoursePicture(
   db: Database,
   actor: AuditActor,
   courseId: string,
   picture: NewCoursePicture,
-): Promise<CourseRow | undefined> =>
-  changeCover(db, actor, courseId, (tx) => putPicture(tx, actor.organisationId, courseId, picture));
+  coverVersion?: string | null,
+): Promise<CourseRow | ChangedMeanwhile | undefined> {
+  let changed = false;
+  const saved = await changeCover(db, actor, courseId, async (tx, course) => {
+    if (coverVersion !== undefined && course.coverVersion !== coverVersion) {
+      // The saved upload may have lost its response. A replay must not replace a different file.
+      const stored = await findCoursePicture(tx, actor.organisationId, courseId);
+      changed = !(
+        stored &&
+        stored.version === course.coverVersion &&
+        stored.contentType === picture.contentType &&
+        stored.bytes.equals(picture.bytes)
+      );
+      return {};
+    }
+    return putPicture(tx, actor.organisationId, courseId, picture);
+  });
+  return changed ? { status: 'changed_meanwhile', fields: ['coverVersion'] } : saved;
+}
 
 /** Goes back to the default picture. Nothing changes when none was uploaded. */
 export const removeCoursePicture = (

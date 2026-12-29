@@ -56,6 +56,18 @@ export async function seedCaptions(
   return vtt;
 }
 
+/** What an item is that plays this file. */
+export const fileItem = (videoId: string) =>
+  ({
+    kind: 'video',
+    title: 'Watch the upload',
+    contentUrl: null,
+    videoId,
+    completionRule: 'watched_share',
+    completionPercent: 90,
+    durationSeconds: 600,
+  }) as const;
+
 /** Makes a ready file the course's video. */
 export async function seedCourseFile(db: TestDb, organisationId: string, courseId: string) {
   const video = await seedVideo(db, organisationId, courseId, READY);

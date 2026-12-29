@@ -1,6 +1,5 @@
 import { contentColumns, type CourseContentValues, type CourseRow } from './content-values.js';
 import { written } from './opens-another.js';
-import { sameText } from './same-text.js';
 
 const TEXTS = ['title', 'description', 'objectives', 'category'] as const;
 type TextField = (typeof TEXTS)[number];
@@ -50,7 +49,7 @@ const isSame = (one: Text, other: Text): boolean => plain(one) === plain(other);
 
 /** Letter case tells no two categories apart. */
 const isSameCategory = (one: string | null, other: string | null): boolean =>
-  sameText(one ?? '') === sameText(other ?? '');
+  (one ?? '').toLowerCase() === (other ?? '').toLowerCase();
 
 const isFile = ({ contentUrl }: ContentSeen): boolean => contentUrl === undefined;
 const hasFile = ({ videoId }: CourseRow, seen: string | undefined): boolean =>
@@ -61,7 +60,7 @@ function opens(stored: CourseRow, content: ContentSeen | null): boolean {
   if (content === null) {
     return stored.kind === null;
   }
-  const columns = Object.entries(contentColumns(content));
+  const columns = Object.entries(contentColumns(content)).filter(([key]) => key !== 'ltiParams');
   return (
     (!isFile(content) || hasFile(stored, content.videoId)) &&
     columns.every(
