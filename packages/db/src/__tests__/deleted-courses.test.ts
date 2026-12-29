@@ -71,7 +71,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'files are kept, and counted, for as long as the course can come back': [
     'company-storage.ts companyStorageBytes',
     'company-storage.ts packageBytes',
-    'courses/package-leftovers.ts packageLeftoversOf',
+    // Both the sweep and lost-answer cleanup must count references from restorable courses.
+    'courses/package-leftovers.ts unusedPackageFiles',
     'company-storage.ts replacedBytes',
     'company-storage.ts videoBytes',
     'lesson-pages/copy.ts isPageTaken',
