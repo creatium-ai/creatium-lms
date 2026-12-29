@@ -26,10 +26,11 @@ export async function GET(request: Request, context: { params: Promise<{ platfor
   if (blocked) {
     return blocked;
   }
+  const query = new URL(request.url).searchParams;
   const session = await loadMe();
   if (session.kind !== 'ok') {
     return session.kind === 'signed_out'
-      ? downloadRefusal(request, session.kind, false)
+      ? downloadRefusal(request, session.kind, query.get('from') === 'admin')
       : unavailable(403);
   }
   const admin = decidePage(session, entryByKey('general')).kind === 'allow';
@@ -38,7 +39,6 @@ export async function GET(request: Request, context: { params: Promise<{ platfor
   if (!files || !supported(platform)) {
     return downloadAnswer(request, unavailable(404), admin);
   }
-  const query = new URL(request.url).searchParams;
   const refusal = checkDownload(query, session.me);
   if (refusal) {
     return downloadAnswer(request, refusal, admin);

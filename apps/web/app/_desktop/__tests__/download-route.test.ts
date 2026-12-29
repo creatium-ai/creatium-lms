@@ -24,11 +24,7 @@ it.each(['windows', 'apple', 'intel'] as const)(
     const response = await get(platform, id + '&url=https://wrong.example.org');
     expect(mirror).toHaveBeenCalledWith(
       files.base + files[platform].name,
-      expect.objectContaining({
-        redirect: 'error',
-        cache: 'no-store',
-        credentials: 'omit',
-      }),
+      expect.objectContaining({ redirect: 'error', cache: 'no-store', credentials: 'omit' }),
     );
     expect(Object.fromEntries(response.headers)).toMatchObject({
       'content-type': 'application/octet-stream',
@@ -36,7 +32,8 @@ it.each(['windows', 'apple', 'intel'] as const)(
       'cache-control': 'private, no-store',
       'x-content-type-options': 'nosniff',
     });
-    expect(filename(response)).toMatch(/^Example-School-lms1[.]/);
+    const prefix = { windows: '', apple: 'Apple-', intel: 'Intel-' }[platform];
+    expect(filename(response).startsWith(prefix + 'Example-School-lms1.')).toBe(true);
     expect(downloadAddress(filename(response), platform === 'windows' ? 'exe' : 'dmg')).toBe(
       'https://learn.example.org/my-school',
     );
@@ -116,11 +113,14 @@ const browser = (accept = 'text/html,application/xhtml+xml,*/*;q=0.8') =>
 
 it('offers sign-in only for an ended session on a same-origin page', async () => {
   vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
-  const response = await browser();
+  const response = await get('windows', id + '&from=//other.example.org', undefined, 'text/html');
   expect(response.status).toBe(403);
   const page = await response.text();
   expect(page).toContain('Sign in again to download the app.');
   expect(page).toContain('href="/auth/sign-in?returnTo=%2Fsettings%2Fdesktop"');
+  const admin = await get('windows', id + '&from=admin', undefined, 'text/html');
+  const login = await admin.text();
+  expect(login).toContain('href="/auth/sign-in?returnTo=%2Fadmin%2Fsettings%2Fgeneral%2Fdesktop"');
   expect(await (await get()).text()).toBe('');
   const other = await get('windows', id, undefined, 'text/html', 'cross-site');
   expect(other.status).toBe(403);

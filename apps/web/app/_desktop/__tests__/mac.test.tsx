@@ -23,7 +23,7 @@ it.each([undefined, '', 'unknown'])('offers both Mac chips equally for hint %s',
   if (platform === 'phone' || platform === 'app') {
     throw new Error('Expected a desktop');
   }
-  render(<Files platform={platform} files={files} company="team" />);
+  render(<Files platform={platform} files={files} company="team" admin />);
   const apple = screen.getByRole('link', { name: /Apple chip/ });
   const intel = screen.getByRole('link', { name: /Intel chip/ });
   expect(apple.parentElement).toBe(intel.parentElement);
@@ -34,7 +34,7 @@ it.each([undefined, '', 'unknown'])('offers both Mac chips equally for hint %s',
   const links = { apple, intel, windows };
   for (const platform of ['apple', 'intel', 'windows'] as const) {
     expect(links[platform].getAttribute('href')).toBe(
-      `/learner-api/desktop/${platform}?company=team&sha256=${files[platform].sha256}`,
+      `/learner-api/desktop/${platform}?company=team&sha256=${files[platform].sha256}&from=admin`,
     );
   }
   expect(screen.getAllByRole('link')).toHaveLength(3);

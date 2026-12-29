@@ -104,7 +104,7 @@ function Choices({ platform, files, company, address, link, admin, canEmail }: A
   }
   return (
     <>
-      <Files files={files} platform={platform} company={company.id} />
+      <Files files={files} platform={platform} company={company.id} admin={admin} />
       {address ? (
         <a className={s.openApp} href={'yourlms://setup?site=' + encodeURIComponent(address)}>
           Open the app

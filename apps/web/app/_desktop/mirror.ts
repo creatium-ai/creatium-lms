@@ -73,7 +73,7 @@ export async function fromMirror(
       return unavailable(502);
     }
     const stream = response.body.pipeThrough(verifiedFile(release.version, file), { signal });
-    return new Response(stream, { headers: attachment(name, home, file) });
+    return new Response(stream, { headers: attachment(name, home, file, platform) });
   } catch {
     return unavailable(502);
   }

@@ -41,13 +41,16 @@ export async function desktopHome(id: string) {
   return slug.success ? setupAddress(origin + '/' + slug.data) : null;
 }
 
+const prefixes = { windows: '', apple: 'Apple-', intel: 'Intel-' };
+
 export function attachment(
   name: string | null,
   home: string | null,
   file: { name: string; bytes: number },
+  platform: keyof typeof prefixes = 'windows',
 ) {
   const extension = file.name.endsWith('.exe') ? 'exe' : 'dmg';
-  const custom = home && downloadName(name ?? 'LMS', home, extension);
+  const custom = home && downloadName(prefixes[platform] + (name ?? 'LMS'), home, extension);
   const fallback = downloadAddress(file.name, extension) ? 'LMS-Setup.' + extension : file.name;
   return {
     ...cache,

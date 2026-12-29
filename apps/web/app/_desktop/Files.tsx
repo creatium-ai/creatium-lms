@@ -107,16 +107,21 @@ export function Files({
   files,
   company,
   platform,
+  admin,
 }: {
   files: FilesForDisplay | TestApp;
   company: string;
   platform: Computer;
+  admin: boolean;
 }) {
   if ('test' in files) {
     return <TestFile files={files} company={company} />;
   }
   const download: Download = (id) => {
     const query = new URLSearchParams({ company, sha256: files[id].sha256 });
+    if (admin) {
+      query.set('from', 'admin');
+    }
     return '/learner-api/desktop/' + id + '?' + query;
   };
   const main = platform === 'other' || platform === 'mac' ? null : platform;
