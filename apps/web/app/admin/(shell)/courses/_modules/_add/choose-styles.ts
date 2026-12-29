@@ -7,7 +7,7 @@ export const Chooser = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: 12,
   [theme.breakpoints.down('sm')]: {
-    gridTemplateColumns: 'repeat(2,minmax(0,1fr))',
+    gridTemplateColumns: 'repeat(3,minmax(0,1fr))',
     '& > ul, & > p, & > div > span': { gridColumn: '1/-1' },
   },
 }));

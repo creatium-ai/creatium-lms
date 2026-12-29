@@ -9,7 +9,7 @@ import {
   fetchLibraryItem,
   type LibraryItem,
 } from '../../../../_api/library';
-import { failureOf, type Failure } from '../_actions/outcome';
+import { failureOf, goneFile, type Failure } from '../_actions/outcome';
 import { checkItem, errorsOfPaths, type ItemErrors, type ItemValues } from './item-form';
 import { LIBRARY_PATH, MOST_NAMES } from './library-state';
 import { toLibraryCard, type LibraryCard } from './load';
@@ -28,6 +28,8 @@ const Text = z.string().max(20_000);
 const Values = z.strictObject({
   kind: LibraryKind.exclude(['page', 'lti']),
   url: Text,
+  // A form that was opened before files could be added sends none.
+  fileId: Text.default(''),
   targetId: Text,
   minutes: Text,
   seconds: Text,
@@ -199,6 +201,9 @@ export async function addItem(input: unknown, before?: unknown): Promise<AddItem
   if (answer.ok) {
     revalidatePath(LIBRARY_PATH);
     return addedAs(answer.data, values.data, earlier.data);
+  }
+  if (goneFile(answer) !== undefined) {
+    return { kind: 'file_gone', title: null };
   }
   return answer.kind === 'invalid'
     ? { kind: 'invalid', errors: errorsOfPaths(answer.paths, values.data.kind) }

@@ -82,7 +82,8 @@ async function changeCoverIn(
     eq(courses.organisationId, organisationId),
     notDeleted,
   );
-  const [before] = await tx.select().from(courses).where(mine).for('update');
+  // No key update: enrolment may hold the company before referencing this course.
+  const [before] = await tx.select().from(courses).where(mine).for('no key update');
   if (!before) {
     return undefined;
   }

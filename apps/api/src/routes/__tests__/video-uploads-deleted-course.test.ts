@@ -1,9 +1,9 @@
 import { Readable } from 'node:stream';
-import { Course } from '@open-lms/contracts';
+import { Course, CourseModules } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { seedCourse, stored } from '@open-lms/db/testing';
+import { seedCourse, seedItem, seedModule, stored } from '@open-lms/db/testing';
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { mp4 } from '../../videos/probe/__tests__/media-bytes.js';
@@ -33,9 +33,9 @@ afterAll(() => w.close());
 
 const complete = (uploadId: string, by = author) =>
   by.call('post', `/video-uploads/${uploadId}/complete`);
-async function uploaded(by = author): Promise<string> {
+async function uploaded(by = author, place = ''): Promise<string> {
   const upload = { fileName: 'a.mp4', byteSize: FILM.length };
-  const started = await by.call('post', `/courses/${courseId}/video-uploads`, upload);
+  const started = await by.call('post', `/courses/${courseId}${place}/video-uploads`, upload);
   const { uploadId } = started.body as { uploadId: string };
   const type = 'application/octet-stream';
   expect((await by.upload(`/video-uploads/${uploadId}/parts/1`, FILM, type)).status).toBe(200);
@@ -131,4 +131,57 @@ it('logs a file that is left behind, and gives the same answer', async () => {
       error: 'connection reset',
     }),
   );
+});
+
+describe('a video for a lesson', () => {
+  let itemId: string;
+  let places: string[];
+  beforeEach(async () => {
+    const module = await seedModule(w.db, { organisationId: w.org, courseId });
+    itemId = await seedItem(w.db, module);
+    places = [`/modules/${module.id}`, `/items/${itemId}`];
+  });
+  const itemsNow = async () => {
+    const { body } = await author.call('get', `/courses/${courseId}/modules`);
+    return CourseModules.parse(body).modules.flatMap(({ items }) => items);
+  };
+
+  it('is given up with its course, and does not come back with it', async () => {
+    for (const place of places) {
+      const old = await uploaded(author, place);
+      onceJoined(deletedAndRestored);
+      const late = await complete(old);
+      expect(late.status).toBe(404);
+      expect(late.body).toMatchObject({ error: { message: expect.stringMatching(/given up/) } });
+      expect(await itemsNow()).toMatchObject([{ id: itemId, content: { kind: 'link' } }]);
+      await tenMinutesLater(old);
+      await sweep();
+      expect(isStored(old)).toBe(false);
+    }
+  });
+
+  it('leaves no file behind when storage wrote it after the sweep was there', async () => {
+    for (const place of places) {
+      const old = await uploaded(author, place);
+      joinedAfterTheSweep(old);
+      expect((await complete(old)).status).toBe(404);
+      expect(isStored(old)).toBe(false);
+    }
+  });
+
+  it('leaves no file behind, too, when its place is gone and the upload was ended', async () => {
+    const old = await uploaded(author, places[1]);
+    onceJoined(async () => {
+      const { revision } = CourseModules.parse(
+        (await other.call('get', `/courses/${courseId}/modules`)).body,
+      );
+      const modules = [{ title: 'Another', items: [] }];
+      await other.call('put', `/courses/${courseId}/modules`, { revision, modules });
+    });
+    const late = await complete(old);
+    expect(late.status).toBe(404);
+    expect(late.body).toMatchObject({ error: { message: expect.stringMatching(/item/) } });
+    await sweep();
+    expect(isStored(old)).toBe(false);
+  });
 });

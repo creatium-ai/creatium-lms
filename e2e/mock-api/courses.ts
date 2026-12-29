@@ -2,14 +2,17 @@
  * The courses the mock API knows and who starts out enrolled in what. The shapes come from the
  * shared contracts, so a mock that drifts from the real API fails type-check.
  */
-import type { AttemptProgress, CourseContent, Stretch, VideoFile } from '@open-lms/contracts';
+import type { AttemptProgress, CourseContent, Stretch } from '@open-lms/contracts';
 import {
+  fileCourses,
+  filmedCourses,
   linkedCourses,
   moduleCourses,
   pathModuleCourses,
   sampleCourses,
 } from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
+import { uploadedFile } from './uploaded-file.ts';
 
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
 
@@ -38,6 +41,8 @@ export interface MockAttempt extends AttemptProgress {
   seen?: Stretch[];
   /** The time spent before its file was replaced, which counts nothing in the new one. */
   spentBefore?: number;
+  /** The launch during which its file was replaced, if one did. */
+  replacedDuring?: string | null;
   /** The latest launch: a report from any other changes nothing. */
   launchId: string | null;
   /** The uploaded file the place belongs to; null before one has played. */
@@ -80,16 +85,6 @@ const video = (url: string, durationSeconds: number, completionPercent: number):
   file: null,
   durationSeconds,
   completionPercent,
-});
-
-/** An uploaded file: a real one minute WebM, whatever its id. */
-export const uploadedFile = (videoId: string): VideoFile => ({
-  videoId,
-  fileName: 'using-a-ladder.webm',
-  byteSize: 4940,
-  contentType: 'video/webm',
-  durationSeconds: 60,
-  uploadedAt: '2026-12-01T09:00:00.000Z',
 });
 
 export const COURSE_IDS = {
@@ -389,11 +384,12 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'busy-learner': many,
   'path-learner': onPaths,
   'long-path-learner': many,
-  'video-learner': () => [enrolled(1, COURSES.stepladder)],
+  'video-learner': () => [enrolled(1, COURSES.stepladder), ...filmedCourses()],
   'package-learner': packages,
   'modules-learner': moduleCourses,
   'sample-learner': sampleCourses,
   'linked-learner': linkedCourses,
+  'files-learner': fileCourses,
   'modules-path-learner': pathModuleCourses,
   'newer-api': () => [enrolled(1, NEWER), enrolled(2, COURSES.fire)],
 };

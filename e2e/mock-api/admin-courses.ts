@@ -23,6 +23,7 @@ import {
   canOpen,
   copyModules,
   counted,
+  coursesPlaying,
   isDivided,
   publishedUnseen,
   readModules,
@@ -315,9 +316,15 @@ function withCourse(call: Call, id: string | undefined, run: (course: Course) =>
 export const courseNow = (token: string, id: string): Course | undefined =>
   stateFor(token).courses.find((course) => course.id === id);
 
+/** In how many courses a video is a lesson. A deleted one keeps its modules, and does not count. */
+const playedIn = (token: string, { content }: Course): number =>
+  coursesPlaying(token, content).filter((id) => courseNow(token, id)).length;
+
 // The courses that play an uploaded video are in the library too.
 readUploadsWith((token) =>
-  stateFor(token).courses.filter(({ content }) => content?.kind === 'video' && content.file),
+  stateFor(token)
+    .courses.filter(({ content }) => content?.kind === 'video' && content.file)
+    .map((course) => ({ course, usedInCourses: playedIn(token, course) })),
 );
 
 const isStarted = ({ state }: Call, { id }: Course): boolean =>
@@ -428,6 +435,11 @@ function change(call: Call, course: Course): Answer {
   return ok(counted(call.token, Object.assign(course, next)));
 }
 
+type AfterDelete = (token: string, id: string) => void;
+let afterDelete: AfterDelete | undefined;
+/** What else goes with a course. The uploads read this file, so it cannot read theirs. */
+export const whenDeleted = (run: AfterDelete): void => void (afterDelete = run);
+
 /** As in the real API: a course that anyone was ever enrolled in stays, also after they left it. */
 function deleteCourse({ token, state }: Call, course: Course): Answer {
   const { id } = course;
@@ -438,6 +450,7 @@ function deleteCourse({ token, state }: Call, course: Course): Answer {
   state.deleted.unshift(deletedOf(counted(token, course), rules));
   state.rules = state.rules.filter((rule) => rule.courseId !== id);
   state.courses = state.courses.filter((one) => one.id !== id);
+  afterDelete?.(token, id);
   return ok({ id });
 }
 

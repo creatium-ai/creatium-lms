@@ -81,6 +81,12 @@ export const ProgressReportBody = z.strictObject({
    * progress. A page from before this leaves it out, and then all its play time counts.
    */
   seen: z.array(Stretch).max(MAX_SENT_STRETCHES).optional(),
+  /**
+   * The `playback.videoId` this player shows. A report of a file the attempt no longer plays counts
+   * for nothing, and is answered with the attempt as it is. So is one that leaves this out, once
+   * the file was replaced since the launch: it could be of either.
+   */
+  videoId: z.guid().optional(),
 });
 export type ProgressReportBody = z.infer<typeof ProgressReportBody>;
 
@@ -312,19 +318,3 @@ export type LearnerProgress = z.infer<typeof LearnerProgress>;
 
 export const CourseProgress = pageOf(LearnerProgress);
 export type CourseProgress = z.infer<typeof CourseProgress>;
-
-/** One course a person is or was enrolled in, and how far they are. */
-export const PersonCourse = LearnerProgress.omit({
-  userId: true,
-  displayName: true,
-  email: true,
-  status: true,
-  byHand: true,
-  ownDueAt: true,
-}).extend({
-  course: ReportCourse.omit({ learners: true, completed: true }),
-});
-export type PersonCourse = z.infer<typeof PersonCourse>;
-
-export const PersonCourseList = pageOf(PersonCourse);
-export type PersonCourseList = z.infer<typeof PersonCourseList>;

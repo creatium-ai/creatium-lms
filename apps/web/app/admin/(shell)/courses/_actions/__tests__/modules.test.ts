@@ -6,7 +6,7 @@ import { theModules } from '../../../../../../test/modules';
 import type { Course } from '../../../../../_api/course-shape';
 import { saveModules } from '../../../../../_api/course-modules';
 import { fetchCourses } from '../../../../../_api/courses';
-import { notInLibrary, toolRefused, toolsOff } from '../../_copy/reasons';
+import { fileGone, notInLibrary, pageChanged, toolRefused, toolsOff } from '../../_copy/reasons';
 import { contentFailure } from '../../_modules/content-copy';
 import { findUnanswered, saveCourseModules } from '../modules';
 
@@ -55,6 +55,35 @@ describe('saving the modules', () => {
     const result = await saveCourseModules(COURSE_ID, sent);
     expect(result).toEqual({ kind: 'not_in_library', title: 'Old talk' });
     expect(notInLibrary('Old talk')).toContain('“Old talk” is no longer in the library');
+  });
+
+  it('names the lesson whose file is no longer kept', async () => {
+    const paths = ['modules.0.items.1.content.fileId'];
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'not_found', paths });
+    const content = { kind: 'file', fileId: COURSE_ID };
+    const items = ['Guide', 'Price list'].map((title) => ({ title, content }));
+    const sent = { revision: 4, modules: [{ title: 'One', items }] };
+    const result = await saveCourseModules(COURSE_ID, sent);
+    expect(result).toEqual({ kind: 'file_gone', title: 'Price list' });
+    expect(fileGone('Price list')).toContain('“Price list”');
+  });
+
+  it('names the page that was changed since the file for it was uploaded', async () => {
+    const path = 'modules.0.items.0.content.fileId';
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'page_changed', path });
+    const items = [{ title: 'Price list', content: { kind: 'file', fileId: COURSE_ID } }];
+    const sent = { revision: 4, modules: [{ title: 'One', items }] };
+    const answer = await saveCourseModules(COURSE_ID, sent);
+    expect(answer).toEqual({ kind: 'page_changed', title: 'Price list' });
+    const said = contentFailure({ kind: 'page_changed', title: 'Price list' }, false);
+    expect(said).toBe(`Nothing was saved. ${pageChanged('Price list')}`);
+    expect(said).toContain('upload it again');
+  });
+
+  it('says that the course is gone when nothing else is named', async () => {
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'not_found' });
+    const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
+    expect(result).toEqual({ kind: 'gone' });
   });
 });
 

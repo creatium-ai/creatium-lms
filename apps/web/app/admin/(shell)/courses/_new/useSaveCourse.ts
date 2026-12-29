@@ -15,7 +15,8 @@ import { useIsLeft } from '../_modules/useIsLeft';
 import { useLive } from '../_modules/useLive';
 import type { PackageHost } from '../_modules/usePackageItem';
 import { NEW_COPY } from './new-copy';
-import { saveCourse, type CourseEnd, type SavePart } from './save-course';
+import type { CourseEnd, SavePart } from './course-end';
+import { saveCourse } from './save-course';
 import type { NewCourseState } from './useNewCourse';
 
 /** The two ways a new course is finished. */
@@ -29,6 +30,8 @@ export type SaveProblem =
       kind: 'refused';
       problem: Problem;
       part: SavePart;
+      /** Lessons that have to be uploaded again, by name. */
+      lost?: readonly string[];
     };
 
 const LOST = { kind: 'unreachable' } as const;
@@ -58,7 +61,7 @@ const problemOf = (end: Exclude<CourseEnd, Saved>): SaveProblem => {
   }
   return end.kind === 'invalid'
     ? { kind: 'refused', problem: CONFLICT, part: 'creation' }
-    : { kind: 'refused', problem: end.failure, part: end.part };
+    : { kind: 'refused', problem: end.failure, part: end.part, lost: end.lost };
 };
 
 const NOTHING = () => undefined;
@@ -136,6 +139,8 @@ function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<ty
     },
     take: (stored) => course.markEdit(editOf(stored)),
     read: readStored,
+    // What is left half sent is on the course's own content page, and not on this one.
+    refresh: NOTHING,
   };
   return packages;
 }

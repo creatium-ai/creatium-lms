@@ -224,7 +224,7 @@ describe('a whole move from one LMS to another', () => {
   it('clears up after a cancel, once the server that copies writes nothing any more', async () => {
     const { to, ownId, id } = lmses;
     const others = ['videos/of-somebody-else/a', `videos/${ownId}/a`];
-    const its = ['videos', 'scorm', 'cmi5'].map((kind) => `${kind}/${id}/early`);
+    const its = ['videos', 'scorm', 'cmi5', 'lesson-files'].map((kind) => `${kind}/${id}/early`);
     for (const key of [...others, ...its]) {
       await put(key);
     }
@@ -350,7 +350,7 @@ describe('a whole move from one LMS to another', () => {
     await setWorker({ arrivingId: id, workerUntil: new Date(0) });
     await look();
     expect(await isOpenHere()).toBe(true);
-    expect(seen).toEqual([true, true, true]);
+    expect(seen).toEqual([true, true, true, true]);
     expect(ownFiles()).toEqual([]);
   });
 

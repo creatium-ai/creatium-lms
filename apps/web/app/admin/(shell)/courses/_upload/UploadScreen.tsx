@@ -9,16 +9,19 @@ import { coursePath } from '../_course/model';
 import { StorageText } from '../_deleted/StorageText';
 import { Page } from '../_form/styles';
 import { COURSES_PATH } from '../_list/list-state';
+import { startUpload } from './api';
 import { AskLive } from './AskLive';
 import { useCloseWarning, useHeldBack, useHeldLinks, useScreenOn } from './browser';
+import { CancelQuestion } from './CancelQuestion';
 import { Choosing, saidOf } from './Choosing';
-import type { DeskState, Stage, UploadDesk } from './desk';
-import { uploadAt } from './desk-state';
+import type { DeskState, UploadDesk } from './desk';
+import { canCancel, uploadAt } from './desk-state';
 import { Done } from './Done';
 import { OpenUploads } from './OpenUploads';
 import { Sending } from './Sending';
 import { UPLOAD_COPY as C } from './upload-copy';
 import { useDesk } from './useDesk';
+import { useSameFile } from './useSameFile';
 
 export interface UploadScreenProps {
   course: { id: string; title: string; published: boolean };
@@ -45,7 +48,8 @@ function Header({ course, has }: Omit<UploadScreenProps, 'open'>): JSX.Element {
   );
 }
 
-function useQuestions(desk: UploadDesk, stage: Stage) {
+function useQuestions(desk: UploadDesk, state: DeskState) {
+  const { stage } = state;
   const router = useRouter();
   const [leaving, setLeaving] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -67,18 +71,10 @@ function useQuestions(desk: UploadDesk, stage: Stage) {
         onClose={() => setLeaving(null)}
         onConfirm={() => router.push(leaving ?? COURSES_PATH)}
       />
-      <ConfirmDialog
-        open={cancelling !== null}
-        tone="danger"
-        title={C.cancelTitle}
-        message={C.cancelBody}
-        confirmLabel={C.cancel}
-        cancelLabel={C.keep}
+      <CancelQuestion
+        uploadId={canCancel(state, cancelling) ? cancelling : null}
+        onCancel={(id) => void desk.cancel(id)}
         onClose={() => setCancelling(null)}
-        onConfirm={() => {
-          void desk.cancel(cancelling ?? '');
-          setCancelling(null);
-        }}
       />
     </>
   );
@@ -120,7 +116,9 @@ function Current(props: {
     );
   }
   if (stage.kind !== 'sending' && stage.kind !== 'paused') {
-    return <Choosing desk={desk} state={state} />;
+    return (
+      <Choosing desk={desk} state={state} note={state.open.length > 0 ? C.lastWins : undefined} />
+    );
   }
   return (
     <Sending
@@ -134,16 +132,23 @@ function Current(props: {
 
 /** Uploads a video into a course, or a new file in place of the one it has. */
 export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenProps): JSX.Element {
-  const { desk, state } = useDesk(course, open);
+  const { desk, state } = useDesk(
+    { start: (body) => startUpload({ courseId: course.id }, body) },
+    open,
+    course,
+  );
   const { stage, problem } = state;
-  const { questions, askCancel } = useQuestions(desk, stage);
-  const others = state.open.filter(({ uploadId }) => uploadId !== uploadAt(stage)?.uploadId);
+  const { questions, askCancel } = useQuestions(desk, state);
+  const at = uploadAt(stage);
+  const picker = useSameFile(desk);
+  const isBusy = at !== null || stage.kind === 'starting';
+  const others = state.open.filter(({ uploadId }) => uploadId !== at?.uploadId);
   const known = { ...course, published: course.published || state.live === true };
   return (
     <Page>
       <Header course={course} has={has} />
       {stage.kind === 'done' ? null : <Ahead course={known} has={has} hasCaptions={hasCaptions} />}
-      {problem !== null && uploadAt(stage) ? (
+      {problem !== null && at ? (
         <div role="alert">
           <Notice tone="warning">
             <StorageText>{problem}</StorageText>
@@ -151,7 +156,13 @@ export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenPro
         </div>
       ) : null}
       <Current desk={desk} state={state} onCancel={askCancel} />
-      <OpenUploads uploads={others} onCancel={askCancel} />
+      <OpenUploads
+        uploads={others}
+        onGoOn={picker.ask}
+        canGoOn={() => !isBusy}
+        onCancel={askCancel}
+      />
+      {picker.input}
       <VisuallyHidden role="status">{saidOf(state)}</VisuallyHidden>
       {questions}
     </Page>

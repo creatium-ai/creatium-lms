@@ -666,6 +666,20 @@
       "when": 1798549978853,
       "tag": "0096_lesson_page_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798553456067,
+      "tag": "0097_module_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798554258729,
+      "tag": "0098_lesson_files",
+      "breakpoints": true
     }
   ]
 }

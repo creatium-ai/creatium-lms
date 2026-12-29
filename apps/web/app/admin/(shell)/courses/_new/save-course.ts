@@ -1,5 +1,4 @@
 import type { PictureBody } from '@open-lms/contracts';
-import type { CourseModules } from '../../../../_api/course-shape';
 import {
   addCourseAction,
   findUnansweredAction,
@@ -9,15 +8,13 @@ import {
 } from '../_actions/actions';
 import type { SaveResult } from '../_actions/change';
 import type { FoundResult } from '../_actions/modules';
-import type { Failure } from '../_actions/outcome';
 import { withPhoto } from '../_cover/picture';
 import { shownOfMet } from '../_form/course-met';
-import type { FieldErrors, FormValues } from '../_form/course-form';
+import type { FormValues } from '../_form/course-form';
 import type { SeenForm } from '../_form/seen-form';
-import type { TheirChanges } from '../_form/their-changes';
-import { asNew, editOf, isStored, type Edit } from '../_modules/edit';
-import type { Clashes } from '../_modules/merge';
+import { asNew, editOf, isStored, lostWith, type Edit } from '../_modules/edit';
 import { saveEdit } from '../_modules/save-edit';
+import type { CourseEnd } from './course-end';
 import { adoptUntouched } from './draft-retry';
 import { keyedTry } from './kept-course';
 import { sendDetails } from './save-details';
@@ -37,17 +34,6 @@ export interface CourseToSave extends Omit<KeptCourseState, 'restored' | 'startA
   /** The course of an earlier try that somebody else has changed, once one was found. */
   met: { current: SeenForm | null };
 }
-
-export type SavePart = 'creation' | 'details' | 'lessons' | 'picture';
-
-export type CourseEnd =
-  | { kind: 'saved'; id: string; modules: CourseModules | null }
-  | { kind: 'invalid'; errors: FieldErrors }
-  /** Someone else changed the course in between. Nothing of this side is lost, or saved yet. */
-  | { kind: 'merged'; clashes: Clashes }
-  /** The course of an earlier try was changed by somebody else: it is shown, and not saved. */
-  | { kind: 'met'; theirs: TheirChanges; published?: true }
-  | { kind: 'refused'; failure: Failure; part: SavePart };
 
 const LOST = { kind: 'unreachable' } as const;
 
@@ -148,10 +134,12 @@ async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd 
     return { kind: 'refused', failure: result, part: 'details' };
   }
   // Nothing is known of what is stored now: the next try reads it again and compares.
-  course.met.current = null;
+  if (result.kind !== 'category_moved') {
+    course.met.current = null;
+  }
   if (result.kind === 'gone') {
     startAnew(course);
-    return { kind: 'refused', failure: result, part: 'creation' };
+    return { kind: 'refused', failure: result, part: 'creation', lost: lostWith(course.edit) };
   }
   const failure = result.kind === 'changed_meanwhile' ? LOST : result;
   return { kind: 'refused', failure, part: 'details' };
@@ -208,8 +196,14 @@ function notMade(course: CourseToSave, result: Exclude<Made, { id: string }>): C
   if (result.kind === 'invalid') {
     return result;
   }
-  const isThere = course.courseId !== null && result.kind !== 'gone';
-  return { kind: 'refused', failure: result, part: isThere ? 'details' : 'creation' };
+  if (result.kind === 'gone') {
+    return { kind: 'refused', failure: result, part: 'creation', lost: lostWith(course.edit) };
+  }
+  return {
+    kind: 'refused',
+    failure: result,
+    part: course.courseId === null ? 'creation' : 'details',
+  };
 }
 
 /**
