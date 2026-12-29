@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -29,6 +29,7 @@ const OPENED: BrandView = {
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 const THEMES = [
@@ -62,6 +63,40 @@ const publishAll = async () => {
 
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
+
+it('resets only the icon seen before publishing, even after a color save reveals a new icon', async () => {
+  const version = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
+  const brand = { ...OPENED, look: BLACK, icon: '/icon?v=new', iconVersion: 'new' };
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand });
+  vi.mocked(changePictureAction).mockResolvedValue({ kind: 'icon_changed' });
+  renderInTheme(screenOf({ ...OPENED, icon: `/icon?v=${version}`, iconVersion: version }));
+  await press(resetNameOf('icon'));
+  await userEvent.click(radio('Black'));
+  await press(COPY.publish);
+  await waitFor(() => expect(changePictureAction).toHaveBeenCalledWith('icon', null, version));
+  expect(screen.getByRole('alert').textContent).toContain('Reload');
+  expect(screen.getByRole('alert').textContent).toContain('Some changes were saved');
+  await press(COPY.publish);
+  await waitFor(() => expect(changePictureAction).toHaveBeenCalledTimes(2));
+  expect(changePictureAction).toHaveBeenLastCalledWith('icon', null, version);
+});
+
+it('keeps the original version while an icon file is being read across another save', async () => {
+  const version = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
+  const pending = Promise.withResolvers<typeof BODY>();
+  const brand = { ...OPENED, look: BLACK, icon: '/icon?v=new', iconVersion: 'new' };
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand });
+  vi.mocked(changePictureAction).mockResolvedValueOnce({ kind: 'icon_changed' });
+  vi.mocked(shrinkFor).mockReturnValueOnce(pending.promise);
+  renderInTheme(screenOf({ ...OPENED, icon: `/icon?v=${version}`, iconVersion: version }));
+  const file = new File(['x'], 'icon.png', { type: 'image/png' });
+  await userEvent.upload(screen.getByLabelText('Change Tab icon', { selector: 'input' }), file);
+  await userEvent.click(radio('Black'));
+  await publishAll();
+  await act(async () => pending.resolve(BODY));
+  await press(COPY.publish);
+  await waitFor(() => expect(changePictureAction).toHaveBeenCalledWith('icon', BODY, version));
+});
 
 it('goes along with a theme another tab published, when only a logo was changed here', async () => {
   const brand: BrandView = { ...OPENED, theme: 'studio', logo: '/logo?v=1' };

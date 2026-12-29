@@ -1,5 +1,5 @@
 {
-  "id": "3ec922ab-a8ea-45d6-8704-b4b89aaf4099",
+  "id": "b0487827-3502-4339-8a73-e9a2fd393051",
   "prevId": "aae59b72-7fbd-4eb5-a17a-5bd235dd383a",
   "version": "7",
   "dialect": "postgresql",
@@ -5586,300 +5586,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.own_field_options": {
-      "name": "own_field_options",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_id": {
-          "name": "field_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_kind": {
-          "name": "field_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'choice'"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "own_field_options_field_lower_name": {
-          "name": "own_field_options_field_lower_name",
-          "columns": [
-            {
-              "expression": "field_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "own_field_options_organisation": {
-          "name": "own_field_options_organisation",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "own_field_options_field_organisation_fk": {
-          "name": "own_field_options_field_organisation_fk",
-          "tableFrom": "own_field_options",
-          "tableTo": "own_fields",
-          "columnsFrom": [
-            "field_id",
-            "organisation_id",
-            "field_kind"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id",
-            "kind"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "own_field_options_id_field_id_organisation_id_unique": {
-          "name": "own_field_options_id_field_id_organisation_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "field_id",
-            "organisation_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "own_field_options_only_of_a_list": {
-          "name": "own_field_options_only_of_a_list",
-          "value": "\"own_field_options\".\"field_kind\" = 'choice'"
-        },
-        "own_field_options_name_length": {
-          "name": "own_field_options_name_length",
-          "value": "char_length(\"own_field_options\".\"name\") between 1 and 100"
-        },
-        "own_field_options_position_from_zero": {
-          "name": "own_field_options_position_from_zero",
-          "value": "\"own_field_options\".\"position\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.own_fields": {
-      "name": "own_fields",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "about": {
-          "name": "about",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_unique": {
-          "name": "is_unique",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "managers_see": {
-          "name": "managers_see",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "own_fields_org_about_lower_name": {
-          "name": "own_fields_org_about_lower_name",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "about",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "own_fields_organisation_id_organisations_id_fk": {
-          "name": "own_fields_organisation_id_organisations_id_fk",
-          "tableFrom": "own_fields",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "own_fields_id_organisation_id_kind_unique": {
-          "name": "own_fields_id_organisation_id_kind_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "organisation_id",
-            "kind"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "own_fields_about_known": {
-          "name": "own_fields_about_known",
-          "value": "\"own_fields\".\"about\" in ('person', 'course')"
-        },
-        "own_fields_kind_known": {
-          "name": "own_fields_kind_known",
-          "value": "\"own_fields\".\"kind\" in ('text', 'number', 'date', 'choice')"
-        },
-        "own_fields_name_length": {
-          "name": "own_fields_name_length",
-          "value": "char_length(\"own_fields\".\"name\") between 1 and 60"
-        },
-        "own_fields_position_from_zero": {
-          "name": "own_fields_position_from_zero",
-          "value": "\"own_fields\".\"position\" >= 0"
-        },
-        "own_fields_only_text_is_unique": {
-          "name": "own_fields_only_text_is_unique",
-          "value": "not \"own_fields\".\"is_unique\" or \"own_fields\".\"kind\" = 'text'"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.learner_profiles": {
       "name": "learner_profiles",
       "schema": "",
@@ -10554,6 +10260,74 @@
         "admin_home_pictures_size": {
           "name": "admin_home_pictures_size",
           "value": "octet_length(\"admin_home_pictures\".\"bytes\") between 1 and 614400"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.brand_icons": {
+      "name": "brand_icons",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "brand_icons_organisation_id_organisations_id_fk": {
+          "name": "brand_icons_organisation_id_organisations_id_fk",
+          "tableFrom": "brand_icons",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "brand_icons_content_type_known": {
+          "name": "brand_icons_content_type_known",
+          "value": "\"brand_icons\".\"content_type\" in ('image/webp', 'image/jpeg', 'image/png')"
+        },
+        "brand_icons_size": {
+          "name": "brand_icons_size",
+          "value": "octet_length(\"brand_icons\".\"bytes\") between 1 and 614400"
         }
       },
       "isRLSEnabled": false

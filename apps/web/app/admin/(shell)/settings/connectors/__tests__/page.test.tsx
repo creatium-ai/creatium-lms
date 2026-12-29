@@ -139,6 +139,18 @@ describe('connecting an app', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Client ID').value).toBe('two words');
   });
 
+  it('warns while another client ID is typed that people have to connect again', async () => {
+    answer(added);
+    await open();
+    choose('Google Drive', 'Edit');
+    const warning = () => screen.queryByText(/everyone who is connected has to connect again/);
+    expect(warning()).toBeNull();
+    type('Client ID', 'another');
+    expect(warning()).toBeTruthy();
+    type('Client ID', ' client ');
+    expect(warning()).toBeNull();
+  });
+
   it('says it may have been saved when no answer came back', async () => {
     answer();
     vi.mocked(turnOnAction).mockRejectedValue(new Error('offline'));
@@ -149,6 +161,23 @@ describe('connecting an app', () => {
     click('Connect');
     expect((await screen.findByRole('alert')).textContent).toContain(UNREACHABLE);
   });
+});
+
+it('leaves the keyboard at the app when the page tells that a save without an answer was made', async () => {
+  answer();
+  vi.mocked(turnOnAction).mockRejectedValue(new Error('offline'));
+  const { rerender } = await open();
+  click('Connect Google Drive');
+  type('Client ID', 'client');
+  type('Client secret', 'word');
+  click('Connect');
+  await screen.findByRole('alert');
+  click('Cancel');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  answer(added);
+  rerender(await ConnectorsPage());
+  const now = screen.getByRole('button', { name: 'Actions for Google Drive' });
+  await waitFor(() => expect(document.activeElement).toBe(now));
 });
 
 describe('making an app of the company', () => {

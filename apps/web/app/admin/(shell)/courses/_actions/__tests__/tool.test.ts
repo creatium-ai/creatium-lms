@@ -59,6 +59,20 @@ describe('changing the tool of a course', () => {
     expect(changeCourseTool).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { kind: 'unreadable', requestId: 'req-4' },
+    { kind: 'error', requestId: 'req-5' },
+    { kind: 'unavailable', reason: 'network' },
+  ] as const)('sends nothing when the course check returns $kind', async (failure) => {
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: false, ...failure });
+    expect(await changeTool(COURSE_ID, chosen())).toEqual({
+      kind: 'not_checked',
+      requestId: 'requestId' in failure ? failure.requestId : null,
+    });
+    expect(changeCourseTool).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it('says that this server opens no tools', async () => {
     vi.mocked(changeCourseTool).mockResolvedValue({ ok: false, kind: 'tools_off' });
     expect(await changeTool(COURSE_ID, chosen())).toEqual({ kind: 'tools_off', title: null });
@@ -71,6 +85,17 @@ describe('changing the tool of a course', () => {
   ])('says what the API refused: %s', async (path, kind) => {
     vi.mocked(changeCourseTool).mockResolvedValue({ ok: false, kind: 'invalid', paths: [path] });
     expect(await changeTool(COURSE_ID, chosen())).toEqual({ kind });
+  });
+
+  it('does not call a yes that cannot be read a failure: the course may open it now', async () => {
+    vi.mocked(changeCourseTool).mockResolvedValue({
+      ...{ ok: false, kind: 'unreadable' },
+      requestId: 'req-3',
+    });
+    expect(await changeTool(COURSE_ID, chosen())).toEqual({
+      kind: 'unreachable',
+      requestId: 'req-3',
+    });
   });
 
   it('says when the course is gone', async () => {

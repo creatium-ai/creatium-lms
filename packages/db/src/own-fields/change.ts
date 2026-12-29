@@ -37,21 +37,35 @@ async function saved(tx: Transaction, organisationId: string, id: string) {
 }
 
 /**
+ * Whether a field already made can be what is asked for again. Its kind never changes. The rest is
+ * only known until its first change: after that, somebody may have named it otherwise.
+ */
+const isAsAsked = (made: OwnFieldRow, { options = [], ...given }: NewOwnField): boolean =>
+  made.kind === given.kind &&
+  (made.revision > 0 ||
+    (made.name === given.name &&
+      made.isUnique === given.isUnique &&
+      made.managersSee === given.managersSee &&
+      made.options.map(({ name }) => name).join('\n') === options.join('\n')));
+
+/**
  * Makes a field, as the last one. With a `key`, asking again answers with the one already made, and
  * never makes it a second time: old changes of the first one would then be changes of the second.
+ * Asking for another field with the same key is refused, so that nobody's edit is lost unseen.
  */
 export const createOwnField = (
   db: Database,
   actor: AuditActor,
-  { key, options = [], ...given }: NewOwnField,
+  asked: NewOwnField,
   { limit, isReserved }: OwnFieldRules,
 ): Promise<OwnFieldOutcome> =>
   changingFields<OwnFieldOutcome>(db, actor.organisationId, async (tx) => {
     const { organisationId } = actor;
+    const { key, options = [], ...given } = asked;
     const id = idFor(actor, key);
     const made = await findOwnField(tx, organisationId, id);
     if (made) {
-      return { ok: true, field: made };
+      return isAsAsked(made, asked) ? { ok: true, field: made } : refused('made_otherwise');
     }
     if (key !== undefined && (await wasDeleted(tx, organisationId, id))) {
       return refused('deleted_meanwhile');

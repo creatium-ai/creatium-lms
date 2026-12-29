@@ -3,6 +3,7 @@ import {
   isReservedOwnFieldName,
   NewOwnFieldBody,
   OWN_FIELD_LIMITS,
+  OWN_FIELD_MADE_OTHERWISE,
   OwnField,
   OwnFieldAbout,
   OwnFieldChangesBody,
@@ -56,6 +57,10 @@ const REFUSALS: Record<OwnFieldRefusal, () => ApiError> = {
   name_taken: conflict('A field with this name already exists', 'body.name'),
   name_reserved: invalid('body.name', 'The LMS already has this. Give the field another name'),
   deleted_meanwhile: conflict('This field was deleted meanwhile. Nothing was created', 'body.key'),
+  made_otherwise: conflict(
+    'This field was made already, but not like this. Nothing was changed',
+    OWN_FIELD_MADE_OTHERWISE,
+  ),
   too_many: conflict(`You can have up to ${OWN_FIELD_LIMITS.fields} fields of your own`, 'limit'),
   changed: conflict('Someone else changed the fields, so nothing was done'),
   not_a_list: invalid(OPTIONS, 'Only a list has choices'),

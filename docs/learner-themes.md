@@ -102,6 +102,12 @@ picture that reads well on dark glass for the Room theme, or on light paper for 
 site, such as `/logo.png`. The name is still read out by screen readers. Any other address, such as
 `http://` or `//example.com/logo.png`, is ignored and the name is shown.
 
+Set `LMS_ICON` to an https address or a path on the LMS such as `/icon.png` for the browser tab.
+Give Keycloak the same setting. Compose and the one-container install do this for you.
+On the front page, `LMS_FRONT_PAGE_MARK` takes priority. A company can publish a **Tab icon** under
+**Brand → Logo**. Otherwise the tab uses its logo, then the installation icon. On Keycloak pages
+only a roughly square logo can stand in for the icon.
+
 Set `LMS_LOGO_ON_LIGHT` to the same logo in dark colors. It shows on the admin's sign-in, sign-up and
 setup pages, which are light. Without it those pages write the name out.
 
@@ -132,7 +138,7 @@ must start with `https://` and can't be a page of this LMS.
 Every change is in the audit log, by the name of the field and not its value.
 
 Docker Compose passes these and `LEARNER_THEME` from `.env`. The Helm chart takes them as
-`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.frontPage.enabled`, `.mark`, `.link` and `.hostedPrice`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
+`learner.name`, `learner.logo`, `learner.icon`, `learner.logoOnLight`, `learner.frontPage.enabled`, `.mark`, `.link` and `.hostedPrice`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
 
 ## Show a front page
 
@@ -170,6 +176,7 @@ see it from the next page they open. Every change is in the audit log.
 | Learner theme | Not shown                           | All of them                         |
 | Color         | The menu, headings and buttons      | Paper, Atlas: buttons. Room: glass  |
 | Logo          | In the menu                         | In the menu, in place of `LMS_LOGO` |
+| Tab icon      | In the browser tab                  | In the browser tab                  |
 | Learner home  | Not shown                           | The picture behind every screen     |
 | Admin home    | Behind the greeting on Home         | Not shown                           |
 | Sign-in page  | On sign-in at the company’s address | On sign-in at the company’s address |
@@ -177,11 +184,16 @@ see it from the next page they open. Every change is in the audit log.
 A color that is too pale for its place is darkened there, so any two colors make pages that read well.
 In the Room theme the learner screens stay dark glass, because they are drawn for it.
 
+The **Tab icon** row follows the logo until you choose an icon. The browser fits it inside a
+transparent square up to 256 pixels across. **Get my brand** can suggest a website icon if it is
+square and at least 32 pixels across. **Undo** discards drafts and **Reset** restores the fallback
+when you publish.
+
 A logo or picture can be an SVG, PNG, JPG or WebP. The browser makes it smaller before it is sent,
 which also drops what a photo carries unseen, such as where it was taken. An SVG is drawn in the
 browser and only the drawing is sent, so no script in it is ever kept. Each picture is kept in the
 database, at most 600 KB, so it is part of the backup. Signed-in people of that organisation can load
-it. The logo and the sign-in picture can also be loaded without signing in, at the company's own
+it. The logo, tab icon and sign-in picture can also be loaded without signing in, at the company's own
 address, because its sign-in page shows them. Each theme lays a veil of its own over the background,
 because it may be any color, even white.
 

@@ -11,13 +11,16 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
 );
+vi.mock('../shrink', () => ({
+  shrinkFor: async () => ({ contentType: 'image/png', data: 'AQ==' }),
+}));
 vi.mock('../actions', () => ({
   changeLookAction: vi.fn(),
   changePictureAction: vi.fn(),
   changeThemeAction: vi.fn(),
 }));
 
-const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
+const PICTURELESS = { logo: null, background: null, signIn: null, icon: null, adminHome: null };
 const PAPER: BrandView = { name: null, look: null, theme: 'paper', ...PICTURELESS };
 const THEMES = [
   { id: 'paper', name: 'Paper', picture: null },
@@ -51,6 +54,17 @@ beforeEach(() => {
   );
 });
 afterEach(cleanup);
+
+it('holds a link for an unpublished tab icon until Undo', async () => {
+  await userEvent.upload(
+    screen.getByLabelText('Change Tab icon', { selector: 'input' }),
+    new File(['icon'], 'tab.png', { type: 'image/png' }),
+  );
+  expect(await goToPeople()).toBe(true);
+  await userEvent.click(within(question()!).getByRole('button', { name: 'Stay here' }));
+  await press('Undo');
+  expect(await goToPeople()).toBe(false);
+});
 
 it('lets go at once while everything is live, also after Undo', async () => {
   expect(await goToPeople()).toBe(false);
