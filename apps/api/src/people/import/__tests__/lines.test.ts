@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IMPORT_LIMITS } from '@open-lms/contracts';
+import { IMPORT_LIMITS, spreadsheetText } from '@open-lms/contracts';
 import { readFile } from '../lines.js';
 
 const utf8 = (text: string): Buffer => Buffer.from(text, 'utf8');
@@ -36,6 +36,20 @@ describe('the encodings a CSV comes in', () => {
     ['half a UTF-16 letter', Buffer.from([0xff, 0xfe, 0x41])],
   ])('refuses %s', (_what, bytes) => {
     expect(faultOf(bytes)).toBe('file.encoding');
+  });
+});
+
+describe('a file of the LMS that is used again', () => {
+  it('has the names and teams as they were, without the marks against formulas', () => {
+    const was = { ...ZOE, name: '-Zoë, @home', team: '=Köln' };
+    const cells = [was.email, was.name, was.team, was.role].map(spreadsheetText);
+    expect(cells).toContain("'=Köln");
+    const line = cells.map((cell) => `"${cell}"`).join(',');
+    expect(peopleIn(utf8(`email,name,team,role\n${line}`))).toEqual([was]);
+  });
+
+  it.each(["'Abd al-Rahman", "O'Neil", "''90s"])('keeps the apostrophe of %s', (name) => {
+    expect(peopleIn(utf8(`email,name\nzoe@example.test,${name}`))).toMatchObject([{ name }]);
   });
 });
 
