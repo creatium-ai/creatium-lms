@@ -7,7 +7,7 @@ export const ERROR = {
   slug: `Use ${CompanySlug.minLength} to ${CompanySlug.maxLength} lowercase letters, numbers and single hyphens.`,
   reserved: 'This address can’t be used. Choose another one.',
   taken: 'This address is taken. Choose another one.',
-  email: 'Enter your work email. It has an @ in it.',
+  email: 'Enter your full work email, like name@example.com.',
   code: 'This code is not right. Check the email and type it again, or send a new code.',
   old: 'That took too long. Press “Send a new code” and use that one.',
   google: 'Continue with Google again to finish.',

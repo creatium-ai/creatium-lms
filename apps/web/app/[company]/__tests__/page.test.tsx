@@ -7,6 +7,7 @@ import { TabIcon } from '../../_brand/TabIcon';
 import { loadMe } from '../../_api/me';
 import CompanyPage, { generateMetadata } from '../page';
 import Missing from '../not-found';
+import CompanySignInPage from '../sign-in/page';
 
 vi.mock(
   'next/navigation',
@@ -60,6 +61,14 @@ afterEach(() => {
 });
 
 describe('a company sign-in address', () => {
+  it.each([
+    ['north-1', '/north-1'],
+    ['/example.org', '/%2Fexample.org'],
+  ])('is found from "sign-in" typed after %s, on this site only', async (company, to) => {
+    const typed = CompanySignInPage({ params: Promise.resolve({ company }) });
+    await expect(typed).rejects.toThrow(`NEXT_REDIRECT ${to}`);
+  });
+
   it('shows the versioned logo, which says the name, and colours on the usual learner sign-in form', async () => {
     await act(async () => {
       renderInTheme(await page());
