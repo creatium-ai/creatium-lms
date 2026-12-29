@@ -3,6 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { Menu, makerTokens as t, type MenuEntry } from '@open-lms/maker-ui';
 import type { Editor } from '@tiptap/core';
+import { GapCursor } from '@tiptap/pm/gapcursor';
 import { Selection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
@@ -13,10 +14,7 @@ import { WRITE_COPY as C } from '../write-copy';
 import { canCut, copy, paste, protectPackage } from './clipboard';
 
 type Desk = ReturnType<typeof useDesk>;
-interface Point {
-  left: number;
-  top: number;
-}
+type Point = Pick<DOMRect, 'left' | 'top'>;
 
 const Hint = styled('div')(({ theme }) => ({
   ...glass(theme),
@@ -77,7 +75,13 @@ function pointAt(editor: Editor, point: Point, target: Element) {
   }
   const hit = editor.view.posAtCoords(point);
   const { selection, doc, tr } = editor.state;
-  if (hit && (hit.pos < selection.from || hit.pos > selection.to)) {
+  if (!hit || !editor.view.dom.contains(target)) {
+    const { top, bottom } = editor.view.dom.getBoundingClientRect();
+    const start = point.top < (top + bottom) / 2;
+    const end = start ? Selection.atStart(doc) : Selection.atEnd(doc);
+    const edge = start ? end.$from : end.$to;
+    editor.view.dispatch(tr.setSelection(end.empty ? end : new GapCursor(edge)));
+  } else if (hit.inside < 0 || hit.pos < selection.from || hit.pos > selection.to) {
     editor.view.dispatch(tr.setSelection(Selection.near(doc.resolve(hit.pos))));
   }
 }
@@ -101,7 +105,7 @@ function listen(editor: Editor, show: (point: Point) => void) {
     }
     event.preventDefault();
     const point = { left: event.clientX, top: event.clientY };
-    if (point.left || point.top) {
+    if (point.left || point.top || !dom.contains(event.target)) {
       pointAt(editor, point, event.target);
     }
     show(point);

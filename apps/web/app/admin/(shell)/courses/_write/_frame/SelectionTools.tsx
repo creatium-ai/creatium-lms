@@ -33,7 +33,7 @@ function selected(editor: Editor) {
     return null;
   }
   const { from, to } = selection;
-  return doc.textBetween(from, to) ? `${from}-${to}` : null;
+  return doc.textBetween(from, to) && editor.can().setMark('bold') ? `${from}-${to}` : null;
 }
 
 // Measure the whole range, including intervening lines, in viewport pixels at any sheet zoom.

@@ -49,7 +49,7 @@ function fitsText({ doc, selection }: Editor['state']) {
   doc.slice(from, to).content.descendants((node) => {
     if (
       !['text', 'paragraph', 'heading', 'hardBreak'].includes(node.type.name) ||
-      node.marks.some((mark) => mark.type.name === 'link')
+      node.marks.length > 0
     ) {
       fits = false;
     }

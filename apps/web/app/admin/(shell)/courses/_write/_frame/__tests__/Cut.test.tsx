@@ -45,6 +45,7 @@ it.each([
   ['table', '<table><tr><td>Keep</td></tr></table>'],
   ['footnote', '<p>Words<sup data-note="Source"></sup></p>'],
   ['link', '<p><a href="https://example.org">Keep</a></p>'],
+  ['superscript', '<p>Area in m<sup>2</sup></p>'],
 ])('keeps a %s when Cut can only write text', async (_, html) => {
   const user = userEvent.setup();
   vi.stubGlobal('ClipboardItem', undefined);
@@ -68,7 +69,7 @@ it('uses the Mac shortcut when clipboard access fails', async () => {
   vi.stubGlobal('ClipboardItem', undefined);
   vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));
   const { body, select } = await openEditor();
-  select(1, 4);
+  select(9, 12);
   fireEvent.contextMenu(body);
   await user.click(cut());
   expect(screen.getByRole('alert').textContent).toBe('Use Cmd+X.');

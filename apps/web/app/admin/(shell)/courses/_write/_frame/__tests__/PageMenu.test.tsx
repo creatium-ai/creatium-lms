@@ -66,10 +66,10 @@ it('copies selected text and cuts only after a successful write', async () => {
   expect(item('Cut').getAttribute('aria-disabled')).toBe('true');
   expect(item('Copy').getAttribute('aria-disabled')).toBe('true');
   await user.keyboard('{Escape}');
-  select(5, 8);
+  select(9, 12);
   open(body);
   await user.click(item('Copy'));
-  expect(await navigator.clipboard.readText()).toBe('two');
+  expect(await navigator.clipboard.readText()).toBe('six');
   expect(editor.getText()).toBe('One two six');
   const write = vi.spyOn(navigator.clipboard, 'writeText');
   write.mockRejectedValueOnce(new Error('Denied'));
@@ -78,10 +78,10 @@ it('copies selected text and cuts only after a successful write', async () => {
   expect(editor.getText()).toBe('One two six');
   open(body);
   await user.click(item('Cut'));
-  expect(editor.getText()).toBe('One  six');
+  expect(editor.getText()).toBe('One two ');
 });
 
-it('cuts and pastes a table with an equation and a footnote alone in separate cells', async () => {
+it('cuts and pastes merged cells containing just an equation or a footnote', async () => {
   const user = clipboard();
   vi.stubGlobal('Blob', Blob);
   vi.stubGlobal(
@@ -99,8 +99,9 @@ it('cuts and pastes a table with an equation and a footnote alone in separate ce
   const { editor, body } = await openEditor();
   act(() => {
     editor.commands.setContent(
-      '<table><tr><td><p><span data-tex="x^2"></span></p></td>' +
-        '<td><p><sup data-note="Source"></sup></p></td></tr></table>',
+      '<table><tr><td rowspan="2"><p><span data-tex="x^2"></span></p></td>' +
+        '<td colspan="2"><p><sup data-note="Source"></sup></p></td></tr>' +
+        '<tr><td>A</td><td>B</td></tr></table>',
     );
     editor.commands.selectAll();
   });
@@ -161,6 +162,19 @@ it('avoids a stale paste if editing stops while the browser asks', async () => {
   act(() => editor.setEditable(false));
   await act(async () => allow('Late'));
   expect(editor.getText()).toBe('One two six');
+});
+
+it.each([
+  [50, 1],
+  [350, 12],
+])('clears the selection at the nearest end on empty paper at y=%i', async (clientY, pos) => {
+  const { editor, body, select } = await openEditor();
+  select(1, 12);
+  vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 400, 200));
+  vi.spyOn(editor.view, 'posAtCoords').mockReturnValue(null);
+  fireEvent.contextMenu(body.closest('[data-lesson-sheet]')!, { clientX: 150, clientY });
+  expect(editor.state.selection).toMatchObject({ from: pos, to: pos });
+  expect(item('Cut').getAttribute('aria-disabled')).toBe('true');
 });
 
 it('moves into the clicked cell and reuses table actions and limits', async () => {

@@ -111,6 +111,20 @@ it('uses the existing color and link panels', async () => {
   expect(screen.getByRole('textbox', { name: 'Link address' })).toBeTruthy();
 });
 
+it('hides the bar in a fold-out title and shows it in the body', async () => {
+  const { editor, select } = await openEditor(true);
+  act(() => {
+    editor.commands.setContent(
+      '<details><summary>Why</summary><div data-type="detailsContent"><p>Try</p></div></details>',
+    );
+  });
+  select(2, 5);
+  expect(editor.state.selection.$from.parent.type.name).toBe('detailsSummary');
+  expect(bar()).toBeNull();
+  select(8, 11);
+  expect(bar()).toBeTruthy();
+});
+
 it('leaves touch selections alone even with a fine pointer', async () => {
   const { body, select } = await openEditor(true);
   const user = userEvent.setup();
