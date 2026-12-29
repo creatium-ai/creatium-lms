@@ -55,6 +55,12 @@ test.describe("the learner's own progress", () => {
       await expect(learner.message('No scores yet')).toBeVisible();
       await learner.button('Objection handling').click();
       await expect(page.getByRole('img', { name: 'Not measured yet' })).toBeVisible();
+      await page.reload();
+      await expect(learner.button('Objection handling')).toHaveAttribute('aria-pressed', 'true');
+      await learner.button('All courses').click();
+      await expect(page).not.toHaveURL(/[?&]skill=/);
+      await page.reload();
+      await expect(learner.button('All courses')).toHaveAttribute('aria-pressed', 'true');
     });
     await test.step('Home has every skill, and its card opens it', async () => {
       await learner.open('/learner');

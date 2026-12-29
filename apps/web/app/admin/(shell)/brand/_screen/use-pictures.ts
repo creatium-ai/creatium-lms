@@ -35,6 +35,35 @@ function usePicked() {
   return { picked, now, change, put, published };
 }
 
+function waitForPending(
+  kinds: readonly PictureKind[],
+  newest: ReadonlyMap<PictureKind, Promise<void>>,
+  failed: ReadonlyMap<PictureKind, number>,
+) {
+  const pending = kinds.flatMap((kind) => {
+    const job = newest.get(kind);
+    const before = failed.get(kind);
+    return job ? [job.then(() => failed.get(kind) === before)] : [];
+  });
+  return pending.length
+    ? Promise.all(pending).then((results) => results.every(Boolean))
+    : undefined;
+}
+
+function watchFiles(
+  newest: ReadonlyMap<PictureKind, Promise<void>>,
+  failures: React.RefObject<number>,
+) {
+  const before = failures.current;
+  return async (): Promise<boolean> => {
+    // Another file can be chosen while these are read.
+    while (newest.size > 0) {
+      await Promise.all(newest.values());
+    }
+    return failures.current === before;
+  };
+}
+
 /** Which files are being read, for each picture only the one chosen last. */
 function useReading() {
   const newest = useRef(new Map<PictureKind, Promise<void>>());
@@ -45,6 +74,7 @@ function useReading() {
     }
   };
   const failures = useRef(0);
+  const failedByKind = useRef(new Map<PictureKind, number>());
   /** Moved on whenever a picture is chosen or taken away, so an older read knows it is late. */
   const turns = useRef<Partial<Record<PictureKind, number>>>({});
   const moveOn = (kind: PictureKind): (() => boolean) => {
@@ -61,21 +91,15 @@ function useReading() {
       forget(kind);
     }
   };
-  const fail = () => {
+  const fail = (kind: PictureKind) => {
     failures.current += 1;
+    failedByKind.current.set(kind, failures.current);
   };
-  const watchReads = () => {
-    const before = failures.current;
-    return async (): Promise<boolean> => {
-      // Another file can be chosen while these are read.
-      while (newest.current.size > 0) {
-        await Promise.all(newest.current.values());
-      }
-      return failures.current === before;
-    };
-  };
+  const watchReads = () => watchFiles(newest.current, failures);
+  const pendingReads = (kinds: readonly PictureKind[]) =>
+    waitForPending(kinds, newest.current, failedByKind.current);
   const isReading = (kind: PictureKind) => newest.current.has(kind);
-  return { reads: { reading, watchReads }, isReading, moveOn, keep, fail };
+  return { reads: { reading, watchReads, pendingReads }, isReading, moveOn, keep, fail };
 }
 
 /** The same with files. Reading a large one takes seconds, and more can happen meanwhile. */
@@ -87,7 +111,7 @@ export function usePictures(say: Say) {
     const { body, problem } = await readFile(kind, file);
     const apply = () => {
       if (problem) {
-        fail();
+        fail(kind);
         say({ tone: 'failed', text: COPY[problem] });
         return false;
       }
