@@ -471,6 +471,11 @@ const requests: Record<string, With | With[]> = {
     (a) => `/library-items/${a.libraryItem}/restore`,
   ),
 
+  'POST /enrolments/spreadsheet/check': at(
+    () => '/enrolments/spreadsheet/check',
+    (a) => Buffer.from(`email,course\nlearner@example.test,${a.course}\n`),
+    'text/csv',
+  ),
   'PUT /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
