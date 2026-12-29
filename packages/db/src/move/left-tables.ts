@@ -23,6 +23,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.connectorSignIns, is: 'stays', why: SEALED },
   { table: schema.connectorRecords, is: 'stays', why: 'comes back once the tool is connected' },
   { table: schema.ltiPlatformKeys, is: 'stays', why: SEALED },
+  { table: schema.ltiChoices, is: 'stays', why: OPENS },
   { table: schema.ltiLaunches, is: 'stays', why: OPENS },
   { table: schema.ltiAccessTokens, is: 'stays', why: OPENS },
   { table: schema.ltiAssertions, is: 'stays', why: OPENS },

@@ -8,8 +8,10 @@ import * as C from './copy';
 import { Row, SavedKey, Stack } from './styles';
 import type { ProviderForm } from './useProviderForm';
 
-const errorOf = ({ answer }: ProviderForm, field: AiField): string | undefined =>
-  answer?.kind === 'invalid' && answer.fields.includes(field) ? C.FIELD_ERRORS[field] : undefined;
+const errorOf = ({ answer, shown }: ProviderForm, field: AiField): string | undefined =>
+  answer?.kind === 'invalid' && answer.fields.includes(field)
+    ? C.fieldError(field, shown.provider, answer.feedback)
+    : undefined;
 
 function KeyField({ form }: { form: ProviderForm }): JSX.Element {
   const { shown, values } = form;

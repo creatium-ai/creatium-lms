@@ -37,6 +37,9 @@ export const MySignIn = z.object({
 });
 export type MySignIn = z.infer<typeof MySignIn>;
 
+/** Older clients do not send the timestamp from the link they confirmed. */
+export const DisconnectGoogleQuery = z.object({ since: z.iso.datetime().optional() });
+
 /**
  * The `path` of a detail beside `auth_unavailable`: the sign-in server went silent during the
  * change itself, so it may have been made. Without it, nothing was changed.

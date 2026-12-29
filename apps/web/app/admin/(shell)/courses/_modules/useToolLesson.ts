@@ -51,7 +51,7 @@ export function useToolLesson({ was, isWanted }: ToolLessonOptions) {
 
   const set = (change: Partial<ToolValues>) => {
     setErrors({});
-    setTyped((now) => ({ ...now, ...change }));
+    setTyped((now) => ({ ...now, ...('url' in change && { choiceId: undefined }), ...change }));
   };
   const choose = (toolId: string) =>
     set({ toolId, url: linkFor(toolId, values, was ? toolValuesOf(was) : undefined) });

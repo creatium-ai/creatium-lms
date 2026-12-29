@@ -43,6 +43,14 @@ keycloakSession:
 # redirect address of the lms-web client. Empty uses the first ingress.web host. Set it when
 # TLS ends in front of the ingress. Without either, the web app has no sign-in.
 webUrl: ''
+# Staging web only. See docs/desktop-test-download.md.
+desktopTest:
+  LMS_DEPLOYMENT_TIER: ''
+  DESKTOP_TEST_ORIGIN: ''
+  DESKTOP_TEST_ENABLED: 'false'
+  DESKTOP_TEST_FILE: ''
+  DESKTOP_TEST_NAME: ''
+  DESKTOP_TEST_VERSION: ''
 # Private realm URL for the web app's token requests. Empty uses config.OIDC_ISSUER.
 webInternalIssuer: ''
 
@@ -55,6 +63,7 @@ config:
   COMPANY_MAX_PEOPLE: '' # Active and invited people.
   COMPANY_MAX_STORAGE_MB: '' # All uploaded files, in units of 1,048,576 bytes.
   VIDEO_MAX_BYTES: '' # Largest uploaded video in bytes. Empty means 20 GiB.
+  LESSON_FILE_MAX_MB: '' # Largest PDF, Word file or slide deck in MB, up to 1024. Empty means 100.
   OIDC_ISSUER: https://id.example.com/realms/lms # Must match the token issuer.
   OIDC_JWKS_URL: '' # Empty enables discovery, or specify a private certs URL.
   OIDC_AUDIENCE: lms-web # Client or audience expected in access tokens.
@@ -73,6 +82,10 @@ config:
   # LMS_WEB_URL: https://lms.example.com # Invite links start with it. Only it may show SCORM courses.
   # Left out, the API gets the web app's address: webUrl above, or the first ingress.web host.
   # SCORM_MAX_DATA_MB: '10' # Most data one attempt at a SCORM course may keep, 1 to 100.
+  # Signed desktop downloads are off until all three values are set. See docs/desktop-downloads.md.
+  # DESKTOP_DOWNLOADS_URL: ''
+  # DESKTOP_RELEASE: '' # Signed release.json as a quoted string.
+  # DESKTOP_PUBLIC_KEY: '' # Publisher's public verification key.
   # SCIM_BASE_URL: https://lms.example.com/scim/v2 # Where a directory syncs accounts. See docs/scim.md.
   # SMTP_HOST: smtp.example.org # With SMTP_PORT and MAIL_FROM, turns invite emails on.
   # SMTP_PORT: '587' # Quoted. 465 uses TLS from the first byte, other ports upgrade with STARTTLS.

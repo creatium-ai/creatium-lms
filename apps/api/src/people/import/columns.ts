@@ -48,9 +48,10 @@ function namesOf<Name extends string>(
   { knownAs, otherwise }: Columns<Name>,
 ): (Name | undefined)[] {
   const names = headings.map((heading) => knownAs.get(plain(heading)));
+  const named = new Set(names);
   return headings.map((heading, at) => {
     const other = otherwise?.get(plain(heading));
-    return names[at] ?? (names.includes(other) ? undefined : other);
+    return names[at] ?? (named.has(other) ? undefined : other);
   });
 }
 

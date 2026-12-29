@@ -44,9 +44,12 @@ import { startMovingIn } from './move-in/worker.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
+import { lessonFileMaxBytes } from './lesson-files/settings.js';
+import { startLessonFileSweep } from './lesson-files/sweep.js';
 import { startNextCourses } from './next-courses/look.js';
 import { startPreviewSweep } from './modules/course-picture/sweep.js';
 import { startPageSweep } from './lesson-pages/sweep.js';
+import { startOldUploadSweep } from './scorm/package/old-uploads.js';
 import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
 
@@ -149,6 +152,7 @@ const app = createApp({
   lti: { settings: lti, installMode: contextInstallMode(process.env) },
   media,
   videoLimits: videoLimits(process.env),
+  lessonFileMaxBytes: lessonFileMaxBytes(process.env),
   scorm,
   invites,
   mail,
@@ -186,12 +190,14 @@ if (sampleCourses) {
   startReadyCourses(db, sampleCourses, logTo(logger));
 }
 startMoveLimit(db, pauseHours, logTo(logger));
+startOldUploadSweep(logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 
 if (storage && media) {
   void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() => {
     startVideoSweep(db, media, logTo(logger));
+    startLessonFileSweep(db, media, logTo(logger));
     startPackageSweep(db, media, logTo(logger));
   });
 }

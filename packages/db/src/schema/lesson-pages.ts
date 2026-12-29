@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import {
   check,
   customType,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -9,11 +10,13 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { bytea, PICTURE_BYTES, PICTURE_CONTENT_TYPES } from './brand.js';
 import { wordsOfPage } from '../lesson-search/page-words.js';
 import { organisations } from './organisations.js';
+import { users } from './people.js';
 
 /** What Postgres makes of a text to search it. It is compared there, and read nowhere. */
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
@@ -58,6 +61,42 @@ export const lessonPages = pgTable(
     index('lesson_pages_organisation').on(t.organisationId),
     check(
       'lesson_pages_doc_size',
+      sql`jsonb_typeof(${t.doc}) = 'object'
+        and octet_length(${t.doc}::text) <= ${sql.raw(String(MAX_STORED_PAGE))}`,
+    ),
+  ],
+);
+
+/** Until a version is kept, only its writer and first save are here. The page holds the words. */
+export const lessonPageVersions = pgTable(
+  'lesson_page_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id').notNull(),
+    pageId: uuid('page_id').notNull(),
+    authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+    writtenAt: timestamp('written_at', { withTimezone: true }).notNull().defaultNow(),
+    keptAt: timestamp('kept_at', { withTimezone: true }),
+    doc: jsonb('doc').$type<StoredPageDoc>(),
+    pictureIds: uuid('picture_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+  },
+  (t) => [
+    foreignKey({
+      name: 'lesson_page_versions_page_fk',
+      columns: [t.pageId, t.organisationId],
+      foreignColumns: [lessonPages.id, lessonPages.organisationId],
+    }).onDelete('cascade'),
+    uniqueIndex('lesson_page_versions_current')
+      .on(t.pageId)
+      .where(sql`${t.keptAt} is null`),
+    index('lesson_page_versions_page').on(t.pageId, t.writtenAt, t.id),
+    index('lesson_page_versions_author').on(t.authorId),
+    check('lesson_page_versions_kept', sql`(${t.keptAt} is null) = (${t.doc} is null)`),
+    check(
+      'lesson_page_versions_size',
       sql`jsonb_typeof(${t.doc}) = 'object'
         and octet_length(${t.doc}::text) <= ${sql.raw(String(MAX_STORED_PAGE))}`,
     ),

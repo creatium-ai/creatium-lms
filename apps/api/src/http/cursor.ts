@@ -67,14 +67,18 @@ function read(text: string): unknown {
   }
 }
 
-export function decodeCursor<T>(shape: ZodType<T>, text: string | undefined): T | undefined {
+export function decodeCursor<T>(
+  shape: ZodType<T>,
+  text: string | undefined,
+  field = 'cursor',
+): T | undefined {
   if (text === undefined) {
     return undefined;
   }
   const parsed = shape.safeParse(read(text));
   if (!parsed.success) {
     throw new ApiError('validation_failed', 'Some of the input is not valid', [
-      { path: 'query.cursor', message: 'This is not a cursor this list gave out' },
+      { path: 'query.' + field, message: 'This is not a cursor this list gave out' },
     ]);
   }
   return parsed.data;

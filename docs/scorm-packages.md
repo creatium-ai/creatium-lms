@@ -34,7 +34,7 @@ that course. Moving or renaming a lesson keeps its identity. Removing it or repl
 package waives its contribution to the old rules. A replacement follows its own manifest.
 Uploading the same ZIP again creates a separate group.
 
-Copies and server moves keep the rules. Course files with these rules use format version 3.
+Copies and server moves keep the rules. Course files with these rules use format version 5.
 Import checks the manifest again. Packages uploaded before this feature keep their previous
 behavior, including when brought in from an older course file.
 

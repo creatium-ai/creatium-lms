@@ -7,7 +7,7 @@ import { useEffect, useState, type JSX } from 'react';
 import { useOldPage } from '../../../../_update/old-page';
 import { placed, type Packing } from './packing';
 import { PAGE_CALLS } from './pages-client';
-import { useWriting, type Written } from './useWriting';
+import { useWriting, type Renamed, type Written } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
 import { WritingScreen } from './WritingScreen';
@@ -19,6 +19,7 @@ export interface PageWriterProps {
   pageId: string | null;
   /** The page is that of something else, such as the library: a change goes into a new one. */
   isCopy?: boolean;
+  renamed?: Renamed;
   /** Left out where a page can have no package. */
   packing?: Packing;
   /** Each time something was kept, and once at the end. */
@@ -97,8 +98,9 @@ export default function PageWriter(props: PageWriterProps): JSX.Element {
       disableEnforceFocus={hasNotice}
       disableEscapeKeyDown
       aria-label={C.screen}
+      data-lesson-print
     >
-      <S.Screen role="dialog" aria-modal="true" aria-label={C.screen}>
+      <S.Screen data-lesson-print role="dialog" aria-modal="true" aria-label={C.screen}>
         <Reader key={round} {...props} pageId={pageId} round={round} onAgain={again} />
       </S.Screen>
     </Modal>

@@ -15,7 +15,7 @@ import { useLive } from './use-live';
 /** What a player plays: a whole course, or one item of a course made of several. */
 export type Playable = Pick<
   MyCourse,
-  'state' | 'available' | 'completedAt' | 'attempt' | 'endsAt' | 'ended'
+  'state' | 'available' | 'completedAt' | 'completedDay' | 'attempt' | 'endsAt' | 'ended'
 > & {
   outline?: MyOutline;
   /** Only a link that is an item says what it is and where it opens. */

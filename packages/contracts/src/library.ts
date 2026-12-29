@@ -3,6 +3,8 @@ import {
   ContentUrl,
   CourseContent,
   CourseContentInput,
+  FileContent,
+  FileInput,
   ItemLinkInput,
   LtiInput,
   PageInput,
@@ -13,7 +15,7 @@ import { ItemDescription } from './courses/modules.js';
 import { pageOf } from './courses/paging.js';
 
 /** A SCORM or cmi5 package is not here: its files belong to the course it was uploaded to. */
-export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'lti'] as const;
+export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti'] as const;
 export const LibraryKind = z.enum(LIBRARY_KINDS);
 export type LibraryKind = z.infer<typeof LibraryKind>;
 
@@ -24,6 +26,7 @@ export const LIBRARY_KINDS_FOR_COURSES = [
   'link',
   'video',
   'page',
+  'file',
   'lti',
 ] as const satisfies readonly LibraryKind[];
 
@@ -53,6 +56,7 @@ export const LibraryContentInput = z.discriminatedUnion('kind', [
   launchedInput('coach'),
   launchedInput('roleplay'),
   PageInput,
+  FileInput,
   LtiInput,
 ]);
 export type LibraryContentInput = z.infer<typeof LibraryContentInput>;
@@ -65,6 +69,7 @@ export const LibraryContent = z.discriminatedUnion('kind', [
   Coach,
   Roleplay,
   Page,
+  FileContent,
   Lti,
 ]);
 export type LibraryContent = z.infer<typeof LibraryContent>;
@@ -86,7 +91,8 @@ export const AddLibraryItemBody = z.strictObject({
 export type AddLibraryItemBody = z.infer<typeof AddLibraryItemBody>;
 
 /**
- * Only the fields sent change. `content` is replaced as a whole. With `seenUpdatedAt`, the
+ * Only the fields sent change. Replacing content on the same kind of assessment keeps omitted
+ * skill IDs. Send an empty list to clear them. With `seenUpdatedAt`, the
  * `updatedAt` of the item as the sender read it, answers 409 `conflict` once it has changed.
  */
 export const UpdateLibraryItemBody = z
@@ -118,7 +124,7 @@ export const LibraryItem = z.object({
   usedInCourses: z.int().min(0),
   /**
    * Set for an uploaded video only: the course it is the whole of. It is changed as that course,
-   * not here, and cannot be added to another course yet.
+   * not here. Added to another course, both play the same stored file.
    */
   courseId: z.guid().optional(),
   /** The picture chosen for that course. Set with `courseId`. */
@@ -138,7 +144,7 @@ const Flag = z
 /**
  * `archived=true` lists what was put away. Without it the list holds what is offered.
  * `kind` is what an item is shown as: a link that is a video is found with the videos.
- * `forCourse=true` leaves out what cannot be added to a course yet, uploaded videos too.
+ * `forCourse=true` leaves out what cannot be added to a course yet.
  */
 export const LibraryListQuery = CourseListQuery.pick({
   cursor: true,

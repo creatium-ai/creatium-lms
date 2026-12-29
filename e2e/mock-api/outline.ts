@@ -78,6 +78,8 @@ export function readOutline(session: Session, courseId: string): Answer {
     ...coverOf(found.course),
     state,
     completedAt: found.completedAt,
+    completedByHand: found.completedByHand,
+    completedDay: found.completedDay,
     dueAt: found.dueAt,
     ...pathDayOf(session, found),
     ...accessOf(found),
@@ -93,6 +95,18 @@ export function readOutline(session: Session, courseId: string): Answer {
     })),
   };
   return { ok: true, body };
+}
+
+/** What an item holds, for a learner who may open it. Reading a file starts nothing. */
+export function contentToRead(
+  session: Session | null,
+  courseId: string,
+  itemId: string,
+): CourseContent | null {
+  const course = session ? byCourse(session, courseId) : undefined;
+  const item = course && itemsOf(course).find((held) => held.course.id === itemId);
+  const isClosed = !course || courseRefusal(course) !== null || opensAfter(course, itemId);
+  return isClosed || !item ? null : item.course.content;
 }
 
 export function launchItem(session: Session, courseId: string, itemId: string): Answer {

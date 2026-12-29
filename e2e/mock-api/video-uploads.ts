@@ -2,12 +2,13 @@
 // one, with small parts so that a small file has many. It keeps no bytes, only how many came.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { ErrorBody, ErrorCode, VideoUpload } from '@open-lms/contracts';
-import { courseNow } from './admin-courses.ts';
-import { isDivided } from './admin-modules.ts';
+import type { Course, CourseContent, ErrorBody, ErrorCode, VideoUpload } from '@open-lms/contracts';
+import { courseNow, whenDeleted } from './admin-courses.ts';
+import { contentAt, isDivided, placeRefusal, putPackage, type Place } from './admin-modules.ts';
 import type { Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { BROKEN_REQUEST_ID } from './personas.ts';
+import { liveUnseen } from './upload-seen.ts';
 import { PART_BYTES } from './video-part-size.ts';
 
 export const UPLOADED_SECONDS = 754;
@@ -19,7 +20,11 @@ export type UploadsControl =
   | { op: 'fail'; mode: 'down' | 'storage' | 'full' | 'signed_out' | null }
   | { op: 'limit'; bytes: number }
   | { op: 'unreadable' }
-  | { op: 'expire' };
+  | { op: 'expire' }
+  /** Another browser sends the rest of every open upload, and has it checked. */
+  | { op: 'finish' }
+  /** Whoever was checking the open uploads stopped, longer ago than checking may take. */
+  | { op: 'stall' };
 
 export interface PartSeen {
   part: number;
@@ -27,6 +32,10 @@ export interface PartSeen {
 }
 interface State {
   uploads: VideoUpload[];
+  /** What completing answered: asked again, it answers the same. */
+  finished: Map<string, Answer>;
+  /** What the lesson of each upload played when that started. */
+  replaces: Map<string, string>;
   hold: number | null;
   failure: Extract<UploadsControl, { op: 'fail' }>['mode'];
   limit: number;
@@ -40,8 +49,10 @@ interface State {
 const CONTROL_PATH = '/__uploads/control';
 const LOG_PATH = '/__uploads/log';
 const ONE = /^\/video-uploads\/([^/]+)(?:\/(complete|parts\/(\d+)))?$/;
-const OF_COURSE = /^\/courses\/([^/]+)\/video-uploads$/;
+const OF_COURSE = /^\/courses\/([^/]+)\/(?:(modules|items)\/([^/]+)\/)?video-uploads$/;
 const DAY_MS = 86_400_000;
+/** Longer than the 10 minutes that checking may take. */
+const STALLED_MS = 660_000;
 const LOOK_AGAIN_MS = 50;
 const NO_LIMIT = Number.MAX_SAFE_INTEGER;
 const states = new Map<string, State>();
@@ -52,6 +63,7 @@ const STATUS = {
   validation_failed: 400,
   unauthenticated: 401,
   conflict: 409,
+  item_changed: 409,
   payload_too_large: 413,
   unsupported_video: 415,
   video_unreadable: 422,
@@ -67,6 +79,8 @@ function stateFor(token: string): State {
   }
   const fresh: State = {
     uploads: [],
+    finished: new Map(),
+    replaces: new Map(),
     hold: null,
     failure: null,
     limit: NO_LIMIT,
@@ -80,14 +94,49 @@ function stateFor(token: string): State {
 
 const inADay = (): string => new Date(Date.now() + DAY_MS).toISOString();
 
-function start(state: State, courseId: string, body: Partial<VideoUpload>): Answer {
+interface Target {
+  courseId: string;
+  /** Left out for the video of a whole course. */
+  place: Place | null;
+}
+
+function targetOf(pathname: string): Target {
+  const [, courseId = '', where, id = ''] = OF_COURSE.exec(pathname) ?? [];
+  return { courseId, place: where ? { kind: where as Place['kind'], id } : null };
+}
+
+/** Where an upload goes, as it is said of it from its first answer on. */
+function placeOf({ moduleId, itemId }: VideoUpload): Place | null {
+  if (moduleId !== undefined) {
+    return { kind: 'modules', id: moduleId };
+  }
+  return itemId === undefined ? null : { kind: 'items', id: itemId };
+}
+
+/** What a lesson plays, to tell whether it was given something else. */
+function playedAt(token: string, course: Course, place: Place | null): string {
+  const content = place && contentAt(token, course, place);
+  if (!content) {
+    return '';
+  }
+  const file = content.kind === 'video' ? content.file?.videoId : undefined;
+  return [content.kind, 'url' in content ? content.url : '', file].join(' ');
+}
+
+/** Null for a file over the limit. */
+function start(
+  state: State,
+  { courseId, place }: Target,
+  body: Partial<VideoUpload>,
+): VideoUpload | null {
   const { fileName = '', byteSize = 0 } = body;
   if (byteSize > state.limit) {
-    return no('payload_too_large');
+    return null;
   }
   const upload: VideoUpload = {
     uploadId: randomUUID(),
     courseId,
+    ...(place && { [place.kind === 'modules' ? 'moduleId' : 'itemId']: place.id }),
     fileName,
     byteSize,
     partSize: PART_BYTES,
@@ -97,7 +146,7 @@ function start(state: State, courseId: string, body: Partial<VideoUpload>): Answ
     expiresAt: inADay(),
   };
   state.uploads.push(upload);
-  return ok(upload, 201);
+  return upload;
 }
 
 /** Waits while a test holds the parts back. False when the browser gave up meanwhile. */
@@ -144,34 +193,114 @@ async function takePart(
   return ok({ partNumber: part, byteSize: body.length });
 }
 
-function complete(token: string, state: State, upload: VideoUpload): Answer {
-  const course = courseNow(token, upload.courseId);
-  if (!course) {
-    return no('not_found');
+type Video = Extract<CourseContent, { kind: 'video' }>;
+
+/** The file that came, as watched as the one before it had to be. */
+const videoOf = (upload: VideoUpload, before: CourseContent | null | undefined): Video => ({
+  kind: 'video',
+  url: null,
+  file: {
+    videoId: randomUUID(),
+    fileName: upload.fileName,
+    byteSize: upload.byteSize,
+    contentType: 'video/mp4',
+    durationSeconds: UPLOADED_SECONDS,
+    uploadedAt: new Date().toISOString(),
+  },
+  durationSeconds: UPLOADED_SECONDS,
+  completionPercent: before?.kind === 'video' ? before.completionPercent : 90,
+});
+
+/** Its place is gone, or can never take a video: nothing can go on with it, so it is over. */
+function endNowhere(
+  state: State,
+  upload: VideoUpload,
+  why: 'not_found' | 'conflict' | 'item_changed' = 'not_found',
+): Answer {
+  state.uploads = state.uploads.filter((other) => other !== upload);
+  return no(why);
+}
+
+/** Puts a file that can be played where it is for. */
+function putIn(token: string, course: Course, upload: VideoUpload): Answer {
+  const place = placeOf(upload);
+  if (place) {
+    const title = upload.fileName.replace(/\.[^.]+$/, '');
+    const content = videoOf(upload, contentAt(token, course, place));
+    return ok({ ...course, uploaded: putPackage(token, course, place, { content, title }) });
   }
-  const isWhole = upload.receivedParts.length === upload.partCount;
-  if (!isWhole || isDivided(token, course.id)) {
+  course.content = videoOf(upload, course.content);
+  return ok(course);
+}
+
+/** Why a file that is all there still goes nowhere, for good. Null when it goes in. */
+function refusedFor(
+  token: string,
+  state: State,
+  course: Course,
+  upload: VideoUpload,
+): 'not_found' | 'conflict' | 'item_changed' | null {
+  const place = placeOf(upload);
+  if (!place) {
+    return isDivided(token, course.id) ? 'conflict' : null;
+  }
+  const refusal = placeRefusal(token, course, place, 'video');
+  if (refusal || place.kind === 'modules') {
+    return refusal;
+  }
+  const isSame = state.replaces.get(upload.uploadId) === playedAt(token, course, place);
+  return isSame ? null : 'item_changed';
+}
+
+function complete(
+  token: string,
+  state: State,
+  upload: VideoUpload,
+  query: URLSearchParams,
+): Answer {
+  const course = courseNow(token, upload.courseId);
+  const refusal = course ? refusedFor(token, state, course, upload) : 'not_found';
+  if (!course || refusal === 'not_found') {
+    return endNowhere(state, upload);
+  }
+  if (upload.receivedParts.length < upload.partCount) {
     return no('conflict');
+  }
+  if (refusal) {
+    return endNowhere(state, upload, refusal);
+  }
+  const waits = liveUnseen(course, query);
+  if (waits) {
+    return waits;
   }
   state.uploads = state.uploads.filter((other) => other !== upload);
   if (state.unreadable) {
     return no('video_unreadable');
   }
-  course.content = {
-    kind: 'video',
-    url: null,
-    file: {
-      videoId: randomUUID(),
-      fileName: upload.fileName,
-      byteSize: upload.byteSize,
-      contentType: 'video/mp4',
-      durationSeconds: UPLOADED_SECONDS,
-      uploadedAt: new Date().toISOString(),
-    },
-    durationSeconds: UPLOADED_SECONDS,
-    completionPercent: course.content?.kind === 'video' ? course.content.completionPercent : 90,
-  };
-  return ok(course);
+  const done = putIn(token, course, upload);
+  state.finished.set(upload.uploadId, done);
+  return done;
+}
+
+// Restored, a course does not have the uploads again that were not finished.
+whenDeleted((token, courseId) => {
+  const state = stateFor(token);
+  state.uploads = state.uploads.filter((upload) => upload.courseId !== courseId);
+});
+
+function finishAll(token: string, state: State): void {
+  for (const upload of state.uploads) {
+    upload.receivedParts = Array.from({ length: upload.partCount }, (_, index) => index + 1);
+    complete(token, state, upload, new URLSearchParams());
+  }
+}
+
+function stall({ uploads }: State): void {
+  for (const upload of uploads) {
+    upload.state = 'completing';
+    upload.receivedParts = Array.from({ length: upload.partCount }, (_, index) => index + 1);
+    upload.expiresAt = new Date(Date.now() + DAY_MS - STALLED_MS).toISOString();
+  }
 }
 
 async function answerOne(
@@ -182,13 +311,14 @@ async function answerOne(
 ): Promise<Answer | null> {
   const upload = state.uploads.find((candidate) => candidate.uploadId === uploadId);
   if (!upload) {
-    return no('not_found');
+    const done = verb === 'complete' ? state.finished.get(uploadId ?? '') : undefined;
+    return done ?? no('not_found');
   }
   if (part !== undefined) {
     return takePart(req, state, upload, Number(part));
   }
   if (verb === 'complete') {
-    return complete(token, state, upload);
+    return complete(token, state, upload, new URL(req.url ?? '', 'http://mock').searchParams);
   }
   if (req.method === 'DELETE') {
     state.uploads = state.uploads.filter((other) => other !== upload);
@@ -201,17 +331,28 @@ async function answerCourse(
   req: IncomingMessage,
   token: string,
   state: State,
-  courseId: string,
+  target: Target,
 ): Promise<Answer> {
-  if (!courseNow(token, courseId)) {
+  const { courseId, place } = target;
+  const course = courseNow(token, courseId);
+  if (!course) {
     return no('not_found');
   }
   if (req.method !== 'POST') {
     return ok({ items: state.uploads.filter((upload) => upload.courseId === courseId) });
   }
-  return isDivided(token, courseId)
-    ? no('conflict')
-    : start(state, courseId, (await readJson(req)) as Partial<VideoUpload>);
+  const refusal = place
+    ? placeRefusal(token, course, place, 'video')
+    : isDivided(token, courseId) && 'conflict';
+  if (refusal) {
+    return no(refusal);
+  }
+  const upload = start(state, target, (await readJson(req)) as Partial<VideoUpload>);
+  if (!upload) {
+    return no('payload_too_large');
+  }
+  state.replaces.set(upload.uploadId, playedAt(token, course, place));
+  return ok(upload, 201);
 }
 
 /** The company has used all the storage it may. */
@@ -245,10 +386,10 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   const one = ONE.exec(url.pathname);
   return one
     ? answerOne(req, token, state, one)
-    : answerCourse(req, token, state, OF_COURSE.exec(url.pathname)?.[1] ?? '');
+    : answerCourse(req, token, state, targetOf(url.pathname));
 }
 
-function control(state: State, command: UploadsControl): void {
+function control(token: string, state: State, command: UploadsControl): void {
   switch (command.op) {
     case 'hold':
       state.hold = command.after;
@@ -264,6 +405,12 @@ function control(state: State, command: UploadsControl): void {
       break;
     case 'expire':
       state.uploads = [];
+      break;
+    case 'finish':
+      finishAll(token, state);
+      break;
+    case 'stall':
+      stall(state);
   }
 }
 
@@ -276,13 +423,14 @@ export async function answerUploads(
   res: ServerResponse,
   url: URL,
 ): Promise<void> {
-  const state = stateFor(url.searchParams.get('token') ?? '');
+  const token = url.searchParams.get('token') ?? '';
+  const state = stateFor(token);
   if (url.pathname === LOG_PATH) {
     send(res, ok({ seen: state.seen, held: state.held }));
     return;
   }
   if (url.pathname === CONTROL_PATH) {
-    control(state, (await readJson(req)) as UploadsControl);
+    control(token, state, (await readJson(req)) as UploadsControl);
     send(res, ok({ status: 'ok' }));
     return;
   }

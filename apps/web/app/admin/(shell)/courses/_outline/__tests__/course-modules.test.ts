@@ -10,7 +10,8 @@ import {
   aToolCourse,
   aVideo,
 } from '../../../../../../test/courses';
-import { theModules } from '../../../../../../test/modules';
+import { FILE_ID, fileContent } from '../../../../../../test/lesson-files';
+import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { draftOf } from '../../_modules/draft';
 import { curriculumOf, curriculumOfModules } from '../course-modules';
 
@@ -115,5 +116,15 @@ describe('what a course of modules is made of', () => {
       undefined,
     ]);
     expect(practice).toMatchObject({ title: 'Practice', items: [] });
+  });
+});
+
+it('says the type of a file, which its author can open', () => {
+  const items = [anItem(1, 'Price list', { content: fileContent() })];
+  const draft = draftOf({ modules: [{ id: moduleId(1), title: 'One', items }] });
+  expect(curriculumOfModules(draft)[0]?.items[0]).toMatchObject({
+    kind: 'file',
+    fileType: 'application/pdf',
+    href: `/admin-api/lesson-files/${FILE_ID}/file`,
   });
 });

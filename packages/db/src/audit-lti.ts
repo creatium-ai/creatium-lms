@@ -5,6 +5,7 @@ const LTI_TOOL_FIELDS = [
   'jwksUrl',
   'publicJwk',
   'targetLinkUri',
+  'deepLinkUrl',
   'custom',
   'allowedFields',
 ] as const;

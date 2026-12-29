@@ -8,6 +8,7 @@ import {
   seedCmi5Package,
   seedCourse,
   seedItem,
+  seedLessonFile,
   seedModule,
   seedOrganisation,
   seedScormPackage,
@@ -170,6 +171,23 @@ it('removes the video of a course that never came to be from its file', async ()
   expect(await left()).toEqual([]);
 });
 
+it('removes the lesson file of a course that never came to be, and keeps one a lesson has', async () => {
+  const id = randomUUID();
+  const kept = `lesson-files/${org}/${id}`;
+  await seedLessonFile(t.db, org, { id, storageKey: kept });
+  const gone = `lesson-files/${org}/${randomUUID()}`;
+  for (const storagePrefix of [gone, kept]) {
+    await store.put(storagePrefix, Readable.from(['x']), {
+      length: 1,
+      contentType: 'application/pdf',
+    });
+    await t.db.insert(packageLeftovers).values({ organisationId: org, storagePrefix });
+  }
+  await sweep();
+  expect(store.keys()).toEqual([kept]);
+  expect(await left()).toEqual([kept]);
+});
+
 it('never removes more than one package of the company that had it', async () => {
   const other = await seedOrganisation(t.db);
   const { key } = await upload('scorm', await newCourse(other), { organisationId: other });
@@ -177,6 +195,7 @@ it('never removes more than one package of the company that had it', async () =>
     key.replace('Index.html', '').replace(/[^/]+\/$/, ''),
     `scorm/${org}/`,
     `videos/${org}/`,
+    `lesson-files/${org}/`,
     'scorm/',
     '',
   ];

@@ -21,7 +21,8 @@ export function useMoreFocus(
       return;
     }
     askedFrom.current = null;
-    const row = list?.current?.children[from];
+    const root = list?.current;
+    const row = (root?.querySelector('tbody') ?? root)?.children[from];
     // On the button still, or wherever the person went meanwhile: then it is not lost.
     if (document.activeElement === document.body && row instanceof HTMLElement) {
       (row.querySelector<HTMLElement>(TAKES_FOCUS) ?? row).focus();

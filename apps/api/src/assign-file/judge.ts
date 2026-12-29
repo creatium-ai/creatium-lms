@@ -23,6 +23,8 @@ export interface Placed {
 export interface Judged extends Placed, Days {
   outcome: AssignFileOutcome;
   otherLine?: number;
+  /** The end that a rule's course has, and that stays. */
+  keptEnd: Date | null;
   /** The due date that counts in place of `due`, when a rule or a learning path has an earlier one. */
   earlierDue: string | null;
   notes: AssignFileNote[];
@@ -49,14 +51,18 @@ function outcomeOf(held: HeldCourse | undefined): AssignFileOutcome {
 const differs = (typed: string, day: string | null, has: Date | null): boolean =>
   typed !== '' && (day === null || instantOf(day)?.getTime() !== has?.getTime());
 
-/** Whether the file has another day than one that stays. */
-function keepsDays({ typed }: AssignLine, held: HeldCourse | undefined, asked: Days): boolean {
+/** Whether the file has another day than one that stays, and which it is. */
+function keptNote(
+  { typed }: AssignLine,
+  held: HeldCourse | undefined,
+  asked: Days,
+): AssignFileNote | undefined {
   const kept = endKept(held);
   const otherEnd = differs(typed.ends, asked.ends, kept);
   if (held && outcomeOf(held) === 'existing') {
-    return differs(typed.due, asked.due, held.dueAt) || otherEnd;
+    return differs(typed.due, asked.due, held.dueAt) || otherEnd ? 'keeps_days' : undefined;
   }
-  return kept !== null && otherEnd;
+  return kept !== null && otherEnd ? 'keeps_end' : undefined;
 }
 
 /** The earliest due date counts, and saving does not change the one of a rule or a path. */
@@ -72,14 +78,14 @@ function notesOf(
   { asked, now }: { asked: Days; now: Date },
 ): AssignFileNote[] {
   const kept = endKept(held);
-  const said: [AssignFileNote, boolean][] = [
-    ['not_published', !course.published],
-    ['not_signed_in', person.status === 'invited'],
-    ['keeps_days', keepsDays(line, held, asked)],
-    ['access_ended', kept !== null && kept <= now],
-    ['completed', held !== undefined && held.removed && held.completed],
+  const said: (AssignFileNote | false | undefined)[] = [
+    !course.published && 'not_published',
+    person.status === 'invited' && 'not_signed_in',
+    keptNote(line, held, asked),
+    kept !== null && kept <= now && 'access_ended',
+    held !== undefined && held.removed && held.completed && 'completed',
   ];
-  return said.flatMap(([note, holds]) => (holds ? [note] : []));
+  return said.flatMap((note) => note || []);
 }
 
 const refused = (placed: Placed, reason: AssignFileReason, otherLine?: number): Judged => ({
@@ -89,6 +95,7 @@ const refused = (placed: Placed, reason: AssignFileReason, otherLine?: number): 
   otherLine,
   due: null,
   ends: null,
+  keptEnd: null,
   earlierDue: null,
   notes: [],
 });
@@ -107,6 +114,7 @@ function judge(placed: Placed & Found, known: Known): Judged {
   return {
     ...{ ...placed, outcome, due },
     ends: outcome === 'existing' || endKept(held) ? null : asked.ends,
+    keptEnd: endKept(held),
     earlierDue: earlierDue(held, due),
     notes: notesOf(placed, held, { asked, now: known.now }),
   };

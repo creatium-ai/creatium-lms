@@ -92,6 +92,7 @@ export interface ColorCardProps {
   value: string;
   logo: string | null;
   onChange: (color: string) => void;
+  onPreview?: (color?: string) => void;
   onClose: () => void;
 }
 
@@ -111,33 +112,45 @@ export function useDone(onClose: () => void) {
   return { card, done, valid };
 }
 
-/** Any color at all. The page follows along; Escape puts back the color there was. */
-export function ColorCard(props: ColorCardProps): JSX.Element {
-  const { anchor, label, value, logo, onChange, onClose } = props;
-  const logoColors = useLogoColors(logo);
+function useColorPreview({ value, onPreview, onChange, onClose }: ColorCardProps) {
   const [before] = useState(value);
-  const { card, done } = useDone(onClose);
+  const pending = useRef<string | undefined>(undefined);
+  const change = (color: string) => {
+    pending.current = color;
+    (onPreview ?? onChange)(color);
+  };
+  const close = (cancel = false) => {
+    if (onPreview) {
+      onPreview(undefined);
+      if (!cancel && pending.current) {
+        onChange(pending.current);
+      }
+    } else if (cancel) {
+      onChange(before);
+    }
+    onClose();
+  };
+  return { change, close, confirm: () => close() };
+}
+
+/** Escape drops only the preview, leaving any website suggestions in the draft. */
+export function ColorCard(props: ColorCardProps): JSX.Element {
+  const { anchor, label, value, logo } = props;
+  const logoColors = useLogoColors(logo);
+  const { change, close, confirm } = useColorPreview(props);
+  const { card, done } = useDone(confirm);
   const place = usePlace(anchor, label);
 
   return (
-    <Popover
-      open
-      {...place}
-      onClose={(_event, reason) => {
-        if (reason === 'escapeKeyDown') {
-          onChange(before);
-        }
-        onClose();
-      }}
-    >
+    <Popover open {...place} onClose={(_, reason) => close(reason === 'escapeKeyDown')}>
       <S.Card ref={card}>
         <ColorPicker
           label={label}
           labels={COLOR_LABELS}
           value={value}
           palette={logoColors}
-          onChange={onChange}
-          onConfirm={onClose}
+          onChange={change}
+          onConfirm={confirm}
         />
         <Sample color={value} onDone={done} />
       </S.Card>
