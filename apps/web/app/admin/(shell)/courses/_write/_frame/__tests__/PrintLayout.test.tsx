@@ -160,7 +160,8 @@ it('leaves no space under the last block, which could take a page of its own', a
   const hasNoSpace = (block: Element | null) =>
     printRules().some(
       ({ style, selectorText }) =>
-        style?.getPropertyValue('margin-bottom') === '0px' && block?.matches(selectorText),
+        parseFloat(style?.getPropertyValue('margin-bottom') ?? '') === 0 &&
+        block?.matches(selectorText),
     );
   const words = { type: 'paragraph', content: [{ type: 'text', text: 'That is all.' }] };
   act(
