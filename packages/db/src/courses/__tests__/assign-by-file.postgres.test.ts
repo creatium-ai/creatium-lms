@@ -12,11 +12,13 @@ import {
   enrolments,
   groupMembers,
   groups,
+  mailQueue,
   organisations,
   users,
 } from '../../schema.js';
 import { assignByFile, type Assignment } from '../assign-by-file.js';
 import { heldAmong } from '../assign-file.js';
+import { turnCourseEmails } from '../../course-emails/index.js';
 import { enrolByHand } from '../enrol-by-hand.js';
 
 // These need TEST_POSTGRES_URL. The in-process database has one connection, so nothing waits there.
@@ -135,6 +137,32 @@ describe.skipIf(!url)('files of assignments on real Postgres', { timeout: 180_00
       await tx.select().from(organisations).where(eq(organisations.id, org)).for('no key update');
       expect(await send(one, [to(ids[0], courseId)])).toEqual({ status: 'assigned' });
     });
+  });
+
+  it('emails nobody when the emails are turned on while it is being saved', async () => {
+    const { courseId, ids } = await some(3);
+    let turned: Promise<unknown> = Promise.resolve();
+    let isTurned = false;
+    const result = await assignByFile(db, one, RULES, async () => {
+      turned = turnCourseEmails(db, other, RULES, true).then((answer) => {
+        isTurned = true;
+        return answer;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(isTurned).toBe(false);
+      return ids.map((id) => to(id, courseId));
+    });
+    expect(result).toEqual({ status: 'assigned' });
+    expect(await turned).toBe('saved');
+    expect(await db.$count(mailQueue, eq(mailQueue.organisationId, org))).toBe(0);
+  });
+
+  it('says that it is busy when the emails wait too long for a file', async () => {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select enrolment_rules_lock(${org})`);
+      expect(await turnCourseEmails(db, other, RULES, true)).toBe('busy');
+    });
+    expect(await turnCourseEmails(db, other, RULES, true)).toBe('saved');
   });
 
   it('writes nothing for a company that was closed', async () => {
