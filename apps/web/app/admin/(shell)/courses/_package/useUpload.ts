@@ -10,6 +10,8 @@ export type Upload<Done> = UploadState<Done> & {
   /** For a screen reader: what just happened, when nothing else on the page says it. */
   said: string;
   choose: (file: File) => void;
+  /** Another file was chosen that is not sent, so why the last one was refused is over. */
+  forget: () => void;
   /** Sends the same file again, from its start. */
   retry: () => void;
   cancel: () => void;
@@ -48,5 +50,6 @@ export function useUpload<Done>(begin: (run: UploadRun<Done>) => Promise<void>):
     setState(START);
     setSaid(C.next);
   };
-  return { ...state, said, choose, retry, cancel, again };
+  const forget = () => setState(START);
+  return { ...state, said, choose, forget, retry, cancel, again };
 }

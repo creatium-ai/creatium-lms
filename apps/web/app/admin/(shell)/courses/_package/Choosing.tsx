@@ -42,6 +42,8 @@ export function Refused({
 
 interface ChoosingProps {
   onChoose: (file: File) => void;
+  /** A file of another kind was chosen, which is said here. */
+  onWrong: () => void;
   label?: string;
   hint?: string;
   /** For a file of another kind. */
@@ -52,7 +54,7 @@ interface ChoosingProps {
 
 /** Where a zip is dropped or chosen. */
 export function Choosing(props: ChoosingProps): JSX.Element {
-  const { onChoose, label = C.file, hint = C.hint, notZip = C.notZip, takeFocus } = props;
+  const { onChoose, onWrong, label = C.file, hint = C.hint, notZip = C.notZip, takeFocus } = props;
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (takeFocus) {
@@ -70,6 +72,7 @@ export function Choosing(props: ChoosingProps): JSX.Element {
         messages={{ type: (file) => notZip(file.name) }}
         value={null}
         onChange={(file) => (file ? onChoose(file) : undefined)}
+        onReject={onWrong}
       />
     </S.Area>
   );
