@@ -17,7 +17,10 @@ async function loadJob(id: string | undefined, permissions: readonly string[]) {
     return undefined;
   }
   const result = await personJob(id);
-  return result.ok ? result.data : ('error' as const);
+  if (result.ok) {
+    return result.data;
+  }
+  return result.kind === 'not_found' ? undefined : ('error' as const);
 }
 export const generateMetadata = adminTitle('people');
 
@@ -40,7 +43,7 @@ export default adminPage('people', async ({ me }, props: PageProps | undefined) 
       teamRoles={teamRoles}
       groups={groups}
       courses={courses}
-      job={job}
+      job={view.kind === 'person' && view.person.status !== 'deactivated' ? job : undefined}
     />
   );
 });

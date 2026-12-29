@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { AdminTheme } from '../../../../_look/AdminTheme';
-import { saveTargets } from '../../_actions/jobs';
+import { jobPage, saveTargets } from '../../_actions/jobs';
 import { JobScreen } from '../JobScreen';
 
-vi.mock('../../_actions/jobs', () => ({ saveTargets: vi.fn() }));
+vi.mock('../../_actions/jobs', () => ({ jobPage: vi.fn(), saveTargets: vi.fn() }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -23,6 +23,8 @@ const job = {
   manual: false,
   people,
   peopleCount: 5,
+  nextCursor: null,
+  nextTargetCursor: null,
   targets: [{ ...target, name: 'Editing' }],
 };
 const button = (name: string) => screen.queryByRole('button', { name });
@@ -113,4 +115,45 @@ it('offers a retry for a conflict without a sync reason', async () => {
   await user.click(button('Remove Editing')!);
   await user.click(save()!);
   expect(screen.getByRole('alert').textContent).toContain('Try again');
+});
+
+it('gives Add skill a phone height of at least 44px', () => {
+  renderInTheme(<JobScreen initial={job} />);
+  const add = button('Add skill')!;
+  const rules = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter(
+      (rule): rule is CSSMediaRule =>
+        rule instanceof CSSMediaRule && rule.conditionText.includes('max-width'),
+    )
+    .flatMap((rule) => Array.from(rule.cssRules));
+  expect(
+    rules.some(
+      (rule) =>
+        rule instanceof CSSStyleRule &&
+        add.matches(rule.selectorText) &&
+        parseFloat(rule.style.height) >= 44,
+    ),
+  ).toBe(true);
+});
+
+it('pages oversized targets without offering a partial save or blocking title and people changes', async () => {
+  const user = userEvent.setup();
+  const initial = { ...job, manual: true, nextTargetCursor: 'after-targets' };
+  const last = { skillId: crypto.randomUUID(), name: 'Last skill', targetLevel: 4 };
+  vi.mocked(jobPage).mockResolvedValue({ ok: true, data: { ...job, targets: [last] } });
+  renderInTheme(<JobScreen initial={initial} />);
+  expect(button('Rename')?.hasAttribute('disabled')).toBe(false);
+  expect(button('Add')?.hasAttribute('disabled')).toBe(false);
+  expect(screen.getByText(/up to 100 skills/i)).toBeTruthy();
+  expect(button('Add skill')?.hasAttribute('disabled')).toBe(true);
+  await user.click(button('Show more skills')!);
+  expect(jobPage).toHaveBeenCalledWith(job.id, { targetCursor: 'after-targets' });
+  expect(screen.getByText('Last skill')).toBeTruthy();
+  expect(screen.getByText('Editing')).toBeTruthy();
+  expect(button('Show more skills')).toBeNull();
+  expect(button('Remove Editing')?.hasAttribute('disabled')).toBe(true);
+  await user.click(screen.getByRole('radio', { name: 'Last skill, level 5' }));
+  expect(save()).toBeNull();
+  expect(saveTargets).not.toHaveBeenCalled();
 });

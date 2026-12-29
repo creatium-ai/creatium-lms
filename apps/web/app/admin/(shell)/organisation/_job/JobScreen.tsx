@@ -4,7 +4,7 @@ import { Button, Notice } from '@open-lms/maker-ui';
 import { useState } from 'react';
 import { BackTo } from '../../people/_person/BackTo';
 import * as L from '../../people/_person/layout';
-import { saveTargets } from '../_actions/jobs';
+import { jobPage, saveTargets } from '../_actions/jobs';
 import { JobEditor } from '../_parts/JobRoles';
 import { Header, TITLES } from '../_parts/TeamTabs';
 import { JobPeople } from './JobPeople';
@@ -19,11 +19,13 @@ function snapshot(rows: Rows) {
     .sort((a, b) => a.skillId.localeCompare(b.skillId));
 }
 
-function useTargets(id: string, initial: Rows) {
+function useTargets({ id, targets: initial, nextTargetCursor }: JobDetail) {
+  const [cursor, setCursor] = useState(nextTargetCursor);
+  const limited = nextTargetCursor !== null;
   const [rows, change] = useState(initial);
   const [expected, remember] = useState(() => snapshot(initial));
-  const targets = snapshot(rows);
-  const dirty = JSON.stringify(targets) !== JSON.stringify(expected);
+  const targets = limited ? expected : snapshot(rows);
+  const dirty = !limited && JSON.stringify(targets) !== JSON.stringify(expected);
   const { busy, error, run } = useChange();
   const save = () =>
     run(
@@ -31,7 +33,17 @@ function useTargets(id: string, initial: Rows) {
       () => remember(targets),
     );
 
-  return { rows, change, busy, dirty, error, save };
+  const more = cursor
+    ? () =>
+        run(
+          () => jobPage(id, { targetCursor: cursor }),
+          (data) => {
+            change([...rows, ...data.targets]);
+            setCursor(data.nextTargetCursor);
+          },
+        )
+    : null;
+  return { rows, change, busy, dirty, error, save, limited, more };
 }
 type Draft = ReturnType<typeof useTargets>;
 interface HeadingProps {
@@ -83,12 +95,12 @@ function Heading({ job, draft, setJob }: HeadingProps) {
 }
 export function JobScreen({ initial }: { initial: JobDetail }) {
   const [job, setJob] = useState<JobRole>(initial);
-  const draft = useTargets(initial.id, initial.targets);
+  const draft = useTargets(initial);
   const { dirty, error } = draft;
   return (
     <L.Page>
       <Heading {...{ job, setJob, draft }} />
-      {dirty && error && (
+      {(dirty || draft.limited) && error && (
         <Notice role="alert" tone="warning">
           {error}
         </Notice>

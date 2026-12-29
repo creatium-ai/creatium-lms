@@ -3,6 +3,7 @@ import {
   JobPage,
   JobSaved,
   JOB_TARGET_LIMIT,
+  ListJobRolesQuery,
   OrgUnitParams,
   PersonJob,
   SaveJobTargets,
@@ -10,6 +11,13 @@ import {
 } from '@open-lms/contracts';
 import { readJob, readPersonJob, saveJobTargets, setJobTitle } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import {
+  decodeCursor,
+  encodeCursor,
+  personCursor,
+  PersonCursor,
+  UnitCursor,
+} from '../http/cursor.js';
 import { anyOf, type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import type { UseDb } from './org-tree-answers.js';
@@ -48,20 +56,21 @@ function registerPersonJob(api: Api, db: UseDb) {
     path: person,
     access: anyOf(access, 'progress.read'),
     params,
-    query: JobPage,
+    query: ListJobRolesQuery,
     response: PersonJob,
     handler: async ({ principal, params, query }) => {
       const result = await readPersonJob(
         db(),
         principal.organisationId,
         params.id,
-        query,
+        { limit: query.limit, after: decodeCursor(UnitCursor, query.cursor) },
         principal.permissions.includes(access),
       );
       if (!result) {
         throw new ApiError('not_found', 'Person not found');
       }
-      return result;
+      const { next, ...job } = result;
+      return { ...job, nextCursor: next && encodeCursor(next) };
     },
   });
 }
@@ -88,9 +97,7 @@ function registerAssignment(api: Api, db: UseDb) {
   });
 }
 
-export function registerJobTargets(api: Api, db: UseDb): void {
-  registerPersonJob(api, db);
-  registerAssignment(api, db);
+function registerDetail(api: Api, db: UseDb) {
   api.route({
     method: 'get',
     path: '/job-roles/:id',
@@ -103,18 +110,30 @@ export function registerJobTargets(api: Api, db: UseDb): void {
         db(),
         principal.organisationId,
         params.id,
-        query,
+        {
+          limit: query.limit,
+          after: decodeCursor(PersonCursor, query.cursor),
+          afterTarget: decodeCursor(UnitCursor, query.targetCursor),
+        },
         JOB_TARGET_LIMIT,
       );
       if (!result) {
         throw new ApiError('not_found', 'Job title not found');
       }
-      if (result === 'too_many') {
-        throw new ApiError('conflict', 'Too many skills to edit together');
-      }
-      return result;
+      const { next, nextTarget, ...job } = result;
+      return {
+        ...job,
+        nextCursor: next && personCursor(next),
+        nextTargetCursor: nextTarget && encodeCursor(nextTarget),
+      };
     },
   });
+}
+
+export function registerJobTargets(api: Api, db: UseDb): void {
+  registerPersonJob(api, db);
+  registerAssignment(api, db);
+  registerDetail(api, db);
   api.route({
     method: 'put',
     path: '/job-roles/:id/targets',

@@ -41,12 +41,12 @@ function Standing({ skill }: { skill: Skill }) {
 }
 
 async function moreSkills(id: string, job: PersonJob) {
-  const next = await personJob(id, job.skills.length);
+  const next = await personJob(id, job.nextCursor ?? undefined);
   if (!next.ok) {
     return next;
   }
   if (next.data.title?.id !== job.title?.id) {
-    return personJob(id, 0);
+    return personJob(id);
   }
   return {
     ok: true as const,
@@ -73,7 +73,7 @@ export function PersonSkills({ job, busy, load, error }: ReturnType<typeof usePe
   if (!job || job === 'error' || (!job.title && !job.skills.length)) {
     return null;
   }
-  const { skills, more } = job;
+  const { skills, nextCursor } = job;
   return (
     <L.Block>
       <L.BlockTitle>Skills</L.BlockTitle>
@@ -82,7 +82,7 @@ export function PersonSkills({ job, busy, load, error }: ReturnType<typeof usePe
           <Standing key={skill.skillId} skill={skill} />
         ))}
         {!skills.length && <Small>None yet</Small>}
-        {more && (
+        {nextCursor && (
           <Action variant="tertiary" loading={busy} onClick={load}>
             Show more skills
           </Action>

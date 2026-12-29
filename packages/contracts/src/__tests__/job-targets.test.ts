@@ -20,6 +20,11 @@ it('requires a unique bounded snapshot and replacement', () => {
   expect(JobPage.safeParse({ limit: 101 }).success).toBe(false);
 });
 
+it('accepts independent people and target cursors and rejects offsets', () => {
+  expect(JobPage.safeParse({ cursor: 'members', targetCursor: 'skills' }).success).toBe(true);
+  expect(JobPage.safeParse({ offset: 1 }).success).toBe(false);
+});
+
 it('requires the title on screen even when either title is empty', () => {
   expect(SetJobTitle.safeParse({ jobRoleId: skillId }).success).toBe(false);
   expect(SetJobTitle.safeParse({ jobRoleId: skillId, expectedJobRoleId: null }).success).toBe(true);

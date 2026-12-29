@@ -1,5 +1,5 @@
 import type { JobRole, Person, PersonJob } from '@open-lms/contracts';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { PersonPicker } from '../../people/_pick/PersonPicker';
 import { nameOfPerson } from '../../people/_pick/people-search';
 import { Small } from '../../people/_person/styles';
@@ -61,6 +61,15 @@ function assignment(selection: Selection | undefined, job: JobRole) {
   return { question, save: () => assignTitle(person.id, job.id, title?.id ?? null) };
 }
 
+function CurrentTitle({ selection, job }: { selection: Selection; job: JobRole }) {
+  const labelId = useId();
+  return (
+    <Small role="status" aria-labelledby={labelId}>
+      <span id={labelId}>Job title now</span> {currentTitle(selection, job)}
+    </Small>
+  );
+}
+
 export function AddPerson({ job, close, added }: Props) {
   const { selection, pick } = useSelection();
   const ready = assignment(selection, job);
@@ -90,7 +99,7 @@ export function AddPerson({ job, close, added }: Props) {
       ) : (
         <>
           <PersonPicker label="Person" picked={selection?.person ?? null} onPick={pick} />
-          {selection && <Small role="status">{currentTitle(selection, job)}</Small>}
+          {selection && <CurrentTitle selection={selection} job={job} />}
         </>
       )}
     </ChangeDialog>

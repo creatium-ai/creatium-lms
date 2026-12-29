@@ -1,12 +1,13 @@
 import { JOB_TARGET_LIMIT, type JobDetail, type Skill } from '@open-lms/contracts';
-import { Button, CloseIcon, PlusIcon, Select } from '@open-lms/maker-ui';
+import { CloseIcon, PlusIcon, Select } from '@open-lms/maker-ui';
 import { useState } from 'react';
+import { TouchButton } from '../../../_ui/TouchButton';
 import * as L from '../../people/_person/layout';
 import { Small } from '../../people/_person/styles';
 import { usePages } from '../_data/usePages';
 import { ChangeDialog } from '../_parts/ChangeDialog';
 import { ListEnd } from '../_parts/ListEnd';
-import { Panel, SkillRow, Scale, Remove, LEVELS } from './styles';
+import { Action, Panel, SkillRow, Scale, Remove, LEVELS } from './styles';
 
 type Rows = JobDetail['targets'];
 interface Props {
@@ -76,7 +77,12 @@ function Level({
   );
 }
 
-export function Targets({ rows, change, busy }: Props) {
+interface TargetList extends Props {
+  limited: boolean;
+  more: (() => Promise<void>) | null;
+}
+
+export function Targets({ rows, change, busy, limited, more }: TargetList) {
   const [open, show] = useState(false);
   const add = (skill: Skill) => {
     change([...rows, { skillId: skill.id, name: skill.name, targetLevel: 1 }]);
@@ -86,20 +92,26 @@ export function Targets({ rows, change, busy }: Props) {
     <Panel>
       <L.BlockHead>
         <L.SideTitle>Skills needed</L.SideTitle>
-        <Button
+        <TouchButton
           variant="tertiary"
           edge="end"
           startIcon={<PlusIcon size={16} />}
-          disabled={busy || rows.length >= JOB_TARGET_LIMIT}
+          disabled={limited || busy || rows.length >= JOB_TARGET_LIMIT}
           onClick={() => show(true)}
         >
           Add skill
-        </Button>
+        </TouchButton>
       </L.BlockHead>
+      {limited && <Small>You can change up to {JOB_TARGET_LIMIT} skills here.</Small>}
       {!rows.length && <Small>None yet</Small>}
       {rows.map((row) => (
-        <TargetRow key={row.skillId} {...{ row, rows, busy, change }} />
+        <TargetRow key={row.skillId} {...{ row, rows, change }} busy={limited || busy} />
       ))}
+      {more && (
+        <Action variant="tertiary" loading={busy} onClick={() => void more()}>
+          Show more skills
+        </Action>
+      )}
       {open && <SkillPicker rows={rows} add={add} close={() => show(false)} />}
     </Panel>
   );

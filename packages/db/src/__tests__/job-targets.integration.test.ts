@@ -19,7 +19,7 @@ beforeAll(async () => {
   t = await openTestDb();
 });
 afterAll(() => t.close());
-const page = { limit: 1, offset: 0 };
+const page = { limit: 1 };
 it('keeps levels on removal and audits real changes once without names', async () => {
   const { db } = t;
   const organisationId = await seedOrganisation(db);

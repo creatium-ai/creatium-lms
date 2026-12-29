@@ -17,15 +17,15 @@ function useMembers(initial: JobDetail) {
   const [all, expand] = useState(false);
 
   const { run, busy, error } = useChange();
-  const { people, id } = job;
-  const load = (offset: number) =>
+  const { people, id, nextCursor } = job;
+  const load = (cursor?: string) =>
     run(
-      () => jobPage(id, offset),
-      (data) => setJob({ ...data, people: offset ? [...people, ...data.people] : data.people }),
+      () => jobPage(id, { cursor }),
+      (data) => setJob({ ...data, people: cursor ? [...people, ...data.people] : data.people }),
     );
   const shown = all ? people : people.slice(0, 4);
-  const more = () => (all ? void load(people.length) : expand(true));
-  return { job, shown, more, busy, error, reload: () => void load(0) };
+  const more = () => (all && nextCursor ? void load(nextCursor) : expand(true));
+  return { job, shown, more, busy, error, reload: () => void load() };
 }
 export function JobPeople({ initial }: { initial: JobDetail }) {
   const { job, shown, more, busy, error, reload } = useMembers(initial);
@@ -52,7 +52,7 @@ export function JobPeople({ initial }: { initial: JobDetail }) {
             {person.name}
           </Member>
         ))}
-        {shown.length < peopleCount && (
+        {(shown.length < job.people.length || job.nextCursor) && (
           <Action variant="tertiary" loading={busy} onClick={more}>
             Show more
           </Action>

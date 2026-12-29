@@ -73,7 +73,18 @@ it('retries a failed read and keeps a rejected name', async () => {
 });
 it('renames from the title page by keyboard and retains a stale edit', async () => {
   const user = userEvent.setup();
-  renderInTheme(<JobScreen initial={{ ...job, peopleCount: 0, people: [], targets: [] }} />);
+  renderInTheme(
+    <JobScreen
+      initial={{
+        ...job,
+        peopleCount: 0,
+        people: [],
+        targets: [],
+        nextCursor: null,
+        nextTargetCursor: null,
+      }}
+    />,
+  );
   vi.mocked(saveJobRoleAction)
     .mockResolvedValueOnce({ ok: false, kind: 'conflict', paths: ['body.expectedName'] })
     .mockResolvedValueOnce({ ok: true, data: { ...job, name: 'Author' } });

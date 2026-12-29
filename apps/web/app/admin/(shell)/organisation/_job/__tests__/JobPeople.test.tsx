@@ -24,6 +24,8 @@ const job = {
   name: 'Writer',
   manual: true,
   peopleCount: 0,
+  nextCursor: null,
+  nextTargetCursor: null,
   people: [],
   targets: [],
 };
@@ -33,7 +35,10 @@ const submit = (name = 'Add') => dialog().getByRole('button', { name });
 async function pick(title: PersonJob['title']) {
   const user = userEvent.setup();
   vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [person], next: null });
-  vi.mocked(personJob).mockResolvedValue({ ok: true, data: { title, skills: [], more: false } });
+  vi.mocked(personJob).mockResolvedValue({
+    ok: true,
+    data: { title, skills: [], nextCursor: null },
+  });
   renderInTheme(<JobPeople initial={job} />);
   await user.click(screen.getByRole('button', { name: 'Add' }));
   await user.click(dialog().getByRole('button', { name: /^Person/ }));
@@ -48,7 +53,10 @@ it('shows the current title and confirms its replacement once', async () => {
     paths: ['body.expectedJobRoleId'],
   });
   const user = await pick(previous);
-  expect(dialog().getByText(/Editor/)).toBeTruthy();
+  expect(dialog().getByRole('status', { name: 'Job title now' }).textContent).toContain(
+    'Job title now',
+  );
+  expect(dialog().getByRole('status').textContent).toContain('Editor');
   await user.click(submit());
   expect(dialog().getByText(/Replace Editor with Writer/)).toBeTruthy();
   expect(assignTitle).not.toHaveBeenCalled();
@@ -75,7 +83,7 @@ it('keeps a synced assignment read only', async () => {
   expect(submit().hasAttribute('disabled')).toBe(true);
 });
 
-it('shows more people in pages after expanding the preview', async () => {
+it('keeps paging after a member leaves and the count drops to the number shown', async () => {
   const people = Array.from({ length: 25 }, (_, n) => ({
     id: crypto.randomUUID(),
     name: 'Member ' + n,
@@ -83,14 +91,24 @@ it('shows more people in pages after expanding the preview', async () => {
   const next = { id: person.id, name: 'Member 25' };
   vi.mocked(jobPage).mockResolvedValue({
     ok: true,
-    data: { ...job, people: [next], peopleCount: 26 },
+    data: { ...job, people: [next], peopleCount: 26, nextCursor: 'last-page' },
   });
   const user = userEvent.setup();
-  renderInTheme(<JobPeople initial={{ ...job, people, peopleCount: 26 }} />);
+  renderInTheme(
+    <JobPeople initial={{ ...job, people, peopleCount: 27, nextCursor: 'after-members' }} />,
+  );
   const more = () => screen.getByRole('button', { name: 'Show more' });
   await user.click(more());
   expect(screen.getByText('Member 24')).toBeTruthy();
   await user.click(more());
-  expect(jobPage).toHaveBeenCalledWith(job.id, 25);
+  expect(jobPage).toHaveBeenCalledWith(job.id, { cursor: 'after-members' });
   expect(screen.getByText(next.name)).toBeTruthy();
+  vi.mocked(jobPage).mockResolvedValue({
+    ok: true,
+    data: { ...job, people: [{ id: crypto.randomUUID(), name: 'Last member' }], peopleCount: 26 },
+  });
+  await user.click(more());
+  expect(jobPage).toHaveBeenLastCalledWith(job.id, { cursor: 'last-page' });
+  expect(screen.getByText('Last member')).toBeTruthy();
+  expect(screen.queryByText('Show more')).toBeNull();
 });

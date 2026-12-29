@@ -42,7 +42,7 @@ function show(job: PersonJob | 'error') {
 it('shows courses, skills and job title before roles on a phone and protects synced titles', () => {
   show({
     title: { ...title, manual: false },
-    more: false,
+    nextCursor: null,
     skills: [skill(4, 3), skill(2, 4), skill(null, 4), skill(1, null)],
   });
   const names = ['Courses', 'Skills', 'Job title', 'Roles'];
@@ -58,7 +58,7 @@ it('shows courses, skills and job title before roles on a phone and protects syn
   expect(screen.queryByText('Change')).toBeNull();
 });
 it('hides empty skills without a title and shows a failed read', () => {
-  show({ title: null, skills: [], more: false });
+  show({ title: null, skills: [], nextCursor: null });
   expect(screen.queryByText('Skills')).toBeNull();
   expect(screen.getByText('Change')).toBeTruthy();
   cleanup();
@@ -71,7 +71,7 @@ it('can clear a title without setting a level', async () => {
     Response.json({ ok: true, data: { items: [], nextCursor: null } }),
   );
   vi.mocked(assignTitle).mockResolvedValue({ ok: true, data: { saved: true } });
-  show({ title, more: false, skills: [] });
+  show({ title, nextCursor: null, skills: [] });
   await user.click(screen.getByText('Change'));
   await user.click(screen.getByRole('combobox'));
   await user.click(await screen.findByRole('option', { name: 'None' }));
@@ -86,13 +86,20 @@ it('starts on page one when a title changes between skill pages', async () => {
   const first = skill(4, 5);
   const next = { id: crypto.randomUUID(), name: 'Reviewer', manual: true };
   vi.mocked(personJob)
-    .mockResolvedValueOnce({ ok: true, data: { title: next, skills: [skipped], more: false } })
-    .mockResolvedValueOnce({ ok: true, data: { title: next, skills: [first], more: true } })
-    .mockResolvedValueOnce({ ok: true, data: { title: next, skills: [skipped], more: false } });
-  show({ title, more: true, skills: [old] });
+    .mockResolvedValueOnce({ ok: true, data: { title: next, skills: [skipped], nextCursor: null } })
+    .mockResolvedValueOnce({
+      ok: true,
+      data: { title: next, skills: [first], nextCursor: 'after-skill' },
+    })
+    .mockResolvedValueOnce({
+      ok: true,
+      data: { title: next, skills: [skipped], nextCursor: null },
+    });
+  show({ title, nextCursor: 'after-skill', skills: [old] });
   const more = () => screen.getByRole('button', { name: 'Show more skills' });
   await user.click(more());
-  expect(personJob).toHaveBeenLastCalledWith(person.id, 0);
+  expect(personJob).toHaveBeenCalledWith(person.id, 'after-skill');
+  expect(personJob).toHaveBeenLastCalledWith(person.id);
   expect(screen.queryByText(old.name)).toBeNull();
   expect(screen.queryByText(skipped.name)).toBeNull();
   expect(screen.getByText(next.name)).toBeTruthy();
@@ -102,7 +109,7 @@ it('starts on page one when a title changes between skill pages', async () => {
 });
 
 it('uses the action color for filled levels on the person page', () => {
-  show({ title, more: false, skills: [skill(2, 3)] });
+  show({ title, nextCursor: null, skills: [skill(2, 3)] });
   const scale = screen.getByRole('img', { name: 'Level 2, target 3' });
   expect(getComputedStyle(scale.firstElementChild!).backgroundColor).toBe('rgb(16, 81, 90)');
 });
