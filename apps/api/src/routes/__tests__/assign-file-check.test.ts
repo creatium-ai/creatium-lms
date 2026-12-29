@@ -323,6 +323,38 @@ describe('checking a file', () => {
     ]);
   });
 
+  it('says which day counts when a learning path makes the course due earlier', async () => {
+    const ana = await person('ana@example.test');
+    await person('ben@example.test');
+    const fire = await seedCourse(w.db, org, { title: 'Fire' });
+    const [early, middle, later] = [dayFromNow(10), dayFromNow(15), dayFromNow(20)];
+    const ofOrg = { organisationId: org };
+    const [path] = await w.db
+      .insert(schema.learningPaths)
+      .values({ ...ofOrg, title: 'First week' })
+      .returning();
+    await w.db
+      .insert(schema.learningPathCourses)
+      .values({ ...ofOrg, pathId: path.id, courseId: fire, position: 0 });
+    await w.db.insert(schema.learningPathAssignments).values({
+      ...{ ...ofOrg, pathId: path.id, kind: 'person', userId: ana },
+      dueAt: new Date(endOfDay(early)),
+    });
+    await w.db.insert(schema.enrolmentRules).values({
+      ...{ ...ofOrg, courseId: fire, kind: 'organisation' },
+      dueAt: new Date(endOfDay(middle)),
+    });
+
+    const { rows } = await check(
+      csv(`ana@example.test,Fire,${later},`, `ben@example.test,Fire,${later},`),
+    );
+
+    expect(rows.map(({ outcome, due, earlierDue }) => [outcome, due, earlierDue])).toEqual([
+      ['also', later, early],
+      ['also', later, middle],
+    ]);
+  });
+
   it('says that somebody had completed what they get back', async () => {
     const [ana, ben] = [await person('ana@example.test'), await person('ben@example.test')];
     const fire = await seedCourse(w.db, org, { title: 'Fire' });

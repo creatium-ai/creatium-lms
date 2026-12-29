@@ -71,7 +71,7 @@ export const AssignFileRow = z.object({
   /** The days that are saved, each up to midnight UTC. Null for none, and where theirs stay. */
   due: z.iso.date().nullable(),
   ends: z.iso.date().nullable(),
-  /** An earlier due date that a rule gives them. It is the one that counts, and not `due`. */
+  /** An earlier due date from a rule or a learning path. It is the one that counts, and not `due`. */
   earlierDue: z.iso.date().nullable(),
   outcome: AssignFileOutcome,
   /** Set for `refused` only. */

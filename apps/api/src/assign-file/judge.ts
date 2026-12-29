@@ -23,7 +23,7 @@ export interface Placed {
 export interface Judged extends Placed, Days {
   outcome: AssignFileOutcome;
   otherLine?: number;
-  /** The due date that counts in place of `due`, when a rule gives an earlier one. */
+  /** The due date that counts in place of `due`, when a rule or a learning path has an earlier one. */
   earlierDue: string | null;
   notes: AssignFileNote[];
 }
@@ -59,10 +59,10 @@ function keepsDays({ typed }: AssignLine, held: HeldCourse | undefined, asked: D
   return kept !== null && otherEnd;
 }
 
-/** The earliest due date counts, and saving does not change the one of a rule. */
+/** The earliest due date counts, and saving does not change the one of a rule or a path. */
 function earlierDue(held: HeldCourse | undefined, due: string | null): string | null {
-  const byRule = held && !held.removed ? held.ruleDueAt : null;
-  const day = byRule?.toISOString().slice(0, 'YYYY-MM-DD'.length);
+  const given = held && !held.removed ? held.givenDueAt : null;
+  const day = given?.toISOString().slice(0, 'YYYY-MM-DD'.length);
   return due !== null && day !== undefined && day < due ? day : null;
 }
 

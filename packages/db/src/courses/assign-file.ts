@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { dueAtOfEnrolment } from './due.js';
+import { dueAtOfEnrolment, pathDayOfEnrolment } from './due.js';
 import { notDeleted } from './not-deleted.js';
 import { rowsOf, timeText } from './raw.js';
 
@@ -33,12 +33,18 @@ export interface HeldCourse extends PersonAndCourse {
   byHand: boolean;
   completed: boolean;
   dueAt: Date | null;
-  /** The due date that rules give them. Looked for only where the course is not theirs by hand. */
-  ruleDueAt: Date | null;
+  /**
+   * The earliest due date of the rules and learning paths that give it to them. Looked for only where
+   * the course is not theirs by hand.
+   */
+  givenDueAt: Date | null;
   endsAt: Date | null;
 }
 
-type Times = 'dueAt' | 'ruleDueAt' | 'endsAt';
+type Times = 'dueAt' | 'givenDueAt' | 'endsAt';
+
+const GIVEN_DUE = sql`least(${dueAtOfEnrolment}, (${pathDayOfEnrolment})::timestamptz)`;
+
 type HeldRow = Omit<HeldCourse, Times> & Record<Times, string | null>;
 const at = (time: string | null): Date | null => (time === null ? null : new Date(time));
 
@@ -56,7 +62,7 @@ export async function heldAmong(
           enrolments.removed_at is not null as "removed", enrolments.by_hand as "byHand",
           enrolments.completed_at is not null as "completed",
           ${timeText(sql`enrolments.due_at`)} as "dueAt",
-          case when not enrolments.by_hand then ${timeText(dueAtOfEnrolment)} end as "ruleDueAt",
+          case when not enrolments.by_hand then ${timeText(GIVEN_DUE)} end as "givenDueAt",
           ${timeText(sql`enrolments.ends_at`)} as "endsAt"
         from unnest(${people}::uuid[], ${theirs}::uuid[]) as asked (user_id, course_id)
         join enrolments on enrolments.user_id = asked.user_id
@@ -65,7 +71,7 @@ export async function heldAmong(
   );
   return rows.map((row) => ({
     ...{ ...row, dueAt: at(row.dueAt) },
-    ...{ ruleDueAt: at(row.ruleDueAt), endsAt: at(row.endsAt) },
+    ...{ givenDueAt: at(row.givenDueAt), endsAt: at(row.endsAt) },
   }));
 }
 
