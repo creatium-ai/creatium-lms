@@ -79,3 +79,19 @@ export function watchName(win, data, commit) {
   page.on('page-title-updated', changed);
   changed();
 }
+
+export function pageLabel({ win, saved }) {
+  if (!win) {
+    return saved?.label();
+  }
+  const name = pageName(pageOf(win), saved.data);
+  return name && name === saved.data.name ? saved.label() : name || siteDetails(saved.data).host;
+}
+
+export function consistentName(data, id, name) {
+  const home = data.homeId ?? data.id;
+  if (!name || !data.name || !home) {
+    return true;
+  }
+  return (id === home) === (name === data.name);
+}

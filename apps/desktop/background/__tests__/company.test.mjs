@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { watchAccount } from '../account.mjs';
+import { setImmediate } from 'node:timers/promises';
+import { watchAccount, watchWindow } from '../account.mjs';
 import { Monitor } from '../monitor.mjs';
 import { read } from '../reader.mjs';
 import { restore } from '../restore.mjs';
@@ -20,25 +21,27 @@ const lesson = {
   dueAt: new Date(Date.now() + 86400000).toISOString(),
 };
 
+function courses(state) {
+  return async (url) => {
+    state.urls.push(url);
+    if (state.refused) {
+      return { ok: false, status: 409 };
+    }
+    state.change();
+    return { ok: true, json: () => ({ items: [lesson] }) };
+  };
+}
+
 function fixture() {
   const state = { page: home, cookie: home, urls: [], notices: [], change() {} };
   const cookies = Object.assign(new EventEmitter(), {
-    get: async () => [{ value: state.cookie }],
+    get: async () => (state.cookie === undefined ? [] : [{ value: state.cookie }]),
   });
-  const fetch = async (url) => {
-    state.urls.push(url);
-    return {
-      ok: true,
-      json: async () => {
-        state.change();
-        return { items: [lesson] };
-      },
-    };
-  };
-  const page = {
+  const fetch = courses(state);
+  const page = Object.assign(new EventEmitter(), {
     isDestroyed: () => false,
     isLoadingMainFrame: () => false,
-    getURL: () => address,
+    getURL: () => state.url ?? address,
     getTitle: () => 'Home · First school',
     executeJavaScriptInIsolatedWorld: async (_, [script]) =>
       runInNewContext(script.code, {
@@ -46,15 +49,15 @@ function fixture() {
         AbortSignal: { timeout() {} },
         fetch,
       }),
-  };
+  });
   const site = {
     data: { address, homeId: home, id: home, alarms: [], options },
     session: { cookies },
     window: { webContents: page, isDestroyed: () => false },
   };
-  const monitor = monitorFor(site, state, fetch);
-  watchAccount(Object.assign(site, { monitor }));
-  return { state, site, monitor, cookies };
+  site.monitor = monitorFor(site, state, fetch);
+  watchAccount(site);
+  return { state, site, monitor: site.monitor, cookies };
 }
 
 function monitorFor(site, state, fetch) {
@@ -138,4 +141,54 @@ test("belongs to the app's own company", () => {
     assert.deepEqual(data.rows ?? [], []);
     assert.equal(data.homeId, home);
   }
+});
+
+test('Today and reminders work on both learner routes with or without a company cookie', async () => {
+  for (const path of ['/learner', '/courses']) {
+    for (const cookie of [home, undefined]) {
+      const { state, site, monitor } = fixture();
+      Object.assign(state, { cookie, url: 'https://learn.example' + path });
+      Object.assign(site.data, { id: undefined, homeId: undefined });
+      assert.equal((await monitor.list())?.[0].title, lesson.course.title);
+      assert.equal(site.data.homeId, home);
+      assert.equal(await monitor.choose(home, Date.now() + 60000), true);
+      assert.equal((await monitor.refresh(true)).id, home);
+      assert.equal(state.urls.length, 3);
+      assert.ok(state.urls.every((url) => url.endsWith('?lms=' + home)));
+    }
+  }
+});
+
+test('a refused page cannot claim a home or sign out a saved learner', async () => {
+  const { state, site, monitor } = fixture();
+  Object.assign(state, { cookie: undefined, refused: true });
+  Object.assign(site.data, { id: undefined, homeId: undefined });
+  watchWindow(site);
+  await setImmediate();
+  assert.equal(await monitor.list(), null);
+  assert.ok(state.urls.length);
+  assert.equal(site.data.homeId, undefined);
+  assert.equal(site.data.id, undefined);
+  state.refused = false;
+  site.window.webContents.emit('did-finish-load');
+  await setImmediate();
+  assert.equal(site.data.id, home);
+  state.refused = true;
+  const before = JSON.stringify(site.data);
+  assert.equal(await monitor.list(), null);
+  assert.equal(JSON.stringify(site.data), before);
+});
+
+test('only a successful request for the saved company restores background reminders', async () => {
+  const { site, state, monitor } = fixture();
+  delete site.window;
+  delete state.cookie;
+  state.refused = true;
+  assert.equal(await monitor.refresh(true), null);
+  assert.deepEqual(state.urls, ['https://learn.example/learner-api/me/courses?lms=' + home]);
+  assert.deepEqual(state.notices, []);
+  assert.equal(site.data.id, home);
+  state.refused = false;
+  assert.equal((await monitor.refresh(true)).id, home);
+  assert.equal(state.notices.length, 1);
 });

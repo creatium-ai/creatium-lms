@@ -2,17 +2,32 @@ import { pageOf, navigateTo } from '../chrome/page.mjs';
 import { URL } from 'node:url';
 import { destination, siteAddress } from '../address.mjs';
 import { learner } from './link.mjs';
-import { pageCompany, switchedCompany, validId } from './reader.mjs';
-export { pageCompany };
+import { cookieCompany, switchedCompany } from './reader.mjs';
+import { companyCookie, confirmPage, pageCompany, validId } from './company.mjs';
 
 function current(sites, site) {
   const address = site.data.address;
   return siteAddress(address) === address && sites.get(address) === site;
 }
 
-async function matchesCookie(site, url, company) {
-  const cookies = await site.session.cookies.get({ url, name: 'lms_company' });
-  return cookies.length === 1 && cookies[0].value === company;
+async function matchesCookie(site, target, company, page) {
+  const cookie = await companyCookie(site.session, target.href);
+  if (cookie !== undefined) {
+    return cookie === company;
+  }
+  // A closed window can open its saved home. Check the server there before following the link.
+  if (!page) {
+    return true;
+  }
+  if (!(await confirmPage(page, target.origin, company))) {
+    return false;
+  }
+  const latest = await companyCookie(site.session, target.href);
+  return latest === undefined || latest === company;
+}
+
+function needsHome(site, page, id, cookie) {
+  return switchedCompany(page, site.data, id) || (id && cookie !== undefined && cookie !== id);
 }
 
 export async function returnHome(site, win) {
@@ -23,7 +38,10 @@ export async function returnHome(site, win) {
     return;
   }
   const frame = page.mainFrame;
-  const id = await pageCompany(page).catch(() => undefined);
+  const [id, cookie] = await Promise.all([
+    pageCompany(page).catch(() => undefined),
+    cookieCompany(site).catch(() => undefined),
+  ]);
   if (
     site.window !== win ||
     win.isDestroyed() ||
@@ -32,7 +50,7 @@ export async function returnHome(site, win) {
   ) {
     return;
   }
-  if (switchedCompany(page, data, id)) {
+  if (needsHome(site, page, id, cookie)) {
     await navigateTo(win, data.address).catch(() => {});
   }
 }
@@ -46,7 +64,7 @@ async function matchesWindow(site, win, target, company) {
   const id = await pageCompany(page);
   return (
     id === company &&
-    (await matchesCookie(site, target.href, company)) &&
+    (await matchesCookie(site, target, company, page)) &&
     !win.isDestroyed() &&
     page.mainFrame === frame &&
     !page.isLoadingMainFrame() &&
@@ -84,7 +102,7 @@ async function follow(sites, site, target, expected, actions) {
   if (!validId(expected)) {
     return warn('Sign in to your LMS first.');
   }
-  if (!site.window && !(await matchesCookie(site, target.href, expected).catch(() => false))) {
+  if (!site.window && !(await matchesCookie(site, target, expected).catch(() => false))) {
     return warn();
   }
   if (!current(sites, site) || (await actions.connect(site.data.address))) {

@@ -18,9 +18,9 @@ function switcher(win, site, background) {
     type: /** @type {const} */ ('radio'),
     checked: address === site.data.address,
     click: async () => {
-      const error = await background.connect(address);
-      if (error) {
-        await background.warn(error);
+      const target = background.find(address);
+      if (target) {
+        await background.openHome(target);
       }
     },
   }));
@@ -114,7 +114,7 @@ function watchDeadlines(win, site) {
     if (!win.isVisible() || destination(origin, page.getURL()) !== 'inside') {
       return;
     }
-    if (!site.data.signedOut && !site.data.options?.enabled) {
+    if (site.data.id && !site.data.signedOut && !site.data.options?.enabled) {
       void site.monitor.refresh().catch(() => {});
     }
   };

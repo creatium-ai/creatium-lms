@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { EventEmitter } from 'node:events';
+import { Monitor } from '../monitor.mjs';
+import { watchAccount } from '../account.mjs';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -82,4 +85,38 @@ test('partition identities and pause persist independently for companies on the 
   assert.deepEqual(openStore(file).data.sites, [second]);
   assert.ok(!readFileSync(file, 'utf8').includes(first.partition));
   assert.notEqual(newSite(address).partition, first.partition);
+});
+
+test('a background tick can verify a saved home alone but never a signed-out one', async () => {
+  const data = { address, homeId: id, options: { enabled: true } };
+  const cookies = Object.assign(new EventEmitter(), { get: async () => [] });
+  const site = { data, session: { cookies } };
+  const urls = [];
+  const request = async (_, url) => {
+    urls.push(url);
+    return { ok: true, json: () => ({ items: [] }) };
+  };
+  const monitor = new Monitor(data, {
+    read: (automatic) => read(site, automatic, request),
+    power: () => ({}),
+    pause: () => 0,
+    commit() {},
+    close() {},
+    show: () => new EventEmitter(),
+  });
+  watchAccount(Object.assign(site, { monitor }));
+  monitor.clock = () => Date.now() + 3600000;
+  await monitor.tick();
+  assert.equal(data.id, id);
+  const cookie = { domain: 'learn.example.org', path: '/', name: 'lms_company' };
+  cookies.emit('changed', {}, cookie, 'expired', true);
+  assert.equal(data.id, id);
+  assert.equal((await monitor.refresh(true)).id, id);
+  monitor.reset();
+  await monitor.tick();
+  assert.equal(await monitor.refresh(true), null);
+  assert.deepEqual(
+    urls,
+    Array(2).fill('https://learn.example.org/learner-api/me/courses?lms=' + id),
+  );
 });

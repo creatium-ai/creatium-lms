@@ -146,3 +146,15 @@ test("belongs to the app's own company", async (t) => {
     ['https://learn.example/courses/' + other, 'x-lms-page-company: ' + home + '\r\n'],
   ]);
 });
+
+test('Today can return home when only the session has switched', async (t) => {
+  const invoke = panels(t);
+  const { site, state } = fixture();
+  state.id = home;
+  site.session.cookies.get = async () => [{ value: other }];
+  today(site);
+  assert.deepEqual(await invoke('today-list'), { name, away: true });
+  await invoke('today-home');
+  assert.equal(state.questions, 1);
+  assert.deepEqual(state.visits, []);
+});

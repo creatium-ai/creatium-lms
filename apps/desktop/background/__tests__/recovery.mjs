@@ -13,11 +13,12 @@ const secondId = '92e82ca8-98d9-435e-a496-4d0bd7e45bf0';
 const course = '/courses/' + firstId;
 const requests = [];
 const courseReads = [];
+let courseCookie = false;
 const server = createServer((request, response) => {
   requests.push(request.url);
   if (request.url.startsWith('/learner-api/me/courses?')) {
     const send = courseReads.shift();
-    return send ? send(response) : response.writeHead(401).end();
+    return send ? send(response, request) : response.writeHead(401).end();
   }
   if (request.url === '/admin/people') {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -34,7 +35,8 @@ const server = createServer((request, response) => {
     return;
   }
   const id = request.url === '/two' ? secondId : firstId;
-  if (request.url === '/one' || request.url === '/two') {
+  const learner = ['/learner', '/courses'].includes(request.url);
+  if (['/one', '/two'].includes(request.url) || (learner && courseCookie)) {
     response.setHeader('Set-Cookie', 'lms_company=' + id + '; HttpOnly; SameSite=Lax; Path=/');
   }
   response.writeHead(200, { 'Content-Type': 'text/html' });
@@ -68,6 +70,15 @@ async function launch(text, check, background = false) {
     await check(app, first);
   } finally {
     await app.close();
+  }
+}
+
+export async function courseSession(withCookie, check) {
+  courseCookie = withCookie;
+  try {
+    await launch('{"sites":[]}', check);
+  } finally {
+    courseCookie = false;
   }
 }
 

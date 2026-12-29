@@ -1,6 +1,5 @@
 import { pageOf } from '../chrome/page.mjs';
 import { URL } from 'node:url';
-import { cookieCompany, reminderCompany } from './reader.mjs';
 
 export function pauseReminders(site, id, rows) {
   site.paused = { id, rows };
@@ -38,33 +37,17 @@ export function wantsReminders(site) {
   return site.options?.enabled || site.alarms?.length > 0;
 }
 
-function unidentified({ data, window }) {
-  return !data.id && !data.signedOut && window && !window.isDestroyed();
-}
-
-async function identify(site) {
-  const { data, companyChange } = site;
-  if (!unidentified(site)) {
-    return;
+// Only a successful course request can establish the home or resume a paused learner.
+function identify({ data, window, monitor }) {
+  if (!data.id && !data.signedOut && window && !window.isDestroyed()) {
+    void monitor.refresh(true).catch(() => {});
   }
-  const id = data.homeId ? await cookieCompany(site) : (await reminderCompany(site)).id;
-  if (
-    !id ||
-    (data.homeId && data.homeId !== id) ||
-    companyChange !== site.companyChange ||
-    !unidentified(site)
-  ) {
-    return;
-  }
-  data.homeId ??= id;
-  data.id = id;
-  await site.monitor.tick();
 }
 
 export function watchWindow(site) {
   const page = pageOf(site.window);
   page.on('did-finish-load', () => {
-    void identify(site);
+    identify(site);
     if (site.refreshOnLoad) {
       site.refreshOnLoad = false;
       refreshPanels(site);
@@ -82,7 +65,7 @@ export function watchWindow(site) {
       site.monitor.reset(false, true);
     }
   });
-  void identify(site);
+  identify(site);
 }
 
 function belongs(cookie, hostname) {
@@ -113,21 +96,13 @@ export function watchAccount(site) {
     }
     const auth = cookie.name === 'lms_refresh_token';
     const company = cookie.name === 'lms_company';
-    if (!auth && !company) {
-      return;
-    }
-    if (removed) {
-      if (cause !== 'overwrite') {
-        site.monitor.reset(false, cause === 'expired');
-      }
-      return;
-    }
     if (company) {
-      companyChanged(site, cookie.value);
-    }
-    if (auth && site.data.signedOut) {
+      companyChanged(site, removed ? null : cookie.value);
+    } else if (auth && removed && cause !== 'overwrite') {
+      site.monitor.reset(false, cause === 'expired');
+    } else if (auth && !removed && site.data.signedOut) {
       site.data.signedOut = false;
-      void identify(site);
+      identify(site);
     }
   };
   site.session.cookies.on('changed', changed);

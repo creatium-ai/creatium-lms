@@ -1,12 +1,12 @@
 import { pageOf, navigateTo } from '../chrome/page.mjs';
+import { pageLabel } from '../site-name.mjs';
 import { lockPage } from '../chrome/frame.mjs';
-import { watchQuickWindows } from './windows.mjs';
+import { search, watchQuickWindows } from './windows.mjs';
 import process from 'node:process';
 import { URL } from 'node:url';
 import { app, screen } from 'electron';
 import { createWindow, isQuitting, reveal } from '../windows.mjs';
 import { Latest } from './shortcut.mjs';
-import { search } from './search.mjs';
 import { bindShortcut, file, local } from './settings.mjs';
 
 const sites = new Set();
@@ -16,7 +16,6 @@ let requested = false;
 
 function dismiss() {
   requested = false;
-
   latest.clear();
   selected = undefined;
   if (panel && !panel.isDestroyed()) {
@@ -111,7 +110,7 @@ function prepare() {
 }
 
 function reset() {
-  panel.webContents.send('reset', selected.saved?.label() || app.name);
+  panel.webContents.send('reset', pageLabel(selected) || app.name);
 }
 
 export function show(owner = undefined) {
@@ -151,12 +150,12 @@ export function attachQuick(win, saved) {
   win.on('focus', () => {
     active = site;
   });
+  pageOf(win).on('page-title-updated', () => dismissQuick(win));
   const cookies = pageOf(win).session.cookies;
   function changed(_event, cookie, cause, removed) {
     if (
-      removed &&
-      (cookie.name === 'lms_company' ||
-        (cookie.name === 'lms_refresh_token' && cause !== 'overwrite'))
+      cookie.name === 'lms_company' ||
+      (removed && cookie.name === 'lms_refresh_token' && cause !== 'overwrite')
     ) {
       dismissQuick(win);
     }
