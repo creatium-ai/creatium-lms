@@ -1,5 +1,5 @@
 {
-  "id": "c7cd4216-357e-47d4-a490-2fca9491298e",
+  "id": "9e17de7c-7834-43cf-b848-ef07f37cac52",
   "prevId": "27a22b34-8d3c-4931-aa72-21cc78820dfa",
   "version": "7",
   "dialect": "postgresql",
@@ -3496,24 +3496,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "module_id": {
-          "name": "module_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "replaces": {
-          "name": "replaces",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "uploaded_by": {
           "name": "uploaded_by",
           "type": "uuid",
@@ -3697,10 +3679,6 @@
         "videos_state_known": {
           "name": "videos_state_known",
           "value": "\"videos\".\"state\" in ('uploading', 'completing', 'ready', 'deleting')"
-        },
-        "videos_one_place": {
-          "name": "videos_one_place",
-          "value": "\"videos\".\"module_id\" is null or \"videos\".\"item_id\" is null"
         },
         "videos_type_known": {
           "name": "videos_type_known",
@@ -4645,7 +4623,7 @@
         },
         "library_items_activity_fits_kind": {
           "name": "library_items_activity_fits_kind",
-          "value": "\"library_items\".\"activity\" is null or (\"library_items\".\"kind\" = 'link'\n      and \"library_items\".\"activity\" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))"
+          "value": "\"library_items\".\"activity\" is null or (\"library_items\".\"kind\" = 'lti' and \"library_items\".\"activity\" = 'assessment')\n      or (\"library_items\".\"kind\" = 'link'\n      and \"library_items\".\"activity\" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))"
         },
         "library_items_open_in_fits_kind": {
           "name": "library_items_open_in_fits_kind",
@@ -4723,12 +4701,6 @@
         },
         "page_id": {
           "name": "page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "video_id": {
-          "name": "video_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -4866,22 +4838,6 @@
           "method": "btree",
           "with": {}
         },
-        "course_items_video": {
-          "name": "course_items_video",
-          "columns": [
-            {
-              "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"course_items\".\"video_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "course_items_page": {
           "name": "course_items_page",
           "columns": [
@@ -4974,21 +4930,6 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "course_items_video_organisation_fk": {
-          "name": "course_items_video_organisation_fk",
-          "tableFrom": "course_items",
-          "tableTo": "videos",
-          "columnsFrom": [
-            "video_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "course_items_page_organisation_fk": {
           "name": "course_items_page_organisation_fk",
           "tableFrom": "course_items",
@@ -5033,10 +4974,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "course_items_video_fits_kind": {
-          "name": "course_items_video_fits_kind",
-          "value": "\"course_items\".\"video_id\" is null or \"course_items\".\"kind\" = 'video'"
-        },
         "course_items_title_length": {
           "name": "course_items_title_length",
           "value": "char_length(\"course_items\".\"title\") between 1 and 200"
@@ -5071,7 +5008,7 @@
         },
         "course_items_rule_fits_kind": {
           "name": "course_items_rule_fits_kind",
-          "value": "(\"course_items\".\"kind\" = 'link' and \"course_items\".\"completion_rule\" in ('on_open', 'on_confirm')\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'video' and \"course_items\".\"completion_rule\" = 'watched_share'\n      and (\"course_items\".\"content_url\" is null or \"course_items\".\"video_id\" is null)\n      and (\"course_items\".\"content_url\" is not null or \"course_items\".\"video_id\" is not null or \"course_items\".\"removed_at\" is not null) and \"course_items\".\"completion_percent\" is not null and \"course_items\".\"completion_percent\" between 1 and 100)\n    or (\"course_items\".\"kind\" in ('coach', 'roleplay') and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"content_url\" !~ '[?#]'\n      and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('scorm', 'cmi5') and \"course_items\".\"completion_rule\" = 'content_reports'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'lti' and \"course_items\".\"completion_rule\" = 'tool_reports'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'page' and \"course_items\".\"completion_rule\" = 'on_confirm'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)"
+          "value": "(\"course_items\".\"kind\" = 'link' and \"course_items\".\"completion_rule\" in ('on_open', 'on_confirm')\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'video' and \"course_items\".\"completion_rule\" = 'watched_share'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"completion_percent\" is not null and \"course_items\".\"completion_percent\" between 1 and 100)\n    or (\"course_items\".\"kind\" in ('coach', 'roleplay') and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"content_url\" !~ '[?#]'\n      and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('scorm', 'cmi5') and \"course_items\".\"completion_rule\" = 'content_reports'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'lti' and \"course_items\".\"completion_rule\" = 'tool_reports'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'page' and \"course_items\".\"completion_rule\" = 'on_confirm'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)"
         },
         "course_items_page_fits_kind": {
           "name": "course_items_page_fits_kind",
@@ -5083,7 +5020,7 @@
         },
         "course_items_activity_fits_kind": {
           "name": "course_items_activity_fits_kind",
-          "value": "\"course_items\".\"activity\" is null or (\"course_items\".\"kind\" = 'link'\n      and \"course_items\".\"activity\" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))"
+          "value": "\"course_items\".\"activity\" is null or (\"course_items\".\"kind\" = 'lti' and \"course_items\".\"activity\" = 'assessment')\n      or (\"course_items\".\"kind\" = 'link'\n      and \"course_items\".\"activity\" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))"
         },
         "course_items_open_in_fits_kind": {
           "name": "course_items_open_in_fits_kind",
@@ -5667,6 +5604,134 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.assessment_skills": {
+      "name": "assessment_skills",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_item_id": {
+          "name": "course_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "library_item_id": {
+          "name": "library_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "skill_id": {
+          "name": "skill_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "assessment_skills_skill": {
+          "name": "assessment_skills_skill",
+          "columns": [
+            {
+              "expression": "skill_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assessment_skills_course_organisation_fk": {
+          "name": "assessment_skills_course_organisation_fk",
+          "tableFrom": "assessment_skills",
+          "tableTo": "course_items",
+          "columnsFrom": [
+            "course_item_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "assessment_skills_library_organisation_fk": {
+          "name": "assessment_skills_library_organisation_fk",
+          "tableFrom": "assessment_skills",
+          "tableTo": "library_items",
+          "columnsFrom": [
+            "library_item_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "assessment_skills_skill_organisation_fk": {
+          "name": "assessment_skills_skill_organisation_fk",
+          "tableFrom": "assessment_skills",
+          "tableTo": "skills",
+          "columnsFrom": [
+            "skill_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "assessment_skills_course_skill": {
+          "name": "assessment_skills_course_skill",
+          "nullsNotDistinct": false,
+          "columns": [
+            "course_item_id",
+            "skill_id"
+          ]
+        },
+        "assessment_skills_library_skill": {
+          "name": "assessment_skills_library_skill",
+          "nullsNotDistinct": false,
+          "columns": [
+            "library_item_id",
+            "skill_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "assessment_skills_one_item": {
+          "name": "assessment_skills_one_item",
+          "value": "num_nonnulls(\"assessment_skills\".\"course_item_id\", \"assessment_skills\".\"library_item_id\") = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.own_field_options": {
       "name": "own_field_options",
       "schema": "",
@@ -6087,6 +6152,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "scored_at": {
+          "name": "scored_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "level": {
           "name": "level",

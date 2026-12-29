@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
+import { addCourseSkills } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
@@ -7,7 +8,8 @@ import { NO_CONTENT } from '../content-values.js';
 import { type ModulePlan } from './plan.js';
 import { type ReadItem } from './read.js';
 
-const { cmi5Packages, courseItems, courseModules, courses, scormPackages } = schema;
+const { assessmentSkills, cmi5Packages, courseItems, courseModules, courses, scormPackages } =
+  schema;
 
 type Owner = Pick<CourseRow, 'id' | 'organisationId'>;
 
@@ -31,7 +33,8 @@ const CONTENT = [
 
 // With other content it is no longer the one copied from the library. The editor says the same of
 // an item that was not saved yet, so the count does not depend on when it was changed.
-const stillCopied = sql`case
+const stillCopied = (changed: string[]) => sql`case
+  when ${inArray(courseItems.id, changed)} then null
   when (${sql.join(CONTENT, sql`, `)})
     is not distinct from (${sql.join(CONTENT.map(sent), sql`, `)})
   then ${courseItems.libraryItemId}
@@ -90,7 +93,12 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
   }
   await tx
     .insert(courseItems)
-    .values(rows.map((row) => ({ ...row, ...ownedBy(course) })))
+    .values(
+      rows.map(({ skillIds: _ids, skillsChanged: _changed, ...row }) => ({
+        ...row,
+        ...ownedBy(course),
+      })),
+    )
     .onConflictDoUpdate({
       target: courseItems.id,
       set: {
@@ -111,7 +119,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         mayRecord: sent(courseItems.mayRecord),
         pageId: sent(courseItems.pageId),
         videoId: sent(courseItems.videoId),
-        libraryItemId: stillCopied,
+        libraryItemId: stillCopied(rows.filter((row) => row.skillsChanged).map((row) => row.id)),
         updatedAt: sql`now()`,
       },
     });
@@ -147,6 +155,13 @@ export async function writePlan(
 ): Promise<void> {
   await writeModules(tx, course, plan);
   await writeItems(tx, course, plan);
+  const { added } = plan.items;
+  const changed = plan.items.changed.filter((item) => item.skillsChanged);
+  const replaced = [...changed.map(({ id }) => id), ...plan.items.removed];
+  if (replaced.length) {
+    await tx.delete(assessmentSkills).where(inArray(assessmentSkills.courseItemId, replaced));
+  }
+  await addCourseSkills(tx, course.organisationId, [...changed, ...added]);
   await removeItems(tx, course, plan.items.removed, started);
   const { removed } = plan.modules;
   if (removed.length > 0) {

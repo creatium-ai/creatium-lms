@@ -14,6 +14,7 @@ import { holdAttempt } from './items/total.js';
 import { hasOneFileSince, spentOnThis, whilePlaying } from './played-file.js';
 import { rowsOf } from './raw.js';
 import { seenWith, type AddSeen, type SeenParts } from './seen.js';
+import { resumeState } from './resume-state.js';
 
 /** How often a video player is asked to report while it plays. */
 export const REPORT_EVERY_SECONDS = 30;
@@ -43,6 +44,8 @@ export interface ProgressReport extends AttemptOwner {
    * nor does a report without this once the file was replaced during the launch.
    */
   videoId?: string;
+  /** The order in which this launch sent the report. Older clients omit it. */
+  reportSequence?: number;
   /** Adds the parts this player showed. Without it all play time counts, as it did before. */
   addSeen?: AddSeen;
 }
@@ -195,12 +198,7 @@ function recorded(report: ProgressReport, content: Content, seen: SeenParts | un
           time_spent_seconds = ${credited},
           progress = greatest(attempts.progress,
             least(1, ${counted} / ${content.row}.duration_seconds)),
-          state = case
-            when ${claimed} >= coalesce((attempts.state->>'watchedSeconds')::float8, 0)
-            then attempts.state || jsonb_build_object(
-              'positionSeconds', least(${report.positionSeconds}::float8, ${content.row}.duration_seconds),
-              'watchedSeconds', ${claimed})
-            else attempts.state end${kept},
+          state = ${resumeState(report, sql`${content.row}.duration_seconds`, claimed)}${kept},
           -- The clock is where credit is counted from: a report that adds nothing leaves it.
           last_activity_at = case when ${credited} > attempts.time_spent_seconds
             then greatest(attempts.last_activity_at, now()) else attempts.last_activity_at end,

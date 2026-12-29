@@ -94,8 +94,10 @@ export const sameContent = (one: ShownContent, other: ShownContent): boolean =>
 export const isStoredAs = (sent: ShownContent, stored: ShownContent): boolean =>
   sent.kind === 'lti' && (sent.url === '' || sent.choiceId !== undefined)
     ? stored.kind === 'lti' &&
-      stored.toolId === sent.toolId &&
-      (!sent.url || sent.url === stored.url)
+      sameContent(
+        { ...sent, url: sent.url || stored.url, choiceId: undefined },
+        { ...stored, choiceId: undefined },
+      )
     : sameContent(sent, stored);
 
 /** Text as it is stored: a paste can bring line breaks and tabs, which are refused. */

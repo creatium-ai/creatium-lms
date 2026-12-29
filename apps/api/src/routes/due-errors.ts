@@ -11,3 +11,9 @@ export const dueMoved = (whose = 'This due date'): ApiError =>
   new ApiError('conflict', `${whose} was changed meanwhile. Look at it again.`, [
     { path: 'body.dueWas', message: 'This is not the due date any more' },
   ]);
+
+/** A removal confirmed against an older due date must be reviewed and sent again. */
+export const deleteDueMoved = (): ApiError =>
+  new ApiError('conflict', 'The due date changed. Review it before removing the assignment.', [
+    { path: 'query.dueWas', message: 'This is not the due date any more' },
+  ]);

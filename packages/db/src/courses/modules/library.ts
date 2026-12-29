@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { librarySkillIds, type Selection } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
@@ -47,7 +48,7 @@ export interface ItemAt {
   item: number;
 }
 
-type LibraryRow = typeof libraryItems.$inferSelect;
+type LibraryRow = typeof libraryItems.$inferSelect & Selection;
 /** What the library offers under an id: an item of its own, or a course that is one uploaded video. */
 type Offered = { item: LibraryRow } | { course: CourseRow };
 
@@ -63,6 +64,7 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   ltiToolId: row.ltiToolId,
   ltiParams: row.ltiParams,
   activity: row.activity,
+  skillIds: row.skillIds,
   openIn: row.openIn,
   mayRecord: row.mayRecord,
   pageId: row.pageId,
@@ -127,7 +129,7 @@ async function offered(
   ids: string[],
 ): Promise<Map<string, Offered>> {
   const rows = await tx
-    .select()
+    .select({ ...getTableColumns(libraryItems), skillIds: librarySkillIds })
     .from(libraryItems)
     .where(
       and(

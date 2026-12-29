@@ -133,6 +133,7 @@ async function changeItem(
     .update(courseItems)
     .set({ ...columns(item), libraryItemId: null })
     .where(eq(courseItems.id, item.id));
+  await tx.delete(schema.assessmentSkills).where(eq(schema.assessmentSkills.courseItemId, item.id));
   return { itemId: item.id, replacedVideoId: item.videoId };
 }
 

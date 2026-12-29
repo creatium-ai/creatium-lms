@@ -133,6 +133,7 @@ export const LISTS: readonly List[] = [
   },
   { route: '/progress/people/:id/courses', who: 'admin', of: learner, key: 'enrolmentId' },
   { route: '/progress/units', who: 'admin', query: inUnit },
+  { route: '/assessment-skills', who: 'admin' },
   { route: '/skills', who: 'admin' },
 ];
 

@@ -92,6 +92,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.assessmentSkills,
+    moves: columns('id organisation_id course_item_id library_item_id skill_id'),
+  },
+  {
     table: schema.scormPackages,
     moves: columns(
       `id organisation_id course_id item_id version scorm_version title launch_href settings
