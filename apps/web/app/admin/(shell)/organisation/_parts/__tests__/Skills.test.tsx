@@ -49,6 +49,7 @@ it('adds a skill and lets a keyboard user correct a duplicate during rename', as
   expect(client.askData).not.toHaveBeenCalled();
   renderInTheme(<Catalog view="skills" />);
   await screen.findByText('No skills yet');
+  screen.getByText('Add your first skill, then choose which job titles need it.');
   await user.click(button('Add skill'));
   const field = () => screen.getByRole('textbox', { name: 'Skill name' });
   await user.type(field(), ' Writing {Enter}');
