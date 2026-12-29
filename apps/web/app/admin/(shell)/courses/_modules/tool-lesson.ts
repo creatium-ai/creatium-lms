@@ -65,16 +65,19 @@ function assessmentOf({ assessment, skillIds }: ToolValues) {
   return assessment ? { activity: 'assessment', ...(skillIds?.length && { skillIds }) } : {};
 }
 
-/** The lesson as typed: a new one, or what it becomes. */
-export function checkTool({ values, tool, was, key }: ToCheck): ToolCheck {
-  const url = values.url.trim();
-  const read = LtiInput.safeParse({
+const readTool = (values: ToolValues, url: string) =>
+  LtiInput.safeParse({
     kind: 'lti',
     toolId: values.toolId,
     ...(values.choiceId && { choiceId: values.choiceId }),
     url: url || undefined,
     ...assessmentOf(values),
   });
+
+/** The lesson as typed: a new one, or what it becomes. */
+export function checkTool({ values, tool, was, key }: ToCheck): ToolCheck {
+  const url = values.url.trim();
+  const read = readTool(values, url);
   if (!read.success) {
     return { ok: false, errors: errorsOf(read.error.issues) };
   }
