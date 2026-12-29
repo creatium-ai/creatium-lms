@@ -10,12 +10,15 @@ export interface Found extends WebsitePictures {
   added: Partial<BrandLook>;
 }
 
-function addedColors(added: Partial<BrandLook>, colors: BrandLook | null) {
+function addedColors(added: Partial<BrandLook>, brand: BrandDraft) {
+  const colors = brand.unsaved.look;
   if (!colors) {
     return false;
   }
-  const main = added.mainColor === colors.mainColor;
-  const second = added.accentColor === colors.accentColor;
+  const live = brand.getLiveLook();
+  const main = added.mainColor === colors.mainColor && colors.mainColor !== live.mainColor;
+  const second =
+    added.accentColor === colors.accentColor && colors.accentColor !== live.accentColor;
   return main && second ? 'colors' : (main || second) && 'color';
 }
 
@@ -24,7 +27,7 @@ export function summary(found: Found, brand: BrandDraft): string {
   const parts = [
     found.addedLogo && logo && 'logo',
     found.addedIcon && icon && 'tab icon',
-    addedColors(found.added, found.setup ? brand.look : brand.unsaved.look),
+    addedColors(found.added, brand),
   ].filter((part): part is string => typeof part === 'string');
   if (!parts.length) {
     return choices(found);

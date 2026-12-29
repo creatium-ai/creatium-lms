@@ -1,13 +1,47 @@
-import { logo, icon, pictures, look, live, key, field, read, result, content } from './website-kit';
+import { logo, icon, pictures, site, live, key, field, read, result, content } from './website-kit';
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
 import { suggestBrand, suggestPictures } from '../../(shell)/brand/_screen/website';
-import { button, FRESH, openWizard, PLAIN, press, radio } from './kit';
+import { button, FRESH, openWizard, PLAIN, press, radio, reload } from './kit';
 
 const manual = { ...logo, data: 'ZGVm' };
+const { look } = live;
+const noPictures = { kind: 'ready' as const, value: { logos: [], photos: [] } };
+
+it.each(['manual', 'website'])('restores only the %s main color after reload', async (source) => {
+  const mainColor = source === 'manual' ? '#1D2424' : look.mainColor;
+  vi.mocked(suggestPictures).mockResolvedValue(noPictures);
+  openWizard();
+  if (source === 'manual') {
+    fireEvent.click(radio('Black'));
+  } else {
+    const brand = { ...site, colors: { ...site.colors, second: null } };
+    vi.mocked(suggestBrand).mockResolvedValue({ kind: 'ready', value: { brand } });
+    read();
+    await result();
+  }
+  expect(JSON.parse(sessionStorage.getItem(key)!).look).toEqual({ mainColor });
+  reload({ brand: { ...PLAIN, look: { ...look, mainColor: '#543210' } } });
+  const brand = { ...PLAIN, look: { ...look, mainColor } };
+  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand });
+  press('Continue');
+  await content();
+  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith({ mainColor }, look.accentColor);
+});
+
+it.each([
+  [look, 'Your choices are kept'],
+  [{ ...look, mainColor: '#543210' }, 'Color added'],
+] as const)('counts only website colors that differ from %o', async (current, summary) => {
+  vi.mocked(suggestPictures).mockResolvedValue(noPictures);
+  openWizard('', { brand: { ...PLAIN, look: current } });
+  read();
+  await result();
+  expect(screen.getByRole('status').textContent).toBe(summary);
+});
 
 it('reads on Enter, previews the draft, then saves all four choices on Continue', async () => {
   openWizard();

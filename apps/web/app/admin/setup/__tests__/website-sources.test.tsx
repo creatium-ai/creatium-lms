@@ -102,6 +102,24 @@ it('keeps both hand picks after Continue, Back and reload', async () => {
   expect(radio('Black').checked).toBe(true);
 });
 
+it('keeps a saved manual logo after an icon conflict, reload and another search', async () => {
+  openWizard();
+  read();
+  await result();
+  vi.mocked(shrinkFor).mockResolvedValueOnce(own);
+  upload();
+  await waitFor(() => expect(shown()).toContain(own.data));
+  const brand = { ...live, logo: '/own' };
+  vi.mocked(changePictureAction)
+    .mockResolvedValueOnce({ kind: 'done', brand })
+    .mockResolvedValueOnce({ kind: 'icon_changed' });
+  press('Continue');
+  await screen.findByText(/The tab icon changed/);
+  reload({ brand });
+  await readOther();
+  expect(shown()).toBe('/own');
+});
+
 it.each([
   ['unreadable', 'image/png'],
   ['tooLarge', 'image/jpeg'],
