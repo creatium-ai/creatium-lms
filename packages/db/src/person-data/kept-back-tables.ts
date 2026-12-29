@@ -11,6 +11,7 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.personInvites, is: 'sign_in', why: 'an invitation, with the hash of its link' },
   { table: schema.calendarLinks, is: 'sign_in', why: 'the hash of a link that needs no sign-in' },
   { table: schema.companySignUps, is: 'sign_in', why: 'a sign-up that waits for its code' },
+  { table: schema.domainJoinCodes, is: 'sign_in', why: 'a work email waiting for confirmation' },
   { table: schema.companySignUpWrongCodes, is: 'sign_in', why: 'limits guessing of codes' },
   { table: schema.connectorSignIns, is: 'sign_in', why: 'somebody on their way to a service' },
   { table: schema.ltiChoices, is: 'short_lived', why: OPENS },

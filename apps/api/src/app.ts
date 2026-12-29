@@ -217,7 +217,7 @@ export function createApp(given: AppOptions = {}): Express {
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   const invites = registerWaysIn(api, databaseOf(options), options, { signUp, log });
   registerDataRoutes(api, databaseOf(options), { lti, invites }, options);
-  registerCompanyRoutes(api, databaseOf(options), app);
+  registerCompanyRoutes(api, databaseOf(options), app, invites, log);
   registerMoveOutRoutes(api, databaseOf(options), options.media);
   registerMoveInRoutes(api, options.moveIn);
   registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);

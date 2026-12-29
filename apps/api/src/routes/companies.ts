@@ -10,6 +10,9 @@ import {
 import { googleSettings } from '../google-sign-in/settings.js';
 import { addressNotFound, unreadablePath } from '../http/error-handler.js';
 import { type Api } from '../http/route.js';
+import { type Log } from '../http/request-context.js';
+import { type InviteSetup } from '../invites/setup.js';
+import { registerDomainJoin } from './domain-join.js';
 
 const read = {
   method: 'get',
@@ -32,19 +35,18 @@ const saysOwnSignIn = async (db: Database, id: string): Promise<boolean> =>
   googleSettings(process.env).on && haveOwnSignIn(db, [id]);
 
 /** The name, colours and optional pictures visible on the company's sign-in page. Off unless COMPANY_ADDRESSES is true. */
-export function registerCompanyRoutes(api: Api, db: () => Database, app: Express): void {
+export function registerCompanyRoutes(
+  api: Api,
+  db: () => Database,
+  app: Express,
+  invites: InviteSetup,
+  log: Log,
+): void {
+  const joining = registerDomainJoin(api, db, invites, log);
   if (process.env.COMPANY_ADDRESSES !== 'true') {
     return;
   }
-  // No limit on tries: one shared by everyone would let a stranger close every company's sign-in.
-  const lookup = async (raw: string) => {
-    const slug = CompanySlug.safeParse(raw);
-    const row = slug.success ? await findOrganisationBySlug(db(), slug.data) : undefined;
-    if (!row) {
-      throw addressNotFound();
-    }
-    return row;
-  };
+  const lookup = lookupCompany(db);
   api.route({
     ...read,
     path: '/companies/:slug',
@@ -52,9 +54,35 @@ export function registerCompanyRoutes(api: Api, db: () => Database, app: Express
     handler: async ({ params }) => {
       const { id, name, look, logo, icon, signIn } = await lookup(params.slug);
       const own = await saysOwnSignIn(db(), id);
-      return { name, look, logo, icon, signIn, ...(own ? { ownSignIn: true as const } : {}) };
+      const join = await joining(id);
+      return {
+        name,
+        look,
+        logo,
+        icon,
+        signIn,
+        ...(own ? { ownSignIn: true as const } : {}),
+        ...join,
+      };
     },
   });
+  registerPictures(api, db, lookup);
+  app.use('/companies', badAddress);
+}
+
+function lookupCompany(db: () => Database) {
+  // No limit on tries: one shared by everyone would let a stranger close every company's sign-in.
+  return async (raw: string) => {
+    const slug = CompanySlug.safeParse(raw);
+    const row = slug.success ? await findOrganisationBySlug(db(), slug.data) : undefined;
+    if (!row) {
+      throw addressNotFound();
+    }
+    return row;
+  };
+}
+
+function registerPictures(api: Api, db: () => Database, lookup: ReturnType<typeof lookupCompany>) {
   for (const kind of PUBLIC_PICTURES) {
     api.route({
       ...read,
@@ -71,5 +99,4 @@ export function registerCompanyRoutes(api: Api, db: () => Database, app: Express
       },
     });
   }
-  app.use('/companies', badAddress);
 }

@@ -5,6 +5,7 @@ export type AfterName = (role: string, place: AuditEvent['within']) => string;
 
 /** What someone did with a group or an enrollment, said before the name. */
 export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
+  'person.joined_by_domain': 'added',
   'role.exported': 'exported the role assignments in',
   'group.created': 'created',
   'group.updated': 'changed',
@@ -27,6 +28,7 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
 
 /** What follows the name of a person who was enrolled or put in a group. */
 export const MEMBERSHIP_AFTER: Readonly<Record<string, AfterName>> = {
+  'person.joined_by_domain': () => 'after they confirmed a work email',
   'group.person_added': (_role, place) => `to ${groupPhrase(place)}`,
   'group.person_removed': (_role, place) => `from ${groupPhrase(place)}`,
   'enrolment.added': inCourse,

@@ -95,10 +95,25 @@ async function seedOwnField(db: TestDb, organisationId: string): Promise<void> {
     .values({ organisationId, fieldId: field.id, name: 'Real choice', position: 0 });
 }
 
+async function seedDomainJoin(db: TestDb, organisationId: string): Promise<void> {
+  const domain = `${organisationId}.example.test`;
+  await db.insert(schema.domainJoinSettings).values({ organisationId, version: 1, enabled: true });
+  await db.insert(schema.domainJoinDomains).values({ organisationId, domain });
+  await db.insert(schema.domainJoinCodes).values({
+    id: randomUUID(),
+    organisationId,
+    version: 1,
+    email: `sam@${domain}`,
+    codeHash: tokenFor(`joining ${organisationId}`).tokenHash,
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+}
+
 /** An organisation with at least one row in every table that belongs to one. */
 export async function seedEveryTable(db: TestDb): Promise<string> {
   const org = await seedOrganisation(db);
   await db.insert(schema.organisationSetups).values({ organisationId: org });
+  await seedDomainJoin(db, org);
   const lead = await seedPerson(db, org, { externalId: `real-${org}`, status: 'active' });
   await db.insert(schema.companyMoves).values({
     organisationId: org,

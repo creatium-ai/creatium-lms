@@ -697,6 +697,11 @@ const requests: Record<string, With | With[]> = {
   ),
 
   'GET /me/mcp-connection': at(() => '/me/mcp-connection'),
+  'GET /admin/domain-join': at(() => '/admin/domain-join'),
+  'PATCH /admin/domain-join': at(
+    () => '/admin/domain-join',
+    () => ({ enabled: false, version: 1, domains: [] }),
+  ),
   'GET /admin/mcp': at(() => '/admin/mcp'),
   'PATCH /admin/mcp': at(
     () => '/admin/mcp',

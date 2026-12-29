@@ -28,7 +28,7 @@ const slowDown = (retryAfterMs: number) =>
     retryAfterMs,
   });
 
-function take(cap: AttemptCap, key: string): void {
+export function take(cap: AttemptCap, key: string): void {
   if (!cap.take(key)) {
     throw slowDown(cap.waitMs(key));
   }
@@ -48,6 +48,7 @@ export function signUpLimits(env: Env) {
   const total = ceiling === undefined ? undefined : cap(ceiling);
 
   return {
+    windowMs,
     minutes: limitSetting(env, 'CODE_MINUTES', 15) ?? 15,
     maxTries: limitSetting(env, 'CODE_TRIES', 5) ?? 5,
     maxCompanies: limitSetting(env, 'MAX_COMPANIES'),

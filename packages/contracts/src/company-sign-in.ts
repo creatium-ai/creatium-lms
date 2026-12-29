@@ -87,5 +87,6 @@ export const CompanySignIn = Brand.pick({
   name: z.string(),
   /** Its people sign in through a service of its own, so Google is not offered there. */
   ownSignIn: z.literal(true).optional(),
+  joinByDomain: z.literal(true).optional(),
 });
 export type CompanySignIn = z.infer<typeof CompanySignIn>;

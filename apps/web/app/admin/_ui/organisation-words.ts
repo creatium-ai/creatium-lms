@@ -10,6 +10,7 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'own_field.updated': 'changed',
   'own_field.deleted': 'deleted',
   'own_field.reordered': 'changed the order of the fields of',
+  'organisation.domain_join_changed': 'changed who can join by work email in',
   'organisation.created': 'created',
   'organisation.closed': 'closed',
   'organisation.reopened': 'reopened',

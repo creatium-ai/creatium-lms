@@ -15,9 +15,13 @@ export function newAction(action: string): string | null {
 const startingWith = (...prefixes: string[]): AuditAction[] =>
   AuditAction.options.filter((action) => prefixes.some((prefix) => action.startsWith(prefix)));
 
+const joining = startingWith('person.joined_by_domain', 'organisation.domain_join_changed');
+const other = (action: AuditAction) => !joining.includes(action);
+
 /** The kinds of change the log can be filtered by. Every action is in exactly one. */
 export const ACTION_GROUPS = {
-  people: startingWith('person.'),
+  people: startingWith('person.').filter(other),
+  joining,
   roles: startingWith('role.', 'unit.role_', 'group_role_mapping.'),
   units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_', 'job_role.'),
   groups: startingWith('group.'),
@@ -31,7 +35,7 @@ export const ACTION_GROUPS = {
   brand: startingWith('brand.'),
   connectors: startingWith('connector.', 'connector_app.'),
   tools: startingWith('lti_'),
-  organisation: startingWith('organisation.', 'skill.', 'own_field.'),
+  organisation: startingWith('organisation.', 'skill.', 'own_field.').filter(other),
   email: startingWith('mail_settings.', 'course_emails.', 'reminders.'),
   mcp: startingWith('mcp.'),
   ai: startingWith('context_policy.', 'ai_provider.'),
@@ -39,6 +43,7 @@ export const ACTION_GROUPS = {
 export type ActionGroup = keyof typeof ACTION_GROUPS;
 export const GROUP_KEYS = [
   'people',
+  'joining',
   'roles',
   'units',
   'groups',
@@ -59,6 +64,7 @@ export const GROUP_KEYS = [
 
 export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   people: 'People',
+  joining: 'Joining by work email',
   roles: 'Roles',
   units: 'Teams, divisions, and job titles',
   groups: 'Groups',

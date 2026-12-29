@@ -6,6 +6,9 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 ## What is recorded
 
 - People: added, added or changed by a file, changed, deactivated and reactivated, by hand or by the directory sync
+- People who [joined with a work email](deploy.md#join-with-a-work-email). A separate record
+  names the admin who changed this setting, whether it is on and how many domains are approved.
+  It leaves out addresses, domains, codes and DNS records
 - People who created or changed their own password, also the first one from an invite, or turned two-step
   sign-in on or off. Never the password. An authenticator set up in Keycloak itself is recorded when the
   person next opens **Your account**

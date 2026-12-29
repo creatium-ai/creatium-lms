@@ -17,6 +17,8 @@ export interface InvitedPerson {
    * set for an invite: its link can be passed on.
    */
   mailboxProven?: true;
+  /** For a new learner only. Check an existing subject before giving it a way in. */
+  mayReuseAccount?: (subject: string) => Promise<boolean>;
   /**
    * An emailed code may let them in before they open their invite. Left out for a company that has
    * its own sign-in service: that service alone says who may come in.

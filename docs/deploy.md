@@ -949,6 +949,71 @@ digits and single hyphens. Start and end with a letter or digit.
 Anyone with the address can see the organisation's name, logo and colours. After sign-in,
 people go to their usual home and keep access to their own organisation.
 
+### Join with a work email
+
+Employees can join an existing company as learners. Each company starts with this turned off.
+You can leave `COMPANY_SIGN_UP` off. That switch lets people create new companies.
+
+1. Set up [company addresses](#company-addresses), [mail](#email-invites),
+   [account creation](#accounts-made-by-an-invite) and [emailed codes](#sign-in-with-an-emailed-code).
+   Set the public `LMS_WEB_URL` on the API and web app. Use HTTPS and the
+   [same proxy settings as company sign-up](#let-a-company-sign-itself-up).
+   The API needs DNS TXT lookups. A company with its own sign-in service must use that service.
+2. Apply the database migration first. Older API instances can keep serving existing requests.
+   Wait for all API and web instances to update before sharing the join page.
+3. As a company admin with `platform.manage`, open **Settings → Sign-in → Join with a work email**.
+   Enter up to 10 domains, one per line. Use only domains where you control who gets a mailbox.
+   Public mail services such as Gmail and Outlook are blocked. The list of known services is
+   incomplete, so every other domain still needs proof.
+4. Choose **Copy TXT value**. Publish that exact value in DNS at `_lms-join` under each domain.
+   For `example.org`, use `_lms-join.example.org`. A subdomain such as `staff.example.org` needs
+   its own entry and record. Wait until the API's resolver can see the records.
+5. Turn on **Let people join** and choose **Save**. Test the link on the company's sign-in page
+   in a private window. For a company at `/north-school`, the form is at `/north-school/join`.
+
+Only one company on a server can claim a domain. Switching off keeps the claim. Remove the domain
+and save to release it. Keep the TXT record while you use the domain. The API checks new domains
+and checks all domains when you turn joining back on. It allows ten saves that need a DNS check
+per company per minute, per API process. It does not check for later changes of ownership.
+Remove a domain before giving it up. After a move to another server, prove ownership there again.
+
+**What employees see**
+
+Choose **Join with a work email**, enter the address and choose **Send code**. Enter the ten digits
+on the page that requested them and choose **Join**. The page gives the same initial answer for
+all valid addresses. It never lists the approved domains. The LMS lowercases addresses and converts
+international domains to their ASCII form. Use an ASCII mailbox without a plus tag. For a tagged
+address, ask for an invite.
+
+The LMS checks the code before it makes a sign-in account and a person. A settings change cancels
+unused codes. A new learner takes one [place](#limits-per-company) and gets courses assigned to
+everyone. No roles are granted. Existing members sign in as usual. An open invite keeps its place
+and roles, so the employee uses its link. Deactivated and removed accounts stay blocked. Use an
+invite to add someone who already belongs to another LMS, even when accounts can be shared.
+If sign-in is down, try the same code again before it expires.
+
+**Limits**
+
+Each code has ten digits, so guessing one is hopeless. It lasts 15 minutes and allows five tries.
+A wrong code never blocks the address itself, so nobody can keep a colleague out by typing wrong
+ones. A successful confirmation ends all pending codes for that address in the company.
+
+Each limit counts over 15 minutes, in each API process, and apart from company sign-up:
+
+| Setting                             | Default | What it limits                                          |
+| ----------------------------------- | ------- | ------------------------------------------------------- |
+| `COMPANY_SIGN_UP_MAILS_PER_EMAIL`   | 5       | Codes asked for one address                             |
+| `COMPANY_SIGN_UP_JOINS_PER_IP`      | 100     | Codes asked from one network, and three times the tries |
+| `COMPANY_SIGN_UP_JOINS_PER_COMPANY` | 1000    | Codes asked for one company                             |
+
+An office often shares one IP address. Raise `COMPANY_SIGN_UP_JOINS_PER_IP` before many people there
+join at once. An IPv6 network (/64) counts as one address. When a company reaches its limit, the API
+logs a warning and new requests wait. Codes already sent, sign-in and invites keep working.
+`COMPANY_SIGN_UP_MAILS_TOTAL`, `COMPANY_SIGN_UP_WINDOW_MINUTES`, `COMPANY_SIGN_UP_CODE_MINUTES` and
+`COMPANY_SIGN_UP_CODE_TRIES` work here [as for company sign-up](#let-a-company-sign-itself-up).
+Use positive whole numbers. Invalid limits disable joining. Keep codes, sign-in passes and request
+bodies out of proxy logs.
+
 ### Limits per company
 
 Set either or both of these on **every API replica**. With Compose, edit `.env` and

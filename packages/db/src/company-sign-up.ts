@@ -65,7 +65,7 @@ export async function companyEmailKnown(
 }
 
 // Order requests, guesses and company creation by the same lower-case email, across API instances.
-const emailLock = (email: SQLWrapper) =>
+export const emailLock = (email: SQLWrapper) =>
   sql`pg_advisory_xact_lock(hashtextextended('company_sign_ups.email:' || ${email}, 0))`;
 
 /** Each request, including a resend, keeps its own code and expiry. */

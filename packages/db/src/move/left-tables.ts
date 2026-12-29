@@ -40,6 +40,9 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.companyMoves, is: 'stays', why: OPENS },
   { table: schema.companyArrivals, is: 'stays', why: SEALED },
   { table: schema.companySignUps, is: 'stays', why: OPENS },
+  { table: schema.domainJoinCodes, is: 'stays', why: OPENS },
+  { table: schema.domainJoinDomains, is: 'stays', why: 'domains need proof on the new server' },
+  { table: schema.domainJoinSettings, is: 'stays', why: 'joining starts off on the new server' },
   { table: schema.companySignUpWrongCodes, is: 'stays', why: 'limits guessing on one server' },
   {
     table: schema.scimTokens,

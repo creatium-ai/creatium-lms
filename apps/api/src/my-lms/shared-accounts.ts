@@ -27,7 +27,7 @@ let next = 0;
  * server answers: its lock has to last from the look at the account until the way in is set.
  * Others wait here without one, so a slow sign-in server never takes them all.
  */
-const inJoinTurn = <T>(work: () => Promise<T>): Promise<T> =>
+export const inJoinTurn = <T>(work: () => Promise<T>): Promise<T> =>
   inLine(`join-${next++ % LINES}`, work);
 
 /** Two servers asked at the same moment must not both find the account without a way in. */

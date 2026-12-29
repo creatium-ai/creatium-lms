@@ -70,6 +70,23 @@ describe('the sign-in settings screen', () => {
     expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(4);
   });
 
+  it('shows the work email setting when the API returns it', () => {
+    const join = {
+      enabled: false,
+      available: true,
+      proof: 'lms-join=example',
+      version: 0,
+      domains: [],
+    };
+    open({ join, mappings: MAPPINGS, sync: SYNC });
+    expect(cardNames()).toContain('Join with a work email');
+    expect(
+      screen
+        .getByRole('button', { name: 'Join with a work email Off' })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
+  });
+
   it('leaves out the groups for a person who may not manage roles', () => {
     open({ mappings: null, sync: SYNC });
     expect(cardNames()).toEqual(['Ways to sign in', 'Account sync', ADD]);

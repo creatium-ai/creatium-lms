@@ -9,8 +9,18 @@ import {
   type OwnSignInAudit,
 } from './audit-own-sign-in.js';
 
-/** What a person changes of their own account: how they sign in, and the link of their calendar. */
-export interface OwnAudit extends OwnSignInAudit, CalendarLinkAudit {}
+/** How a person joins, changes their sign-in or links their calendar. */
+export interface OwnAudit extends OwnSignInAudit, CalendarLinkAudit {
+  'person.joined_by_domain': Record<string, never>;
+}
 
-export const OWN_DETAILS = { ...OWN_SIGN_IN_DETAILS, ...CALENDAR_LINK_DETAILS };
-export const OWN_TARGETS = { ...OWN_SIGN_IN_TARGETS, ...CALENDAR_LINK_TARGETS };
+export const OWN_DETAILS = {
+  ...OWN_SIGN_IN_DETAILS,
+  ...CALENDAR_LINK_DETAILS,
+  'person.joined_by_domain': (): Record<string, never> => ({}),
+};
+export const OWN_TARGETS = {
+  ...OWN_SIGN_IN_TARGETS,
+  ...CALENDAR_LINK_TARGETS,
+  'person.joined_by_domain': 'person',
+} as const;

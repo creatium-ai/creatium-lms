@@ -7,16 +7,25 @@ import { loadSignIn } from '../load';
 const api = vi.hoisted(() => ({
   fetchGroupRoleMappings: vi.fn(),
   fetchScimTokens: vi.fn(),
+  fetchDomainJoin: vi.fn(),
   fetchUnit: vi.fn(),
   scimAddress: vi.fn(),
   fetchSignInWays: vi.fn(),
 }));
 vi.mock('../../../../../../_api/group-role-mappings', () => api);
 vi.mock('../../../../../../_api/scim-tokens', () => api);
+vi.mock('../../../../../../_api/domain-join', () => api);
 vi.mock('../../../../../../_api/org-units', () => api);
 vi.mock('../../../../../../_auth/sign-in-ways', () => api);
 vi.mock('../scim-address', () => api);
 
+const JOIN = {
+  enabled: false,
+  version: 0,
+  domains: [],
+  proof: 'lms-join=example',
+  available: true,
+};
 const ADDRESS = 'https://lms.example.org/scim/v2';
 const WAYS = { kind: 'known', password: true, providers: [] };
 const BOTH: Permission[] = [...PERMISSIONS];
@@ -27,6 +36,7 @@ beforeEach(() => {
   Object.values(api).forEach((mock) => mock.mockReset());
   api.fetchGroupRoleMappings.mockResolvedValue(list());
   api.fetchScimTokens.mockResolvedValue(list());
+  api.fetchDomainJoin.mockResolvedValue(ok(JOIN));
   api.scimAddress.mockReturnValue(ADDRESS);
   api.fetchSignInWays.mockResolvedValue(WAYS);
 });
@@ -37,6 +47,7 @@ describe('reading the sign-in settings', () => {
     api.fetchScimTokens.mockResolvedValue(list(aToken()));
     expect(await loadSignIn(BOTH)).toEqual({
       ways: WAYS,
+      join: JOIN,
       mappings: {
         roles: ['admin', 'author', 'manager', 'auditor'],
         rows: { kind: 'list', items: [{ ...aMapping(), savedRole: 'admin', unitName: null }] },
@@ -81,10 +92,25 @@ describe('what a person may not use', () => {
     expect(view.sync).toBeNull();
     expect(view.mappings?.roles).toEqual(['author']);
     expect(api.fetchScimTokens).not.toHaveBeenCalled();
+    expect(api.fetchDomainJoin).not.toHaveBeenCalled();
+    expect(view.join).toBeUndefined();
   });
 });
 
 describe('when a read fails', () => {
+  it('leaves the setting out on an older API and distinguishes a failed read', async () => {
+    api.fetchDomainJoin.mockResolvedValueOnce({ ok: false, kind: 'not_found' });
+    expect((await loadSignIn(BOTH)).join).toBeUndefined();
+    api.fetchDomainJoin.mockResolvedValueOnce({
+      ok: false,
+      kind: 'unavailable',
+      reason: 'network',
+    });
+    expect((await loadSignIn(BOTH)).join).toEqual({
+      problem: { kind: 'unavailable', reason: 'network' },
+    });
+  });
+
   it('says why the mappings are missing, and still gives the tokens', async () => {
     api.fetchGroupRoleMappings.mockResolvedValue({ ok: false, kind: 'error', requestId: 'req-7' });
     api.fetchScimTokens.mockResolvedValue(list(aToken()));

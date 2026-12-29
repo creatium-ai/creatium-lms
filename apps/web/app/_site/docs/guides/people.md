@@ -11,6 +11,20 @@ Add people one by one, by invite, or straight from your directory.
 
 Without [email](email.md), you get a link for each person to pass on yourself. The links show only once.
 
+## Let people join with a work email
+
+An admin can let employees join as learners without an invite. This starts off. Your LMS needs its own company address, working email and account creation, and sign-in by email code. If your company uses its own sign-in service, keep using that service.
+
+1. Open **Settings → Sign-in → Join with a work email**.
+2. Enter up to 10 work email domains, one per line. List `example.org` and `staff.example.org` separately. Public email services such as Gmail cannot be used.
+3. Choose **Copy TXT value**. Ask whoever runs your DNS to add a TXT record with that value for each domain. For `example.org`, the record goes at `_lms-join.example.org`.
+4. Turn on **Let people join** and choose **Save**. If the DNS check fails, check the name and value, wait a few minutes and try again.
+5. Share the company's sign-in page with your employees. They can now [join with a work email](learner-guide.md#join-with-a-work-email).
+
+Only one LMS on the server can approve a domain. Turning joining off keeps your domains reserved. Remove a domain from the list and save to release it, including when you stop managing it. Keep the TXT records in place. The LMS checks them again when you turn joining back on.
+
+Changes cancel unused join codes. Existing accounts keep their access and roles. People you deactivated or removed cannot use this page to come back. A new learner counts toward your people limit and gets courses assigned to everyone.
+
 ## Import a list
 
 Open **People**, choose **Import CSV** and pick your file. It can be up to 5 MB, with up to 20,000 people. The LMS checks the file first and shows what it found. Nothing is saved until you confirm.

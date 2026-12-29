@@ -12,6 +12,7 @@ export * from './brand.js';
 export * from './website-brand.js';
 export * from './company-sign-in.js';
 export * from './company-sign-up.js';
+export * from './domain-join.js';
 export * from './my-lms.js';
 export * from './group-role-mappings.js';
 export * from './connectors.js';

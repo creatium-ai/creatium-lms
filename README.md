@@ -84,7 +84,7 @@ Read more: [Create a course](https://lms.creatium.com/docs/courses) ·
 ### Look after people
 
 - **Add people** by email invite, from a CSV file with up to 20,000 people, or straight from your
-  directory.
+  directory. You can also let employees [join with a work email](docs/deploy.md#join-with-a-work-email).
 - **Teams** show who reports where. A team can contain other teams. **Groups** are flat lists, for a
   cohort or a project.
 - **Assign** a course to a person, a team, a group or everyone. Whoever joins later gets it too.

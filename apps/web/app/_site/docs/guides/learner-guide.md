@@ -2,6 +2,16 @@
 
 A short tour you can send to your people.
 
+## Join with a work email
+
+If you have an invite, open the link in that email. It gives you the roles your admin chose. If you already have an account here, sign in as usual.
+
+1. Open your company's sign-in page and choose **Join with a work email**.
+2. Enter your work email without a plus tag and choose **Send code**.
+3. Type the 10-digit code from the email and choose **Join**. If asked, sign in with the same address.
+
+If you don't see the link or get a code, check the address with your admin. If you use the same email for another LMS, ask for an invite.
+
 ## Your pages
 
 | Page      | What is there                            |

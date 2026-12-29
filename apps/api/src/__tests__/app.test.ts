@@ -318,6 +318,8 @@ describe('the routes', () => {
       'get /people/:id/groups': 'people.read',
       'get /admin/setup': 'platform.manage',
       'put /admin/setup': 'platform.manage',
+      'get /admin/domain-join': 'platform.manage',
+      'patch /admin/domain-join': 'platform.manage',
       'get /admin/mcp': 'platform.manage',
       'get /admin/course-emails': 'platform.manage',
       'put /admin/course-emails': 'platform.manage',

@@ -40,6 +40,8 @@ https://auth.example.org/realms/lms/broker/SHORT-NAME/endpoint
 4. Under **Advanced settings**, set **Scopes** to `openid profile email` and **Post login flow** to **LMS after SSO**. Leave **Trust email** off.
 5. Open the LMS in a private window. Sign in as one person who is not an admin and is already in the LMS.
 
+To let employees join as learners with a confirmed work address, see [Join with a work email](people.md#let-people-join-with-a-work-email).
+
 ## Other ways to sign in
 
 - [SAML](saml.md), for schools and companies that ask for it

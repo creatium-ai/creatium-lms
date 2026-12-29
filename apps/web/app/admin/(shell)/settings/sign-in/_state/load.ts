@@ -1,6 +1,13 @@
 import 'server-only';
-import type { GroupRoleMapping, Permission, Role, ScimToken } from '@open-lms/contracts';
+import type {
+  DomainJoinSettings,
+  GroupRoleMapping,
+  Permission,
+  Role,
+  ScimToken,
+} from '@open-lms/contracts';
 import type { ApiResult } from '../../../../../_api/admin-call';
+import { fetchDomainJoin } from '../../../../../_api/domain-join';
 import { fetchGroupRoleMappings } from '../../../../../_api/group-role-mappings';
 import { asShown } from '../../../../../_api/one-admin';
 import { fetchScimTokens } from '../../../../../_api/scim-tokens';
@@ -36,10 +43,11 @@ export interface SignInView {
   ways: SignInWays;
   mappings: MappingsView | null;
   sync: SyncView | null;
+  join?: DomainJoinSettings | { problem: ListProblem };
 }
 
 const MAPPINGS: Permission = 'roles.manage';
-const SYNC: Permission = 'platform.manage';
+const PLATFORM: Permission = 'platform.manage';
 
 function loaded<T, Row>(
   answer: ApiResult<{ items: T[] }>,
@@ -70,12 +78,22 @@ async function loadSync(): Promise<SyncView> {
   };
 }
 
+async function loadJoin(): Promise<SignInView['join']> {
+  const answer = await fetchDomainJoin();
+  // An older API does not know this setting.
+  if (!answer.ok && answer.kind === 'not_found') {
+    return undefined;
+  }
+  return answer.ok ? answer.data : { problem: problemOf(answer) };
+}
+
 /** The sign-in settings this person may use. The API decides again on every change. */
 export async function loadSignIn(permissions: readonly Permission[]): Promise<SignInView> {
-  const [ways, mappings, sync] = await Promise.all([
+  const [ways, mappings, sync, join] = await Promise.all([
     fetchSignInWays(),
     permissions.includes(MAPPINGS) ? loadMappings(permissions) : null,
-    permissions.includes(SYNC) ? loadSync() : null,
+    permissions.includes(PLATFORM) ? loadSync() : null,
+    permissions.includes(PLATFORM) ? loadJoin() : undefined,
   ]);
-  return { ways, mappings, sync };
+  return { ways, mappings, sync, join };
 }

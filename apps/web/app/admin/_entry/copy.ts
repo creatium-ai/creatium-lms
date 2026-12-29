@@ -19,6 +19,7 @@ export const ENTRY_COPY = {
   signUp: 'Sign up',
   phoneNoAccount: 'Setting up for the first time?',
   phoneSignUp: 'Start setup',
+  join: 'Join with a work email',
   learnerNoAccount: 'No account yet? Ask your administrator.',
   signUpTitle: 'Set up your LMS',
   signUpBody:

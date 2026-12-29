@@ -12,6 +12,11 @@ only the buttons and leaves out **Email and password**. Signing in with a passwo
 Does the school or company send **groups** that should give LMS roles, or does it ask for SAML?
 Use the [SAML guide](sign-in-saml.md) instead. It covers Entra, Okta, Google Workspace and AD FS.
 
+For employees who need a learner account, a company can also let them
+[join with a confirmed work email](deploy.md#join-with-a-work-email). That option uses the
+company's sign-in page and an emailed code. It is off by default. A company with its own
+sign-in service keeps using that service.
+
 ## Before you start
 
 - **Addresses:** you need the public HTTPS address of Keycloak, here `https://auth.example.org`.

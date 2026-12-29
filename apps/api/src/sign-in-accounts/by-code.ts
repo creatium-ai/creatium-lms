@@ -40,6 +40,9 @@ async function accountFor(
   if (!found) {
     throw new AccountsFault('unreadable', { step: 'lookup' });
   }
+  if (person.mayReuseAccount && (!found.confirmed || !(await person.mayReuseAccount(found.id)))) {
+    return 'in_use';
+  }
   return (await isInUse(call, found, person)) ? 'in_use' : { id: found.id };
 }
 
