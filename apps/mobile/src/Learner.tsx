@@ -4,7 +4,7 @@ import { Alert, Linking, Platform, RefreshControl, ScrollView } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewProps } from 'react-native-webview';
 import { openingIcon } from './company';
-import { destination, failure } from './navigation';
+import { destination, failure, nextSource } from './navigation';
 import { usePage, type Props } from './usePage';
 import { styles as s } from './tokens';
 import { StatusScreen } from './Screens';
@@ -49,7 +49,7 @@ function links(page: Page): WebViewProps {
     },
     onOpenWindow: ({ nativeEvent: { targetUrl } }) => {
       if (destination(guard.origin, targetUrl) === 'inside') {
-        page.setUri(targetUrl);
+        page.setSource((last) => nextSource(last, targetUrl));
       } else {
         browser(targetUrl);
       }
@@ -121,7 +121,7 @@ export function Learner(props: Props) {
             {...events(page)}
             ref={page.view}
             // The native permission checks compare the top page with this fixed LMS origin.
-            source={{ uri: page.uri, baseUrl: guard.origin }}
+            source={{ ...page.source, baseUrl: guard.origin }}
             mediaCapturePermissionGrantType="prompt"
             onLoadProgress={({ nativeEvent: { canGoBack } }) => {
               page.history.current = canGoBack;

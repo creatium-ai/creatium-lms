@@ -3,7 +3,7 @@ import { Alert, Linking } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
-import { choose, decide, update, type Home } from './home';
+import { choose, decide, empty, recovery, update, type Home } from './home';
 import { setupAddress, setupLink } from './address';
 import { restoreSite, type Site } from './company';
 import { ConfirmScreen, FindScreen } from './Screens';
@@ -14,25 +14,44 @@ const key = 'lms.home';
 
 declare const process: { env: { EXPO_PUBLIC_LMS_URL?: string } };
 const work = setupAddress(process.env.EXPO_PUBLIC_LMS_URL);
-const empty: Home = { site: null, opened: false };
+
+function forget() {
+  void AsyncStorage.removeItem(key).catch(() => Alert.alert('Your LMS could not be forgotten.'));
+}
+
+async function readSite() {
+  const json = await AsyncStorage.getItem(key).catch(() => null);
+  const site = restoreSite(json);
+  if (json !== null && !site) {
+    forget();
+  }
+  return site;
+}
+
+function incoming(raw: string | null) {
+  const address = setupLink(raw);
+  if (!address && raw?.startsWith('yourlms://setup')) {
+    Alert.alert('This code does not open an LMS.');
+  }
+  return address;
+}
 
 function useHome() {
   const [home, setHome] = useState<Home>();
   useEffect(() => {
     let active = true;
-    const ready = Promise.all([
-      AsyncStorage.getItem(key).catch(() => null),
-      Linking.getInitialURL().catch(() => null),
-    ]).then(([json, raw]) => {
-      if (active) {
-        const site = restoreSite(json);
-        setHome(choose({ site, opened: !!site }, setupLink(raw ?? null), work));
-      }
-    });
+    const ready = Promise.all([readSite(), Linking.getInitialURL().catch(() => null)]).then(
+      ([site, raw]) => {
+        if (active) {
+          setHome(choose({ site, opened: !!site }, incoming(raw ?? null), work));
+        }
+      },
+    );
     const sub = Linking.addEventListener('url', ({ url }) => {
       void ready.then(() => {
         if (active) {
-          setHome((last) => choose(last ?? empty, setupLink(url), work));
+          const address = incoming(url);
+          setHome((last) => choose(last ?? empty, address, work));
         }
       });
     });
@@ -70,7 +89,7 @@ export function App() {
           key={site.address}
           site={site}
           save={save}
-          reset={home.opened ? undefined : () => setHome(empty)}
+          reset={recovery(home, work, forget, setHome)}
         />
       )}
       {home?.pending && (

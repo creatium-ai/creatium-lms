@@ -1,13 +1,6 @@
-import { setupAddress, webUrl } from './address.ts';
+import { companySlug, setupAddress, webUrl } from './address.ts';
 
 export type Site = { address: string; name?: string; icon?: string | null };
-
-const shared = new Set(
-  (
-    'account admin admin-api analytics api assets auth coach connections connectors courses docs ' +
-    'entry health invite learner learner-api play settings sign-in sign-up skills start'
-  ).split(' '),
-);
 
 function cleanName(value: unknown) {
   if (typeof value !== 'string') {
@@ -21,8 +14,8 @@ function cleanName(value: unknown) {
 
 export function companyBase(address: string) {
   const { origin, pathname } = new URL(address);
-  const slug = /^\/([a-z0-9-]{3,40})\/?$/.exec(pathname)?.[1];
-  if (slug && !shared.has(slug)) {
+  const slug = companySlug(pathname);
+  if (slug) {
     return origin + '/learner-api/companies/' + slug;
   }
 }

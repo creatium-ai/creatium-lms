@@ -6,8 +6,9 @@ import team from '../assets/team.jpg';
 import book from '../assets/icon.png';
 import { crop, styles as s } from './tokens';
 import { Scanner } from './Scanner';
+import type { Props } from './usePage';
 
-type Status = { title: string; icon?: string | null; retry?: () => void; reset?: () => void };
+type Status = { title: string; icon?: string | null; retry?: () => void; reset?: Props['reset'] };
 
 export function StatusScreen({ title, icon, retry, reset }: Status) {
   const [failed, setFailed] = useState<string>();
@@ -28,7 +29,7 @@ export function StatusScreen({ title, icon, retry, reset }: Status) {
         {retry && (
           <View style={s.end}>
             <Button label="Try again" onPress={retry} />
-            {reset && <Button label="Scan another code" secondary onPress={reset} />}
+            {reset && <Button secondary {...reset} />}
           </View>
         )}
       </ScrollView>

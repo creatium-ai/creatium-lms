@@ -2,6 +2,27 @@ import { setupChoice } from './address.ts';
 import type { Site } from './company.ts';
 
 export type Home = { site: Site | null; opened: boolean; pending?: string };
+export const empty: Home = { site: null, opened: false };
+
+export function recovery(
+  home: Home,
+  work: string | null,
+  forget: () => void,
+  setHome: (home: Home) => void,
+) {
+  if (work && home.site?.address.replace(/\/$/, '') === work.replace(/\/$/, '')) {
+    return;
+  }
+  return {
+    label: work ? 'Use my work email' : 'Scan another code',
+    onPress() {
+      if (home.opened) {
+        forget();
+      }
+      setHome(choose(empty, work, work));
+    },
+  };
+}
 
 export function choose(home: Home, address: string | null, work: string | null): Home {
   if (!address || home.pending) {

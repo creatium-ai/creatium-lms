@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { URL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { choose, decide, update } from '../src/home.ts';
+import { restoreSite } from '../src/company.ts';
 import { createRequire } from 'node:module';
 import { setupAddress as desktop } from '../../../packages/contracts/desktop.mjs';
 import { scanAddress, setupAddress, setupChoice, setupLink } from '../src/address.ts';
@@ -60,8 +61,6 @@ const accepted = [
   'HTTPS://LEARN.EXAMPLE:443',
   'https://intranet',
   'https://[2001:db8::1]/',
-  home + 'café',
-  home + 'my%20team',
   'https://learn.example:444/harbor',
 ];
 
@@ -70,7 +69,7 @@ function compare() {
     assert.equal(setupAddress(value), desktop(value), String(value));
   }
 }
-test('mobile setup matches the Node contract including all desktop provisioning cases', compare);
+test('mobile and desktop agree on home addresses and malformed input', compare);
 test('same contract using the WHATWG implementation bundled with Expo', () => {
   const require = createRequire(import.meta.url);
   const expo = createRequire(require.resolve('expo'));
@@ -80,6 +79,27 @@ test('same contract using the WHATWG implementation bundled with Expo', () => {
     compare();
   } finally {
     globalThis.URL = previous;
+  }
+});
+
+test('setup and restore accept only LMS homes', () => {
+  const origin = new URL(home).origin;
+  for (const path of [
+    '/invite/example',
+    '/harbor/invite/example',
+    '/harbor/%69nvite/example',
+    '/harbor/café',
+    '/harbor/my%20team',
+    '/harbor/courses',
+    '/auth',
+    '/login',
+    '/a--b',
+  ]) {
+    const address = origin + path;
+    assert.equal(setupAddress(address), null, path);
+    assert.equal(scanAddress(address), null, path);
+    assert.equal(setupLink(invite(address)), null, path);
+    assert.equal(restoreSite(JSON.stringify({ address })), null, path);
   }
 });
 
@@ -153,7 +173,7 @@ test('setup and recovery use the phone copy and show the full address before ope
   assert.doesNotMatch(ui, /invite/i);
   assert.match(ui, /Open this LMS[?]/);
   assert.match(ui, /[{]address[}]/);
-  for (const label of ['Open', 'Cancel', 'Try again', 'Scan another code']) {
+  for (const label of ['Open', 'Cancel', 'Try again']) {
     assert.ok(ui.includes('label="' + label + '"'));
   }
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { back, destination, failure, navigation, retryUrl } from '../src/navigation.ts';
+import { back, destination, failure, navigation, nextSource, retryUrl } from '../src/navigation.ts';
 
 const origin = 'https://learn.example';
 const home = origin + '/harbor';
@@ -11,6 +11,26 @@ const auth =
   start + 'auth?client_id=lms-web&redirect_uri=' + encodeURIComponent(origin + '/auth/callback');
 const form = start + 'auth?lms_company=team-1';
 const lesson = origin + '/courses/10?lesson=2#part';
+
+test('trying again after an account form returns home', () => {
+  const guard = navigation(home);
+  for (const page of [origin + '/auth/sign-out', signIn, origin + '/auth/google?next=1']) {
+    assert.equal(retryUrl(page, lesson, guard, home), home);
+    assert.equal(retryUrl('', page, guard, home), home);
+  }
+});
+
+test('each press on the same file gives the web view a new request', () => {
+  const file = origin + '/media/notes.pdf?v=2#page=1';
+  let source = { uri: lesson };
+  for (let press = 0; press < 3; press++) {
+    const next = nextSource(source, file);
+    assert.notDeepEqual(next, source);
+    assert.equal(next.uri, file);
+    assert.equal(next.method ?? 'GET', 'GET');
+    source = next;
+  }
+});
 
 test('full origin controls navigation, including popups and port changes', () => {
   for (const value of [home, lesson, origin + ':443/sign-in', origin + '/auth/callback?code=123']) {

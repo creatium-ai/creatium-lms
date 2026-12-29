@@ -20,17 +20,19 @@ export function webUrl(value: string) {
   }
 }
 
-function safePath(path: string) {
-  try {
-    return (
-      !path.includes('//') &&
-      path.split('/').every((part) => {
-        const decoded = decodeURIComponent(part);
-        return !/^\.\.?$|[/\\%?#@]|\p{C}/u.test(decoded);
-      })
-    );
-  } catch {
-    return false;
+const shared = new Set(
+  (
+    'about account admin admin-api analytics api app assets auth billing cmi5 coach companies ' +
+    'connections connectors contact courses docs entry health help invite learner learner-api ' +
+    'login lti mcp media move play pricing privacy public ready realms resources scim ' +
+    'security settings sign-in sign-up signin signup skills start static status support terms www xapi'
+  ).split(' '),
+);
+
+export function companySlug(path: string) {
+  const slug = /^\/([a-z0-9-]{3,40})\/?$/.exec(path)?.[1];
+  if (slug && !/^-|-$|--/.test(slug) && !shared.has(slug)) {
+    return slug;
   }
 }
 
@@ -48,7 +50,7 @@ export function setupAddress(value: unknown) {
     return null;
   }
   const parts = /^https:\/\/([^/]+)(.*)$/i.exec(value);
-  if (!parts || !safePath(parts[2])) {
+  if (!parts || (parts[2].length > 1 && !companySlug(parts[2]))) {
     return null;
   }
   const url = webUrl(value);
