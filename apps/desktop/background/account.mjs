@@ -84,6 +84,7 @@ function companyChanged(site, value) {
   site.lastCompany = value;
   site.companyChange = Symbol();
   site.monitor.invalidate();
+  site.refreshBar?.();
   site.refreshOnLoad = true;
   refreshPanels(site);
 }

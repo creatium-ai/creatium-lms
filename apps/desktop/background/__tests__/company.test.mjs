@@ -1,78 +1,76 @@
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
 import { setImmediate } from 'node:timers/promises';
-import { watchAccount, watchWindow } from '../account.mjs';
-import { Monitor } from '../monitor.mjs';
-import { read } from '../reader.mjs';
+import { watchWindow } from '../account.mjs';
 import { restore } from '../restore.mjs';
-import { DEFAULTS } from '../../reminders/policy.mjs';
+import { address, fixture, home, lesson, membership, options, other } from './company-fixture.mjs';
+import { away } from '../reader.mjs';
 
-const home = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
-const other = '92e82ca8-98d9-435e-a496-4d0bd7e45bf0';
-const address = 'https://learn.example/first';
-const options = { ...DEFAULTS, enabled: true, quiet: false };
-const lesson = {
-  course: { id: other, title: 'Field notes' },
-  enrolmentId: home,
-  state: 'in_progress',
-  available: true,
-  dueAt: new Date(Date.now() + 86400000).toISOString(),
-};
+function firstVisit() {
+  const visit = fixture();
+  delete visit.site.data.homeId;
+  delete visit.site.data.id;
+  return visit;
+}
 
-function courses(state) {
-  return async (url) => {
-    state.urls.push(url);
-    if (state.refused) {
-      return { ok: false, status: 409 };
+test('keeps a profile to its own company on learner and admin pages', async () => {
+  for (const path of ['/learner', '/admin/people']) {
+    for (const automatic of [true, false]) {
+      const { state, site, monitor } = firstVisit();
+      state.url = 'https://learn.example' + path;
+      state.page = state.cookie = other;
+      state.memberships = [membership(other, 'learn.example/second')];
+      const before = globalThis.structuredClone(site.data);
+      assert.equal(await monitor.refresh(automatic), null);
+      assert.deepEqual(site.data, before);
+      assert.deepEqual(state.notices, []);
+      state.memberships.push(membership(home, 'learn.example/first'));
+      assert.equal(await monitor.refresh(automatic), null);
+      assert.deepEqual(site.data, before);
     }
-    state.change();
-    return { ok: true, json: () => ({ items: [lesson] }) };
-  };
-}
+  }
+});
 
-function fixture() {
-  const state = { page: home, cookie: home, urls: [], notices: [], change() {} };
-  const cookies = Object.assign(new EventEmitter(), {
-    get: async () => (state.cookie === undefined ? [] : [{ value: state.cookie }]),
-  });
-  const fetch = courses(state);
-  const page = Object.assign(new EventEmitter(), {
-    isDestroyed: () => false,
-    isLoadingMainFrame: () => false,
-    getURL: () => state.url ?? address,
-    getTitle: () => 'Home · First school',
-    executeJavaScriptInIsolatedWorld: async (_, [script]) =>
-      runInNewContext(script.code, {
-        localStorage: { getItem: () => state.page },
-        AbortSignal: { timeout() {} },
-        fetch,
-      }),
-  });
-  const site = {
-    data: { address, homeId: home, id: home, alarms: [], options },
-    session: { cookies },
-    window: { webContents: page, isDestroyed: () => false },
-  };
-  site.monitor = monitorFor(site, state, fetch);
-  watchAccount(site);
-  return { state, site, monitor: site.monitor, cookies };
-}
+test('retries an unavailable or ambiguous company lookup on the next read', async () => {
+  const { state, site, monitor } = firstVisit();
+  const before = globalThis.structuredClone(site.data);
+  state.offline = true;
+  assert.equal(await monitor.list(), null);
+  assert.deepEqual(site.data, before);
+  state.offline = false;
+  state.memberships.push(membership(other, 'learn.example/first'));
+  assert.equal(await monitor.refresh(true), null);
+  assert.deepEqual(site.data, before);
+  state.memberships.pop();
+  assert.equal((await monitor.refresh(true)).id, home);
+  assert.equal(site.data.homeId, home);
+  assert.equal((await monitor.list())[0].title, lesson.course.title);
+  assert.equal(state.lookups.length, 3);
+  assert.ok(
+    state.lookups.every((init) => init.credentials === 'same-origin' && init.redirect === 'error'),
+  );
+});
 
-function monitorFor(site, state, fetch) {
-  return new Monitor(site.data, {
-    read: (automatic) => read(site, automatic, (_, url) => fetch(url)),
-    power: () => ({}),
-    pause: () => 0,
-    commit() {},
-    close() {},
-    show(title) {
-      state.notices.push(title);
-      return Object.assign(new EventEmitter(), { close() {} });
-    },
-  });
-}
+test('sets aside a company check if the page changes during the lookup', async () => {
+  const { state, site, monitor } = firstVisit();
+  state.onLookup = () => (state.page = other);
+  assert.equal(await monitor.refresh(true), null);
+  assert.equal(site.data.homeId, undefined);
+  assert.equal(site.data.rows, undefined);
+});
+
+test('uses the signed-in company name for Today and reminders', async () => {
+  for (const path of ['/learner', '/admin']) {
+    const { site, state, monitor } = firstVisit();
+    site.data.name = 'Your LMS';
+    state.url = 'https://learn.example' + path;
+    assert.equal(await away(site), false);
+    assert.equal((await monitor.list())?.[0].title, lesson.course.title);
+    assert.equal(site.data.name, 'First school');
+    assert.equal(await monitor.save(options), undefined);
+    assert.equal(site.data.homeId, home);
+  }
+});
 
 test("belongs to the app's own company", async () => {
   for (const automatic of [true, false]) {

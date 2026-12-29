@@ -18,6 +18,7 @@ export function trackSite(site, background) {
     power,
     sites: background.data.sites,
     read: (automatic) => read(site, automatic, courseRequest, true),
+    renamed: () => background.changed?.(),
     commit: () => {
       if (!background.store.readOnly) {
         background.store.commit();

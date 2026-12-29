@@ -115,11 +115,11 @@ export const notificationMenu = menu(
 );
 
 async function scheduleRows(site) {
-  const name = site.label();
   if (await away(site)) {
-    return { name, away: true };
+    return { name: site.label(), away: true };
   }
   const rows = await site.monitor.list();
+  const name = site.label();
   return (await away(site)) ? { name, away: true } : { name, rows, highlight: site.highlight };
 }
 

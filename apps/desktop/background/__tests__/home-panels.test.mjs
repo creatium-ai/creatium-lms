@@ -147,6 +147,20 @@ test("belongs to the app's own company", async (t) => {
   ]);
 });
 
+test('Today shows the name confirmed by its first course read', async (t) => {
+  const invoke = panels(t);
+  const { site, state } = fixture();
+  state.id = home;
+  site.data.name = 'Your LMS';
+  site.label = () => site.data.name;
+  site.monitor.list = async () => {
+    site.data.name = name;
+    return [];
+  };
+  today(site);
+  assert.equal((await invoke('today-list')).name, name);
+});
+
 test('Today can return home when only the session has switched', async (t) => {
   const invoke = panels(t);
   const { site, state } = fixture();

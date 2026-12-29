@@ -11,7 +11,6 @@ import { preferences } from './preferences.mjs';
 import { clearPartition, openStore, newSite } from './store.mjs';
 import { rememberSize, trackSite } from './track.mjs';
 import { watchWindow } from './account.mjs';
-
 import { watchBadge } from './badge.mjs';
 import { installLinks } from './links.mjs';
 import { shortcut } from '../provision.mjs';
@@ -79,16 +78,7 @@ export class Background {
 
   launch(address = undefined) {
     app.on('activate', () => this.open());
-    const linked = this.#links({
-      open: () => this.open(),
-      shortcut: (id) => {
-        const site = [...this.#sites.values()].find((entry) => entry.data.partition === id);
-        return site ? this.openHome(site) : false;
-      },
-      connect: this.connect,
-      addresses: () => this.addresses(),
-      visit: ({ address, route }) => this.open(this.#sites.get(address), route),
-    });
+    const linked = this.#links(this);
     const login = process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin;
     if (address && !shortcut(process.argv)) {
       void this.connect(address);

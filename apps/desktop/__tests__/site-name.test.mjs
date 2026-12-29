@@ -60,6 +60,33 @@ test('shared names include the host and unnamed sites use just the host', () => 
   assert.equal(siteLabel(second, sites), 'two.example:8443 · School');
 });
 
+test('a signed-out title leaves room for the company name', () => {
+  const data = { address: 'https://learn.example/', name: undefined };
+  let title = 'Home · Your LMS';
+  const page = Object.assign(new EventEmitter(), {
+    getURL: () => data.address,
+    getTitle: () => title,
+  });
+  const names = [];
+  watchName({ webContents: page, setTitle() {} }, data, () => names.push(data.name));
+  title = 'Home · First school';
+  page.emit('page-title-updated');
+  assert.deepEqual(names, ['First school']);
+});
+
+test('a redirected learner title leaves the saved company unnamed until confirmed', () => {
+  const data = { address: 'https://learn.example/first', name: undefined };
+  const page = Object.assign(new EventEmitter(), {
+    getURL: () => 'https://learn.example/learner',
+    getTitle: () => 'Home · Second school',
+  });
+  let title;
+  const win = { webContents: page, setTitle: (value) => (title = value) };
+  watchName(win, data, () => {});
+  assert.equal(title, 'Second school · learn.example');
+  assert.equal(data.name, undefined);
+});
+
 test('keeps the last learner name and leaves hosted sign-in titles alone', () => {
   const data = { address: 'https://one.example/home' };
   const page = Object.assign(new EventEmitter(), {

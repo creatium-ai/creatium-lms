@@ -4,7 +4,7 @@ import { pageName } from '../site-name.mjs';
 /* global AbortSignal */
 import { URL } from 'node:url';
 import { courseCursor, fields, readCourses } from '../reminders/learner.mjs';
-import { companyCookie, pageCompany, validId } from './company.mjs';
+import { companyCookie, confirmedHome, pageCompany, validId } from './company.mjs';
 export { validId };
 
 // Use the address's own Chromium cookie jar. No bearer token, renderer, content
@@ -57,11 +57,12 @@ function courseFailure({ status, retryAfter }) {
 }
 
 export function switchedCompany(page, data, id) {
-  if (id && data.homeId) {
-    return id !== data.homeId;
+  const home = data.homeId ?? data.id;
+  if (id && home) {
+    return id !== home;
   }
   const name = pageName(page, data);
-  return Boolean((name && data.name && name !== data.name) || (id && data.id && id !== data.id));
+  return Boolean((home || data.publicName) && name && data.name && name !== data.name);
 }
 
 function stillCurrent(site) {
@@ -118,25 +119,44 @@ export async function away(site) {
   return Boolean((await reminderCompany(site)).away);
 }
 
-export async function read(site, automatic, request, display = !automatic) {
+function courseResult(result, id, home) {
+  if (!result) {
+    return result;
+  }
+  if ('error' in result) {
+    throw result.error;
+  }
+  if (result.id === id) {
+    return home.name ? { ...result, name: home.name } : result;
+  }
+}
+
+function loadCourses(site, automatic, request, display, id) {
   const { session, data, window } = site;
+  if (!automatic && window) {
+    return readCourses(pageOf(window), new URL(data.address).origin, true, id);
+  }
+  return backgroundCourses(request.bind(null, session), data.address, id, display);
+}
+
+export async function read(site, automatic, request, display = !automatic) {
+  const { data, window } = site;
   const current = stillCurrent(site);
   const { id } = await reminderCompany(site);
   if (!current() || !validId(id)) {
     return;
   }
+  const page = window && pageOf(window);
+  const home = await confirmedHome(page, data, id).catch(() => undefined);
+  if (!home || !current()) {
+    return;
+  }
   // The API checks ?lms against its own choice. Only Monitor.refresh saves a successful read.
-  const load =
-    !automatic && window
-      ? readCourses(pageOf(window), new URL(data.address).origin, true, id)
-      : backgroundCourses(request.bind(null, session), data.address, id, display);
+  const load = loadCourses(site, automatic, request, display, id);
   const result = await load.catch((error) => ({ error }));
   // Undefined abandons this read. Null is reserved for a verified sign-out.
   if ((await reminderCompany(site)).id !== id || !current()) {
     return;
   }
-  if (result && 'error' in result) {
-    throw result.error;
-  }
-  return result;
+  return courseResult(result, id, home);
 }
