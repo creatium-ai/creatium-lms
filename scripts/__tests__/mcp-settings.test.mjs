@@ -2,9 +2,16 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-const read = (path) => readFileSync(path, 'utf8');
+// A checkout on Windows can have other line ends.
+const read = (path) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 const CHART = 'deploy/helm/open-lms';
-const SETTINGS = ['MCP_ENABLED', 'MCP_WRITE_ENABLED', 'MCP_RESOURCE_URL', 'MCP_ALLOWED_ORIGINS'];
+const SETTINGS = [
+  'MCP_ENABLED',
+  'MCP_WRITE_ENABLED',
+  'MCP_EDIT_ENABLED',
+  'MCP_RESOURCE_URL',
+  'MCP_ALLOWED_ORIGINS',
+];
 const PATHS = ['/mcp', '/.well-known/oauth-protected-resource/mcp'];
 // On the sign-in host. Sent to the API, it lets an assistant find its client ID by itself.
 const SIGN_IN_PATH = '/.well-known/oauth-authorization-server/realms/lms';
@@ -19,6 +26,7 @@ test('Compose passes every MCP setting to the API, off unless .env turns it on',
   }
   assert.ok(api.includes('\n      MCP_ENABLED: ${MCP_ENABLED:-false}\n'));
   assert.ok(api.includes('\n      MCP_WRITE_ENABLED: ${MCP_WRITE_ENABLED:-false}\n'));
+  assert.ok(api.includes('\n      MCP_EDIT_ENABLED: ${MCP_EDIT_ENABLED:-false}\n'));
 });
 
 test('the chart takes every MCP setting under config and leaves MCP off', () => {

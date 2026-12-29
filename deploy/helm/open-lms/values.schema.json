@@ -226,6 +226,7 @@
         },
         "MCP_ENABLED": { "enum": ["true", "false"] },
         "MCP_WRITE_ENABLED": { "enum": ["true", "false"] },
+        "MCP_EDIT_ENABLED": { "enum": ["true", "false"] },
         "MCP_RESOURCE_URL": {
           "description": "Public address of /mcp for AI assistants: https, unless it is localhost.",
           "type": "string",

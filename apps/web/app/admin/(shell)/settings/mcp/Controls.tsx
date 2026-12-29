@@ -46,7 +46,7 @@ export function Controls({ settings }: { settings: McpSettings }) {
         <ConfirmDialog
           open
           loading={busy}
-          title={verb + ' ' + askedName(asked) + '?'}
+          title={verb + ' ' + askedName(asked, current) + '?'}
           message={consequence(asked, current)}
           confirmLabel={verb}
           onClose={() => setAsked(null)}

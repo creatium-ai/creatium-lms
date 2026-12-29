@@ -7,15 +7,13 @@ import {
 } from 'jose';
 import { NewPersonBody } from '@open-lms/contracts';
 import { groupClaims } from './group-claims.js';
-import { acceptsGrant, agreedToWrites, assistantClient } from './assistant-grant.js';
+import { acceptsGrant, type AgreedChanges, assistantOf } from './assistant-grant.js';
 import { ApiError } from '../errors.js';
 import { type VerifierSettings } from './settings.js';
 
-export interface TokenClaims {
+export interface TokenClaims extends AgreedChanges {
   /** Set only by the assistant verifier from a signed, registered azp. */
   assistantClient?: 'claude' | 'chatgpt';
-  /** The person also agreed that this assistant may make changes for them. */
-  assistantWrites?: true;
   subject: string;
   email?: string;
   /** The person's name, only when it is one the LMS could store. */
@@ -123,14 +121,6 @@ const signedInAt = ({
 }: JWTPayload): Pick<TokenClaims, 'authTime' | 'session'> => ({
   ...(typeof authTime === 'number' ? { authTime } : {}),
   ...(typeof session === 'string' && session !== '' ? { session } : {}),
-});
-
-/** Which assistant this is, and whether the person agreed to more than reading. */
-const assistantOf = (
-  payload: JWTPayload,
-): Pick<TokenClaims, 'assistantClient' | 'assistantWrites'> => ({
-  assistantClient: assistantClient(payload.azp),
-  ...(agreedToWrites(payload) && { assistantWrites: true }),
 });
 
 function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettings): TokenClaims {

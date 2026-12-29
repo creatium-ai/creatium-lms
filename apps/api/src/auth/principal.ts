@@ -231,7 +231,7 @@ export async function loadAssistantPrincipal(
       throw denied();
     }
     // Added to the same object, which is what the sign-in is remembered by.
-    return Object.assign(principal, actingAs(client, settings, claims.assistantWrites));
+    return Object.assign(principal, actingAs(client, settings, claims));
   };
   // Read fresh settings even for an existing token. Active learners need no write transaction.
   const way = asStored(await reachOf(db, claims, tiedTo));

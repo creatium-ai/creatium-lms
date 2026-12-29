@@ -235,7 +235,7 @@ describe('what one person is told they would get', () => {
     const { author, turnOff } = await company();
     await turnOff('courses');
     const { body } = await author.call('get', '/me/mcp-connection');
-    expect(Object.keys(body).sort()).toEqual(['enabled', 'groups', 'providers', 'url']);
+    expect(Object.keys(body).sort()).toEqual(['enabled', 'groups', 'providers', 'url', 'writes']);
     expect(JSON.stringify(body)).not.toMatch(/courses_i_manage|"on"|version/);
   });
 
@@ -247,6 +247,7 @@ describe('what one person is told they would get', () => {
       enabled: false,
       url: null,
       providers: [],
+      writes: false,
       groups: [],
     });
   });

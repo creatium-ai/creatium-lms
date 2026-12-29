@@ -15,12 +15,13 @@ import {
 } from '@open-lms/db/testing';
 import { type MultipartStore } from '../../storage/multipart-store.js';
 import { type ObjectStore } from '../../storage/object-store.js';
+import { type DraftThings, seedDraft } from './draft.js';
 import { keepRealCmi5Records } from './played-package.js';
 
 type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
-export interface Things {
+export interface Things extends DraftThings {
   lead: string;
   person: string;
   group: string;
@@ -60,7 +61,10 @@ export interface Things {
 }
 
 /** What `seedEveryTable` leaves to be found. */
-type Found = Omit<Things, 'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse'>;
+type Found = Omit<
+  Things,
+  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | keyof DraftThings
+>;
 
 export type Db = OpenTestDb['db'];
 export type Server = Express;
@@ -218,6 +222,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
     deletedCourse: await deletedCourse(db, organisationId),
+    ...(await seedDraft(db, organisationId)),
   };
 }
 

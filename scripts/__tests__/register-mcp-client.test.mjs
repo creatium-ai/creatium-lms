@@ -13,6 +13,8 @@ const env = {
 const claude = 'https://claude.ai/api/mcp/auth_callback';
 const chat = 'https://chatgpt.com/connector_platform_oauth_redirect';
 
+const OPTIONAL = ['offline_access', 'profile', 'mcp:write', 'mcp:edit'];
+
 function realm() {
   const clients = [];
   const scopes = [];
@@ -56,7 +58,7 @@ for (const [client, redirect] of [
     );
     await registerClient(env, { client, redirect }, send);
     assert.equal(clients.length, 1);
-    assert.equal(scopes.length, 2);
+    assert.equal(scopes.length, 3);
     app.consentRequired = false;
     await assert.rejects(registerClient(env, { client, redirect }, send), /differs/);
   });
@@ -135,27 +137,42 @@ for (const [assistant, client, redirect, asked] of [
 test('assigns only the optional scopes the assistants ask for', async () => {
   const { clients, send } = realm();
   await registerClient(env, { client: 'lms-claude', redirect: claude }, send);
-  assert.deepEqual(clients[0].optionalClientScopes, ['offline_access', 'profile', 'mcp:write']);
+  assert.deepEqual(clients[0].optionalClientScopes, OPTIONAL);
 });
-test('asks for writing on the consent screen apart from reading, and lets it open nothing alone', async () => {
-  const { scopes, send } = realm();
-  await registerClient(env, { client: 'lms-claude', redirect: claude }, send);
-  const write = scopes.find((scope) => scope.name === 'mcp:write');
-  assert.equal(write.attributes['display.on.consent.screen'], 'true');
-  assert.match(write.attributes['consent.screen.text'], /draft courses/);
-  assert.equal(write.protocolMappers, undefined);
-});
-test('gives a client registered before assistants could write that one scope, and no more', async () => {
-  const { clients, scopes, send } = realm();
-  const register = () => registerClient(env, { client: 'lms-claude', redirect: claude }, send);
-  await register();
-  scopes.splice(1);
-  clients[0].optionalClientScopes = ['offline_access', 'profile'];
-  await register();
-  assert.deepEqual(clients[0].optionalClientScopes, ['offline_access', 'profile', 'mcp:write']);
-  clients[0].optionalClientScopes = ['offline_access', 'address'];
-  await assert.rejects(register(), /differs/);
-});
+for (const [name, text] of [
+  ['mcp:write', 'Create draft courses for me, if I may manage courses'],
+  [
+    'mcp:edit',
+    "Change draft courses for me, including other authors' drafts, if I may manage courses",
+  ],
+]) {
+  test(`asks for ${name} in its own words, and lets it open nothing alone`, async () => {
+    const { scopes, send } = realm();
+    await registerClient(env, { client: 'lms-claude', redirect: claude }, send);
+    const scope = scopes.find((row) => row.name === name);
+    assert.equal(scope.attributes['display.on.consent.screen'], 'true');
+    assert.equal(scope.attributes['consent.screen.text'], text);
+    assert.equal(scope.protocolMappers, undefined);
+  });
+}
+for (const [before, has] of [
+  ['assistants could only read', ['offline_access', 'profile']],
+  ['they could change drafts', ['offline_access', 'profile', 'mcp:write']],
+]) {
+  test(`gives a client registered before ${before} the scopes it lacks, and no more`, async () => {
+    const { clients, scopes, send } = realm();
+    const register = () => registerClient(env, { client: 'lms-claude', redirect: claude }, send);
+    await register();
+    scopes.splice(has.length - 1);
+    const agreedTo = structuredClone(scopes);
+    clients[0].optionalClientScopes = [...has];
+    await register();
+    assert.deepEqual(clients[0].optionalClientScopes, OPTIONAL);
+    assert.deepEqual(scopes.slice(0, agreedTo.length), agreedTo);
+    clients[0].optionalClientScopes = ['offline_access', 'address'];
+    await assert.rejects(register(), /differs/);
+  });
+}
 for (const redirect of [
   claude + '*',
   chat,
@@ -220,7 +237,7 @@ test('takes an install as it was before, and one that shares accounts since', as
   await register();
   scope.protocolMappers.push(...serviceMappers.map((m, i) => ({ ...m, id: 'm' + i })));
   await register();
-  assert.deepEqual([scopes.length, clients.length], [2, 1]);
+  assert.deepEqual([scopes.length, clients.length], [3, 1]);
   scope.protocolMappers.push({
     name: 'Another',
     protocolMapper: 'oidc-audience-mapper',

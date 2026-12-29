@@ -9,6 +9,17 @@ export const mcpEnabled = (env: Env): boolean => env.MCP_ENABLED === 'true';
 /** Off unless asked for, apart from reading: turning /mcp on must not let assistants write. */
 export const mcpWriteEnabled = (env: Env): boolean => env.MCP_WRITE_ENABLED === 'true';
 
+const asksForEdits = (env: Env): boolean => env.MCP_EDIT_ENABLED === 'true';
+
+/**
+ * A switch of its own beside the one for new drafts. It lists one more scope, and Keycloak refuses
+ * every sign-in for a scope its client lacks: an install turns it on once it registered that scope.
+ */
+export const mcpEditEnabled = (env: Env): boolean => mcpWriteEnabled(env) && asksForEdits(env);
+
+/** Turned on without the switch it stands beside. */
+export const mcpEditIgnored = (env: Env): boolean => asksForEdits(env) && !mcpWriteEnabled(env);
+
 // Assistants name the connector after this. Without it they make a name out of the address.
 // "LMS" sets it apart from the organisation's other connectors.
 export function connectorName(env: Env): string {

@@ -1,4 +1,6 @@
 import { z, type ZodRawShape } from 'zod';
+import { type MayChange } from '../auth/assistant-grant.js';
+import { type McpFlag } from '../http/mcp-flag.js';
 import { type Principal } from '../auth/principal.js';
 import { allows, type RouteTool, type Sources } from '../http/route.js';
 import { groupOf } from './catalog.js';
@@ -35,6 +37,10 @@ export function prepareTools(routes: readonly RouteTool[]): PreparedTool[] {
   });
 }
 
+/** Reading needs no more. A new draft and a change to one that is there are allowed apart. */
+export const isAllowed = ({ writes }: McpFlag, may?: MayChange): boolean =>
+  !writes || (writes === 'edit' ? may?.mayEdit : may?.mayWrite) === true;
+
 /**
  * Whether a tool is there for this person: by the route's own access rule, and its group is on.
  * One that writes also needs the assistant to be allowed to.
@@ -42,11 +48,11 @@ export function prepareTools(routes: readonly RouteTool[]): PreparedTool[] {
 export function isOffered(
   principal: Principal,
   { access, mcp }: RouteTool,
-  mayWrite = principal.assistant?.mayWrite === true,
+  may: MayChange | undefined = principal.assistant,
 ): boolean {
   const group = groupOf(mcp.name);
   const isOff = group !== undefined && principal.toolsOff?.includes(group) === true;
-  return !isOff && (!mcp.writes || mayWrite) && allows(access, principal);
+  return !isOff && isAllowed(mcp, may) && allows(access, principal);
 }
 
 /** The tools this person may call. */

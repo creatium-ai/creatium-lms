@@ -6,10 +6,12 @@ import {
   type McpToolGroup,
 } from '@open-lms/contracts';
 import { getMcpSettings, updateMcpSettings, type Database } from '@open-lms/db';
+import { allowedBy } from '../auth/assistant-grant.js';
 import { ApiError } from '../errors.js';
 import type { Api } from '../http/route.js';
 import type { AssistantAccess } from '../mcp/access.js';
 import { groupsWith } from '../mcp/catalog.js';
+import { isAllowed } from '../mcp/tools.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 
@@ -38,7 +40,7 @@ function checkGroups(tools: Api['tools'], named: McpGroupMoves = []): void {
   }
 }
 
-type Server = Pick<AssistantAccess, 'resource' | 'writes'>;
+type Server = Pick<AssistantAccess, 'resource' | 'writes' | 'edits'>;
 
 /** Report saved preferences separately from the installation's ability to serve MCP. */
 const describer =
@@ -47,10 +49,11 @@ const describer =
     ...settings,
     serverEnabled: !!server,
     serverWrites: server?.writes ?? false,
+    serverEdits: server?.edits ?? false,
     url: server?.resource ?? null,
     groups: withSwitch(
       // One that writes has a switch of its own, and stands here once that is on.
-      api.tools.filter(({ mcp }) => !mcp.writes || (server?.writes && settings.write)),
+      api.tools.filter(({ mcp }) => isAllowed(mcp, server && allowedBy(settings, server))),
       groupsOff,
     ),
   });

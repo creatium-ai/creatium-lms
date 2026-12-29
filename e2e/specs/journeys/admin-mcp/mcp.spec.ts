@@ -4,6 +4,8 @@ import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 
+const DRAFTS = 'Create and change draft courses';
+
 test('an IT admin controls Claude and ChatGPT without losing provider choices', async ({
   page,
   signInAs,
@@ -39,11 +41,11 @@ test('an IT admin controls Claude and ChatGPT without losing provider choices', 
   await expect(
     shell.main.getByRole('heading', { name: 'Connect Claude or ChatGPT' }),
   ).toBeVisible();
-  await expect(control('Create drafts')).not.toBeChecked();
-  await change('Create drafts');
-  await expect(control('Create drafts')).toBeChecked();
+  await expect(control(DRAFTS)).not.toBeChecked();
+  await change(DRAFTS);
+  await expect(control(DRAFTS)).toBeChecked();
   await change('Assistants');
-  await expect(control('Create drafts')).toBeDisabled();
+  await expect(control(DRAFTS)).toBeDisabled();
   await expect(control('Claude')).toBeDisabled();
   await expect(control('Claude')).toHaveAccessibleDescription(
     'Turn this on to use ChatGPT or Claude.',
@@ -53,5 +55,5 @@ test('an IT admin controls Claude and ChatGPT without losing provider choices', 
   await change('Assistants');
   await expect(control('Claude')).toBeChecked();
   await expect(control('ChatGPT')).toBeChecked();
-  await expect(control('Create drafts')).toBeChecked();
+  await expect(control(DRAFTS)).toBeChecked();
 });

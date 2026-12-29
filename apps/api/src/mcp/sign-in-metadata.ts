@@ -4,7 +4,7 @@ import type { AssistantAccess } from './access.js';
 
 export const REGISTRATION_PATH = '/mcp/register';
 
-type SignIn = Pick<AssistantAccess, 'issuer' | 'resource' | 'writes'>;
+type SignIn = Pick<AssistantAccess, 'issuer' | 'resource' | 'writes' | 'edits'>;
 
 // Every scope scripts/register-mcp-client.mjs gives both clients. Keycloak refuses a whole
 // sign-in that asks for any other, so the realm's longer list is not repeated here.
@@ -14,7 +14,8 @@ const SCOPES = ['openid', 'email', 'profile', 'offline_access'];
 export const isKeycloak = (issuer: string): boolean =>
   /\/realms\/[^/]+$/.test(new URL(issuer).pathname);
 
-function document({ issuer, resource, writes }: SignIn) {
+function document(signIn: SignIn) {
+  const { issuer, resource } = signIn;
   const keycloak = issuer + '/protocol/openid-connect';
   return {
     issuer,
@@ -23,7 +24,7 @@ function document({ issuer, resource, writes }: SignIn) {
     revocation_endpoint: keycloak + '/revoke',
     jwks_uri: keycloak + '/certs',
     registration_endpoint: new URL(REGISTRATION_PATH, resource).href,
-    scopes_supported: [...SCOPES, ...assistantScopes(writes)],
+    scopes_supported: [...SCOPES, ...assistantScopes(signIn)],
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],

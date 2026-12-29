@@ -35,9 +35,18 @@ describe('what the LMS says about sign-in', () => {
   });
 
   it('offers writing only where the installation lets assistants write', async () => {
-    const access = { ...testAccess(signedInAs(PERSON)), issuer, writes: true };
-    const { body } = await request(createApp({ mcp: access })).get(metadata);
-    expect((body as { scopes_supported: string[] }).scopes_supported).toContain('mcp:write');
+    const reading = { ...testAccess(signedInAs(PERSON)), issuer };
+    const scopes = async (allowed: { writes: boolean; edits: boolean }) => {
+      const app = createApp({ mcp: { ...reading, ...allowed } });
+      const { body } = await request(app).get(metadata);
+      return (body as { scopes_supported: string[] }).scopes_supported.slice(4);
+    };
+    expect(await scopes({ writes: true, edits: false })).toEqual(['mcp:read', 'mcp:write']);
+    expect(await scopes({ writes: true, edits: true })).toEqual([
+      'mcp:read',
+      'mcp:write',
+      'mcp:edit',
+    ]);
   });
 
   it('says nothing for a sign-in server that is not Keycloak', async () => {

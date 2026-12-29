@@ -41,6 +41,13 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   get_person_progress: reads('progress', 'Progress of a person'),
   list_team_progress: reads('progress', 'Progress by team'),
   create_draft_course: changes('courses', 'Create an empty draft course'),
+  update_course_details: changes('courses', 'Change the details of a draft'),
+  add_module: changes('courses', 'Add a module to a draft'),
+  rename_or_move_module: changes('courses', 'Rename or move a module in a draft'),
+  add_page_lesson: changes('courses', 'Add a written lesson to a draft'),
+  update_page_lesson: changes('courses', 'Change a written lesson in a draft'),
+  add_link_lesson: changes('courses', 'Add a link to a draft'),
+  rename_or_move_lesson: changes('courses', 'Rename or move a lesson in a draft'),
 };
 
 export const groupOf = (name: string): McpToolGroup | undefined =>

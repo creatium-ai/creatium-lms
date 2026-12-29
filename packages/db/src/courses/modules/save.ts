@@ -168,7 +168,8 @@ async function completed(
 const closedIn = ({ published }: CourseRow, { plan, modules }: Ready): NamedItem | undefined =>
   published ? closedItem(modules) : closedItem([{ items: plan.items.added }]);
 
-async function saveInto(
+/** The save on its own, for a course that is held to the end of the transaction. */
+export async function saveInto(
   tx: Transaction,
   actor: AuditActor,
   course: CourseRow,
