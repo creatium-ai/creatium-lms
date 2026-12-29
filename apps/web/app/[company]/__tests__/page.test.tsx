@@ -62,11 +62,14 @@ afterEach(() => {
 
 describe('a company sign-in address', () => {
   it.each([
-    ['north-1', '/north-1'],
-    ['/example.org', '/%2Fexample.org'],
-  ])('is found from "sign-in" typed after %s, on this site only', async (company, to) => {
+    ['north-1', 'NEXT_REDIRECT /north-1'],
+    ['North-1', 'NEXT_REDIRECT /north-1'],
+    ['/example.org', 'NEXT_NOT_FOUND'],
+    ['%2Fexample.org', 'NEXT_NOT_FOUND'],
+    ['health', 'NEXT_NOT_FOUND'],
+  ])('is found from "sign-in" typed after %s, if a company can have it', async (company, end) => {
     const typed = CompanySignInPage({ params: Promise.resolve({ company }) });
-    await expect(typed).rejects.toThrow(`NEXT_REDIRECT ${to}`);
+    await expect(typed).rejects.toThrow(end);
   });
 
   it('shows the versioned logo, which says the name, and colours on the usual learner sign-in form', async () => {
