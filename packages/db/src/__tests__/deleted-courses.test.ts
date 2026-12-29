@@ -20,7 +20,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/lessons.ts placeLessons',
     // saveInto builds the plan from the items in the course locked by holdForItems.
     'courses/modules/own-packages.ts haveAllPackages',
-    'courses/modules/own-pages.ts replace',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
     'courses/modules/revision.ts nextRevision',
@@ -46,8 +45,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/versions.ts findPageVersion',
     'lesson-pages/versions.ts pageVersions',
   ],
-  'the caller holds the library item that is giving up the page': [
-    'library/own-page.ts withOwnPage',
+  'the caller holds the course or library item giving up the page': [
+    'lesson-pages/copy.ts replacePage',
   ],
   'it reads nothing, and its callers looked for the pages before': [
     'lesson-pages/hold.ts holdPages',
