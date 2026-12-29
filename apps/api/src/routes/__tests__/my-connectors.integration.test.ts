@@ -307,6 +307,13 @@ describe('after connecting', () => {
     expect(await mine(ada)).toMatchObject([
       { status: 'needs_reconnecting', problem: 'key_refused', records: 3 },
     ]);
+    // Asking for a read does not hide it behind a problem that passes.
+    google.fail = { status: 500 };
+    await request(server.app).post(`${DRIVE}/sync`).set(as(ada)).expect(202);
+    await sync();
+    expect(await mine(ada)).toMatchObject([
+      { status: 'needs_reconnecting', problem: 'key_refused', records: 3 },
+    ]);
   });
 
   it('asks me again when the company changes its app while I connect', async () => {
