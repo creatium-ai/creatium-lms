@@ -519,7 +519,7 @@ describe('a name from the directory that nobody can see', () => {
     expect((await patch(body.id, name).expect(400)).body.scimType).toBe('invalidValue');
   });
 
-  it('can deactivate while repeating an invisible legacy name but refuses a new one', async () => {
+  it('keeps a legacy name when disabling the account and refuses invisible name-only edits', async () => {
     const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
     await t.db.execute(sql`update users set display_name = ${UNSEEN} where id = ${body.id}`);
     const change = (displayName: string) => ({
@@ -527,11 +527,34 @@ describe('a name from the directory that nobody can see', () => {
       value: { active: false, displayName },
     });
 
-    const refused = await patch(body.id, change('\u200d')).expect(400);
+    const refused = await patch(body.id, {
+      op: 'replace',
+      path: 'displayName',
+      value: '\u200d',
+    }).expect(400);
     expect(refused.body.scimType).toBe('invalidValue');
     expect((await client.call('get', user(body.id)).expect(200)).body.active).toBe(true);
-    const off = await patch(body.id, change(UNSEEN)).expect(200);
+    const off = await patch(body.id, change('\u200d')).expect(200);
     expect(off.body).toMatchObject({ active: false, displayName: UNSEEN });
+    expect(await personRow(t, body.id)).toMatchObject({
+      status: 'deactivated',
+      displayName: UNSEEN,
+    });
+    await patch(body.id, change(UNSEEN)).expect(200);
+  });
+
+  it('keeps the stored name when a later operation disables the account', async () => {
+    const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
+    const off = await patch(
+      body.id,
+      { op: 'replace', path: 'displayName', value: UNSEEN },
+      { op: 'replace', path: 'active', value: 'False' },
+    ).expect(200);
+    expect(off.body).toMatchObject({ active: false, displayName: 'Ada' });
+    expect(await personRow(t, body.id)).toMatchObject({
+      status: 'deactivated',
+      displayName: 'Ada',
+    });
   });
 
   it('does not stand in the way of another change when it is from before', async () => {

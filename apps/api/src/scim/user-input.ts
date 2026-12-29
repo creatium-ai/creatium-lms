@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { NewPersonBody } from '@open-lms/contracts';
 import { type ScimAttributes } from '@open-lms/db';
 import { attributeValue } from './invalid-values.js';
-import { NameParts, patchedName, PersonName, PersonNameIfAny } from './names.js';
+import { type NameCheck, NameParts, patchedName, PersonName, PersonNameIfAny } from './names.js';
 import {
   attributePath,
   attributes,
@@ -82,7 +82,7 @@ export function userInput(body: unknown, defaultActive = true): ScimAttributes {
 const EMAIL_PATH = /^emails(?:\[\s*type\s+eq\s*"work"\s*\])?(?:\.value)?$/;
 const invalidPath = () => new ScimError(400, 'invalidPath', 'Unsupported User attribute path');
 
-type Draft = z.infer<typeof Input>;
+type Draft = z.infer<typeof Input> & NameCheck;
 type Op = ReturnType<typeof patchOperations>[number]['op'];
 
 function setName(draft: Draft, path: string, op: Op, value: unknown) {
@@ -94,7 +94,10 @@ function setName(draft: Draft, path: string, op: Op, value: unknown) {
     if (op === 'remove') {
       delete parts[key];
     } else {
-      parts[key] = patchedName(`name.${key}`, value, parts[key]);
+      const next = patchedName(draft, `name.${key}`, value, parts[key]);
+      if (next !== undefined) {
+        parts[key] = next;
+      }
     }
     draft.name = parts;
   } else if (path === 'name') {
@@ -162,7 +165,9 @@ function apply(draft: Draft, op: Op, path: string, value: unknown) {
       draft.externalId = remove ? null : attributeValue('externalId', ExternalId, value);
       return;
     case 'displayname':
-      draft.displayName = remove ? null : patchedName('displayName', value, draft.displayName);
+      draft.displayName = remove
+        ? null
+        : patchedName(draft, 'displayName', value, draft.displayName);
       return;
     case 'active':
       // Taking the flag away says neither on nor off, so it turns nobody on or off.
@@ -200,6 +205,9 @@ export function userPatch(existing: ScimAttributes, body: unknown): ScimAttribut
     for (const [field, data] of fields) {
       apply(draft, op, field, data);
     }
+  }
+  if (draft.active !== false) {
+    draft.checkName?.();
   }
   return userAttributes(draft, existing.active);
 }

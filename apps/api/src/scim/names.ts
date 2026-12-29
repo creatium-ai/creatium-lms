@@ -15,9 +15,28 @@ const { displayName } = NewPersonBody.shape;
 export const PersonName = z.preprocess(sentName, displayName);
 export const PersonNameIfAny = z.preprocess(sentName, displayName.nullish()).nullish();
 
-/** A directory can echo a name that was accepted before current validation. */
-export const patchedName = (field: string, value: unknown, before: string | null | undefined) =>
-  typeof value === 'string' && value === before ? value : attributeValue(field, PersonName, value);
+export interface NameCheck {
+  checkName?: () => void;
+}
+
+/** An invisible replacement is never written. A later operation may disable the account. */
+export function patchedName<T extends string | null | undefined>(
+  draft: NameCheck,
+  field: string,
+  value: unknown,
+  before: T,
+): string | T {
+  if (typeof value === 'string') {
+    if (value === before) {
+      return before;
+    }
+    if (sentName(value) === undefined) {
+      draft.checkName ??= () => attributeValue(field, PersonName, value);
+      return before;
+    }
+  }
+  return attributeValue(field, PersonName, value);
+}
 
 const Part = z.preprocess(sentName, displayName.optional()).optional();
 /** The parts of a name. One that was not sent is not there at all, so a change leaves it alone. */

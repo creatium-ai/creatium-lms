@@ -2,6 +2,17 @@ import { expect, it } from 'vitest';
 import { GROUP_SCHEMA, USER_SCHEMA } from '../protocol.js';
 import { userInput, userPatch } from '../user-input.js';
 
+it('preserves an existing name part only on an explicit final disable', () => {
+  const start = userInput({ userName: 'login@example.test', name: { givenName: 'Ada' } });
+  const name = { op: 'replace', path: 'name.givenName', value: '\u200b' };
+  const off = { op: 'replace', path: 'active', value: false };
+  const on = { ...off, value: true };
+  const patch = (...Operations: object[]) => userPatch(start, { Operations });
+  expect(patch(name, off)).toMatchObject({ active: false, name: { givenName: 'Ada' } });
+  expect(() => patch(off, name, on)).toThrow();
+  expect(() => patch(off, { ...name, value: 7 })).toThrow();
+});
+
 it('defaults active on POST and keeps the current value on PUT unless supplied', () => {
   const body = { userName: 'login@example.test' };
   expect(userInput(body).active).toBe(true);
