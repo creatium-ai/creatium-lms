@@ -40,7 +40,10 @@ export interface UnitPeoplePage<D> {
  * it. After a rename it stands for itself: it sorts before the old name, so nobody is skipped,
  * and the people whose names start with it may come again.
  */
-function nameAfter(organisationId: string, { name, id, whole }: PersonPosition): SQL | string {
+export function nameAfter(
+  organisationId: string,
+  { name, id, whole }: PersonPosition,
+): SQL | string {
   if (whole === undefined || name === null) {
     return name ?? '';
   }

@@ -16,6 +16,7 @@ export interface PlacedItem extends ItemValues {
   moduleId: string;
   position: number;
   libraryItemId?: string;
+  skillsChanged?: boolean;
 }
 
 interface Changes<Row> {
@@ -66,10 +67,12 @@ const ITEM_FIELDS = [
   'durationSeconds',
   'launchTargetId',
   'ltiToolId',
+  'ltiParams',
   'activity',
   'openIn',
   'mayRecord',
   'pageId',
+  'skillsChanged',
 ] as const;
 
 const itemValues = ({ id: _id, ...values }: StoredItem | (ItemValues & { id?: string })) => values;
@@ -146,6 +149,12 @@ export function planModules(
   ];
   if (unknown.length > 0) {
     return { unknown };
+  }
+  for (const { row, kept } of after.items) {
+    const original = before.items.get(row.id);
+    if (kept && (original?.skillIds ?? []).join() !== (row.skillIds ?? []).join()) {
+      row.skillsChanged = true;
+    }
   }
   return {
     modules: changesOf(before.modules, after.modules, MODULE_FIELDS),

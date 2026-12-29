@@ -23,6 +23,7 @@ type Row = Record<string, unknown> & { id: string };
 export interface Things {
   iconVersion: string;
   lead: string;
+  leadEmail: string;
   person: string;
   group: string;
   /** One the company directory keeps, which only SCIM changes. */
@@ -59,6 +60,7 @@ export interface Things {
   /** One that was deleted, and can be brought back. */
   deletedCourse: string;
   ltiTool: string;
+  ltiChoice: string;
   lineItem: string;
   scimToken: string;
 }
@@ -79,7 +81,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     }
     return row;
   };
-  const lead = (await first(schema.users, (row) => row.externalId === `real-${org}`)).id;
+  const { id: lead, email } = await first(schema.users, (row) => row.externalId === `real-${org}`);
   const course = await first(schema.courses, (row) => row.title === 'Real course');
   const module = await first(schema.courseModules);
   const enrolment = await first(
@@ -95,6 +97,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   return {
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
+    leadEmail: email as string,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
@@ -121,6 +124,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     attempt: attempt.id,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
+    ltiChoice: (await first(schema.ltiChoices)).id,
     scimToken: (await first(schema.scimTokens)).id,
   };
 }
@@ -128,6 +132,14 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
 /** `seedEveryTable` leaves these apart. Joined, a request that parts them has work to do. */
 async function join(db: Db, organisationId: string, things: Found): Promise<void> {
   const { lead, person, unit, group, scimGroup, dividedCourse } = things;
+  await db
+    .update(schema.ltiTools)
+    .set({ deepLinkUrl: schema.ltiTools.targetLinkUri })
+    .where(eq(schema.ltiTools.id, things.ltiTool));
+  await db
+    .update(schema.ltiChoices)
+    .set({ userId: lead, expiresAt: new Date(Date.now() + 3_600_000) })
+    .where(eq(schema.ltiChoices.id, things.ltiChoice));
   const held = { organisationId, userId: person };
   await db.insert(schema.orgUnitMembers).values({ ...held, orgUnitId: unit });
   await db.insert(schema.groupMembers).values([

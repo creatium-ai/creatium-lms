@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { enrolments } from '../schema.js';
 import { type AttemptState } from './attempt-state.js';
-import { isLate, toDue, type CourseDue, type DueJson } from './due.js';
+import { toDue, type CourseDue, type DueJson } from './due.js';
 import { type EnrolmentRow } from './enrolments.js';
 import { toMark, type CompletionMark } from './mark-read.js';
 import { attemptStateOf } from './my-course.js';
@@ -23,11 +23,13 @@ export const beyond = (after: EnrolmentKey | undefined, direction: '<' | '>'): S
 /** The last course of a page of the person's own: the late ones come before the others. */
 export interface MyCoursesKey extends EnrolmentKey {
   late: boolean;
+  /** The first page's database clock, for ordering only. Older cursors carry no clock. */
+  asOf?: string;
 }
 
-export const beyondMine = (after: MyCoursesKey | undefined): SQL | undefined =>
+export const beyondMine = (after: MyCoursesKey | undefined, late: SQL): SQL | undefined =>
   after
-    ? sql`(${isLate}, ${enrolments.createdAt}, ${enrolments.id}) < (${after.late}::boolean, ${after.at}::timestamptz, ${after.id}::uuid)`
+    ? sql`(${late}, ${enrolments.createdAt}, ${enrolments.id}) < (${after.late}::boolean, ${after.at}::timestamptz, ${after.id}::uuid)`
     : undefined;
 
 /** How far one enrolment is. A removed one keeps what it had recorded. */

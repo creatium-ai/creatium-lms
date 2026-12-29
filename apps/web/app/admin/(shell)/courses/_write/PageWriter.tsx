@@ -98,8 +98,9 @@ export default function PageWriter(props: PageWriterProps): JSX.Element {
       disableEnforceFocus={hasNotice}
       disableEscapeKeyDown
       aria-label={C.screen}
+      data-lesson-print
     >
-      <S.Screen role="dialog" aria-modal="true" aria-label={C.screen}>
+      <S.Screen data-lesson-print role="dialog" aria-modal="true" aria-label={C.screen}>
         <Reader key={round} {...props} pageId={pageId} round={round} onAgain={again} />
       </S.Screen>
     </Modal>

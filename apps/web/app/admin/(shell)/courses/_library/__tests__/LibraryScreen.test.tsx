@@ -343,3 +343,29 @@ describe('the form for something new, after an answer that was lost', () => {
     expect(keys[1]).toBe(keys[0]);
   });
 });
+
+const toolSave = vi.hoisted(() => vi.fn());
+vi.mock('../add-tool-action', () => ({ addTool: toolSave }));
+vi.mock('../../_tool/useLessonTools', () => ({
+  useLessonTools: () => ({
+    view: { kind: 'list', tools: [{ id: '33333333-3333-4333-8333-333333333333', name: 'Maps' }] },
+  }),
+}));
+it('keeps four columns for links and retries a tool with the same key', async () => {
+  show(rows());
+  await openChooser();
+  const across = chooser().getByRole('list', { name: 'By link' }).getAttribute('data-across');
+  await choose('Outside tool');
+  toolSave.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(true);
+  const submit = () =>
+    userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Add to library' }),
+    );
+  await submit();
+  await submit();
+  expect(toolSave).toHaveBeenCalledTimes(2);
+  const keys = toolSave.mock.calls.map(([item]) => item.key);
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).toBe(keys[0]);
+  expect(across).not.toBe('3');
+});

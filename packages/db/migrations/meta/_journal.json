@@ -638,6 +638,27 @@
       "when": 1798522703622,
       "tag": "0092_own_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798532151880,
+      "tag": "0093_lti_deep_linking",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798546349948,
+      "tag": "0094_assessment_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798548790102,
+      "tag": "0095_desktop_app",
+      "breakpoints": true
     }
   ]
 }

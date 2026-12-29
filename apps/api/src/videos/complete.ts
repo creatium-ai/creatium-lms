@@ -1,4 +1,8 @@
-import { type Course } from '@open-lms/contracts';
+import {
+  type CompleteVideoUploadQuery,
+  type Course,
+  type VideoUploadParams,
+} from '@open-lms/contracts';
 import {
   attachVideo,
   claimCompletion,
@@ -28,6 +32,10 @@ const NOT_ATTACHED: Record<AttachRefusal, () => ApiError> = {
   has_modules: () =>
     new ApiError('conflict', 'This course is made of modules, so its content is changed there'),
   not_completing: noSuchUpload,
+  published_meanwhile: () =>
+    new ApiError('conflict', 'This course was published meanwhile, so the video was not put in', [
+      { path: 'wasPublished', message: 'The course is published now' },
+    ]),
 };
 
 /** Reads ranges of a stored object into memory; the probe bounds how much. */
@@ -123,7 +131,11 @@ async function removeIfForgotten({ db, store, log }: UploadContext, video: Video
  * Checks the whole stored file and makes it the course's video. A file that is not a video we
  * play ends the upload; any other failure leaves it open, to be completed again.
  */
-export async function completeUpload(context: UploadContext, uploadId: string): Promise<Course> {
+export async function completeUpload(
+  context: UploadContext,
+  { uploadId }: VideoUploadParams,
+  seen: CompleteVideoUploadQuery,
+): Promise<Course> {
   const { db, store, actor } = context;
   const claimed = await claimCompletion(db, actor.organisationId, uploadId);
   if (!claimed) {
@@ -131,7 +143,7 @@ export async function completeUpload(context: UploadContext, uploadId: string): 
   }
   try {
     const probed = await checkedFile(store, openVideo(claimed));
-    const result = await attachVideo(db, actor, uploadId, probed);
+    const result = await attachVideo(db, actor, uploadId, probed, seen);
     if (result.status !== 'attached') {
       throw NOT_ATTACHED[result.status]();
     }

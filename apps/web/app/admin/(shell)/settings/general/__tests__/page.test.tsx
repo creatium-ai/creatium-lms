@@ -8,6 +8,7 @@ import { loadMe } from '../../../../../_api/me';
 import { fetchSetup } from '../../../../../_api/setup';
 import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
 import { saveSetup } from '../../../../setup/actions';
+import DesktopPage from '../desktop/page';
 import GeneralPage from '../page';
 
 vi.mock(
@@ -107,6 +108,12 @@ it('asks nothing for a person who may not set up the platform', async () => {
   renderInTheme(await GeneralPage());
   expect(screen.getByText('Company name is not part of your account')).toBeTruthy();
   expect(fetchSetup).not.toHaveBeenCalled();
+});
+
+it('names the desktop app when access to its settings is denied', async () => {
+  vi.mocked(loadMe).mockResolvedValue(signedInAs('manager'));
+  renderInTheme(await DesktopPage());
+  expect(screen.getByText('Desktop app is not part of your account')).toBeTruthy();
 });
 
 it('offers a retry when the saved name could not be read', async () => {

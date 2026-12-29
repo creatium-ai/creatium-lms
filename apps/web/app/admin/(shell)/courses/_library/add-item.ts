@@ -36,6 +36,7 @@ const Values = z.strictObject({
   activity: LinkActivity.or(z.literal('page')),
   openIn: LinkOpening,
   mayRecord: z.boolean(),
+  skillIds: z.tuple([]).optional(),
   key: z.guid().optional(),
 });
 

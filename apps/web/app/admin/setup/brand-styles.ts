@@ -2,7 +2,24 @@
 
 import { styled } from '@mui/material/styles';
 import { SETUP } from '../_look/words';
-import { PHONE } from './setup-styles';
+import { Gap, PHONE } from './setup-styles';
+
+// Use the space below the fields for one line so centering the sheet keeps the title still.
+export const BrandGap = styled(Gap)(({ theme: { typography } }) => ({
+  '&:has([data-read-website] ~ [role="alert"])': {
+    marginBottom: `calc(-1 * ${typography.bodySm.fontSize} * ${typography.bodySm.lineHeight})`,
+  },
+}));
+
+export const TabIcon = styled('span')(({ theme: { maker } }) => ({
+  float: 'right',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: maker.space.xxs,
+  marginBlock: -5,
+  color: maker.text.secondary,
+  '& img': { objectFit: 'contain' },
+}));
 
 export const LogoBox = styled('button')(({ theme: { maker } }) => ({
   display: 'grid',
