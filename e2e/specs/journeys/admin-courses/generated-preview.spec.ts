@@ -17,7 +17,7 @@ test('a generated course picture stays private until Save changes', async ({
   const id = COURSES.link;
   const edit = '/admin/courses/' + id + '/edit';
   const saved = 'PUT /courses/' + id + '/picture';
-  const uploads = async () =>
+  const uploadAttempts = async () =>
     (await courseRequests(request, token)).filter((call) => call === saved).length;
   const preview = courses.main.getByText('Preview only. Choose Save changes to use this picture.', {
     exact: true,
@@ -34,7 +34,7 @@ test('a generated course picture stays private until Save changes', async ({
     await courses.button('Make a picture').click();
     await expect(preview).toBeVisible({ timeout: 45000 });
     expect(await courses.pictureIn(courses.covers)).toMatch(/^data:image\/webp/);
-    expect(await uploads()).toBe(0);
+    expect(await uploadAttempts()).toBe(0);
   };
   await generate();
   await courses.link('Cancel').click();
@@ -49,18 +49,36 @@ test('a generated course picture stays private until Save changes', async ({
   expect(await courses.pictureIn(courses.covers)).toBe(before);
 
   await generate();
-  await controlCourses(request, token, { op: 'fail', mode: 'broken' });
+  const selected = await courses.pictureIn(courses.covers);
+  const description = courses.field('Description');
+  const original = await description.inputValue();
+  const problem = courses.main.getByRole('form', { name: /^Change / }).getByRole('alert');
+  await controlCourses(request, token, { op: 'fail', mode: 'forbidden' });
   try {
+    // A refused edit stops before the separate upload.
+    await description.fill('Changed details');
     await courses.button('Save changes').click();
-    await expect(courses.main.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible();
+    await expect(problem).toContainText('You can no longer do this');
     await expect(preview).toBeVisible();
-    expect(await uploads()).toBe(0);
+    expect(await courses.pictureIn(courses.covers)).toBe(selected);
+    expect(await uploadAttempts()).toBe(0);
+
+    // With only a picture to save, the upload itself can fail. Keep it ready to retry.
+    await description.fill(original);
+    await controlCourses(request, token, { op: 'fail', mode: 'down' });
+    await courses.button('Save changes').click();
+    await expect(problem).toContainText('but not the picture');
+    await expect(preview).toBeVisible();
+    expect(await courses.pictureIn(courses.covers)).toBe(selected);
+    expect(await uploadAttempts()).toBe(1);
   } finally {
     await controlCourses(request, token, { op: 'fail', mode: null });
   }
   await courses.button('Save changes').click();
-  await expect.poll(uploads).toBe(1);
+  await expect.poll(uploadAttempts).toBe(2);
   await expect(page).toHaveURL((url) => url.pathname === '/admin/courses/' + id);
+  await expect.poll(() => courses.pictureIn(courses.main)).toContain('/picture?v=');
+  const savedCover = await courses.pictureIn(courses.main);
   await courses.open(edit);
-  expect(await courses.pictureIn(courses.covers)).toContain('/picture?v=');
+  expect(await courses.pictureIn(courses.covers)).toBe(savedCover);
 });

@@ -49,6 +49,7 @@ export const uploadCmi5 = (w: PlayerWorld, courseId: string, zip = cmi5Zip()) =>
 export interface Seat {
   courseId: string;
   learner: Actor;
+  itemId?: string;
 }
 
 /** A published cmi5 course with one enrolled learner. */
@@ -74,8 +75,10 @@ export interface Opened extends Cmi5Launch {
   named: (name: string) => string;
 }
 
-export async function openCourse({ courseId, learner }: Seat): Promise<Opened> {
-  const res = await learner.call('post', `/me/courses/${courseId}/launch`);
+export async function openCourse({ courseId, learner, itemId }: Seat): Promise<Opened> {
+  const course = `/me/courses/${courseId}`;
+  const target = itemId ? `${course}/items/${itemId}` : course;
+  const res = await learner.call('post', `${target}/launch`);
   const { cmi5: launch, attempt, launchId } = LaunchResponse.parse(res.body);
   if (!launch) {
     throw new Error('the course has nothing to open');
@@ -133,7 +136,7 @@ function statementOf(
   };
 }
 
-/** Opens the course, takes the token and reads the launch data, as every AU starts. */
+/** Opens the course or lesson, takes the token and reads the launch data, as every AU starts. */
 export async function start(w: Pick<PlayerWorld, 'content'>, at: Seat): Promise<Au> {
   const opened = await openCourse(at);
   const fetched = await askToken(w, opened);
