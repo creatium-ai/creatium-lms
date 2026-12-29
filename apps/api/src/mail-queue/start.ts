@@ -20,25 +20,33 @@ function logEnded(log: MailQueue['log'], ended: readonly EndedRow[]): void {
 export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal) {
   const { configured } = queue.mailer;
   let failed = 0;
-  const countEnded = (batch: EndedRow[]) => {
-    failed += batch.length;
-    logEnded(queue.log, batch);
-  };
+  const endedClaims = new Set<string>();
   try {
     if (!configured) {
       await noteNoMailServer(queue.db);
     }
-    countEnded(await endRestoredEmails(queue.db));
-    countEnded(await endOverdueEmails(queue.db, Object.keys(queue.writers)));
+    const restored = await endRestoredEmails(queue.db);
+    failed += restored.length;
+    logEnded(queue.log, restored);
+    await endOverdueEmails(queue.db, Object.keys(queue.writers), (batch) => {
+      for (const { claim } of batch) {
+        if (claim === null) {
+          failed += 1;
+        } else {
+          endedClaims.add(claim);
+        }
+      }
+      logEnded(queue.log, batch);
+    });
     if (!configured) {
-      return { succeeded: 0, failed };
+      return { succeeded: 0, failed: failed + endedClaims.size };
     }
     failed += (await queue.fill?.(queue, stopping)) ?? 0;
     const sent = await sendWaiting(queue, stopping);
-    return { succeeded: sent.succeeded, failed: sent.failed + failed };
+    return { succeeded: sent.succeeded, failed: sent.failed + failed + endedClaims.size };
   } catch (err) {
     queue.log({ level: 'error', msg: 'mail queue not looked at', error: reasonOf(err) });
-    return { succeeded: 0, failed: failed + 1 };
+    return { succeeded: 0, failed: failed + endedClaims.size + 1 };
   }
 }
 

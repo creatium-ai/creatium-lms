@@ -15,6 +15,7 @@ export type EndedRow = Pick<
   typeof mailQueue.$inferSelect,
   'id' | 'userId' | 'kind' | 'state' | 'failure'
 >;
+type EndedDeliveryRow = EndedRow & Pick<typeof mailQueue.$inferSelect, 'claim'>;
 
 const PAUSED_SINCE = sql`(select t.paused_since from mail_queue_turn t)`;
 const CLOSED_AT = sql`(select o.closed_at from organisations o where o.id = q.organisation_id)`;
@@ -44,11 +45,19 @@ async function holdBack(db: Database): Promise<void> {
   );
 }
 
-/** Ends what nobody will send any more, and says which, so that nothing is lost unseen. */
+const finishBatch = (db: Database, values: SQL, which: SQL) =>
+  rowsOf<EndedDeliveryRow>(
+    db,
+    sql`${change(sql`${values}, ended_at = now()`, which)}
+      returning id::text as "id", user_id::text as "userId", kind, state, failure, claim::text`,
+  );
+
+/** Reports each committed batch as it ends, even if a later update fails. */
 export async function endOverdueEmails(
   db: Database,
   kinds: readonly string[],
-): Promise<EndedRow[]> {
+  onEnded?: (batch: readonly EndedDeliveryRow[]) => void,
+): Promise<EndedDeliveryRow[]> {
   await holdBack(db);
   const waits = sql`q.state = 'waiting' and ${isKind(kinds)}`;
   // The twelve hours of an email start at its first try, or while nothing can be sent.
@@ -59,12 +68,11 @@ export async function endOverdueEmails(
       and ${PAUSED_SINCE} is not null`,
     ),
   );
-  const end = (values: SQL, which: SQL) =>
-    rowsOf<EndedRow>(
-      db,
-      sql`${change(sql`${values}, ended_at = now()`, which)}
-        returning id::text as "id", user_id::text as "userId", kind, state, failure`,
-    );
+  const end = async (values: SQL, which: SQL) => {
+    const ended = await finishBatch(db, values, which);
+    onEnded?.(ended);
+    return ended;
+  };
   return [
     // Its server stopped before it wrote down how it went.
     ...(await end(

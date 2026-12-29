@@ -20,4 +20,4 @@ The retry uses the existing worker, its usual claim rules, and its feature setti
 
 The list contains server-level counts, timestamps and short error codes. Use existing worker logs to investigate individual failures.
 
-The mail job counts messages marked as given up or uncertain during the round as failures. A round that also sends mail is listed as partly worked. Waiting for a mail server alone is not a failed delivery. Retrying the job never resends uncertain messages.
+The mail job counts messages marked as given up or uncertain during the round as failures. Queue entries grouped into one attempted delivery count once. If a later queue update fails, earlier committed changes still count. A round that also sends mail is listed as partly worked. Waiting for a mail server alone is not a failed delivery. Retrying the job never resends uncertain messages.

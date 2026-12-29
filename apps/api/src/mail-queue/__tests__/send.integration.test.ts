@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readJobs, requestRetry, schema } from '@open-lms/db';
+import { readJobs, requestRetry, schema, takeEmail } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { type LogEntry } from '../../http/request-context.js';
 import { trackJob } from '../../jobs/track.js';
@@ -201,6 +201,55 @@ describe('looking at the queue', () => {
       { level: 'warn', msg: 'email may not have arrived', ...about },
       { level: 'info', msg: 'email sent', kind: 'news', personId: next },
     ]);
+  });
+
+  it('counts a stopped delivery once for all rows with that claim', async () => {
+    const [person] = await queue();
+    await t.db.insert(mailQueue).values({
+      organisationId: org,
+      userId: person,
+      kind: 'news',
+      key: 'second item',
+    });
+    const claim = await takeEmail(t.db, { kinds: ['news'] });
+    expect(claim?.claim).toEqual(expect.any(String));
+    const rows = await t.db.select().from(mailQueue);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.claim)).toEqual([claim?.claim, claim?.claim]);
+    await t.db.update(mailQueue).set({ sendAt: new Date(0) });
+    const mailer = fakeMailer();
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 1 });
+    expect(await statesOf()).toEqual(['unsure', 'unsure']);
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 0 });
+    expect(mailer.sent).toEqual([]);
+  });
+
+  it('counts finished overdue batches if a later update fails', async () => {
+    await queue(2);
+    const first = await takeEmail(t.db, { kinds: ['news'] });
+    const second = await takeEmail(t.db, { kinds: ['news'] });
+    expect(first?.claim).toEqual(expect.any(String));
+    expect(second?.claim).toEqual(expect.any(String));
+    expect(second?.claim).not.toBe(first?.claim);
+    await t.db.update(mailQueue).set({ sendAt: new Date(0) });
+    const execute = t.db.execute.bind(t.db);
+    const broken = vi
+      .spyOn(t.db, 'execute')
+      .mockImplementationOnce(execute) // Inspect restored mail.
+      .mockImplementationOnce(execute) // Hold back currently unsendable mail.
+      .mockImplementationOnce(execute) // Establish expiration times.
+      .mockImplementationOnce(execute) // Finish stopped deliveries.
+      .mockRejectedValueOnce(new Error('later overdue update failed'));
+    const mailer = fakeMailer();
+    try {
+      const result = await lookAtMailQueue(queueOf(mailer), go);
+      expect(await statesOf()).toEqual(['unsure', 'unsure']);
+      expect(result).toEqual({ succeeded: 0, failed: 3 });
+    } finally {
+      broken.mockRestore();
+    }
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 0 });
+    expect(mailer.sent).toEqual([]);
   });
 
   it('keeps restored mail counts when the overdue sweep fails', async () => {
