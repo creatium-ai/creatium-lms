@@ -45,8 +45,9 @@ export async function addCourseAction(
   key?: unknown,
   earlier?: unknown,
   picturePending?: unknown,
+  wasPublished?: unknown,
 ): Promise<SaveResult> {
-  return addCourse(values, key, earlier, picturePending);
+  return addCourse(values, key, earlier, picturePending, wasPublished);
 }
 
 export async function addToolCourseAction(values: unknown, toolId: unknown): Promise<SaveResult> {

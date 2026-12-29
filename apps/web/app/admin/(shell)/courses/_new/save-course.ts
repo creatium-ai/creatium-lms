@@ -49,7 +49,9 @@ function meet(course: CourseToSave, now: SeenForm): CourseEnd {
   const wasSaved = course.courseId !== null && tries?.length === 1;
   const before = course.met.current?.initial ?? (wasSaved ? tries?.[0] : undefined);
   const taken = adoptUntouched(course.values, now.initial, before);
-  const shown = shownOfMet(taken.values, now, course.picturePending);
+  // The wizard has no lesson-order control, so keep the order from the same reviewed snapshot.
+  const values = { ...taken.values, inOrder: now.initial.inOrder };
+  const shown = shownOfMet(values, now, course.picturePending);
   const theirs = { ...shown, hasOthers: shown.hasOthers || taken.hasOthers };
   course.met.current = now;
   course.markMade(now.course.id);
@@ -63,8 +65,9 @@ function sendTry(course: CourseToSave): Promise<SaveResult> {
   // The API must leave the cover alone when the person's own picture is on its way.
   const sent = picturePending ? withPhoto(values, values.title) : values;
   const { key, earlier } = course.markSent(sent);
+  const wasPublished = course.courseId !== null && course.isLive;
   const request = picturePending
-    ? addCourseAction(sent, key, earlier, true)
+    ? addCourseAction(sent, key, earlier, true, wasPublished)
     : addCourseAction(sent, key, earlier);
   return request.catch((): SaveResult => LOST);
 }

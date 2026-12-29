@@ -73,6 +73,18 @@ const pictureFor = ({ picture }: NewCourseState, how: Saving) => ({
   picturePending: picture !== null,
 });
 
+function learnPublication(
+  end: CourseEnd,
+  learn: ReturnType<typeof useLive>['learn'],
+  reset: () => void,
+): void {
+  if (end.kind === 'refused' && end.failure.kind === 'gone') {
+    reset();
+  } else {
+    learn(end);
+  }
+}
+
 /** Saves the new course with what is in it, one save at a time. */
 function useSaving(course: NewCourseState) {
   const [saving, setSaving] = useState<Saving | null>(null);
@@ -100,7 +112,7 @@ function useSaving(course: NewCourseState) {
       return { ok: true, end };
     }
     over();
-    learn(end);
+    learnPublication(end, learn, reset);
     if (end.kind === 'invalid' && isAboutDetails(end.errors)) {
       return { ok: false, tell: () => course.refuseDetails(end.errors) };
     }

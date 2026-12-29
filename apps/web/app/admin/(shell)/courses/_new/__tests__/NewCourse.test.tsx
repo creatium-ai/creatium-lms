@@ -18,6 +18,8 @@ import {
   sendPictureAction,
 } from '../../_actions/actions';
 import type { SaveResult } from '../../_actions/change';
+import { addCourse } from '../../_actions/add-course';
+import { createCourse } from '../../../../../_api/courses';
 import { shrink } from '../../../brand/_screen/shrink';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { choicesOf, defaultPictureOf } from '../../_cover/picture';
@@ -39,6 +41,7 @@ const moved = new Set<() => void>();
 vi.mock('../../_library/pick/actions', () => ({
   findItemsAction: () => Promise.resolve({ kind: 'found', items: [], next: null }),
 }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
   useSearchParams: () =>
@@ -67,6 +70,7 @@ vi.mock('../../../../_ui/double-tap', () => ({
 vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
 vi.mock('../../_package/look', () => ({ lookAt: vi.fn() }));
 vi.mock('../../_package/send', () => ({ sendPackage: vi.fn() }));
+vi.mock('../../../../../_api/courses', () => ({ createCourse: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({
   addCourseAction: vi.fn(),
   changeCourseAction: vi.fn(),
@@ -1275,6 +1279,18 @@ describe('the cover picture of a new course', () => {
   });
 
   it('waits for one more press when someone published the draft since its picture failed', async () => {
+    const live = aCourse({
+      id: ID,
+      title: 'Price talk',
+      description: null,
+      published: true,
+      content: null,
+    });
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: live });
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'saved', id: ID })
+      .mockResolvedValueOnce({ kind: 'saved', id: ID })
+      .mockImplementation(addCourse);
     vi.mocked(sendPictureAction)
       .mockResolvedValueOnce({ kind: 'unreachable' })
       .mockResolvedValueOnce({ kind: 'published_meanwhile' })
@@ -1299,7 +1315,37 @@ describe('the cover picture of a new course', () => {
     expect(sent).toEqual([false, false, true]);
     expect(saveModulesAction).toHaveBeenCalledOnce();
     expect(addCourseAction).toHaveBeenCalledTimes(3);
+    expect(createCourse).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ key: vi.mocked(addCourseAction).mock.calls[0]?.[1] }),
+    );
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('does not carry live confirmation to a new draft if the recovered course was deleted', async () => {
+    const replacement = crypto.randomUUID();
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'saved', id: ID })
+      .mockResolvedValueOnce({ kind: 'gone' })
+      .mockResolvedValueOnce({ kind: 'saved', id: replacement });
+    vi.mocked(sendPictureAction)
+      .mockResolvedValueOnce({ kind: 'published_meanwhile' })
+      .mockResolvedValueOnce({ kind: 'saved', id: replacement });
+    const { container } = start();
+    await upload(container);
+    await saveDraft();
+    await press(NEW_COPY.saveLive);
+    await press(NEW_COPY.draft.full);
+
+    const [first, retry, next] = vi.mocked(addCourseAction).mock.calls;
+    expect(retry?.[1]).toBe(first?.[1]);
+    expect(retry?.[4]).toBe(true);
+    expect(next?.[1]).not.toBe(first?.[1]);
+    expect(next?.[4]).toBe(false);
+    expect(sendPictureAction).toHaveBeenLastCalledWith(
+      replacement,
+      { ...PICTURE, coverVersion: null },
+      false,
+    );
   });
 
   it('asks to review a different stored cover before replacing it with the chosen upload', async () => {
@@ -1331,6 +1377,41 @@ describe('the cover picture of a new course', () => {
     await press(NEW_COPY.draft.full);
     expect(sendPictureAction).toHaveBeenLastCalledWith(ID, { ...PICTURE, coverVersion }, false);
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('keeps the saved lesson order when another cover conflict adopts the saved description', async () => {
+    const base = seenFormOf(
+      aCourse({ id: ID, title: 'Price talk', description: '', published: false, content: null }),
+    );
+    const first = {
+      ...base,
+      initial: { ...base.initial, inOrder: false, url: 'https://learn.example.org/previous' },
+    };
+    const coverVersion = crypto.randomUUID();
+    const latest = {
+      ...base,
+      course: { ...base.course, coverVersion },
+      initial: { ...base.initial, description: 'Colleague notes', inOrder: true },
+    };
+    vi.mocked(sendPictureAction)
+      .mockResolvedValueOnce({ kind: 'changed_meanwhile', now: first })
+      .mockResolvedValueOnce({ kind: 'changed_meanwhile', now: latest })
+      .mockResolvedValueOnce({ kind: 'saved', id: ID });
+    const { container } = start();
+    await upload(container);
+    await saveDraft();
+    await press(NEW_COPY.draft.full);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Cover picture is now an uploaded picture',
+    );
+    await press(NEW_COPY.draft.full);
+    expect(changeCourseAction).toHaveBeenLastCalledWith(
+      ID,
+      expect.objectContaining({
+        values: expect.objectContaining({ description: 'Colleague notes', inOrder: true }),
+        opened: expect.objectContaining({ values: latest.initial }),
+      }),
+    );
   });
 
   const chooseLarge = (container: HTMLElement) => {

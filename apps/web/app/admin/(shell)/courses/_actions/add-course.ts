@@ -22,6 +22,7 @@ const Sent = z.object({
   key: TryKey,
   earlier: Earlier,
   picturePending: z.boolean().default(false),
+  wasPublished: z.boolean().default(false),
 });
 
 /** Automatic artwork may replace only the stock photo the form chose on its own. */
@@ -60,19 +61,21 @@ async function saveOver(
   return isUnread ? { kind: 'unreachable' } : result;
 }
 
-/** The course is there: from this request, or from an earlier one, which writes nothing again. */
-async function addedAs(
-  course: Course,
+/** A picture cannot go onto a recovered live course before the author confirms it. */
+function matchesConfirmed(
   values: z.infer<typeof Values>,
-  earlier: readonly z.infer<typeof Values>[],
-  picturePending: boolean,
-): Promise<SaveResult> {
-  const typed = picturePending ? { ...values, coverPhoto: '' } : values;
+  course: Course,
+  { picturePending, wasPublished }: z.infer<typeof Sent>,
+): boolean {
+  return (!course.published || !picturePending || wasPublished) && isAsForm(values, course);
+}
+
+/** The course is there: from this request, or from an earlier one, which writes nothing again. */
+async function addedAs(course: Course, sent: z.infer<typeof Sent>): Promise<SaveResult> {
+  const { values, earlier, picturePending } = sent;
+  const typed = picturePending ? { ...values, coverPhoto: '' as const } : values;
   const changed = { kind: 'changed_meanwhile', now: seenFormOf(course) } as const;
-  if (course.published && picturePending) {
-    return changed;
-  }
-  if (isAsForm(typed as FormValues, course)) {
+  if (matchesConfirmed(typed, course, sent)) {
     return done(course.id);
   }
   if (course.published || (typed.coverPhoto && course.coverVersion)) {
@@ -93,17 +96,19 @@ export async function addCourse(
   sentKey?: unknown,
   before?: unknown,
   pending?: unknown,
+  wasPublished?: unknown,
 ): Promise<SaveResult> {
   const sent = Sent.safeParse({
     values: input,
     key: sentKey,
     earlier: before,
     picturePending: pending,
+    wasPublished,
   });
   if (!sent.success) {
     return BROKEN;
   }
-  const { values, key, earlier, picturePending } = sent.data;
+  const { values, key, picturePending } = sent.data;
   const checked = checkForm(values, { contentOptional: true });
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
@@ -112,9 +117,7 @@ export async function addCourse(
   const body = { ...checked.body, ...cover };
   const answer = await createCourse(key ? { ...body, key } : body);
   if (answer.ok) {
-    return key === undefined
-      ? done(answer.data.id)
-      : addedAs(answer.data, values, earlier, picturePending);
+    return key === undefined ? done(answer.data.id) : addedAs(answer.data, sent.data);
   }
   // The limit of categories is a conflict too, so it is looked at first.
   const atField = atFields(answer);
