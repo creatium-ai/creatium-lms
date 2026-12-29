@@ -55,7 +55,7 @@ it('focuses Now, orders the buttons, announces choices and returns to File on Es
   await screen.findByText('Mina');
   const nav = screen.getByRole('navigation', { name: 'Version history' });
   const rows = within(nav).getAllByRole('button');
-  expect(rows).toEqual([button(now), button(/Mina/), button(/Someone who left/)]);
+  expect(rows).toEqual([button(now), button(/Mina/), button(/Unknown author/)]);
   expect(document.activeElement).toBe(rows[0]);
   expect(button(restore)).toHaveProperty('disabled', true);
   expect(screen.queryByRole('textbox')).toBeNull();
@@ -98,6 +98,7 @@ it('retries the list and a failed version and omits missing pictures and active 
   expect(screen.queryByRole('img')).toBeNull();
   expect(document.querySelector('iframe, video')).toBeNull();
   expect(fireEvent.click(screen.getByText('Directions'))).toBe(false);
+  expect(screen.getByText('Directions').closest('a')?.tabIndex).toBe(-1);
   expect(screen.getByText('Earlier')).toBeTruthy();
 });
 
@@ -115,7 +116,7 @@ it('ignores late answers after another choice and disables restore while loading
   press(/Mina/);
   expect(button(restore)).toHaveProperty('disabled', true);
   answer({ doc: doc('Chosen') });
-  press(/Someone who left/);
+  press(/Unknown author/);
   await screen.findByText('Chosen');
   await act(async () => reply(Response.json({ doc: doc('Late') })));
   expect(screen.queryByText('Late')).toBeNull();

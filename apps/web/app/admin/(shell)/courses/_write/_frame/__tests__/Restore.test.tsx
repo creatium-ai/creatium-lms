@@ -82,8 +82,10 @@ it('offers Show theirs after a concurrent change', async () => {
   await show();
   await choose();
   answer({ error: { code: 'page_changed' } }, 409);
+  answer({ ...page, revision: 4, doc: doc('Newer') });
   press(restore);
   await screen.findByText(/Someone else changed this page/);
+  expect(screen.queryByText(restored)).toBeNull();
   answer({ ...page, revision: 4, doc: doc('Newer') });
   press('Show theirs');
   expect((await body()).textContent).toBe('Newer');
@@ -93,12 +95,27 @@ it('stays on the selection after a lost answer, and retries only on request', as
   await show();
   await choose();
   send.mockRejectedValueOnce(new TypeError('offline'));
+  answer(page);
   press(restore);
-  await screen.findByText('Nothing was restored. Try again.');
+  await screen.findByText('This version could not be restored. Try again.');
   expect(button(/Mina/).getAttribute('aria-current')).toBe('true');
   answer({ id, revision: 4 });
   send.mockRejectedValueOnce(new TypeError('read lost'));
   press(restore);
   expect((await body()).textContent).toBe('Earlier words');
   expect(send.mock.calls.filter(([url]) => url === target)).toHaveLength(2);
+});
+
+it('knows its own restore when the answer was lost, at once or on the next try', async () => {
+  await show();
+  await choose();
+  send.mockRejectedValueOnce(new TypeError('offline'));
+  send.mockRejectedValueOnce(new TypeError('still offline'));
+  press(restore);
+  await screen.findByText('This version could not be restored. Try again.');
+  answer({ error: { code: 'page_changed' } }, 409);
+  answer({ id, revision: 4, doc: doc('Earlier words') });
+  press(restore);
+  expect((await body()).textContent).toBe('Earlier words');
+  expect(screen.getByRole('status').textContent).toBe(restored);
 });

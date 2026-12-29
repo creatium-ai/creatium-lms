@@ -64,7 +64,7 @@ export function VersionList({ versions, selected, choose, retry, busy }: Props) 
         onClick={() => choose(version)}
       >
         {version ? versionDate(version.writtenAt, true) : C.now}
-        <span>{version ? version.authorName || C.left : C.current}</span>
+        <span>{version ? version.authorName || C.unknown : C.current}</span>
       </button>
     );
   };

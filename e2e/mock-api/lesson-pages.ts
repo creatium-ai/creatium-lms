@@ -39,7 +39,7 @@ function add(token: string, actorId: string, body: unknown): Answer {
     writtenAt: new Date().toISOString(),
     versions: [],
   });
-  return ok({ id, revision: 1 });
+  return { status: 201, body: { id, revision: 1 } };
 }
 
 // Each mock edit represents a separate writing session.
@@ -112,7 +112,7 @@ export function lessonPageAnswer(req: IncomingMessage, path: string, body: unkno
   return parts.length === 1 ? change(record, method, body) : history(record, parts, method, body);
 }
 
-export const isLessonPagePath = (path: string) => path === root || path.startsWith(root + '/');
+export const isLessonPagesPath = (path: string) => path === root || path.startsWith(root + '/');
 
 export async function answerLessonPages(req: IncomingMessage, res: ServerResponse, url: URL) {
   const body = await readJson(req).catch(() => undefined);

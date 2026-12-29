@@ -2,6 +2,7 @@
 
 import type { PageBlock, PageDoc } from '@open-lms/contracts';
 import { Spinner } from '@open-lms/maker-ui';
+import { useEffect, useRef } from 'react';
 import { PageBody } from '../../../../../_page/PageBody';
 import { pictureAt } from '../pages-client';
 import { WRITE_COPY as C } from '../write-copy';
@@ -25,9 +26,17 @@ interface Props {
 }
 
 export function VersionSheet({ title, doc, retry }: Props) {
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Nothing here does anything, so the Tab key does not stop at it.
+    sheet.current?.querySelectorAll<HTMLElement>('a, input').forEach((one) => {
+      one.tabIndex = -1;
+    });
+  }, [doc]);
   return (
     <Paper style={{ zoom: 'var(--sheet-zoom)' }}>
       <Preview
+        ref={sheet}
         data-lesson-sheet
         onClickCapture={(event) => {
           if (event.target instanceof Element && event.target.closest('a, input')) {

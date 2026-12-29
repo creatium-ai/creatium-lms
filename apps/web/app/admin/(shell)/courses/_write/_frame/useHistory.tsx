@@ -14,6 +14,18 @@ type Page = LessonPage & { isCopy: boolean };
 type Open = { page: Page; height: number };
 type Result = 'changed' | 'failed' | 'copy' | LessonPage;
 
+/** The answer may have been lost after the restore was kept. The page itself knows. */
+async function afterDoubt(page: Page, doc: PageDoc, trouble: 'changed' | 'failed') {
+  const read = await PAGE_CALLS.read(page.id);
+  if (!read.ok || read.data.revision === page.revision) {
+    return trouble;
+  }
+  const isRestored =
+    read.data.revision === page.revision + 1 &&
+    JSON.stringify(read.data.doc) === JSON.stringify(doc);
+  return isRestored ? read.data : 'changed';
+}
+
 async function restore(page: Page, version: Version, doc: PageDoc): Promise<Result> {
   // A library page may accept a write, but that would change the original.
   if (page.isCopy) {
@@ -24,7 +36,7 @@ async function restore(page: Page, version: Version, doc: PageDoc): Promise<Resu
     if (saved.code === 'conflict') {
       return 'copy';
     }
-    return saved.code === 'page_changed' ? 'changed' : 'failed';
+    return afterDoubt(page, doc, saved.code === 'page_changed' ? 'changed' : 'failed');
   }
   const read = await PAGE_CALLS.read(saved.data.id);
   // The write was confirmed. A lost read must not cause a second restore.
