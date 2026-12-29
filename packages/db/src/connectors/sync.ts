@@ -166,6 +166,10 @@ export function saveSync(
   });
 }
 
+// A try that did not get far enough says nothing new about an app that was refused.
+const unlessRefused = (problem: ConnectorProblem) =>
+  sql<ConnectorProblem>`case when ${connectorConnections.problem} = 'app_refused' then 'app_refused' else ${problem} end`;
+
 /** Notes why a sync failed and keeps the records. Without `retry` it waits for the admin. */
 export function failSync(
   db: Database,
@@ -178,7 +182,11 @@ export function failSync(
     const later = retry ? inMinutes(SYNC_EVERY_MINUTES) : null;
     await tx
       .update(connectorConnections)
-      .set({ problem, nextSyncAt: isOutdated ? sql`now()` : later, syncClaim: null })
+      .set({
+        problem: retry ? unlessRefused(problem) : problem,
+        nextSyncAt: isOutdated ? sql`now()` : later,
+        syncClaim: null,
+      })
       .where(held(connection));
   });
 }

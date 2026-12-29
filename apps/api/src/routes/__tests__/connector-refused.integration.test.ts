@@ -102,6 +102,20 @@ it('keeps the failure until a read succeeds, and reads by itself once the app is
   expect(await refused()).toBe(false);
 });
 
+it('stays when the next try does not reach Google', async () => {
+  google.app.clientSecret = 'new-at-google';
+  await again(ada);
+  await sync();
+  google.fail = { status: 500, body: {} };
+  await again(ada);
+  await sync();
+  expect(await refused()).toBe(true);
+  google.fail = undefined;
+  await saveApp();
+  await sync();
+  expect(await refused()).toBe(false);
+});
+
 it('is over once somebody else was read through the app after it', async () => {
   const { connectorConnections: account } = schema;
   await t.db
