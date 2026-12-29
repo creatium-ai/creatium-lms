@@ -1,9 +1,10 @@
 import { once } from 'node:events';
-import { createServer, request, type Server } from 'node:http';
+import { request, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
 import { createApp } from '../app.js';
+import { drainingHttp } from '../draining-http.js';
 import { startCatcher } from '../mail/__tests__/catcher.js';
 import { startMail } from '../mail/start.js';
 import { runningWork } from '../running-work.js';
@@ -59,13 +60,14 @@ it('mails a whole list when whoever sent it leaves while the API stops', async (
   const invites = { mailer, webOrigin: WEB };
   const authenticate = signedInAs(w.admin);
   const app = createApp({ db: w.t.db, authenticate, invites, running });
-  const server = createServer(app).listen(0, '127.0.0.1');
+  const http = drainingHttp(app);
+  const server = http.server.listen(0, '127.0.0.1');
   await once(server, 'listening');
 
   const asking = invite(server, Array.from({ length: PEOPLE }, anAddress));
   await asked;
   const noConnection = once(server, 'close');
-  const stopped = stopApi({ server, running, stopMail: () => Promise.resolve(), mailer });
+  const stopped = stopApi({ http, running, stopMail: () => Promise.resolve(), mailer });
   asking.destroy();
   await noConnection;
   open();

@@ -1,7 +1,7 @@
 import './instrument.js';
-import { createServer } from 'node:http';
 import { companyLimits, createDb, ping } from '@open-lms/db';
 import { createApp } from './app.js';
+import { drainingHttp } from './draining-http.js';
 import { startSignIn } from './auth/authenticate.js';
 import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
 import { askTiedTo } from './auth/tied-to.js';
@@ -157,7 +157,8 @@ const app = createApp({
 });
 
 const port = Number(process.env.PORT ?? 4000);
-const server = createServer(withContent(app));
+const http = drainingHttp(withContent(app));
+const { server } = http;
 // A 512 MB course package over a slow line takes longer than Node's five minutes.
 server.requestTimeout = 60 * 60 * 1000;
 server.listen(port, process.env.LMS_API_BIND_HOST, () => {
@@ -173,7 +174,7 @@ const stopMail = startMailQueue({
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');
-  const stopped = stopApi({ server, running, stopMovingIn, stopSync, stopMail, mailer });
+  const stopped = stopApi({ http, running, stopMovingIn, stopSync, stopMail, mailer });
   void stopped.then(() => logger.info('api stopped'));
 });
 

@@ -1,7 +1,8 @@
 import { once } from 'node:events';
-import { Agent, createServer, get, type IncomingMessage, type RequestListener } from 'node:http';
-import { type AddressInfo } from 'node:net';
+import { Agent, get, type IncomingMessage, type RequestListener } from 'node:http';
+import { connect, type AddressInfo } from 'node:net';
 import { afterEach, expect, it, vi } from 'vitest';
+import { drainingHttp } from '../draining-http.js';
 import { fakeMailer } from '../mail/mailer.js';
 import { runningWork } from '../running-work.js';
 import { stopApi } from '../stopping.js';
@@ -22,7 +23,8 @@ function gate() {
 
 /** A server, asked over connections that are kept, as the web app asks the API. */
 async function listening(answer: RequestListener) {
-  const server = createServer(answer).listen(0, '127.0.0.1');
+  const http = drainingHttp(answer);
+  const server = http.server.listen(0, '127.0.0.1');
   const agent = new Agent({ keepAlive: true, maxSockets: 1 });
   ends.push(() => {
     agent.destroy();
@@ -38,7 +40,7 @@ async function listening(answer: RequestListener) {
     await once(answered, 'end');
     return answered;
   };
-  return { server, ask };
+  return { http, server, ask };
 }
 
 const nothing = () => Promise.resolve();
@@ -46,7 +48,7 @@ const mailServer = () => ({ ...fakeMailer(), close: vi.fn() });
 
 it('keeps the mail server until a request that still sends has its answer', async () => {
   const [begun, sent] = [gate(), gate()];
-  const { server, ask } = await listening((_req, res) => {
+  const { http, ask } = await listening((_req, res) => {
     begun.open();
     void sent.passed.then(() => res.end('invited'));
   });
@@ -54,7 +56,7 @@ it('keeps the mail server until a request that still sends has its answer', asyn
   const answer = ask();
   await begun.passed;
 
-  const stopped = stopApi({ server, running: runningWork(), stopMail: nothing, mailer });
+  const stopped = stopApi({ http, running: runningWork(), stopMail: nothing, mailer });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(mailer.close).not.toHaveBeenCalled();
 
@@ -65,11 +67,11 @@ it('keeps the mail server until a request that still sends has its answer', asyn
 });
 
 it('keeps the mail server until the email on its way has gone', async () => {
-  const { server } = await listening((_req, res) => res.end());
+  const { http } = await listening((_req, res) => res.end());
   const mail = gate();
   const mailer = mailServer();
 
-  const stopped = stopApi({ server, running: runningWork(), stopMail: () => mail.passed, mailer });
+  const stopped = stopApi({ http, running: runningWork(), stopMail: () => mail.passed, mailer });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(mailer.close).not.toHaveBeenCalled();
 
@@ -78,10 +80,10 @@ it('keeps the mail server until the email on its way has gone', async () => {
   expect(mailer.close).toHaveBeenCalledOnce();
 });
 
-it('takes no more requests over a connection that was busy when it stopped', async () => {
+it('finishes a busy response and tells the client to use a new connection', async () => {
   const [begun, done] = [gate(), gate()];
   const handled = vi.fn();
-  const { server, ask } = await listening((_req, res) => {
+  const { http, ask } = await listening((_req, res) => {
     handled();
     begun.open();
     void done.passed.then(() => res.end('ok'));
@@ -90,29 +92,62 @@ it('takes no more requests over a connection that was busy when it stopped', asy
   await begun.passed;
 
   const stopped = stopApi({
-    server,
+    http,
     running: runningWork(),
     stopMail: nothing,
     mailer: mailServer(),
   });
   done.open();
-  expect((await first).statusCode).toBe(200);
-  const refused = await ask();
-  expect(refused.headers.connection).toBe('close');
-  expect(handled).toHaveBeenCalledOnce();
-  expect(refused.statusCode).toBe(503);
+  const answer = await first;
+  expect(answer.statusCode).toBe(200);
+  expect(answer.headers.connection).toBe('close');
   await stopped;
+  expect(handled).toHaveBeenCalledOnce();
+});
+
+const wireRequest = (path: string) => `GET /${path} HTTP/1.1\r\nHost: localhost\r\n\r\n`;
+
+it('drains admitted pipeline responses without starting buffered requests', async () => {
+  const [parsed, finish] = [gate(), gate()];
+  const handled: string[] = [];
+  let stopped: Promise<void> | undefined;
+  const { http, server } = await listening((req, res) => {
+    handled.push(req.url ?? '');
+    if (req.url === '/second') {
+      stopped = stopApi({ http, running: runningWork(), stopMail: nothing, mailer: mailServer() });
+      server.once('request', parsed.open);
+    }
+    void finish.passed.then(() => res.end('accepted'));
+  });
+  const { port } = server.address() as AddressInfo;
+  const socket = connect({ host: '127.0.0.1', port });
+  ends.push(() => socket.destroy());
+  let wire = '';
+  socket.setEncoding('utf8').on('data', (chunk: string) => (wire += chunk));
+  await once(socket, 'connect');
+  const closed = once(socket, 'close');
+  socket.write(wireRequest('first') + wireRequest('second') + wireRequest('buffered'));
+  await parsed.passed;
+  expect(stopped).toBeDefined();
+  finish.open();
+  await closed;
+  await stopped;
+
+  expect(handled).toEqual(['/first', '/second']);
+  expect(wire.match(/HTTP\/1\.1 200 OK/g)).toHaveLength(2);
+  expect(wire).toContain('Connection: close');
+  expect(wire).not.toContain('503');
 });
 
 it('stops connector sync and moving in, and ends when the mail queue cannot', async () => {
-  const { server } = await listening((_req, res) => res.end());
+  const { http } = await listening((_req, res) => res.end());
   const stopMovingIn = vi.fn(nothing);
   const stopSync = vi.fn();
   const mailer = mailServer();
   const stopMail = () => Promise.reject(new Error('no database'));
 
   const running = runningWork();
-  const stopped = stopApi({ server, running, stopMovingIn, stopSync, stopMail, mailer });
+  const stopped = stopApi({ http, running, stopMovingIn, stopSync, stopMail, mailer });
 
   expect(stopSync).toHaveBeenCalledOnce();
   await stopped;
