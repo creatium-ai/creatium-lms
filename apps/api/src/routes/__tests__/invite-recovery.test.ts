@@ -48,6 +48,12 @@ async function invitation(accounts: Partial<SignInAccounts>) {
   };
 }
 
+it('leaves the automatic mail flag off an invite sent by an admin', async () => {
+  const email = anAddress();
+  await send([email]);
+  expect(mailTo(w, email)!.automatic).toBeUndefined();
+});
+
 it('sends setup instructions only to the batch recipients who need them', async () => {
   const ready = anAddress();
   const fresh = anAddress();
