@@ -127,6 +127,22 @@ describe('saving a file', () => {
     expect(await held()).toHaveLength(3);
   });
 
+  it('says so too when a line that was wrong stands before the good one of the same person', async () => {
+    const twice = csv('ana@example.test,Fire,soon,', `ana@example.test,Fire,${SOON},`);
+    const { seen, rows } = await check(twice);
+    expect(rows.map(({ line, reason, outcome }) => [line, reason ?? outcome])).toEqual([
+      [2, 'bad_due'],
+      [3, 'new'],
+    ]);
+    expect(await saved(saveAs(seen, twice))).toMatchObject({ assigned: 1, leftOut: 1 });
+    expect(await saved(saveAs(seen, twice))).toMatchObject({
+      assigned: 0,
+      existing: 1,
+      leftOut: 1,
+    });
+    expect(await held()).toHaveLength(1);
+  });
+
   it('leaves out the lines that are wrong', async () => {
     const file = csv('ana@example.test,Fire', 'nobody@example.test,Fire', 'ben@example.test,Air');
     expect(await save(file)).toEqual({ ...NOTHING, assigned: 1, leftOut: 2 });
