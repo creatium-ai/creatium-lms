@@ -12,20 +12,16 @@ export interface LocalDateProps {
   iso: string;
   /** "Dec 5", with the year only when it is not this one. */
   short?: boolean;
-  /** "5 Dec", with the year only when it is not this one. */
-  brief?: boolean;
 }
 
-type Look = Pick<LocalDateProps, 'short' | 'brief'>;
-
-function format(iso: string, { short, brief }: Look, timeZone: string | undefined): string {
+function format(iso: string, short: boolean, timeZone: string | undefined): string {
   const date = new Date(iso);
   const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone });
   const isThisYear = year.format(date) === year.format(new Date());
-  return new Intl.DateTimeFormat(short ? 'en-US' : 'en-GB', {
+  return new Intl.DateTimeFormat('en-US', {
     day: 'numeric',
     month: 'short',
-    year: (short || brief) && isThisYear ? undefined : 'numeric',
+    year: short && isThisYear ? undefined : 'numeric',
     timeZone,
   }).format(date);
 }
@@ -35,14 +31,14 @@ function format(iso: string, { short, brief }: Look, timeZone: string | undefine
  * unlike a moment that has passed it never moves to the reader's own time zone.
  */
 export const DueDate = ({ iso }: { iso: string }): JSX.Element => (
-  <time dateTime={iso}>{format(iso, { short: true }, UTC)}</time>
+  <time dateTime={iso}>{format(iso, true, UTC)}</time>
 );
 
 /**
- * A day, such as "5 Dec 2026". The server draws it in UTC; once the page is live the browser
+ * A day, such as "Dec 5, 2026". The server draws it in UTC; once the page is live the browser
  * redraws it in the reader's own time zone, so every date on a page is formatted in one place.
  */
-export function LocalDate({ iso, ...look }: LocalDateProps): JSX.Element {
+export function LocalDate({ iso, short = false }: LocalDateProps): JSX.Element {
   const live = useSyncExternalStore(subscribe, inBrowser, onServer);
-  return <time dateTime={iso}>{format(iso, look, live ? undefined : UTC)}</time>;
+  return <time dateTime={iso}>{format(iso, short, live ? undefined : UTC)}</time>;
 }
