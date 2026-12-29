@@ -89,6 +89,20 @@ describe('one course', () => {
     expect(router.push).toHaveBeenCalledWith(`/admin/settings/audit-log?course=${COURSE_ID}`);
   });
 
+  it.each([true, false])('lets its author see it as a learner (published: %s)', (published) => {
+    const look = () => banner().queryByRole('link', { name: 'See it as a learner' });
+    const course = aCourse({ published });
+    show({ view: { kind: 'course', course }, abilities: AUTHOR });
+    expect(look()?.getAttribute('href')).toBe(`/courses/${COURSE_ID}/preview`);
+    cleanup();
+    show({ view: { kind: 'course', course }, abilities: abilitiesOf(['progress.read']) });
+    expect(look()).toBeNull();
+    cleanup();
+    const empty = aCourse({ published: false, content: null });
+    show({ view: { kind: 'course', course: empty }, abilities: AUTHOR });
+    expect(look()).toBeNull();
+  });
+
   it('offers copy, download and delete for a draft without a tool or audit access', () => {
     show({ view: { kind: 'course', course: aCourse({ published: false }) }, abilities: AUTHOR });
     expect(

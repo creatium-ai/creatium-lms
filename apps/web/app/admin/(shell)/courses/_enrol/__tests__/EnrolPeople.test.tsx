@@ -66,6 +66,21 @@ it('tries the same search from the beginning after a rejected cursor', async () 
   expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'lee' });
 });
 
+it('says the email of someone without a name once', async () => {
+  const nameless = { ...person('p5', 'p5@example.org'), email: 'p5@example.org' };
+  const away = { ...person('p6', 'p6@example.org', false), email: 'p6@example.org' };
+  vi.mocked(searchPeopleAction).mockResolvedValue({
+    kind: 'people',
+    people: [...FIRST, nameless, away],
+    next: null,
+  });
+  const dialog = await open();
+  expect(dialog.getAllByText(/p5@example\.org/)).toHaveLength(1);
+  expect(dialog.getAllByText(/p6@example\.org/)).toHaveLength(1);
+  expect(dialog.getByText('Deactivated, so cannot be enrolled')).toBeTruthy();
+  expect(dialog.getByText('p1@example.org')).toBeTruthy();
+});
+
 describe('a dialog that opened with the page', () => {
   const button = () => screen.getByRole('button', { name: 'Enroll people' });
   const openWithPage = () =>

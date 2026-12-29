@@ -2,14 +2,14 @@
 
 import type { JSX } from 'react';
 import type { Course, CourseModules, ShownContent } from '../../../../_api/course-shape';
-import { STATE_COPY } from '../_copy/courses';
+import { SEE_AS_LEARNER, STATE_COPY } from '../_copy/courses';
 import { CoursesProblem } from '../_list/CoursesProblem';
 import { draftOf } from '../_modules/draft';
 import type { ModulesView } from '../_modules/load';
 import { curriculumOf, curriculumOfModules } from '../_outline/course-modules';
 import { CourseOutline } from '../_outline/CourseOutline';
-import { EditLink } from '../_outline/details-styles';
-import { contentPath, editPath, stateOf } from './model';
+import { ContentWays, EditLink } from '../_outline/details-styles';
+import { asLearnerPath, contentPath, editPath, stateOf } from './model';
 
 export const WHOLE = { kind: 'whole' } as const;
 
@@ -51,6 +51,18 @@ export function partsOf(course: Course, content: ModulesView) {
   };
 }
 
+/** What can be done with its lessons: look at them as a learner, once there are any, and change them. */
+function ContentLinks({ course, content }: SavedOutlineProps): JSX.Element {
+  const canChange = content.kind === 'modules' && content.modules.canChange;
+  const isEmpty = stateOf(course, contentsOf(content)) === 'no_content';
+  return (
+    <ContentWays>
+      {isEmpty ? null : <EditLink href={asLearnerPath(course.id)}>{SEE_AS_LEARNER}</EditLink>}
+      {canChange ? <EditLink href={contentPath(course.id)}>Edit content</EditLink> : null}
+    </ContentWays>
+  );
+}
+
 export interface SavedOutlineProps {
   course: Course;
   content: ModulesView;
@@ -59,7 +71,6 @@ export interface SavedOutlineProps {
 /** A saved course in its last step. */
 export function SavedOutline({ course, content }: SavedOutlineProps): JSX.Element {
   const edit = <EditLink href={editPath(course.id)}>Edit details</EditLink>;
-  const canChange = content.kind === 'modules' && content.modules.canChange;
   return (
     <CourseOutline
       title={course.title}
@@ -70,9 +81,7 @@ export function SavedOutline({ course, content }: SavedOutlineProps): JSX.Elemen
       status={STATE_COPY[stateOf(course)].label}
       {...partsOf(course, content)}
       edit={edit}
-      editContent={
-        canChange ? <EditLink href={contentPath(course.id)}>Edit content</EditLink> : null
-      }
+      editContent={<ContentLinks course={course} content={content} />}
     />
   );
 }

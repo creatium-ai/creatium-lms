@@ -21,7 +21,17 @@ function leftOf({ state, durationSeconds, attempt }: MyItem): string | undefined
   return left !== null && seen > 0 ? `${left} left` : (left ?? undefined);
 }
 
-const toItem = ({ courseId, ended }: MyOutline, item: MyItem): CourseItem => ({
+/** Where the course's own picture and its lessons are. */
+interface Places {
+  itemPath: typeof itemPath;
+  coverOf: typeof coverOf;
+}
+
+const toItem = (
+  { courseId, ended }: MyOutline,
+  item: MyItem,
+  places: Pick<Places, 'itemPath'>,
+): CourseItem => ({
   id: item.id,
   title: item.title,
   kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
@@ -29,7 +39,7 @@ const toItem = ({ courseId, ended }: MyOutline, item: MyItem): CourseItem => ({
   started: item.state === 'in_progress',
   progress: item.state === 'completed' ? 1 : shareSoFar(item.attempt?.progress ?? 0),
   left: leftOf(item),
-  href: itemPath(courseId, item.id),
+  href: places.itemPath(courseId, item.id),
   // Once access ended nothing opens, so nothing waits for another lesson either.
   ...(item.opensAfter && !ended && { opensAfter: item.opensAfter.title }),
 });
@@ -53,7 +63,11 @@ function percentOf({ state, completedByHand, itemCounts, attempt }: MyOutline): 
 }
 
 /** A course made of modules, as the API tells it, for the theme's course screen. */
-export function toCourse(outline: MyOutline, summary: string | null): Course {
+export function toCourse(
+  outline: MyOutline,
+  summary: string | null,
+  places: Places = { itemPath, coverOf },
+): Course {
   const { courseId, title, dueAt, modules } = outline;
   const due = dueOfCourse(outline, outline.state === 'completed');
   return {
@@ -62,7 +76,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     summary,
     objectives: outline.objectives,
     duration: totalOf(modules.flatMap(({ items }) => items)),
-    cover: coverOf({ ...outline, id: courseId }),
+    cover: places.coverOf({ ...outline, id: courseId }),
     due: outline.ended ? null : (due?.at ?? dueAt),
     access: accessOf(outline),
     overdue: due?.overdue,
@@ -75,7 +89,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
       id,
       title: name ?? title,
       opensAfter: null,
-      items: items.map((item) => toItem(outline, item)),
+      items: items.map((item) => toItem(outline, item, places)),
     })),
   };
 }
