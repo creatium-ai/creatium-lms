@@ -68,7 +68,7 @@ config:
   # COMPANY_SIGN_UP_MAX_COMPANIES: '200' # Stops new companies at this total. Empty means no cap.
   # COMPANY_SIGN_UP_MAILS_TOTAL: '100' # Most sign-up emails every 15 minutes, for each API process.
   CONNECTORS_ENABLED: 'false' # Quoted. When true, put CONNECTOR_SECRETS_KEY in the API Secret.
-  # CONNECTOR_RETURN_URL: https://lms.example.com/connections/return # Lets people connect their own accounts.
+  # CONNECTOR_RETURN_URL: https://lms.example.com/connections/return # Unset, LMS_WEB_URL with this path.
   # SCORM_CONTENT_ORIGIN: https://*.lms-content.example.net # Turns SCORM courses on. See docs/deploy.md.
   # LMS_WEB_URL: https://lms.example.com # Invite links start with it. Only it may show SCORM courses.
   # Left out, the API gets the web app's address: webUrl above, or the first ingress.web host.
@@ -117,6 +117,10 @@ learner:
     name: ''
     image: '' # The https address of its picture. Empty shows the first letter of the name.
   theme: '' # The look of the learner pages until an admin picks one: atlas, paper or studio. Empty is atlas. See docs/learner-themes.md.
+
+# Seconds an API or web pod may take to end. It goes on answering for the first 5, until no new
+# requests reach it, and then ends what it has begun. See docs/deploy.md#when-a-server-stops.
+terminationGracePeriodSeconds: 65
 
 # Shared scheduling rules. Each selector is scoped to its own release and app.
 # Use [] to disable spreading or DoNotSchedule for hard placement requirements.

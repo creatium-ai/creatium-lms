@@ -92,6 +92,17 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('id organisation_id name source source_id created_at updated_at'),
   },
   {
+    table: schema.ownFields,
+    moves: columns(
+      `id organisation_id about name kind position is_unique managers_see revision created_at
+       updated_at`,
+    ),
+  },
+  {
+    table: schema.ownFieldOptions,
+    moves: columns('id organisation_id field_id field_kind name position created_at'),
+  },
+  {
     table: schema.roleSkillTargets,
     moves: columns('organisation_id job_role_id skill_id target_level created_at updated_at'),
   },
@@ -101,7 +112,7 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.learnerSkillLevels,
-    moves: columns('organisation_id user_id skill_id level source updated_at'),
+    moves: columns('organisation_id user_id skill_id level source scored_at updated_at'),
   },
   {
     table: schema.consents,

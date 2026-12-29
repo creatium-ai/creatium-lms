@@ -138,7 +138,13 @@ export function AddressPanel(props: AddressPanelProps): JSX.Element {
     <S.Panel
       noValidate
       onSubmit={submit}
-      onKeyDown={(e) => (e.key === 'Escape' ? onClose() : null)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onClose();
+          props.editor.view.focus();
+        }
+      }}
     >
       <Fields panel={panel} errorId={errorId} {...asked} />
       <Button type="submit" size="sm">

@@ -60,7 +60,7 @@ function opens(stored: CourseRow, content: ContentSeen | null): boolean {
   if (content === null) {
     return stored.kind === null;
   }
-  const columns = Object.entries(contentColumns(content));
+  const columns = Object.entries(contentColumns(content)).filter(([key]) => key !== 'ltiParams');
   return (
     (!isFile(content) || hasFile(stored, content.videoId)) &&
     columns.every(

@@ -142,6 +142,7 @@ const requests: Record<string, With | With[]> = {
     (a) => ({ role: 'manager', orgUnitId: a.unit }),
   ),
   'DELETE /admin/group-role-mappings/:id': at((a) => `/admin/group-role-mappings/${a.mapping}`),
+  'GET /assessment-skills': at(() => '/assessment-skills'),
   'GET /skills': at(() => '/skills'),
   'POST /skills': at(
     () => '/skills',
@@ -150,6 +151,19 @@ const requests: Record<string, With | With[]> = {
   'PATCH /skills/:id': at(
     (a) => `/skills/${a.skill}`,
     () => ({ name: 'Presentation skills' }),
+  ),
+  'GET /job-roles/:id': at((a) => '/job-roles/' + a.jobRole),
+  'PUT /job-roles/:id/targets': at(
+    (a) => '/job-roles/' + a.jobRole + '/targets',
+    (a) => ({
+      expected: [{ skillId: a.skill, targetLevel: 3 }],
+      targets: [{ skillId: a.skill, targetLevel: 4 }],
+    }),
+  ),
+  'GET /people/:id/job-title': at((a) => '/people/' + a.person + '/job-title'),
+  'PUT /people/:id/job-title': at(
+    (a) => '/people/' + a.person + '/job-title',
+    (a) => ({ jobRoleId: a.jobRole, expectedJobRoleId: null }),
   ),
   'GET /job-roles': at(() => '/job-roles'),
   'POST /job-roles': at(
@@ -160,6 +174,20 @@ const requests: Record<string, With | With[]> = {
     (a) => `/job-roles/${a.jobRole}`,
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
+  'GET /own-fields': at(() => '/own-fields'),
+  'POST /own-fields': at(
+    () => '/own-fields',
+    () => ({ name: 'New field', kind: 'text' }),
+  ),
+  'PUT /own-fields/order': at(
+    () => '/own-fields/order',
+    (a) => ({ seenOrder: '0'.repeat(16), ids: [a.ownField] }),
+  ),
+  'PATCH /own-fields/:id': at(
+    (a) => `/own-fields/${a.ownField}`,
+    () => ({ revision: 0, name: 'Updated field' }),
+  ),
+  'DELETE /own-fields/:id': at((a) => `/own-fields/${a.ownField}?revision=0`),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
   'POST /org-units': at(
@@ -317,6 +345,12 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
   'GET /courses/:courseId/content': at((a) => `/courses/${a.dividedCourse}/content`),
+  'GET /courses/:courseId/preview/outline': at(
+    (a) => `/courses/${a.dividedCourse}/preview/outline`,
+  ),
+  'POST /courses/:courseId/preview/items/:itemId/open': at(
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/open`,
+  ),
   'PUT /courses/:courseId/modules': [
     at(
       (a) => `/courses/${a.dividedCourse}/modules`,
@@ -437,6 +471,11 @@ const requests: Record<string, With | With[]> = {
     (a) => `/library-items/${a.libraryItem}/restore`,
   ),
 
+  'POST /enrolments/spreadsheet/check': at(
+    () => '/enrolments/spreadsheet/check',
+    (a) => Buffer.from(`email,course\nlearner@example.test,${a.course}\n`),
+    'text/csv',
+  ),
   'PUT /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
@@ -686,6 +725,8 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /admin/lti/tools': at(() => '/admin/lti/tools'),
   'GET /lti-tools': at(() => '/lti-tools'),
+  'POST /lti-tools/:toolId/choices': at((a) => `/lti-tools/${a.ltiTool}/choices`),
+  'GET /lti-choices/:choiceId': at((a) => `/lti-choices/${a.ltiChoice}`),
   'GET /admin/lti/tools/:toolId': at((a) => `/admin/lti/tools/${a.ltiTool}`),
   'PATCH /admin/lti/tools/:toolId': at(
     (a) => `/admin/lti/tools/${a.ltiTool}`,

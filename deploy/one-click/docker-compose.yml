@@ -44,6 +44,7 @@ services:
 
   api:
     <<: *service
+    stop_grace_period: 60s
     image: ${OPEN_LMS_IMAGES:-ghcr.io/creatium-ai/open-lms}-api:${OPEN_LMS_VERSION:-main}
     environment:
       MIGRATE_ON_START: 'true'
@@ -137,6 +138,7 @@ services:
 
   web:
     <<: *service
+    stop_grace_period: 60s
     image: ${OPEN_LMS_IMAGES:-ghcr.io/creatium-ai/open-lms}-web:${OPEN_LMS_VERSION:-main}
     environment:
       - SERVICE_URL_WEB_3000 # Coolify: this service's public address, routed to port 3000

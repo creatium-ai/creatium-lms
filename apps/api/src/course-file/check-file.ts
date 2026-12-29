@@ -1,3 +1,4 @@
+import { type ItemContentValues } from '@open-lms/db';
 import { type CheckedPackage, checkPackages } from './check-packages.js';
 import { type Captions, checkWritten, readCaptions, type Written } from './check-written.js';
 import { readCourse } from './check-course.js';
@@ -11,6 +12,7 @@ export type UploadedVideo = Extract<ContentInFile, { kind: 'video-file' }>;
 
 /** A whole course file that passed every check that can be made before anything is stored. */
 export interface CheckedFile {
+  tools?: ReadonlyMap<string, ItemContentValues>;
   course: CourseFile;
   files: Files;
   written: Written;

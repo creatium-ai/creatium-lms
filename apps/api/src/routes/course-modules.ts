@@ -14,7 +14,6 @@ import {
   type ReadModules,
   saveCourseModules,
   type SaveModulesResult,
-  type SaveRefusal,
   type SentCopy,
   type SentItem,
   type SentModule,
@@ -29,6 +28,7 @@ import { type LtiContext } from '../lti/context.js';
 import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { REFUSALS } from './module-refusals.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 import { packageTeller } from './package-seen.js';
@@ -36,27 +36,6 @@ import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
-
-const conflict = (message: string) => () => new ApiError('conflict', message);
-
-const publishedMeanwhile = () =>
-  new ApiError('conflict', 'This course was published meanwhile, so nothing was saved', [
-    { path: 'wasPublished', message: 'Learners get what is saved now. Send true to save it' },
-  ]);
-
-const REFUSALS: Record<SaveRefusal, () => ApiError> = {
-  not_found: noSuchCourse,
-  published_meanwhile: publishedMeanwhile,
-  modules_changed: () =>
-    new ApiError('modules_changed', 'Someone else changed this course, so nothing was saved'),
-  started: conflict('People have started this course, so it cannot be divided into modules'),
-  not_an_item: conflict('What this course plays cannot be part of a course with modules yet'),
-  unknown: () => new ApiError('not_found', 'A module or an item is not in this course'),
-  kind_in_use: conflict('People have started this item, so its kind cannot change'),
-  no_such_page: () => new ApiError('not_found', 'There is no such page'),
-  no_package: conflict('This item has no package, so upload one first'),
-  not_launchable: conflict('A published course needs an item, and every video needs its length'),
-};
 
 const notOffered = ({ module, item }: NotOffered): ApiError =>
   new ApiError(

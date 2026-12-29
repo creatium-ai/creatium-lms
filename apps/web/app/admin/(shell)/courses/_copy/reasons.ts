@@ -1,3 +1,4 @@
+import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import { OFF } from '../../settings/outside-tools/_copy/screen';
 import type { Failure } from '../_actions/outcome';
 
@@ -27,6 +28,8 @@ export const CHANGED_MEANWHILE =
 
 export const LOOK_AGAIN = 'Someone changed the lessons. Look again, then publish.';
 
+export const SKILL_REMOVED = 'A skill was removed. Check the skills and save again.';
+
 /** Nobody publishes what they could not look at. */
 export const UNREAD =
   'What is in this course could not be loaded, so it cannot be published right now. Nothing is lost.';
@@ -36,10 +39,12 @@ export const PUBLISHED_MEANWHILE =
 
 /** The reasons that need nothing more to be told. */
 const ALWAYS = {
+  choice_expired: CHOICE_EXPIRED,
   signed_out: 'Your session has ended. Reload the page to sign in again.',
   forbidden:
     'You can no longer do this. Your roles may have changed. Reload to see what you can do.',
   gone: 'This course no longer exists. It may have been deleted.',
+  no_such_skill: SKILL_REMOVED,
   changed_meanwhile: CHANGED_MEANWHILE,
   published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:

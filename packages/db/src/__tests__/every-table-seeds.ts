@@ -8,7 +8,7 @@ import { createScimToken } from '../scim-tokens.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
-import { LINK_ITEM, seedItem, seedModule } from './module-seeds.js';
+import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
 import { PAGE_ITEM, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
@@ -83,6 +83,16 @@ async function seedSurvey(db: TestDb, enrolment: typeof schema.enrolments.$infer
     shown: true,
     answers: { [question.id]: { stars: 4 } },
   });
+}
+
+async function seedOwnField(db: TestDb, organisationId: string): Promise<void> {
+  const [field] = await db
+    .insert(schema.ownFields)
+    .values({ organisationId, about: 'person', name: 'Real field', kind: 'choice', position: 0 })
+    .returning();
+  await db
+    .insert(schema.ownFieldOptions)
+    .values({ organisationId, fieldId: field.id, name: 'Real choice', position: 0 });
 }
 
 /** An organisation with at least one row in every table that belongs to one. */
@@ -187,6 +197,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.roleSkillTargets)
     .values({ organisationId: org, jobRoleId: job.id, skillId: skill.id, targetLevel: 3 });
+  await seedOwnField(db, org);
   await db.insert(schema.learnerProfiles).values({ organisationId: org, userId: lead });
   await db
     .insert(schema.learnerSkillLevels)
@@ -324,6 +335,10 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     anyone,
     tokenFor('Real directory'),
   );
-  await seedEveryLtiTable(db, org);
+  const toolId = await seedEveryLtiTable(db, org);
+  const test = await seedItem(db, module, 2, { ...toolItem(toolId), activity: 'assessment' });
+  await db
+    .insert(schema.assessmentSkills)
+    .values({ organisationId: org, courseItemId: test, skillId: skill.id });
   return org;
 }

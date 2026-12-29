@@ -56,6 +56,20 @@ it.each(mailRequests)('refuses $route on a shared install', async (one) => {
 });
 
 describe('an admin who names their own things', () => {
+  it('assigns the title to the local person', async () => {
+    const one = asks.find(({ route }) => route === 'PUT /people/:id/job-title')!;
+    const { reply, mine } = await two.ask(one);
+    expect(reply.status).toBe(200);
+    expect(mine.some((row) => row.includes('person.job_title_changed'))).toBe(true);
+  });
+
+  it('changes the seeded target from level 3 to level 4', async () => {
+    const one = asks.find(({ route }) => route === 'PUT /job-roles/:id/targets')!;
+    const { reply, mine } = await two.ask(one);
+    expect(reply.status).toBe(200);
+    expect(mine.find((row) => row.startsWith('role_skill_targets '))).toContain('"target_level":4');
+  });
+
   it.each(reads)('reads the same as when they were alone: $label', async (one) => {
     const { reply } = await two.ask(one);
     expect(reply).toEqual(alone.get(one.label));

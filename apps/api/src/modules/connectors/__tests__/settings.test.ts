@@ -118,4 +118,31 @@ describe('the connector settings', () => {
       expect(await load({ ...env, CONNECTOR_RETURN_URL: bad })).toMatchObject({ broken: true });
     }
   });
+
+  it.each([
+    ['https://lms.example.test', 'https://lms.example.test/connections/return'],
+    ['https://lms.example.test/', 'https://lms.example.test/connections/return'],
+    ['lms.example.test', 'https://lms.example.test/connections/return'],
+    ['http://localhost:3000', 'http://localhost:3000/connections/return'],
+  ])('send people back to the web app at %s when no address is set', async (web, returnUrl) => {
+    const env = { CONNECTORS_ENABLED: 'true', CONNECTOR_SECRETS_KEY: KEY, LMS_WEB_URL: web };
+    const { on, lines } = await load({ ...env, CONNECTOR_RETURN_URL: ' ' });
+    expect(on?.personal?.returnUrl).toBe(returnUrl);
+    expect(lines).toEqual([{ level: 'info', msg: 'connectors on', readyMade: [] }]);
+    const own = 'https://other.example.test/connections/return';
+    const chosen = await load({ ...env, CONNECTOR_RETURN_URL: own });
+    expect(chosen.on?.personal?.returnUrl).toBe(own);
+  });
+
+  it.each([
+    [{}, 'LMS_WEB_URL is not set'],
+    [{ LMS_WEB_URL: 'http://lms.example.test' }, 'LMS_WEB_URL is not an https address'],
+  ])('stay on and say why nobody can connect with %o', async (web, why) => {
+    const env = { CONNECTORS_ENABLED: 'true', CONNECTOR_SECRETS_KEY: KEY, ...web };
+    const { on, broken, lines } = await load(env);
+    expect(broken).toBe(false);
+    expect(on).toBeDefined();
+    expect(on?.personal).toBeUndefined();
+    expect(lines).toContainEqual({ level: 'warn', msg: expect.stringContaining(why) });
+  });
 });

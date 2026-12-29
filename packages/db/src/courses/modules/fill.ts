@@ -6,14 +6,14 @@ type HeldItems = ReadonlyMap<string, ReadItem>;
 
 /** The item as it should be, or undefined when it keeps something the course does not have. */
 function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
+  const before = held.get(item.id ?? '');
   if (content) {
     return { ...item, ...itemColumns(content) };
   }
-  const kept = held.get(item.id ?? '');
-  if (!kept) {
+  if (!before) {
     return undefined;
   }
-  const { started: _started, ...values } = kept;
+  const { started: _started, ...values } = before;
   return { ...values, ...item };
 }
 
