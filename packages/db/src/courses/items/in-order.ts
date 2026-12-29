@@ -99,12 +99,31 @@ export async function opensLater(
   const lessons = await lessonsOf(tx, request);
   return waitingIn(lessons, inOrder).has(request.itemId);
 }
+
+const isClosed = (before: LessonBefore | undefined) => before?.alternatives?.length === 0;
+
+/** What a lesson with a package rule waits for when the lesson before it is still to be finished. */
+function bothOf(before: LessonBefore, rule: LessonBefore): LessonBefore {
+  const title = '"' + before.title + '"';
+  const asksToFinish = ['you pass ' + title, 'you pass or complete ' + title];
+  // The rule already asks for this lesson, so it is not named twice.
+  if (rule.id === before.id && asksToFinish.includes(rule.condition ?? '')) {
+    return rule;
+  }
+  return {
+    ...before,
+    condition: 'you finish ' + title + ' and ' + rule.condition,
+    alternatives: [...new Set([before.id, ...(rule.alternatives ?? [])])],
+  };
+}
+
 export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
   const waiting = applyOrders(lessons, new Map());
   if (!inOrder) {
     return waiting;
   }
-  const course = opensAfterIn(lessons);
+  // A lesson that is closed for good can never be done, so the ones after it do not wait for it.
+  const course = opensAfterIn(lessons.filter(({ id }) => !isClosed(waiting.get(id))));
   // A reverse prerequisite must not leave the learner with no way to start.
   const canContinue = lessons.some(
     ({ id, state }) => state !== 'completed' && !course.has(id) && !waiting.has(id),
@@ -114,15 +133,7 @@ export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
   }
   for (const [id, before] of course) {
     const rule = waiting.get(id);
-    if (!rule) {
-      waiting.set(id, before);
-    } else if (rule.alternatives?.length) {
-      waiting.set(id, {
-        ...before,
-        condition: 'you finish "' + before.title + '" and ' + rule.condition,
-        alternatives: [before.id, ...rule.alternatives],
-      });
-    }
+    waiting.set(id, rule ? bothOf(before, rule) : before);
   }
   return waiting;
 }

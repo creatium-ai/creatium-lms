@@ -82,3 +82,50 @@ describe('package conditions in a learner outline', () => {
     expect(answer({ not: { id: 'A' } }, 'failed')).toBeUndefined();
   });
 });
+
+describe('package rules in a course that opens in order', () => {
+  type State = LessonInOrder['state'];
+  const lesson = (id: string, state: State = 'not_started', rule?: ScormOrder['rule']) => ({
+    ...{ id, title: id, state, upload: 'here', order: { identifier: id, rule } },
+    status: state === 'completed' ? 'passed' : null,
+  });
+  const waits = (...all: ReturnType<typeof lesson>[]) =>
+    Object.fromEntries([...waitingIn(all, true)].map(([id, first]) => [id, first.id]));
+  const closed = lesson('Remedial', 'not_started', { not: { id: 'Pre' } });
+
+  it('goes on past a lesson that is closed for good, one after the other', () => {
+    const pre = lesson('Pre', 'completed');
+    const shut = { Remedial: 'Pre' };
+    expect(waits(pre, closed, lesson('Teach'), lesson('Exam'))).toEqual({ ...shut, Exam: 'Teach' });
+    // Also for who started the last one before the order was kept.
+    expect(waits(pre, closed, lesson('Teach'), lesson('Exam', 'in_progress'))).toEqual(shut);
+    expect(waits(pre, closed, lesson('Teach', 'completed'), lesson('Exam'))).toEqual(shut);
+  });
+  it('names a lesson once when the course and the rule ask for the same one', () => {
+    const conditionOf = (rule: ScormOrder['rule']) =>
+      waitingIn([lesson('A'), lesson('B'), lesson('C', 'not_started', rule)], true).get('C');
+    expect(conditionOf({ id: 'B' })).toMatchObject({
+      condition: 'you pass or complete "B"',
+      alternatives: ['B'],
+    });
+    expect(conditionOf({ id: 'B', status: 'passed' })?.condition).toBe('you pass "B"');
+    expect(conditionOf({ id: 'B', status: 'failed' })?.condition).toMatch(/^you finish "B" and /);
+    expect(conditionOf({ id: 'A' })).toMatchObject({
+      condition: 'you finish "B" and you pass or complete "A"',
+      alternatives: ['B', 'A'],
+    });
+  });
+  it('waives a removed lesson alike in both ways to write one rule', () => {
+    const [a, b] = [{ id: 'A' }, { id: 'B' }];
+    const both = [
+      [{ not: { minimum: 2, of: [a, b] } }, { minimum: 1, of: [{ not: a }, { not: b }] }],
+      [{ not: { minimum: 1, of: [a, b] } }, { minimum: 2, of: [{ not: a }, { not: b }] }],
+    ];
+    const isOpen = (rule: ScormOrder['rule'], state: State) =>
+      !waitingIn([lesson('B', state), lesson('C', 'not_started', rule)], false).has('C');
+    // Without A, "not both" asks for nothing any more. "Neither" still asks that B is not done.
+    expect(both[0].map((rule) => isOpen(rule, 'completed'))).toEqual([true, true]);
+    expect(both[1].map((rule) => isOpen(rule, 'completed'))).toEqual([false, false]);
+    expect(both[1].map((rule) => isOpen(rule, 'not_started'))).toEqual([true, true]);
+  });
+});

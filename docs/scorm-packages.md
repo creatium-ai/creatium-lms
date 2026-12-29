@@ -9,7 +9,7 @@ why. That rule leaves the lesson open. Other rules still apply.
 
 SCORM 1.2 packages can include `adlcp:prerequisites` with `type="aicc_script"`.
 The LMS checks these when a learner first opens a lesson. The course's own option to open
-lessons in order also applies. If every unfinished lesson is waiting and none is in progress, the LMS lifts the course order for lessons whose package conditions are met. A package exclusion still applies.
+lessons in order also applies. If every unfinished lesson is waiting and none is in progress, the LMS lifts the course order for lessons whose package conditions are met. The course order skips a lesson that has closed for good. A package exclusion still applies.
 Once a learner starts a lesson, it stays available even if a status changes. During a review, the last settled result of a completed lesson still counts.
 
 | What the package asks for                                                                                                           | What happens                                                                                                                                                                                                                                           |

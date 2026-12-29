@@ -95,12 +95,11 @@ function evaluate(rule: Rule, members: Members, negative = false): Answer | unde
     return evaluate(rule.not, members, !negative);
   }
   const answers = rule.of.flatMap((child) => evaluate(child, members, negative) ?? []);
-  const minimum = rule.minimum - (rule.of.length - answers.length);
-  if (minimum < 1) {
-    return;
-  }
-  // Fewer than n matches means at least length - n + 1 non-matches.
-  return threshold(answers, negative ? answers.length - minimum + 1 : minimum);
+  // Fewer than n matches means at least length - n + 1 non-matches. This counts the waived ones too,
+  // so that ~(A & B) and ~A | ~B stay the same rule without A.
+  const needed = negative ? rule.of.length - rule.minimum + 1 : rule.minimum;
+  const minimum = needed - (rule.of.length - answers.length);
+  return minimum < 1 ? undefined : threshold(answers, minimum);
 }
 
 function threshold(answers: Answer[], minimum: number): Answer {

@@ -2,13 +2,15 @@ import { eq } from 'drizzle-orm';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import { seedInModules, hideItem, type InModules } from '../../../__tests__/course-item-seeds.js';
-import { seedModule } from '../../../__tests__/module-seeds.js';
+import { seedItem, seedModule } from '../../../__tests__/module-seeds.js';
 import {
   newPackage,
   launchScorm,
   commitCounting,
   seedScormPackage,
 } from '../../../__tests__/scorm-seeds.js';
+import { fileItem, READY, seedVideo } from '../../../__tests__/video-seeds.js';
+import { previewFor } from '../../../videos/preview.js';
 import { seedPage } from '../../../__tests__/page-seeds.js';
 import { searchMyLessons } from '../../../lesson-search/search.js';
 import { findMyItemPage } from '../../../lesson-pages/mine.js';
@@ -192,6 +194,26 @@ it('lets a third lesson open past a permanently closed one', async () => {
   expect(await launch(who, b)).toBe('opens_after');
   expect(await waits(who, last)).toBeUndefined();
   expect(await launch(who, last)).toBe('launched');
+});
+it('keeps the course order for the lessons after a permanently closed one', async () => {
+  const who = await ordered();
+  const [a, closed] = await add(who, { not: { id: 'A' } });
+  const film = async (position: number) =>
+    seedItem(
+      t.db,
+      who.module,
+      position,
+      fileItem((await seedVideo(t.db, organisationId, null, READY)).id),
+    );
+  const [teach, exam] = [await film(2), await film(3)];
+  await finish(who, a);
+  const isShown = async (itemId: string) =>
+    (await previewFor(t.db, { ...who, itemId })) !== undefined;
+  expect(await waits(who, closed)).toMatchObject({ alternatives: [] });
+  expect(await waits(who, exam)).toMatchObject({ id: teach });
+  expect([await isShown(teach), await isShown(exam)]).toEqual([true, false]);
+  expect(await launch(who, exam)).toBe('opens_after');
+  expect(await launch(who, teach)).toBe('launched');
 });
 async function finish(who: InModules, itemId: string, success: 'unknown' | 'passed' = 'unknown') {
   const run = await launchScorm(t.db, who, { itemId });
