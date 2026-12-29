@@ -24,11 +24,31 @@ interface ReceiptProps {
   limit: string | null;
 }
 
-/** What is about to be added, and where. */
-function about({ choice, form, tool, picking, direct, into }: ReceiptProps): {
+interface About {
   what: string;
   where: string;
-} {
+}
+
+/** Of a step that adds one lesson. */
+function aboutLesson({ choice, form, tool, into }: ReceiptProps): About {
+  if (choice === 'package') {
+    return { what: R.package, where: R.place(R.allLessons, into) };
+  }
+  if (choice === 'tool' && tool.view?.kind === 'list') {
+    return { what: R.tool, where: R.place(tool.name, into) };
+  }
+  if (form.isUpload && choice === 'video') {
+    return { what: R.upload, where: R.place('', into) };
+  }
+  if (isLinked(choice)) {
+    return { what: R.of(choice, form.format), where: R.place(nameOfNew(form.values), into) };
+  }
+  return { what: '', where: '' };
+}
+
+/** What is about to be added, and where. */
+function about(props: ReceiptProps): About {
+  const { choice, picking, direct, into } = props;
   if (choice === null) {
     return { what: into, where: direct.review ? '' : 'What you add belongs to this course only' };
   }
@@ -38,16 +58,7 @@ function about({ choice, form, tool, picking, direct, into }: ReceiptProps): {
       ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
       : { what: R.choose, where: R.place('', into) };
   }
-  if (choice === 'package') {
-    return { what: R.package, where: R.place(R.allLessons, into) };
-  }
-  if (choice === 'tool' && tool.view?.kind === 'list') {
-    return { what: R.tool, where: R.place(tool.name, into) };
-  }
-  if (isLinked(choice)) {
-    return { what: R.of(choice, form.format), where: R.place(nameOfNew(form.values), into) };
-  }
-  return { what: '', where: '' };
+  return aboutLesson(props);
 }
 
 const isTiled = (choice: Choice | null): choice is Tiled =>

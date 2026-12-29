@@ -10,42 +10,51 @@ import { storedFile } from '../videos/complete.js';
 import { probeVideo, Refused } from '../videos/probe/index.js';
 import { type CheckedPackage } from './check-packages.js';
 import { type CheckedFile } from './check-file.js';
+import { type CheckedVideo } from './check-videos.js';
+import { type Files } from './files.js';
 import { type Stores } from './entries.js';
 import { refusedFile, withPackage } from './refused.js';
+
+interface VideoPlace {
+  id: string;
+  storageKey: string;
+}
 
 /** Where the uploads of one new course go. */
 export interface Places {
   /** By the folder each package has in the file. */
   packages: ReadonlyMap<string, string>;
-  video?: { id: string; storageKey: string };
+  /** By the name each video has in the file. */
+  videos: ReadonlyMap<string, VideoPlace>;
 }
 
 /** The uploads once they are stored. */
 export interface Uploaded {
   /** The files of each package, by its folder in the file. */
   packages: ReadonlyMap<string, PackageFileRow[]>;
-  video?: ProbedVideo;
+  /** What each video turned out to be, by its name in the file. */
+  videos: ReadonlyMap<string, ProbedVideo>;
 }
 
 export function placesFor(
   organisationId: string,
   courseId: string,
-  { packages, video }: CheckedFile,
+  { packages, videos }: CheckedFile,
 ): Places {
   const prefixes = packages.map(
     ({ folder, kind }) =>
       [folder, packagePrefix(kind, organisationId, courseId, randomUUID())] as const,
   );
-  const id = randomUUID();
-  return {
-    packages: new Map(prefixes),
-    ...(video && { video: { id, storageKey: `videos/${organisationId}/${id}` } }),
-  };
+  const films = videos.map(({ content: { file } }) => {
+    const id = randomUUID();
+    return [file, { id, storageKey: `videos/${organisationId}/${id}` }] as const;
+  });
+  return { packages: new Map(prefixes), videos: new Map(films) };
 }
 
-export const prefixesOf = ({ packages, video }: Places): string[] => [
+export const prefixesOf = ({ packages, videos }: Places): string[] => [
   ...packages.values(),
-  ...(video ? [video.storageKey] : []),
+  ...[...videos.values()].map(({ storageKey }) => storageKey),
 ];
 
 function storeFor(stores: Stores, kept: keyof Stores): ObjectStore {
@@ -57,11 +66,11 @@ function storeFor(stores: Stores, kept: keyof Stores): ObjectStore {
 }
 
 /** Whether there is a place for everything it brings. */
-export function requireStores(stores: Stores, { packages, video }: CheckedFile): void {
+export function requireStores(stores: Stores, { packages, videos }: CheckedFile): void {
   if (packages.length > 0) {
     storeFor(stores, 'packages');
   }
-  if (video) {
+  if (videos.length > 0) {
     storeFor(stores, 'videos');
   }
 }
@@ -84,10 +93,10 @@ async function storePackages(
 /** Read from storage as an upload is, so what is looked at is what will be played. */
 async function storeVideo(
   store: ObjectStore,
-  { files, video }: Required<Pick<CheckedFile, 'files' | 'video'>>,
-  { storageKey }: NonNullable<Places['video']>,
+  files: Files,
+  { size, content }: CheckedVideo,
+  { storageKey }: VideoPlace,
 ): Promise<ProbedVideo> {
-  const { size, content } = video;
   const contentType = content.file.endsWith('.webm') ? 'video/webm' : 'video/mp4';
   const body = files.open(content.file);
   try {
@@ -101,6 +110,20 @@ async function storeVideo(
   }
 }
 
+async function storeVideos(
+  stores: Stores,
+  { files, videos }: CheckedFile,
+  places: Places['videos'],
+): Promise<Uploaded['videos']> {
+  const stored = new Map<string, ProbedVideo>();
+  for (const video of videos) {
+    const { file } = video.content;
+    const place = places.get(file) as VideoPlace;
+    stored.set(file, await storeVideo(storeFor(stores, 'videos'), files, video, place));
+  }
+  return stored;
+}
+
 /** Puts every upload in its place, one after the other. */
 export async function storeUploads(
   stores: Stores,
@@ -108,10 +131,5 @@ export async function storeUploads(
   places: Places,
 ): Promise<Uploaded> {
   const packages = await storePackages(stores, checked.packages, places.packages);
-  const { video } = checked;
-  if (!video || !places.video) {
-    return { packages };
-  }
-  const store = storeFor(stores, 'videos');
-  return { packages, video: await storeVideo(store, { ...checked, video }, places.video) };
+  return { packages, videos: await storeVideos(stores, checked, places.videos) };
 }

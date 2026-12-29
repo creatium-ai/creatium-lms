@@ -53,6 +53,10 @@ export type VideoPartParams = z.infer<typeof VideoPartParams>;
 export const VideoUpload = z.object({
   uploadId: z.guid(),
   courseId: z.guid(),
+  /** The module it becomes a new item of. Neither this nor `itemId`: it is the course's own. */
+  moduleId: z.guid().optional(),
+  /** The item whose content it replaces. */
+  itemId: z.guid().optional(),
   fileName: z.string(),
   byteSize: z.int(),
   partSize: z.int(),
@@ -76,7 +80,10 @@ export type CancelledVideoUpload = z.infer<typeof CancelledVideoUpload>;
 
 /** What a learner sees of a video before opening it. It starts nothing and is no address. */
 export const VideoBefore = z.object({
-  /** An uploaded file, so `GET /me/courses/{courseId}/video-preview` can show a picture of it. */
+  /**
+   * An uploaded file, so `GET /me/courses/{courseId}/video-preview` can show a picture of it. For an
+   * item it is `GET /me/courses/{courseId}/items/{itemId}/video-preview`.
+   */
   uploaded: z.boolean(),
   /** Where a launch would carry on from. 0 at the start, and once it is completed. */
   resumeAtSeconds: z.number().min(0),

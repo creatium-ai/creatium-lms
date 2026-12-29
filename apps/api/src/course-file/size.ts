@@ -14,7 +14,7 @@ import { Room } from './kept.js';
 import { listedOver } from './listed.js';
 import { MANIFEST_NAMES } from './manifests.js';
 import { hasMoreFolders } from './folders.js';
-import { captionsName, foldersOf, pageName, pictureName, videoName } from './names.js';
+import { foldersOf, namedVideos, pageName, pictureName } from './names.js';
 import { type ZipEntry, zipBytes } from './zip-writer.js';
 
 type Sized = Pick<ZipEntry, 'name' | 'size'>;
@@ -36,7 +36,7 @@ const writtenFiles = ({ written: { pages, pictures, bytes } }: CourseContents): 
  * text of a page here is never shorter than in the file.
  */
 function sizesOf(contents: CourseContents, toolKey?: Buffer): Sized[] {
-  const { played, video, uploads } = contents;
+  const { played, videos, uploads } = contents;
   const folders = foldersOf(uploads);
   const course = JSON.stringify(
     describe(contents, { toolKey, cover: contents.course.coverVersion ? COVER : undefined }),
@@ -45,11 +45,10 @@ function sizesOf(contents: CourseContents, toolKey?: Buffer): Sized[] {
     // Which lessons they are is read later, from the packages.
     { name: COURSE_JSON, size: Buffer.byteLength(course) + played.length * MAX_IDENTIFIER_BYTES },
     ...writtenFiles(contents),
-    ...(video ? [{ name: videoName(video.contentType), size: video.byteSize }] : []),
-    ...(video?.captions ?? []).map(({ language, bytes }) => ({
-      name: captionsName(language),
-      size: bytes,
-    })),
+    ...namedVideos(videos).flatMap(({ file, byteSize, captions }) => [
+      { name: file, size: byteSize },
+      ...captions.map(({ file: name, bytes }) => ({ name, size: bytes })),
+    ]),
     ...uploads.flatMap(({ storagePrefix, files }) =>
       files.map(({ path, size }) => ({ name: `${folders.get(storagePrefix)}/${path}`, size })),
     ),

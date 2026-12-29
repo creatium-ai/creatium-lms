@@ -10,7 +10,7 @@ import {
 import { type ObjectStore } from '../storage/object-store.js';
 import { describe } from './describe.js';
 import { COURSE_JSON } from './format.js';
-import { captionsName, foldersOf, pagesOf, pictureName, videoName } from './names.js';
+import { foldersOf, namedVideos, pagesOf, pictureName } from './names.js';
 import { picturesIn, withPictures } from './pages.js';
 import { storedBytes } from './stored-bytes.js';
 import { identifiersOf } from './which-lesson.js';
@@ -92,16 +92,14 @@ async function* pageEntries(
 
 async function* videoEntries(
   source: Source,
-  { course: { organisationId }, video }: CourseContents,
+  { course: { organisationId }, videos }: CourseContents,
 ): AsyncGenerator<ZipEntry> {
-  if (!video) {
-    return;
-  }
-  const { id: videoId, storageKey, byteSize, contentType, captions } = video;
-  yield stored(source, 'videos', storageKey, { name: videoName(contentType), size: byteSize });
-  for (const { language } of captions) {
-    const vtt = await captionsIn(source.db, { organisationId, videoId }, language);
-    yield whole(captionsName(language), Buffer.from(found(vtt, 'the captions')));
+  for (const { id: videoId, storageKey, byteSize, file, captions } of namedVideos(videos)) {
+    yield stored(source, 'videos', storageKey, { name: file, size: byteSize });
+    for (const { language, file: name } of captions) {
+      const vtt = await captionsIn(source.db, { organisationId, videoId }, language);
+      yield whole(name, Buffer.from(found(vtt, 'the captions')));
+    }
   }
 }
 

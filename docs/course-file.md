@@ -20,7 +20,8 @@ how much is there, but not how much is left.
 - The name, description, learning objectives, category and picture.
 - The modules and lessons in their order, and whether they open in that order, with their pages, pictures and links.
 - SCORM and cmi5 packages, in the version that is played now.
-- An uploaded video, with its captions and the name of its file.
+- Uploaded videos, of the course as a whole or of its lessons, with their captions and the names of their
+  files. One that several lessons play is in it once.
 
 **Addresses are in it as the author typed them.** If the address of a link has a key or a password in
 it, so has the file. Give the file only to people who may see that.
@@ -64,7 +65,8 @@ it, so has the file. Give the file only to people who may see that.
 - **50,000 values** in `course.json` and in each page, all lists and objects counted together. No course
   that the LMS makes comes near it.
 - The packages are not compressed, so the file can be larger than the packages that were uploaded.
-- A file from a newer version of the LMS is refused. Files from older versions are taken.
+- A file from a newer version of the LMS is refused. Files from older versions are taken. A file
+  says no newer version than its course needs (see [below](#the-format)), so an older LMS takes what it can.
 
 ## The format
 
@@ -77,16 +79,21 @@ other files:
 | `course.json` | The course, its modules and lessons, with `format` and `version` |
 | `pictures/`   | The picture of the course, and those in pages                    |
 | `pages/`      | Each written page, as JSON                                       |
-| `videos/`     | The uploaded video, and captions as `.vtt`                       |
+| `videos/`     | Each uploaded video, and its captions as `.vtt`                  |
 | `packages/1/` | The files of each SCORM or cmi5 package                          |
 
 A SCORM lesson names the file its package opens (`launch`) and its item in the manifest (`identifier`).
 Without `identifier`, lessons with the same `launch` are taken in the order of the manifest.
 
+Lessons can name the same video. They then have to give it the same name and the same captions, as these
+are kept with the video; how much of it someone has to watch is up to each lesson.
+
 When an author puts a SCORM package inside a written lesson, the same lesson also names its
-`page` in `pages/`. This keeps the text and pictures around the activity. The LMS exports these
-courses as version 2 so older installations can ask for an update. Other courses still use
-version 1. Both versions can be imported.
+`page` in `pages/`. This keeps the text and pictures around the activity.
+
+The LMS writes the lowest version that says what the course has, so that older installations can ask for
+an update. Version 2 has a SCORM package inside a written lesson. Version 3 has an uploaded video as a
+lesson of a module. Other courses still use version 1. All three can be imported.
 
 A file may be unpacked, changed and packed again, as long as `course.json` names every file that is in
 it.

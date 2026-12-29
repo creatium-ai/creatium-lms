@@ -35,7 +35,7 @@ export interface LessonCalls {
   mediaAddress: typeof mediaAddress;
   captionsAddress(playback: Playback, language: CaptionLanguage): string;
   /** A frame of the uploaded video, before anything plays. */
-  stillAddress(id: string): string;
+  stillAddress(at: string): string;
   coverOf: typeof coverOf;
   /** A picture in the words of a lesson. */
   pictureAddress(at: string, pictureId: string): string;
@@ -59,7 +59,7 @@ export const LEARNER_CALLS: LessonCalls = {
   sendLaunchResult,
   mediaAddress,
   captionsAddress: ({ videoId }, language) => captionsAddress(videoId, language),
-  stillAddress: (id) => `/learner-api/media/courses/${encodeURIComponent(id)}/preview`,
+  stillAddress: (at) => `/learner-api/media/courses/${at}/preview`,
   coverOf,
   pictureAddress: (at, pictureId) => `/learner-api/me/courses/${at}/pictures/${pictureId}`,
   openAddress: (at) => `/learner-api/me/courses/${at}/open`,

@@ -26,14 +26,17 @@ import { MAX_COURSE_JSON, MAX_IDENTIFIER } from './limits.js';
 export const COURSE_JSON = 'course.json';
 const FORMAT = 'creatium-lms-course';
 /** One more with each change that an older LMS could not read. */
-export const WRAPPED_SCORM_VERSION = 2;
+const WRAPPED_SCORM_VERSION = 2;
+const VIDEO_LESSON_VERSION = 3;
+/** The newest that is read here. */
+export const NEWEST_VERSION = VIDEO_LESSON_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
 const PageFile = inFolder(/^pages\/[1-9]\d{0,3}\.json$/);
 export const PictureFile = inFolder(/^pictures\/[1-9]\d{0,4}\.(webp|jpg|png)$/);
-const VideoName = inFolder(/^videos\/1\.(mp4|webm)$/);
-const CaptionsFile = inFolder(/^videos\/1\.[A-Za-z0-9-]{2,12}\.vtt$/);
+const VideoName = inFolder(/^videos\/[1-9]\d{0,2}\.(mp4|webm)$/);
+const CaptionsFile = inFolder(/^videos\/[1-9]\d{0,2}\.[A-Za-z0-9-]{2,12}\.vtt$/);
 const PackageFolder = inFolder(/^packages\/[1-9]\d{0,2}$/);
 
 const [Link] = CourseContentInput.options;
@@ -85,14 +88,16 @@ const CourseContent = z.discriminatedUnion('kind', [
 export type ContentInFile = z.infer<typeof CourseContent>;
 
 /** What a module can have. A coach or roleplay only opens as a whole course. */
-const ItemContent = z.discriminatedUnion('kind', [ItemLink, Video, ItemScorm, Cmi5, Page, Tool], {
-  error: 'A module has no lessons of this kind',
-});
+const ItemContent = z.discriminatedUnion(
+  'kind',
+  [ItemLink, Video, UploadedVideo, ItemScorm, Cmi5, Page, Tool],
+  { error: 'A module has no lessons of this kind' },
+);
 export type ItemContentInFile = z.infer<typeof ItemContent>;
 
 type Tool = z.infer<typeof Tool>;
-/** What a lesson of the new course has too, or the course itself, unless it is a video's file. */
-export type ComingAlong = Exclude<ContentInFile | ItemContentInFile, Tool | { kind: 'video-file' }>;
+/** What a lesson of the new course has too, or the course itself. */
+export type ComingAlong = Exclude<ContentInFile | ItemContentInFile, Tool>;
 export const isTool = (content: ContentInFile | ItemContentInFile): content is Tool =>
   content.kind === 'tool';
 
@@ -120,7 +125,7 @@ const Cover = z.union([
 export const CourseFile = z
   .strictObject({
     format: z.literal(FORMAT),
-    version: z.literal([1, WRAPPED_SCORM_VERSION]),
+    version: z.int().min(1).max(NEWEST_VERSION),
     title: Title,
     description: Description,
     objectives: CreateCourseBody.shape.objectives.unwrap(),
@@ -139,7 +144,23 @@ export const CourseFile = z
   });
 export type CourseFile = z.infer<typeof CourseFile>;
 
+/** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;
+
+/** The first version that knows what a lesson plays. */
+function versionOf(content: ItemContentInFile): number {
+  if (content.kind === 'video-file') {
+    return VIDEO_LESSON_VERSION;
+  }
+  return content.kind === 'scorm' && content.page ? WRAPPED_SCORM_VERSION : HEADER.version;
+}
+
+/** Says no newer version than it needs, so that an older LMS takes every file it can read. */
+export function headerOf(modules: CourseFile['modules']) {
+  const lessons = (modules ?? []).flatMap((module) => module.lessons);
+  const versions = lessons.map(({ content }) => versionOf(content));
+  return { ...HEADER, version: Math.max(HEADER.version, ...versions) };
+}
 
 /** Whether it says it is a course file, of whichever version. */
 export const Header = z.looseObject({ format: z.literal(FORMAT), version: z.int().min(1) });

@@ -16,7 +16,7 @@ export const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
 });
 
 /** The library keeps no row for it: its id is that of its course. */
-export const toUploadedItem = ({ course, video }: UploadedVideo): LibraryItem => ({
+export const toUploadedItem = ({ course, video, usedInCourses }: UploadedVideo): LibraryItem => ({
   id: course.id,
   courseId: course.id,
   title: course.title,
@@ -25,7 +25,7 @@ export const toUploadedItem = ({ course, video }: UploadedVideo): LibraryItem =>
   thumbnailUrl: course.thumbnailUrl,
   coverPhoto: course.coverPhoto,
   coverVersion: course.coverVersion,
-  usedInCourses: 0,
+  usedInCourses,
   archivedAt: null,
   createdAt: iso(course.createdAt),
   updatedAt: iso(course.updatedAt),
@@ -38,6 +38,6 @@ export function found(item: LibraryItemRecord | undefined): LibraryItem {
   return toLibraryItem(item);
 }
 
-/** An uploaded video cannot be put away, nor go into another course. */
-export const holdsUploads = ({ kind, forCourse, archived }: LibraryListQuery): boolean =>
-  !forCourse && !archived && (kind === undefined || kind === 'video');
+/** An uploaded video cannot be put away. */
+export const holdsUploads = ({ kind, archived }: LibraryListQuery): boolean =>
+  !archived && (kind === undefined || kind === 'video');

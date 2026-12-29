@@ -14,23 +14,39 @@ export type CourseModuleRow = typeof schema.courseModules.$inferSelect;
 export type CourseItemRow = typeof schema.courseItems.$inferSelect;
 export type CourseItemKindName = CourseItemRow['kind'];
 
-/** What an item plays. An uploaded video is still for whole courses only. */
+/** What an item plays. */
 export type ItemContentValues = Omit<PlacedContent, 'kind'> &
   LinkShown &
   Selection & {
     kind: CourseItemKindName;
     /** A page has one, and a SCORM package can: what is written around it. */
     pageId?: string | null;
+    /** Only an uploaded video has one, and no address. */
+    videoId?: string | null;
   };
 
-export function itemColumns({ kind, pageId = null, ...content }: ItemContentValues) {
-  const { videoId: _file, ...columns } = placedColumns({ kind, ...content });
+/** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
+export interface KeptFile {
+  kind: 'video';
+  completionPercent: number;
+}
+
+export const keepsFile = (content: ItemContentValues | KeptFile): content is KeptFile =>
+  !('contentUrl' in content);
+
+export function itemColumns({
+  kind,
+  pageId = null,
+  videoId = null,
+  ...content
+}: ItemContentValues) {
   const skillIds = selected({ kind, ...content });
   return {
-    ...columns,
+    ...placedColumns({ kind, ...content }),
     ...linkColumns(content),
     kind,
     pageId,
+    videoId,
     ...(skillIds.length > 0 && { skillIds }),
   };
 }
@@ -43,7 +59,10 @@ interface Playing {
   contentUrl: string | null;
 }
 
-/** Whether what a course plays can be an item as it is: every other column is one items have too. */
+/**
+ * Whether what a course without modules plays can become an item as it is. Its uploaded video
+ * cannot yet; an item gets one by an upload, or from the library.
+ */
 export function canBeItem<T extends Playing>(
   content: T,
 ): content is T & { kind: CourseItemKindName } {
@@ -87,7 +106,7 @@ export interface ItemValues extends Selection {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
-  /** Null for an uploaded package and a page. */
+  /** Null for an uploaded package, an uploaded video and a page. */
   contentUrl: string | null;
   completionRule: CourseItemRow['completionRule'];
   completionPercent: number | null;
@@ -106,10 +125,14 @@ export interface ItemValues extends Selection {
   mayRecord: boolean;
   /** What is written in a page, or around a SCORM package. */
   pageId: string | null;
+  /** Only an uploaded video has one: its file. */
+  videoId: string | null;
 }
 
 export interface StoredItem extends ItemValues {
   id: string;
+  /** The place it is stored at. Left out for the one item of a course that was never divided. */
+  position?: number;
 }
 
 /** A module as it is kept, with its items in order. */

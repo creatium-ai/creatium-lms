@@ -1,5 +1,5 @@
 export { type LessonGroup, type LessonsRefusal } from './lessons.js';
-export { type NotOffered, type SentCopy, type SentItem, type SentModule } from './library.js';
+export { type ItemAt, type SentCopy, type SentItem, type SentModule } from './library.js';
 export { type PackageTarget, type PlaceRefusal } from './packages.js';
 export {
   isPackageReplaced,
@@ -27,6 +27,7 @@ export {
 export {
   type CourseItemRow,
   type ItemContentValues,
+  type KeptFile,
   type NamedItem,
   OPENED_ITEM_KINDS,
 } from './values.js';

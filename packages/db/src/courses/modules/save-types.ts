@@ -1,4 +1,4 @@
-import { type NotOffered, type SentModule } from './library.js';
+import { type ItemAt, type SentModule } from './library.js';
 import { type ModuleCounts } from './plan.js';
 import { type ReadModules } from './read.js';
 import { type MayOpenAt } from './tools.js';
@@ -44,5 +44,6 @@ export type SaveRefusal =
 export type SaveModulesResult =
   | { status: 'saved'; course: ReadModules; counts: ModuleCounts | null; finished?: number }
   | { status: 'not_openable'; item: NamedItem }
-  | { status: 'not_offered' | 'no_such_tool' | 'tool_not_openable'; at: NotOffered }
+  /** `no_file`: this item was sent to keep an uploaded video, and has none. */
+  | { status: 'not_offered' | 'no_file' | 'no_such_tool' | 'tool_not_openable'; at: ItemAt }
   | { status: SaveRefusal };

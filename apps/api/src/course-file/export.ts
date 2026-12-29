@@ -31,7 +31,10 @@ async function takeCourse(
     take,
     check: (found) => {
       check(found);
-      if ((found.uploads.length > 0 && !stores.packages) || (found.video && !stores.videos)) {
+      if (
+        (found.uploads.length > 0 && !stores.packages) ||
+        (found.videos.length > 0 && !stores.videos)
+      ) {
         throw contentOff('Uploaded');
       }
     },

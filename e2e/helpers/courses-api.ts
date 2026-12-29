@@ -1,4 +1,5 @@
 import type {
+  Course,
   DueDate,
   EnrolmentRulesPage,
   EnrolmentRuleTarget,
@@ -22,6 +23,20 @@ export async function controlCourses(
     data: command,
   });
   expect(response.ok(), 'mock API took the command').toBe(true);
+}
+
+/** The courses whose name has these words in it, as another admin would list them. */
+export async function coursesNamed(
+  request: APIRequestContext,
+  token: string,
+  search: string,
+): Promise<Course[]> {
+  const response = await request.get(`${MOCK_API_URL}/courses`, {
+    headers: { authorization: `Bearer ${token}` },
+    params: { search },
+  });
+  expect(response.ok(), 'mock API listed the courses').toBe(true);
+  return ((await response.json()) as { items: Course[] }).items;
 }
 
 /** Someone else uploads a picture for a course. */

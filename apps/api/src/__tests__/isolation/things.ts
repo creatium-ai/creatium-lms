@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
@@ -50,6 +50,8 @@ export interface Things {
   /** A page in the divided course, and the picture in it. */
   pageItem: string;
   itemPicture: string;
+  /** An item of the divided course that plays a file in storage. */
+  videoItem: string;
   attempt: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
@@ -116,6 +118,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     item: (await first(schema.courseItems, ({ kind }) => kind === 'link')).id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
+    videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,
     page: kept.pageId as string,
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
@@ -202,21 +205,23 @@ async function videoToWatch(
   return { playedCourse: course.id, playedVideo: video.id };
 }
 
-/** Puts the bytes of `playedCourse` in storage. */
+/** Puts the bytes of `playedCourse` in storage, and of `videoItem` when the course of that is named. */
 export async function storeVideo(
   db: Db,
   media: ObjectStore,
-  things: Pick<Things, 'playedCourse'>,
+  { playedCourse, dividedCourse }: Pick<Things, 'playedCourse'> & Partial<Things>,
 ): Promise<void> {
-  const isIts = eq(schema.videos.courseId, things.playedCourse);
+  const courseIds = [playedCourse, ...(dividedCourse ? [dividedCourse] : [])];
   const bytes = Buffer.from('video');
-  const [{ storageKey }] = await db
+  const files = await db
     .update(schema.videos)
     .set({ byteSize: bytes.length })
-    .where(isIts)
+    .where(inArray(schema.videos.courseId, courseIds))
     .returning();
   const contentType = 'application/octet-stream';
-  await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+  for (const { storageKey } of files) {
+    await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+  }
 }
 
 /** Which deletion that is, for a request that has to say so. */

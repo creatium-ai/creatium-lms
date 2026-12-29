@@ -159,7 +159,8 @@ export const PackagedPageInput = z.strictObject({ kind: z.literal('scorm'), page
 /** For one item of a course made of modules. */
 export const ItemContentInput = z.discriminatedUnion('kind', [
   ItemLinkInput,
-  VideoInput,
+  // Without an address the item keeps its uploaded file, as a course does.
+  CourseVideoInput,
   PageInput,
   PackagedPageInput,
   LtiInput,

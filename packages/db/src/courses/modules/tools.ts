@@ -1,7 +1,7 @@
 import { type Transaction } from '../../audit.js';
 import { holdLiveLtiTool } from '../../lti/tools.js';
 import { withLiveTool } from '../content-values.js';
-import { type CopiedItem, type CopiedModule, type NotOffered } from './library.js';
+import { type CopiedItem, type CopiedModule, type ItemAt } from './library.js';
 import { type NamedItem, type StoredItem } from './values.js';
 
 /** Whether a tool may be opened at this address. The install decides, so its caller passes it in. */
@@ -52,7 +52,7 @@ export async function withLiveTools(
   owner: Owner,
   sent: readonly CopiedModule[],
   mayOpenAt: MayOpenAt,
-): Promise<CopiedModule[] | { status: ToolRefusal; at: NotOffered }> {
+): Promise<CopiedModule[] | { status: ToolRefusal; at: ItemAt }> {
   const modules: CopiedModule[] = [];
   for (const [module, { items: held, ...rest }] of sent.entries()) {
     const items: CopiedItem[] = [];

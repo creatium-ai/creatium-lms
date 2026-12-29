@@ -27,6 +27,8 @@ export const ERROR_CODES = [
   'course_circle',
   'modules_changed',
   'page_changed',
+  /** An item was given other content while an upload to replace it came in. Nothing was replaced. */
+  'item_changed',
   'module_full',
   'course_full',
   'item_not_openable',

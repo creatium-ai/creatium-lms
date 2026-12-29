@@ -19,7 +19,6 @@ export interface ReadItem extends StoredItem {
 /** An item as it is read: the only one of a course that was never divided can be of any kind. */
 export type ShownItem = Omit<ReadItem, 'kind'> & {
   kind: CourseKindName;
-  videoId?: string | null;
 };
 
 export interface ReadModule {
@@ -43,6 +42,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
       moduleId: courseItems.moduleId,
       item: {
         id: courseItems.id,
+        position: courseItems.position,
         skillIds: courseSkillIds,
         kind: courseItems.kind,
         title: courseItems.title,
@@ -58,6 +58,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         openIn: courseItems.openIn,
         mayRecord: courseItems.mayRecord,
         pageId: courseItems.pageId,
+        videoId: courseItems.videoId,
         started: exists(
           tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id)),
         ).mapWith(Boolean),
@@ -65,7 +66,8 @@ const itemsOf = (tx: Transaction, courseId: string) =>
     })
     .from(courseItems)
     .where(and(eq(courseItems.courseId, courseId), isNull(courseItems.removedAt)))
-    .orderBy(asc(courseItems.position));
+    // Two at one place, as an API from before a kind of lesson can leave them, keep one order.
+    .orderBy(asc(courseItems.position), asc(courseItems.id));
 
 async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModule[]> {
   const modules = await tx
@@ -89,11 +91,7 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const { contentUrl, completionPercent, durationSeconds, launchTargetId } = course;
   const { ltiToolId, videoId } = course;
   // What only a whole course has yet.
-  const own = {
-    ltiToolId,
-    ...(course.ltiParams && { ltiParams: course.ltiParams }),
-    ...(videoId && { videoId }),
-  };
+  const own = { ltiToolId, videoId, ...(course.ltiParams && { ltiParams: course.ltiParams }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
   const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null };
   const item = { id, title, description: null, ...shown, started };

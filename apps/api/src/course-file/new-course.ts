@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { VIDEO_PART_BYTES } from '@open-lms/contracts';
 import {
-  type CourseContentValues,
   type CourseFromFile,
   type ItemContentValues,
   type NewCourseItem,
   type NewPackageRow,
   type NewVideoFile,
+  type ProbedVideo,
 } from '@open-lms/db';
 import { toValues } from '../routes/library.js';
 import { toPageValues } from '../routes/page-values.js';
@@ -14,6 +14,7 @@ import { toPageValues } from '../routes/page-values.js';
 import { type CheckedFile } from './check-file.js';
 import { type CheckedPackage } from './check-packages.js';
 import { type ComingAlong, type CourseFile, isTool } from './format.js';
+import { type UploadedVideo } from './check-videos.js';
 import { type Places, type Uploaded } from './store-uploads.js';
 
 interface Made {
@@ -49,9 +50,20 @@ class Lessons {
           return toPageValues({ kind: content.kind, pageId: this.addPage(content.page) });
         }
         return { kind: content.kind, contentUrl: null, completionRule: 'content_reports' };
+      case 'video-file':
+        return this.videoValues(content);
       default:
         return toValues(content) as ItemContentValues;
     }
+  }
+
+  private videoValues({ file, completionPercent }: UploadedVideo): ItemContentValues {
+    const { places, uploaded } = this.made;
+    return {
+      ...{ kind: 'video', contentUrl: null, completionRule: 'watched_share', completionPercent },
+      durationSeconds: uploaded.videos.get(file)?.durationSeconds,
+      videoId: places.videos.get(file)?.id,
+    };
   }
 
   private addPage(name: string): string {
@@ -74,29 +86,23 @@ class Lessons {
   }
 }
 
-function videoOf({ checked, places, uploaded }: Made): NewVideoFile | undefined {
-  const { video } = checked;
-  if (!video || !places.video || !uploaded.video) {
-    return undefined;
-  }
-  const { content, size: byteSize, captions } = video;
-  const { completionPercent, name: fileName } = content;
-  const about = { fileName, byteSize, partSize: VIDEO_PART_BYTES, completionPercent, captions };
-  return { ...places.video, ...uploaded.video, ...about };
-}
+const videosOf = ({ checked, places, uploaded }: Made): NewVideoFile[] =>
+  checked.videos.map(({ content: { file, name: fileName }, size: byteSize, captions }) => ({
+    ...(places.videos.get(file) as { id: string; storageKey: string }),
+    ...(uploaded.videos.get(file) as ProbedVideo),
+    ...{ fileName, byteSize, partSize: VIDEO_PART_BYTES, captions },
+  }));
 
 const coverOf = (cover: CourseFile['cover']) => ({
   thumbnailUrl: cover && 'address' in cover ? cover.address : null,
   coverPhoto: cover && 'photo' in cover ? cover.photo : null,
 });
 
-function contentOf({ content }: CourseFile, lessons: Lessons): CourseContentValues | null {
-  // An uploaded video is not at an address.
+function contentOf({ content }: CourseFile, lessons: Lessons): CourseFromFile['content'] {
   if (content && isTool(content)) {
     return lessons.choice(content) ?? null;
   }
-  const isPlain = content && content.kind !== 'video-file';
-  return isPlain ? lessons.valuesOf(content, null) : null;
+  return content ? lessons.valuesOf(content, null) : null;
 }
 
 const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['modules'] =>
@@ -115,7 +121,6 @@ export function newCourse(id: string, made: Made): CourseFromFile {
   const { course, written, bytes } = made.checked;
   const { title, description, objectives, category, inOrder } = course;
   const lessons = new Lessons(made);
-  const video = videoOf(made);
   return {
     ...{ id, title, objectives, inOrder, bytes },
     // Empty is the same as none, as in any other save.
@@ -127,6 +132,6 @@ export function newCourse(id: string, made: Made): CourseFromFile {
     pictures: written.pictures,
     pages: lessons.pages,
     packages: lessons.packages,
-    ...(video && { video }),
+    videos: videosOf(made),
   };
 }

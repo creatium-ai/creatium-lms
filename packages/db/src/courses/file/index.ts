@@ -11,9 +11,9 @@ export {
 export {
   type CourseContents,
   type CourseLimits,
-  type FileOfVideo,
   type PlayedPackage,
   readCourseContents,
   type StoredFiles,
 } from './read.js';
+export { type FileOfVideo } from './videos.js';
 export { addCourseFromFile } from './write.js';

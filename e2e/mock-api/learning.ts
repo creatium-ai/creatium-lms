@@ -25,7 +25,7 @@ import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
 import type { Session } from './sessions.ts';
 import { openTool } from './tool-launch.ts';
-import { countedOf } from './video-credit.ts';
+import { countedOf, isOfFile } from './video-credit.ts';
 
 export type Answer = { ok: true; body: unknown } | { ok: false; failure: MockFailure };
 
@@ -385,9 +385,12 @@ export function launchCourse(session: Session, courseId: string): Answer {
   return refused || !found ? (refused ?? NOT_FOUND) : launchFound(session, found);
 }
 
-const REPORT_KEYS = new Set(['launchId', 'positionSeconds', 'watchedSeconds', 'seen']);
+const REPORT_KEYS = new Set(['launchId', 'positionSeconds', 'watchedSeconds', 'seen', 'videoId']);
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const isGuid = (value: unknown): boolean => typeof value === 'string' && GUID.test(value);
+const isOptional = (value: unknown, isIt: (value: unknown) => boolean): boolean =>
+  value === undefined || isIt(value);
 const isSeconds = (value: unknown): value is number =>
   typeof value === 'number' && value >= 0 && value <= MAX_SECONDS;
 
@@ -397,13 +400,14 @@ function isReport(body: unknown): body is ProgressReportBody {
   }
   const report = body as Record<string, unknown>;
   const onlyThese = Object.keys(report).every((key) => REPORT_KEYS.has(key));
-  const named = typeof report.launchId === 'string' && GUID.test(report.launchId);
+  const named = isGuid(report.launchId);
   return (
     onlyThese &&
     named &&
     isSeconds(report.positionSeconds) &&
     isSeconds(report.watchedSeconds) &&
-    (report.seen === undefined || Array.isArray(report.seen))
+    isOptional(report.seen, Array.isArray) &&
+    isOptional(report.videoId, isGuid)
   );
 }
 
@@ -447,7 +451,11 @@ function heldBack(
   if (body.launchId !== attempt.launchId) {
     return SUPERSEDED;
   }
-  return found.course.content?.kind === 'video' ? null : CONFLICT;
+  if (found.course.content?.kind !== 'video') {
+    return CONFLICT;
+  }
+  // A player that still shows a file the attempt no longer plays: the attempt stays as it is.
+  return isOfFile(attempt, body) ? null : ok(shown(attempt));
 }
 
 /** The video player's heartbeat. */

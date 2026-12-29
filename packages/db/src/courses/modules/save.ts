@@ -4,9 +4,10 @@ import { countsToRecord } from '../../audit-courses.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
-import { copiedIn, type CopiedModule, type NotOffered } from './library.js';
+import { recordLetGo, withoutFile } from './files.js';
+import { copiedIn, type CopiedModule, type ItemAt } from './library.js';
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
-import { allFilledIn } from './fill.js';
+import { allFilledIn, type HeldItems } from './fill.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
@@ -27,13 +28,19 @@ import { type SavedModules, type SaveModulesResult, type SaveRefusal } from './s
 
 export type { SavedModules, SaveModulesResult, SaveRefusal } from './save-types.js';
 
-type HeldItems = ReadonlyMap<string, ReadItem>;
 type HeldModule = Omit<ReadModule, 'items'> & { items: ReadItem[] };
 
 interface Ready {
   plan: ModulePlan;
   modules: IncomingModule[];
 }
+
+/** What is there, as items can be. What a course without modules plays cannot always be one. */
+const asItems = (course: CourseRow, { modules }: ReadModules): HeldModule[] =>
+  modules.map((module) => ({
+    ...module,
+    items: module.items.filter((item): item is ReadItem => course.hasModules || canBeItem(item)),
+  }));
 
 function prepare(
   current: readonly HeldModule[],
@@ -118,12 +125,15 @@ async function completed(
   { organisationId, id }: AuditActor,
   { modules: sent, mayOpenAt = overHttps }: SavedModules,
   held: HeldItems,
-): Promise<CopiedModule[] | Extract<SaveModulesResult, { at: NotOffered }>> {
+): Promise<CopiedModule[] | Extract<SaveModulesResult, { at: ItemAt }>> {
   const copied = await copiedIn(tx, organisationId, sent);
   if (!Array.isArray(copied)) {
     return { status: 'not_offered', at: copied };
   }
-  return withLiveTools(tx, { organisationId, userId: id, held }, copied, mayOpenAt);
+  const at = withoutFile(copied, held);
+  return at
+    ? { status: 'no_file', at }
+    : withLiveTools(tx, { organisationId, userId: id, held }, copied, mayOpenAt);
 }
 
 // One that was there before stays while the course is unpublished: its author can take it out.
@@ -156,7 +166,7 @@ async function saveInto(
   if (refused) {
     return { status: refused };
   }
-  const modules = current.modules.map((one) => ({ ...one, items: one.items.filter(canBeItem) }));
+  const modules = asItems(course, current);
   const held = new Map(modules.flatMap(({ items }) => items).map((i) => [i.id, i]));
   const complete = await completed(tx, actor, saved, held);
   if (!Array.isArray(complete)) {
@@ -180,6 +190,7 @@ async function saveInto(
   const written = await write(tx, course, plan, held);
   const counts = countsOf(plan);
   await recordChange(tx, actor, course.id, counts);
+  await recordLetGo(tx, actor, course.id, plan, held);
   return { status: 'saved', ...written, counts };
 }
 

@@ -66,6 +66,7 @@ describe('a course from before modules', () => {
               openIn: 'tab',
               mayRecord: false,
               pageId: null,
+              videoId: null,
               started: false,
             },
           ],

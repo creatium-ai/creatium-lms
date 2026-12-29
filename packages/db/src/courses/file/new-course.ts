@@ -40,8 +40,7 @@ export interface NewVideoFile extends ProbedVideo {
   fileName: string;
   byteSize: number;
   partSize: number;
-  completionPercent: number;
-  captions: { language: string; vtt: string }[];
+  captions: { language: string; read: () => Promise<string> }[];
 }
 
 export interface NewCourseItem {
@@ -50,6 +49,9 @@ export interface NewCourseItem {
   description: string | null;
   content: ItemContentValues;
 }
+
+/** Only an uploaded video has `videoId`, and no address. */
+type OwnContent = CourseContentValues & { videoId?: string | null };
 
 /** A whole course that is not there yet. Its files are stored already. */
 export interface CourseFromFile {
@@ -62,13 +64,14 @@ export interface CourseFromFile {
   thumbnailUrl: string | null;
   coverPhoto: string | null;
   cover?: Later<NewCoursePicture>;
-  /** What a course without modules plays, unless that is an uploaded video. */
-  content: CourseContentValues | null;
+  /** What a course without modules plays. */
+  content: OwnContent | null;
   modules: { title: string; items: NewCourseItem[] }[] | null;
   pictures: Later<NewCoursePicture>[];
   pages: Later<WrittenPage>[];
   packages: NewPackageRow[];
-  video?: NewVideoFile;
+  /** Each uploaded video once, however many lessons play it. */
+  videos: NewVideoFile[];
   /** What the company stores more with it. */
   bytes: number;
 }

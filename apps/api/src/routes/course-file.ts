@@ -7,7 +7,7 @@ import {
 } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
 import { z } from 'zod';
-import { type TakenHere } from '../course-file/check-file.js';
+import { type TakenHere } from '../course-file/check-videos.js';
 import { type Stores } from '../course-file/entries.js';
 import { type Asked, sendCourse } from '../course-file/export.js';
 import { importCourse } from '../course-file/import.js';
