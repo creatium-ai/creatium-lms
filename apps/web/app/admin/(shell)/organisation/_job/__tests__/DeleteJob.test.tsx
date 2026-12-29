@@ -1,3 +1,4 @@
+import type { JobDetail } from '@open-lms/contracts';
 import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -14,7 +15,7 @@ afterEach(() => {
 });
 
 const target = (name: string) => ({ skillId: crypto.randomUUID(), targetLevel: 3, name });
-const job = {
+const job: JobDetail = {
   id: crypto.randomUUID(),
   name: 'Dock worker',
   manual: true,
