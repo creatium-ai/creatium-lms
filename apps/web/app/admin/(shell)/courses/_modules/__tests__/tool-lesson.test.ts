@@ -37,6 +37,8 @@ describe('a new lesson in an outside tool', () => {
       content,
     });
     expect(nameOfTool(typed({ title: '' }), 'x'.repeat(300))).toHaveLength(MAX_TITLE_LENGTH);
+    const most = 'x'.repeat(MAX_TITLE_LENGTH - 1);
+    expect(nameOfTool(typed({ title: '' }), `${most}🧗`)).toBe(most);
   });
 
   it.each([
