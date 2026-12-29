@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import type { AttemptProgress, LaunchResponse } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTEMPT_ID, attemptProgress, LAUNCH_ID, launchAnswer } from '../../../../test/learning';
@@ -172,8 +173,9 @@ describe('a video session', () => {
     await remounted.play(30);
 
     const [initial, next] = vi.mocked(sendProgress).mock.calls.map(([, body]) => body);
-    expect(initial.reportSequence).toEqual(expect.any(Number));
-    expect(next.reportSequence).toBe(initial.reportSequence! + 1);
+    expect(reports()).toBe(2);
+    assert(typeof initial?.reportSequence === 'number' && next);
+    expect(next.reportSequence).toBe(initial.reportSequence + 1);
   });
 
   it('orders the pause and hide requests even when a rewind does not add watch time', async () => {
@@ -186,10 +188,11 @@ describe('a video session', () => {
     setVisibility('hidden');
 
     const [paused, hidden] = vi.mocked(sendProgress).mock.calls.map(([, body]) => body);
+    expect(reports()).toBe(2);
+    assert(typeof paused?.reportSequence === 'number' && hidden);
     expect(paused).toMatchObject({ positionSeconds: 10, watchedSeconds: 10 });
     expect(hidden).toMatchObject({ positionSeconds: 2, watchedSeconds: 10 });
-    expect(paused.reportSequence).toEqual(expect.any(Number));
-    expect(hidden.reportSequence).toBe(paused.reportSequence! + 1);
+    expect(hidden.reportSequence).toBe(paused.reportSequence + 1);
   });
 
   it('counts on from the play time the server had at launch', async () => {
@@ -530,11 +533,12 @@ describe('an API from before the parts of a video', () => {
     await player.loaded();
     await player.play(60);
     const [first, unsequenced, withoutSeen, next] = bodies();
-    expect(first.reportSequence).toEqual(expect.any(Number));
+    expect(reports()).toBe(4);
+    assert(typeof first?.reportSequence === 'number' && unsequenced && withoutSeen && next);
     expect(unsequenced.reportSequence).toBeUndefined();
     expect(withoutSeen.reportSequence).toBe(first.reportSequence);
     expect(withoutSeen.seen).toBeUndefined();
-    expect(next.reportSequence).toBe(first.reportSequence! + 1);
+    expect(next.reportSequence).toBe(first.reportSequence + 1);
   });
 
   it('keeps seen ranges when an older server refuses the sequence during an update', async () => {
@@ -544,10 +548,11 @@ describe('an API from before the parts of a video', () => {
     await player.play(60);
 
     const [reported, fallback, next] = bodies();
-    expect(reported.reportSequence).toEqual(expect.any(Number));
+    expect(reports()).toBe(3);
+    assert(typeof reported?.reportSequence === 'number' && fallback && next);
     expect(fallback.reportSequence).toBeUndefined();
     expect(fallback.seen).toEqual(reported.seen);
-    expect(next.reportSequence).toBe(reported.reportSequence! + 1);
+    expect(next.reportSequence).toBe(reported.reportSequence + 1);
     expect(next.seen).toBeDefined();
   });
 
