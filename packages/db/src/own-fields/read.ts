@@ -40,15 +40,15 @@ export async function listOwnFields(
   return { fields: rows.map(({ field }) => field), order };
 }
 
+export const isField = (organisationId: string, fieldId: string) =>
+  and(eq(owner, organisationId), eq(id, fieldId));
+
 export async function findOwnField(
   db: Database | Transaction,
   organisationId: string,
   fieldId: string,
 ): Promise<OwnFieldRow | undefined> {
-  const [field] = await db
-    .select(columns)
-    .from(ownFields)
-    .where(and(eq(owner, organisationId), eq(id, fieldId)));
+  const [field] = await db.select(columns).from(ownFields).where(isField(organisationId, fieldId));
   return field;
 }
 

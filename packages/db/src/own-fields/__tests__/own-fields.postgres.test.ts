@@ -4,7 +4,8 @@ import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgr
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { type PeopleActor } from '../../people/types.js';
-import { changeOwnField, createOwnField, deleteOwnField, orderOwnFields } from '../change.js';
+import { changeOwnField, createOwnField, orderOwnFields } from '../change.js';
+import { deleteOwnField } from '../delete.js';
 import { listOwnFields } from '../read.js';
 import { madeField, newField, RULES } from './seeds.js';
 
