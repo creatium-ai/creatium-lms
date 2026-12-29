@@ -1,4 +1,5 @@
 // The preview at every size, and in each look that a company can give its learners.
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { changeElsewhere } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
@@ -25,6 +26,14 @@ async function expectFullWidth({ main }: LearnerModulesPage): Promise<void> {
   expect(Math.abs(note - course), `note ${note} px, course ${course} px`).toBeLessThanOrEqual(1);
 }
 
+/** Side by side, and not one a little higher than the other. */
+async function expectLevel(page: Page, ...parts: Locator[]): Promise<void> {
+  const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
+  const middles = boxes.map((box) => box!.y + box!.height / 2);
+  const apart = Math.max(...middles) - Math.min(...middles);
+  expect(apart, `${middles.join(', ')} at ${page.viewportSize()?.width} px`).toBeLessThanOrEqual(1);
+}
+
 test.skip(noMockApi, 'signs in through the mock API');
 
 for (const look of ['studio', 'paper', 'atlas'] as const) {
@@ -47,6 +56,10 @@ for (const look of ['studio', 'paper', 'atlas'] as const) {
       await expect(note).toBeVisible();
       await expectFullWidth(learner);
     });
+    for (const width of [768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectLevel(page, note, learner.link('Back to the course'));
+    }
     await learner.open(LOCKED);
     await atEverySize(page, async () => {
       await expect(note).toBeVisible();
@@ -62,3 +75,19 @@ for (const look of ['studio', 'paper', 'atlas'] as const) {
     }
   });
 }
+
+test('the buttons of a course stay in one row beside its picture', async ({ page, signInAs }) => {
+  await signInAs('author');
+  await page.goto(`/admin/courses/${COURSES.divided}`);
+  const main = page.getByRole('main');
+  const look = main.getByRole('link', { name: 'See it as a learner' });
+  await expect(look).toBeVisible();
+  for (const [width, height] of [
+    [844, 390],
+    [1280, 720],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const next = main.getByRole('link', { name: 'Next: review' });
+    await expectLevel(page, next, look, main.getByRole('button', { name: /^More: / }));
+  }
+});

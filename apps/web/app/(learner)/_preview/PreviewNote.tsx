@@ -9,6 +9,8 @@ import { ActionLink } from '../../admin/_ui/parts';
 import { previewItemPath } from './paths';
 import { NOTHING_SAVED, TO_THE_COURSE } from './words';
 
+/** Its one line of words is level with the ways beside it. */
+const Level = styled(Notice)({ alignItems: 'center' });
 const Ways = styled('span')({ display: 'flex', flexWrap: 'wrap', gap: '0 16px' });
 
 interface PreviewNoteProps {
@@ -32,8 +34,8 @@ export function PreviewNote(props: PreviewNoteProps): JSX.Element {
     </Ways>
   );
   return (
-    <Notice tone="info" action={ways}>
+    <Level tone="info" action={ways}>
       {text}
-    </Notice>
+    </Level>
   );
 }
