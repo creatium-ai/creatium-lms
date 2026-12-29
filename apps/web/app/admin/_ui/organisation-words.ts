@@ -1,9 +1,13 @@
-/** What an audit record says was done to the company, its job titles or its skills. */
+/** What an audit record says was done to the company, its job titles, its skills or its own fields. */
 export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'skill.created': 'added',
   'skill.renamed': 'renamed',
   'job_role.created': 'created',
   'job_role.renamed': 'renamed',
+  'own_field.created': 'created',
+  'own_field.updated': 'changed',
+  'own_field.deleted': 'deleted',
+  'own_field.reordered': 'changed the order of the fields of',
   'organisation.created': 'created',
   'organisation.closed': 'closed',
   'organisation.reopened': 'reopened',

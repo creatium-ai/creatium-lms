@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import type { Course } from '../../../../_api/course-shape';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changeToolAction } from '../_actions/actions';
@@ -39,7 +40,7 @@ function useKnown(course: Course) {
     doubt: () => setBefore(latest.current),
     readAgain: () => {
       if (!isKnown) {
-        router.refresh();
+        refreshAfterChange(router);
       }
     },
   };
@@ -71,7 +72,7 @@ function useSend(course: Course, onSend: () => void) {
     }
     doubt();
     setIsDone(true);
-    router.refresh();
+    refreshAfterChange(router);
     return true;
   };
   const forget = () => {

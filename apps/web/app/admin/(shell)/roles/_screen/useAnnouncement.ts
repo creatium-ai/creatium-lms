@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 
 /** What a change did, and whether someone still has something to do for it. */
 export type Say = (message: string, leftToDo?: boolean) => void;
@@ -22,7 +23,7 @@ export function useAnnouncement(): Announcement {
     setSaid(message);
     setLeftToDo(left);
     setChanges((count) => count + 1);
-    router.refresh();
+    refreshAfterChange(router);
   };
   return { said, leftToDo, changes, say };
 }
