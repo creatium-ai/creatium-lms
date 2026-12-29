@@ -8,10 +8,16 @@ import { Quiet } from '../write-styles';
 import { List } from './history-styles';
 import { versionLabel, type Version } from './version-date';
 
-export function LoadFailure({ retry }: { retry: () => void }) {
+export function LoadFailure({
+  retry,
+  message = C.failed,
+}: {
+  retry: () => void;
+  message?: string;
+}) {
   return (
     <p role="alert">
-      {C.failed}{' '}
+      {message}{' '}
       <Quiet type="button" onClick={retry}>
         {WRITE_COPY.again}
       </Quiet>
@@ -40,24 +46,31 @@ function move(event: KeyboardEvent<HTMLElement>) {
 
 interface Props {
   versions: Version[] | 'loading' | 'failed';
+  saved: Version | null | 'loading' | 'failed';
+  retrySaved: () => void;
   selected: Version | null;
   choose: (version: Version | null) => void;
   retry: () => void;
   busy: boolean;
 }
 
-export function VersionList({ versions, selected, choose, retry, busy }: Props) {
+function useListFocus() {
   const list = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     list.current?.closest('[role="dialog"]')?.scrollTo?.({ top: 0 });
     list.current?.querySelector('button')?.focus();
   }, []);
+  return list;
+}
+
+export function VersionList({ versions, selected, choose, retry, busy, saved, retrySaved }: Props) {
+  const list = useListFocus();
   const row = (version: Version | null) => {
     const chosen = selected === version;
     return (
       <button
         type="button"
-        key={version?.id ?? 'now'}
+        key={version ? `${version.pageId}/${version.id}` : 'now'}
         aria-current={chosen || undefined}
         tabIndex={chosen ? 0 : -1}
         disabled={busy}
@@ -73,10 +86,12 @@ export function VersionList({ versions, selected, choose, retry, busy }: Props) 
     <List ref={list} aria-label={C.history} onKeyDown={move}>
       <div>{C.history}</div>
       {row(null)}
-      {versions === 'loading' && <Spinner label={C.loading} />}
+      {saved === 'failed' && <LoadFailure message={C.savedFailed} retry={retrySaved} />}
+      {saved && typeof saved === 'object' && row(saved)}
+      {[versions, saved].includes('loading') && <Spinner label={C.loading} />}
       {versions === 'failed' && <LoadFailure retry={retry} />}
       {Array.isArray(versions) && versions.map(row)}
-      {versions.length === 0 && <p>{C.empty}</p>}
+      {versions.length === 0 && saved === null && <p>{C.empty}</p>}
     </List>
   );
 }

@@ -5,12 +5,13 @@ import { Button, ChevronLeftIcon } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { VisuallyHidden } from '../../../../_ui/parts';
 import { VERSION_COPY as C } from '../../_copy/course-page';
-import { PAGE_CALLS, VERSION_CALLS } from '../pages-client';
+import { VERSION_CALLS } from '../pages-client';
 import { CHANGED_COPY, STATE_TEXT } from '../write-copy';
 import { Quiet, State } from '../write-styles';
 import * as S from './history-styles';
 import { Frame } from './styles';
 import type { HistoryPage } from './useHistory';
+import { useVersionList } from './useVersionList';
 import { versionLabel, type Version } from './version-date';
 import { VersionList } from './VersionList';
 import { VersionSheet } from './VersionSheet';
@@ -27,47 +28,16 @@ interface Props {
   onRestore: (version: Version, doc: PageDoc) => Promise<Trouble | null>;
 }
 
-async function listVersions({ id, savedPageId, doc }: HistoryPage): Promise<Version[] | 'failed'> {
-  const [list, saved] = await Promise.all([
-    VERSION_CALLS.list(savedPageId ?? id),
-    savedPageId ? PAGE_CALLS.read(savedPageId) : null,
-  ]);
-  if (!list.ok) {
-    return 'failed';
-  }
-  const versions = list.data.versions.sort(
-    (a, b) => Date.parse(b.writtenAt) - Date.parse(a.writtenAt),
-  );
-  if (saved?.ok && JSON.stringify(saved.data.doc) !== JSON.stringify(doc)) {
-    return [{ id: 'saved', doc: saved.data.doc }, ...versions];
-  }
-  return versions;
-}
-
 function useVersions(page: HistoryPage) {
-  const [versions, setVersions] = useState<Version[] | 'loading' | 'failed'>('loading');
+  const list = useVersionList(page);
   const [selected, setSelected] = useState<Version | null>(null);
   const [doc, setDoc] = useState<PageDoc | 'loading' | 'failed'>(page.doc);
-  useEffect(() => {
-    if (versions !== 'loading') {
-      return;
-    }
-    let left = false;
-    void listVersions(page).then((answer) => {
-      if (!left) {
-        setVersions(answer);
-      }
-    });
-    return () => {
-      left = true;
-    };
-  }, [page, versions]);
   useEffect(() => {
     if (doc !== 'loading' || !selected) {
       return;
     }
     let left = false;
-    void VERSION_CALLS.read(page.savedPageId ?? page.id, selected.id).then((answer) => {
+    void VERSION_CALLS.read(selected.pageId, selected.id).then((answer) => {
       if (!left) {
         setDoc(answer.ok ? answer.data.doc : 'failed');
       }
@@ -75,13 +45,13 @@ function useVersions(page: HistoryPage) {
     return () => {
       left = true;
     };
-  }, [page, selected, doc]);
+  }, [selected, doc]);
   const choose = (version: Version | null) => {
     setSelected(version);
     const source = version ?? page;
     setDoc('doc' in source ? source.doc : 'loading');
   };
-  return { versions, selected, doc, choose, retry: () => setVersions('loading') };
+  return { ...list, selected, doc, choose };
 }
 
 function useRestore(props: Props, { selected, doc }: ReturnType<typeof useVersions>) {
@@ -185,7 +155,7 @@ export function History(props: Props) {
       <S.Area>
         <VersionList {...list} choose={choose} busy={action.busy} />
         <VersionSheet
-          key={selected?.id}
+          key={selected && `${selected.pageId}/${selected.id}`}
           title={title}
           doc={doc}
           retry={() => list.choose(selected)}

@@ -114,15 +114,18 @@ const useKeep = (saver: Saver, { now, tell }: Now) =>
   );
 
 function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage | null) {
+  // A restore can replace the chapter and remount its editor.
+  const [note, setNote] = useState<string | null>(null);
+  const returnFocus = useRef(false);
   const current = () => {
-    const page = original ?? saver.saved;
+    const page = saver.saved ?? original;
     if (!page) {
       return null;
     }
     const { doc, options } = now.current;
-    const isCopy = saver.saved?.id !== (options.savedPageId ?? page.id);
-    const savedPageId = isCopy ? options.savedPageId : null;
-    return { ...page, ...(!isCopy && saver.saved), doc, isCopy, savedPageId };
+    const source = options.savedPageId ?? original?.id;
+    const savedPageId = source === page.id ? null : source;
+    return { ...page, doc, isCopy: !saver.saved, savedPageId };
   };
   const restored = ({ id, revision, doc }: LessonPage) => {
     saver.restored({ id, revision });
@@ -130,13 +133,14 @@ function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage |
     now.current.pageId = id;
     tell();
   };
-  // A copy made while writing is written on. Only the page itself is left alone.
-  const startCopy = ({ isCopy }: { isCopy: boolean }) => {
-    if (!isCopy) {
-      saver.startCopy();
-    }
+  return {
+    current,
+    restored,
+    note,
+    setNote,
+    returnFocus,
+    hasPage: Boolean(saver.saved ?? original),
   };
-  return { current, restored, startCopy, hasPage: Boolean(saver.saved ?? original) };
 }
 
 /** The title and the words while they are written, and keeping them. */

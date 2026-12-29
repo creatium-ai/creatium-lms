@@ -16,6 +16,7 @@ type Version = PageVersions['versions'][number] & { doc: PageDoc };
 interface RecordOfPage {
   page: LessonPage;
   writtenAt: string;
+  startedAt: number;
   authorName: string | null;
   versions: Version[];
 }
@@ -37,22 +38,26 @@ function add(token: string, actorId: string, body: unknown): Answer {
     page,
     authorName,
     writtenAt: new Date().toISOString(),
+    startedAt: Date.now(),
     versions: [],
   });
   return { status: 201, body: { id, revision: 1 } };
 }
 
-// Each mock edit represents a separate writing session.
-function save(record: RecordOfPage, revision: number, doc: PageDoc): Answer {
+// Each token owns its pages, so all saves here are by the same author.
+function save(record: RecordOfPage, { revision, doc, keepPrevious }: SavePageBody): Answer {
   const { page, versions, writtenAt, authorName } = record;
-  if (page.doc.book && !doc.book) {
-    return failure('validation_failed');
-  }
   if (page.revision !== revision) {
     return failure('page_changed');
   }
-  versions.unshift({ id: randomUUID(), writtenAt, authorName, doc: page.doc });
-  versions.splice(50);
+  if (page.doc.book && !doc.book) {
+    return failure('validation_failed');
+  }
+  if (keepPrevious || Date.now() - record.startedAt >= 30 * 60_000) {
+    versions.unshift({ id: randomUUID(), writtenAt, authorName, doc: page.doc });
+    versions.splice(50);
+    record.startedAt = Date.now();
+  }
   record.writtenAt = new Date().toISOString();
   record.page = { id: page.id, revision: revision + 1, doc };
   return ok({ id: page.id, revision: revision + 1 });
@@ -64,20 +69,20 @@ function change(record: RecordOfPage, method: string, body: unknown): Answer {
   }
   const parsed = SavePageBody.safeParse(body);
   return method === 'PUT' && parsed.success
-    ? save(record, parsed.data.revision, parsed.data.doc)
+    ? save(record, parsed.data)
     : failure('validation_failed');
 }
 
 function restore(record: RecordOfPage, version: Version, body: unknown): Answer {
   const parsed = RestorePageBody.safeParse(body);
   return parsed.success
-    ? save(record, parsed.data.revision, version.doc)
+    ? save(record, { ...parsed.data, doc: version.doc, keepPrevious: true })
     : failure('validation_failed');
 }
 
 function history(record: RecordOfPage, parts: string[], method: string, body: unknown): Answer {
   const [, section, versionId, action] = parts;
-  if (section !== 'versions' || parts.length > 4) {
+  if (section !== 'versions') {
     return failure('not_found');
   }
   if (!versionId && method === 'GET') {
@@ -109,7 +114,7 @@ export function lessonPageAnswer(req: IncomingMessage, path: string, body: unkno
   }
   const parts = path.slice(root.length + 1).split('/');
   const record = pages.get(caller.token + '/' + parts[0]);
-  if (!record) {
+  if (!record || parts.length > 4) {
     return failure('not_found');
   }
   return parts.length === 1 ? change(record, method, body) : history(record, parts, method, body);

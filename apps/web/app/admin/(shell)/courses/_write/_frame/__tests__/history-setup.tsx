@@ -43,7 +43,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-export async function show(isCopy = false, pageId: string | null = id, initial = page.doc) {
+export async function show(
+  isCopy = false,
+  pageId: string | null = id,
+  initial = page.doc,
+  savedPageId?: string,
+) {
   if (pageId) {
     answer({ ...page, doc: initial });
   }
@@ -52,6 +57,7 @@ export async function show(isCopy = false, pageId: string | null = id, initial =
     <PageWriter
       title="Climbing"
       pageId={pageId}
+      savedPageId={savedPageId}
       isCopy={isCopy}
       onWritten={onWritten}
       onLeave={vi.fn()}

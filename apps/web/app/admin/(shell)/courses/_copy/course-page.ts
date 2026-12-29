@@ -16,6 +16,7 @@ export const VERSION_COPY = {
   empty: 'No earlier versions yet. They appear here as you and your colleagues write.',
   loading: 'Loading versions',
   failed: 'The versions could not be loaded.',
+  savedFailed: 'The saved page could not be loaded.',
   plain: 'This version has no chapters. A plain page cannot replace a book.',
   lost: 'This version could not be restored. Try again.',
   restored: (when: string) => `Version from ${when} restored.`,

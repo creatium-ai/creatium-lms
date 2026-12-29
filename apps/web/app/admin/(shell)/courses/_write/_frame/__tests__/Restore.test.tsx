@@ -156,12 +156,25 @@ it('keeps the history of the page it copied, and restores into the same copy', a
   const { write } = await show(true);
   write();
   answer({ id: copy, revision: 1 });
-  await choose();
+  answer({ versions: [] });
+  answer({ versions: [version] });
+  answer(page);
+  await open();
+  await screen.findByText('Mina');
+  answer({ doc: doc('Earlier words') });
+  press(/Mina/);
+  await screen.findByText('Earlier words');
   expect(send.mock.calls.some(([url]) => url === `${root}/${id}/versions`)).toBe(true);
   answer({ id: copy, revision: 2 });
+  answer({ id: copy, revision: 2, doc: doc('Earlier words') });
   press(restore);
   expect((await body()).textContent).toBe('Earlier words');
   press('Done');
-  await waitFor(() => expect(send.mock.lastCall?.[0]).toBe(`${root}/${copy}`));
-  expect(send.mock.lastCall?.[1]).toMatchObject({ method: 'PUT' });
+  expect(send).toHaveBeenCalledWith(
+    `${root}/${copy}`,
+    expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ revision: 1, doc: doc('Earlier words'), keepPrevious: true }),
+    }),
+  );
 });

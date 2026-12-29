@@ -67,8 +67,8 @@ async function call<T>(
 export const PAGE_CALLS = {
   read: (pageId: string) => call('GET', `${PAGES}/${pageId}`, LessonPage),
   add: (doc: PageDoc) => call('POST', PAGES, SavedPage, { doc }),
-  save: ({ id, revision }: SavedPage, doc: PageDoc) =>
-    call('PUT', `${PAGES}/${id}`, SavedPage, { revision, doc }),
+  save: ({ id, revision }: SavedPage, doc: PageDoc, keepPrevious?: boolean) =>
+    call('PUT', `${PAGES}/${id}`, SavedPage, { revision, doc, keepPrevious }),
 };
 export type PageCalls = typeof PAGE_CALLS;
 

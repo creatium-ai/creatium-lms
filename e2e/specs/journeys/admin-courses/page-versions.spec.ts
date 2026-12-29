@@ -1,10 +1,11 @@
-import type { Locator } from '@playwright/test';
+import type { APIRequestContext, Locator } from '@playwright/test';
+import { LessonPage } from '@open-lms/contracts';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
 import { addWrittenLesson } from '../../../helpers/written-page';
 import { COURSES } from '../../../mock-api/courses-data';
-import { PEOPLE } from '../../../mock-api/personas';
+import { MOCK_API_PORT, PEOPLE } from '../../../mock-api/personas';
 import { ModulesPage } from '../../../pages/modules-page';
 import { PageWriter } from '../../../pages/page-writer';
 
@@ -17,6 +18,15 @@ const chapters = [
   { action: 'Add chapter', number: '2', title: 'Hill', text: 'Climb the hill.' },
   { action: 'Add subchapter', number: '2.1', title: 'Summit', text: 'Look for the tower.' },
 ] as const;
+
+// Start a separate writing session without waiting half an hour between edits.
+async function keepVersion(request: APIRequestContext, token: string, pageId: string) {
+  const url = `http://localhost:${MOCK_API_PORT}/lesson-pages/${pageId}`;
+  const headers = { authorization: `Bearer ${token}` };
+  const { revision, doc } = LessonPage.parse(await (await request.get(url, { headers })).json());
+  const response = await request.put(url, { headers, data: { revision, doc, keepPrevious: true } });
+  expect(response.ok()).toBe(true);
+}
 
 async function checkLayout(writer: PageWriter, list: Locator) {
   const page = list.page();
@@ -95,7 +105,7 @@ test('an author restores a saved page and later its chapters from version histor
   await page.setViewportSize({ width, height: 844 });
   const token = await signInAs('author');
   const courseId = COURSES.divided;
-  const { title } = await addWrittenLesson(page, request, {
+  const { title, pageId } = await addWrittenLesson(page, request, {
     token,
     courseId,
     title: 'Navigation',
@@ -105,6 +115,7 @@ test('an author restores a saved page and later its chapters from version histor
   const writer = new PageWriter(page);
   const file = writer.button(isMobile ? 'Menu' : 'File');
   const edit = () => modules.choose(modules.itemMenu(title), 'Change');
+  await keepVersion(request, token, pageId);
   await modules.open(courseId);
   await edit();
   await expect(writer.words).toHaveText(oldRoute);
@@ -114,6 +125,7 @@ test('an author restores a saved page and later its chapters from version histor
   await previewPrevious(writer, file, newRoute);
   await writer.button('Back to editing').click();
   await writeBook(writer);
+  await keepVersion(request, token, pageId);
   await edit();
   await restoreBook(writer, file);
 });

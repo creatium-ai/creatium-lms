@@ -44,7 +44,10 @@ async function restore(
   if (page.isCopy) {
     return 'copy';
   }
-  const saved = await VERSION_CALLS.restore(page, version.id);
+  const saved =
+    version.pageId === page.id
+      ? await VERSION_CALLS.restore(page, version.id)
+      : await PAGE_CALLS.save(page, doc, true);
   if (!saved.ok) {
     if (saved.code === 'conflict') {
       return 'copy';
@@ -59,44 +62,43 @@ async function restore(
   return read.data.revision === saved.data.revision ? read.data : 'changed';
 }
 
-function useReturnFocus(open: Open | null) {
+function useReturnFocus(open: Open | null, back: React.RefObject<boolean>) {
   const header = useRef<HTMLElement>(null);
-  const back = useRef(false);
   useLayoutEffect(() => {
     if (open) {
       back.current = true;
-    } else if (back.current) {
+    } else if (back.current && header.current) {
       back.current = false;
       const compact = window.matchMedia?.('(max-width: 799.95px)').matches;
       const trigger = compact ? 'button[data-compact]' : 'button:first-child';
-      header.current?.querySelector<HTMLButtonElement>(`nav > ${trigger}`)?.focus();
+      header.current.querySelector<HTMLButtonElement>(`nav > ${trigger}`)?.focus();
     }
-  }, [open]);
+  });
   return header;
 }
 
 function useRestoredNote({ writing }: WritingScreenProps, editor: Editor | null) {
-  const [note, setNote] = useState<string | null>(null);
+  const { note, setNote } = writing.history;
   useEffect(() => {
     const clear = () => setNote(null);
     editor?.on('update', clear);
     return () => {
       editor?.off('update', clear);
     };
-  }, [editor]);
+  }, [editor, setNote]);
   useEffect(() => {
     if (note && writing.state !== 'waiting') {
       const timer = window.setTimeout(() => setNote(null), 5000);
       return () => window.clearTimeout(timer);
     }
-  }, [note, writing.state]);
+  }, [note, writing.state, setNote]);
   return { note: writing.state === 'waiting' ? null : note, setNote };
 }
 
 function useOpenHistory(props: WritingScreenProps, editor: Editor | null) {
   const { writing } = props;
   const [open, setOpen] = useState<Open | null>(null);
-  const header = useReturnFocus(open);
+  const header = useReturnFocus(open, writing.history.returnFocus);
   const { note, setNote } = useRestoredNote(props, editor);
   const close = () => setOpen(null);
   const show = async () => {
@@ -111,6 +113,21 @@ function useOpenHistory(props: WritingScreenProps, editor: Editor | null) {
   return { open, header, note, setNote, close, show };
 }
 
+function loadRestored(
+  writing: WritingScreenProps['writing'],
+  editor: Editor,
+  result: LessonPage | 'copy',
+  next: PageDoc,
+) {
+  if (result === 'copy') {
+    writing.saver.startCopy();
+  } else {
+    writing.history.restored({ ...result, doc: next });
+  }
+  const part = writing.load(next, result === 'copy');
+  editor.commands.setContent(part.content.length ? part : '', { emitUpdate: false });
+}
+
 export function useHistory(props: WritingScreenProps, editor: Editor | null) {
   const { writing, packing, onReread } = props;
   const { open, header, note, setNote, close, show } = useOpenHistory(props, editor);
@@ -118,18 +135,14 @@ export function useHistory(props: WritingScreenProps, editor: Editor | null) {
     if (!open || !editor) {
       return 'failed' as const;
     }
-    const result = await restore(open.page, version, doc, writing.saver);
+    const packed = packing?.has === true;
+    const source = version.pageId === open.page.id ? doc : placed(doc, packed);
+    const result = await restore(open.page, version, source, writing.saver);
     if (result === 'changed' || result === 'failed') {
       return result;
     }
-    const next = placed(result === 'copy' ? doc : result.doc, packing?.has === true);
-    if (result === 'copy') {
-      writing.history.startCopy(open.page);
-    } else {
-      writing.history.restored({ ...result, doc: next });
-    }
-    const part = writing.load(next, result === 'copy');
-    editor.commands.setContent(part.content.length ? part : '', { emitUpdate: false });
+    const next = placed(result === 'copy' ? doc : result.doc, packed);
+    loadRestored(writing, editor, result, next);
     setNote(restoredMessage(version));
     close();
     return null;

@@ -54,26 +54,32 @@ beforeEach(() => {
     .mockImplementation((_, body) =>
       Promise.resolve({ kind: 'modules', modules: savedModules(body as SaveModulesBody) }),
     );
+  let current = { id: copy, revision: 1, doc: doc('Draft words') };
+  const put = (url: RequestInfo | URL, init: RequestInit) => {
+    if (url === `${root}/${id}`) {
+      return Response.json({ error: { code: 'conflict' } }, { status: 409 });
+    }
+    current = { ...current, revision: 2, doc: JSON.parse(String(init.body)).doc };
+    return Response.json({ id: copy, revision: 2 });
+  };
   send.mockImplementation(async (url, init) => {
     if (url === root) {
       return Response.json({ id: copy, revision: 1 });
     }
     if (init?.method === 'PUT') {
-      return url === `${root}/${id}`
-        ? Response.json({ error: { code: 'conflict' } }, { status: 409 })
-        : Response.json({ id: copy, revision: 2 });
+      return put(url, init);
     }
     if (url === `${root}/${id}`) {
       return Response.json(page);
     }
     if (url === `${root}/${copy}`) {
-      return Response.json({ id: copy, revision: 1, doc: doc('Draft words') });
+      return Response.json(current);
     }
     if (url === `${root}/${id}/versions/${version.id}`) {
       return Response.json({ doc: doc('Earlier words') });
     }
     if (String(url).endsWith('/versions')) {
-      return Response.json(versions);
+      return Response.json(url === `${root}/${copy}/versions` ? { versions: [] } : versions);
     }
     return Response.json({}, { status: 404 });
   });
@@ -104,7 +110,7 @@ async function write() {
 async function history() {
   await edit();
   await open();
-  await screen.findByText('Mina');
+  await screen.findByText(/Mina|No earlier versions/);
   return send.mock.calls.filter(([url]) => String(url).endsWith('/versions')).at(-1)?.[0];
 }
 
@@ -119,7 +125,7 @@ it('reopens the saved history after Done and shows the draft under Now', async (
   expect(screen.getByText('Draft words')).toBeTruthy();
 });
 
-it('restores a saved version into the existing draft as an ordinary edit', async () => {
+it('restores a saved version into the existing draft and keeps its previous words', async () => {
   await write();
   await history();
   press(/Mina/);
@@ -128,11 +134,11 @@ it('restores a saved version into the existing draft as an ordinary edit', async
   press(restore);
   expect((await body()).textContent).toBe('Earlier words');
   await done();
-  expect(send).toHaveBeenLastCalledWith(
+  expect(send).toHaveBeenCalledWith(
     `${root}/${copy}`,
     expect.objectContaining({
       method: 'PUT',
-      body: JSON.stringify({ revision: 1, doc: doc('Earlier words') }),
+      body: JSON.stringify({ revision: 1, doc: doc('Earlier words'), keepPrevious: true }),
     }),
   );
   expect(send.mock.calls.some(([url]) => String(url).endsWith('/restore'))).toBe(false);
@@ -158,4 +164,5 @@ it('keeps the history through a reload and switches it when the course is saved'
   view.unmount();
   show(savedModules(sent));
   expect([before, await history()]).toEqual([`${root}/${id}/versions`, `${root}/${copy}/versions`]);
+  await screen.findByText(/No earlier versions/);
 });

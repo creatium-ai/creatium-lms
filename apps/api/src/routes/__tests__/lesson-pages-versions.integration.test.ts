@@ -51,6 +51,18 @@ it('restores as a new save even for the same author, and can undo it', async () 
   expect((await first.call('get', page)).body.doc).toEqual(pageDoc('Now'));
 });
 
+it('lets the same author undo a replacement save with ordinary save permissions', async () => {
+  const { page, list } = await written();
+  const body = { revision: 3, doc: pageDoc('Published'), keepPrevious: true };
+  expect((await (await w.actor()).call('put', page, body)).status).toBe(403);
+  expect((await second.call('put', page, body)).status).toBe(200);
+  const { versions } = PageVersions.parse((await second.call('get', list)).body);
+  expect(versions).toHaveLength(2);
+  const undo = list + '/' + versions[0].id + '/restore';
+  expect((await second.call('post', undo, { revision: 4 })).status).toBe(200);
+  expect((await second.call('get', page)).body.doc).toEqual(pageDoc('Now'));
+});
+
 it('requires permission, company and the exact page on each route', async () => {
   const { list, one, restore, version } = await written();
   const check = async (actor: Actor, status: number) => {

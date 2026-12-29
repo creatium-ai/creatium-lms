@@ -61,6 +61,18 @@ it('previews both chapters and edits the restored second chapter at the restored
   expect((await body()).textContent).toBe('Earlier first');
 });
 
+it('keeps the restore announcement and focus when the open chapter disappears', async () => {
+  const earlier = book('Earlier', 'c');
+  await fromSecond(earlier);
+  await screen.findByText('Earlier second');
+  answer({ id, revision: 4 });
+  answer({ id, revision: 4, doc: earlier });
+  press(restore);
+  expect((await body()).textContent).toBe('Earlier first');
+  expect(document.activeElement).toBe(button('File'));
+  expect(screen.getByText(/Version from .* restored\./).getAttribute('role')).toBe('status');
+});
+
 it('copies every chapter and opens the first when the selected chapter is absent', async () => {
   const earlier = book('Earlier', 'c');
   await fromSecond(earlier, true);

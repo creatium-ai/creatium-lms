@@ -31,6 +31,7 @@ export async function addWrittenItem(
 
 export interface WrittenLesson {
   title: string;
+  pageId: string;
   /** Another admin puts a package into the page. The mock API then says it plays one. */
   packBehind: () => Promise<string>;
 }
@@ -71,5 +72,5 @@ export async function addWrittenLesson(
     return saved.modules[0]?.items.at(-1)?.id ?? '';
   };
   await put('page');
-  return { title, packBehind: () => put('scorm') };
+  return { title, pageId, packBehind: () => put('scorm') };
 }
