@@ -3,7 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { type PeopleActor } from '../../people/types.js';
-import { changeOwnField, createOwnField, deleteOwnField, orderOwnFields } from '../change.js';
+import { changeOwnField, createOwnField, orderOwnFields } from '../change.js';
+import { deleteOwnField } from '../delete.js';
 import { listOwnFields } from '../read.js';
 import { madeField, newField, RULES } from './seeds.js';
 
@@ -79,7 +80,7 @@ describe('making a field again after a lost answer', () => {
     const first = await create(given);
     const id = first.ok ? first.field.id : '';
     const other = await seedActor(t.db, actor.organisationId, 'admin');
-    expect(await deleteOwnField(t.db, other, id, 0)).toBe('deleted');
+    expect(await deleteOwnField(t.db, other, id, 0)).toEqual({ ok: true });
     expect(await create(given)).toEqual({ ok: false, refused: 'deleted_meanwhile' });
     expect(await listed()).toEqual([]);
     expect(await said(id)).toHaveLength(2);
@@ -301,9 +302,10 @@ describe('deleting a field', () => {
       options: ['A'],
     });
     await change(id, { revision: 0, managersSee: true });
-    expect(await deleteOwnField(t.db, actor, id, 0)).toBe('changed');
-    expect(await deleteOwnField(t.db, actor, id, 1)).toBe('deleted');
-    expect(await deleteOwnField(t.db, actor, id, 1)).toBe('not_found');
+    const remove = (revision: number) => deleteOwnField(t.db, actor, id, revision);
+    expect(await remove(0)).toEqual({ ok: false, refused: 'changed' });
+    expect(await remove(1)).toEqual({ ok: true });
+    expect(await remove(1)).toEqual({ ok: false, refused: 'not_found' });
     expect(await listed()).toEqual([]);
     expect((await said(id)).at(-1)).toEqual(['own_field.deleted', { name: 'Cost center' }]);
   });
@@ -313,7 +315,7 @@ it('nobody reaches the fields of another company', async () => {
   const field = await madeField(t.db, stranger, { kind: 'choice', options: ['A'] });
   const refused = { ok: false, refused: 'not_found' };
   expect(await change(field.id, { revision: 0, name: 'Mine' })).toEqual(refused);
-  expect(await deleteOwnField(t.db, actor, field.id, 0)).toBe('not_found');
+  expect(await deleteOwnField(t.db, actor, field.id, 0)).toEqual(refused);
   expect(await listed()).toEqual([]);
   expect(await listed(stranger)).toEqual([field]);
 });

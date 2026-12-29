@@ -66,13 +66,26 @@ export type OwnFieldRefusal =
   | 'not_a_list'
   | 'no_such_option'
   | 'option_taken'
+  /** People have a value in it. */
+  | 'in_use'
+  /** People have one of the choices that are left out. */
+  | 'option_in_use'
   | 'busy';
+
+/** A field, or a choice, and how many people have it. */
+export interface InUse {
+  name: string;
+  people: number;
+}
 
 export interface OwnFieldRefused {
   ok: false;
   refused: OwnFieldRefusal;
+  /** For the two that are in use, the most used first. */
+  inUse?: InUse[];
 }
 export type OwnFieldOutcome = { ok: true; field: OwnFieldRow } | OwnFieldRefused;
+export type OwnFieldDeletion = { ok: true } | OwnFieldRefused;
 /** The fields of a company, and what stands for them and their order. */
 export interface OwnFieldsInOrder {
   fields: OwnFieldRow[];
