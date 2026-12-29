@@ -135,8 +135,9 @@ function DirectoryForm(props: FormProps): JSX.Element {
   return (
     <S.Form onSubmit={submitLink(form, changes)} noValidate aria-label="Directory group">
       <S.Small>
-        When people sign in, their directory groups decide whether they get this group’s courses and
-        learning paths. People added by hand or through SCIM stay.
+        People in the directory group join this group when they sign in, and get its courses and
+        learning paths. They leave it when they leave the directory group. People added by hand or
+        through SCIM stay.
       </S.Small>
       <DirectoryField form={form} busy={busy} />
       <SavedByOthers what="directory link" theirs={form.theirs} />

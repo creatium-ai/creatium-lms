@@ -1,15 +1,21 @@
 import {
   ASSIGN_FILE_LIMITS,
   type AssignFileCheckResponse,
+  type AssignFileNote,
   type AssignFileOutcome,
   type AssignFileRow,
 } from '@open-lms/contracts';
 import { courseEmailsOn, type Database } from '@open-lms/db';
 import { type RawBody } from '../http/raw-body.js';
 import { readUpload } from '../people/import/body.js';
+import { assignmentsOf, seenKey } from './assignments.js';
 import { type Judged } from './judge.js';
 import { readFile } from './lines.js';
-import { howMany, weighLines } from './weigh.js';
+import { countsOf, weighLines } from './weigh.js';
+
+const UNUSED = new Set<AssignFileNote>(['keeps_days', 'keeps_end']);
+const hasUnusedDay = ({ notes, earlierDue }: Judged): boolean =>
+  earlierDue !== null || notes.some((note) => UNUSED.has(note));
 
 const rowOf = ({ line, person, course, ...rest }: Judged): AssignFileRow => ({
   line: line.line,
@@ -25,16 +31,14 @@ const rowOf = ({ line, person, course, ...rest }: Judged): AssignFileRow => ({
   notes: rest.notes,
 });
 
-// Nobody is given back a course unseen, and nothing is left out unsaid.
-const ALWAYS_SHOWN: readonly AssignFileOutcome[] = ['refused', 'returns'];
-const MAY_BE_LEFT_OUT: readonly AssignFileOutcome[] = ['also', 'new', 'existing'];
-
+/** In the order of the file: every refused line, then every one that gives a course back. */
 function shownOf(judged: readonly Judged[]): Judged[] {
-  const those = (outcomes: readonly AssignFileOutcome[]): Judged[] =>
-    outcomes.flatMap((outcome) => judged.filter((one) => one.outcome === outcome));
-  const always = those(ALWAYS_SHOWN);
+  const those = (...outcomes: AssignFileOutcome[]): Judged[] =>
+    judged.filter(({ outcome }) => outcomes.includes(outcome));
+  // Nobody is given back a course unseen, and nothing is left out unsaid.
+  const always = [...those('refused'), ...those('returns')];
   const room = Math.max(0, ASSIGN_FILE_LIMITS.rowsShown - always.length);
-  return [...always, ...those(MAY_BE_LEFT_OUT).slice(0, room)];
+  return [...always, ...[...those('new', 'also'), ...those('existing')].slice(0, room)];
 }
 
 /** What saving this file would do. */
@@ -43,21 +47,19 @@ export async function checkAssignFile(
   organisationId: string,
   raw: RawBody,
 ): Promise<AssignFileCheckResponse> {
-  const file = readFile(await readUpload(raw, ASSIGN_FILE_LIMITS.bytes));
+  const bytes = await readUpload(raw, ASSIGN_FILE_LIMITS.bytes);
+  const file = readFile(bytes);
   const judged = await weighLines(db, organisationId, file);
+  const courseEmails = await courseEmailsOn(db, organisationId);
   const shown = shownOf(judged);
   return {
     encoding: file.encoding,
     ignoredColumns: file.ignoredColumns,
-    counts: {
-      new: howMany(judged, 'new'),
-      returns: howMany(judged, 'returns'),
-      also: howMany(judged, 'also'),
-      existing: howMany(judged, 'existing'),
-      refused: howMany(judged, 'refused'),
-    },
-    courseEmails: await courseEmailsOn(db, organisationId),
+    counts: countsOf(judged),
+    daysNotUsed: judged.filter(hasUnusedDay).length,
+    courseEmails,
     rows: shown.map(rowOf),
     rowsLeftOut: judged.length - shown.length,
+    ...(assignmentsOf(judged).length > 0 && { seen: seenKey(bytes, judged, courseEmails) }),
   };
 }

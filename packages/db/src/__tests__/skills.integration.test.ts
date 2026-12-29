@@ -121,11 +121,11 @@ describe('managing company skills', () => {
     expect(await saveSkill(t.db, actor, 'editing', writing)).toBe('name_taken');
     expect(await saveSkill(t.db, actor, 'Reading', other)).toBe('not_found');
     expect(await listSkills(t.db, organisationId, 1)).toEqual({
-      items: [{ ...editing, titleCount: 0 }],
+      items: [{ ...editing, titleCount: 0, assessmentCount: 0 }],
       next: editing,
     });
     expect(await listSkills(t.db, organisationId, 1, editing)).toEqual({
-      items: [{ id: writing, name: 'Writing', titleCount: 0 }],
+      items: [{ id: writing, name: 'Writing', titleCount: 0, assessmentCount: 0 }],
       next: null,
     });
   });

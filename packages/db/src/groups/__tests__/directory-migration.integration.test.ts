@@ -7,7 +7,7 @@ import { MIGRATIONS_FOLDER, openTestDb, seedOrganisation } from '../../__tests__
 afterAll(removeMigrationFolders);
 
 it('preserves old groups and accepts writes from a server that knows no directory paths', async () => {
-  const t = await openTestDb(migrationsUpTo('0093_lti_deep_linking'));
+  const t = await openTestDb(migrationsUpTo('0095_desktop_app'));
   try {
     const org = await seedOrganisation(t.db);
     const oldInsert = (name: string) =>

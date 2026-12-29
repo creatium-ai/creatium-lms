@@ -67,7 +67,15 @@ describe('adding to the library', () => {
     await addItem({ ...PAGE, activity: 'assessment', openIn: 'frame' });
     expect(sent()?.content).toMatchObject({ activity: 'assessment', openIn: 'frame' });
   });
+});
 
+it('accepts an empty skill list from an older link form without sending it', async () => {
+  const form = { ...PAGE, activity: 'assessment', skillIds: [] };
+  expect(await addItem(form, [form])).toMatchObject({ kind: 'added' });
+  expect(sent()?.content).not.toHaveProperty('skillIds');
+});
+
+describe('content fields', () => {
   it('sends a video with its length, or without one', async () => {
     await addItem({ ...VIDEO, minutes: '2', seconds: '5' });
     expect(sent()?.content).toMatchObject({ kind: 'video', durationSeconds: 125 });
@@ -89,7 +97,9 @@ describe('adding to the library', () => {
     await addItem({ ...PAGE, targetId: 'sales-1', minutes: 'x' });
     expect(sent()?.content).not.toHaveProperty('targetId');
   });
+});
 
+describe('invalid library items', () => {
   it.each([
     ['no link', { ...PAGE, url: '' }, { url: ITEM_ERRORS.url }],
     ['a script', { ...PAGE, url: 'javascript:alert(1)' }, { url: ITEM_ERRORS.url }],
@@ -121,7 +131,9 @@ describe('adding to the library', () => {
     expect(await addItem({ ...PAGE, kind: 'scorm' })).toEqual({ kind: 'failed', requestId: null });
     expect(addLibraryItem).not.toHaveBeenCalled();
   });
+});
 
+describe('failed library requests', () => {
   it('puts a refusal of the API on the field it names', async () => {
     vi.mocked(addLibraryItem).mockResolvedValue({
       ok: false,

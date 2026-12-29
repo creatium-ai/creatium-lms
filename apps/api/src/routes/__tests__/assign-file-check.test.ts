@@ -161,6 +161,7 @@ describe('checking a file', () => {
 
     expect(said(answer)).toEqual({ 2: 'existing', 3: 'existing' });
     expect(answer.rows.map(({ notes }) => notes)).toEqual([[], ['keeps_days']]);
+    expect(answer.daysNotUsed).toBe(1);
   });
 
   it('keeps an end that a course of a group has, and holds the due date against it', async () => {
@@ -173,7 +174,23 @@ describe('checking a file', () => {
       csv(`ana@example.test,A,,${dayFromNow(20)}`, `ana@example.test,B,${dayFromNow(11)},`),
     );
     expect(said(answer)).toEqual({ 2: 'also', 3: 'due_after_end' });
-    expect(answer.rows.at(-1)).toMatchObject({ ends: null, notes: ['keeps_days'] });
+    expect(answer.rows.at(-1)).toMatchObject({ ends: null, notes: ['keeps_end'] });
+    expect(answer.daysNotUsed).toBe(1);
+  });
+
+  it('has what it assigns in the order of the file, whichever way they have it now', async () => {
+    const ana = await person('ana@example.test');
+    await person('ben@example.test');
+    const fire = await seedCourse(w.db, org, { title: 'Fire' });
+    await seedCourse(w.db, org, { title: 'Water' });
+    await give(ana, fire, { byHand: false });
+    const file = csv('ben@example.test,Fire', 'ana@example.test,Fire', 'ben@example.test,Water');
+    const { rows } = await check(file);
+    expect(rows.map(({ line, outcome }) => [line, outcome])).toEqual([
+      [2, 'new'],
+      [3, 'also'],
+      [4, 'new'],
+    ]);
   });
 
   it('says what is good to know', async () => {
@@ -305,7 +322,7 @@ describe('checking a file', () => {
     ]);
     const [later, sooner] = [dayFromNow(20), dayFromNow(5)];
 
-    const { rows } = await check(
+    const { rows, daysNotUsed } = await check(
       csv(
         `ana@example.test,Fire,${later},`,
         `ben@example.test,Fire,${sooner},`,
@@ -315,6 +332,7 @@ describe('checking a file', () => {
     );
 
     expect(rows.map(({ outcome }) => outcome)).toEqual(Array(4).fill('also'));
+    expect(daysNotUsed).toBe(1);
     expect(rows.map(({ due, earlierDue }) => [due, earlierDue])).toEqual([
       [later, early],
       [sooner, null],

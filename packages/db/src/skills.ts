@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { assessmentCount } from './assessment-skills.js';
 import { recordAudit, type AuditActor } from './audit.js';
 import { changeByHand } from './change-by-hand.js';
 import { faultOf } from './db-fault.js';
@@ -16,11 +17,15 @@ export async function listSkills(
   organisationId: string,
   limit: number,
   after?: SkillRow,
-): Promise<{ items: (SkillRow & { titleCount: number })[]; next: SkillRow | null }> {
+): Promise<{
+  items: (SkillRow & { titleCount: number; assessmentCount: number })[];
+  next: SkillRow | null;
+}> {
   const key = sql`lower(${skills.name})`;
   const items = await db
     .select({
       ...fields,
+      assessmentCount,
       titleCount: db.$count(
         roleSkillTargets,
         and(

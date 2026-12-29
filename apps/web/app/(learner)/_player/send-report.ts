@@ -4,27 +4,38 @@ import type { LessonCalls } from '../_course/calls';
 import type { ReportFigures } from './report-figures';
 
 const BAD_REQUEST = 400;
+// A remounted session can keep its launch ID. A page reload obtains a fresh one.
+let lastSequence = 0;
 
 /**
- * Sends the reports of one launch. An API from before the parts of a video refuses them as a bad
- * request, which happens for a moment while a site is updated. It gets the same report without
- * them, and so does every later one: all play time counts then, as it did before.
+ * Sends the reports of one launch. During an update, retry a refusal without the sequence before
+ * discarding the watched ranges. An API too old for ranges gets every later report without them.
  */
 export function reportSender(
-  { launchId, attempt }: LaunchResponse,
+  { launchId, attempt, supportsReportSequence }: LaunchResponse,
   { sendProgress }: Pick<LessonCalls, 'sendProgress'>,
 ) {
   let knowsSeen = true;
-  const post = (report: ReportFigures) => sendProgress(attempt.attemptId, { launchId, ...report });
-  return async ({ seen, ...figures }: ReportFigures): Promise<ClientResult<AttemptProgress>> => {
-    if (!knowsSeen || seen === undefined) {
-      return post(figures);
+  const post = async (report: ReportFigures, reportSequence: number | undefined) => {
+    const body = { launchId, ...report };
+    if (reportSequence !== undefined) {
+      const result = await sendProgress(attempt.attemptId, { ...body, reportSequence });
+      if (result.ok || result.failure.status !== BAD_REQUEST) {
+        return result;
+      }
     }
-    const result = await post({ ...figures, seen });
+    return sendProgress(attempt.attemptId, body);
+  };
+  return async ({ seen, ...figures }: ReportFigures): Promise<ClientResult<AttemptProgress>> => {
+    const reportSequence = supportsReportSequence ? ++lastSequence : undefined;
+    if (!knowsSeen || seen === undefined) {
+      return post(figures, reportSequence);
+    }
+    const result = await post({ ...figures, seen }, reportSequence);
     if (result.ok || result.failure.status !== BAD_REQUEST) {
       return result;
     }
     knowsSeen = false;
-    return post(figures);
+    return post(figures, reportSequence);
   };
 }
