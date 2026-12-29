@@ -56,8 +56,40 @@ test('shared names include the host and unnamed sites use just the host', () => 
   assert.equal(siteLabel(first, sites), 'one.example');
   assert.equal(siteLabel(second, sites), 'School');
   first.name = 'School';
-  assert.equal(siteLabel(first, sites), 'one.example · School');
-  assert.equal(siteLabel(second, sites), 'two.example:8443 · School');
+  for (const address of ['https://two.example:8443/home', 'https://one.example/other']) {
+    second.address = address;
+    for (const site of sites) {
+      assert.ok(siteLabel(site, sites).includes(site.address));
+      assert.ok(siteLabel(site, sites).includes(site.name));
+    }
+  }
+});
+
+test('a signed-out title leaves room for the company name', () => {
+  const data = { address: 'https://learn.example/', name: undefined };
+  let title = 'Home · Your LMS';
+  const page = Object.assign(new EventEmitter(), {
+    getURL: () => data.address,
+    getTitle: () => title,
+  });
+  const names = [];
+  watchName({ webContents: page, setTitle() {} }, data, () => names.push(data.name));
+  title = 'Home · First school';
+  page.emit('page-title-updated');
+  assert.deepEqual(names, ['First school']);
+});
+
+test('a redirected learner title leaves the saved company unnamed until confirmed', () => {
+  const data = { address: 'https://learn.example/first', name: undefined };
+  const page = Object.assign(new EventEmitter(), {
+    getURL: () => 'https://learn.example/learner',
+    getTitle: () => 'Home · Second school',
+  });
+  let title;
+  const win = { webContents: page, setTitle: (value) => (title = value) };
+  watchName(win, data, () => {});
+  assert.equal(title, 'Second school · learn.example');
+  assert.equal(data.name, undefined);
 });
 
 test('keeps the last learner name and leaves hosted sign-in titles alone', () => {
@@ -74,9 +106,11 @@ test('keeps the last learner name and leaves hosted sign-in titles alone', () =>
   page.getTitle = () => 'Home · School';
   page.emit('page-title-updated');
   page.emit('did-finish-load');
+  assert.equal(win.title, 'School · one.example');
   page.getTitle = () => 'Lesson · A\u2067B';
   page.emit('page-title-updated');
-  assert.equal(win.title, 'School · one.example');
+  assert.equal(data.name, 'School');
+  assert.equal(win.title, 'one.example');
   page.getURL = () => 'https://accounts.example/';
   page.getTitle = () => 'Sign in · Accounts';
   win.setTitle('accounts.example');

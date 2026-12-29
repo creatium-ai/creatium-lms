@@ -6,6 +6,7 @@ export const TOOL_FIELDS: Readonly<Record<string, string>> = {
   jwksUrl: 'key address',
   publicJwk: 'public key',
   targetLinkUri: 'launch address',
+  deepLinkUrl: 'content picker address',
   custom: 'custom settings',
   allowedFields: 'what it may know about learners',
 };

@@ -3,6 +3,7 @@
 import { Button, Dialog, type DialogCloseReason } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import type { SentInvites } from '../_actions/invites';
 import * as C from '../_copy/invites';
 import { InviteFields } from './InviteFields';
@@ -54,7 +55,7 @@ function useResultsStep(onClose: () => void) {
   };
   const done = (): void => {
     onClose();
-    router.refresh();
+    refreshAfterChange(router);
   };
   return { answer, show, rows, setRows, heading, done };
 }

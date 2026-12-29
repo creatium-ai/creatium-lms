@@ -8,7 +8,6 @@ import { renderInTheme } from '../../../../../../test/render';
 import { saveModulesAction } from '../../_actions/actions';
 import { NEW_COPY } from '../../_new/new-copy';
 import { lookAt } from '../../_package/look';
-import { PACKAGE_COPY } from '../../_package/package-copy';
 import { sendPackage } from '../../_package/send';
 import { CONTENT_COPY as C } from '../content-copy';
 import { ContentScreen } from '../ContentScreen';
@@ -132,7 +131,7 @@ describe('a draft whose page is read again, and is published by then', () => {
     rerender(page(true));
     await press(E.addItemTo('Practice'));
     await press(/^SCORM or cmi5/);
-    expect(said()).toContain(PACKAGE_COPY.published);
+    expect(said()).toContain(E.uploadLive);
   });
 });
 

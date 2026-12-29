@@ -1,9 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
+import { seedModule } from '../../__tests__/module-seeds.js';
 import { PART } from '../../__tests__/video-seeds.js';
 import { type AuditActor } from '../../audit.js';
 import { companyStorageBytes } from '../../company-storage.js';
+import { type PackageTarget } from '../../courses/modules/packages.js';
 import { deleteCourse } from '../../courses/delete.js';
 import { restoreCourse } from '../../courses/restore.js';
 import * as schema from '../../schema.js';
@@ -17,7 +19,7 @@ import {
   startVideoUpload,
 } from '../uploads.js';
 
-const { auditEvents, courses, organisations, videos } = schema;
+const { auditEvents, courseItems, courses, organisations, videos } = schema;
 
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -52,8 +54,8 @@ describe.skipIf(!url)(
       const [course] = await db.insert(courses).values({ organisationId, title: 'C' }).returning();
       return course.id;
     }
-    async function completing(course = courseId): Promise<string> {
-      const upload = { courseId: course, fileName: 'a.mp4', byteSize: BYTES };
+    async function completing(course = courseId, target?: PackageTarget): Promise<string> {
+      const upload = { courseId: course, target, fileName: 'a.mp4', byteSize: BYTES };
       const started = await startVideoUpload(db, actor, upload, LIMITS);
       if (started.status !== 'started') {
         throw new Error(started.status);
@@ -136,6 +138,27 @@ describe.skipIf(!url)(
         const played = await videoOf(id);
         expect([await stateOf(videoId), played]).toEqual(
           played ? ['ready', videoId] : ['deleting', null],
+        );
+      }
+    });
+
+    it('is a lesson before the delete or never, too, when it was for a module', async () => {
+      const { organisationId } = actor;
+      const all = await Promise.all(
+        Array.from({ length: ROUNDS }, async () => {
+          const id = await newCourse();
+          const module = await seedModule(db, { organisationId, courseId: id });
+          return { id, videoId: await completing(id, { moduleId: module.id }) };
+        }),
+      );
+      await Promise.all(
+        all.flatMap(({ id, videoId }) => [attach(videoId), deletedAndRestored(id)]),
+      );
+      for (const { id, videoId } of all) {
+        const items = await db.select().from(courseItems).where(eq(courseItems.courseId, id));
+        const played = items.map((item) => item.videoId);
+        expect([await stateOf(videoId), played]).toEqual(
+          played.length > 0 ? ['ready', [videoId]] : ['deleting', []],
         );
       }
     });

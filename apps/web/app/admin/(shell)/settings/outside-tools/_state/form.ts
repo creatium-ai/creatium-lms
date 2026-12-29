@@ -10,6 +10,7 @@ export interface ToolValues {
   name: string;
   loginUrl: string;
   targetLinkUri: string;
+  deepLinkUrl: string;
   /** One on each line; empty means the launch address. */
   redirectUris: string;
   keyKind: KeyKind;
@@ -25,6 +26,7 @@ const PLAIN_FIELDS = [
   'name',
   'loginUrl',
   'targetLinkUri',
+  'deepLinkUrl',
   'redirectUris',
   'keyUrl',
   'keyText',
@@ -38,6 +40,7 @@ const EMPTY: ToolValues = {
   name: '',
   loginUrl: '',
   targetLinkUri: '',
+  deepLinkUrl: '',
   redirectUris: '',
   keyKind: 'jwks_url',
   keyUrl: '',
@@ -57,6 +60,7 @@ export function valuesOf(tool: OutsideTool | null): ToolValues {
     name: tool.name,
     loginUrl: tool.loginUrl,
     targetLinkUri: tool.targetLinkUri,
+    deepLinkUrl: tool.deepLinkUrl ?? '',
     redirectUris: tool.redirectUris.join('\n'),
     keyKind: tool.keyUrl === null ? 'public_key' : 'jwks_url',
     keyUrl: tool.keyUrl ?? '',
@@ -95,6 +99,7 @@ function bodyOf(values: ToolValues) {
     name: values.name.trim(),
     loginUrl: values.loginUrl.trim(),
     targetLinkUri: launch,
+    deepLinkUrl: values.deepLinkUrl.trim() || undefined,
     redirectUris: redirects.length > 0 ? redirects : [launch],
     // In one order, so that ticking a box twice is no change.
     allowedFields: LTI_FIELDS.filter((field) => values.allowedFields.includes(field)),
@@ -112,7 +117,9 @@ function changedOf(values: ToolValues, tool: OutsideTool, tried: readonly ToolVa
   const fields = fieldsToSend(body, bodyOf(valuesOf(tool)), tried.map(bodyOf)).filter(
     (field) => !(field === 'key' && keepsKey(values, tool)),
   );
-  return Object.fromEntries(fields.map((field) => [field, body[field]]));
+  return Object.fromEntries(
+    fields.map((field) => [field, field === 'deepLinkUrl' ? (body[field] ?? null) : body[field]]),
+  );
 }
 
 const KEY_FIELDS: Readonly<Record<string, PlainField>> = {

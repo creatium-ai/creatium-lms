@@ -32,6 +32,8 @@ let oak: string;
 let mover: string;
 let toolId: string;
 let toolLesson: string;
+let ltiParams: string;
+const deepLinkUrl = 'https://tool.example.test/list';
 let rules: Awaited<ReturnType<typeof addRules>>;
 let copy: Copy;
 let counts: MovedCounts;
@@ -39,13 +41,26 @@ let adminId: string;
 
 /** A lesson that opens a tool, its score column, and the same in the library. */
 async function seedToolLesson(): Promise<void> {
-  toolId = (await seedLtiTool(old.db, oak)).id;
+  toolId = (await seedLtiTool(old.db, oak, { deepLinkUrl })).id;
   const { items } = await seedInModules(old.db, oak, [toolItem(toolId)]);
   [toolLesson] = items;
+  ltiParams = JSON.stringify({
+    toolId,
+    url: toolItem(toolId).contentUrl,
+    custom: { activity: 'maps' },
+  });
+  await old.db
+    .update(schema.courseItems)
+    .set({ ltiParams })
+    .where(eq(schema.courseItems.id, toolLesson));
   await old.db
     .insert(schema.ltiLineItems)
     .values({ organisationId: oak, toolId, itemId: toolLesson });
-  await seedLibraryItem(old.db, oak, toolItem(toolId));
+  const library = await seedLibraryItem(old.db, oak, toolItem(toolId));
+  await old.db
+    .update(schema.libraryItems)
+    .set({ ltiParams })
+    .where(eq(schema.libraryItems.id, library));
 }
 
 beforeAll(async () => {
@@ -110,10 +125,24 @@ describe('writing a company into a new LMS', () => {
     expect(String(shown?.may_record)).toMatch(/^t/);
   });
 
+  it('refuses a lesson file that is kept in another place than its own', async () => {
+    const [file] = copy.lesson_files;
+    const place = `lesson-files/${oak}/`;
+    expect(file.storage_key).toBe(`${place}${String(file.id)}`);
+    // With this one the clean-up would remove every file of the company.
+    const wrong = { ...copy, lesson_files: [{ ...file, storage_key: place }] };
+    await expect(arrive(t.db, adminId, wrong)).rejects.toMatchObject({
+      cause: { constraint: 'lesson_files_storage_key_own' },
+    });
+  });
+
   it('keeps the tool of a lesson and of the library, and the score column of the lesson', async () => {
     await arrive(t.db, adminId, copy);
     const written = await copyOf(t.db, oak);
-    const withTool = { kind: 'lti', lti_tool_id: toolId };
+    const withTool = { kind: 'lti', lti_tool_id: toolId, lti_params: ltiParams };
+    expect(written.lti_tools).toContainEqual(
+      expect.objectContaining({ id: toolId, deep_link_url: deepLinkUrl }),
+    );
     expect(written.course_items).toContainEqual(
       expect.objectContaining({ id: toolLesson, ...withTool }),
     );

@@ -4,6 +4,8 @@ import { isLost, type Source } from './sources';
 
 const PROBLEMS: Readonly<Record<Exclude<ConnectorChange['kind'], 'done'>, string>> = {
   invalid: 'Enter the client ID and the client secret, without spaces.',
+  client_id_too_long: 'Client ID is too long.',
+  client_secret_too_long: 'Client secret is too long.',
   unknown_app:
     'This ID and secret do not belong to an app there. Check both, or make a new app, then try again.',
   broken_ready_made:

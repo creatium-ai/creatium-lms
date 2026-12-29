@@ -32,7 +32,7 @@ export async function copyPages(tx: Transaction, pageIds: readonly string[]): Pr
 }
 
 /** Whether another lesson of a course, or another item of the library, has this page. */
-async function isPageTaken(
+export async function isPageTaken(
   tx: Transaction,
   pageId: string,
   itemId: string | null,
@@ -62,12 +62,10 @@ export interface PageWanted {
 export async function ownPages(
   tx: Transaction,
   wanted: readonly PageWanted[],
+  previous: readonly string[] = [],
 ): Promise<string[] | undefined> {
   // Someone else may be giving one of them to something right now: then this finds it taken.
-  const areThere = await holdPages(
-    tx,
-    wanted.map(({ pageId }) => pageId),
-  );
+  const areThere = await holdPages(tx, [...previous, ...wanted.map(({ pageId }) => pageId)]);
   if (!areThere) {
     return undefined;
   }

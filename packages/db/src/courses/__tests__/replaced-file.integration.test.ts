@@ -10,6 +10,8 @@ import { launchCourse } from '../launch.js';
 import { reportProgress } from '../progress.js';
 
 type Part = [number, number];
+/** A player, which says which file it shows once it was given another one. */
+type Player = PlaybackRequest & { videoId?: string };
 
 let t: OpenTestDb;
 let org: string;
@@ -40,7 +42,7 @@ async function replaceFile({ courseId }: SeededEnrolment, durationSeconds = 600)
 }
 
 /** One report, once enough time has gone by for all of it to count. */
-async function report(at: PlaybackRequest, watchedSeconds: number, seen?: Part[]) {
+async function report(at: Player, watchedSeconds: number, seen?: Part[]) {
   await ageAttempt(t.db, at.attemptId, 90);
   const addSeen = seen && showing(...seen);
   const said = { ...at, watchedSeconds, positionSeconds: 1, addSeen };
@@ -79,7 +81,13 @@ describe.each([
 
   it.each([
     ['opened again', open],
-    ['open while it was replaced', async (_who: SeededEnrolment, at: PlaybackRequest) => at],
+    [
+      'open while it was replaced',
+      async (_who: SeededEnrolment, at: PlaybackRequest): Promise<Player> => {
+        const next = await grantPlayback(t.db, at);
+        return next.status === 'granted' ? { ...at, videoId: next.videoId } : at;
+      },
+    ],
   ])('counts a new file from its start, %s', async (_how, goOn) => {
     const who = await seedFileEnrolment(t.db, org);
     const first = await open(who);

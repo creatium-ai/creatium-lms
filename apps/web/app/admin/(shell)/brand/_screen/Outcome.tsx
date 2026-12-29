@@ -2,6 +2,7 @@
 
 import { Button, Notice } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
+import type { PictureKind } from '../../../../_api/brand';
 import { reloadPage } from '../../../../_lms/leave';
 import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import { COMPANY_STATES } from '../../../_ui/state-copy';
@@ -9,6 +10,7 @@ import { COMPANY_STATES } from '../../../_ui/state-copy';
 export type Message = {
   tone: 'done' | 'failed';
   text: string;
+  picture?: PictureKind;
   reload?: boolean;
   /** No answer came, so it may be saved. */
   unsure?: boolean;

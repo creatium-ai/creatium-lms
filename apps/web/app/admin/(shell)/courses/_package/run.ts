@@ -44,7 +44,8 @@ type Show = (stage: Stage) => void;
 /** The path the API names when the package is not the one that was seen. */
 const REPLACED = 'package';
 type NotAdded = Extract<SendEnd, { ok: false }>;
-const isLost = (code: string): boolean => code === 'unreachable' || code === 'unexpected';
+/** Whether no clear answer came. */
+export const isLost = (code: string): boolean => code === 'unreachable' || code === 'unexpected';
 
 /** The page around the upload hears what this says about the place, before anything is shown. */
 async function tellPlace(run: PackageRun, end: NotAdded, allSent: boolean): Promise<void> {

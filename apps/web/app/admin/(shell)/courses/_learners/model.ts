@@ -1,4 +1,4 @@
-import type { DueDate, LearnerProgress } from '@open-lms/contracts';
+import type { CompletionMark, DueDate, LearnerProgress } from '@open-lms/contracts';
 import { percentSoFar, shareSoFar } from '../../../_ui/percent';
 import { readableTime } from '../_course/facts';
 import { briefDate, readableDate } from '../_course/model';
@@ -17,12 +17,14 @@ export interface LearnerRow {
   status: LearnerStatus;
   /** 0 to 1, for a bar. */
   share: number;
-  /** "Completed", "34% done", "Started" or "Not started". */
+  /** "Completed", "Completed by hand", "34% done", "Started" or "Not started". */
   progress: string;
   /** Null while nothing measured any: a link never does. */
   watched: string | null;
-  /** Keep the instants so the browser can show the reader's calendar day. */
+  /** An instant, so the browser can show the reader's calendar day, or the day of a mark. */
   completedAt: string | null;
+  /** Somebody marked it as completed by hand. Null when the person completed it themselves. */
+  mark: CompletionMark | null;
   lastActiveAt: string | null;
   enrolledAt: string;
   /** "12 Jan 2027". Null without a due date. */
@@ -57,9 +59,9 @@ function statusOf({ completedAt, attempt }: LearnerProgress): LearnerStatus {
   return attempt === null ? 'not_started' : 'in_progress';
 }
 
-function progressOf({ completedAt, attempt }: LearnerProgress): string {
+function progressOf({ completedAt, completionMark, attempt }: LearnerProgress): string {
   if (completedAt !== null) {
-    return 'Completed';
+    return completionMark ? 'Completed by hand' : 'Completed';
   }
   if (attempt === null) {
     return 'Not started';
@@ -84,13 +86,18 @@ function endOf({ removedAt, endsAt }: LearnerProgress): LearnerRow['end'] {
   return { at: endsAt, ended: endsAt !== null && Date.parse(endsAt) <= Date.now() };
 }
 
+// Someone who completed it before attempts were recorded has no attempt to read a date from. The
+// day of a mark is not one on which they did something here.
+const lastActiveOf = ({ attempt, completedAt, completionMark }: LearnerProgress): string | null =>
+  attempt?.lastActivityAt ?? (completionMark ? null : completedAt);
+
 const dueWords = (at: string | null): Pick<LearnerRow, 'due' | 'dueInList'> =>
   at === null
     ? { due: null, dueInList: null }
     : { due: readableDate(at), dueInList: briefDate(at) };
 
 export function toRow(learner: LearnerProgress): LearnerRow {
-  const { attempt } = learner;
+  const { attempt, completionMark: mark = null } = learner;
   const watched = attempt?.timeSpentSeconds ?? 0;
   return {
     key: learner.enrolmentId,
@@ -100,9 +107,9 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     share: learner.completedAt === null ? shareSoFar(attempt?.progress ?? 0) : 1,
     progress: progressOf(learner),
     watched: watched >= 1 ? readableTime(watched) : null,
-    completedAt: learner.completedAt,
-    // Someone who completed it before attempts were recorded has no attempt to read a date from.
-    lastActiveAt: attempt?.lastActivityAt ?? learner.completedAt,
+    completedAt: mark?.day ?? learner.completedAt,
+    mark,
+    lastActiveAt: lastActiveOf(learner),
     enrolledAt: learner.enrolledAt,
     ...dueWords(learner.dueAt),
     overdue: learner.overdue,

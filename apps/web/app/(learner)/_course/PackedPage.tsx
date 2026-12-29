@@ -2,14 +2,17 @@
 
 import { hasPackage, type PageDoc } from '@open-lms/contracts';
 import { useCallback, useEffect, useState, type JSX } from 'react';
-import { isTransient, readItemPage } from '../_client/learner-api';
+import { isTransient } from '../_client/learner-api';
+import { useCalls } from './calls';
 import { PackagePlayer } from './PackagePlayer';
-import { NotOpen, Written } from './PagePlayer';
+import { NotOpen } from './NotOpen';
+import { Written } from './PagePlayer';
 import type { PlayerProps } from './players';
 import type { LivePlayable } from './use-course';
 
 /** The words. Reading them starts nothing: a package starts only where the learner presses it. */
 function useWordsAround({ at, fail, refresh }: LivePlayable, hasPage: boolean) {
+  const { readItemPage } = useCalls();
   const [doc, setDoc] = useState<PageDoc | null>(null);
   const [failed, setFailed] = useState(false);
   const again = useCallback(async () => {
@@ -26,7 +29,7 @@ function useWordsAround({ at, fail, refresh }: LivePlayable, hasPage: boolean) {
     } else {
       fail(result.failure);
     }
-  }, [at, fail, refresh]);
+  }, [readItemPage, at, fail, refresh]);
   useEffect(() => {
     // A different package position would remount the live frame and discard its state.
     if (hasPage && doc === null) {
@@ -52,7 +55,7 @@ export function PackedPage(props: PlayerProps): JSX.Element {
     return <PackagePlayer {...props} />;
   }
   return doc === null ? (
-    <NotOpen failed={failed} again={again} />
+    <NotOpen what="page" failed={failed} again={again} />
   ) : (
     <Written live={live} doc={withPlace(doc)} packaged={<PackagePlayer {...props} />} />
   );

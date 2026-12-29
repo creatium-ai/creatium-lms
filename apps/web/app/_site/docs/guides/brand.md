@@ -26,7 +26,7 @@ Use an `https` address or a path on this site for the logos and icon. Set `LMS_I
 The front page uses `LMS_FRONT_PAGE_MARK` first.
 
 Under **Brand**, select the **Tab icon** row or use **Get my brand** to try your website’s icon.
-Choose **Publish** to make it live. **Reset** brings back the company logo or, without one, the installation icon.
+Choose **Publish** to make it live. **Reset** brings back the company logo when it is about square, or else the installation icon.
 
 ## The password page
 

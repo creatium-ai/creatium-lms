@@ -7,6 +7,7 @@ import {
   CourseList,
   CourseModule,
   CourseModules as ApiCourseModules,
+  UploadedVideoItem,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 
@@ -36,7 +37,7 @@ export const CategoryPage = CourseCategoryList.extend({
 });
 export type CategoryPage = z.infer<typeof CategoryPage>;
 
-export type ShownContent = NonNullable<Course['content']>;
+export type ShownContent = NonNullable<Course['content']> & { choiceId?: string };
 export type ShownKind = ShownContent['kind'];
 
 /** What a course is made of, with items of a type this build has never heard of kept in place. */
@@ -46,3 +47,9 @@ export const CourseModules = ApiCourseModules.extend({
   ),
 });
 export type CourseModules = z.infer<typeof CourseModules>;
+
+/** The course after a video upload, and the lesson that plays it when it was sent to one. */
+export const CompletedUpload = Course.extend({
+  uploaded: UploadedVideoItem.extend({ course: CourseModules }).optional(),
+});
+export type CompletedUpload = z.infer<typeof CompletedUpload>;

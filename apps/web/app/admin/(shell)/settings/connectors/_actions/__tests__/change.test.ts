@@ -36,11 +36,27 @@ describe('turning a connector on', () => {
   it.each([
     [{ clientId: '', clientSecret: 'word' }],
     [{ clientId: 'two words', clientSecret: 'word' }],
+    [{ ...APP, clientSecret: ' ' }],
+    [{ ...APP, clientSecret: 'two words' }],
     [{ ...APP, more: true }],
     [null],
   ])('sends nothing for %j', async (app) => {
     expect(await turnOn('google_drive', null, app)).toEqual({ kind: 'invalid' });
     expect(saveConnectorApp).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['clientId', 501, 'client_id_too_long'],
+    ['clientSecret', 1001, 'client_secret_too_long'],
+  ] as const)('identifies an oversized %s before calling the API', async (field, length, kind) => {
+    const app = { ...APP, [field]: 'a'.repeat(length) };
+    expect(await turnOn('google_drive', null, app)).toEqual({ kind });
+    expect(saveConnectorApp).not.toHaveBeenCalled();
+    expect(await turnOn('google_drive', null, { ...app, [field]: 'a'.repeat(length - 1) })).toEqual(
+      {
+        kind: 'done',
+      },
+    );
   });
 
   it.each<[ApiFailure, string]>([

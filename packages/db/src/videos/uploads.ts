@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
-import { holdCompanyStorage } from '../company-storage.js';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { type VideoRefusal } from '../audit-videos.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
-import { notDeleted } from '../courses/not-deleted.js';
-import { isCourseStarted } from '../courses/started.js';
+import { type PackageTarget } from '../courses/modules/packages.js';
 import * as schema from '../schema.js';
 import { TAKES_A_PLACE } from './begun.js';
 import { type Database } from '../sign-in.js';
-import { changesKind } from './started.js';
+import { givingWay, holdCompanyLast, holdCourseOfUpload } from './give-way.js';
+import { contentHeld } from './held.js';
+import { refusalOfPlace, type UploadPlaceRefusal } from './place.js';
+import { AT_REST, OPEN_STATES, UPLOAD_IDLE } from './states.js';
 
-const { courses, videos } = schema;
+const { videos } = schema;
 
 export type VideoRow = typeof videos.$inferSelect;
 
@@ -23,30 +24,14 @@ export interface UploadLimits {
 
 export interface NewUpload {
   courseId: string;
+  /** Where in the course it goes. Left out, it is the course's own content. */
+  target?: PackageTarget;
   fileName: string;
   byteSize: number;
 }
 
-/**
- * `kind_in_use`: a course of another kind that people have started cannot turn into a video.
- * `has_modules`: a course made of modules plays nothing itself.
- */
-export type StartRefusal =
-  'not_found' | 'kind_in_use' | 'has_modules' | 'too_large' | 'too_many_uploads';
+export type StartRefusal = 'not_found' | UploadPlaceRefusal | 'too_large' | 'too_many_uploads';
 export type StartResult = { status: 'started'; video: VideoRow } | { status: StartRefusal };
-
-export const OPEN_STATES = ['uploading', 'completing'] as const;
-/** How long an upload waits for its next part before the sweep takes it away. */
-export const UPLOAD_IDLE = sql`interval '24 hours'`;
-/** How long completing may take. After it, the API that was at it is taken to have stopped. */
-export const COMPLETING_LEASE = sql`interval '10 minutes'`;
-// Completing starts the 24 hours again, so what is left of them says when it was claimed.
-const COMPLETING_LAPSED = and(
-  eq(videos.state, 'completing'),
-  sql`${videos.expiresAt} < now() + ${UPLOAD_IDLE} - ${COMPLETING_LEASE}`,
-);
-/** Nobody is at work on it: it waits for parts, or whoever was completing it stopped. */
-export const AT_REST = or(eq(videos.state, 'uploading'), COMPLETING_LAPSED);
 
 const openIn = (organisationId: string) =>
   and(eq(videos.organisationId, organisationId), inArray(videos.state, OPEN_STATES));
@@ -68,27 +53,20 @@ async function openCount(db: Database | Transaction, organisationId: string, cou
   return row.n;
 }
 
-async function refusalToStart(
+async function placeToStart(
   tx: Transaction,
   actor: AuditActor,
   upload: NewUpload,
   limits: UploadLimits,
-): Promise<StartRefusal | undefined> {
-  const mine = eq(courses.organisationId, actor.organisationId);
+): Promise<StartRefusal | { replaces: string | null }> {
   // Held to the end, so two starts for one course are counted one after the other.
-  const [course] = await tx
-    .select({ kind: courses.kind, hasModules: courses.hasModules })
-    .from(courses)
-    .where(and(eq(courses.id, upload.courseId), mine, notDeleted))
-    .for('update');
+  const course = await holdCourseOfUpload(tx, actor.organisationId, upload.courseId);
   if (!course) {
     return 'not_found';
   }
-  if (course.hasModules) {
-    return 'has_modules';
-  }
-  if (changesKind(course.kind) && (await isCourseStarted(tx, upload.courseId))) {
-    return 'kind_in_use';
+  const nowhere = await refusalOfPlace(tx, course, upload.target);
+  if (nowhere) {
+    return nowhere;
   }
   if (upload.byteSize > limits.maxBytes) {
     return 'too_large';
@@ -96,7 +74,7 @@ async function refusalToStart(
   const full =
     (await openCount(tx, actor.organisationId, upload.courseId)) >= limits.openPerCourse ||
     (await openCount(tx, actor.organisationId)) >= limits.openPerOrganisation;
-  return full ? 'too_many_uploads' : undefined;
+  return full ? 'too_many_uploads' : { replaces: await contentHeld(tx, course, upload.target) };
 }
 
 /** Writes the row before storage hears of the upload, so every stored file has had a row. */
@@ -106,12 +84,12 @@ export function startVideoUpload(
   upload: NewUpload,
   limits: UploadLimits,
 ): Promise<StartResult> {
-  return db.transaction(async (tx) => {
-    const refusal = await refusalToStart(tx, actor, upload, limits);
-    if (refusal) {
-      return { status: refusal };
+  return givingWay(db, async (tx) => {
+    const place = await placeToStart(tx, actor, upload, limits);
+    if (typeof place === 'string') {
+      return { status: place };
     }
-    await holdCompanyStorage(tx, actor.organisationId, upload.byteSize);
+    await holdCompanyLast(tx, actor.organisationId, upload.byteSize);
     const id = randomUUID();
     const [video] = await tx
       .insert(videos)
@@ -119,6 +97,8 @@ export function startVideoUpload(
         id,
         organisationId: actor.organisationId,
         courseId: upload.courseId,
+        ...upload.target,
+        replaces: place.replaces,
         uploadedBy: actor.type === 'scim_token' ? null : actor.id,
         storageKey: `videos/${actor.organisationId}/${id}`,
         fileName: upload.fileName,
