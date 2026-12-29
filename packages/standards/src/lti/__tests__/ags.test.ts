@@ -33,6 +33,14 @@ describe('readScore', () => {
     expect(result.ok && result.score.comment).toHaveLength(4000);
   });
 
+  it('drops a high surrogate only when the comment limit splits a pair', () => {
+    const prefix = 'c'.repeat(3999);
+    const kept = (comment: string) => readScore({ ...score, comment });
+    expect(kept('bad \ud83d')).toMatchObject({ score: { comment: 'bad \ud83d' } });
+    expect(kept(prefix + '\ud83dx')).toMatchObject({ score: { comment: prefix + '\ud83d' } });
+    expect(kept(prefix + '\ud83d\ude00')).toMatchObject({ score: { comment: prefix } });
+  });
+
   it.each([
     ['a given score without a maximum', { scoreMaximum: undefined }],
     ['a maximum of zero', { scoreMaximum: 0 }],

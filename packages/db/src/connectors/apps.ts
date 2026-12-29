@@ -5,7 +5,7 @@ import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { connectorApps, connectorConnections } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { endAll, endOthers } from './app-connections.js';
+import { endAll, endOthers, isAppRefused, readRefusedAgain } from './app-connections.js';
 import { type SealedKey } from './connections.js';
 
 /** An app the organisation registered itself. */
@@ -54,6 +54,7 @@ export async function listApps(db: Database, organisationId: string) {
         sql<Date | null>`(select max(${lastSyncedAt}) from ${connectorConnections} where ${theirs})`.mapWith(
           lastSyncedAt,
         ),
+      refused: isAppRefused(db, theirs),
     })
     .from(connectorApps)
     .where(eq(connectorApps.organisationId, organisationId))
@@ -154,6 +155,7 @@ export function saveApp(
       targetId: saved.id,
       details: { provider },
     });
+    await readRefusedAgain(tx, actor.organisationId, provider);
     return 'saved';
   });
 }
