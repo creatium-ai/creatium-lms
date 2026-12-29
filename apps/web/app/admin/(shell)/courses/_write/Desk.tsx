@@ -10,11 +10,12 @@ import { ColorPanel } from './ColorPanel';
 import { AddressPanel } from './AddressPanel';
 import { AccessibilityCheck } from './AccessibilityCheck';
 import { FindPanel } from './FindPanel';
-import { putFold, putNote, putPart, putQuote, putTable } from './put';
+import { putFold, putNote, putPart, putQuote } from './put';
 import { chosenPart } from './inline-parts';
 import { FootnotePanel } from './FootnotePanel';
 import { MathPanel } from './MathPanel';
 import { SymbolPanel } from './SymbolPanel';
+import { TablePanel } from './TablePanel';
 import { useAddMenu } from './useAddMenu';
 import type { Pictures } from './usePageEditor';
 import * as S from './write-styles';
@@ -31,6 +32,7 @@ export type Panel =
   | 'find'
   | 'symbol'
   | 'math'
+  | 'table'
   | 'footnote';
 
 interface DeskOptions {
@@ -92,9 +94,6 @@ export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
       case 'note':
         putNote(editor);
         break;
-      case 'table':
-        putTable(editor);
-        break;
       case 'fold':
         putFold(editor);
         break;
@@ -137,6 +136,8 @@ function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
       return <FindPanel {...rest} />;
     case 'symbol':
       return <SymbolPanel {...rest} />;
+    case 'table':
+      return <TablePanel {...rest} />;
     case 'footnote':
       return <FootnotePanel {...rest} />;
     case 'math':
