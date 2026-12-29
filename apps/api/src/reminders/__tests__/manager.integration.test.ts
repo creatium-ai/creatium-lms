@@ -92,9 +92,10 @@ it.each([
   const [{ html, text }] = sent;
   expect(html).toContain(`href="${ORIGIN}${path}" class="button"`);
   expect(text).toContain(`${ORIGIN}${path}\n`);
+  expect(html).toMatch(/>First aid<\/td><td[^>]*>9&nbsp;days<\/td>/);
+  expect(text).toContain('First aid · 9 days late');
   for (const part of [html, text]) {
     expect(part).toContain('Learner');
-    expect(part).toContain('First aid · 9 days late');
     expect(part).not.toContain(LEARNER);
   }
   expect(await t.db.select().from(mailQueue)).toMatchObject([{ kind: 'team_late', state: 'sent' }]);

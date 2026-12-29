@@ -55,8 +55,9 @@ down on Monday, it can still send that week's email. It skips emails left over f
 - Before each send, the LMS checks the manager's role and team members again. It skips closed
   companies, deactivated accounts, unpublished or deleted courses, completed courses, and courses
   people can no longer take. If no one is late, it sends nothing.
-- The email lists up to 20 people, starting with those who are the most days late, and up to 5 late
-  courses for each. It says how many more there are and links to **Analytics**.
+- The email has a table with the person, the course and how late it is. It lists up to 20 people,
+  starting with those who are the most days late, and up to 5 late courses for each. It says how many
+  more there are and links to **Analytics**.
 
 A manager can also get a separate learner reminder on the same day.
 

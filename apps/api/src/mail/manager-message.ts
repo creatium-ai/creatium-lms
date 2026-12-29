@@ -1,9 +1,9 @@
 import { type ManagerLetter } from '@open-lms/db';
-import { headingWithNotes } from './course-list-html.js';
 import { learnerWords } from './course-message.js';
 import { oneLine } from './escape.js';
 import { button, DETAIL_TYPE, layout, type MailLinks, type MailWords } from './invite-html.js';
 import { inviteColours } from './invite-message.js';
+import { latePeopleTable, type LatePerson } from './late-people-html.js';
 import { type MailMessage } from './mailer.js';
 import { plainName, withPlainTitles } from './names.js';
 import { sentenceText } from './sentence.js';
@@ -20,37 +20,44 @@ function learnerName(value: string | null): string {
   return name && !name.normalize('NFKC').includes('@') ? name : 'Learner';
 }
 
-function lateBy(days: number): string {
-  if (days === 0) {
-    return 'Less than 1 day late';
-  }
-  return `${days} ${days === 1 ? 'day' : 'days'} late`;
-}
+const howLate = (days: number): string =>
+  days === 0 ? 'Less than 1 day' : `${days} ${days === 1 ? 'day' : 'days'}`;
 
 const andMore = (count: number, one: string, many: string): string[] =>
   count > 0 ? [`And ${count} more ${count === 1 ? one : many}`] : [];
 
 /** The reader has already picked the people furthest behind, and the first late courses of each. */
-function listOf({ people, total }: ManagerLetter) {
-  const text: string[] = [];
-  const html: string[] = [];
-  for (const person of people) {
-    const name = learnerName(person.name);
-    const courses = [
-      ...withPlainTitles(person.courses).map(
-        ({ title, daysLate }) => `${title} · ${lateBy(daysLate)}`,
-      ),
-      ...andMore(person.moreCourses, 'course', 'courses'),
-    ];
-    text.push([name, ...courses].join('\n'));
-    // The button needs more room above it than the next name.
-    html.push(headingWithNotes(name, courses, person === people.at(-1) ? 24 : 12));
-  }
-  for (const rest of andMore(total - people.length, 'person', 'people')) {
-    text.push(rest);
-    html.push(`<p class="ink" style="${DETAIL_TYPE}margin:0 0 24px">${rest}</p>`);
-  }
-  return { text, html };
+const latePeople = ({ people }: ManagerLetter): LatePerson[] =>
+  people.map((person) => ({
+    name: learnerName(person.name),
+    courses: [
+      ...withPlainTitles(person.courses).map(({ title, daysLate }) => ({
+        title,
+        late: howLate(daysLate),
+      })),
+      ...andMore(person.moreCourses, 'course', 'courses').map((title) => ({ title })),
+    ],
+  }));
+
+const personText = ({ name, courses }: LatePerson): string =>
+  [name, ...courses.map(({ title, late }) => (late ? `${title} · ${late} late` : title))].join(
+    '\n',
+  );
+
+/** The room above the button. Outlook ignores the margin of a table, and would join the two. */
+const SPACE =
+  '<div aria-hidden="true" style="height:24px;font-size:1px;line-height:24px">&nbsp;</div>';
+
+function listOf(letter: ManagerLetter) {
+  const people = latePeople(letter);
+  const rest = andMore(letter.total - people.length, 'person', 'people');
+  const below = rest.map(
+    (line) => `<p class="ink" style="${DETAIL_TYPE}margin:12px 0 24px">${line}</p>`,
+  );
+  return {
+    text: [...people.map(personText), ...rest],
+    html: [latePeopleTable(people), ...(below.length ? below : [SPACE])],
+  };
 }
 
 /** One email for all the teams this manager can see. */

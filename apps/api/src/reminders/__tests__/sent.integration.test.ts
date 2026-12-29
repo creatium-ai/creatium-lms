@@ -124,9 +124,9 @@ it('sends one automatic weekly email and records the result without the team det
       autoSubmitted: 'auto-generated',
     },
   ]);
-  for (const part of ['text/plain', 'text/html']) {
-    expect(catcher.mails[0].parts[part]).toContain('Fire safety · 30 days late');
-  }
+  const { parts } = catcher.mails[0];
+  expect(parts['text/plain']).toContain('Fire safety · 30 days late');
+  expect(parts['text/html']).toMatch(/>Fire safety<\/td><td[^>]*>30&nbsp;days<\/td>/);
   expect(logged).toEqual([
     { level: 'info', msg: 'reminders added to the queue', organisationId, reminders: 1 },
     { level: 'info', msg: 'email sent', kind: 'team_late', personId: userId },

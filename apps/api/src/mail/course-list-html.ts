@@ -27,13 +27,9 @@ function action(course: ListedCourse, colours: InviteColours, first: boolean): s
   return `<p style="margin:0 0 24px"><a href="${escapeHtml(course.url)}" class="accent" style="${style}">${label}</a></p>`;
 }
 
-/** A course with its due date, or a person with a line for each late course. */
-export const headingWithNotes = (title: string, notes: readonly string[], below = 12): string =>
-  `<p class="ink" style="${DETAIL_TYPE}margin:0"><strong>${escapeHtml(title)}</strong></p>
-<p class="muted" style="${HELPER_TYPE}margin:0 0 ${below}px">${notes.map(escapeHtml).join('<br>')}</p>`;
-
 const listed = (colours: InviteColours, course: ListedCourse, first: boolean): string =>
-  `${headingWithNotes(course.title, [course.note])}
+  `<p class="ink" style="${DETAIL_TYPE}margin:0"><strong>${escapeHtml(course.title)}</strong></p>
+<p class="muted" style="${HELPER_TYPE}margin:0 0 12px">${escapeHtml(course.note)}</p>
 ${action(course, colours, first)}`;
 
 /** The layout of an invite, with a list of courses in the place of its one button. */

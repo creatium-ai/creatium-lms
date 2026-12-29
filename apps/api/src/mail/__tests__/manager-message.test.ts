@@ -21,6 +21,14 @@ const letter: ManagerLetter = {
   ],
 };
 
+/** What the HTML shows, a line for each row or paragraph, with " | " between the cells. */
+const seen = (html: string): string =>
+  html
+    .slice(html.indexOf('<body'))
+    .replace(/<\/t[hd]>(?=<t[hd])/g, ' | ')
+    .replace(/<[^>]+>/g, '')
+    .replaceAll('&nbsp;', ' ');
+
 it('counts each person once, keeps their courses together in order and has one button', () => {
   const { subject, text, html } = managerMessage(letter, links);
   expect(subject).toBe('2 people on your teams are late');
@@ -30,8 +38,8 @@ it('counts each person once, keeps their courses together in order and has one b
   expect(html).toMatch(
     /2 people on your teams are late with courses at <strong[^>]*>Acme<\/strong>\./,
   );
-  expect(html).toMatch(
-    /Mina.*Fire safety · 8 days late.*First aid · 1 day late.*June.*Food safety · 4 days late/s,
+  expect(seen(html)).toContain(
+    '\nPerson\nCourse\nLate\n\n\nMina | Fire safety | 8 days\nFirst aid | 1 day\nJune | Food safety | 4 days\n',
   );
   expect(html.match(/href="[^"]+"/g)).toEqual(['href="https://lms.test/admin/analytics"']);
   for (const part of [text, html]) {
@@ -62,11 +70,12 @@ it('counts the courses of a person that are left out', () => {
     { ...june, moreCourses: 1 },
   ];
   const { text, html } = managerMessage({ ...letter, people, total: 3 }, links);
-  for (const part of [text, html]) {
-    expect(part).toMatch(
-      /First aid · 1 day late(\n|<br>)And 12 more courses.*June.*And 1 more course\b.*And 1 more person/s,
-    );
-  }
+  expect(text).toMatch(
+    /First aid · 1 day late\nAnd 12 more courses\n\nJune\n.*\nAnd 1 more course\n\nAnd 1 more person\n/,
+  );
+  expect(seen(html)).toMatch(
+    /First aid \| 1 day\nAnd 12 more courses\nJune \| .*\nAnd 1 more course\n\s*And 1 more person\n/,
+  );
 });
 
 it('escapes names and courses and uses the company logo and color', () => {
@@ -89,7 +98,7 @@ it('escapes names and courses and uses the company logo and color', () => {
   expect(html).toMatch(/background:#7A1F2B/i);
   expect(html).toContain('Hi &lt;Ada&gt;,');
   expect(html).toContain('&lt;Pat&gt; &amp; Co');
-  expect(html).toContain('Food &lt;b&gt;science&lt;/b&gt; · 2 days late');
+  expect(seen(html)).toContain('&lt;Pat&gt; &amp; Co | Food &lt;b&gt;science&lt;/b&gt; | 2 days');
   expect(text).toContain('<Pat> & Co\nFood <b>science</b> · 2 days late');
 });
 
@@ -98,8 +107,9 @@ it.each([null, '   ', 'pat@example.test', 'Pat <pat@example.test>', 'pat＠examp
   (name) => {
     const people = [{ name, courses: [{ title: 'Safety', daysLate: 4 }], moreCourses: 0 }];
     const { text, html } = managerMessage({ ...letter, total: 1, people }, links);
+    expect(text).toContain('Learner\nSafety · 4 days late');
+    expect(seen(html)).toContain('Learner | Safety | 4 days');
     for (const part of [text, html]) {
-      expect(part).toMatch(/Learner.*Safety · 4 days late/s);
       expect(part).not.toContain('example.test');
     }
   },
@@ -120,15 +130,61 @@ it('keeps typed names and titles on one line and removes web addresses', () => {
   for (const part of [text, html]) {
     expect(part).not.toContain('elsewhere');
     expect(part).toContain('Hi there,');
-    expect(part).toMatch(/Kai ….*Safety … · 2 days late.*Learner.*a course · 1 day late/s);
     expect(part).toContain('your company');
+    expect(part).not.toContain('\u202e');
   }
+  expect(text).toContain('Kai …\nSafety … · 2 days late\n\nLearner\na course · 1 day late');
+  expect(seen(html)).toContain('Kai … | Safety … | 2 days\nLearner | a course | 1 day');
 });
 
 it('describes a deadline that passed earlier in this UTC day', () => {
   const people = [{ name: 'Jo', courses: [{ title: 'Art', daysLate: 0 }], moreCourses: 0 }];
   const { text, html } = managerMessage({ ...letter, total: 1, people }, links);
-  for (const part of [text, html]) {
-    expect(part).toContain('Art · Less than 1 day late');
-  }
+  expect(text).toContain('Jo\nArt · Less than 1 day late');
+  expect(seen(html)).toContain('Jo | Art | Less than 1 day');
+});
+
+it('leaves names from right to left as they were typed', () => {
+  const people = [
+    { name: 'ליאור כהן', courses: [{ title: 'السلامة', daysLate: 2 }], moreCourses: 0 },
+  ];
+  const { text, html } = managerMessage({ ...letter, total: 1, people }, links);
+  expect(text).toContain('ליאור כהן\nالسلامة · 2 days late');
+  expect(seen(html)).toContain('ליאור כהן | السلامة | 2 days');
+});
+
+it('writes the text version as a list, without the table', () => {
+  const people = [{ ...letter.people[0], moreCourses: 2 }, letter.people[1]];
+  expect(managerMessage({ ...letter, people, total: 3 }, links).text).toBe(`Hi Ada,
+
+3 people on your teams are late with courses at Acme.
+
+Mina
+Fire safety · 8 days late
+First aid · 1 day late
+And 2 more courses
+
+June
+Food safety · 4 days late
+
+And 1 more person
+
+Open Analytics:
+https://lms.test/admin/analytics
+
+This is an automated message. Please do not reply. You're receiving this because you have an account at Acme.`);
+});
+
+it('stays below the 102 KB where Gmail cuts an email off, with full lists and long titles', () => {
+  const title = 'Handling customer complaints with care and respect'.repeat(2);
+  const courses = Array.from({ length: 5 }, () => ({ title, daysLate: 300 }));
+  const people = Array.from({ length: 20 }, () => ({
+    name: 'Maximiliana Papadopoulos',
+    courses,
+    moreCourses: 9,
+  }));
+  const { html } = managerMessage({ ...letter, people, total: 60 }, links);
+  expect(html.match(/scope="row"/g)).toHaveLength(20);
+  expect(html.match(/rowspan="6"/g)).toHaveLength(20);
+  expect(Buffer.byteLength(html)).toBeLessThan(102_000);
 });
