@@ -36,7 +36,9 @@ afterEach(() => {
 
 async function signIn(path: string) {
   const begun = start(new NextRequest(site + path));
-  const state = new URL(location(begun)!).searchParams.get('state');
+  const query = new URL(location(begun)!).searchParams;
+  expect(query.get('lms_company')).toBe('pine');
+  const state = query.get('state');
   const cookie = begun.headers.get('set-cookie')!.split(';')[0]!;
   const callback = new NextRequest(site + '/auth/callback?code=test&state=' + state, {
     headers: { cookie },
@@ -54,13 +56,13 @@ it.each([
   const path = '/account/lms/open?address=pine&desktop=' + desktop;
   expect(target).toBe(site + path);
   const login = location(await open(new NextRequest(target! + '&returnTo=//other.example.org')));
-  expect(login).toBe('/auth/sign-in?' + new URLSearchParams({ returnTo: path }));
+  expect(login).toBe('/pine/desktop/' + desktop);
   expect(api.fetchMe).not.toHaveBeenCalled();
-  const resumed = await signIn(login!);
-  expect(resumed).toBe(path);
+  const resumed = await signIn('/auth/sign-in?' + new URLSearchParams({ returnTo: login! }));
+  expect(resumed).toBe(login);
   api.readMyLms.mockResolvedValue({ ok: true, data: { items: [company] } });
   api.fetchMe.mockResolvedValue({ kind: 'ok', me });
-  const response = await open(new NextRequest(site + resumed));
+  const response = await open(new NextRequest(site + path));
   expect(location(response)).toBe(page);
   expect(response.headers.get('set-cookie')).toContain('lms_company=' + company.id);
 });
@@ -87,7 +89,7 @@ it('keeps the same safe return if the session expires while opening the company'
   api.fetchMe.mockResolvedValue({ kind: 'signed_out' });
   const path = '/account/lms/open?address=pine&desktop=admin';
   const response = await open(new NextRequest(site + path + '&to=//other.example.org'));
-  expect(location(response)).toBe('/auth/sign-in?' + new URLSearchParams({ returnTo: path }));
+  expect(location(response)).toBe('/pine/desktop/admin');
   expect(response.headers.has('set-cookie')).toBe(false);
 });
 

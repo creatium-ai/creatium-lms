@@ -86,6 +86,14 @@ function CompanyIcon({ icon }: { icon: string | null }) {
 type ActionProps = Props & { platform: Device };
 
 function Choices({ platform, files, company, address, link, admin, canEmail }: ActionProps) {
+  if (platform === 'app') {
+    return (
+      <div className={s.phone}>
+        <strong>You&apos;re using the app</strong>
+        {link ? <Copy text={link} label="Copy link" primary /> : null}
+      </div>
+    );
+  }
   if (platform === 'phone') {
     return link ? (
       <Phone link={link} admin={admin} email={!('test' in files) && !!canEmail} />
@@ -127,9 +135,11 @@ export function Download(props: Props) {
   const { files, address, admin, children, visible } = props;
   const [platform, set] = useState<Device>(props.initial ?? 'other');
   useEffect(() => {
-    void device().then(set);
-  }, []);
-  const phone = platform === 'phone';
+    if (props.initial !== 'app') {
+      void device().then(set);
+    }
+  }, [props.initial]);
+  const showAddress = platform !== 'phone' && platform !== 'app';
   const test = 'test' in files;
   if (test && !admin) {
     return null;
@@ -145,7 +155,7 @@ export function Download(props: Props) {
       </div>
       <Features />
       <div className={s.controls}>
-        {!phone && address ? (
+        {showAddress && address ? (
           <div className={s.address}>
             <div>
               Your LMS address<small>{address.replace(/^https?:\/\//, '')}</small>

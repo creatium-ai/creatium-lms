@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { webAddress } from './app/_auth/settings';
 import { renewSession } from './app/_auth/renew';
-import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS, desktopOpenPath } from './app/_desktop/links';
+import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS, desktopLink } from './app/_desktop/links';
 import { markPageLms } from './app/_lms/page-param';
 import { inSmallLetters } from './app/_lms/small-letters';
 import { hideFromSearch } from './app/_site/indexing';
@@ -17,7 +17,7 @@ function desktopCompany(request: NextRequest) {
     return null;
   }
   const desktop = pathname === ADMIN_DOWNLOADS ? 'admin' : '1';
-  const target = desktopOpenPath(searchParams.get('address'), desktop);
+  const target = desktopLink(searchParams.get('address'), desktop)?.open;
   const site = webAddress();
   return site ? NextResponse.redirect(new URL(target ?? pathname, site.origin)) : null;
 }

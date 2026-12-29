@@ -54,11 +54,11 @@ it.each([
   expect((await downloadTest()).status).toBe(404);
 });
 
-function request(method = 'GET') {
+function request(method = 'GET', headers?: HeadersInit) {
   return new Request(
     'https://staging.example.org/admin/settings/general/desktop/test?company=' +
       personWith().organisationId,
-    { method },
+    { method, headers },
   );
 }
 
@@ -105,4 +105,34 @@ it('keeps the server path private and serves the administrator file as an attach
   const name = downloadName('Example School', 'https://staging.example.org/', 'exe');
   expect(response.headers.get('Content-Disposition')).toBe('attachment; filename="' + name + '"');
   expect(await response.text()).toBe('demo');
+});
+
+it('asks the same as the signed download before checking access or counting a try', async () => {
+  enable();
+  vi.stubEnv('COMPANY_ADDRESSES', 'false');
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: { ...personWith('admin'), id: 'site' } });
+  for (const site of ['cross-site', 'same-site', 'none']) {
+    expect((await GET(request('GET', { 'sec-fetch-site': site }))).status).toBe(403);
+  }
+  expect((await GET(request('GET', { origin: 'https://other.example.org' }))).status).toBe(403);
+  expect(loadMe).not.toHaveBeenCalled();
+  const browser = () =>
+    GET(request('GET', { 'sec-fetch-site': 'same-origin', accept: 'text/html' }));
+  for (let count = 0; count < 3; count++) {
+    expect(await (await browser()).text()).toBe('demo');
+  }
+  const fourth = await browser();
+  expect(fourth.status).toBe(429);
+  expect(await fourth.text()).toContain('href="/admin/settings/general/desktop"');
+});
+
+it('offers a way back when a test file is no longer available', async () => {
+  enable();
+  vi.stubEnv('COMPANY_ADDRESSES', 'false');
+  vi.stubEnv('DESKTOP_TEST_FILE', '');
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: { ...personWith('admin'), id: 'lost' } });
+  const browser = await GET(request('GET', { accept: 'text/html' }));
+  expect(browser.status).toBe(404);
+  expect(await browser.text()).toContain('href="/admin/settings/general/desktop"');
+  expect(await (await GET(request())).text()).toBe('');
 });

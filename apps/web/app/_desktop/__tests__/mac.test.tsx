@@ -15,7 +15,7 @@ afterEach(() => {
 
 it.each([undefined, '', 'unknown'])('offers both Mac chips equally for hint %s', (hint) => {
   const platform = classify(agent, 0, hint);
-  if (platform === 'phone') {
+  if (platform === 'phone' || platform === 'app') {
     throw new Error('Expected a desktop');
   }
   render(<Files platform={platform} files={files} company="team" />);

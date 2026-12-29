@@ -1,6 +1,6 @@
 import 'server-only';
 import { attemptCap, CompanySlug, MOST_STRANGERS } from '@open-lms/contracts';
-import { downloadName, setupAddress } from '@open-lms/contracts/desktop';
+import { downloadAddress, downloadName, setupAddress } from '@open-lms/contracts/desktop';
 import { companyAddresses } from '../_api/company';
 import type { Me } from '../_api/me';
 import { readMyLms } from '../_api/my-lms';
@@ -18,7 +18,12 @@ export function checkDownload(query: URLSearchParams, me: Me) {
   if (query.get('company') !== me.organisationId) {
     return unavailable(403);
   }
-  return attempts.take(me.id) ? null : unavailable(429);
+  if (attempts.take(me.id)) {
+    return null;
+  }
+  const response = unavailable(429);
+  response.headers.set('Retry-After', String(Math.ceil(attempts.waitMs(me.id) / 1000)));
+  return response;
 }
 
 export async function desktopHome(id: string) {
@@ -43,10 +48,11 @@ export function attachment(
 ) {
   const extension = file.name.endsWith('.exe') ? 'exe' : 'dmg';
   const custom = home && downloadName(name ?? 'LMS', home, extension);
+  const fallback = downloadAddress(file.name, extension) ? 'LMS-Setup.' + extension : file.name;
   return {
     ...cache,
     'Content-Type': 'application/octet-stream',
-    'Content-Disposition': 'attachment; filename="' + (custom ?? file.name) + '"',
+    'Content-Disposition': 'attachment; filename="' + (custom ?? fallback) + '"',
     'Content-Length': String(file.bytes),
     'X-Content-Type-Options': 'nosniff',
   };

@@ -13,6 +13,7 @@ const names = {
   intel: 'Mac with ' + chips.intel,
 };
 
+type Computer = Exclude<Device, 'phone' | 'app'>;
 type FilesForDisplay = Omit<Release, 'base'>;
 
 function download(platform: (typeof platforms)[number], company: string) {
@@ -76,13 +77,7 @@ function MacChoices({ company }: { company: string }) {
   );
 }
 
-function MainDownload({
-  platform,
-  company,
-}: {
-  platform: Exclude<Device, 'phone'>;
-  company: string;
-}) {
+function MainDownload({ platform, company }: { platform: Computer; company: string }) {
   if (platform === 'mac') {
     return <MacChoices company={company} />;
   }
@@ -97,13 +92,7 @@ function MainDownload({
   );
 }
 
-function Alternatives({
-  company,
-  platform,
-}: {
-  company: string;
-  platform: Exclude<Device, 'phone'>;
-}) {
+function Alternatives({ company, platform }: { company: string; platform: Computer }) {
   const others = platforms.filter((id) =>
     platform === 'mac' ? id === 'windows' : id !== platform,
   );
@@ -126,7 +115,7 @@ export function Files({
 }: {
   files: FilesForDisplay | TestApp;
   company: string;
-  platform: Exclude<Device, 'phone'>;
+  platform: Computer;
 }) {
   if ('test' in files) {
     return <TestFile files={files} company={company} />;

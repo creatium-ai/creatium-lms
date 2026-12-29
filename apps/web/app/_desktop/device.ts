@@ -1,6 +1,9 @@
-export type Device = 'windows' | 'apple' | 'intel' | 'mac' | 'phone' | 'other';
+export type Device = 'app' | 'windows' | 'apple' | 'intel' | 'mac' | 'phone' | 'other';
 
 export function classify(ua: string, touch: number, architecture?: string): Device {
+  if (/\bElectron\//i.test(ua)) {
+    return 'app';
+  }
   if (/Android|iPhone|iPod|iPad|Mobile/i.test(ua) || (/Macintosh/i.test(ua) && touch > 1)) {
     return 'phone';
   }

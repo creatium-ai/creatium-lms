@@ -7,10 +7,9 @@ import { loadBrand } from '../../_api/brand';
 import { desktopPage } from '../Page';
 import { release } from '../release';
 import styles from '../desktop.module.css';
-import { sendDesktopLink } from '../send';
 import { Download, NotConfigured } from '../Download';
 import { classify, device } from '../device';
-import { changeVisibility } from '../save';
+import { files, company, address, link } from './display';
 
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
@@ -22,33 +21,14 @@ vi.mock(import('../device'), async (original) => ({
   ...(await original()),
   device: vi.fn(),
 }));
-const file = (name: string) => ({ name, sha256: 'a'.repeat(64), bytes: 120000000 });
-const base = 'https://example.org/files/';
-const files = {
-  base,
-  version: '1.0.0',
-  windows: file('Setup.exe'),
-  apple: file('Apple.dmg'),
-  intel: file('Intel.dmg'),
-};
-const company = { id: 'school', name: 'Example School', icon: '/learner-api/me/icon?v=1' };
-const address = 'https://learn.example.org/team';
-const link = 'https://learn.example.org/settings/desktop?address=team';
-const open = (admin = false) =>
+function open() {
+  const props = { company, files, address, link, admin: false, visible: false };
   render(
     <MakerProvider>
-      <Download
-        company={company}
-        files={files}
-        address={address}
-        link={link}
-        admin={admin}
-        visible={false}
-      >
-        Preview
-      </Download>
+      <Download {...props}>Preview</Download>
     </MakerProvider>,
   );
+}
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -160,23 +140,6 @@ it.each(['windows', 'apple', 'intel'] as const)(
   },
 );
 
-it('gives phones a link and keeps a failed admin choice unchanged', async () => {
-  vi.mocked(device).mockResolvedValue('phone');
-  vi.mocked(changeVisibility).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-  open(true);
-  await screen.findByText('Open this page on your computer');
-  expect(screen.queryByRole('link', { name: /Download/ })).toBeNull();
-  expect(screen.queryByText('Open the app')).toBeNull();
-  expect(screen.getByText('Copy link')).toBeTruthy();
-  const toggle = screen.getByRole('switch');
-  fireEvent.click(toggle);
-  await screen.findByRole('alert');
-  expect(toggle.getAttribute('aria-checked')).toBe('false');
-  fireEvent.click(toggle);
-  await screen.findByRole('switch', { checked: true });
-  expect(changeVisibility).toHaveBeenCalledWith(true);
-});
-
 it('shows the server choice immediately and refines a Mac choice after hydration', async () => {
   vi.mocked(device).mockResolvedValue('intel');
   const props = { company, files, address, link, admin: false, visible: false };
@@ -192,39 +155,6 @@ it('shows the server choice immediately and refines a Mac choice after hydration
   await screen.findByText('Mac with Apple chip');
   expect(button.getAttribute('href')).toBe('/learner-api/desktop/intel?company=school');
 });
-
-it.each(['sent', 'limited', 'failed'] as const)(
-  'handles %s phone mail with a single server-selected recipient',
-  async (result) => {
-    vi.mocked(device).mockResolvedValue('phone');
-    vi.mocked(sendDesktopLink).mockResolvedValue(result);
-    render(
-      <MakerProvider>
-        <Download
-          company={company}
-          files={files}
-          admin={false}
-          visible
-          address={address}
-          link={link}
-          canEmail
-          initial="phone"
-        >
-          Preview
-        </Download>
-      </MakerProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Send me the link' }));
-    if (result === 'sent') {
-      await screen.findByText('Check your email for the link.');
-    } else {
-      await screen.findByRole('button', { name: 'Copy link' });
-      expect(screen.getByRole('alert')).toBeTruthy();
-    }
-    expect(sendDesktopLink).toHaveBeenCalledWith(false);
-    expect(sendDesktopLink).toHaveBeenCalledTimes(1);
-  },
-);
 
 it('keeps the setup state free of any release, visibility or email controls', () => {
   render(

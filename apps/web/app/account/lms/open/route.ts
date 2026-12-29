@@ -2,8 +2,7 @@ import type { NextRequest } from 'next/server';
 import { LEARNER_HOME, coursePath, itemPath } from '../../../(learner)/_ui/routes';
 import { readMyLms } from '../../../_api/my-lms';
 import { sendTo } from '../../../_auth/answers';
-import { SIGN_IN_PATH } from '../../../_auth/session';
-import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS, desktopOpenPath } from '../../../_desktop/links';
+import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS, desktopLink } from '../../../_desktop/links';
 import { wantedHome } from '../../../_lms/after-sign-in';
 import { enter, whoIn } from '../../../_lms/enter';
 import { MY_LMS_PATH, OPEN_SETUP } from '../../../_lms/paths';
@@ -14,10 +13,8 @@ const chosenElsewhere = (request: NextRequest): boolean =>
   request.nextUrl.searchParams.has('id') && request.headers.get('sec-fetch-site') === 'cross-site';
 
 function signInForDownload(asked: URLSearchParams) {
-  const returnTo = desktopOpenPath(asked.get('address'), asked.get('desktop'));
-  return returnTo && !asked.has('id')
-    ? sendTo(SIGN_IN_PATH + '?' + new URLSearchParams({ returnTo }))
-    : null;
+  const link = desktopLink(asked.get('address'), asked.get('desktop'));
+  return link && !asked.has('id') ? sendTo(link.signIn) : null;
 }
 
 /** The course a link names, or the item in it. */

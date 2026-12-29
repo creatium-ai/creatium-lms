@@ -1,4 +1,6 @@
 import { loadBrand } from '../../../../../../_api/brand';
+import { downloadAnswer } from '../../../../../../_desktop/answer';
+import { isSameOrigin } from '../../../../../../learner-api/learner-route';
 import { checkDownload, desktopHome, unavailable } from '../../../../../../_desktop/company';
 import { downloadTest } from '../../../../../../_desktop/staging';
 import { adminData } from '../../../../../_guard/admin-data';
@@ -22,5 +24,8 @@ const download = adminData(
 );
 
 export async function GET(request: Request) {
-  return request.method === 'GET' ? download(request) : unavailable(403);
+  if (request.method !== 'GET' || !isSameOrigin(request)) {
+    return unavailable(403);
+  }
+  return downloadAnswer(request, await download(request), true);
 }
