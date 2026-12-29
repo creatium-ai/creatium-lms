@@ -5,10 +5,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import process from 'node:process';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { app, nativeImage, dialog, handlers, session } from './electron.mjs';
 import { newSite } from '../store.mjs';
+import { watchName } from '../../site-name.mjs';
 
 const hooks = registerHooks({
   resolve(name, context, next) {
@@ -41,6 +43,68 @@ function fixture(t) {
   };
   return { file, start, saved: () => JSON.parse(readFileSync(file, 'utf8')) };
 }
+
+test('a removed company shortcut never launches the active company', (t) => {
+  const { file, start } = fixture(t);
+  const active = newSite(address);
+  const other = newSite('https://learn.example/other');
+  writeFileSync(file, JSON.stringify({ sites: [active, other], active: address }));
+  const bg = start();
+  const opened = [];
+  bg.connect = async (home) => {
+    opened.push(home);
+  };
+  process.argv.push('--lms-id=' + newSite(address).partition);
+  t.after(() => {
+    process.argv.pop();
+  });
+  bg.launch(address);
+  assert.deepEqual(opened, []);
+  const launch = (args) => app.emit('second-instance', {}, args);
+  launch(['--lms-id=' + newSite(address).partition]);
+  launch(['--lms-id=removed']);
+  assert.deepEqual(opened, []);
+  launch(['--lms-id=' + other.partition]);
+  launch([]);
+  assert.deepEqual(opened, [other.address, address]);
+});
+
+test('a website switch controls the bar and window title across public look refreshes', async () => {
+  const data = newSite('https://learn.example/first');
+  let pageTitle = 'Home · First school';
+  const page = Object.assign(new EventEmitter(), {
+    getURL: () => 'https://learn.example/learner',
+    getTitle: () => pageTitle,
+    navigationHistory: { canGoBack: () => false, canGoForward: () => false },
+    isLoadingMainFrame: () => false,
+  });
+  let title;
+  const win = {
+    webContents: page,
+    isDestroyed: () => false,
+    setTitle: (value) => (title = value),
+    setIcon() {},
+  };
+  const site = { data, window: win, file: 'unused', label: () => data.name };
+  const bg = { store: { remember() {} }, changed: () => applyBrand(site), addresses: () => [] };
+  const refresh = () => refreshBrand(site, bg, async () => Response.json({ name: 'First school' }));
+  await refresh();
+  watchName(win, data, bg.changed);
+  const bar = () => barState(page, site, bg).name;
+  assert.equal(bar(), 'First school');
+  pageTitle = 'Courses · Second school';
+  page.emit('page-title-updated');
+  assert.equal(bar(), 'Second school');
+  await refresh();
+  applyBrand(site);
+  assert.equal(bar(), 'Second school');
+  assert.equal(title, 'Second school · learn.example');
+  assert.equal(data.name, 'First school');
+  pageTitle = 'Courses';
+  page.emit('did-finish-load');
+  assert.equal(bar(), 'learn.example');
+  assert.equal(title, 'learn.example');
+});
 
 test('removal records the partition before cleanup and retries until a restart succeeds', async (t) => {
   const { file, start, saved } = fixture(t);
@@ -191,6 +255,7 @@ test('old profiles open the last saved company, with switching and removal only 
   assert.deepEqual(opened, [two.address]);
   const page = {
     getURL: () => two.address,
+    getTitle: () => 'Home',
     navigationHistory: { canGoBack: () => false, canGoForward: () => false },
     isLoadingMainFrame: () => false,
   };
@@ -219,7 +284,7 @@ test('the public icon refreshes by version, survives offline restarts and clears
   Object.assign(nativeImage, { createFromBuffer: () => image });
   const data = newSite('https://learn.example/acme');
   const win = {
-    webContents: { getURL: () => data.address },
+    webContents: { getURL: () => data.address, getTitle: () => 'Home' },
     isDestroyed: () => false,
     setTitle() {},
     setIcon() {},

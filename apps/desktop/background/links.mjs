@@ -45,8 +45,8 @@ export function installLinks() {
   };
 }
 
-function shortcut(args) {
-  return args.find((arg) => /^--lms-id=[a-f0-9-]{36}$/i.test(arg))?.slice(9);
+export function shortcut(args) {
+  return args.find((arg) => /^--lms-id=/i.test(arg));
 }
 
 async function dispatchLaunch(args, portable, actions) {
@@ -64,13 +64,17 @@ async function dispatchLaunch(args, portable, actions) {
     }
     return follow(raw, actions);
   }
+  const link = shortcut(args);
+  if (link) {
+    return actions.shortcut(link.slice('--lms-id='.length));
+  }
   if (app.isPackaged && process.platform === 'win32') {
     const address = windowsHome(process.execPath, portable);
     if (address) {
       return actions.connect(address);
     }
   }
-  return actions.open(shortcut(args));
+  return actions.open();
 }
 
 async function follow(raw, actions) {

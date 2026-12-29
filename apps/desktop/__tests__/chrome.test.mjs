@@ -17,6 +17,7 @@ function fixture() {
     focus: () => calls.push('focus'),
     loadURL: (url) => calls.push(url),
     getURL: () => 'https://learn.example.org/',
+    getTitle: () => 'Home · My courses',
     isLoadingMainFrame: () => false,
     zoomLevel: 0,
     reload: () => calls.push('reload'),

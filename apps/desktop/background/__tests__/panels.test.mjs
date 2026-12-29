@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { handlers } from './electron.mjs';
@@ -54,6 +55,33 @@ test('all settings routes reuse one window and reject stale and cross-panel requ
   win.destroy();
   assert.throws(pane);
   assert.deepEqual(saved, [DEFAULTS]);
+});
+
+test('Calendar retries after the learner window opens and reuses one subscription', async () => {
+  const address = 'https://learn.example/';
+  const site = { data: { address } };
+  const show = preferences({ active: () => site, labels: () => [] });
+  const win = show('calendar');
+  const sender = win.webContents;
+  const read = () =>
+    handlers.get('calendar-link')({ sender, senderFrame: sender.mainFrame }, 'read');
+  assert.equal(await read(), 'auth');
+  const cookies = new EventEmitter();
+  const page = Object.assign(new EventEmitter(), {
+    session: { cookies },
+    isDestroyed: () => false,
+    getURL: () => address,
+    executeJavaScriptInIsolatedWorld: async () => ({ id: 'learner', since: null }),
+  });
+  Object.assign(site, {
+    window: Object.assign(new EventEmitter(), { webContents: page, isDestroyed: () => false }),
+  });
+  assert.equal(await read(), 'new');
+  assert.equal(await read(), 'new');
+  assert.equal(cookies.listenerCount('changed'), 1);
+  show('general');
+  assert.equal(cookies.listenerCount('changed'), 0);
+  win.destroy();
 });
 
 test('popover stays in the work area even on a small secondary screen', () => {

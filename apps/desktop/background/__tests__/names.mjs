@@ -42,11 +42,11 @@ async function verifyNames(origin, first, second) {
     });
     await page.goto(origin + '/admin/people');
     await expect(page).toHaveTitle('People · Art school admin');
-    await expect.poll(title).toBe('Art school · ' + first.host);
+    await expect.poll(title).toBe(first.host);
     const next = await open(app, initialWindow, second.href);
     const secondWin = await siteWindow(app, next);
     assert.equal(await secondWin.evaluate((w) => w.getTitle()), 'Art school · ' + second.host);
-    assert.equal(await title(), 'Art school · ' + first.host);
+    assert.equal(await title(), first.host);
     const settings = await openTool(app, page, 'course-notifications');
     await expect(settings.locator('#address')).toContainText(first.host);
     // Hidden windows remove their temporary sites when closed.
@@ -66,7 +66,7 @@ async function verifyNames(origin, first, second) {
     await expect(quick.locator('#name')).toContainText(second.host);
     const page = await open(app, initialWindow, first.href);
     const win = await siteWindow(app, page);
-    assert.equal(await win.evaluate((w) => w.getTitle()), 'Art school · ' + first.host);
+    assert.equal(await win.evaluate((w) => w.getTitle()), first.host);
   });
 }
 

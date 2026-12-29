@@ -1,6 +1,7 @@
 import { URL } from 'node:url';
 import { activeRows } from '../background/planner.mjs';
 import { pageOf } from './page.mjs';
+import { pageName } from '../site-name.mjs';
 
 export function due(data, now) {
   const tomorrow = (Math.floor(now / 86400000) + 1) * 86400000;
@@ -16,8 +17,9 @@ export function state(page, site) {
   const current = URL.parse(page.getURL());
   const inside = current?.origin === new URL(site.data.address).origin;
   const history = page.navigationHistory;
+  const name = inside && pageName(page, site.data);
   return {
-    name: inside ? site.label() : current?.host,
+    name: name && name === site.data.name ? site.label() : name || current?.host,
     back: history.canGoBack(),
     forward: history.canGoForward(),
     reload: Boolean(current) && !page.isLoadingMainFrame(),

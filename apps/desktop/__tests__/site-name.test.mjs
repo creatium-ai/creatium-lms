@@ -74,9 +74,11 @@ test('keeps the last learner name and leaves hosted sign-in titles alone', () =>
   page.getTitle = () => 'Home · School';
   page.emit('page-title-updated');
   page.emit('did-finish-load');
+  assert.equal(win.title, 'School · one.example');
   page.getTitle = () => 'Lesson · A\u2067B';
   page.emit('page-title-updated');
-  assert.equal(win.title, 'School · one.example');
+  assert.equal(data.name, 'School');
+  assert.equal(win.title, 'one.example');
   page.getURL = () => 'https://accounts.example/';
   page.getTitle = () => 'Sign in · Accounts';
   win.setTitle('accounts.example');

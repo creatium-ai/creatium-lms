@@ -3,10 +3,9 @@ import { app, Menu, nativeImage, shell } from 'electron';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
-import { URL } from 'node:url';
 import { icon } from './brand.mjs';
 import { shortcuts } from './company-links.mjs';
-import { pageOf } from './chrome/page.mjs';
+import { updateTitle } from './site-name.mjs';
 import { convertPicture } from './chrome/picture.mjs';
 import { picturePNG, publicLook, safePicture } from './look.mjs';
 
@@ -63,11 +62,7 @@ export function applyBrand(site) {
   site.picture = site.image?.toDataURL();
   const win = site.window;
   if (win && !win.isDestroyed()) {
-    const home = new URL(site.data.address);
-    const current = URL.parse(pageOf(win).getURL());
-    if (!current || current.origin === home.origin) {
-      win.setTitle(site.data.name ? site.data.name + ' · ' + home.host : home.host);
-    }
+    updateTitle(win, site.data);
     if (process.platform !== 'darwin') {
       win.setIcon(site.image ?? book);
     }
