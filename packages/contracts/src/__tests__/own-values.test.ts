@@ -14,11 +14,18 @@ describe('a value of a field of the company’s own', () => {
     expect(read('  ')).toBe(null);
   });
 
+  it('keeps the joiners words and emoji are written with', () => {
+    expect(read('علی\u200Cرضا')).toBe('علی\u200Cرضا');
+    expect(read('👩\u200D🚀')).toBe('👩\u200D🚀');
+  });
+
   it.each([
     ['a text that is too long', 'x'.repeat(OWN_VALUE_LIMITS.text + 1)],
     ['a control character', 'a\u0000b'],
     ['a character nobody sees', 'a\u200Bb'],
     ['half a character', 'a\uD83D'],
+    ['an empty braille cell alone', '\u2800'],
+    ['a filler and a joiner alone', '\u3164 \u200D'],
     ['yes or no', true],
     ['a list', ['a']],
     ['no value at all', undefined],
