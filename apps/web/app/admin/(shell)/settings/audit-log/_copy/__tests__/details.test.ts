@@ -444,6 +444,7 @@ describe('the details of a record', () => {
     expect(linesOf(details, {}, 'organisation')).toEqual([
       'Changed: organization name, sign-in, people, content',
     ]);
+    expect(linesOf({ changed: [] }, {}, 'organisation')).toEqual([]);
   });
 
   it('says what a rule for a sign-in group was before, for what changed only', () => {
