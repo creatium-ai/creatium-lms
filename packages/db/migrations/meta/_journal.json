@@ -684,8 +684,15 @@
     {
       "idx": 99,
       "version": "7",
-      "when": 1798558308053,
-      "tag": "0099_manager_emails",
+      "when": 1798558324207,
+      "tag": "0099_own_field_values",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798560805523,
+      "tag": "0100_manager_emails",
       "breakpoints": true
     }
   ]

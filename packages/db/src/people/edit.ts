@@ -3,11 +3,14 @@ import { eq, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type PersonField, type Transaction } from '../audit.js';
 import { CompanyLimitError } from '../company-limits.js';
 import { lockedPeopleCapacity } from './capacity.js';
+import { type OwnValueGiven } from '../own-fields/value.js';
+import { ownValuesRefusal } from '../own-fields/values-write.js';
 import { expireLiveInvite } from '../invites/end.js';
 import { movedFields } from '../moved-since.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { changePerson, openScene, refused, type AccountScene, type Step } from './change.js';
+import { withOwnValues } from './own-values-step.js';
 import { type ScimAttributes } from './scim-read.js';
 import { toRecord } from './read.js';
 import { type Outcome, type PeopleActor, type PeoplePolicy, type Refusal } from './types.js';
@@ -81,8 +84,10 @@ export async function insertPerson(
 export interface PersonChanges {
   displayName?: string | null;
   email?: string;
-  /** What the sender saw. Left out, the email is written whatever is there. */
-  was?: { email?: string };
+  /** Values of the company's own fields. */
+  ownFields?: readonly OwnValueGiven[];
+  /** What the sender saw. What is left out is written whatever is there. */
+  was?: { email?: string; ownFields?: readonly OwnValueGiven[] };
 }
 
 function canLink(row: typeof users.$inferSelect) {
@@ -123,7 +128,9 @@ function emailRefusal(row: typeof users.$inferSelect, given: PersonChanges): Ref
     return 'email_fixed';
   }
   const email = row.email.toLowerCase();
-  return movedFields({ email }, given, given.was).length > 0 ? 'email_moved' : undefined;
+  const { email: asked, was } = given;
+  const seen = was?.email === undefined ? {} : { email: was.email };
+  return movedFields({ email }, { email: asked }, seen).length > 0 ? 'email_moved' : undefined;
 }
 
 // The email decides who gets the account at first sign-in. After it the sign-in provider owns it.
@@ -177,8 +184,12 @@ export async function updatePerson(
   given: PersonChanges,
 ): Promise<Outcome> {
   try {
-    return await changePerson(db, actor, policy, id, editStep(given));
+    return await changePerson(db, actor, policy, id, withOwnValues(editStep(given), given));
   } catch (err) {
+    const own = ownValuesRefusal(err);
+    if (own) {
+      return { ok: false, refused: own.reason, ownFields: own.fieldIds };
+    }
     if (isUniqueViolation(err)) {
       return refused('email_taken');
     }
