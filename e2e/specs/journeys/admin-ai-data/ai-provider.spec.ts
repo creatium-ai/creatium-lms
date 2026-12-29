@@ -14,6 +14,8 @@ const SAVED = 'Saved, ends in 0001';
 
 const main = (page: Page): Locator => page.getByRole('main');
 const button = (page: Page, name: string): Locator => main(page).getByRole('button', { name });
+const keyAlert = (page: Page): Locator =>
+  main(page).getByRole('region', { name: 'OpenAI', exact: true }).getByRole('alert');
 const keyField = (page: Page, name = 'API key'): Locator =>
   main(page).getByLabel(name, { exact: true });
 
@@ -38,9 +40,9 @@ test('an IT admin adds AI provider keys and chooses one', async ({
     await expect(keyField(page)).toHaveAttribute('type', 'password');
     await keyField(page).fill(BAD_KEY);
     await button(page, 'Check key').click();
-    await expect(main(page).getByRole('alert')).toContainText('refused this key');
+    await expect(keyAlert(page)).toContainText('refused this key');
     await button(page, 'Save').click();
-    await expect(main(page).getByRole('alert')).toContainText('it was not saved');
+    await expect(keyAlert(page)).toContainText('it was not saved');
     await expect(keyField(page)).toHaveValue(BAD_KEY);
     await atEverySize(page, async () => {
       await expect(button(page, 'Save')).toBeVisible();
@@ -129,13 +131,13 @@ test('a key whose removal got no answer is said to be removed on a second try', 
 
   const answerAgain = await loseAnswers(page, AI_PATH);
   await remove();
-  await expect(main(page).getByRole('alert')).toBeVisible();
+  await expect(keyAlert(page)).toBeVisible();
   await expect(main(page).getByText(SAVED, { exact: true })).toBeVisible();
 
   await answerAgain();
   await remove();
   await expect(main(page).getByText('Removed.', { exact: true })).toBeVisible();
-  await expect(main(page).getByRole('alert')).toHaveCount(0);
+  await expect(keyAlert(page)).toHaveCount(0);
   await expect(keyField(page)).toBeVisible();
   await expect(button(page, 'Remove key')).toHaveCount(0);
   await expectSound(page);

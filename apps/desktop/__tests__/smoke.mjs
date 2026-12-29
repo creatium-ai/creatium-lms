@@ -8,7 +8,9 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect as check } from '@playwright/test';
-import executablePath from 'electron';
+import { executablePath, port } from './runtime.mjs';
+import { checkReminderSettings, companyCookie, companyPage, serveCourses } from './settings.mjs';
+import { checkToday } from './today.mjs';
 
 const output = process.env.DESKTOP_EVIDENCE;
 const expect = check.configure({ timeout: 15000 });
@@ -18,7 +20,9 @@ const picture = await readFile(path.join(entry, 'sample.webp'));
 const profile = await mkdtemp(path.join(tmpdir(), 'your-lms-test-'));
 const server = createServer((request, response) => {
   response.setHeader('Content-Type', 'text/html');
-  if (request.url === '/entry/sample.html') {
+  if (request.url.startsWith('/learner-api/me/courses?')) {
+    serveCourses(request, response);
+  } else if (request.url === '/entry/sample.html') {
     response.end(lesson);
   } else if (request.url === '/entry/sample.webp') {
     response.setHeader('Content-Type', 'image/webp');
@@ -30,8 +34,17 @@ const server = createServer((request, response) => {
   } else if (request.url === '/embed') {
     response.end('<p>Embedded lesson</p>');
   } else {
+    if (['/one', '/two'].includes(request.url)) {
+      response.setHeader('Set-Cookie', [
+        'fictional=' + request.url.slice(1) + '; HttpOnly; SameSite=Lax; Path=/',
+        companyCookie,
+      ]);
+    }
+    const title = request.url === '/one' ? '<title>Courses &middot; Art school</title>' : '';
     response.end(
-      '<h1>Northwind Learning</h1><a href="/lesson">Open lesson</a>' +
+      title +
+        companyPage +
+        '<h1>Northwind Learning</h1><a href="/lesson">Open lesson</a>' +
         '<a href="/elsewhere">Redirect</a><a href="file:///fake">Local file</a>' +
         '<iframe src="/embed"></iframe>',
     );
@@ -39,7 +52,7 @@ const server = createServer((request, response) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const address = 'http://127.0.0.1:' + server.address().port;
+const address = 'http://127.0.0.1:' + port(server);
 
 async function screenshot(page, name) {
   if (!output) {
@@ -123,9 +136,11 @@ async function checkSessions(app, launcher) {
   await checkRemote(first);
   const second = await openSite(app, launcher, address + '/two');
   assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);
+  await checkReminderSettings(app, first, second, screenshot);
+  await checkToday(app, first, second, screenshot);
   await launcher.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(launcher.locator('li')).toHaveCount(2);
-  await launcher.getByText(address + '/one').click();
+  await launcher.getByRole('button', { name: /Art school/ }).click();
   await expect(launcher.getByRole('button', { name: 'Continue' })).toBeEnabled();
   assert.equal(app.windows().length, 3);
   assert.equal(await first.evaluate(() => localStorage.getItem('test')), 'first');

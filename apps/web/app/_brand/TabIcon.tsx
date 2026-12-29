@@ -82,6 +82,12 @@ export function OrganizationIcon({ logo, icon }: { logo: string | null; icon?: s
   const source = icon ?? logo;
   usePicture(source, setIcon, !icon);
   // Reset on removal or on leaving this company, never while a new version is loading.
+  const hasIcon = !!icon;
+  useEffect(() => {
+    if (!hasIcon) {
+      setIcon?.(null);
+    }
+  }, [hasIcon, setIcon]);
   const hasPicture = !!source;
   useEffect(() => {
     if (hasPicture && setIcon) {

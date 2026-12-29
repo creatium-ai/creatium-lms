@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -140,6 +140,43 @@ describe('the first step', () => {
     expect(item.addItemAction).not.toHaveBeenCalled();
     expect(lessons()[0]?.content).toMatchObject({ kind: 'link', activity: 'coach' });
   });
+
+  it.each(['tile', 'paste'] as const)(
+    'adds once when six %s add clicks arrive before React renders',
+    async (flow) => {
+      const field = flow === 'tile' ? C.link : 'Paste a link or embed code';
+      const name = flow === 'tile' ? ADD_LABEL.link : 'Add lesson';
+      if (flow === 'tile') {
+        await openAt('link');
+      } else {
+        await open();
+      }
+      type(field, 'https://example.org/guide');
+      if (flow === 'paste') {
+        await press('Add');
+      }
+      const submit = button(name);
+      act(() => {
+        for (let n = 0; n < 6; n += 1) {
+          submit.click();
+        }
+      });
+      expect(lessons()).toHaveLength(1);
+      expect(screen.queryByRole('alert')).toBeNull();
+      if (flow === 'tile') {
+        expect(focused()).toBe(box(C.link));
+      }
+      type(field, 'https://example.org/another');
+      if (flow === 'paste') {
+        await press('Add');
+      }
+      await press(flow === 'tile' ? EDITOR_COPY.added : name);
+      expect(lessons()).toMatchObject([
+        { content: { url: 'https://example.org/guide' } },
+        { content: { url: 'https://example.org/another' } },
+      ]);
+    },
+  );
 
   it('only saves a requested copy and keeps both forms intact if the library refuses', async () => {
     item.addItemAction
