@@ -165,9 +165,10 @@ function writeActions({ draft, apply, tell, ask, close }: Desk) {
       // One that is not there yet is added by this too.
       apply({ do: 'change_item', home: { key: moduleKey, title }, item });
     },
-    stopWriting: (key: string, moduleKey: string) => {
-      const item = itemAt(draft, key);
-      tell(item ? SAID.changed(item.title) : '', menuOf(item ? key : moduleKey));
+    /** `title`: of the lesson, if there is one by now. */
+    stopWriting: (key: string, moduleKey: string, title?: string) => {
+      const isThere = title !== undefined;
+      tell(isThere ? SAID.changed(title) : '', menuOf(isThere ? key : moduleKey));
       close();
     },
   };
