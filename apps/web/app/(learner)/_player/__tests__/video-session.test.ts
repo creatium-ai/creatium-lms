@@ -5,6 +5,7 @@ import { fakeVideo } from '../../../../test/fake-video';
 import { sendProgress, type ClientResult } from '../../_client/learner-api';
 import type { ReporterView } from '../reporter';
 import { resumeAt } from '../resume-at';
+import { LEARNER_CALLS } from '../../_course/calls';
 import { startVideoSession, type SessionFlags } from '../video-session';
 
 vi.mock('../../_client/learner-api', async () => ({
@@ -44,6 +45,7 @@ async function open(launch: LaunchResponse = launchAnswer(), duration = 720) {
   const flags: Partial<SessionFlags> = {};
   const serverTotal = vi.fn(async (): Promise<number | null> => null);
   const session = startVideoSession(player.video, launch, {
+    calls: LEARNER_CALLS,
     show: (view) => views.push(view),
     flag: (next) => Object.assign(flags, next),
     serverTotal,

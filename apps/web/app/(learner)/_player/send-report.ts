@@ -1,5 +1,6 @@
 import type { AttemptProgress, LaunchResponse } from '@open-lms/contracts';
-import { sendProgress, type ClientResult } from '../_client/learner-api';
+import type { ClientResult } from '../_client/learner-api';
+import type { LessonCalls } from '../_course/calls';
 import type { ReportFigures } from './report-figures';
 
 const BAD_REQUEST = 400;
@@ -10,7 +11,10 @@ let lastSequence = 0;
  * Sends the reports of one launch. During an update, retry a refusal without the sequence before
  * discarding the watched ranges. An API too old for ranges gets every later report without them.
  */
-export function reportSender({ launchId, attempt, supportsReportSequence }: LaunchResponse) {
+export function reportSender(
+  { launchId, attempt, supportsReportSequence }: LaunchResponse,
+  { sendProgress }: Pick<LessonCalls, 'sendProgress'>,
+) {
   let knowsSeen = true;
   const post = async (report: ReportFigures, reportSequence: number | undefined) => {
     const body = { launchId, ...report };

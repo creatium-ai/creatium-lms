@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type JSX } from 'react';
+import { useCalls } from './calls';
 import type { LivePlayable } from './use-course';
 import { CoursePicture, Still } from './VideoCover.styles';
 
@@ -13,9 +14,6 @@ const UNKNOWN_LENGTH_AT = 1;
 
 const momentOf = (length: number | null): number =>
   length === null ? UNKNOWN_LENGTH_AT : Math.min(length / PART_IN, LATEST_SECONDS);
-
-const addressOf = (courseId: string, length: number | null): string =>
-  `/learner-api/media/courses/${encodeURIComponent(courseId)}/preview#t=${momentOf(length)}`;
 
 /** A file can hold sound alone, and a browser may not play its kind: then there is no frame. */
 function frameOf(video: HTMLVideoElement): Frame {
@@ -76,9 +74,13 @@ function UploadedStill({ src, picture }: { src: string; picture: string }): JSX.
  * would learn of the learner before they press.
  */
 export function VideoStill({ live }: { live: LivePlayable }): JSX.Element {
+  const { stillAddress } = useCalls();
   const { id, video, durationSeconds } = live.course.course;
   return video?.uploaded === true ? (
-    <UploadedStill src={addressOf(id, durationSeconds)} picture={live.picture} />
+    <UploadedStill
+      src={`${stillAddress(id)}#t=${momentOf(durationSeconds)}`}
+      picture={live.picture}
+    />
   ) : (
     <CoursePicture src={live.picture} alt="" />
   );
