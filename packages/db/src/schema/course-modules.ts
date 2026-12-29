@@ -134,6 +134,7 @@ export const courseItems = pgTable(
     launchTargetId: text('launch_target_id'),
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
+    ltiParams: text('lti_params'),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),

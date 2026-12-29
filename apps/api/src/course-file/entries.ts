@@ -23,6 +23,7 @@ export interface Stores {
 }
 
 export interface Source {
+  toolKey?: Buffer;
   db: Database;
   stores: Stores;
   /** Ends when nobody waits for the file any more. */
@@ -121,11 +122,14 @@ export async function* entriesOf(
   const pictures = new Pictures();
   const identifiers = await identifiersOf(source, contents);
   if (coverVersion === null) {
-    yield json(COURSE_JSON, describe(contents, { identifiers }));
+    yield json(COURSE_JSON, describe(contents, { toolKey: source.toolKey, identifiers }));
   } else {
     const cover = found(await findCoursePicture(source.db, organisationId, id), 'the picture');
     const name = pictures.next(cover.contentType);
-    yield json(COURSE_JSON, describe(contents, { cover: name, identifiers }));
+    yield json(
+      COURSE_JSON,
+      describe(contents, { toolKey: source.toolKey, cover: name, identifiers }),
+    );
     yield whole(name, cover.bytes);
   }
   yield* pageEntries(source, contents, pictures);

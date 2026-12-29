@@ -37,7 +37,7 @@ export const CategoryPage = CourseCategoryList.extend({
 });
 export type CategoryPage = z.infer<typeof CategoryPage>;
 
-export type ShownContent = NonNullable<Course['content']>;
+export type ShownContent = NonNullable<Course['content']> & { choiceId?: string };
 export type ShownKind = ShownContent['kind'];
 
 /** What a course is made of, with items of a type this build has never heard of kept in place. */

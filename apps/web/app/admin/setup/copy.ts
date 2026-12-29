@@ -5,12 +5,29 @@ import type { Step } from './steps';
 const CHOICES = {
   name: 'company name',
   logo: 'logo',
+  icon: 'tab icon',
   look: 'color',
   background: 'picture',
 } as const;
 type Choices = readonly (keyof typeof CHOICES)[];
 const LIST = new Intl.ListFormat('en-US', { type: 'conjunction' });
 const naming = (choices: Choices): string => LIST.format(choices.map((choice) => CHOICES[choice]));
+
+function lostPictures(pictures: Choices): string {
+  const others = pictures.filter((kind) => kind !== 'icon');
+  const messages = [];
+  if (pictures.includes('icon')) {
+    messages.push('Your tab icon was too large to keep in this tab. Read your website again.');
+  }
+  if (others.length) {
+    messages.push(
+      others.length === 1
+        ? `Your ${naming(others)} was too large to keep in this tab. Choose it again.`
+        : `Your ${naming(others)} were too large to keep in this tab. Choose them again.`,
+    );
+  }
+  return messages.join(' ');
+}
 
 export const COPY = {
   title: 'Set up your LMS',
@@ -58,10 +75,7 @@ export const BRAND = {
   ofPicture: 'the learner home picture',
   failed: 'The name could not be saved. Try again.',
   changed: 'Someone else changed the name. Reload this page and try again.',
-  lost: (pictures: Choices) =>
-    pictures.length === 1
-      ? `Your ${naming(pictures)} was too large to keep in this tab. Choose it again.`
-      : `Your ${naming(pictures)} were too large to keep in this tab. Choose them again.`,
+  lost: lostPictures,
   skipKeeps: (choices: Choices) =>
     choices.length === 1
       ? `If you skip, your ${naming(choices)} stays in this tab, and you can save it on the last page.`
