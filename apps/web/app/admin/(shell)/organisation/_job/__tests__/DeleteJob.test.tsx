@@ -1,5 +1,5 @@
 import type { JobDetail } from '@open-lms/contracts';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -28,6 +28,7 @@ const job: JobDetail = {
 const lee = { id: crypto.randomUUID(), name: 'Lee' };
 const held = { ...job, people: [lee], peopleCount: 1 };
 const button = (name: string) => screen.queryByRole('button', { name });
+const closed = () => waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 const text = () => screen.getByRole('alertdialog').textContent;
 
 async function ask(now = job, shown = job) {
@@ -56,7 +57,7 @@ it('offers no delete while someone has it, and leads to who', async () => {
   // The page was opened before Lee was given the title.
   const user = await ask(held);
   await user.click(await screen.findByRole('button', { name: 'See the people' }));
-  expect(screen.queryByRole('alertdialog')).toBeNull();
+  await closed();
   expect(document.activeElement?.textContent).toContain('Lee');
   expect(screen.getByText('1 person')).toBeTruthy();
   expect(deleteTitle).not.toHaveBeenCalled();
@@ -82,7 +83,7 @@ it('stays open with the reason when it could not be deleted', async () => {
   await user.click(button('Delete')!);
   expect((await screen.findByRole('alert')).textContent).toContain('Could not finish. Try again.');
   await user.click(button('Cancel')!);
-  expect(screen.queryByRole('alertdialog')).toBeNull();
+  await closed();
   expect(document.activeElement).toBe(button('More for Dock worker'));
 });
 

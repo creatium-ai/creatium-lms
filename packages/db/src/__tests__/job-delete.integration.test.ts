@@ -78,7 +78,10 @@ it('takes the title and its targets only, and the log keeps its name', async () 
 it('is refused while someone has it, also when they are deactivated', async () => {
   const { db } = t;
   const job = await seedJobRole(db, organisationId);
-  const away = await seedPerson(db, organisationId, { status: 'deactivated' });
+  const away = await seedPerson(db, organisationId, {
+    status: 'deactivated',
+    deactivatedAt: new Date(),
+  });
   const has = [actor.id, away].map((userId) => ({ organisationId, userId, jobRoleId: job }));
   await db.insert(learnerProfiles).values(has);
   expect(await deleteJobRole(db, actor, job)).toEqual({ refused: 'in_use', people: 2 });

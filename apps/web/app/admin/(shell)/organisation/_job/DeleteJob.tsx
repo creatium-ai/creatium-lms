@@ -1,4 +1,5 @@
 import type { JobDetail, JobRole } from '@open-lms/contracts';
+import { styled } from '@mui/material/styles';
 import { Button, Dialog, Menu } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, type RefObject } from 'react';
@@ -8,6 +9,9 @@ import { ChangeError } from '../_parts/ChangeError';
 import { TITLES } from '../_parts/TeamTabs';
 import { PEOPLE_ID } from './JobPeople';
 import { useChange } from './useChange';
+
+/** On a phone the header pads the buttons right in it, which leaves no room for the dots. */
+const Own = styled('span')({ display: 'inline-flex' });
 
 const UNDONE = "This can't be undone.";
 
@@ -127,10 +131,12 @@ export function DeleteJob({ job, found }: DeleteJobProps) {
   const cancel = () => leaveTo(false);
   return (
     <>
-      <Menu
-        label={'More for ' + job.name}
-        items={[{ id: 'delete', label: 'Delete', danger: true, onSelect: ask }]}
-      />
+      <Own>
+        <Menu
+          label={'More for ' + job.name}
+          items={[{ id: 'delete', label: 'Delete', danger: true, onSelect: ask }]}
+        />
+      </Own>
       <Dialog
         open={open}
         role="alertdialog"
