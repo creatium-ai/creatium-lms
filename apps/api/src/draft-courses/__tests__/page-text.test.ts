@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type PageBlock } from '@open-lms/contracts';
+import { pageFromMarkdown } from '../../lesson-pages/from-markdown/page.js';
+import { pageBlocks } from '../../lesson-pages/markdown/blocks.js';
 import { docOf, docWithPart, type ReadPage } from '../page-text.js';
 
 const p = (words: string): PageBlock => ({
@@ -23,6 +25,10 @@ const PARTS = [
 
 const words = (doc: { content: PageBlock[] }) =>
   doc.content.map((block) => JSON.stringify(block).match(/"text":"([^"]{1,6})/)?.[1]);
+
+const PICTURE = '14f5c6a2-5319-4c7d-b993-3f91214535eb';
+const ANOTHER = '8145e4f2-acb6-4d19-a379-9e218c241216';
+const picture = (alt: string): PageBlock => ({ type: 'image', attrs: { pictureId: PICTURE, alt } });
 
 describe('the text of a new page', () => {
   it('is read with nothing before it', () => {
@@ -53,6 +59,55 @@ describe('the text of a part of a page', () => {
     const changed = docWithPart(PAGE, { ...last, markdown: 'A\n\nB' }, read);
     expect(words(changed)).toEqual(['Start', 'Next', '2xxxxx', 'A', 'B']);
     expect(read).toHaveBeenLastCalledWith('A\n\nB', PAGE.content.slice(3));
+  });
+
+  it.each([
+    ['omitted', 'New text'],
+    ['one of two identical pictures omitted', `![Safety](picture:${PICTURE})`],
+    ['replaced', `![Safety](picture:${PICTURE})\n\n![Safety](picture:${ANOTHER})`],
+    ['edited rather than kept', `![Safety](picture:${PICTURE})\n\n![Edited](picture:${PICTURE})`],
+  ])('refuses pictures that were %s', (_case, markdown) => {
+    const page = { content: [picture('Safety'), picture('Safety')] };
+    expect(() =>
+      docWithPart(page, { from: 0, nextBlock: null, markdown }, pageFromMarkdown),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'validation_failed',
+        details: [{ path: 'markdown', message: expect.stringMatching(/keep.*picture/i) }],
+      }),
+    );
+  });
+
+  it('cannot count a duplicate in an untouched chunk as a picture returned in this chunk', () => {
+    const saved = picture('Safety');
+    const page = { content: [saved, p('Start'), p(LONG), p(LONG), saved] };
+    const part = { from: 3, nextBlock: null, markdown: 'New text' };
+    expect(() => docWithPart(page, part, pageFromMarkdown)).toThrow(/does not fit/);
+    const accepted = { ...part, markdown: `New text\n\n![Safety](picture:${PICTURE})` };
+    expect(docWithPart(page, accepted, pageFromMarkdown).content).toEqual([
+      saved,
+      p('Start'),
+      p(LONG),
+      p('New text'),
+      saved,
+    ]);
+  });
+
+  it('keeps picture appearances and counts when the text and picture order change', () => {
+    const first = picture('First');
+    const second: PageBlock = {
+      type: 'image',
+      attrs: { pictureId: PICTURE, alt: 'Second', size: 'small', side: 'start', caption: 'Ladder' },
+    };
+    const pictures = pageBlocks({ content: [second, first, first] });
+    const markdown = [...pictures, 'New text'].join('\n\n');
+    expect(
+      docWithPart(
+        { content: [first, p('Old text'), first, second] },
+        { from: 0, nextBlock: null, markdown },
+        pageFromMarkdown,
+      ).content,
+    ).toEqual([second, first, first, p('New text')]);
   });
 
   it.each([

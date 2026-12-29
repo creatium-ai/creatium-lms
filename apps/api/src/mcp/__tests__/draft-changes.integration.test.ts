@@ -341,10 +341,14 @@ it('logs who changed what through which assistant, and never a word of it', asyn
   const draft = await w.draft();
   const before = w.logLines().length;
   const { revision } = await author.read(draft.courseId);
-  const { courseId, second: moduleId, pageId } = draft;
+  const { courseId, second: moduleId, pageId, pictureId } = draft;
   const lesson = { courseId, revision, moduleId, title: 'Secret title', markdown: 'Secret words' };
   const { lessonId } = await done('add_page_lesson', lesson);
-  const part = { pageRevision: 1, nextBlock: null, markdown: 'Secret page' };
+  const part = {
+    pageRevision: 1,
+    nextBlock: null,
+    markdown: `Secret page\n\n![](picture:${pictureId})`,
+  };
   await done('update_page_lesson', { courseId, pageId, ...part });
   const lines = w.logLines().slice(before);
   const said = { msg: 'draft course changed', userId: author.id, assistant: 'claude', courseId };

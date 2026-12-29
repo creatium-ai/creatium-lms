@@ -44,6 +44,25 @@ const kept = async (pageId: string) => {
 };
 
 describe('a part of a page that an assistant writes anew', () => {
+  it('refuses to drop a picture from a draft and leaves its revision and stored page alone', async () => {
+    const { courseId, pageId } = await w.draft();
+    const before = await kept(pageId);
+    const { failed, body } = await author.call('update_page_lesson', {
+      courseId,
+      pageId,
+      pageRevision: before.revision,
+      from: 0,
+      nextBlock: null,
+      markdown: 'No picture',
+    });
+    expect(failed).toBe(true);
+    expect(body.error).toMatchObject({
+      code: 'validation_failed',
+      details: [{ path: 'markdown', message: expect.stringMatching(/keep.*picture/i) }],
+    });
+    expect(await kept(pageId)).toEqual(before);
+  });
+
   it('leaves each block before it exactly as it was', async () => {
     const content = [...STYLED, words(LONG), words(LONG)];
     const { courseId, pageId, cut } = await draftWithPage(content);
