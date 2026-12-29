@@ -635,8 +635,15 @@
     {
       "idx": 92,
       "version": "7",
-      "when": 1798511586565,
-      "tag": "0092_desktop_app",
+      "when": 1798522703622,
+      "tag": "0092_own_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798532022517,
+      "tag": "0093_desktop_app",
       "breakpoints": true
     }
   ]

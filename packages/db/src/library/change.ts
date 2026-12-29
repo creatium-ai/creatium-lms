@@ -12,53 +12,17 @@ import {
   type LibraryItemChanges,
   type LibraryItemRecord,
   type LibraryItemRow,
-  type NewLibraryItem,
 } from './types.js';
 
-function columnsOf(content: LibraryContentValues) {
+export function columnsOf(content: LibraryContentValues) {
   // The library has no uploaded videos, and its table has no column for one.
   const { videoId: _file, ...columns } = placedColumns(content);
   const { kind, contentUrl, pageId = null } = content;
   return { ...columns, ...linkColumns(content), kind, contentUrl, pageId };
 }
 
-/**
- * `no_such_tool`: it opens a tool that is not registered, or was removed. `no_such_page`: the page
- * it names is gone.
- */
-export const addLibraryItem = (
-  db: Database,
-  actor: AuditActor,
-  { content: sent, ...values }: NewLibraryItem,
-): Promise<LibraryItemRecord | 'no_such_tool' | 'no_such_page'> =>
-  db.transaction(async (tx) => {
-    const opened = await withLiveTool(tx, actor.organisationId, sent);
-    if (!opened) {
-      return 'no_such_tool';
-    }
-    const content = await withOwnPage(tx, opened, null);
-    if (!content) {
-      return 'no_such_page';
-    }
-    const [item] = await tx
-      .insert(libraryItems)
-      .values({
-        ...values,
-        ...columnsOf(content),
-        organisationId: actor.organisationId,
-        addedBy: actor.type === 'scim_token' ? null : actor.id,
-      })
-      .returning();
-    await recordAudit(tx, actor, {
-      action: 'library_item.created',
-      targetId: item.id,
-      details: {},
-    });
-    return { ...item, usedInCourses: 0 };
-  });
-
 /** The item as it is, held until the transaction ends. */
-async function held(tx: Transaction, actor: AuditActor, id: string) {
+export async function held(tx: Transaction, actor: AuditActor, id: string) {
   const [item] = await tx
     .select()
     .from(libraryItems)

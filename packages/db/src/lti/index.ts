@@ -11,4 +11,5 @@ export * from './platform-keys.js';
 export * from './scores.js';
 export * from './tool-results.js';
 export { type LtiToolUse } from './tool-use.js';
+export { createLtiTool } from './add-tool.js';
 export * from './tools.js';
