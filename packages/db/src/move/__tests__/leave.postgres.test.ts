@@ -1,9 +1,12 @@
-import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq, isNotNull } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { seedCourse } from '../../__tests__/course-seeds.js';
 import { anyone, tokenFor } from '../../__tests__/every-table-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
+import { requireOpenCompany } from '../../company-access.js';
+import { assignByFile } from '../../courses/assign-by-file.js';
 import { makeMoveCode, readMoveOut } from '../leave.js';
 import { cancelMoveByKey, connectMove, finishMoveOut, pauseForMove } from '../new-server.js';
 
@@ -92,6 +95,36 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
       await db.update(schema.companyMoves).set({ canceledAt: new Date() });
       await db.update(schema.organisations).set({ closedAt: null }).where(mine);
     }
+  });
+
+  it('says that it is paused only once a file of assignments that began before is saved', async () => {
+    const { enrolments, organisations } = schema;
+    const { organisationId } = admin;
+    const key = (await connect(await makeCode())) as string;
+    const pause = () => pauseForMove(db, { keyHash: key, pauseHours: 12 }, FROM);
+    const courseId = await seedCourse(db, organisationId);
+    const userId = await seedPerson(db, organisationId, { status: 'active' });
+    const answers: string[] = [];
+    let asked: Promise<unknown>[] = [];
+
+    const saved = await assignByFile(db, admin, anyone, async () => {
+      asked = [pause().then((answer) => answers.push(answer))];
+      await vi.waitFor(async () => expect(await closedAt()).not.toBeNull());
+      // Asked again after a lost answer, when the company is closed already.
+      asked.push(pause().then((answer) => answers.push(answer)));
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(answers).toEqual([]);
+      return [{ userId, courseId, dueAt: null, endsAt: null, endIsNew: false }];
+    });
+
+    expect(saved).toEqual({ status: 'assigned' });
+    await Promise.all(asked);
+    expect(answers).toEqual(['paused', 'paused']);
+    expect(await db.$count(enrolments, eq(enrolments.userId, userId))).toBe(1);
+    await expect(requireOpenCompany(db, organisationId)).rejects.toThrow();
+    await expect(assignByFile(db, admin, anyone, () => Promise.resolve([]))).rejects.toThrow();
+    await cancelMoveByKey(db, key, 'new-lms');
+    expect(await db.$count(organisations, isNotNull(organisations.closedAt))).toBe(0);
   });
 
   it('never leaves the company closed when a pause and a cancel meet', async () => {

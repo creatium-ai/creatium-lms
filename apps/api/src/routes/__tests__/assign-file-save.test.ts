@@ -127,6 +127,22 @@ describe('saving a file', () => {
     expect(await held()).toHaveLength(3);
   });
 
+  it('says so too when a line that was wrong stands before the good one of the same person', async () => {
+    const twice = csv('ana@example.test,Fire,soon,', `ana@example.test,Fire,${SOON},`);
+    const { seen, rows } = await check(twice);
+    expect(rows.map(({ line, reason, outcome }) => [line, reason ?? outcome])).toEqual([
+      [2, 'bad_due'],
+      [3, 'new'],
+    ]);
+    expect(await saved(saveAs(seen, twice))).toMatchObject({ assigned: 1, leftOut: 1 });
+    expect(await saved(saveAs(seen, twice))).toMatchObject({
+      assigned: 0,
+      existing: 1,
+      leftOut: 1,
+    });
+    expect(await held()).toHaveLength(1);
+  });
+
   it('leaves out the lines that are wrong', async () => {
     const file = csv('ana@example.test,Fire', 'nobody@example.test,Fire', 'ben@example.test,Air');
     expect(await save(file)).toEqual({ ...NOTHING, assigned: 1, leftOut: 2 });
@@ -269,6 +285,38 @@ describe('what changed since the check', () => {
       await expectChanged(await saveAs(seen, one));
     },
   );
+
+  it.each([
+    ['its access ends sooner now', { endsAt: instant(dayFromNow(15)) }, {}],
+    ['the group makes it due sooner now', {}, { dueAt: instant(dayFromNow(5)) }],
+  ])('stops it when a group gives the course and %s', async (_what, enrolment, rule) => {
+    const { enrolmentRules, groups, groupMembers } = schema;
+    const ofOrg = { organisationId: org };
+    const [group] = await w.db
+      .insert(groups)
+      .values({ ...ofOrg, name: 'Night shift' })
+      .returning();
+    await w.db.insert(groupMembers).values({ ...ofOrg, groupId: group.id, userId: ana });
+    await w.db.insert(enrolmentRules).values({
+      ...{ ...ofOrg, courseId: fire, kind: 'group', groupId: group.id, dueAt: instant(SOON) },
+    });
+    await w.db
+      .update(enrolments)
+      .set({ endsAt: instant(LATER) })
+      .where(eq(enrolments.userId, ana));
+    const one = csv(`ana@example.test,Fire,${dayFromNow(12)},`);
+    const { seen, rows } = await check(one);
+    expect(rows).toMatchObject([{ outcome: 'also', earlierDue: SOON }]);
+    if (enrolment.endsAt) {
+      await w.db.update(enrolments).set(enrolment).where(eq(enrolments.userId, ana));
+    }
+    if (rule.dueAt) {
+      await w.db.update(enrolmentRules).set(rule).where(eq(enrolmentRules.groupId, group.id));
+    }
+    const before = await held();
+    await expectChanged(await saveAs(seen, one));
+    expect(await held()).toEqual(before);
+  });
 
   it('finds everything there beside the same lines that cannot be used', async () => {
     const mixed = csv('ana@example.test,Fire', 'nobody@example.test,Fire');

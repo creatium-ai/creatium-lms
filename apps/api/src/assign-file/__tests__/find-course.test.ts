@@ -23,6 +23,8 @@ describe('finding a course', () => {
     `https://learn.example.org/admin/courses/${ID}?tab=people`,
     `http://localhost:3000/courses/${ID}/`,
     `https://learn.example.org/courses/${ID}#top`,
+    `https://learn.example.org/courses/${ID}?next=/courses/${OTHER}`,
+    `https://learn.example.org/courses/${ID}#/courses/${OTHER}`,
   ])('by %s', (typed) => {
     expect(find(typed)).toBe(fire);
   });
@@ -42,6 +44,9 @@ describe('finding a course', () => {
     crypto.randomUUID(),
     `https://learn.example.org/admin/people/${ID}`,
     `https://learn.example.org/courses/${ID}0`,
+    `https://learn.example.org/sign-in?next=/courses/${ID}`,
+    `ftp://learn.example.org/courses/${ID}`,
+    'https://',
   ])('not by %s', (typed) => {
     expect(find(typed)).toBe('unknown_course');
   });

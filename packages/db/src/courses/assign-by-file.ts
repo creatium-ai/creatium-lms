@@ -83,7 +83,8 @@ async function assignAll(
   // Two files queue here, and so do the rules and paths that give courses to the same people.
   await tx.execute(sql`select enrolment_rules_lock(${organisationId})`);
   // Read, and not held: an upload holds the company after the course, and a lesson that saves its
-  // place after the enrollment, so each could wait for the other.
+  // place after the enrollment, so each could wait for the other. A move that closes the company
+  // waits for the lock above before anything is copied, so what is saved here is not missed.
   await requireOpenCompany(tx, organisationId);
   const given = await decide(tx);
   if (given === 'changed_since') {
