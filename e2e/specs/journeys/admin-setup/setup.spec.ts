@@ -87,8 +87,14 @@ test('an unnamed install can preview a website on a phone and save it with Conti
   const field = await address.boundingBox();
   expect((await read.boundingBox())!.y).toBeGreaterThanOrEqual(field!.y + field!.height);
   await address.fill('sample.example');
+  const logo = page.getByText('Logo', { exact: true });
+  await expect(logo).toBeVisible();
+  const before = await logo.boundingBox();
   await address.press('Enter');
-  await expect(page.getByText('Logo and colors added')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Logo and colors added' })).toBeVisible();
+  await expect(address).toHaveValue('sample.example');
+  await expect(read).toBeVisible();
+  expect(await logo.boundingBox()).toEqual(before);
   await expect(page.getByRole('button', { name: 'Change logo' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await press(page, 'Continue', 'Start with a course');

@@ -33,29 +33,62 @@ async function search(address: string, signal: AbortSignal) {
   return {
     ...websiteChoice(look.kind === 'ready' ? look.value.brand : null),
     ...(pictures.kind === 'ready' ? pictures.value : { logos: [], photos: [] }),
+    failed: errors.length === 2,
     errors: [...new Set(errors)],
   };
 }
 
-function applyColors(result: ReturnType<typeof websiteChoice>, draft: BrandDraft, edits: Turns) {
+type WebsiteColors = ReturnType<typeof websiteChoice>;
+
+function suggestedColors(result: WebsiteColors, draft: BrandDraft, edits: Turns) {
   const added: Partial<BrandLook> = {};
-  if (result.look) {
-    const { mainColor, accentColor } = result.look;
-    if (!edits.mainColor && mainColor !== draft.look.mainColor) {
-      added.mainColor = mainColor;
-    }
-    const main = added.mainColor ?? edits.main ?? draft.look.mainColor;
-    if (
-      !edits.accentColor &&
-      result.second &&
-      usableSecond(main, accentColor) &&
-      accentColor !== draft.look.accentColor
-    ) {
-      added.accentColor = withSecond(main, accentColor).accentColor;
-    }
-    draft.suggestLook(added);
+  if (!result.look) {
+    return added;
+  }
+  if (!edits.mainColor) {
+    added.mainColor = result.look.mainColor;
+  }
+  const second = result.second && result.look.accentColor;
+  const main = added.mainColor ?? edits.main ?? draft.look.mainColor;
+  if (!edits.accentColor && second && usableSecond(main, second)) {
+    added.accentColor = withSecond(main, second).accentColor;
   }
   return added;
+}
+
+function applyColors(result: WebsiteColors, draft: BrandDraft, edits: Turns) {
+  const previous = edits.colors;
+  const next = suggestedColors(result, draft, edits);
+  edits.colors = next;
+  const added: Partial<BrandLook> = {};
+  const changes: Partial<BrandLook> = {};
+  for (const key of ['mainColor', 'accentColor'] as const) {
+    const color = next[key];
+    if (color && color !== draft.look[key]) {
+      added[key] = color;
+      changes[key] = color;
+    } else if (!color && previous?.[key]) {
+      changes[key] = draft.liveLook[key];
+    }
+  }
+  if (Object.keys(changes).length) {
+    draft.suggestLook(changes);
+  }
+  return added;
+}
+
+type Prepared = Awaited<ReturnType<BrandDraft['prepare']>>;
+
+function applyPictures(draft: BrandDraft, edits: Turns, logo?: Prepared, icon?: Prepared) {
+  const pictures: NonNullable<Turns['pictures']> = (edits.pictures ??= {});
+  function apply(kind: 'logo' | 'icon', picture?: Prepared) {
+    if (!picture && pictures[kind]) {
+      draft.discardPicture(kind);
+    }
+    pictures[kind] = !!picture?.apply();
+    return pictures[kind];
+  }
+  return { addedLogo: apply('logo', logo), addedIcon: apply('icon', icon) };
 }
 
 async function lookup(
@@ -89,12 +122,12 @@ async function lookup(
   const previousIcon = draft.unsaved.pictures.icon;
   const previousLogo = draft.unsaved.pictures.logo;
   const found = { ...result, ...(setup && { photos: [], colors: [] }), previousIcon, previousLogo };
-  if (invalid) {
-    invalid.apply();
+  if (invalid || result.failed) {
+    invalid?.apply();
     return { ...found, added: {}, addedLogo: false, addedIcon: false };
   }
   const added = applyColors(result, draft, edits);
-  return { ...found, added, addedLogo: !!logo?.apply(), addedIcon: !!icon?.apply() };
+  return { ...found, added, ...applyPictures(draft, edits, logo, icon) };
 }
 
 function useRunning(setLoading: (loading: boolean) => void) {

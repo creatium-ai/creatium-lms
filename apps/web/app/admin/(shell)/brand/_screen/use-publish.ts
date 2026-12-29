@@ -12,11 +12,12 @@ interface Options {
   setMessage: SetMessage;
   partsNow: () => readonly Part[];
   onSaved: OnSaved;
+  onIconChanged?: () => void;
   beforeSend: ((parts: readonly Part[]) => Promise<boolean> | undefined) | undefined;
 }
 
 /** Publishes a snapshot and preserves edits made while its writes are in flight. */
-export function usePublish({ setMessage, partsNow, onSaved, beforeSend }: Options) {
+export function usePublish({ setMessage, partsNow, onSaved, beforeSend, onIconChanged }: Options) {
   const leaveStale = useFreshAfterLeaving();
   const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
   const [unsure, setUnsure] = useState<Message>(null);
@@ -40,6 +41,9 @@ export function usePublish({ setMessage, partsNow, onSaved, beforeSend }: Option
       return partsNow().length === 0;
     }
     if (result) {
+      if (result.kind === 'icon_changed') {
+        onIconChanged?.();
+      }
       const failed = messageOf(result, someSaved);
       setMessage(failed);
       if (failed.unsure) {

@@ -1,9 +1,13 @@
 import type { BrandLook } from '@open-lms/contracts';
+import { withSecond } from './palettes';
+import { usableSecond } from './site-choice';
 import type { BrandDraft } from './use-brand';
 
 export type Turns = Record<'icon' | 'logo' | keyof BrandLook, number> & {
   main?: string;
   started?: boolean;
+  colors?: Partial<BrandLook>;
+  pictures?: Partial<Record<'logo' | 'icon', boolean>>;
 };
 
 /** A setup draft can already have choices from a reload or a previous visit to the step. */
@@ -45,18 +49,30 @@ function manualColors(
   function main(color: string) {
     edits.current.mainColor++;
     edits.current.main = color;
+    delete edits.current.colors?.mainColor;
+  }
+  function setColor(mainColor: string) {
+    main(mainColor);
+    const second = edits.current.colors?.accentColor;
+    if (second && usableSecond(mainColor, second)) {
+      draft.setLook(withSecond(mainColor, second), { mainColor });
+    } else {
+      draft.setColor(mainColor);
+    }
   }
   return {
-    setColor(mainColor) {
-      main(mainColor);
-      draft.setColor(mainColor);
-    },
+    setColor,
     setLook(look, colors) {
-      if (!colors || colors.mainColor !== undefined) {
+      const picked = colors ?? look;
+      if (picked.mainColor !== undefined) {
+        if (picked.accentColor === undefined && edits.current.colors?.accentColor) {
+          return setColor(look.mainColor);
+        }
         main(look.mainColor);
       }
-      if (!colors || colors.accentColor !== undefined) {
+      if (picked.accentColor !== undefined) {
         edits.current.accentColor++;
+        delete edits.current.colors?.accentColor;
       }
       draft.setLook(look, colors);
     },
@@ -72,6 +88,7 @@ export function manualDraft(
   function manual(kind: string) {
     if (kind === 'logo' || kind === 'icon') {
       edits.current[kind]++;
+      delete edits.current.pictures?.[kind];
       forget(kind);
     }
   }

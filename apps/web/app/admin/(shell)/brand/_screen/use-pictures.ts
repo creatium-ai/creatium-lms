@@ -26,13 +26,13 @@ function usePicked() {
   };
   const put = (kind: PictureKind, body: PictureBody | null | undefined, iconVersion?: string) =>
     change({ ...now.current, [kind]: body, ...(kind === 'icon' && { iconVersion }) });
-  /** What was sent is live. What was chosen meanwhile is not, and stays. */
-  const published = (kind: PictureKind, sent: PictureBody | null) => {
-    if (now.current[kind] === sent) {
+  /** Forget just this version, leaving any newer choice in place. */
+  const discard = (kind: PictureKind, body = picked[kind]) => {
+    if (body !== undefined && now.current[kind] === body) {
       put(kind, undefined);
     }
   };
-  return { picked, now, change, put, published };
+  return { picked, now, change, put, discard };
 }
 
 function waitForPending(

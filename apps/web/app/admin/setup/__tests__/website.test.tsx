@@ -25,7 +25,6 @@ it('reads on Enter, previews the draft, then saves all four choices on Continue'
   expect(preview?.getAttribute('style')).toContain(look.accentColor);
   expect(changeLookAction).not.toHaveBeenCalled();
   expect(changePictureAction).not.toHaveBeenCalled();
-  press('Change website');
   expect(document.activeElement).toBe(field());
   press('Continue');
   await content();
@@ -35,6 +34,28 @@ it('reads on Enter, previews the draft, then saves all four choices on Continue'
     ['icon', icon, 'none'],
   ]);
   expect(sessionStorage.getItem(key)).toBeNull();
+});
+
+it('keeps the website controls in place and announces only the logo it found', async () => {
+  vi.mocked(suggestBrand).mockResolvedValue({ kind: 'ready', value: { brand: null } });
+  vi.mocked(suggestPictures).mockResolvedValue({
+    kind: 'ready',
+    value: { logos: [logo], photos: [] },
+  });
+  openWizard();
+  const address = field();
+  const action = button('Get my brand');
+  const status = screen.getByRole('status');
+  expect(status.textContent).toBe('');
+  read();
+  expect(button('Reading...')).toBe(action);
+  expect(field()).toBe(address);
+  await result();
+  expect(screen.getByLabelText('Company website')).toBe(address);
+  expect(button('Get my brand')).toBe(action);
+  expect(status.textContent).toBe('Logo added');
+  expect(screen.queryByText('From sample.example')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Change website' })).toBeNull();
 });
 
 it('keeps phone reading order and leaves Enter in Name to the step', async () => {
@@ -113,7 +134,7 @@ it.each(['Continue', 'Skip'])(
     vi.mocked(suggestPictures).mockReturnValue(answer.promise);
     openWizard();
     read();
-    expect(button('Reading the website...')).toBeTruthy();
+    expect(button('Reading...')).toBeTruthy();
     press(way);
     expect(vi.mocked(suggestBrand).mock.calls[0]?.[1]?.aborted).toBe(true);
     expect(vi.mocked(suggestPictures).mock.calls[0]?.[1]?.aborted).toBe(true);

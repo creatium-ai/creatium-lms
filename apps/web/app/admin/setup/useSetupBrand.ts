@@ -106,7 +106,8 @@ export function useSetupBrand(
   current: BrandView,
   fallback: LearnerThemeId,
 ): SetupBrand {
-  const brand = useBrand(current, fallback);
+  // A rejected icon cannot be retried. Reload should show the current one.
+  const brand = useBrand(current, fallback, { discardConflictingIcon: true });
   const { lost, tried, keepOnSkip, settle } = useKeptBrand(owner, brand);
   const publish = async () => {
     const isSaved = await brand.publish();

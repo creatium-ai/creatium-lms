@@ -1,10 +1,10 @@
 'use client';
 
 import { Button, Spinner, TextField } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useId, useRef, type JSX } from 'react';
 import { COPY } from './copy';
 import type { Website } from './use-website';
-import { Form, SetupRow, Result, Detail } from './website-styles';
+import { Form, SetupRow, ReadLabel, Result, Detail } from './website-styles';
 
 interface PreviewProps {
   site: Website;
@@ -13,29 +13,15 @@ interface PreviewProps {
 
 export function WebsitePreview({ site, disabled }: PreviewProps): JSX.Element {
   const editing = useRef(false);
+  if (site.setup) {
+    return <SetupWebsite site={site} disabled={disabled} />;
+  }
   const change = () => {
     editing.current = true;
     site.edit(site.address);
   };
   if (site.found) {
     return <SearchResult site={site} change={change} />;
-  }
-  const fields = (
-    <>
-      <Address site={site} editing={editing} disabled={disabled} />
-      <Button
-        variant="secondary"
-        type={site.setup ? 'button' : 'submit'}
-        disabled={disabled}
-        onClick={site.setup ? () => void site.find() : undefined}
-        startIcon={site.loading ? <Spinner size="xs" /> : undefined}
-      >
-        {site.loading ? 'Reading the website...' : 'Get my brand'}
-      </Button>
-    </>
-  );
-  if (site.setup) {
-    return <SetupRow aria-busy={site.loading || undefined}>{fields}</SetupRow>;
   }
   return (
     <Form
@@ -46,9 +32,54 @@ export function WebsitePreview({ site, disabled }: PreviewProps): JSX.Element {
         void site.find();
       }}
     >
-      {fields}
+      <Address site={site} editing={editing} disabled={disabled} />
+      <Button
+        variant="secondary"
+        type="submit"
+        disabled={disabled}
+        startIcon={site.loading ? <Spinner size="xs" /> : undefined}
+      >
+        {site.loading ? 'Reading the website...' : 'Get my brand'}
+      </Button>
     </Form>
   );
+}
+
+function SetupWebsite({ site, disabled }: PreviewProps) {
+  const id = useId();
+  return (
+    <SetupRow aria-busy={site.loading || undefined}>
+      <div>
+        <label htmlFor={id}>Company website</label>
+        <span role="status">{site.loading ? '' : site.summary}</span>
+      </div>
+      <Address site={site} id={id} disabled={disabled} />
+      <Button
+        data-read-website=""
+        variant="secondary"
+        type="button"
+        disabled={disabled}
+        onClick={() => void site.find()}
+      >
+        <ReadLabel>
+          <span aria-hidden={site.loading}>Get my brand</span>
+          <span aria-hidden={!site.loading}>
+            <Spinner size="xs" />
+            Reading...
+          </span>
+        </ReadLabel>
+      </Button>
+      {site.loading ? null : <Errors site={site} />}
+    </SetupRow>
+  );
+}
+
+function Errors({ site }: { site: Website }) {
+  return site.found?.errors.map((error) => (
+    <Detail role="alert" key={error}>
+      {error}
+    </Detail>
+  ));
 }
 
 function SearchResult({ site, change }: { site: Website; change: () => void }) {
@@ -59,29 +90,27 @@ function SearchResult({ site, change }: { site: Website; change: () => void }) {
     }
   }, []);
   return (
-    <Result data-setup={site.setup || undefined}>
+    <Result>
       <span>From {site.address.trim()}</span>
       <Button ref={button} variant="tertiary" aria-label="Change website" onClick={change}>
         Change
       </Button>
       <Detail role="status">{site.summary}</Detail>
-      {site.found?.errors.map((error) => (
-        <Detail role="alert" key={error}>
-          {error}
-        </Detail>
-      ))}
+      <Errors site={site} />
     </Result>
   );
 }
 
 function Address({
   site,
+  id,
   editing,
   disabled,
-}: PreviewProps & { editing: React.RefObject<boolean> }) {
+}: PreviewProps & { id?: string; editing?: React.RefObject<boolean> }) {
   return (
     <TextField
-      label={site.setup ? 'Company website' : undefined}
+      id={id}
+      size={site.setup ? 'lg' : 'md'}
       aria-label="Company website"
       required={!site.setup}
       disabled={disabled}
@@ -97,7 +126,7 @@ function Address({
       value={site.address}
       maxLength={300}
       ref={(input) => {
-        if (input && editing.current) {
+        if (input && editing?.current) {
           input.focus();
           editing.current = false;
         }

@@ -24,22 +24,52 @@ export const Form = styled('form')(({ theme }) => ({
   '& button[data-variant]': { minWidth: 130 },
   '@media (max-width: 359px)': { '& button[data-variant]': { minWidth: 0 } },
 }));
-export const SetupRow = styled('div')(({ theme }) => ({
+export const SetupRow = styled('div')(({ theme: { maker, typography } }) => ({
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr) auto',
-  alignItems: 'end',
-  gap: theme.maker.space.sm,
-  '& > div': { minWidth: 0, gap: 8 },
-  '& label': { fontSize: 14, lineHeight: 1.55 },
-  '&& [data-field-frame]': { height: 44, paddingInline: 12 },
-  '& input': { minWidth: 0 },
-  '&& button': { height: 44, minHeight: 44, paddingInline: 14 },
+  columnGap: maker.space.sm,
+  rowGap: maker.space.xs,
+  '& > div:has(> label)': {
+    gridColumn: '1 / -1',
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    alignContent: 'start',
+    columnGap: maker.space.xs,
+    // Reserve a second line where the longest summary may wrap below the label.
+    '@media (max-width: 419px)': { minHeight: 38 },
+  },
+  '& label': {
+    ...typography.fieldLabel,
+    color: maker.input.color.label,
+    fontSize: 14,
+    lineHeight: 1.55,
+  },
+  '& [role="status"]': {
+    ...typography.fieldHelper,
+    color: maker.text.secondary,
+    marginInlineStart: 'auto',
+    textAlign: 'right',
+  },
+  '& [role="alert"]': { gridColumn: '1 / -1' },
   '@media (max-width: 479px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
+}));
+
+// Both labels size the same grid cell, including the spinner while reading.
+export const ReadLabel = styled('span')(({ theme }) => ({
+  display: 'grid',
+  placeItems: 'center',
+  '& > span': {
+    gridArea: '1 / 1',
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.maker.space.xs,
+  },
+  '& > [aria-hidden="true"]': { visibility: 'hidden' },
 }));
 
 export const Result = styled('div')(({ theme }) => ({
   ...space,
-  '&[data-setup]': { marginBottom: 0 },
   ...theme.typography.fieldValue,
   fontWeight: 400,
   lineHeight: 1.5,

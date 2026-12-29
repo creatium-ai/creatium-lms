@@ -46,7 +46,10 @@ const read = () => {
   type();
   press('Get my brand');
 };
-const result = () => screen.findByText('From sample.example');
+const result = async () => {
+  await screen.findByRole('button', { name: 'Get my brand' });
+  expect(field().value).toBe('sample.example');
+};
 const content = () => waitFor(() => expect(heading().textContent).toBe('Start with a course'));
 
 beforeEach(() => {

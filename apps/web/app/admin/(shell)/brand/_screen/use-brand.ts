@@ -46,6 +46,8 @@ export interface BrandDraft {
   changes: readonly PartOf[];
   /** The theme learners see now. */
   liveTheme: LearnerThemeId;
+  liveLook: BrandLook;
+  discardPicture: (kind: 'logo' | 'icon') => void;
   unsaved: Unsaved;
   busy: boolean;
   message: Message;
@@ -97,7 +99,11 @@ function useChoice(first: Choice, say: Say) {
   };
   const suggestLook = (colors: Partial<BrandLook>) => {
     const current = now.current;
-    change({ ...current, look: previewLook(current.look, colors, current.explicitGold) });
+    // Website pairs are already normalized. Restoring the live gold marker must keep auto tinting.
+    const look = colors.accentColor
+      ? { ...current.look, ...colors }
+      : previewLook(current.look, colors, current.explicitGold);
+    change({ ...current, look });
   };
   return { choice, now, change, edit, setLook, suggestLook };
 }
@@ -127,7 +133,7 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
     live.current = brand;
     setSaved(brand);
     if (picture) {
-      pictures.published(picture.kind, picture.body);
+      pictures.discard(picture.kind, picture.body);
     }
   };
   const partsNow: PartsNow = () => {
@@ -149,7 +155,7 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
 export function useBrand(
   current: BrandView,
   fallback: LearnerThemeId,
-  waitForPictures = false,
+  options: { waitForPictures?: boolean; discardConflictingIcon?: boolean } = {},
 ): BrandDraft {
   const [message, setMessage] = useState<Message>(null);
   const edits = usePublishEdits(setMessage);
@@ -159,7 +165,8 @@ export function useBrand(
     setMessage,
     partsNow,
     onSaved,
-    beforeSend: waitForPictures ? edits.waitFor(pictures.pendingReads) : undefined,
+    onIconChanged: options.discardConflictingIcon ? () => pictures.discard('icon') : undefined,
+    beforeSend: options.waitForPictures ? edits.waitFor(pictures.pendingReads) : undefined,
   });
   const inUse = choiceOf(saved, fallback);
   return {
@@ -188,6 +195,8 @@ function brandActions(
     edits.track(edits.say)(next);
   };
   return {
+    liveLook: inUse.look,
+    discardPicture: edits.track(pictures.discard),
     setColor: (mainColor: string) => chosen.edit({ look: lookFor(mainColor, saved) }),
     reading: pictures.reading,
     setLook: chosen.setLook,
