@@ -6,125 +6,106 @@ import { PageStack } from '../../../_ui/parts';
 const WIDE = '@media (min-width: 1200px)';
 const PHONE = '@media (max-width: 700px)';
 
+const wideColumn = { maxWidth: 1056, width: 'calc(100% + 48px)', marginInline: '-32px -16px' };
 export const Column = styled(PageStack)(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   gap: 0,
   width: '100%',
   maxWidth: 720,
-  [WIDE]: { maxWidth: 'none' },
   margin: '0 auto',
+  [WIDE]: wideColumn,
   '& button': { minHeight: theme.maker.controlHeight.input },
+  '& button[data-variant]': {
+    fontSize: theme.typography.bodySm.fontSize,
+    fontWeight: 500,
+    letterSpacing: 0,
+    paddingInline: 19,
+    borderRadius: theme.maker.corner.controlMd,
+  },
   '& button[data-variant]:not(:disabled)': { backgroundImage: 'none', boxShadow: 'none' },
   '& button[data-variant="secondary"]:not(:hover)': {
-    backgroundColor: theme.maker.input.color.fillFocus,
-    borderColor: theme.maker.border.default,
+    backgroundColor: theme.maker.surface.card,
+    borderColor: '#DDD3C2',
     color: theme.maker.rail.bg,
   },
   '& button[data-variant="primary"]:not(:disabled):not(:hover)': {
     backgroundColor: theme.maker.rail.bg,
+    color: theme.maker.scale.paper.white,
   },
-
-  '& button[data-variant]': {
-    paddingInline: theme.maker.space.md + theme.maker.focusRing.width,
-    fontSize: theme.typography.bodySm.fontSize,
+  '& button[data-variant="primary"]:disabled': {
+    background: '#F0E9DD',
+    color: '#6F6A60',
+    opacity: 1,
   },
   '@media (max-width: 359.95px)': {
     '& button[data-variant]': { paddingInline: theme.maker.space.xs },
+  },
+  '& [data-over="true"]': {
+    outline: '2px dashed ' + theme.maker.border.focused,
+    outlineOffset: 4,
+    background: theme.maker.input.color.dragoverFill,
   },
 }));
 
 export const Columns = styled('div')({
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
+  gridTemplateColumns: 'minmax(0,1fr)',
   alignItems: 'start',
-  gap: 'inherit',
-  [WIDE]: { gridTemplateColumns: '432px minmax(0, 1fr)' },
+  gap: 44,
+  [WIDE]: { gridTemplateColumns: '400px minmax(0,1fr)', gap: 64 },
 });
-
-export const Groups = styled('div')(({ theme }) => {
-  const { space, focusRing, rail } = theme.maker;
-  const inset = focusRing.width;
-  return {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0,1fr)',
-    gap: space.lg,
-    [PHONE]: { gap: space.md },
-    '& > section': {
-      background: theme.maker.input.color.fillFocus,
-      boxShadow: 'none',
-      borderColor: theme.maker.border.default,
-      paddingBlock: space.xl - inset,
-      paddingInline: space.xl,
-      borderRadius: space.lg - inset,
-      [PHONE]: {
-        paddingBlock: space.lg - inset,
-        paddingInline: space.md + space.xxs,
-        borderRadius: space.md + inset,
-      },
-      '& h2': { ...theme.typography.cardTitle, lineHeight: 1.5, color: rail.bg },
-      '& h2 + p': { marginTop: 0, lineHeight: 1.5, fontWeight: 400 },
-      '& > div + div': { marginTop: space.md - inset },
-      '&:has([role="radiogroup"]) > div + div': { marginTop: space.md },
-      '&:has(label > svg) > div + div, &:has([data-kind="background"]) > div + div': {
-        marginTop: space.md + inset,
-      },
-    },
-  };
-});
-
-export const PictureRow = styled('div')(({ theme }) => ({
-  ...theme.typography.body,
+export const Groups = styled('div')({
   display: 'grid',
-  gridTemplateColumns: 'auto minmax(0,1fr) auto',
-  alignItems: 'center',
-  gap: theme.maker.space.md,
-  minWidth: 0,
+  gridTemplateColumns: 'minmax(0,1fr)',
+  gap: 44,
+});
+
+export const Card = styled('section')(({ theme }) => ({
+  ...theme.typography.fieldValue,
+  lineHeight: 1.5,
+  fontWeight: 400,
   color: theme.maker.text.primary,
-  '& + &': {
-    marginTop: theme.maker.space.md,
-    paddingTop: theme.maker.space.md,
-    borderTop: `1px solid ${theme.maker.border.default}`,
-  },
-  '&[data-over="true"]': {
-    outline: `2px dashed ${theme.maker.border.focused}`,
-    outlineOffset: 6,
-    background: theme.maker.input.color.dragoverFill,
-  },
-  '@media (max-width: 369.95px)': { gap: theme.maker.space.xs, ...theme.typography.bodySm },
+  background: theme.maker.surface.card,
+  border: '1px solid #EFE7D8',
+  borderRadius: theme.maker.additive.card.corner,
+  padding: '6px 28px',
+  minWidth: 0,
+  containerType: 'inline-size',
+  [PHONE]: { padding: '4px 20px' },
+  '& > button:not(:first-of-type), & > div:first-of-type': { borderTop: '1px solid #F3EDE1' },
+  '& > div:last-child': { paddingBottom: theme.maker.space.md },
 }));
-
-export const Buttons = styled('div')(({ theme }) => ({
+export const Row = styled('button')(({ theme }) => ({
   display: 'flex',
-  flexDirection: 'row-reverse',
-  gap: theme.maker.space.xxs,
-  // Room for the name of the row on one line.
-  '&& button[data-variant="tertiary"]': { paddingInline: theme.maker.space.xs },
-  [PHONE]: { flexDirection: 'column', gap: 0 },
-  '@media (max-width: 359.95px)': { '& button': { paddingInline: theme.maker.space.xs } },
+  alignItems: 'center',
+  width: '100%',
+  background: 'none',
+  padding: 0,
+  border: 0,
+  font: 'inherit',
+  color: 'inherit',
+  cursor: 'pointer',
+  textAlign: 'left',
+  '&&': { minHeight: 84, [PHONE]: { minHeight: 76 } },
+  '&&[data-color]': { minHeight: 56 },
+  '& > span:first-of-type': { flex: 1 },
+  '&[aria-busy] > i': { marginRight: 10 },
+  '& > svg': { marginLeft: 14, color: '#948B78' },
+  '&:hover > span:first-of-type': {
+    color: theme.maker.text.link,
+    textDecoration: 'underline',
+    textUnderlineOffset: 3,
+  },
+  '&:focus-visible': { outline: '2px solid ' + theme.maker.border.focused, outlineOffset: 2 },
 }));
-
 export const Thumb = styled('i')(({ theme }) => ({
-  display: 'grid',
-  gridTemplate: '100% / 100%',
-  placeItems: 'center',
-  width: 104,
-  height: 62,
-  overflow: 'hidden',
-  borderRadius: theme.maker.corner.controlLg,
-  background: theme.maker.surface.inset,
-  '& > img': { width: '100%', height: '100%', objectFit: 'cover' },
-  '&[data-kind="logo"]': { background: theme.maker.rail.bg },
-  '&[data-on-light]': {
+  display: 'flex',
+  borderRadius: theme.maker.corner.controlSm,
+  '& > img': { height: 38, maxWidth: 130, objectFit: 'contain' },
+  '&[data-kind="icon"] > img': { height: 24, width: 24 },
+  '&[data-kind="logo"]:not([data-original])': { background: theme.maker.rail.bg },
+  '&[data-kind="logo"][data-on-light]:not([data-original])': {
     background: theme.maker.additive.shell.onRail,
-    border: `1px solid ${theme.maker.border.default}`,
   },
-  '&[data-kind="logo"] > img': { width: '76%', height: '70%', objectFit: 'contain' },
-  '&[data-kind="icon"] > img': { width: 32, height: 32, objectFit: 'contain' },
-  '&[data-original] > img': {
-    width: theme.maker.controlHeight.lg,
-    height: theme.maker.controlHeight.lg,
-  },
-  [PHONE]: { width: 80, height: 52 },
-  '@media (max-width: 359.95px)': { width: 64 },
 }));
