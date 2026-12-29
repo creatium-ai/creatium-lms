@@ -3,6 +3,7 @@ import {
   claimDueConnection,
   CompanyClosedError,
   failSync,
+  isStillClaimed,
   personPrincipal,
   removeLeftBehind,
   requireOpenCompany,
@@ -21,6 +22,7 @@ import { forgetEnded } from './forget-ended.js';
 import { openOwn } from './personal.js';
 import { type Connectors } from './settings.js';
 
+const DROPPED = 'connector sync dropped: the connection changed';
 const LOOK_EVERY_MS = 60_000;
 // Ends well before the lease does, so two servers never read for the same connection.
 const SYNC_MS = (SYNC_LEASE_MINUTES - 10) * 60_000;
@@ -98,12 +100,17 @@ async function syncOne(db: Database, connectors: Connectors, due: DueConnection,
     await fail(connector);
     return 'failed';
   }
+  // The app was read after the token. Changed in between, it must not be shown a token of the other.
+  if (!(await isStillClaimed(db, due))) {
+    log({ level: 'info', msg: DROPPED, ...about });
+    return 'deferred';
+  }
   try {
     const rows = await readAll(connector, due.userId, () =>
       requireOpenCompany(db, due.organisationId),
     );
     const saved = await saveSync(db, due, rows);
-    const msg = saved ? 'connector synced' : 'connector sync dropped: the connection changed';
+    const msg = saved ? 'connector synced' : DROPPED;
     log({ level: 'info', msg, ...about, records: rows.length });
     return saved ? 'worked' : 'deferred';
   } catch (err) {
@@ -129,14 +136,19 @@ async function forgetLeftBehind(db: Database, { personal }: Connectors, log: Log
   }
 }
 
-async function syncUntilNoneDue(db: Database, connectors: Connectors, log: Log) {
+async function syncUntilNoneDue(
+  db: Database,
+  connectors: Connectors,
+  log: Log,
+  stopping?: AbortSignal,
+) {
   const counts = { succeeded: 0, failed: 0 };
   try {
-    for (
-      let due = await claimDueConnection(db);
-      due !== undefined;
-      due = await claimDueConnection(db)
-    ) {
+    while (!stopping?.aborted) {
+      const due = await claimDueConnection(db);
+      if (!due) {
+        break;
+      }
       const result = await syncOne(db, connectors, due, log);
       counts.succeeded += Number(result === 'worked');
       counts.failed += Number(result === 'failed');
@@ -152,10 +164,18 @@ async function syncUntilNoneDue(db: Database, connectors: Connectors, log: Log) 
  * Removes what is no longer wanted, then syncs every connection that is due, a few side by side.
  * It ends when all of them have, also when one broke off: the next look must not add more.
  */
-export async function syncDue(db: Database, connectors: Connectors, log: Log, atOnce = AT_ONCE) {
+export async function syncDue(
+  db: Database,
+  connectors: Connectors,
+  log: Log,
+  atOnce = AT_ONCE,
+  stopping?: AbortSignal,
+) {
   await forgetEnded(db, connectors, log);
   await forgetLeftBehind(db, connectors, log);
-  const lanes = Array.from({ length: atOnce }, () => syncUntilNoneDue(db, connectors, log));
+  const lanes = Array.from({ length: atOnce }, () =>
+    syncUntilNoneDue(db, connectors, log, stopping),
+  );
   const results = await Promise.all(lanes);
   return results.reduce(
     (all, lane) => ({
@@ -173,13 +193,18 @@ export function startConnectorSync(
   log: Log,
   everyMs = LOOK_EVERY_MS,
 ): () => void {
+  const stopping = new AbortController();
   const work = async () => {
     try {
-      return await syncDue(db, connectors, log);
+      return await syncDue(db, connectors, log, AT_ONCE, stopping.signal);
     } catch (err) {
       log({ level: 'error', msg: 'connector sync could not run', reason: reasonOf(err) });
       return { succeeded: 0, failed: 1 };
     }
   };
-  return jobSchedule({ db, name: 'connector-sync', log, everyMs, work, immediate: false });
+  const stop = jobSchedule({ db, name: 'connector-sync', log, everyMs, work, immediate: false });
+  return () => {
+    stopping.abort();
+    return stop();
+  };
 }

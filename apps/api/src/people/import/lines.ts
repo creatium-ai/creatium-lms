@@ -1,4 +1,4 @@
-import { IMPORT_LIMITS, NewPersonBody, type ImportReason } from '@open-lms/contracts';
+import { IMPORT_LIMITS, NewPersonBody, textOfCell, type ImportReason } from '@open-lms/contracts';
 import { readTable, type Columns } from './columns.js';
 import { decodeFile, type Encoding } from './decode.js';
 import { fileFault } from './fault.js';
@@ -62,7 +62,8 @@ export function readFile(bytes: Buffer): ImportFile {
     if (lines.length === IMPORT_LIMITS.lines) {
       throw fileFault('file.lines', `A file can hold at most ${IMPORT_LIMITS.lines} people`);
     }
-    const cell = (column: Column): string => cells[places.get(column) ?? -1]?.trim() ?? '';
+    const cell = (column: Column): string =>
+      textOfCell(cells[places.get(column) ?? -1] ?? '').trim();
     const typed = {
       email: cell('email'),
       name: cell('name'),

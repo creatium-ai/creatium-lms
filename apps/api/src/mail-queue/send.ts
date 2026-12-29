@@ -104,7 +104,7 @@ async function sendOne(queue: MailQueue, email: TakenEmail): Promise<boolean> {
     await dropEmail(db, email);
     return true;
   }
-  const result = await mailer.send(message);
+  const result = await mailer.send({ ...message, automatic: true });
   await finish(queue, email, result);
   return result.outcome === 'sent';
 }

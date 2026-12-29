@@ -1,6 +1,7 @@
 import { loadBrand } from '../../_api/brand';
 import type { Me } from '../../_api/me';
 import { learnersLink } from '../../_lms/learners-link';
+import { forLms } from '../../_lms/page-param';
 import { adminPage, adminTitle } from '../_guard/admin-page';
 import { needsSetup, openSetupFirst } from '../_guard/open-setup';
 import { recentActivityFor } from '../_guard/recent-activity';
@@ -54,7 +55,7 @@ export default adminPage('overview', async ({ me, name }) => {
         activity={activity}
         setup={setup}
         learnersLink={link}
-        photo={adminHome}
+        photo={adminHome && forLms(adminHome, me.organisationId)}
         canChangePhoto={me.permissions.includes('org.manage')}
       />
     </PackagesStatus>

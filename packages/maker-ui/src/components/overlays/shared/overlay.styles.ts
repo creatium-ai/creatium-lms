@@ -1,6 +1,7 @@
 import type { CSSObject as KeyframePose } from '@emotion/react';
 import { keyframes, styled } from '@mui/material/styles';
 import type { CSSObject, Theme } from '@mui/material/styles';
+import { WINDOW_TOP } from '../../../theme/tokens/additive/breakpoints';
 import { focusRing } from '../../internal';
 import { skin } from '../../internal/skin';
 
@@ -23,7 +24,7 @@ export function overlayMotion(theme: Theme, hidden: KeyframePose): CSSObject {
 /** Full-viewport layer holding the scrim and a panel. */
 export const OverlayRoot = styled('div')(({ theme }) => ({
   position: 'fixed',
-  inset: 0,
+  inset: `${WINDOW_TOP} 0 0`,
   zIndex: theme.zIndex.modal,
   display: 'grid',
 }));

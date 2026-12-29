@@ -7,6 +7,7 @@ import {
   type Database,
 } from '@open-lms/db';
 import { checkCanSend, sendProblem, type SendSetup } from '../course-emails/can-send.js';
+import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
@@ -44,8 +45,15 @@ export function registerCourseEmailRoutes(api: Api, db: () => Database, setup: S
         checkCanSend(setup);
       }
       const actor = actorOf(principal, requestId);
-      if ((await turnCourseEmails(db(), actor, policy, enabled)) === 'not_allowed') {
-        throw refusalOf('not_allowed');
+      const result = await turnCourseEmails(db(), actor, policy, enabled);
+      if (result === 'not_allowed') {
+        throw refusalOf(result);
+      }
+      if (result === 'busy') {
+        throw new ApiError(
+          'conflict',
+          'Courses are being given to people right now. Nothing was saved. Try again.',
+        );
       }
       return describe(principal.organisationId);
     },

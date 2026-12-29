@@ -13,10 +13,14 @@ import { answerCompany, isCompanyPath } from './company.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
 import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
+import { answerCourseFile, isCourseFilePath } from './course-file.ts';
+import { answerCoursePreview, isCoursePreviewPath } from './course-preview.ts';
 import { answerRoleExport } from './role-export.ts';
 import { answerDataExport, isDataExportPath } from './data-export.ts';
 import { answerGoogle, isGooglePath } from './google.ts';
 import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
+import { answerLessonFiles, isLessonFilesPath } from './lesson-files.ts';
+import { answerLessonPages, isLessonPagesPath } from './lesson-pages.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp, answerMcpConnection, controlMcp } from './mcp.ts';
@@ -126,13 +130,17 @@ const AREAS: readonly Area[] = [
   { holds: isCompanyPath, answer: answerCompany },
   { holds: isUploadsPath, answer: answerUploads },
   { holds: isPackagesPath, answer: answerPackages },
+  { holds: isLessonFilesPath, answer: answerLessonFiles },
   { holds: isAuditPath, answer: answerAudit },
+  { holds: isCourseFilePath, answer: answerCourseFile },
   // Before the courses: the reports of the paths sit under theirs.
   { holds: isPathsPath, answer: answerPaths },
+  { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCoursesPath, answer: answerCourses },
   { holds: isAiProviderPath, answer: answerAiProvider },
   { holds: isConnectorAppsPath, answer: answerConnectorApps },
   { holds: isContextPolicyPath, answer: answerContextPolicy },
+  { holds: isLessonPagesPath, answer: answerLessonPages },
   { holds: isLibraryPath, answer: answerLibrary },
   {
     holds: isOrgTreePath,

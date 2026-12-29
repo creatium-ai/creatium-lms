@@ -154,5 +154,6 @@ test('what could not be saved is kept after Skip, and saved on the last page', a
   await expect(heading(page)).toBeFocused();
   await expect(notYet).toHaveCount(0);
   await page.goto('/admin/brand');
+  await page.getByRole('main').getByRole('button', { name: 'Change Logo', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reset: use the original logo' })).toBeVisible();
 });

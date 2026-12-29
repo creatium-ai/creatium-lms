@@ -19,7 +19,8 @@ const drawn = ({ width, height, color, words = color }: LogoShape): Buffer =>
   );
 
 // A previous copy of the page can still be hidden during navigation.
-const logoSection = (page: Page) => page.getByRole('region', { name: 'Logo', exact: true });
+const logoSection = (page: Page) =>
+  page.getByRole('region', { name: 'Brand settings', exact: true });
 
 export const logoPreview = (page: Page) => logoSection(page).locator('[data-kind="logo"] img');
 
@@ -33,15 +34,19 @@ export async function pickLogo(page: Page, shape: LogoShape): Promise<void> {
   const logo = logoPreview(page);
   const before = (await logo.count()) > 0 ? await logo.getAttribute('src') : null;
   await pickFile(
-    section.locator('input[type=file][aria-label="Change Your logo"]'),
+    section.locator('input[type=file][aria-label="Change Logo"]'),
     { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: drawn(shape) },
     section.locator(`[data-kind="logo"] img:not([src="${before}"])`),
   );
 }
 
-export async function setColor(page: Page, value: string): Promise<void> {
-  await page.getByRole('button', { name: /^Your own color/ }).click();
-  const picker = page.getByRole('dialog', { name: 'Your own color' });
+export async function setColor(
+  page: Page,
+  value: string,
+  field: 'Main' | 'Second' = 'Main',
+): Promise<void> {
+  await page.getByRole('button', { name: new RegExp('^' + field + ' color,') }).click();
+  const picker = page.getByRole('dialog', { name: 'Colors' });
   // On phones the sheet grows into place. Done can move between pointer down and up.
   await expect(picker).toHaveCSS('transform', 'none');
   await picker.getByRole('textbox', { name: 'Color code' }).fill(value);

@@ -57,6 +57,7 @@ export const learnerSkillLevels = pgTable(
       .references(() => organisations.id, { onDelete: 'cascade' }),
     userId: uuid('user_id').notNull(),
     skillId: uuid('skill_id').notNull(),
+    scoredAt: timestamp('scored_at', { withTimezone: true }),
     level: smallint('level').notNull(),
     source: text('source', { enum: ['assessment', 'coach', 'roleplay', 'manual'] }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })

@@ -19,7 +19,7 @@ function routeFiles(folder: string): string[] {
 }
 
 describe('every address the browser can call for a learner', () => {
-  const files = routeFiles(ROOT);
+  const files = [ROOT, join(ROOT, '..', 'courses')].flatMap(routeFiles);
 
   it('is found by this test', () => {
     expect(files.length).toBeGreaterThanOrEqual(10);

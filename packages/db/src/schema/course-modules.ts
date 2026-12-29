@@ -9,10 +9,11 @@ import {
   timestamp,
   unique,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { contentChecks, linkShownColumns, namedByItem } from './content-checks.js';
 import { httpAddress } from './course-rules.js';
-import { COMPLETION_RULES, courses } from './courses.js';
+import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
 import { organisations } from './organisations.js';
 
@@ -25,6 +26,7 @@ export const ITEM_KINDS = [
   'scorm',
   'cmi5',
   'page',
+  'file',
   'lti',
 ] as const;
 
@@ -74,6 +76,33 @@ export const courseModules = pgTable(
   ],
 );
 
+/** Where an item was copied from: the library of the same organisation. */
+const copiedFrom = (t: Record<'libraryItemId' | 'courseId' | 'organisationId', AnyPgColumn>) => [
+  // The migration sets only `library_item_id` to null: the organisation stays.
+  foreignKey({
+    name: 'course_items_library_item_organisation_fk',
+    columns: [t.libraryItemId, t.organisationId],
+    foreignColumns: [libraryItems.id, libraryItems.organisationId],
+  }).onDelete('set null'),
+  index('course_items_library_item')
+    .on(t.libraryItemId, t.courseId)
+    .where(sql`${t.libraryItemId} is not null`),
+];
+
+/** The uploaded file an item plays. It belongs to the same organisation. */
+const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn>) => [
+  // Without a cascade: a file is kept while an item names it.
+  foreignKey({
+    name: 'course_items_video_organisation_fk',
+    columns: [t.videoId, t.organisationId],
+    foreignColumns: [videos.id, videos.organisationId],
+  }),
+  index('course_items_video')
+    .on(t.videoId)
+    .where(sql`${t.videoId} is not null`),
+  check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
+];
+
 /**
  * One thing to do in a module, with the columns a course has for its own content. Its id stays the
  * same for as long as it is kept. One that people have started is not deleted: it leaves its
@@ -97,6 +126,10 @@ export const courseItems = pgTable(
     contentUrl: text('content_url'),
     /** Only a page has one: what is written in it. */
     pageId: uuid('page_id'),
+    /** Only a file has one: the PDF, Word file or slide deck. Several items can share it. */
+    fileId: uuid('file_id'),
+    /** Only an uploaded video has one, in place of an address. Several items can share one file. */
+    videoId: uuid('video_id'),
     /** Entered by the author, as for a video course; empty until it is known. */
     durationSeconds: integer('duration_seconds'),
     completionRule: text('completion_rule', { enum: COMPLETION_RULES }).notNull(),
@@ -104,6 +137,7 @@ export const courseItems = pgTable(
     launchTargetId: text('launch_target_id'),
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
+    ltiParams: text('lti_params'),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
@@ -125,20 +159,13 @@ export const courseItems = pgTable(
       columns: [t.moduleId, t.courseId],
       foreignColumns: [courseModules.id, courseModules.courseId],
     }).onDelete('cascade'),
-    // The migration sets only `library_item_id` to null: the organisation stays.
-    foreignKey({
-      name: 'course_items_library_item_organisation_fk',
-      columns: [t.libraryItemId, t.organisationId],
-      foreignColumns: [libraryItems.id, libraryItems.organisationId],
-    }).onDelete('set null'),
-    index('course_items_library_item')
-      .on(t.libraryItemId, t.courseId)
-      .where(sql`${t.libraryItemId} is not null`),
+    ...copiedFrom(t),
+    ...playedFile(t),
     check('course_items_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
     ),
     check(
       'course_items_removed_leaves',

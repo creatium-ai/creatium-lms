@@ -97,3 +97,14 @@ test('the page that answers a sign-in may be aborted, a form on another address 
     left('/start'),
   );
 });
+
+test('a new logo that is still loading may be dropped, and a broken one is told', () => {
+  const picture = (path, errorText) => ({ ...request(path, { errorText }), method: () => 'GET' });
+  const logo = picture('/learner-api/me/logo?v=2&lms=one');
+  assert.deepEqual(problemsAfter(['requestfailed', logo]), []);
+  assert.equal(problemsAfter(['response', logo, 404]).length, 1);
+  const lost = picture('/learner-api/me/logo?v=2', 'net::ERR_FAILED');
+  assert.equal(problemsAfter(['requestfailed', lost]).length, 1);
+  const other = '/learner-api/me/background?v=2';
+  assert.deepEqual(problemsAfter(['requestfailed', picture(other)]), left(other));
+});

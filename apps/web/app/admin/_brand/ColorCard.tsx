@@ -20,7 +20,7 @@ const COPY = {
   darker: 'Made a little darker so text is easy to read.',
   done: 'Done',
 } as const;
-const LABELS = {
+export const COLOR_LABELS = {
   shade: COPY.shade,
   hue: COPY.hue,
   hex: COPY.code,
@@ -92,43 +92,65 @@ export interface ColorCardProps {
   value: string;
   logo: string | null;
   onChange: (color: string) => void;
+  onPreview?: (color?: string) => void;
   onClose: () => void;
 }
 
-/** Any color at all. The page follows along; Escape puts back the color there was. */
-export function ColorCard(props: ColorCardProps): JSX.Element {
-  const { anchor, label, value, logo, onChange, onClose } = props;
-  const [before] = useState(value);
+export function useDone(onClose: () => void) {
   const card = useRef<HTMLDivElement>(null);
-  const place = usePlace(anchor, label);
-  const done = () => {
+  const valid = () => {
     const wrong = card.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     // A code that is no color must be seen, not quietly dropped.
-    if (wrong) {
-      wrong.focus();
-    } else {
+    wrong?.focus();
+    return !wrong;
+  };
+  const done = () => {
+    if (valid()) {
       onClose();
     }
   };
+  return { card, done, valid };
+}
+
+function useColorPreview({ value, onPreview, onChange, onClose }: ColorCardProps) {
+  const [before] = useState(value);
+  const pending = useRef<string | undefined>(undefined);
+  const change = (color: string) => {
+    pending.current = color;
+    (onPreview ?? onChange)(color);
+  };
+  const close = (cancel = false) => {
+    if (onPreview) {
+      onPreview(undefined);
+      if (!cancel && pending.current) {
+        onChange(pending.current);
+      }
+    } else if (cancel) {
+      onChange(before);
+    }
+    onClose();
+  };
+  return { change, close, confirm: () => close() };
+}
+
+/** Escape drops only the preview, leaving any website suggestions in the draft. */
+export function ColorCard(props: ColorCardProps): JSX.Element {
+  const { anchor, label, value, logo } = props;
+  const logoColors = useLogoColors(logo);
+  const { change, close, confirm } = useColorPreview(props);
+  const { card, done } = useDone(confirm);
+  const place = usePlace(anchor, label);
+
   return (
-    <Popover
-      open
-      {...place}
-      onClose={(_event, reason) => {
-        if (reason === 'escapeKeyDown') {
-          onChange(before);
-        }
-        onClose();
-      }}
-    >
+    <Popover open {...place} onClose={(_, reason) => close(reason === 'escapeKeyDown')}>
       <S.Card ref={card}>
         <ColorPicker
           label={label}
-          labels={LABELS}
+          labels={COLOR_LABELS}
           value={value}
-          palette={useLogoColors(logo)}
-          onChange={onChange}
-          onConfirm={onClose}
+          palette={logoColors}
+          onChange={change}
+          onConfirm={confirm}
         />
         <Sample color={value} onDone={done} />
       </S.Card>

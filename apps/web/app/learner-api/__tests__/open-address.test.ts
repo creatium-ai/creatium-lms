@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { COURSE_ID, launchAnswer } from '../../../test/learning';
+import { previewItemPath, previewPath } from '../../(learner)/_preview/paths';
 import type { ApiResult } from '../../_api/call';
 import { learnerRedirect } from '../learner-route';
 import { openAddress } from '../open-address';
@@ -34,6 +35,13 @@ describe('where "Open the page" sends the new tab', () => {
     expect(openAddress(COURSE_ID, launched(), COURSE_ID)).toBe(LINK);
     expect(openAddress(COURSE_ID, launched(launchAnswer()), COURSE_ID)).toBe(item);
     expect(openAddress(COURSE_ID, refused('internal', 500), COURSE_ID)).toBe(`${item}?open=failed`);
+  });
+
+  it('stays in the preview for an author who looks at the course', () => {
+    const places = { coursePath: previewPath, itemPath: previewItemPath };
+    const failed = openAddress(COURSE_ID, refused('internal', 500), COURSE_ID, places);
+    expect(failed).toBe(`${PAGE}/preview/items/${COURSE_ID}?open=failed`);
+    expect(openAddress(COURSE_ID, launched(), COURSE_ID, places)).toBe(LINK);
   });
 
   it('is My courses for an id that is not one', () => {

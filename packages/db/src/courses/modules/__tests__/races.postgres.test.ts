@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unnamed } from '../../../__tests__/course-seeds.js';
 import { newPackage } from '../../../__tests__/scorm-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-postgres.js';
+import { fileItem, PART, READY } from '../../../__tests__/video-seeds.js';
+import { whileChanging } from '../../../__tests__/while-changing.js';
 import { addLibraryItem, updateLibraryItem } from '../../../library/index.js';
 import * as schema from '../../../schema.js';
 import { type Database } from '../../../sign-in.js';
@@ -10,7 +12,7 @@ import { setPublished } from '../../authoring.js';
 import { addScormPackage } from '../../scorm/index.js';
 import { findCourseModules, saveCourseModules } from '../index.js';
 
-const { auditEvents, courseItems, courses, organisations, scormPackages } = schema;
+const { auditEvents, courseItems, courses, organisations, scormPackages, videos } = schema;
 
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -237,5 +239,32 @@ describe.skipIf(!url)('two authors at once, on real Postgres', { timeout: 120_00
         saved.status === 'saved' ? ['scorm'] : ['link', 'scorm'],
       );
     }
+  });
+
+  it('does not copy an uploaded video that its course is letting go of', async () => {
+    const id = crypto.randomUUID();
+    const file = { id, organisationId, storageKey: `videos/${id}`, fileName: 'a.mp4' };
+    const sizes = { byteSize: 10, partSize: PART, expiresAt: new Date() };
+    await db.insert(videos).values({ ...file, ...sizes, ...READY });
+    const source = await newCourse(fileItem(id));
+    const courseId = await newCourse(EMPTY);
+
+    const answer = await whileChanging(
+      pg,
+      (other) =>
+        other
+          .update(courses)
+          .set({ videoId: null, contentUrl: 'https://example.test/v.mp4' })
+          .where(eq(courses.id, source)),
+      () =>
+        saveCourseModules(db, actor(), {
+          courseId,
+          revision: 0,
+          modules: [{ title: 'One', items: [{ libraryItemId: source }] }],
+        }),
+    );
+
+    expect(answer).toMatchObject({ status: 'not_offered' });
+    expect(await db.$count(courseItems, eq(courseItems.videoId, id))).toBe(0);
   });
 });

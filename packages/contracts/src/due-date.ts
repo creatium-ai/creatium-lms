@@ -13,6 +13,9 @@ const instantOf = (what: string) =>
     return year >= FIRST_YEAR && year <= LAST_YEAR;
   }, `${what} has to be between the years ${FIRST_YEAR} and ${LAST_YEAR}`);
 
+/** The moment a day ends, as every page and email shows it: in UTC. `day` is "2027-01-14". */
+export const endOfDay = (day: string): string => `${day}T23:59:59.000Z`;
+
 const DueInstant = instantOf('The due date');
 
 /** The instant a person's access to a course ends. */
@@ -40,6 +43,22 @@ export type DueDate = z.infer<typeof DueDate>;
  * undone unseen. Left out, the due date is saved over whatever is there.
  */
 export const ChangeDueBody = z.strictObject({ due: DueDate, dueWas: DueDate.optional() });
+
+const DueSeen = z
+  .string()
+  .max(128)
+  .transform((value, context): unknown => {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      context.addIssue({ code: 'custom', message: 'Send a JSON due date' });
+      return z.NEVER;
+    }
+  })
+  .pipe(DueDate);
+
+/** `dueWas` is the JSON due date last seen, or absent for callers that do not check it. */
+export const DeleteAssignmentDueQuery = z.object({ dueWas: DueSeen.optional() });
 
 /** For one person assigned by hand: a day, or none. */
 export const OwnDueDate = z.discriminatedUnion('kind', [NoDue, FixedDue]);

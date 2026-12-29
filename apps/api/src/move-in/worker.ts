@@ -100,7 +100,7 @@ async function moveClaimed(run: Omit<MoveInRun, 'read'>, who: Worker, stop: Abor
     if (err instanceof LostArrival || signal.aborted || stop.aborted) {
       // Only now nothing is written any more, so what was canceled can be cleared up.
       await letGoOfArrival(db, who);
-      return;
+      return { succeeded: 0, failed: 1 };
     }
     const trouble = troubleOf(err);
     const msg = who.clearing ? 'files of a canceled move are still in storage' : 'a move stopped';
