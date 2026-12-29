@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers';
-import { app, BrowserWindow } from 'electron';
+import { app } from 'electron';
 import { sampleProfile } from './profile.mjs';
 
 sampleProfile(app);
@@ -33,35 +33,26 @@ server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 
 // Portable launchers do not forward stderr. Keep each failure identifiable by exit code.
+const listener = server.address();
+assert.ok(listener && typeof listener !== 'string');
+export const address = 'http://127.0.0.1:' + listener.port + '/';
 let step = 10;
 async function verify() {
-  const [, launcher] = await once(app, 'browser-window-created');
-  const page = launcher.webContents;
-  await once(page, 'did-finish-load');
-  const listener = server.address();
-  assert.ok(listener && typeof listener !== 'string');
-  const address = 'http://127.0.0.1:' + listener.port + '/';
-  // An error document can still have a preload. Check the actual launcher.
-  step = 17;
-  const ready = await page.executeJavaScript(`
-    document.querySelector('h1')?.textContent === 'Open your LMS' &&
-    document.querySelector('input')?.offsetWidth > 0 &&
-    document.getElementById('open')?.offsetWidth > 0 &&
-    document.styleSheets.length > 0
-  `);
-  assert.equal(ready, true);
-  step = 15;
-  assert.equal(await page.executeJavaScript('typeof window.desktop'), 'object');
+  const [, site] = await once(app, 'browser-window-created');
+  const bar = site.webContents;
+  await once(bar, 'did-finish-load');
   step = 11;
-  const error = await page.executeJavaScript(
-    'window.desktop.connect(' + JSON.stringify(address) + ')',
+  const remote = pageOf(site);
+  assert.notEqual(remote.session, bar.session);
+  const loaded = once(remote, 'did-finish-load');
+  assert.equal(
+    await bar.executeJavaScript(
+      "typeof window.bar === 'object' && !!document.querySelector('#find') && !!document.styleSheets.length",
+    ),
+    true,
   );
-  step = 12;
-  assert.equal(error, null);
-  const site = BrowserWindow.getAllWindows().find((w) => pageOf(w).getURL() === address);
-  step = 13;
-  assert.ok(site);
-  assert.notEqual(pageOf(site).session, page.session);
+  await loaded;
+  assert.equal(remote.getURL(), address);
   step = 14;
   assert.equal(
     await pageOf(site).executeJavaScript(
@@ -75,5 +66,5 @@ async function verify() {
 setTimeout(() => app.exit(2), 45000).unref();
 verify().catch((error) => {
   console.error(error);
-  app.exit(error.message.includes('Only the site selector') ? 16 : step);
+  app.exit(step);
 });

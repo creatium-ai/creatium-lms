@@ -28,8 +28,13 @@ export function siteWindow(site, size) {
       backgroundThrottling: !process.argv.includes('--hidden'),
     },
   });
+  view.setVisible(false);
   mount(win, view, isQuitting, () => app.quit());
   securePage(win, site);
-  win.on('show', () => view.webContents.focus());
+  win.on('show', () => {
+    if (win.isFocusable() && view.webContents.getURL()) {
+      view.webContents.focus();
+    }
+  });
   return win;
 }

@@ -1,5 +1,8 @@
 // BrowserWindow owns the local UI. Only an explicitly attached view is an LMS.
 const views = new WeakMap();
+export function visiblePage(win, visible) {
+  views.get(win)?.setVisible(visible);
+}
 export function pageOf(win) {
   return views.get(win)?.webContents ?? win.webContents;
 }

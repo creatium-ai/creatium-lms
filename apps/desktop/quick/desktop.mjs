@@ -29,10 +29,10 @@ function signIn() {
   const site = selected;
   dismiss();
   if (!site?.win || site.win.isDestroyed()) {
-    return background.select();
+    return background.open(site?.saved);
   }
   reveal(site.win);
-  void navigateTo(site.win, site.origin + '/auth/sign-in').catch(() => {});
+  void navigateTo(site.win, site.saved.data.address).catch(() => {});
 }
 
 function resultAt(index) {
@@ -186,11 +186,11 @@ export const quickMenu = [
   },
 ];
 
-export function registerQuick(appBackground, chooser) {
+export function registerQuick(appBackground) {
   background = appBackground;
   if (process.argv.includes('--hidden')) {
     return;
   }
   bindShortcut(show, () => background.settings('shortcut'));
-  watchQuickWindows(chooser, () => panel, prepare);
+  watchQuickWindows(() => panel);
 }

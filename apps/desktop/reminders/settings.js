@@ -18,7 +18,7 @@ async function setup() {
   if (!saved) {
     form.hidden = true;
     field('address').classList.remove('sr');
-    field('address').textContent = 'Add an LMS to set reminders.';
+    field('address').textContent = 'Open this app from your LMS.';
     return;
   }
   field('address').textContent = saved.name;

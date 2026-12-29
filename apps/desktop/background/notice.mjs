@@ -7,10 +7,11 @@ import { popover, position } from './popover.mjs';
 
 const file = path.join(import.meta.dirname, 'notice');
 const html = file + '.html';
-localAction('notice-text', html, ({ title, body, later, action }) => ({
+localAction('notice-text', html, ({ title, body, later, action, name, picture }) => ({
   title,
   body,
-  name: app.name,
+  name: name ?? app.name,
+  picture,
   later: Boolean(later),
   action,
 }));
@@ -27,8 +28,8 @@ export function notify(title, body, click, options = {}) {
   if (process.argv.includes('--hidden')) {
     return Object.assign(new EventEmitter(), { close() {} });
   }
-  const host = { title, body, click, action: 'Open', ...options };
-  const win = panel(host, 'toast', app.name, file, {
+  const host = { title, body, click, name: app.name, action: 'Open', ...options };
+  const win = panel(host, 'toast', host.name ?? app.name, file, {
     ...popover(),
     alwaysOnTop: true,
     inactive: true,
@@ -39,11 +40,12 @@ export function notify(title, body, click, options = {}) {
   return events;
 }
 
-export function stillRunning(open) {
+export function stillRunning(open, site) {
   const icon = process.platform === 'darwin' ? 'menu bar' : 'tray';
   return notify(
-    app.name + ' is still running',
+    (site?.label() ?? app.name) + ' is still running',
     'Use the ' + icon + ' icon to open it or quit.',
     open,
+    { name: site?.label(), picture: site?.picture },
   );
 }

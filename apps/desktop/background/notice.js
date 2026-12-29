@@ -1,9 +1,9 @@
 /* global window, document, ResizeObserver */
 import { icon } from '../brand.mjs';
 const button = (id) => /** @type {HTMLButtonElement} */ (document.getElementById(id));
-window.notice.read().then(({ title, body, name, action, later }) => {
+window.notice.read().then(({ title, body, name, picture, action, later }) => {
   document.title = name;
-  document.querySelector('img').src = '../' + icon;
+  document.querySelector('img').src = picture || '../' + icon;
   document.querySelector('strong').textContent = title;
   document.querySelector('small').textContent = body;
   button('open').textContent = action;

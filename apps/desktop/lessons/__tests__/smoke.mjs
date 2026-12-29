@@ -6,7 +6,7 @@ import { server, tool, requests, plays, launches, tls, reads } from './fixture.m
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, port, nextSite, siteWindow } from '../../__tests__/runtime.mjs';
+import { executablePath, port, openFixture, siteWindow } from '../../__tests__/runtime.mjs';
 import { closeApp, within } from '../../permissions/__tests__/wait.mjs';
 
 async function capture(child, device) {
@@ -48,7 +48,7 @@ try {
     ],
     timeout: 60000,
   });
-  const launcher = await app.firstWindow();
+  await app.firstWindow();
   await app.evaluate(
     ({ app, dialog, systemPreferences }, { cert, folder }) => {
       app.on('session-created', (session) => {
@@ -73,12 +73,7 @@ try {
     },
     { cert: tls.cert.replace(/\s/g, ''), folder: profile },
   );
-  const address = launcher.getByLabel('LMS address');
-  await address.fill(origin + '/lesson');
-  const opened = nextSite(app, 20000);
-  await address.press('Enter');
-  const page = await opened;
-  await expect(address).toHaveValue('');
+  const page = await openFixture(app, origin + '/lesson');
   const win = await siteWindow(app, page);
   await win.evaluate((w) => {
     // A hidden window does not receive focus from the operating system.
@@ -92,10 +87,8 @@ try {
     await expect.poll(() => requests.length).toBe(index + 1);
     assert.deepEqual(requests[index], { url, method: 'POST', body, origin, cookie: 'course=one' });
     await expect(page).toHaveURL(origin + '/lesson');
-    await expect.poll(() => app.windows().length).toBe(4);
-    const child = app
-      .windows()
-      .find((p) => p !== launcher && p !== page && !p.url().endsWith('/bar.html'));
+    await expect.poll(() => app.windows().length).toBe(3);
+    const child = app.windows().find((p) => p !== page && !p.url().endsWith('/bar.html'));
     await expect(child).toHaveURL('https://tool.test/play');
     await expect(child.locator('body')).toHaveText('Tool');
     assert.equal(plays.length, index + 1);
@@ -132,7 +125,7 @@ try {
   await page.getByText('Link').click();
   await expect(page).toHaveURL(origin + '/lti/start');
   assert.equal(requests.at(-1).method, 'GET');
-  assert.equal(app.windows().length, 3);
+  assert.equal(app.windows().length, 2);
 } finally {
   for (const fixture of [server, tool]) {
     fixture.close();

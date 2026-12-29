@@ -1,3 +1,4 @@
+import { confirmSetup, setupLink, windowsHome } from '../provision.mjs';
 import process from 'node:process';
 import { app, dialog, shell } from 'electron';
 import { emailLink, fromArguments } from './link.mjs';
@@ -6,38 +7,70 @@ import { emailLink, fromArguments } from './link.mjs';
 // the initial process or the one already holding the profile lock.
 export function installLinks() {
   let dispatch;
-  let initial = fromArguments(process.argv);
+  const queue = [];
+  const receive = (args, portable = undefined) => {
+    if (dispatch) {
+      void dispatch(args, portable);
+    } else {
+      queue.push({ args, portable });
+    }
+  };
   app.on('open-url', (event, raw) => {
     event.preventDefault();
-    if (dispatch) {
-      void dispatch(raw);
-    } else {
-      initial = raw;
-    }
+    receive([raw]);
   });
-  app.on('second-instance', (_event, args) => {
-    const raw = fromArguments(args);
-    if (dispatch) {
-      void dispatch(raw);
-    } else {
-      initial = raw;
-    }
+  app.on('second-instance', (_event, args, _cwd, extra) => {
+    const portable =
+      extra && typeof extra === 'object' && 'portable' in extra ? extra.portable : undefined;
+    receive(args, portable);
   });
   return (actions) => {
     if (
       app.isPackaged &&
+      !process.argv.includes('--sample-lesson') &&
       !process.argv.includes('--hidden') &&
       !process.env.PORTABLE_EXECUTABLE_FILE
     ) {
       app.setAsDefaultProtocolClient('yourlms');
     }
-    dispatch = (raw) => (raw ? follow(raw, actions) : actions.open());
-    if (!initial) {
-      return false;
+    dispatch = (args, portable) => dispatchLaunch(args, portable, actions);
+    const initial = fromArguments(process.argv) || shortcut(process.argv);
+    if (initial) {
+      queue.unshift({ args: process.argv, portable: undefined });
     }
-    void dispatch(initial);
-    return true;
+    for (const { args, portable } of queue) {
+      void dispatch(args, portable);
+    }
+    return Boolean(initial || queue.length);
   };
+}
+
+function shortcut(args) {
+  return args.find((arg) => /^--lms-id=[a-f0-9-]{36}$/i.test(arg))?.slice(9);
+}
+
+async function dispatchLaunch(args, portable, actions) {
+  const raw = fromArguments(args);
+  if (raw) {
+    const address = setupLink(raw, !app.isPackaged);
+    if (address) {
+      if (!actions.addresses().length) {
+        void actions.open();
+      }
+      return confirmSetup(address, (options) => dialog.showMessageBox(options), actions.connect);
+    }
+    if (!emailLink(raw, actions.addresses()) && !actions.addresses().length) {
+      return actions.open();
+    }
+    return follow(raw, actions);
+  }
+  if (app.isPackaged && process.platform === 'win32') {
+    const address = windowsHome(process.execPath, portable);
+    if (address) {
+      return actions.connect(address);
+    }
+  }
+  return actions.open(shortcut(args));
 }
 
 async function follow(raw, actions) {

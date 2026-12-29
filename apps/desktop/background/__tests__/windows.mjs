@@ -1,4 +1,4 @@
-/* global window, document */
+/* global window, document, URL */
 import assert from 'node:assert/strict';
 import { info } from 'node:console';
 import { settings } from './manage.mjs';
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { _electron as electron, expect as check } from '@playwright/test';
-import { executablePath, nextSite } from '../../__tests__/runtime.mjs';
+import { executablePath, nextSite, openFixture } from '../../__tests__/runtime.mjs';
 import { openTool } from '../../__tests__/settings.mjs';
 
 const expect = check.configure({ timeout: 30000 });
@@ -33,9 +33,8 @@ async function start(background = false) {
     // starts. In that case the reminder itself must be the first window.
     return app.firstWindow({ timeout: 60000 });
   }
-  const chooser = await app.firstWindow();
-  await expect(chooser.getByLabel('LMS address')).toBeVisible();
-  return chooser;
+  await app.firstWindow();
+  return openFixture(app, address);
 }
 
 async function capture(page, name) {
@@ -59,11 +58,7 @@ async function clickAndClose(page, button) {
   await Promise.all([closed, click]);
 }
 
-async function connect(launcher) {
-  await launcher.getByLabel('LMS address').fill(address);
-  const opened = nextSite(app);
-  await launcher.getByLabel('LMS address').press('Enter');
-  const home = await opened;
+async function connect(home) {
   await expect(home.locator('h1')).toHaveText('Learner home');
   assert.equal(await home.evaluate(() => 'preferences' in window || 'notice' in window), false);
   const editor = await openTool(app, home, 'course-notifications');
@@ -100,7 +95,7 @@ async function arm(home, first) {
   await home.close();
   if (hint) {
     const page = await hint;
-    await expect(page.locator('strong')).toHaveText('Your LMS is still running');
+    await expect(page.locator('strong')).toHaveText(new URL(address).host + ' is still running');
     await capture(page, 'first-close');
     await clickAndClose(page, page.getByLabel('Dismiss'));
   }
@@ -151,8 +146,7 @@ async function email(app, raw) {
 }
 
 try {
-  const launcher = await start();
-  await arm(await connect(launcher), true);
+  await arm(await connect(await start()), true);
   const first = await clickReminder();
   await arm(first, false);
   await app.close();
@@ -166,9 +160,7 @@ try {
   await email(app, raw);
   await expect(late).toHaveURL(address + '/learner');
   await settings(app, profile, capture);
-  await email(app, raw);
-  await expect.poll(() => app.windows().length).toBe(1);
-  info('Restart, second click and removal passed.');
+  info('Restart, second click and single-site settings passed.');
 } finally {
   server.close();
   await app?.close();

@@ -1,4 +1,7 @@
-@import url('base.css');
+@import url('status.css');
+header:not([hidden]) + main {
+  min-height: calc(100vh - 48px);
+}
 body {
   overflow: hidden;
   user-select: none;
@@ -36,7 +39,7 @@ span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#switch {
+:is(#switch, #company) {
   font-weight: 500;
   color: var(--text-primary);
   gap: var(--space-xs);
@@ -107,11 +110,11 @@ kbd {
   }
 }
 @media (max-width: 560px) {
-  #switch span,
-  #switch svg {
+  :is(#switch, #company) span,
+  :is(#switch, #company) svg {
     display: none;
   }
-  #switch {
+  :is(#switch, #company) {
     padding: 0;
   }
 }

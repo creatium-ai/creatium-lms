@@ -6,6 +6,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import process from 'node:process';
 import { build } from 'electron-builder';
+import { setupAddress } from '../../../packages/contracts/desktop.mjs';
+import { asar } from './asar.mjs';
 import { checkArchive, stage } from './files.mjs';
 
 const metadata = JSON.parse(await readFile('package.json', 'utf8'));
@@ -23,7 +25,7 @@ const config = {
   npmRebuild: false,
   asar: true,
   afterPack({ packager, appOutDir }) {
-    checkArchive(join(packager.getResourcesDir(appOutDir), 'app.asar'));
+    checkArchive(join(packager.getResourcesDir(appOutDir), 'app.asar'), asar);
   },
   publish: null,
   compression: 'normal',
@@ -88,7 +90,17 @@ if (
   throw new Error('Use a clean environment without signing settings.');
 }
 process.env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
+const home = setupAddress(process.env.DESKTOP_LMS_URL, true);
+if (process.env.DESKTOP_LMS_URL && !home) {
+  throw new Error('Invalid DESKTOP_LMS_URL');
+}
 await stage(source, metadata, name);
+if (home) {
+  await writeFile(
+    join(source, 'apps/desktop/build-home.mjs'),
+    'export const buildHome = ' + JSON.stringify(home) + ';\n',
+  );
+}
 const artifacts = await build({ config, publish: 'never' });
 const files = artifacts.filter((file) => /\.(exe|dmg)$/.test(file));
 if (files.length !== (process.platform === 'darwin' ? 1 : 2)) {

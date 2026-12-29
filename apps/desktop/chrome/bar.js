@@ -2,16 +2,25 @@
 import { icon, name } from '../brand.mjs';
 const label = 'aria-label';
 const button = (id) => /** @type {HTMLButtonElement} */ (document.getElementById(id));
-document.querySelector('img').src = '../' + icon;
 for (const control of document.querySelectorAll('button')) {
   control.title = control.getAttribute(label) || '';
   control.onclick = () => window.bar[control.id]();
 }
-function render(state) {
+function identity(state) {
   const site = button('switch');
-  site.querySelector('span').textContent = state.name || name;
-  site.title = 'Switch or add an LMS';
+  site.hidden = !state.multiple;
+  document.getElementById('company').hidden = state.multiple;
+  for (const group of [site, document.getElementById('company')]) {
+    group.querySelector('span').textContent = state.name || name;
+  }
+  for (const picture of document.images) {
+    picture.src = state.picture || '../' + icon;
+  }
+  site.title = 'Switch LMS';
   site.setAttribute(label, (state.name || name) + ', ' + site.title);
+}
+function render(state) {
+  identity(state);
   for (const key of ['back', 'forward', 'reload']) {
     button(key).disabled = !state[key];
   }
@@ -21,5 +30,14 @@ function render(state) {
   today.classList.toggle('due', state.due);
   today.title = 'Today and next' + (state.due ? ', due today or overdue' : '');
   today.setAttribute(label, today.title);
+  document.body.style.setProperty('--surface-action', state.color || '');
+  const offline = state.phase === 'offline';
+  document.querySelector('main').hidden = state.phase === 'ready';
+  document.querySelector('header').hidden = state.phase === 'loading';
+  document.querySelector('h1').textContent = offline
+    ? 'You’re offline'
+    : state.company || 'Loading…';
+  document.querySelector('main img').toggleAttribute('hidden', !state.company);
+  button('retry').hidden = !offline;
 }
-window.bar.subscribe(render, () => button('switch').focus());
+window.bar.subscribe(render, () => button('find').focus());

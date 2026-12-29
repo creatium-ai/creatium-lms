@@ -8,7 +8,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { info } from 'node:console';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, port, nextSite } from '../../__tests__/runtime.mjs';
+import { executablePath, port, openFixture } from '../../__tests__/runtime.mjs';
 import { openTool, companyPage } from '../../__tests__/settings.mjs';
 
 const profile = await mkdtemp(path.join(tmpdir(), 'lms-calendar-'));
@@ -74,14 +74,9 @@ try {
     executablePath,
     args: [path.resolve(import.meta.dirname, '../..'), '--hidden', '--user-data-dir=' + profile],
   });
-  const launcher = await app.firstWindow();
-  const address = launcher.getByLabel('LMS address');
-  await address.fill('http://127.0.0.1:' + port(server));
-  const opened = nextSite(app);
-  await address.press('Enter');
-  const site = await opened;
+  await app.firstWindow();
+  const site = await openFixture(app, 'http://127.0.0.1:' + port(server));
   await expect(site.locator('h1')).toBeVisible();
-  await expect(address).toHaveValue('');
   assert.ok(await site.evaluate(() => !('calendar' in window || 'require' in window)));
   const file = path.join(profile, 'Learning time.ics');
   await app.evaluate(({ dialog, shell, clipboard }, file) => {

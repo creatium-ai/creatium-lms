@@ -20,6 +20,7 @@ const temporary = process.argv.includes('--hidden');
 const partition = (id) => (temporary ? '' : 'persist:') + 'lms-' + id;
 
 export class Background {
+  changed;
   #links = installLinks();
   #sites = new Map();
   #pending = new Map();
@@ -47,16 +48,14 @@ export class Background {
     this.find = (address) => this.#sites.get(address);
     this.settings = preferences({
       active: () => this.active(),
-      add: this.select,
       commit: this.store.commit,
       find: this.find,
       labels: () => this.labels(),
       remove: (address) => this.remove(address),
     });
-    if (!temporary) {
+    if (!temporary && !process.argv.includes('--sample-lesson')) {
       this.startTray();
     }
-    this.launch();
   }
 
   startTray() {
@@ -77,16 +76,19 @@ export class Background {
     this.tick();
   }
 
-  launch() {
+  launch(address = undefined) {
     app.on('activate', () => this.open());
     const linked = this.#links({
-      open: () => this.open(),
+      open: (id) => this.open([...this.#sites.values()].find((site) => site.data.partition === id)),
+      connect: this.connect,
       addresses: () => this.addresses(),
       visit: ({ address, route }) => this.open(this.#sites.get(address), route),
     });
     const login = process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin;
-    if (!linked && !process.argv.includes('--background') && !login) {
-      this.select();
+    if (address) {
+      void this.connect(address);
+    } else if (!linked && !process.argv.includes('--background') && !login) {
+      void this.open();
     }
   }
 
@@ -94,7 +96,7 @@ export class Background {
     if (!isQuitting() && this.tray && !this.data.explained) {
       this.data.explained = true;
       this.store.remember();
-      this.hint = stillRunning(() => this.open());
+      this.hint = stillRunning(() => this.open(), this.active());
     }
   }
 
@@ -133,14 +135,6 @@ export class Background {
     return { partition: partition(data.partition), data, commit: this.store.commit };
   }
 
-  failed(address) {
-    const data = this.#pending.get(address);
-    this.#pending.delete(address);
-    if (data && !this.#sites.has(address)) {
-      void session.fromPartition(partition(data.partition)).clearData();
-    }
-  }
-
   attach(win, address) {
     const data = this.#pending.get(address);
     this.#pending.delete(address);
@@ -150,13 +144,17 @@ export class Background {
     }
     const site = this.#sites.get(address);
     site.window = win;
-    watchName(win, data, this.store.remember);
+    watchName(win, data, () => {
+      this.store.remember();
+      this.changed?.();
+    });
     rememberSize(win, this.store);
     owner(win, site);
     site.settings = (pane) => this.settings(pane, site);
     const focus = () => {
       this.data.active = address;
       this.store.remember();
+      this.changed?.();
     };
     focus();
     win.on('focus', focus);
@@ -193,6 +191,7 @@ export class Background {
     this.#sites.delete(address);
     site.window?.destroy();
     this.badge();
+    this.changed?.(site);
     await clearPartition(this.store, site.data.partition, site.session);
   }
 }

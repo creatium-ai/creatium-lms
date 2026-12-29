@@ -13,8 +13,8 @@ const file = path.join(import.meta.dirname, 'bar.html');
 const mac = process.platform === 'darwin';
 
 function switcher(win, site, background) {
-  const items = background.labels().map(({ address, name, host }) => ({
-    label: (name === host ? host : name + ' (' + host + ')').replaceAll('&', '&&'),
+  const items = background.labels().map(({ address, name }) => ({
+    label: (name + ' (' + address + ')').replaceAll('&', '&&'),
     type: /** @type {const} */ ('radio'),
     checked: address === site.data.address,
     click: async () => {
@@ -24,11 +24,23 @@ function switcher(win, site, background) {
       }
     },
   }));
-  Menu.buildFromTemplate([
-    ...items,
-    { type: 'separator' },
-    { label: 'Add LMS', click: background.select },
-  ]).popup({ window: win, x: mac ? 80 : 12, y: 44 });
+  if (items.length < 2) {
+    return;
+  }
+  Menu.buildFromTemplate(items).popup({ window: win, x: mac ? 80 : 12, y: 44 });
+}
+
+export function barState(page, site, background) {
+  return {
+    ...state(page, site),
+    mac,
+    multiple: background.addresses().length > 1,
+    phase: site.phase,
+    company: site.data.name,
+    color: site.data.color,
+    picture: site.picture,
+    ...(site.phase === 'offline' && { name: site.label(), reload: false }),
+  };
 }
 
 export function attachBar(win, site, background) {
@@ -36,7 +48,7 @@ export function attachBar(win, site, background) {
   const bar = win.webContents;
   const find = () => show(win);
   shortcuts(win, find, mac);
-  const current = () => ({ ...state(page, site), mac });
+  const current = () => barState(page, site, background);
   bar.ipc.handle('bar-action', (event, action) => {
     if (!fromPage(event, bar, file) || site.window !== win || page.isDestroyed()) {
       throw new Error('Invalid title bar sender');
@@ -44,6 +56,9 @@ export function attachBar(win, site, background) {
     switch (action) {
       case 'state':
         return current();
+      case 'retry':
+        site.retry();
+        return;
       case 'switch':
         return switcher(win, site, background);
       case 'find':

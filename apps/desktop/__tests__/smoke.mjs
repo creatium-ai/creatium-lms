@@ -1,5 +1,5 @@
 import { checkBar } from './bar.mjs';
-/* global document, window, localStorage, Event */
+/* global localStorage */
 import assert from 'node:assert/strict';
 import { info } from 'node:console';
 import process from 'node:process';
@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect as check } from '@playwright/test';
-import { executablePath, port, nextSite, siteWindow } from './runtime.mjs';
+import { executablePath, port, openFixture, siteWindow } from './runtime.mjs';
 import { checkReminderSettings, companyCookie, companyPage, serveCourses } from './settings.mjs';
 import { checkToday } from './today.mjs';
 
@@ -45,7 +45,7 @@ const server = createServer((request, response) => {
     response.end(
       title +
         companyPage +
-        '<h1>Northwind Learning</h1><a href="/lesson">Open lesson</a>' +
+        '<h1>Acme</h1><a href="/lesson">Open lesson</a>' +
         '<a href="/elsewhere">Redirect</a><a href="file:///fake">Local file</a>' +
         '<iframe src="/embed"></iframe>',
     );
@@ -73,45 +73,9 @@ async function screenshot(page, name) {
   await writeFile(path.join(output, name + '.png'), png, 'base64');
 }
 
-async function checkLauncher(page) {
-  await expect(page.getByRole('heading', { name: 'Open your LMS' })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  assert.ok(await page.evaluate(() => document.fonts.check('16px Inter')));
-  await screenshot(page, '01-first-open');
-  const help = page.getByRole('button', { name: 'Where do I find this?' });
-  await help.click();
-  await expect(page.locator('#help-text')).toBeVisible();
-  await help.click();
-}
-
-async function checkErrors(page) {
-  const input = page.getByLabel('LMS address');
-  for (const value of ['http://learn.example.org', address + '/missing', address + '/elsewhere']) {
-    await input.fill(value);
-    await input.press('Enter');
-    await expect(input).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByRole('alert')).not.toBeEmpty();
-  }
-}
-
-async function openSite(app, page, value, heading = 'Northwind Learning') {
-  const input = page.getByLabel('LMS address');
-  await input.fill(value);
-  const opened = nextSite(app, 25000);
-  await input.press('Enter');
-  const win = await opened;
-  await expect(win.getByRole('heading', { level: 1 })).toHaveText(heading);
-  await expect(input).toHaveValue('');
-  return win;
-}
-
-async function checkSessions(app, launcher) {
-  const sample = await openSite(
-    app,
-    launcher,
-    address + '/entry/sample.html',
-    'Welcome to your LMS',
-  );
+async function checkSessions(app) {
+  const sample = await openFixture(app, address + '/entry/sample.html');
+  await expect(sample.locator('h1')).toHaveText('Welcome to your LMS');
   const remote = await siteWindow(app, sample);
   assert.equal(
     await remote.evaluate((win) => win.contentView.children[0].webContents.session.isPersistent()),
@@ -121,18 +85,16 @@ async function checkSessions(app, launcher) {
   await screenshot(sample, '02-sample-lesson');
   info('The desktop app loaded the local Open LMS sample lesson.');
   await sample.close();
-  const first = await openSite(app, launcher, address + '/one');
+  const first = await openFixture(app, address + '/one');
   await checkBar(app, first, address);
-  const second = await openSite(app, launcher, address + '/two');
+  const second = await openFixture(app, address + '/two');
   assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);
   await checkReminderSettings(app, first, second, screenshot);
   await checkToday(app, first, second, screenshot);
-  await launcher.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(launcher.locator('li')).toHaveCount(2);
-  await launcher.getByRole('button', { name: /Art school/ }).click();
-  await expect(launcher.getByRole('button', { name: 'Continue' })).toBeEnabled();
-  assert.equal(app.windows().length, 5);
-  assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 3);
+  assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 2);
+  for (const bar of app.windows().filter((page) => page.url().endsWith('/bar.html'))) {
+    await expect(bar.locator('#switch')).toBeVisible();
+  }
   assert.equal(await first.evaluate(() => localStorage.getItem('test')), 'first');
   await second.close();
   await first.close();
@@ -145,14 +107,12 @@ try {
     args: [path.resolve(import.meta.dirname, '..'), '--hidden', '--user-data-dir=' + profile],
     timeout: 60000,
   });
-  const launcher = await app.firstWindow();
-  launcher.setDefaultTimeout(20000);
-  await checkLauncher(launcher);
-  await checkSessions(app, launcher);
-  await checkErrors(launcher);
-  info(
-    'Desktop smoke passed: launcher, errors, navigation, isolated frames, switching and sessions.',
-  );
+  const waiting = await app.firstWindow();
+  await expect(waiting.locator('h1')).toHaveText('Open this app from your LMS');
+  await expect(waiting.locator('input, button')).toHaveCount(0);
+  await screenshot(waiting, '01-first-open');
+  await checkSessions(app);
+  info('Desktop smoke passed for setup, navigation, isolated frames, switching and sessions.');
 } finally {
   server.close();
   await app?.close();

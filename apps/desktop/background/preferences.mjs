@@ -40,8 +40,7 @@ export function preferences(actions) {
     }
   });
   handle('startup', (_host, value) => startup.set(value));
-  handle('add', () => actions.add());
-  handle('remove', (_host, address) => actions.remove(address));
+  handle('remove', (_host, address) => actions.labels().length > 1 && actions.remove(address));
   handle('editor', (_host, address) => {
     const site = actions.find(address);
     if (site) {

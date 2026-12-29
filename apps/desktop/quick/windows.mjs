@@ -1,5 +1,5 @@
 import { app, BrowserWindow } from 'electron';
-export function watchQuickWindows(chooser, current, prepare) {
+export function watchQuickWindows(current) {
   function closeIfAlone() {
     const panel = current();
     if (
@@ -10,11 +10,5 @@ export function watchQuickWindows(chooser, current, prepare) {
       panel.destroy();
     }
   }
-  chooser?.once('ready-to-show', () => {
-    if (!current()) {
-      prepare();
-    }
-  });
   app.on('browser-window-created', (_event, win) => win.once('closed', closeIfAlone));
-  chooser?.once('closed', closeIfAlone);
 }

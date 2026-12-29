@@ -24,6 +24,8 @@ export function trackSite(site, background) {
     open: (route, company) => background.open(site, route, company),
     show: (title, click, detail) =>
       notify(detail?.title ?? title, site.label(), click, {
+        name: site.label(),
+        picture: site.picture,
         action: detail?.action ?? 'Open',
         later: detail?.key ? () => today(site, undefined, undefined, detail.key) : undefined,
       }),

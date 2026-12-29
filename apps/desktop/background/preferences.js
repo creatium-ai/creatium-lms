@@ -23,7 +23,7 @@ function controls(group, address, devices, tool) {
   }
 }
 
-function row({ address, name, devices, toolDevices }) {
+function row({ address, name, devices, toolDevices }, multiple) {
   const item = find('template').content.firstElementChild.cloneNode(true);
   item.querySelector('strong').textContent = name;
   item.querySelector('small').textContent = address;
@@ -40,6 +40,7 @@ function row({ address, name, devices, toolDevices }) {
   }
   controls(group, address, devices);
   item.querySelector('.notify').onclick = () => api.notifications(address);
+  item.querySelector('.remove').hidden = !multiple;
   item.querySelector('.remove').onclick = () => {
     selected = address;
     find('#address').textContent = address;
@@ -56,8 +57,10 @@ async function refresh() {
     find('#support').hidden = data.supported;
     startup.checked = data.startup;
     startup.disabled = !data.supported;
-    find('#status').textContent = data.addresses.length ? '' : 'Add an LMS to set reminders.';
-    find('ul').replaceChildren(...data.addresses.map(row));
+    find('#status').textContent = data.addresses.length ? '' : 'Open this app from your LMS.';
+    find('ul').replaceChildren(
+      ...data.addresses.map((site) => row(site, data.addresses.length > 1)),
+    );
   } catch {
     find('#status').textContent = 'Could not load settings. Reopen this window to try again.';
   }
@@ -85,6 +88,5 @@ startup.onchange = async () => {
   }
   await refresh();
 };
-find('#connectSite').onclick = () => api.add();
 window.addEventListener('focus', refresh);
 refresh();

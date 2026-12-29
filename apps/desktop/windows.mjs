@@ -29,6 +29,11 @@ function permissions(win, site) {
   });
 }
 
+let capture;
+export function captureOffScreen() {
+  capture = { x: -30000, y: -30000, focusable: false, skipTaskbar: true, alwaysOnTop: false };
+}
+
 export function createWindow(title, preload, size = {}) {
   const win = new BrowserWindow({
     title,
@@ -38,6 +43,7 @@ export function createWindow(title, preload, size = {}) {
     minWidth: 480,
     minHeight: 530,
     ...size,
+    ...capture,
     show: false,
     backgroundColor: '#fdfbf7',
     webPreferences: {
@@ -73,6 +79,11 @@ export function localWindow(title, preload, size, inactive = false) {
 
 export function reveal(win, inactive = false) {
   if (process.argv.includes('--hidden')) {
+    return;
+  }
+  if (capture) {
+    win.setPosition(capture.x, capture.y);
+    win.showInactive();
     return;
   }
   if (inactive) {

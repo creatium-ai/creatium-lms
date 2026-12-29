@@ -12,8 +12,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { address, data, rows, site } from './shot-data.mjs';
 import { name } from '../brand.mjs';
 
-import { pageOf } from '../chrome/page.mjs';
-import { titleBar, fromPage } from '../chrome/frame.mjs';
+import { pageOf, visiblePage } from '../chrome/page.mjs';
+import { titleBar } from '../chrome/frame.mjs';
 
 const output = resolve(process.env.DESKTOP_EVIDENCE || 'dist/shots');
 const file = (part) => join(import.meta.dirname, '..', part);
@@ -30,30 +30,24 @@ async function settle(page) {
 }
 
 async function capture(win, label) {
+  // A window that was never shown is not painted, so a picture of it would wait forever.
+  win.showInactive();
   await settle(win.webContents);
   const image = await win.webContents.capturePage();
   await writeFile(join(output, label + '.png'), image.toPNG());
 }
 
-async function launcher({ ipcMain }) {
+async function waiting() {
   const { localWindow } = await import('../windows.mjs');
-  const win = localWindow(name, file('preload.cjs'), {
-    width: 1040,
-    height: 520,
-    minHeight: 320,
+  const win = localWindow(name, undefined, {
+    width: 500,
+    height: 300,
+    minWidth: 320,
+    minHeight: 240,
     ...titleBar(),
   });
-  const html = file('launcher.html');
-  for (const [channel, value] of [
-    ['app-name', name],
-    ['addresses', []],
-  ]) {
-    ipcMain.handle(channel, (event) => fromPage(event, win.webContents, html) && value);
-  }
-  await win.loadFile(html);
+  await win.loadFile(file('waiting.html'));
   await capture(win, 'first-open');
-  await win.webContents.executeJavaScript("document.querySelector('.help').click()");
-  await capture(win, 'address-help');
   return win;
 }
 
@@ -74,7 +68,9 @@ async function mainWindow({ nativeImage }) {
   });
   await page.loadURL(address);
   await page.loadURL(address + 'learner');
-  await attachBar(win, site, {});
+  Object.assign(site, { phase: 'ready' });
+  await attachBar(win, site, { addresses: () => [address] });
+  visiblePage(win, true);
   win.showInactive();
   await settle(win.webContents);
   await settle(page);
@@ -146,9 +142,14 @@ async function run() {
   const { app } = electron;
   app.enableSandbox();
   app.setName(name);
+  if (process.platform === 'darwin') {
+    app.setActivationPolicy('accessory');
+  }
   await app.whenReady();
   await mkdir(output, { recursive: true });
-  await launcher(electron);
+  const { captureOffScreen } = await import('../windows.mjs');
+  captureOffScreen();
+  await waiting();
   await panels(electron, await mainWindow(electron));
   app.exit(0);
 }

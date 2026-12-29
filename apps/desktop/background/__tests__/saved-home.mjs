@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { nextSite, siteWindow } from '../../__tests__/runtime.mjs';
-export async function checkSavedHome(app, launcher, site) {
+export async function checkSavedHome(app, initialWindow, site) {
   const row = {
     enrolmentId: randomUUID(),
     course: { id: firstId, title: 'Field notes' },
@@ -28,11 +28,13 @@ export async function checkSavedHome(app, launcher, site) {
   const saved = await readFile(join(profile, 'background.json'), 'utf8');
   assert.ok(!saved.includes(row.course.title));
 
-  await openSavedHome(app, launcher, site);
+  await openSavedHome(app, initialWindow, site);
 }
-async function openSavedHome(app, launcher, site) {
+async function openSavedHome(app, _initialWindow, site) {
   requests.length = 0;
-  const quick = await openTool(app, launcher, 'quick-open');
+  const opening = app.waitForEvent('window');
+  await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById('quick-open').click());
+  const quick = await opening;
   const option = quick.getByRole('option');
   await expect(option.locator('strong')).toHaveText('Open');
   await quick.getByRole('combobox').fill('notes');
@@ -52,7 +54,7 @@ async function openSavedHome(app, launcher, site) {
       { win, partition: 'lms-' + site.partition },
     ),
   );
-  assert.ok(!requests.some((url) => url.startsWith('/learner-api/')));
+  assert.ok(!requests.some((url) => url.startsWith('/learner-api/me/')));
 }
 
 export async function checkQuickOpen(app, firstMonitor, second) {

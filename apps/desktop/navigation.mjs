@@ -5,6 +5,7 @@ import { HostedAuth } from './auth.mjs';
 import { handleNewWindows } from './lessons.mjs';
 import { app, dialog, shell } from 'electron';
 import { pageOf, navigateTo } from './chrome/page.mjs';
+const navigated = 'did-navigate';
 function browserPrompt(win) {
   let active = false;
   return async (url) => {
@@ -43,7 +44,7 @@ function trackAuth(win, origin, address) {
   webRequest.onBeforeRequest(filter, (request, respond) => {
     respond({ cancel: request.webContentsId === page.id && !auth.request(request) });
   });
-  page.on('did-navigate', (_event, url, status) => {
+  page.on(navigated, (_event, url, status) => {
     auth.committed(url, status);
     const target = new URL(url);
     win.setTitle(target.host);
@@ -103,14 +104,17 @@ export function restrictNavigation(win, origin, address) {
   return auth;
 }
 
+const guards = new WeakMap();
 export async function loadSite(win, address) {
   const page = pageOf(win);
   const origin = new URL(address).origin;
-  const auth = restrictNavigation(win, origin, address);
+  const auth = guards.get(win) ?? restrictNavigation(win, origin, address);
+  guards.set(win, auth);
   let status = 0;
-  page.once('did-navigate', (_event, _url, code) => {
+  const record = (_event, _url, code) => {
     status = code;
-  });
+  };
+  page.once(navigated, record);
   const timer = setTimeout(() => {
     if (!win.isDestroyed()) {
       page.stop();
@@ -127,6 +131,7 @@ export async function loadSite(win, address) {
   } catch {
     return false;
   } finally {
+    page.off(navigated, record);
     clearTimeout(timer);
   }
 }

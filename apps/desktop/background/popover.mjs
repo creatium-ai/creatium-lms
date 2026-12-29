@@ -20,6 +20,10 @@ export function position(win, host, height) {
   const anchor = host.anchor;
   const area = screen.getDisplayNearestPoint(anchor ?? screen.getCursorScreenPoint()).workArea;
   const bounds = popupBounds(area, anchor ?? area, Math.max(90, Math.ceil(height)));
+  if (!win.isFocusable()) {
+    win.setSize(bounds.width, bounds.height);
+    return;
+  }
   if (anchor) {
     win.setBounds(bounds);
   } else {

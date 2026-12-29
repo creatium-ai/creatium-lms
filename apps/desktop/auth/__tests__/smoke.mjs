@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { URL, URLSearchParams } from 'node:url';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, port, nextSite, siteWindow } from '../../__tests__/runtime.mjs';
+import { executablePath, port, openFixture, siteWindow } from '../../__tests__/runtime.mjs';
 
 const home = `
   <h1>Sign in</h1>
@@ -174,13 +174,8 @@ try {
     args: [path.resolve(import.meta.dirname, '../..'), '--hidden', '--user-data-dir=' + profile],
     timeout: 60000,
   });
-  const launcher = await app.firstWindow();
-  const address = launcher.getByLabel('LMS address');
-  await address.fill(origin);
-  const opened = nextSite(app, 20000);
-  await address.press('Enter');
-  const page = await opened;
-  await expect(address).toHaveValue('');
+  await app.firstWindow();
+  const page = await openFixture(app, origin);
   await checkFlows(app, page);
   await checkGoogle(app, page, origin);
 } finally {

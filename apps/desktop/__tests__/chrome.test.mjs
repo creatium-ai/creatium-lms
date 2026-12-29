@@ -162,14 +162,8 @@ test('native controls, saved dimensions and first-open resources follow the buil
   assert.equal(restore({ size: { width: -1, height: 560 } }).size, undefined);
   assert.equal(name, 'Your LMS');
   assert.equal(icon, 'packaging/icon.png');
-  const html = readFileSync(new URL('../launcher.html', import.meta.url), 'utf8');
-  for (const text of [
-    'Where do I find this?',
-    'Open your LMS',
-    'LMS address',
-    'learn.example.com',
-    'Continue',
-  ]) {
-    assert.ok(html.includes(text));
-  }
+  const html = readFileSync(new URL('../waiting.html', import.meta.url), 'utf8');
+  assert.match(html, /Open this app from your LMS/);
+  assert.match(html, /Go to Settings, Desktop app, and press Open the app\./);
+  assert.doesNotMatch(html, /<(button|input|form|script|a)\b/);
 });

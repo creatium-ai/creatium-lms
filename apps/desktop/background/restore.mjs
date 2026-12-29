@@ -1,5 +1,6 @@
 import { siteAddress, webUrl } from '../address.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
+import { isColor } from '../look.mjs';
 import { cleanName } from '../site-name.mjs';
 import { pauseReminders } from './account.mjs';
 import { signOut, snapshot } from './planner.mjs';
@@ -95,6 +96,8 @@ function restoreDevices(site, saved) {
 
 function restoreSite(saved) {
   const site = fields(saved, {
+    publicName: boolean,
+    color: isColor,
     name: (value) => typeof value === 'string' && cleanName(value) === value,
     id: validId,
     homeId: validId,
@@ -147,7 +150,7 @@ function restoreSize(saved, data) {
   }
 }
 export function restore(saved) {
-  const data = fields(saved, { pause: timestamp, explained: boolean });
+  const data = fields(saved, { pause: timestamp, explained: boolean, checkedDisk: boolean });
   restoreSize(saved, data);
   data.sites = [];
   const addresses = new Set();

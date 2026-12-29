@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, port, nextSite } from '../../__tests__/runtime.mjs';
+import { executablePath, port, openFixture } from '../../__tests__/runtime.mjs';
 import { closeApp, within } from './wait.mjs';
 
 const player = '<button onclick="document.body.requestFullscreen()">Full screen</button>';
@@ -45,19 +45,6 @@ async function capture(frame, type) {
   return within(type + ' capture in ' + frame.url(), result);
 }
 
-async function connect(app, launcher, address) {
-  const [page, error] = await Promise.all([
-    nextSite(app, 20000),
-    within(
-      'connect to ' + address,
-      launcher.evaluate((url) => window.desktop.connect(url), address),
-      20000,
-    ),
-  ]);
-  assert.equal(error, null);
-  return page;
-}
-
 const profile = await mkdtemp(path.join(tmpdir(), 'lms-permissions-'));
 let app;
 try {
@@ -80,7 +67,7 @@ try {
     timeout: 20000,
   });
   app.context().setDefaultTimeout(10000);
-  const launcher = await app.firstWindow({ timeout: 15000 });
+  await app.firstWindow({ timeout: 15000 });
   await within(
     'dialog setup',
     app.evaluate(({ dialog, systemPreferences }) => {
@@ -106,7 +93,7 @@ try {
       'device questions',
       app.evaluate(({ dialog }) => dialog.questions),
     );
-  const page = await connect(app, launcher, origin + '/one');
+  const page = await openFixture(app, origin + '/one');
   // Playwright evaluates scripts with a user gesture. Read the request made on page load.
   assert.equal(
     await within(
@@ -129,7 +116,7 @@ try {
     (await questions()).map((q) => q.detail),
     [tool, origin + '/one', tool, origin + '/one'],
   );
-  const second = await connect(app, launcher, origin + '/two');
+  const second = await openFixture(app, origin + '/two');
   assert.equal(await capture(second, 'audio'), true);
   assert.equal((await questions())[4].detail, origin + '/two');
 

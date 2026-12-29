@@ -18,6 +18,7 @@ interface ReminderOptions {
 interface Window {
   bar?: {
     subscribe(update: (state: object) => void, focus: () => void): Promise<void>;
+    retry(): Promise<void>;
     back(): Promise<void>;
     forward(): Promise<void>;
     reload(): Promise<void>;
@@ -30,14 +31,15 @@ interface Window {
     read(): Promise<{ pane: string; mac: boolean; multiple: boolean; name?: string }>;
     open(pane: string): Promise<void>;
   };
-  desktop?: {
-    mac: boolean;
-    name(): Promise<string>;
-    connect(address: string): Promise<string | null>;
-    addresses(): Promise<DesktopSite[]>;
-  };
   notice?: {
-    read(): Promise<{ name: string; title: string; body: string; action: string; later: boolean }>;
+    read(): Promise<{
+      name: string;
+      picture?: string;
+      title: string;
+      body: string;
+      action: string;
+      later: boolean;
+    }>;
     open(later?: boolean): Promise<void>;
     size(height: number): Promise<void>;
   };
@@ -52,7 +54,6 @@ interface Window {
     }>;
     device(address: string, device: string, tool?: string): Promise<void>;
     startup(value: boolean): Promise<void>;
-    add(): Promise<void>;
     remove(address: string): Promise<void>;
     notifications(address: string): Promise<void>;
   };

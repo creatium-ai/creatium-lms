@@ -1,11 +1,6 @@
 /* global window */
-import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { expect } from '@playwright/test';
-export async function settings(app, profile, capture) {
-  const saved = JSON.parse(await readFile(path.join(profile, 'background.json'), 'utf8'));
-  const partition = 'persist:lms-' + saved.sites[0].partition;
+export async function settings(app, _profile, capture) {
   const opened = app.waitForEvent('window');
   await app.evaluate(({ Menu }) => {
     const file = Menu.getApplicationMenu().items.find((entry) => entry.label === 'File');
@@ -28,22 +23,5 @@ export async function settings(app, profile, capture) {
   if (page.viewportSize()) {
     await page.setViewportSize({ width: 520, height: 540 });
   }
-  await removeSite({ page, app, profile, capture, partition });
-}
-async function removeSite({ page, app, profile, capture, partition }) {
-  await page.getByText('Remove', { exact: true }).click();
-  await capture(page, 'remove');
-  await page.getByText('Remove LMS', { exact: true }).click();
-  await expect(page.locator('li')).toHaveCount(0);
-  await expect
-    .poll(() =>
-      app.evaluate(async ({ session }, name) => {
-        const cookies = await session.fromPartition(name).cookies.get({ name: 'fictional' });
-        return cookies.length;
-      }, partition),
-    )
-    .toBe(0);
-  const cleared = JSON.parse(await readFile(path.join(profile, 'background.json'), 'utf8'));
-  assert.deepEqual(cleared.sites, []);
-  await capture(page, 'empty');
+  await expect(page.locator('.remove')).toBeHidden();
 }

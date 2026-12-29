@@ -38,7 +38,11 @@ export function siteDetails({ address, name }) {
 
 export function siteLabel(data, sites) {
   const { name, host } = siteDetails(data);
-  if (name !== host && sites.some((other) => other !== data && siteDetails(other).name === name)) {
+  const duplicates = sites.filter((other) => other !== data && siteDetails(other).name === name);
+  if (duplicates.some((other) => siteDetails(other).host === host)) {
+    return name + ' · ' + new URL(data.address).pathname;
+  }
+  if (name !== host && duplicates.length) {
     // Put the host first where a narrow panel or notification can shorten the label.
     return host + ' · ' + name;
   }
@@ -54,7 +58,7 @@ export function watchName(win, data, commit) {
       return;
     }
     const name = siteName(page.getTitle(), url, data.address);
-    if (name && name !== data.name) {
+    if (!data.publicName && name && name !== data.name) {
       data.name = name;
       commit();
     }

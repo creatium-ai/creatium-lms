@@ -46,7 +46,10 @@ export function place(panel, bounds) {
 function openMenu(actions) {
   const sites = actions.sites();
   if (sites.length < 2) {
-    return { label: 'Open LMS', click: () => actions.open() };
+    return {
+      label: (sites[0] ? 'Open ' + sites[0].label() : 'Open LMS').replaceAll('&', '&&'),
+      click: () => actions.open(),
+    };
   }
   return {
     label: 'Open LMS',
@@ -59,6 +62,12 @@ function openMenu(actions) {
 
 export function createTray(actions) {
   const tray = new Tray(icon());
+  let company;
+  function brand(name, image) {
+    company = image?.resize({ width: 18, height: 18 });
+    tray.setToolTip(name);
+    tray.setImage(company ?? icon());
+  }
   tray.setToolTip(app.name);
   const today = () => actions.today(tray.getBounds());
   tray.on('click', today);
@@ -82,8 +91,8 @@ export function createTray(actions) {
   });
   nativeTheme.on('updated', () => {
     if (!tray.isDestroyed()) {
-      tray.setImage(icon());
+      tray.setImage(company ?? icon());
     }
   });
-  return tray;
+  return Object.assign(tray, { brand });
 }

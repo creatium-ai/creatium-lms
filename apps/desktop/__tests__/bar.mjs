@@ -30,6 +30,7 @@ async function checkRemote(page, address) {
 
 export async function checkBar(app, first, address) {
   const bar = app.windows().find((page) => page.url().endsWith('/chrome/bar.html'));
+  await expect(bar.locator('#switch')).toBeHidden();
   await expect(bar.locator('#find')).toHaveAccessibleName('Find a course or lesson');
   await expect(bar.locator('#back')).toBeDisabled();
   await expect(bar.locator('#forward')).toBeDisabled();

@@ -1,4 +1,4 @@
-/* global window,localStorage */
+/* global localStorage */
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 import { profile, firstId, secondId, course, requests, server, launch, open } from './recovery.mjs';
@@ -60,8 +60,8 @@ try {
   await rm(file, { recursive: true });
   const notice = 'Some LMS settings were damaged. We saved a copy here.';
   for (const text of ['', '{"sites":[', undefined]) {
-    await launch(text, async (app, launcher) => {
-      assert.deepEqual(await launcher.evaluate(() => window.desktop.addresses()), []);
+    await launch(text, async (app) => {
+      assert.deepEqual(await app.evaluate(({ app }) => app.testLabels()), []);
       const messages = await app.evaluate(({ dialog }) => dialog.messages);
       assert.deepEqual(messages, text === undefined ? [] : [notice]);
       if (text !== undefined) {
@@ -72,36 +72,48 @@ try {
     });
   }
   const home = newSite(origin + '/one');
-  await launch(JSON.stringify({ sites: [home] }), async (app) => {
-    requests.length = 0;
-    await followLink(app, home.address, '/courses');
-    await expect
-      .poll(() => app.evaluate(({ dialog }) => dialog.messages))
-      .toEqual(['Sign in to your LMS first.']);
-    assert.deepEqual(requests, []);
-  });
-  await launch('{"sites":[]}', (app, launcher) => checkCourseLists(app, launcher, origin));
+  await launch(
+    JSON.stringify({ sites: [home] }),
+    async (app) => {
+      requests.length = 0;
+      await followLink(app, home.address, '/courses');
+      await expect
+        .poll(() => app.evaluate(({ dialog }) => dialog.messages))
+        .toEqual(['Sign in to your LMS first.']);
+      assert.deepEqual(requests, []);
+    },
+    true,
+  );
+  await launch('{"sites":[]}', (app, initialWindow) =>
+    checkCourseLists(app, initialWindow, origin),
+  );
   const one = { ...newSite(origin + '/one'), id: firstId };
   const two = { ...newSite(origin + '/two'), id: secondId };
-  await launch(JSON.stringify({ sites: [one, two], active: two.address }), (app, launcher) =>
-    checkSavedHome(app, launcher, two),
+  await launch(
+    JSON.stringify({ sites: [one, two], active: two.address }),
+    (app, initialWindow) => checkSavedHome(app, initialWindow, two),
+    true,
   );
   const sites = [{ ...one, rows: true }, { ...one, address: origin + '/other' }, two];
-  await launch(JSON.stringify({ sites }), async (app, launcher) => {
-    const saved = await launcher.evaluate(() => window.desktop.addresses());
-    assert.deepEqual(
-      saved.map((site) => site.address),
-      [one.address, two.address],
-    );
-    const first = await open(app, launcher, one.address);
-    const firstMonitor = await app.evaluateHandle(({ app }) => app.activeMonitor());
-    await checkReminder(app, first, firstMonitor);
-    await first.evaluate(() => localStorage.setItem('test', 'first'));
-    const second = await open(app, launcher, two.address);
-    assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);
-    await checkQuickOpen(app, firstMonitor, second);
-    await checkLinks(app, first, one.address, origin);
-  });
+  await launch(
+    JSON.stringify({ sites }),
+    async (app, initialWindow) => {
+      const saved = await app.evaluate(({ app }) => app.testLabels());
+      assert.deepEqual(
+        saved.map((site) => site.address),
+        [one.address, two.address],
+      );
+      const first = await open(app, initialWindow, one.address);
+      const firstMonitor = await app.evaluateHandle(({ app }) => app.activeMonitor());
+      await checkReminder(app, first, firstMonitor);
+      await first.evaluate(() => localStorage.setItem('test', 'first'));
+      const second = await open(app, initialWindow, two.address);
+      assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);
+      await checkQuickOpen(app, firstMonitor, second);
+      await checkLinks(app, first, one.address, origin);
+    },
+    true,
+  );
 } finally {
   server.close();
   server.closeAllConnections();

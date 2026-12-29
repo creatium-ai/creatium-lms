@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, nextSite } from '../../__tests__/runtime.mjs';
+import { executablePath, openFixture } from '../../__tests__/runtime.mjs';
 const profile = await mkdtemp(join(tmpdir(), 'lms-recovery-'));
 const firstId = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
 const secondId = '92e82ca8-98d9-435e-a496-4d0bd7e45bf0';
@@ -43,28 +43,36 @@ const server = createServer((request, response) => {
   );
 });
 
-async function launch(text, check) {
+async function launch(text, check, background = false) {
   if (text !== undefined) {
     await writeFile(join(profile, 'background.json'), text);
   }
   const app = await electron.launch({
     executablePath,
-    args: [join(import.meta.dirname, 'profile.mjs'), '--hidden', '--user-data-dir=' + profile],
+    args: [
+      join(import.meta.dirname, 'profile.mjs'),
+      '--hidden',
+      ...(background ? ['--background'] : []),
+      '--user-data-dir=' + profile,
+    ],
     timeout: 30000,
   });
   try {
-    const launcher = await app.firstWindow({ timeout: 15000 });
-    await expect(launcher.getByLabel('LMS address')).toBeVisible();
-    await check(app, launcher);
+    if (background) {
+      await expect.poll(() => app.evaluate(({ app }) => typeof app.testLabels)).toBe('function');
+      await check(app, undefined);
+      return;
+    }
+    const first = await app.firstWindow({ timeout: 15000 });
+    await first.waitForLoadState();
+    await check(app, first);
   } finally {
     await app.close();
   }
 }
 
-async function open(app, launcher, address) {
-  const opened = nextSite(app, 15000);
-  assert.equal(await launcher.evaluate((url) => window.desktop.connect(url), address), null);
-  const page = await opened;
+async function open(app, _first, address) {
+  const page = await openFixture(app, address);
   await expect(page.getByRole('heading')).toHaveText('Course list');
   assert.equal(await page.evaluate(() => 'desktop' in window), false);
   return page;

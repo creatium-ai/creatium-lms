@@ -31,7 +31,12 @@ export function panel(site, name, title, file, { inactive = false, preload = fil
   const win = localWindow(
     title,
     preload + '.cjs',
-    { minWidth: 350, minHeight: 320, ...size },
+    {
+      minWidth: 350,
+      minHeight: 320,
+      ...((site.site ?? site).image && { icon: (site.site ?? site).image }),
+      ...size,
+    },
     inactive,
   );
   site[name] = win;
@@ -109,10 +114,9 @@ export const notificationMenu = menu(
 );
 
 export function registerPanels() {
-  const menu = Menu.getApplicationMenu();
   app.on('browser-window-focus', (_event, win) => {
     for (const { id } of [todayMenu, notificationMenu]) {
-      menu.getMenuItemById(id).enabled = owners.has(win);
+      Menu.getApplicationMenu().getMenuItemById(id).enabled = owners.has(win);
     }
   });
   const scheduleAction = (name, handler) =>

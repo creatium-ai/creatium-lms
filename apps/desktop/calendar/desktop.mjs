@@ -104,8 +104,7 @@ export const calendarMenu = {
 export function registerCalendar(windows, show) {
   openSettings = show;
   sites = windows;
-  const item = Menu.getApplicationMenu().getMenuItemById(calendarMenu.id);
   app.on('browser-window-focus', (_event, win) => {
-    item.enabled = Boolean(addressOf(win));
+    Menu.getApplicationMenu().getMenuItemById(calendarMenu.id).enabled = Boolean(addressOf(win));
   });
 }

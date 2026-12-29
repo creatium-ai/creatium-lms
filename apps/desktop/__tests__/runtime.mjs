@@ -38,3 +38,28 @@ export async function siteWindow(app, page) {
     return win;
   }, targetInfo.targetId);
 }
+
+/* global URL */
+// Simulate the OS delivering a setup link, accepting only this fixture's prompt.
+export async function openFixture(app, address) {
+  const opened = nextSite(app);
+  await app.evaluate(({ app, dialog }, home) => {
+    const original = dialog.showMessageBox;
+    Object.assign(dialog, {
+      showMessageBox: async (options) => {
+        dialog.showMessageBox = original;
+        return { response: options.detail.endsWith('\n\n' + new URL(home).href) ? 1 : 0 };
+      },
+    });
+    app.emit(
+      'second-instance',
+      {},
+      ['app', 'yourlms://setup?site=' + encodeURIComponent(home)],
+      '',
+      {},
+    );
+  }, address);
+  const page = await opened;
+  await page.waitForLoadState();
+  return page;
+}

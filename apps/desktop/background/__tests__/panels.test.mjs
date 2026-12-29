@@ -41,9 +41,9 @@ test('all settings routes reuse one window and reject stale and cross-panel requ
   assert.equal(handlers.get('get-reminders')(event).name, 'School');
   handlers.get('save-reminders')(event, DEFAULTS);
   assert.deepEqual(saved, [DEFAULTS]);
-  handlers.get('settings-open')(event, '../launcher');
+  handlers.get('settings-open')(event, '../waiting');
   assert.equal(pane(), 'notifications');
-  for (const name of ['desktop-add', 'notice-open', 'bind', 'calendar-link']) {
+  for (const name of ['desktop-remove', 'notice-open', 'bind', 'calendar-link']) {
     assert.throws(() => handlers.get(name)(event), /local window/);
   }
   const save = handlers.get('save-reminders');

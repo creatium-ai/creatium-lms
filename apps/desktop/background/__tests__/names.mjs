@@ -28,8 +28,8 @@ export async function checkNames(origin) {
 }
 async function verifyNames(origin, first, second) {
   let saved;
-  await launch('{"sites":[]}', async (app, launcher) => {
-    const page = await open(app, launcher, first.href);
+  await launch('{"sites":[]}', async (app, initialWindow) => {
+    const page = await open(app, initialWindow, first.href);
     const win = await siteWindow(app, page);
     const title = () => win.evaluate((w) => w.getTitle());
     assert.equal(await title(), first.host);
@@ -43,7 +43,7 @@ async function verifyNames(origin, first, second) {
     await page.goto(origin + '/admin/people');
     await expect(page).toHaveTitle('People · Art school admin');
     await expect.poll(title).toBe('Art school · ' + first.host);
-    const next = await open(app, launcher, second.href);
+    const next = await open(app, initialWindow, second.href);
     const secondWin = await siteWindow(app, next);
     assert.equal(await secondWin.evaluate((w) => w.getTitle()), 'Art school · ' + second.host);
     assert.equal(await title(), 'Art school · ' + first.host);
@@ -52,18 +52,25 @@ async function verifyNames(origin, first, second) {
     // Hidden windows remove their temporary sites when closed.
     saved = await readFile(join(profile, 'background.json'), 'utf8');
   });
-  await launch(saved, async (app, launcher) => {
-    await expect(launcher.locator('li button')).toContainText(['Art school', 'Art school']);
-    await expect(launcher.locator('li small')).toHaveText([first.host, second.host]);
-    const quick = await openTool(app, launcher, 'quick-open');
+  await launch(saved, async (app, initialWindow) => {
+    const labels = await app.evaluate(({ app }) => app.testLabels());
+    assert.deepEqual(
+      labels.map((site) => site.host),
+      [first.host, second.host],
+    );
+    assert.deepEqual(
+      labels.map((site) => site.name),
+      ['Art school', 'Art school'],
+    );
+    const quick = await openTool(app, initialWindow, 'quick-open');
     await expect(quick.locator('#name')).toContainText(second.host);
-    const page = await open(app, launcher, first.href);
+    const page = await open(app, initialWindow, first.href);
     const win = await siteWindow(app, page);
     assert.equal(await win.evaluate((w) => w.getTitle()), 'Art school · ' + first.host);
   });
 }
 
-export async function checkCourseLists(app, launcher, origin) {
+export async function checkCourseLists(app, initialWindow, origin) {
   const now = Date.now();
   const rows = Array.from({ length: 1251 }, () => ({
     enrolmentId: randomUUID(),
@@ -73,12 +80,12 @@ export async function checkCourseLists(app, launcher, origin) {
     available: true,
   }));
   rows.at(-1).dueAt = new Date(now + 86400000).toISOString();
-  await verifyPages({ app, launcher, origin, rows, now });
+  await verifyPages({ app, initialWindow, origin, rows, now });
 }
-async function verifyPages({ app, launcher, origin, rows, now }) {
+async function verifyPages({ app, initialWindow, origin, rows, now }) {
   const notices = [];
   for (const path of ['/learner', '/courses']) {
-    await open(app, launcher, origin + path);
+    await open(app, initialWindow, origin + path);
     for (let start = 0; start < rows.length; start += 25) {
       const items = rows.slice(start, start + 25);
       const nextCursor = start + 25 < rows.length ? String(start + 25) : null;
