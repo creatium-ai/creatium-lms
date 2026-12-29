@@ -1,0 +1,96 @@
+@import url('../tokens.css');
+@font-face {
+  font-family: Inter;
+  src: url('../../web/public/assets/site/fonts/inter.woff2');
+  font-weight: 100 900;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  font: var(--bodySm);
+  color: var(--text-primary);
+  background: var(--paper-50);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+button,
+input,
+select {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  app-region: no-drag;
+  border: 0;
+  background: transparent;
+}
+button:disabled {
+  cursor: default;
+}
+button:enabled:hover {
+  background: var(--surface-selectedSubtle);
+}
+:focus-visible {
+  outline: var(--borderWidth-focused) solid var(--border-focused);
+  box-shadow: var(--ring-focused);
+}
+svg {
+  width: var(--iconSize-sm);
+  height: var(--iconSize-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.title {
+  height: var(--controlHeight-md);
+  display: flex;
+  align-items: center;
+  padding-inline: var(--space-md);
+  font-weight: 500;
+  background: var(--paper-50);
+  border-bottom: 1px solid var(--border-default);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  app-region: drag;
+  user-select: none;
+}
+.mac .title {
+  padding-left: 84px;
+}
+.btn {
+  min-height: var(--controlHeight-sm);
+  border-radius: var(--corner-controlSm);
+  padding: 0 14px;
+  font-weight: 500;
+  border: 1px solid var(--border-default);
+  background: var(--surface-actionSecondary);
+  color: var(--text-link);
+}
+.btn.primary {
+  background: var(--surface-action);
+  color: var(--text-onAction);
+  border-color: var(--surface-action);
+}
+.btn.primary:enabled:hover {
+  background: var(--surface-actionHover);
+}
+.sr {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}

@@ -77,6 +77,7 @@ describe('an auditor', () => {
       '/people',
       '/people/:id',
       '/people/:id/groups',
+      '/people/:id/job-title',
       '/progress/courses',
       '/progress/courses/:courseId/learners',
       '/progress/courses/:courseId/learners/:userId/lessons',

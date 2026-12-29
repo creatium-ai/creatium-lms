@@ -120,7 +120,7 @@ export default async function Setup({ searchParams }: PageProps = {}) {
   return (
     <>
       <LmsTab id={organisationId} />
-      <OrganizationIcon key={organisationId} icon={brand.icon} logo={brand.logo} />
+      <OrganizationIcon key={`icon-${organisationId}`} icon={brand.icon} logo={brand.logo} />
       <SetupWizard
         key={organisationId}
         organisationId={organisationId}
@@ -128,6 +128,7 @@ export default async function Setup({ searchParams }: PageProps = {}) {
         initial={result.data}
         product={entryBrand()}
         brand={brand}
+        canReadWebsite={permissions.includes('org.manage')}
         fallback={installTheme().id}
         standard={photoOfTheme(theme)}
         person={displayName?.trim() || email}

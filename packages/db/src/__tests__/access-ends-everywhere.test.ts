@@ -12,6 +12,8 @@ const ASKS_THE_END = /stillOpen\(/g;
 
 /** File, and how many of its questions need not ask about the end. */
 const WITHOUT_THE_END: Record<string, [number, string]> = {
+  'courses/assign-by-file.ts': [2, 'an admin enrolls, and keeps the end they have'],
+  'courses/assign-file.ts': [1, 'a file of assignments says of each whether access has ended'],
   'courses/completion-mark.ts': [1, 'an admin marks somebody also after the end'],
   'courses/due.ts': [1, 'a late person stays late in the admin lists after the end'],
   'courses/enrol-by-hand.ts': [1, 'an admin changes a due date'],

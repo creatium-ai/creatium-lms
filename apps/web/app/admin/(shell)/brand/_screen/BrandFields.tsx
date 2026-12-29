@@ -7,6 +7,7 @@ import adminHome from '../../../_ui/photos/home.webp';
 import { previewLook, type ColorEdits } from './palettes';
 import { Colors } from './Colors';
 import { CompanyFontCard } from '../_font/CompanyFontCard';
+import { useTabLogo } from '../../../../_brand/tab-logo';
 import { useInstallIcon } from '../../../../_brand/TabIcon';
 import { COPY, PICTURE_NAMES } from './copy';
 import { Group, Tiles } from './theme-styles';
@@ -30,6 +31,7 @@ export interface BrandFieldsProps {
 
 function Logo({ brand, site, logo }: Pick<BrandFieldsProps, 'brand' | 'site' | 'logo'>) {
   const installIcon = useInstallIcon();
+  const tabLogo = useTabLogo(brand.pictures.logo);
   return (
     <>
       <PictureRow brand={brand} site={site} kind="logo" name={COPY.yourLogo} original={logo} />
@@ -38,7 +40,7 @@ function Logo({ brand, site, logo }: Pick<BrandFieldsProps, 'brand' | 'site' | '
         site={site}
         kind="icon"
         name={COPY.icon}
-        original={brand.pictures.logo ?? installIcon}
+        original={tabLogo ?? installIcon}
       />
     </>
   );

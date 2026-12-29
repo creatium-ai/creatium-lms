@@ -36,15 +36,16 @@ const lesson = (choice: Tiled): Option => ({
 const OPTIONS: readonly Option[] = [
   lesson('page'),
   lesson('video'),
+  lesson('file'),
   lesson('package'),
   { choice: 'tool', name: ROW.tool, format: 'Connected service', icon: <KindIcon kind="lti" /> },
   lesson('coach'),
   lesson('roleplay'),
-  lesson('assessment'),
   { choice: 'library', name: ROW.library, format: 'Use again', icon: <AddIcon name="library" /> },
 ];
 
-const secondary = ['link', 'simulation'] as const;
+// Each goes in by its link, so the field above takes it too.
+const secondary = ['link', 'assessment', 'simulation'] as const;
 
 function CardButton({
   option,

@@ -82,11 +82,12 @@ export interface LoadingProps {
 }
 
 export interface SettingsProps {
+  desktopApp?: boolean;
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */
   justConnected?: string;
-  /** Google opens their account. */
-  google?: boolean;
+  /** When Google last became a way into their account. */
+  google?: string;
   /** Their account's LMSs, once there are two or more. */
   lms?: readonly LmsRow[];
   /** Left out with an API that has no calendar links yet, and `failed` when it could not be read. */
