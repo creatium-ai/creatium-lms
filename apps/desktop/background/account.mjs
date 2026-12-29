@@ -1,6 +1,6 @@
 import { pageOf } from '../chrome/page.mjs';
 import { URL } from 'node:url';
-import { validId } from './reader.mjs';
+import { cookieCompany, reminderCompany } from './reader.mjs';
 
 export function pauseReminders(site, id, rows) {
   site.paused = { id, rows };
@@ -38,22 +38,38 @@ export function wantsReminders(site) {
   return site.options?.enabled || site.alarms?.length > 0;
 }
 
+function unidentified({ data, window }) {
+  return !data.id && !data.signedOut && window && !window.isDestroyed();
+}
+
 async function identify(site) {
-  const { data, window } = site;
-  if (data.id || data.signedOut || !window || window.isDestroyed()) {
+  const { data, companyChange } = site;
+  if (!unidentified(site)) {
     return;
   }
-  const [company] = await site.session.cookies.get({ url: data.address, name: 'lms_company' });
-  if (!validId(company?.value) || window.isDestroyed() || data.signedOut || data.id) {
+  const id = data.homeId ? await cookieCompany(site) : (await reminderCompany(site)).id;
+  if (
+    !id ||
+    (data.homeId && data.homeId !== id) ||
+    companyChange !== site.companyChange ||
+    !unidentified(site)
+  ) {
     return;
   }
-  data.id = company.value;
+  data.homeId ??= id;
+  data.id = id;
   await site.monitor.tick();
 }
 
 export function watchWindow(site) {
   const page = pageOf(site.window);
-  page.on('did-finish-load', () => identify(site));
+  page.on('did-finish-load', () => {
+    void identify(site);
+    if (site.refreshOnLoad) {
+      site.refreshOnLoad = false;
+      refreshPanels(site);
+    }
+  });
   page.on('did-start-navigation', (event) => {
     if (!event.isMainFrame) {
       return;
@@ -73,9 +89,20 @@ function belongs(cookie, hostname) {
   return cookie.domain?.replace(/^\./, '') === hostname && cookie.path === '/';
 }
 
-function changedCompany(data, cookie) {
-  const id = data.id ?? data.paused?.id;
-  return id && cookie.value !== id;
+function refreshPanels(site) {
+  site.today?.webContents.send('refresh-today');
+  site.refreshReminders?.();
+}
+
+function companyChanged(site, value) {
+  if (value === site.lastCompany) {
+    return;
+  }
+  site.lastCompany = value;
+  site.companyChange = Symbol();
+  site.monitor.invalidate();
+  site.refreshOnLoad = true;
+  refreshPanels(site);
 }
 
 export function watchAccount(site) {
@@ -95,8 +122,8 @@ export function watchAccount(site) {
       }
       return;
     }
-    if (company && changedCompany(site.data, cookie)) {
-      site.monitor.reset();
+    if (company) {
+      companyChanged(site, cookie.value);
     }
     if (auth && site.data.signedOut) {
       site.data.signedOut = false;

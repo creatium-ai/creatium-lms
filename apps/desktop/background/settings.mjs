@@ -4,6 +4,7 @@ import { download, subscription } from '../calendar/desktop.mjs';
 import { shortcutSettings } from '../quick/settings.mjs';
 import { titleBar } from '../chrome/frame.mjs';
 import { reveal } from '../windows.mjs';
+import { away } from './reader.mjs';
 import { changePanel, localAction, panel } from './panels.mjs';
 
 const resolve = (file) => path.resolve(import.meta.dirname, file);
@@ -29,6 +30,14 @@ async function paneInfo(host) {
   };
 }
 
+function reminders({ site }, action) {
+  if (!site) {
+    return;
+  }
+  const run = (switched) => (switched ? { name: site.label(), away: true } : action(site));
+  return site.window || site.session ? away(site).then(run) : run(false);
+}
+
 function register() {
   const all = Object.values(files);
   localAction('settings-pane', all, paneInfo);
@@ -37,18 +46,13 @@ function register() {
       host.show(pane, host.site);
     }
   });
-  localAction(
-    'get-reminders',
-    files.notifications,
-    ({ site }) =>
-      site && {
-        name: site.label(),
-        options: site.monitor.preferences(),
-      },
+  localAction('get-reminders', files.notifications, (host) =>
+    reminders(host, (site) => ({ name: site.label(), options: site.monitor.preferences() })),
   );
-  localAction('save-reminders', files.notifications, ({ site }, options) =>
-    site.monitor.save(options),
+  localAction('save-reminders', files.notifications, (host, options) =>
+    reminders(host, (site) => site.monitor.save(options)),
   );
+  localAction('reminders-home', files.notifications, ({ site }) => site.openHome());
   localAction(
     'calendar-link',
     files.calendar,
@@ -65,11 +69,15 @@ function register() {
 function select(host, pane, site) {
   if (host.site) {
     host.site.invalidateSettings = undefined;
+    host.site.refreshReminders = undefined;
   }
   host.calendar?.dispose();
   host.calendar = undefined;
   host.site = site;
   host.pane = pane;
+  if (site && pane === 'notifications') {
+    site.refreshReminders = () => changePanel(host.settings, files.notifications);
+  }
   if (site && ['calendar', 'notifications'].includes(pane)) {
     site.invalidateSettings = () => host.settings?.destroy();
   }

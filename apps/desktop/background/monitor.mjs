@@ -31,8 +31,12 @@ export class Monitor {
     this.resume();
   }
 
-  resume() {
+  invalidate() {
     this.#read += 1;
+  }
+
+  resume() {
+    this.invalidate();
     this.#firstCheck = firstCheck(this.clock(), this.actions.random);
   }
 
@@ -68,14 +72,12 @@ export class Monitor {
     if ('needsCheck' in event) {
       return event.needsCheck;
     }
+    const company = this.site.id;
     const generation = this.#generation;
+    const current = () => generation === this.#generation;
     const notice = this.actions.show(
       event.title,
-      () => {
-        if (generation === this.#generation) {
-          return visit(this, event);
-        }
-      },
+      () => current() && visit(this, event, company, current),
       reminderDetails(event, items, this.clock()),
     );
     this.#notices.add(notice);
@@ -90,17 +92,18 @@ export class Monitor {
     const read = ++this.#read;
     const current = () => generation === this.#generation && read === this.#read;
     const result = await readForMonitor(this, automatic, current);
-    if (!current()) {
+    if (!current() || result === undefined) {
       return null;
     }
-    if (!result && !this.site.id) {
-      return null;
-    }
-    if (!result || (this.site.id && this.site.id !== result.id)) {
-      this.reset(false, !result);
+    const home = this.site.homeId ?? this.site.id;
+    if (!result || (home && home !== result.id)) {
+      if (this.site.id) {
+        this.reset(false, !result);
+      }
       return null;
     }
     this.site.signedOut = false;
+    this.site.homeId = result.id;
     this.site.id = result.id;
     this.site.signInNeeded = false;
     this.site.failures = 0;

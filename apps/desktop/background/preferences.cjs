@@ -31,6 +31,7 @@ if (file === 'settings.html') {
 if (file === 'notifications.html') {
   contextBridge.exposeInMainWorld('reminders', {
     read: () => ipcRenderer.invoke('get-reminders'),
+    home: () => ipcRenderer.invoke('reminders-home'),
     save: (options) => ipcRenderer.invoke('save-reminders', options),
   });
 }

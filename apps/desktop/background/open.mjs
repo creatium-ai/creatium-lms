@@ -2,8 +2,8 @@ import { pageOf, navigateTo } from '../chrome/page.mjs';
 import { URL } from 'node:url';
 import { destination, siteAddress } from '../address.mjs';
 import { learner } from './link.mjs';
-import { pageName } from '../site-name.mjs';
-import { validId } from './reader.mjs';
+import { pageCompany, switchedCompany, validId } from './reader.mjs';
+export { pageCompany };
 
 function current(sites, site) {
   const address = site.data.address;
@@ -13,24 +13,6 @@ function current(sites, site) {
 async function matchesCookie(site, url, company) {
   const cookies = await site.session.cookies.get({ url, name: 'lms_company' });
   return cookies.length === 1 && cookies[0].value === company;
-}
-
-export async function pageCompany(page) {
-  const id = await page.executeJavaScriptInIsolatedWorld(1001, [
-    { code: "localStorage.getItem('lms_open')" },
-  ]);
-  return validId(id) ? id : undefined;
-}
-
-function switchedCompany(page, data, id) {
-  if (id && data.homeId) {
-    return id !== data.homeId;
-  }
-  const name = pageName(page, data);
-  if (name && data.name && name !== data.name) {
-    return true;
-  }
-  return id && data.id && id !== data.id;
 }
 
 export async function returnHome(site, win) {

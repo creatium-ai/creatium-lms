@@ -3,6 +3,7 @@ import { fromPage } from '../chrome/frame.mjs';
 import { app, ipcMain, Menu } from 'electron';
 import { dismissQuick } from '../quick/desktop.mjs';
 import { localWindow, reveal } from '../windows.mjs';
+import { away } from './reader.mjs';
 import { position, popover } from './popover.mjs';
 
 const pages = new WeakMap();
@@ -113,6 +114,15 @@ export const notificationMenu = menu(
   notifications,
 );
 
+async function scheduleRows(site) {
+  const name = site.label();
+  if (await away(site)) {
+    return { name, away: true };
+  }
+  const rows = await site.monitor.list();
+  return (await away(site)) ? { name, away: true } : { name, rows, highlight: site.highlight };
+}
+
 export function registerPanels() {
   app.on('browser-window-focus', (_event, win) => {
     for (const { id } of [todayMenu, notificationMenu]) {
@@ -122,17 +132,17 @@ export function registerPanels() {
   const scheduleAction = (name, handler) =>
     localAction('today-' + name, schedule + '.html', handler);
   scheduleAction('size', (site, height) => position(site.today, site, height));
-  scheduleAction('list', async (site) => ({
-    highlight: site.highlight,
-    rows: await site.monitor.list(),
-    name: site.label(),
-  }));
+  scheduleAction('list', scheduleRows);
+  scheduleAction('home', (site) => site.openHome());
   scheduleAction('open', ({ monitor }, key) => monitor.choose(key));
   scheduleAction('remind', (site, key, at) => {
     site.highlight = undefined;
     return Number.isSafeInteger(at) && site.monitor.choose(key, at);
   });
-  scheduleAction('remove', (site, key) => {
+  scheduleAction('remove', async (site, key) => {
+    if (await away(site)) {
+      return;
+    }
     site.highlight = undefined;
     return site.monitor.cancel(key);
   });

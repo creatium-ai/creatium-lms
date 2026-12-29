@@ -69,7 +69,7 @@ export function watchName(win, data, commit) {
   const page = pageOf(win);
   const changed = () => {
     const name = updateTitle(win, data);
-    if (!data.publicName && name && name !== data.name) {
+    if (!data.publicName && name && !data.name) {
       data.name = name;
       commit();
     }

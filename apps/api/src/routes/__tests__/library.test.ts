@@ -1,6 +1,15 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AuditEventsPage, ErrorBody, LibraryItem, LibraryList } from '@open-lms/contracts';
+import {
+  AuditEventsPage,
+  CourseModules,
+  ErrorBody,
+  ItemLaunchResponse,
+  LibraryItem,
+  LibraryList,
+  MyOutline,
+} from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
 import {
   seedCourse,
   seedCourseFile,
@@ -8,6 +17,7 @@ import {
   seedLibraryItem,
   seedModule,
 } from '@open-lms/db/testing';
+import { eq } from 'drizzle-orm';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
@@ -203,6 +213,54 @@ describe('changing, archiving and restoring', () => {
     ]);
     expect(events[0].subject).toMatchObject({ name: 'Final', status: 'active' });
     expect(events[0].actor?.id).toBe(author.id);
+  });
+
+  it('keeps a lesson available to its learner after the library item is archived', async () => {
+    const admin = await w.actor(['admin']);
+    const learner = await w.actor();
+    const added = await add({ title: 'Archived during study', content: LINK });
+    expect(added.status).toBe(201);
+    const { id: libraryItemId } = LibraryItem.parse(added.body);
+    const draft = { published: false, kind: null, contentUrl: null, completionRule: null };
+    const courseId = await seedCourse(w.db, w.org, draft);
+    const modules = { revision: 0, modules: [{ title: 'Practice', items: [{ libraryItemId }] }] };
+    const saved = await author.call('put', `/courses/${courseId}/modules`, modules);
+    expect(saved.status).toBe(200);
+    const { id: itemId } = CourseModules.parse(saved.body).modules[0].items[0];
+    expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+    expect((await admin.call('put', `/courses/${courseId}/enrolments/${learner.id}`)).status).toBe(
+      200,
+    );
+
+    const launch = () => learner.call('post', `/me/courses/${courseId}/items/${itemId}/launch`);
+    const before = await launch();
+    expect(before.status).toBe(200);
+    const { attemptId } = ItemLaunchResponse.parse(before.body).attempt;
+    const archived = await author.call('post', `/library-items/${libraryItemId}/archive`);
+    expect(archived.status).toBe(200);
+    expect((await list('?search=archived%20during%20study')).items).toEqual([]);
+
+    const after = await launch();
+    expect(after.status).toBe(200);
+    expect(ItemLaunchResponse.parse(after.body)).toMatchObject({
+      attempt: { attemptId },
+      content: LINK,
+    });
+    expect((await learner.call('post', `/me/attempts/${attemptId}/complete`)).status).toBe(200);
+    const outline = await learner.call('get', `/me/courses/${courseId}/outline`);
+    expect(MyOutline.parse(outline.body)).toMatchObject({
+      state: 'completed',
+      itemCounts: { total: 1, completed: 1 },
+    });
+
+    const [lesson] = await w.db
+      .select()
+      .from(schema.courseItems)
+      .where(eq(schema.courseItems.id, itemId));
+    expect(lesson).toMatchObject({ libraryItemId, contentUrl: LINK.url });
+    const another = await seedCourse(w.db, w.org, draft);
+    const refused = await author.call('put', `/courses/${another}/modules`, modules);
+    expect([refused.status, codeOf(refused)]).toEqual([409, 'library_item_unavailable']);
   });
 
   it('answers one item as it is now, and none of another organisation', async () => {

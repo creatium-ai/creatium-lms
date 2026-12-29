@@ -64,7 +64,16 @@ function reminders(site, saved) {
   }
 }
 
+function foreignCourses(site, saved) {
+  return site.homeId && [site.id, saved.paused?.id].some((id) => id && id !== site.homeId);
+}
+
 function restoreCourses(site, saved) {
+  if (foreignCourses(site, saved)) {
+    signOut(site);
+    site.signInNeeded = false;
+    return;
+  }
   // Loading a snapshot must not discard courses that ended while the app was closed.
   const rows = saved.paused === undefined ? saved.rows : saved.paused?.rows;
   if (Array.isArray(rows)) {
