@@ -85,7 +85,9 @@ it('retries in order across workers with the time of the change', async () => {
     expect(part).toContain(new Date(since).toISOString().slice(11, 19) + ' UTC');
   }
   for (const mail of back.sent) {
-    expect(mail.html).toContain(`${WEB}/learner-api/companies/${brand.slug}/logo?v=${brand.logo}`);
+    expect(mail.html).toContain(
+      `${WEB}/learner-api/companies/${brand.slug}/mail-logo?v=${brand.logo}`,
+    );
     expect(mail.html).toContain(brand.color);
     expect(mail.html).not.toMatch(/href=|<a\b/i);
   }
