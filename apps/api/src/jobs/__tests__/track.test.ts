@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { tracker } from '../track.js';
+import { pollJob, tracker } from '../track.js';
 
 it('reports a partial result and carries on when tracking fails', async () => {
   const work = vi.fn(async () => ({ succeeded: 2, failed: 1 }));
@@ -20,3 +20,31 @@ it('does no work on a retry poll without a claim', async () => {
   await tracker(store, vi.fn())(work, true);
   expect(work).not.toHaveBeenCalled();
 });
+
+it.each([false, true])(
+  'runs a missed scheduled sweep only when the overlapping retry had no work (%s)',
+  async (claimed) => {
+    vi.useFakeTimers();
+    const checked = Promise.withResolvers<boolean>();
+    const work = vi.fn((retry: boolean) => (retry ? checked.promise : Promise.resolve(true)));
+    const stop = pollJob({
+      name: 'old-mail',
+      log: vi.fn(),
+      work,
+      immediate: false,
+      everyMs: 61_000,
+      retryEveryMs: 60_000,
+    });
+    try {
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect(work.mock.calls).toEqual([[true]]);
+      checked.resolve(claimed);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(work.mock.calls).toEqual(claimed ? [[true]] : [[true], [false]]);
+    } finally {
+      checked.resolve(claimed);
+      await stop();
+      vi.useRealTimers();
+    }
+  },
+);

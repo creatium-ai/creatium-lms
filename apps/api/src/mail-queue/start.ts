@@ -19,9 +19,9 @@ function logEnded(log: MailQueue['log'], ended: readonly EndedRow[]): void {
 /** One round: says what nobody will send any more, and sends what it is time for. */
 export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal) {
   const { configured } = queue.mailer;
-  let ended = 0;
+  let failed = 0;
   const countEnded = (batch: EndedRow[]) => {
-    ended += batch.length;
+    failed += batch.length;
     logEnded(queue.log, batch);
   };
   try {
@@ -31,14 +31,14 @@ export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal) {
     countEnded(await endRestoredEmails(queue.db));
     countEnded(await endOverdueEmails(queue.db, Object.keys(queue.writers)));
     if (!configured) {
-      return { succeeded: 0, failed: ended };
+      return { succeeded: 0, failed };
     }
-    await queue.fill?.(queue, stopping);
+    failed += (await queue.fill?.(queue, stopping)) ?? 0;
     const sent = await sendWaiting(queue, stopping);
-    return { succeeded: sent.succeeded, failed: sent.failed + ended };
+    return { succeeded: sent.succeeded, failed: sent.failed + failed };
   } catch (err) {
     queue.log({ level: 'error', msg: 'mail queue not looked at', error: reasonOf(err) });
-    return { succeeded: 0, failed: ended + 1 };
+    return { succeeded: 0, failed: failed + 1 };
   }
 }
 

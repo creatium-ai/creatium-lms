@@ -131,14 +131,19 @@ async function forgetLeftBehind(db: Database, { personal }: Connectors, log: Log
 
 async function syncUntilNoneDue(db: Database, connectors: Connectors, log: Log) {
   const counts = { succeeded: 0, failed: 0 };
-  for (
-    let due = await claimDueConnection(db);
-    due !== undefined;
-    due = await claimDueConnection(db)
-  ) {
-    const result = await syncOne(db, connectors, due, log);
-    counts.succeeded += Number(result === 'worked');
-    counts.failed += Number(result === 'failed');
+  try {
+    for (
+      let due = await claimDueConnection(db);
+      due !== undefined;
+      due = await claimDueConnection(db)
+    ) {
+      const result = await syncOne(db, connectors, due, log);
+      counts.succeeded += Number(result === 'worked');
+      counts.failed += Number(result === 'failed');
+    }
+  } catch (err) {
+    counts.failed += 1;
+    log({ level: 'error', msg: 'connector sync could not run', reason: reasonOf(err) });
   }
   return counts;
 }
@@ -151,20 +156,14 @@ export async function syncDue(db: Database, connectors: Connectors, log: Log, at
   await forgetEnded(db, connectors, log);
   await forgetLeftBehind(db, connectors, log);
   const lanes = Array.from({ length: atOnce }, () => syncUntilNoneDue(db, connectors, log));
-  const results = await Promise.allSettled(lanes);
-  const broken = results.find((lane) => lane.status === 'rejected');
-  if (broken) {
-    throw broken.reason;
-  }
-  return results
-    .flatMap((lane) => (lane.status === 'fulfilled' ? [lane.value] : []))
-    .reduce(
-      (all, lane) => ({
-        succeeded: all.succeeded + lane.succeeded,
-        failed: all.failed + lane.failed,
-      }),
-      { succeeded: 0, failed: 0 },
-    );
+  const results = await Promise.all(lanes);
+  return results.reduce(
+    (all, lane) => ({
+      succeeded: all.succeeded + lane.succeeded,
+      failed: all.failed + lane.failed,
+    }),
+    { succeeded: 0, failed: 0 },
+  );
 }
 
 /** Looks for due connections every minute. Any number of servers may run it at once. */

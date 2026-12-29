@@ -269,4 +269,12 @@ describe('looking at the queue', () => {
     await stopped;
     expect(await statesOf()).toEqual(['sent', 'waiting']);
   });
+
+  it('counts reminder failures alongside mail sent in the round', async () => {
+    const [person] = await queue();
+    const mailer = fakeMailer();
+    const withReminderFailure = { ...queueOf(mailer), fill: async () => 2 };
+    expect(await lookAtMailQueue(withReminderFailure, go)).toEqual({ succeeded: 1, failed: 2 });
+    expect(mailer.sent).toMatchObject([{ subject: person }]);
+  });
 });
