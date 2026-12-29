@@ -10,7 +10,7 @@ import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
 import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
-import { PAGE_ITEM, seedPage } from './page-seeds.js';
+import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
 import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
@@ -166,6 +166,13 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db.update(schema.videos).set({ itemId: filmId }).where(eq(schema.videos.id, film.id));
   await db.insert(schema.libraryItems).values({ ...LINK_ITEM, organisationId: org });
   const kept = await seedPage(db, org);
+  await db.insert(schema.lessonPageVersions).values({
+    organisationId: org,
+    pageId: kept.pageId,
+    authorId: lead,
+    keptAt: new Date(),
+    doc: pageDoc('Earlier words'),
+  });
   await db
     .insert(schema.libraryItems)
     .values({ ...PAGE_ITEM, organisationId: org, pageId: kept.pageId });

@@ -13,6 +13,9 @@ import { PackageRefused } from './problems.js';
 const MAX_UPLOADS = 3;
 /** So that one company can never take every place where companies share an install. */
 export const MAX_UPLOADS_OF_ONE = MAX_UPLOADS - 1;
+/** What the folder of an upload is called, before the part that differs, and its file in it. */
+export const UPLOAD_FOLDER = 'lms-upload-';
+export const UPLOAD_FILE = 'package.zip';
 /** Whose upload holds a place now, one entry for each. */
 const uploads: string[] = [];
 
@@ -65,8 +68,8 @@ export async function receiveUpload(
   let removal: Promise<void> | undefined;
   const discard = () => (removal ??= removeUpload(folder, owner));
   try {
-    folder = await mkdtemp(join(tmpdir(), 'lms-upload-'));
-    const path = join(folder, 'package.zip');
+    folder = await mkdtemp(join(tmpdir(), UPLOAD_FOLDER));
+    const path = join(folder, UPLOAD_FILE);
     const counted = { bytes: 0 };
     const through = watchedUpload({ maxBytes, tooLarge, maxIdleMs, counted });
     try {

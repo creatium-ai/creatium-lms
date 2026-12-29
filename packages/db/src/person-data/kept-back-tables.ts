@@ -37,6 +37,7 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   },
   { table: schema.videos, is: 'company', why: MADE_IT },
   { table: schema.lessonFiles, is: 'company', why: MADE_IT },
+  { table: schema.lessonPageVersions, is: 'company', why: MADE_IT },
   { table: schema.libraryItems, is: 'company', why: MADE_IT },
   { table: schema.scormPackages, is: 'company', why: MADE_IT },
   { table: schema.cmi5Packages, is: 'company', why: MADE_IT },

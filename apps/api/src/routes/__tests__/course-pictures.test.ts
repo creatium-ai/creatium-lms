@@ -75,6 +75,15 @@ describe('uploading a picture for a course', () => {
     expect((await author.call('get', at(id))).body).toMatchObject(mine);
   });
 
+  it('returns the same version when the first upload was saved but its answer was lost', async () => {
+    const { id, version } = await pictured();
+    const replay = await put(author, id);
+    expect(replay.status).toBe(200);
+    expect(Course.parse(replay.body).coverVersion).toBe(version);
+    expect(await filesOf(id)).toHaveLength(1);
+    expect(await changesOf(id)).toHaveLength(1);
+  });
+
   it('is read back exactly as it was sent, and is recorded', async () => {
     const { id, version } = await pictured();
     const picture = BrandPicture.parse((await author.call('get', at(id))).body);

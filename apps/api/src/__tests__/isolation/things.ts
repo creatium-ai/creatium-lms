@@ -49,6 +49,7 @@ export interface Things {
   /** An uploaded file that is in storage, and the item of the divided course that it is. */
   file: string;
   fileItem: string;
+  pageVersion: string;
   /** A page in the divided course, and the picture in it. */
   pageItem: string;
   itemPicture: string;
@@ -125,6 +126,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
     videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,
     page: kept.pageId as string,
+    pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
     rule: (await first(schema.enrolmentRules)).id,
     path: (await first(schema.learningPaths)).id,

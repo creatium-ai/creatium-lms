@@ -96,12 +96,12 @@ const isStale = (item: LibraryItemRow, seen: Date | undefined): boolean =>
 async function writeChanges(
   tx: Transaction,
   actor: AuditActor,
-  id: string,
+  { id, pageId }: LibraryItemRow,
   { content: sent, ...rest }: LibraryItemChanges,
   changed: LibraryField[],
 ): Promise<boolean> {
   // Only now is it certain to be written: a refused change must leave no copy of a page behind.
-  const content = sent && (await withOwnPage(tx, sent, id));
+  const content = sent && (await withOwnPage(tx, sent, id, pageId));
   if (sent && !content) {
     return false;
   }
@@ -156,7 +156,7 @@ export const updateLibraryItem = (
       if (isLate) {
         return 'changed_elsewhere';
       }
-      if (!(await writeChanges(tx, actor, id, changes, changed))) {
+      if (!(await writeChanges(tx, actor, item, changes, changed))) {
         return 'no_such_page';
       }
     }

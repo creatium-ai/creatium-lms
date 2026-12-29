@@ -461,6 +461,14 @@ const requests: Record<string, With | With[]> = {
   ],
   'GET /lesson-pages/:pageId': at((a) => `/lesson-pages/${a.page}`),
   'GET /lesson-pages/:pageId/markdown': at((a) => `/lesson-pages/${a.page}/markdown`),
+  'GET /lesson-pages/:pageId/versions': at((a) => `/lesson-pages/${a.page}/versions`),
+  'GET /lesson-pages/:pageId/versions/:versionId': at(
+    (a) => `/lesson-pages/${a.page}/versions/${a.pageVersion}`,
+  ),
+  'POST /lesson-pages/:pageId/versions/:versionId/restore': at(
+    (a) => `/lesson-pages/${a.page}/versions/${a.pageVersion}/restore`,
+    () => ({ revision: 1 }),
+  ),
   'PUT /lesson-pages/:pageId': [
     at(
       (a) => `/lesson-pages/${a.page}`,

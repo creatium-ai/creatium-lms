@@ -5,6 +5,7 @@ import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js'
 import { type Database } from '../sign-in.js';
 import { picturesCanBeFound } from './findable.js';
 import { ofOrganisation, type LessonPageRow } from './read.js';
+import { beforeSave, findPageVersion, startVersion } from './versions.js';
 
 export interface WrittenPage {
   doc: LessonPageRow['doc'];
@@ -79,6 +80,7 @@ export const addPage = (
   db: Database,
   organisationId: string,
   page: WrittenPage,
+  authorId: string | null = null,
 ): Promise<SavePageResult> =>
   db.transaction(async (tx) => {
     await holdOpenCompany(tx, organisationId, 'share');
@@ -89,15 +91,27 @@ export const addPage = (
       .insert(lessonPages)
       .values({ organisationId, ...page })
       .returning(saved);
+    await startVersion(tx, organisationId, row.id, authorId);
     return { status: 'saved', page: row };
   });
+
+interface Restore {
+  versionId: string;
+  read: (doc: WrittenPage['doc']) => WrittenPage;
+}
+
+async function restored(tx: Transaction, org: string, id: string, { versionId, read }: Restore) {
+  const doc = await findPageVersion(tx, org, id, versionId);
+  return doc && read(doc);
+}
 
 /** Writes over a page that nobody is learning from yet. */
 export const savePage = (
   db: Database,
   organisationId: string,
   { id, revision }: SavedPageRow,
-  page: WrittenPage,
+  change: WrittenPage | Restore,
+  authorId: string | null = null,
 ): Promise<SavePageResult> =>
   db.transaction(async (tx) => {
     await holdCourseOf(tx, organisationId, id);
@@ -116,9 +130,14 @@ export const savePage = (
     if (held.revision !== revision) {
       return { status: 'changed' };
     }
+    const page = 'versionId' in change ? await restored(tx, organisationId, id, change) : change;
+    if (!page) {
+      return { status: 'not_found' };
+    }
     if (!(await holdPictures(tx, organisationId, page.pictureIds))) {
       return { status: 'no_such_picture' };
     }
+    await beforeSave(tx, organisationId, id, authorId, 'versionId' in change);
     // The time of writing: `now()` is from before the wait for the course, and a file uploaded in
     // the meantime would seem to come after this text. See `isWrittenSince`.
     const updatedAt = sql`clock_timestamp()`;

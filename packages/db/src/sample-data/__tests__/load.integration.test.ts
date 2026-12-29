@@ -173,6 +173,7 @@ describe('loading', () => {
       // None, as for library items: an author writes a page in the LMS.
       lesson_files: 0,
       lesson_pages: 0,
+      lesson_page_versions: 0,
       lesson_pictures: 0,
       enrolments: counts.enrolments,
       enrolment_rules: 0,

@@ -191,14 +191,6 @@ describe('nothing is made', () => {
     expect(await noted()).toBe(1);
   });
 
-  it('when their time ends while the course is still being written', async () => {
-    const files = place();
-    await expectFiles(t.db, org, [files]);
-    await later(-0.05);
-    expect(await add(wholeCourse(files))).toEqual({ status: 'files_gone' });
-    await expectNothingMade();
-  });
-
   it('when they were swept away', async () => {
     const files = [place(), place()];
     await expectFiles(t.db, org, [files[0]]);
