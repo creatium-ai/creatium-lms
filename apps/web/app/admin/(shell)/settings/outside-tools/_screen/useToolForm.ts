@@ -5,6 +5,7 @@ import { newId } from '../../../../../_ui/new-id';
 import type { Changes } from '../../sign-in/_screen/useChanges';
 import { addToolAction, changeToolAction } from '../_actions/actions';
 import type { AddResult, ChangeResult } from '../_actions/tools';
+import { REGISTER_AGAIN } from '../_copy/form';
 import { reasonText } from '../_copy/reasons';
 import { SAID } from '../_copy/screen';
 import { TOOL_FIELDS, valuesOf, type ToolField, type ToolValues } from '../_state/form';
@@ -84,19 +85,21 @@ function useThere(tool: OutsideTool | null) {
   const [addKey, setAddKey] = useState(newId);
   const there = tool ?? met;
   const seen = useSeenTool(tool, met);
-  const hearRefusal = (refused: Refused, values: ToolValues) => {
-    if (there === null && refused.reason === 'gone') {
+  const refusalText = (refused: Refused, values: ToolValues) => {
+    if (!there && refused.reason === 'gone') {
       setAddKey(newId());
+      return REGISTER_AGAIN;
     }
     seen.hear(refused, values);
+    return reasonText(refused.reason, refused.requestId);
   };
-  return { there, seen, meet, addKey, hearRefusal };
+  return { there, seen, meet, addKey, refusalText };
 }
 
 /** The form that adds a tool, or changes one. */
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
   const base = useId();
-  const { there, seen, meet, addKey, hearRefusal } = useThere(tool);
+  const { there, seen, meet, addKey, refusalText } = useThere(tool);
   const [values, setValues] = useState(() => valuesOf(tool));
   const [state, setState] = useState<FormState>(CLEAN);
   const [added, setAdded] = useState<OutsideTool | null>(null);
@@ -108,8 +111,7 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
     setState({ wrong: [], problem: moved.problem });
   };
   const onRefused = (refused: Refused) => {
-    hearRefusal(refused, values);
-    setState({ wrong: [], problem: reasonText(refused.reason, refused.requestId) });
+    setState({ wrong: [], problem: refusalText(refused, values) });
   };
   const hear = answersOf({ changes, onChanged, setAdded, setState, onMoved, onRefused });
   const send = async (body: unknown): Promise<void> => {

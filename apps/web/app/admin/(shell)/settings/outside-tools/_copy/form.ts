@@ -70,6 +70,10 @@ export const FIELDS: Readonly<Record<PlainField, FieldCopy>> = {
       'This is not a public key we can use. Paste an RSA key of 2048 bits or more, or an EC key (P-256 or P-384), and never a private key.',
   },
 };
+
+export const REGISTER_AGAIN =
+  'This tool was removed. Choose Add tool to register it again with these details.';
+
 /** Said of a tool that an earlier try had added, before anything is saved over it. */
 export const movedText = (differs: string, isOtherTicks: boolean, isOtherKey: boolean): string =>
   [

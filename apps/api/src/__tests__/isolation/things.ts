@@ -23,6 +23,7 @@ type Row = Record<string, unknown> & { id: string };
 export interface Things {
   iconVersion: string;
   lead: string;
+  leadEmail: string;
   person: string;
   group: string;
   /** One the company directory keeps, which only SCIM changes. */
@@ -45,6 +46,7 @@ export interface Things {
   /** Kept in the library, so nobody is reading it. */
   page: string;
   pagePicture: string;
+  pageVersion: string;
   /** A page in the divided course, and the picture in it. */
   pageItem: string;
   itemPicture: string;
@@ -80,7 +82,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     }
     return row;
   };
-  const lead = (await first(schema.users, (row) => row.externalId === `real-${org}`)).id;
+  const { id: lead, email } = await first(schema.users, (row) => row.externalId === `real-${org}`);
   const course = await first(schema.courses, (row) => row.title === 'Real course');
   const module = await first(schema.courseModules);
   const enrolment = await first(
@@ -96,6 +98,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   return {
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
+    leadEmail: email as string,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
@@ -114,6 +117,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
     page: kept.pageId as string,
+    pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
     rule: (await first(schema.enrolmentRules)).id,
     path: (await first(schema.learningPaths)).id,

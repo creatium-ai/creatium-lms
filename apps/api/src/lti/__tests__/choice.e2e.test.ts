@@ -1,5 +1,5 @@
 import { Course, CourseModules, LibraryItem, ChoiceStart, LtiTool } from '@open-lms/contracts';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { schema } from '@open-lms/db';
 import { deactivate } from '@open-lms/db/testing';
@@ -109,6 +109,53 @@ it('returns only to the author and launches with the verified parameters', async
     nonce,
   );
   expect(claims[CLAIMS.custom]).toEqual(item.custom);
+});
+
+it('binds a keyed course creation to the choice author and replays it after expiry', async () => {
+  const { post, sign, read, content } = await picker();
+  expect((await post(await sign())).status).toBe(200);
+  const body = { title: 'Maps with a retry key', content, key: crypto.randomUUID() };
+  const create = (actor: Actor) => actor.call('post', '/courses', body);
+  const first = await create(admin);
+  expect(first.status).toBe(201);
+  const course = Course.parse(first.body);
+
+  const other = await world.actor(['it_admin']);
+  const refused = await create(other);
+  expect(refused.status).toBe(400);
+  expect(refused.body).toMatchObject({
+    error: { code: 'validation_failed', details: [{ path: 'content.choiceId' }] },
+  });
+  expect((await read()).body).toEqual({ status: 'chosen', title: 'Maps', url });
+
+  await world.db
+    .update(schema.ltiChoices)
+    .set({ expiresAt: new Date(0) })
+    .where(eq(schema.ltiChoices.id, content.choiceId));
+  expect((await read()).body).toEqual({ status: 'expired' });
+  const again = await create(admin);
+  expect(again.status).toBe(201);
+  expect(Course.parse(again.body)).toEqual(course);
+
+  const rows = await world.db
+    .select({ id: schema.courses.id, params: schema.courses.ltiParams })
+    .from(schema.courses)
+    .where(eq(schema.courses.ltiToolId, content.toolId));
+  expect(rows).toHaveLength(1);
+  expect(rows[0].id).toBe(course.id);
+  expect(JSON.parse(rows[0].params ?? 'null')).toEqual({
+    choiceId: content.choiceId,
+    toolId: content.toolId,
+    url,
+    custom: item.custom,
+  });
+  const { auditEvents } = schema;
+  expect(
+    await world.db.$count(
+      auditEvents,
+      and(eq(auditEvents.targetId, course.id), eq(auditEvents.action, 'course.created')),
+    ),
+  ).toBe(1);
 });
 
 it('refuses other keys, algorithms, claims and items without spending the choice', async () => {

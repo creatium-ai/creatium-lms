@@ -1,3 +1,5 @@
+import { seenKey as assignKey } from '../../assign-file/assignments.js';
+import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
 import { DELETION, type Things } from './things.js';
@@ -27,6 +29,9 @@ const DUE = { kind: 'none' };
 const NO_WEBSITE = () => ({ address: 'website.invalid' });
 const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
+/** A course that the admin does not have yet. */
+const ASSIGNED = (a: Things) => Buffer.from(`email,course\n${a.leadEmail},${a.videoCourse}\n`);
+const NO_LINE = [{ outcome: 'refused', line: { line: 2 } }] as Judged[];
 const FILE = Buffer.from('not a zip');
 const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
 const TOOL = {
@@ -59,6 +64,11 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/desktop-link': at(() => '/me/desktop-link'),
+  'POST /me/desktop-link': at(
+    () => '/me/desktop-link',
+    () => ({ admin: false }),
+  ),
   'POST /me/calendar-link': at(() => '/me/calendar-link'),
   'DELETE /me/calendar-link': at(() => '/me/calendar-link'),
   'GET /me/sign-in': at(() => '/me/sign-in'),
@@ -142,6 +152,7 @@ const requests: Record<string, With | With[]> = {
     (a) => ({ role: 'manager', orgUnitId: a.unit }),
   ),
   'DELETE /admin/group-role-mappings/:id': at((a) => `/admin/group-role-mappings/${a.mapping}`),
+  'GET /assessment-skills': at(() => '/assessment-skills'),
   'GET /skills': at(() => '/skills'),
   'POST /skills': at(
     () => '/skills',
@@ -251,6 +262,10 @@ const requests: Record<string, With | With[]> = {
   'PUT /admin/brand/look': at(
     () => '/admin/brand/look',
     () => ({ mainColor: '#123456', accentColor: '#654321' }),
+  ),
+  'PUT /admin/desktop-app': at(
+    () => '/admin/desktop-app',
+    () => ({ visible: true }),
   ),
   'PUT /admin/brand/theme': at(
     () => '/admin/brand/theme',
@@ -431,6 +446,14 @@ const requests: Record<string, With | With[]> = {
   ],
   'GET /lesson-pages/:pageId': at((a) => `/lesson-pages/${a.page}`),
   'GET /lesson-pages/:pageId/markdown': at((a) => `/lesson-pages/${a.page}/markdown`),
+  'GET /lesson-pages/:pageId/versions': at((a) => `/lesson-pages/${a.page}/versions`),
+  'GET /lesson-pages/:pageId/versions/:versionId': at(
+    (a) => `/lesson-pages/${a.page}/versions/${a.pageVersion}`,
+  ),
+  'POST /lesson-pages/:pageId/versions/:versionId/restore': at(
+    (a) => `/lesson-pages/${a.page}/versions/${a.pageVersion}/restore`,
+    () => ({ revision: 1 }),
+  ),
   'PUT /lesson-pages/:pageId': [
     at(
       (a) => `/lesson-pages/${a.page}`,
@@ -472,7 +495,14 @@ const requests: Record<string, With | With[]> = {
 
   'POST /enrolments/spreadsheet/check': at(
     () => '/enrolments/spreadsheet/check',
-    (a) => Buffer.from(`email,course\nlearner@example.test,${a.course}\n`),
+    ASSIGNED,
+    'text/csv',
+  ),
+  // The key of a check that could use no line: right for a course or a person nobody knows, and
+  // refused for one's own.
+  'POST /enrolments/spreadsheet': at(
+    (a) => `/enrolments/spreadsheet?seen=${assignKey(ASSIGNED(a), NO_LINE, false)}`,
+    ASSIGNED,
     'text/csv',
   ),
   'PUT /courses/:courseId/enrolments/:userId': at(

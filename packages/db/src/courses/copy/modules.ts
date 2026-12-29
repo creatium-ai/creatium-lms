@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { addCourseSkills } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import { copyPages } from '../../lesson-pages/copy.js';
 import { courseItems, courseModules } from '../../schema.js';
@@ -54,13 +55,16 @@ async function withOwnPages(tx: Transaction, items: readonly ItemRow[]): Promise
 export async function copyModules(
   tx: Transaction,
   from: string,
-  { id: courseId }: CourseRow,
+  { id: courseId, organisationId }: CourseRow,
 ): Promise<CopiedItems> {
   const modules = await addModules(tx, from, courseId);
-  const items = await itemsIn(tx, from);
+  const items = await itemsIn(tx, from, true);
   const ids = newIds(items);
   if (items.length > 0) {
-    const rows = await withOwnPages(tx, items);
+    const rows = await withOwnPages(
+      tx,
+      items.map(({ skillIds: _skills, ...item }) => item),
+    );
     await tx.insert(courseItems).values(
       rows.map((item) => ({
         ...item,
@@ -68,6 +72,11 @@ export async function copyModules(
         courseId,
         moduleId: modules.get(item.moduleId ?? ''),
       })),
+    );
+    await addCourseSkills(
+      tx,
+      organisationId,
+      items.map((item) => ({ ...item, id: ids.get(item.id) ?? '' })),
     );
   }
   return new Map(items.map(({ id, kind }) => [id, { id: ids.get(id) ?? '', kind }]));

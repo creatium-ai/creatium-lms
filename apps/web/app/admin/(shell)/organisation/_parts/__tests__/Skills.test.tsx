@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.spyOn(client, 'askData');
 });
 
-const skill = { id: crypto.randomUUID(), name: 'Writing', titleCount: 2 };
+const skill = { id: crypto.randomUUID(), name: 'Writing', titleCount: 2, assessmentCount: 1 };
 const page = (items: (typeof skill)[], nextCursor: string | null = null) => ({
   ok: true as const,
   data: { items, nextCursor },
@@ -49,12 +49,15 @@ it('adds a skill and lets a keyboard user correct a duplicate during rename', as
   expect(client.askData).not.toHaveBeenCalled();
   renderInTheme(<Catalog view="skills" />);
   await screen.findByText('No skills yet');
+  screen.getByText('Add your first skill, then choose which job titles need it.');
   await user.click(button('Add skill'));
   const field = () => screen.getByRole('textbox', { name: 'Skill name' });
   await user.type(field(), ' Writing {Enter}');
   expect(actions.saveSkillAction).toHaveBeenCalledWith(null, 'Writing');
   const rename = await screen.findByRole('button', { name: 'Rename Writing' });
   expect(screen.getByText('2 job titles')).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'Checked by' })).toBeTruthy();
+  expect(screen.getByText('1 assessment')).toBeTruthy();
   rename.focus();
   await user.keyboard('{Enter}');
   expect((field() as HTMLInputElement).value).toBe('Writing');
@@ -72,7 +75,9 @@ it('retries a failed page and focuses the first new skill when the last page arr
   vi.mocked(client.askData)
     .mockResolvedValueOnce({ ok: false, problem: 'network', requestId: null })
     .mockResolvedValueOnce(page([skill], 'next'))
-    .mockResolvedValueOnce(page([{ id: crypto.randomUUID(), name: 'Yoga', titleCount: 0 }]));
+    .mockResolvedValueOnce(
+      page([{ id: crypto.randomUUID(), name: 'Yoga', titleCount: 0, assessmentCount: 2 }]),
+    );
   const user = userEvent.setup();
   renderInTheme(<Catalog view="skills" />);
   await user.click(await screen.findByRole('button', { name: 'Try again' }));
@@ -82,4 +87,5 @@ it('retries a failed page and focuses the first new skill when the last page arr
     expect.anything(),
   );
   await waitFor(() => expect(document.activeElement).toBe(button('Rename Yoga')));
+  expect(screen.getByText('2 assessments')).toBeTruthy();
 });

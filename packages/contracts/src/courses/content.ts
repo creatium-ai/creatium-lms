@@ -1,17 +1,7 @@
 import { z } from 'zod';
+import { ltiAssessment } from './assessment.js';
 
-export const COURSE_KINDS = [
-  'link',
-  'video',
-  'coach',
-  'roleplay',
-  'scorm',
-  'cmi5',
-  'lti',
-  'page',
-] as const;
-export const CourseKind = z.enum(COURSE_KINDS);
-export type CourseKind = z.infer<typeof CourseKind>;
+export { COURSE_KINDS, CourseKind } from './course-kind.js';
 
 export const MAX_URL_LENGTH = 2048;
 export const MAX_VIDEO_SECONDS = 86_400;
@@ -96,6 +86,7 @@ export type VideoFile = z.infer<typeof VideoFile>;
 const LinkInput = z.strictObject({
   kind: z.literal('link'),
   url: ContentUrl,
+  skillIds: z.never().optional(),
   completionRule: LinkCompletionRule.default('on_confirm'),
 });
 
@@ -125,7 +116,7 @@ const VideoInput = z.strictObject({
   completionPercent: Percent.default(DEFAULT_WATCHED_PERCENT),
 });
 
-export const LtiInput = z.strictObject({
+const CourseTool = z.strictObject({
   kind: z.literal('lti'),
   /** Reference to the verified selection, bound to this author, tool and address. */
   choiceId: z.guid().optional(),
@@ -134,6 +125,11 @@ export const LtiInput = z.strictObject({
   /** Where in the tool this course or lesson starts. Unset: the tool's own target link. */
   url: ContentUrl.optional(),
 });
+
+export const LtiInput = CourseTool.extend(ltiAssessment).refine(
+  ({ activity, skillIds }) => skillIds === undefined || activity === 'assessment',
+  { path: ['skillIds'], message: 'Only assessments can check skills' },
+);
 
 const CourseVideoInput = VideoInput.extend({
   /** Left out to keep the course's uploaded file, and change only the share to watch. */
@@ -147,7 +143,7 @@ const CourseVideoInput = VideoInput.extend({
 export const CourseContentInput = z.discriminatedUnion('kind', [
   LinkInput,
   CourseVideoInput,
-  LtiInput,
+  CourseTool,
 ]);
 export type CourseContentInput = z.infer<typeof CourseContentInput>;
 
@@ -191,7 +187,7 @@ export const CourseContent = z.discriminatedUnion('kind', [
   }),
   launchedContent('coach'),
   launchedContent('roleplay'),
-  z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string() }),
+  z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string(), ...ltiAssessment }),
   /** An item can have a page around its package. */
   z.object({ kind: z.literal('scorm'), pageId: z.guid().optional() }),
   z.object({ kind: z.literal('cmi5') }),

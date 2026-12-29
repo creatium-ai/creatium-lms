@@ -7,7 +7,7 @@ import {
   type SavedAiKey,
 } from '@open-lms/contracts';
 import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
-import type { AiField, AiProviderFailure, Stopped } from './change';
+import type { AiField, AiFieldFeedback, AiProviderFailure, Stopped } from './change';
 
 export const TITLE = 'AI provider';
 export const FACT = 'AI features use your own account at one of these providers.';
@@ -50,6 +50,28 @@ export const FIELD_ERRORS: Readonly<Record<AiField, string>> = {
   model: 'Give the model as the provider writes it, with no spaces.',
   endpoint: 'Give an https address that ends in openai.azure.com or cognitiveservices.azure.com.',
 };
+
+const KEY_LENGTH_ERRORS: Record<NonNullable<AiFieldFeedback['key']>, string> = {
+  too_short: 'Use at least 12 characters for the API key.',
+  too_long: 'Use at most 1,000 characters for the API key.',
+};
+
+export function fieldError(
+  field: AiField,
+  provider: AiProviderId,
+  feedback?: AiFieldFeedback,
+): string {
+  if (field === 'key' && feedback?.key) {
+    return KEY_LENGTH_ERRORS[feedback.key];
+  }
+  if (field === 'model' && feedback?.model) {
+    const name = provider === 'azure_openai' ? 'deployment name' : 'model name';
+    return feedback.model === 'required'
+      ? `Enter a ${name}.`
+      : `Use at most 128 characters for the ${name}.`;
+  }
+  return FIELD_ERRORS[field];
+}
 
 export const CHECKED: Readonly<Record<AiCheckResult['result'], string>> = {
   ok: 'The key works with this model.',

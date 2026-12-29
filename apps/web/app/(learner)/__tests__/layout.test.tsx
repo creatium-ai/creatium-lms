@@ -1,6 +1,7 @@
 import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadBrand } from '../../_api/brand';
+import { personWith, signedInAs } from '../../../test/me';
 import { resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
@@ -43,8 +44,8 @@ afterEach(() => {
 
 it.each([
   ['of the theme that was picked', null],
-  ['of the organisation', '/learner-api/me/background?v=1'],
-])('asks for the picture %s before it knows who is here', async (_whose, background) => {
+  ['of the company', '/learner-api/me/background?v=1'],
+])('preloads the picture %s with the company for private images', async (_whose, background) => {
   vi.mocked(loadBrand).mockResolvedValue({
     name: null,
     look: null,
@@ -55,11 +56,14 @@ it.each([
     adminHome: null,
     theme: 'studio',
   });
-  vi.mocked(loadLearner).mockReturnValue(new Promise(() => undefined));
+  vi.mocked(loadLearner).mockReturnValue(
+    background ? Promise.resolve(signedInAs()) : new Promise(() => undefined),
+  );
   void LearnerLayout({ children: null });
   await vi.waitFor(() => {
     const asked = [...document.head.querySelectorAll('link[rel="preload"][as="image"]')];
-    expect(asked.map((link) => link.getAttribute('href'))).toEqual([background ?? studio.picture]);
+    const href = background ? background + '&lms=' + personWith().organisationId : studio.picture;
+    expect(asked.map((link) => link.getAttribute('href'))).toEqual([href]);
   });
 });
 

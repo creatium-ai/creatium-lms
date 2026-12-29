@@ -76,6 +76,11 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     atATime: LARGE,
   },
   {
+    table: schema.lessonPageVersions,
+    moves: columns('id organisation_id page_id author_id written_at kept_at doc picture_ids'),
+    atATime: LARGE,
+  },
+  {
     table: schema.libraryItems,
     moves: columns(
       `id organisation_id kind title description content_url duration_seconds completion_rule
@@ -90,6 +95,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params activity
        open_in may_record page_id library_item_id removed_at created_at updated_at`,
     ),
+  },
+  {
+    table: schema.assessmentSkills,
+    moves: columns('id organisation_id course_item_id library_item_id skill_id'),
   },
   {
     table: schema.scormPackages,

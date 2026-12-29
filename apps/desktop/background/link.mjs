@@ -29,8 +29,7 @@ export function emailLink(raw, addresses) {
     return null;
   }
   const home = query.get('site');
-  // The launcher stores a root URL with a trailing slash even if the person
-  // entered just the origin. Do not normalize or discard company paths.
+  // Root homes have a trailing slash. Preserve the full company path.
   const address = webUrl(home)?.origin === home ? home + '/' : home;
   const route = query.get('path');
   if (!address || !addresses.includes(address) || siteAddress(address) !== address) {
