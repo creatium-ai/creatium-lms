@@ -24,8 +24,22 @@ export const Form = styled('form')(({ theme }) => ({
   '& button[data-variant]': { minWidth: 130 },
   '@media (max-width: 359px)': { '& button[data-variant]': { minWidth: 0 } },
 }));
+export const SetupRow = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) auto',
+  alignItems: 'end',
+  gap: theme.maker.space.sm,
+  '& > div': { minWidth: 0, gap: 8 },
+  '& label': { fontSize: 14, lineHeight: 1.55 },
+  '&& [data-field-frame]': { height: 44, paddingInline: 12 },
+  '& input': { minWidth: 0 },
+  '&& button': { height: 44, minHeight: 44, paddingInline: 14 },
+  '@media (max-width: 479px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
+}));
+
 export const Result = styled('div')(({ theme }) => ({
   ...space,
+  '&[data-setup]': { marginBottom: 0 },
   ...theme.typography.fieldValue,
   fontWeight: 400,
   lineHeight: 1.5,

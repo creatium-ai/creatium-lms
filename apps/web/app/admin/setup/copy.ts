@@ -5,6 +5,7 @@ import type { Step } from './steps';
 const CHOICES = {
   name: 'company name',
   logo: 'logo',
+  icon: 'tab icon',
   look: 'color',
   background: 'picture',
 } as const;

@@ -87,6 +87,7 @@ it('stays when the LMS it is for is the one that is open', async () => {
   const me = signedInAs('it_admin');
   vi.mocked(loadMe).mockResolvedValue(me);
   renderInTheme(await setupOf(me.kind === 'ok' ? me.me.organisationId : ''));
+  expect(screen.getByRole('textbox', { name: 'Company website' })).toBeTruthy();
   expect(screen.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeTruthy();
 });
 
@@ -108,6 +109,7 @@ it('reads setup before rendering for a person with just platform.manage', async 
   const page = await Setup();
   expect(fetchSetup).toHaveBeenCalledOnce();
   renderInTheme(page);
+  expect(screen.queryByRole('textbox', { name: 'Company website' })).toBeNull();
   expect(screen.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeTruthy();
 });
 

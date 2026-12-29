@@ -30,6 +30,7 @@ export interface SetupWizardProps {
   initial: Setup;
   product: EntryBrand;
   brand: BrandView;
+  canReadWebsite: boolean;
   /** The learner theme while none was picked. */
   fallback: LearnerThemeId;
   /** The learner theme's own picture. */
@@ -132,6 +133,7 @@ function Brand(props: StepProps): JSX.Element {
         goTo('content', kept);
       }}
       {...{ brand, standard }}
+      canReadWebsite={props.canReadWebsite}
       preview={{ company: saved.name, person, firstName }}
       name={saved.slug === null ? name : null}
     />

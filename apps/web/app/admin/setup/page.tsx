@@ -128,6 +128,7 @@ export default async function Setup({ searchParams }: PageProps = {}) {
         initial={result.data}
         product={entryBrand()}
         brand={brand}
+        canReadWebsite={permissions.includes('org.manage')}
         fallback={installTheme().id}
         standard={photoOfTheme(theme)}
         person={displayName?.trim() || email}

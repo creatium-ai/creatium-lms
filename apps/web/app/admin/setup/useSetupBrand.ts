@@ -6,29 +6,49 @@ import { useBrand, type BrandDraft, type Unsaved } from '../(shell)/brand/_scree
 import { useKeptDraft } from './useKeptDraft';
 
 /** The pictures setup asks for. */
-const PICTURES = ['logo', 'background'] as const;
+const PICTURES = ['logo', 'icon', 'background'] as const;
 export type SetupPicture = (typeof PICTURES)[number];
 export type SetupChoice = SetupPicture | 'look';
 
 /** What to leave out when the tab has no room for everything, the least first. */
-const LEFT_OUT: readonly (readonly SetupPicture[])[] = [[], ['background'], ['logo'], PICTURES];
+const LEFT_OUT: readonly (readonly SetupPicture[])[] = [
+  [],
+  ['background'],
+  ['icon'],
+  ['logo'],
+  ['background', 'icon'],
+  ['background', 'logo'],
+  ['logo', 'icon'],
+  PICTURES,
+];
 
 const Picture = PictureBody.optional();
 const Shape = z.object({
   owner: z.string(),
   look: BrandLook.nullable(),
-  pictures: z.object({ logo: Picture, background: Picture }),
+  pictures: z.object({
+    logo: Picture,
+    background: Picture,
+    icon: Picture,
+    iconVersion: z.string().optional(),
+  }),
   lost: z.array(z.enum(PICTURES)).readonly(),
   tried: z.boolean(),
 });
 
 const draftsOf = ({ look, pictures }: Unsaved, lost: readonly SetupPicture[], tried: boolean) =>
-  LEFT_OUT.map((out) => {
+  LEFT_OUT.filter((out) => out.every((kind) => pictures[kind])).map((out) => {
     const kept = (kind: SetupPicture) =>
       out.includes(kind) ? undefined : (pictures[kind] ?? undefined);
+    const icon = kept('icon');
     return {
       look,
-      pictures: { logo: kept('logo'), background: kept('background') },
+      pictures: {
+        logo: kept('logo'),
+        background: kept('background'),
+        icon,
+        iconVersion: icon && pictures.iconVersion,
+      },
       lost: PICTURES.filter((kind) => (pictures[kind] ? out : lost).includes(kind)),
       tried,
     };
@@ -36,7 +56,7 @@ const draftsOf = ({ look, pictures }: Unsaved, lost: readonly SetupPicture[], tr
 
 /** In the order they are named. */
 const choicesIn = ({ look, pictures }: Unsaved): readonly SetupChoice[] =>
-  (['logo', 'look', 'background'] as const).filter((choice) =>
+  (['logo', 'icon', 'look', 'background'] as const).filter((choice) =>
     choice === 'look' ? look : pictures[choice],
   );
 
