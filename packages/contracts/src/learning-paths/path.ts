@@ -22,6 +22,8 @@ export type PathParams = z.infer<typeof PathParams>;
 export const CreatePathBody = z.strictObject({
   title: NewTitle,
   description: Description.optional(),
+  /** Made by the caller for one path. Sent again, nothing is made twice. */
+  key: z.guid().toLowerCase().optional(),
 });
 export type CreatePathBody = z.infer<typeof CreatePathBody>;
 
