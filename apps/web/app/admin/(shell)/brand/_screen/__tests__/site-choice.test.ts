@@ -31,8 +31,23 @@ describe('a website proposal', () => {
   });
   it('keeps the strongest colors as dots when there is no main color', () => {
     const strongest = ['#F26D1E', '#1234BB'];
-    expect(websiteChoice({ ...empty, strongest })).toEqual({ main: null, colors: strongest });
+    expect(websiteChoice({ ...empty, strongest })).toEqual({
+      look: null,
+      second: false,
+      colors: strongest,
+    });
   });
+  it.each(['#123456', '#133457', '#FFFFFF', '#F4E9EE', '#001100', '#000000', '#737478', 'bad'])(
+    'does not apply %s as a second color',
+    (second) => {
+      const colors = { ...empty.colors, main: '#123456', second };
+      expect(websiteChoice({ ...empty, colors }).second).toBe(false);
+      expect(websiteChoice({ ...empty, colors: { ...colors, accent: '#F49053' } }).look).toEqual({
+        mainColor: '#123456',
+        accentColor: '#F49053',
+      });
+    },
+  );
   it('passes the picture bytes to the upload flow', async () => {
     const picture = websiteFile({ contentType: 'image/png', data: 'AP+A' });
     expect(picture.type).toBe('image/png');

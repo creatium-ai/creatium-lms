@@ -1,7 +1,9 @@
 'use client';
 
-import { Button } from '@open-lms/maker-ui';
-import { useRef, type JSX } from 'react';
+import { PencilIcon, Spinner } from '@open-lms/maker-ui';
+import { FieldRow } from './FieldRow';
+import { Photo } from './theme-styles';
+import { useId, useRef, useState, type JSX } from 'react';
 import type { PictureKind } from '../../../../_api/brand';
 import { COPY, resetNameOf } from './copy';
 import { NotLiveYet } from './LiveState';
@@ -37,44 +39,86 @@ function Thumb({ kind, own, original }: ThumbProps): JSX.Element {
   );
 }
 
+const photoLabel = (name: string, source: string | null) =>
+  (source ? 'Change ' : 'Change standard ') + name.toLowerCase() + ' picture';
+
+interface TriggerProps extends PictureRowProps {
+  trigger: React.RefObject<HTMLButtonElement | null>;
+  dialog: boolean;
+  activate: () => void;
+}
+function Trigger({ kind, original, brand, name, trigger, dialog, activate }: TriggerProps) {
+  const own = brand.pictures[kind];
+  const source = own ?? original;
+  const reading = brand.reading.includes(kind);
+  const description = useId();
+  const drop = useDrop((file) => brand.pick(kind, file));
+  const marked = brand.changes.includes(kind);
+  const control = {
+    ...drop,
+    ref: trigger,
+    'aria-label': 'Change ' + name,
+    'aria-describedby': marked ? description : undefined,
+    'aria-busy': reading || undefined,
+    'aria-haspopup': dialog ? ('dialog' as const) : undefined,
+    onClick: activate,
+  };
+  const state = <NotLiveYet id={description} unless={!marked} />;
+  return kind === 'logo' || kind === 'icon' ? (
+    <FieldRow {...control} title={name}>
+      <Thumb {...{ kind, own, original }} />
+      {reading && <Spinner />}
+      {state}
+    </FieldRow>
+  ) : (
+    <Photo {...control} type="button" aria-label={photoLabel(name, source)}>
+      {source ? <img data-kind={kind} alt="" src={source} /> : <i data-kind={kind}>Standard </i>}
+      <span>
+        {name}
+        {reading ? <Spinner /> : <PencilIcon size={16} />}
+      </span>
+      {state}
+    </Photo>
+  );
+}
+
 /** One picture: how it looks now, its name and a way to change it. */
 export function PictureRow(props: PictureRowProps): JSX.Element {
-  const { brand, kind, name, original, site } = props;
+  const { brand, kind, name, site } = props;
   const choices = kind === 'logo' ? site.found?.logos : site.found?.photos;
   const items = kind === 'icon' ? undefined : choices;
   const own = brand.pictures[kind];
-  const options = { address: site.address, logo: kind === 'logo', name };
   const take = (file: File) => brand.pick(kind, file);
-  const buttons = useRef<HTMLDivElement>(null);
-  const reset = () => {
-    brand.remove(kind);
-    // This button goes away with the picture, and the focus must not go with it.
-    buttons.current?.querySelector('button')?.focus();
-  };
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = !!items?.length || !!own;
   return (
-    <S.PictureRow {...useDrop(take)}>
-      <Thumb kind={kind} own={own} original={original} />
-      <span>{name}</span>
-      <S.Buttons ref={buttons}>
-        <NotLiveYet unless={!brand.changes.includes(kind)} />
-        <ChooseButton
-          label={COPY.change}
-          of={name}
-          onFile={take}
-          render={
-            items?.length
-              ? (choose, reading) => (
-                  <PictureOptions {...options} {...{ items, choose, take, reading }} />
-                )
-              : undefined
-          }
-        />
-        {own === null ? null : (
-          <Button variant="tertiary" size="sm" aria-label={resetNameOf(kind)} onClick={reset}>
-            {COPY.reset}
-          </Button>
-        )}
-      </S.Buttons>
-    </S.PictureRow>
+    <ChooseButton
+      label={COPY.change}
+      of={name}
+      onFile={take}
+      render={(choose) => {
+        return (
+          <>
+            <Trigger
+              {...props}
+              {...{ trigger, dialog }}
+              activate={() => (dialog ? setOpen(true) : choose())}
+            />
+            {open && (
+              <PictureOptions
+                {...{ name, choose, take, trigger, open }}
+                items={items ?? []}
+                logo={kind === 'logo'}
+                address={site.address}
+                close={() => setOpen(false)}
+                reset={own ? () => brand.remove(kind) : undefined}
+                resetLabel={resetNameOf(kind)}
+              />
+            )}
+          </>
+        );
+      }}
+    />
   );
 }

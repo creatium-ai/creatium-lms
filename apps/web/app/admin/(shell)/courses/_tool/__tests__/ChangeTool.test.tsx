@@ -17,19 +17,24 @@ const OLD = { id: '44444444-4444-4444-8444-444444444401', name: 'Practice coach'
 const NEW = { id: '44444444-4444-4444-8444-444444444402', name: 'Quiz tool' };
 const URL_NOW = 'https://tool.example.org/launch';
 
-function show(changes: Partial<CourseScreenProps> = {}, course = aToolCourse()): void {
-  renderInTheme(
-    <CourseScreen
-      view={{ kind: 'course', course }}
-      assigned={null}
-      learners={null}
-      abilities={abilitiesOf(['courses.manage'])}
-      mark={null}
-      tools={{ kind: 'list', tools: [OLD, NEW] }}
-      {...changes}
-    />,
-  );
+type Changes = Partial<CourseScreenProps>;
+const screenOf = (course: ReturnType<typeof aToolCourse>, changes: Changes) => (
+  <CourseScreen
+    view={{ kind: 'course', course }}
+    assigned={null}
+    learners={null}
+    abilities={abilitiesOf(['courses.manage'])}
+    mark={null}
+    tools={{ kind: 'list', tools: [OLD, NEW] }}
+    {...changes}
+  />
+);
+
+/** What it returns shows the course as it was read again. */
+function show(changes: Changes = {}, course = aToolCourse()) {
+  const { rerender } = renderInTheme(screenOf(course, changes));
   fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
+  return (now = course) => rerender(screenOf(now, changes));
 }
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const linkField = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Link for/ });
@@ -185,11 +190,160 @@ describe('another link in the same tool', () => {
   });
 });
 
+describe('after a change to another tool that got no answer', () => {
+  const SOME = { counts: { learners: 3, completed: 1 } };
+  const LINK = 'https://tool.example.org/part-2';
+  const closed = (role: 'dialog' | 'alertdialog' = 'dialog') =>
+    waitFor(() => expect(screen.queryByRole(role)).toBeNull());
+
+  /** The course may open the new tool by now, and the form says that no answer came. */
+  async function changeWithoutAnswer(course = aToolCourse()) {
+    vi.mocked(changeToolAction).mockRejectedValueOnce(new Error('lost'));
+    const again = show(SOME, course);
+    chooseCourseAction('Change tool');
+    choose(NEW.name);
+    press('Save');
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Change tool' }));
+    await screen.findByText(/could not be reached/);
+    await closed('alertdialog');
+    return again;
+  }
+  async function cancel(): Promise<void> {
+    press('Cancel');
+    await closed();
+  }
+  function saveAnotherLink(): void {
+    fireEvent.change(linkField(), { target: { value: LINK } });
+    press('Save');
+  }
+
+  it('reads the course again on Cancel, and nothing while the form is open', async () => {
+    await changeWithoutAnswer();
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox').textContent).toContain(NEW.name);
+    await cancel();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('still asks about scores when a course read arrived before the save answered', async () => {
+    const saving = Promise.withResolvers<never>();
+    vi.mocked(changeToolAction).mockReturnValueOnce(saving.promise);
+    const again = show(SOME);
+    chooseCourseAction('Change tool');
+    choose(NEW.name);
+    press('Save');
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Change tool' }));
+    expect(changeToolAction).toHaveBeenCalledTimes(1);
+    again(aToolCourse());
+    saving.reject(new Error('lost'));
+    await screen.findByText(/could not be reached/);
+    await closed('alertdialog');
+    choose(OLD.name);
+    saveAnotherLink();
+    await question();
+    expect(changeToolAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing was saved when the course check failed and keeps the known tool', async () => {
+    vi.mocked(changeToolAction).mockResolvedValueOnce({ kind: 'not_checked', requestId: 'req-4' });
+    show(SOME);
+    chooseCourseAction('Change tool');
+    saveAnotherLink();
+    await screen.findByText(/could not check the course.*nothing was saved.*Reference req-4/i);
+    expect(linkField().value).toBe(LINK);
+    await cancel();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('takes a failure that nobody can explain for no answer: a gateway can say that', async () => {
+    vi.mocked(changeToolAction).mockResolvedValueOnce({ kind: 'failed', requestId: null });
+    show({ counts: { learners: 3, completed: 1 } });
+    chooseCourseAction('Change tool');
+    saveAnotherLink();
+    await screen.findByText(/Something went wrong on our side/);
+    await cancel();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes on from the tool that was saved, once the course was read again', async () => {
+    const again = await changeWithoutAnswer();
+    await cancel();
+    again(aToolCourse({ content: { kind: 'lti', toolId: NEW.id, url: URL_NOW } }));
+    chooseCourseAction('Change tool');
+    expect(screen.getByRole('combobox').textContent).toContain(NEW.name);
+    saveAnotherLink();
+    await waitFor(() => expect(changeToolAction).toHaveBeenCalledTimes(2));
+    expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, { toolId: NEW.id, url: LINK });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it.each([
+    ['had no answer yet', () => undefined],
+    ['found no LMS, and the page is drawn as it was', (again: () => void) => again()],
+  ])('asks before only the link is changed, when that read %s', async (_how, comes) => {
+    const again = await changeWithoutAnswer();
+    await cancel();
+    comes(again);
+    chooseCourseAction('Change tool');
+    saveAnotherLink();
+    const asked = within(await question());
+    expect(changeToolAction).toHaveBeenCalledTimes(1);
+    fireEvent.click(asked.getByRole('button', { name: 'Change tool' }));
+    await waitFor(() =>
+      expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, { toolId: OLD.id, url: LINK }),
+    );
+  });
+
+  it('sends the tool of before when it is chosen again: the course may not open it', async () => {
+    await changeWithoutAnswer();
+    choose(OLD.name);
+    expect(linkField().value).toBe(URL_NOW);
+    press('Save');
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Change tool' }));
+    await waitFor(() =>
+      expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, {
+        toolId: OLD.id,
+        url: URL_NOW,
+      }),
+    );
+  });
+
+  it('asks too when a change was saved, and the course was not read again yet', async () => {
+    show(SOME);
+    chooseCourseAction('Change tool');
+    choose(NEW.name);
+    press('Save');
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Change tool' }));
+    await closed('alertdialog');
+    chooseCourseAction('Change tool');
+    saveAnotherLink();
+    await question();
+    expect(changeToolAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads nothing again on Cancel when nothing was sent, or it was refused', async () => {
+    vi.mocked(changeToolAction).mockResolvedValue({ kind: 'wrong_link' });
+    show(SOME);
+    chooseCourseAction('Change tool');
+    await cancel();
+    chooseCourseAction('Change tool');
+    saveAnotherLink();
+    await screen.findByText(/full web address/);
+    await cancel();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+});
+
 describe('a change that is refused', () => {
   it.each([
     [{ kind: 'wrong_link' } as const, 'Enter a full web address that starts with https://.'],
     [{ kind: 'long_link' } as const, /This address is too long/],
     [{ kind: 'wrong_tool' } as const, /This tool cannot be used/],
+    [
+      { kind: 'unreachable', requestId: 'req-3' } as const,
+      /reply could not be read.*Reference req-3/,
+    ],
+    [{ kind: 'unreachable', requestId: null } as const, /reply could not be read/],
     [{ kind: 'conflict' } as const, /no longer opens an outside tool/],
   ])('%o is said in the form, which keeps what was entered', async (refusal, text) => {
     vi.mocked(changeToolAction).mockResolvedValue(refusal);

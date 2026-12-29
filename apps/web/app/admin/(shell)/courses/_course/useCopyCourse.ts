@@ -4,12 +4,14 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { newId } from '../../../../_ui/new-id';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { copyCourseAction } from '../_actions/actions';
 import type { CopyResult } from '../_actions/copy';
 import { COPY_COURSE as C } from '../_copy/copy';
 import { failureText } from '../_copy/reasons';
 import { defaultPhotoOf } from '../_cover/picture';
 import { coursePath } from './model';
+import { useDeparture } from './useDeparture';
 
 export interface Copying {
   busy: boolean;
@@ -41,23 +43,37 @@ function useKey({ updatedAt }: Copied) {
   return key;
 }
 
-/** Copies one course, then opens the copy, which is a draft. */
-export function useCopyCourse(course: Copied): Copying {
+function useAskForCopy(course: Copied) {
   const { id, title } = course;
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<string | null>(null);
-  const sending = useRef(false);
   const key = useKey(course);
-  // Whatever fails here ends as no answer: the button must not stay busy.
-  const askForCopy = async (): Promise<CopyResult> => {
+  const ask = async (): Promise<CopyResult> => {
     try {
       key.current ??= newId();
-      return await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
+      const result = await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
+      if (result.kind === 'copied' || result.kind === 'copy_deleted') {
+        key.current = null;
+      }
+      return result;
     } catch {
+      // Whatever fails here ends as no answer: the button must not stay busy.
       return { kind: 'unreachable' };
     }
   };
+  const startAnew = () => {
+    key.current = null;
+  };
+  return { ask, startAnew };
+}
+
+/** Copies one course, then opens the copy, which is a draft. */
+export function useCopyCourse(course: Copied): Copying {
+  const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
+  const watchDeparture = useDeparture();
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const sending = useRef(false);
+  const { ask, startAnew } = useAskForCopy(course);
   const start = async () => {
     if (sending.current) {
       return;
@@ -65,21 +81,21 @@ export function useCopyCourse(course: Copied): Copying {
     sending.current = true;
     setBusy(true);
     setRefused(null);
-    const result = await askForCopy();
-    if (result.kind === 'copied' || result.kind === 'copy_deleted') {
-      key.current = null;
-    }
+    const hasLeft = watchDeparture();
+    const result = await ask();
     if (result.kind === 'copied') {
       // Busy until the copy is there: pressed again, it would make another one.
-      router.push(`${coursePath(result.id)}?copied=1`);
+      if (!hasLeft()) {
+        router.push(`${coursePath(result.id)}?copied=1`);
+      }
       return;
     }
     sending.current = false;
     setBusy(false);
     setRefused(whyNot(result));
-  };
-  const startAnew = () => {
-    key.current = null;
+    if (result.kind === 'unreachable') {
+      leaveStale();
+    }
   };
   return { busy, refused, start, startAnew };
 }

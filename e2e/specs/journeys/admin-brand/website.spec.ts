@@ -38,9 +38,9 @@ test('Get my brand cancels an old address and drafts a logo and color to undo or
 
   const draft = async () => {
     await search.click();
-    await expect(page.getByText('Logo and color added')).toBeVisible();
+    await expect(page.getByText('Logo and colors added')).toBeVisible();
     await expect(brand.state).toHaveText('2 changes are not live yet: Logo, Color');
-    await expect(page.getByRole('radio', { name: '#B84B21' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'From your website' })).toBeChecked();
     await expect(logo).toHaveAttribute('src', /^data:image/);
   };
   await draft();
@@ -56,6 +56,7 @@ test('Get my brand cancels an old address and drafts a logo and color to undo or
   await logo.evaluate((image: HTMLImageElement) => image.decode());
   await page.reload();
   await expect(brand.publish).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Your own color, #B84B21' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Main color, #B84B21' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Second color, #145A67' })).toBeVisible();
   await expect(logo).toHaveAttribute('src', /learner-api\/me\/logo/);
 });

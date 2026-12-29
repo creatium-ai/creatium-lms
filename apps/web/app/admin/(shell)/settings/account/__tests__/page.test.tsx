@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../../../test/me';
-import { resetNavigation } from '../../../../../../test/next-navigation';
+import { navigation, resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import type { ApiFailure } from '../../../../../_api/call';
 import { loadMe } from '../../../../../_api/me';
@@ -50,7 +50,7 @@ const refused = (code: ApiFailure['code'], status = 400) => ({
 });
 const open = async (signIn: MySignIn, query: Record<string, string> = {}) => {
   vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: signIn });
-  renderInTheme(await AccountPage({ searchParams: Promise.resolve(query) }));
+  return renderInTheme(await AccountPage({ searchParams: Promise.resolve(query) }));
 };
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const field = () => screen.getByLabelText<HTMLInputElement>('New password');
@@ -326,4 +326,59 @@ it('shows that Google opens the account, and ends that after a question', async 
   await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
   expect(document.activeElement).toBe(screen.getByText('Not connected'));
   expect(screen.queryByRole('button', { name: 'Disconnect Google' })).toBeNull();
+});
+
+it('still says that Google is disconnected, with the focus, once the page was read again', async () => {
+  const { rerender } = await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce({ ok: true, data: START });
+  await click('Disconnect Google');
+  await click('Disconnect');
+  const said = await screen.findByText('Not connected');
+  vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: START });
+  rerender(await AccountPage({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByText('Not connected')).toBe(said);
+  expect(document.activeElement).toBe(said);
+});
+
+it('says an unanswered Google disconnect is uncertain and refreshes on leave', async () => {
+  const { unmount } = await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce(LOST);
+  await click('Disconnect Google');
+  await click('Disconnect');
+  expect(
+    await screen.findByText(/could not confirm whether Google was disconnected/i),
+  ).toBeTruthy();
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  unmount();
+  expect(navigation.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('offers to disconnect a new Google link after the previous one was disconnected', async () => {
+  const { rerender } = await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce({ ok: true, data: START });
+  await click('Disconnect Google');
+  await click('Disconnect');
+  await screen.findByText('Not connected');
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...START, google: { since: '2026-01-06T10:00:00.000Z' } },
+  });
+  rerender(await AccountPage({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByText('Connected')).toBeTruthy();
+  await click('Disconnect Google');
+  expect(await screen.findByRole('alertdialog')).toBeTruthy();
+});
+
+it('shows what is so by now when the page is read again after a change without an answer', async () => {
+  vi.mocked(putMyPassword).mockResolvedValue(LOST);
+  const { rerender } = await open(START);
+  await click('Create password');
+  await userEvent.type(field(), TYPED);
+  await click('Save password');
+  await screen.findAllByRole('alert');
+  await click('Cancel');
+  vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: ON });
+  rerender(await AccountPage({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByRole('button', { name: 'Change password' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Turn off' })).toBeTruthy();
 });

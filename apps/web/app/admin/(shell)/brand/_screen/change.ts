@@ -1,12 +1,14 @@
 import 'server-only';
 import {
   BRAND_PICTURES,
-  BrandLook,
+  BrandLookChange,
   LearnerThemeChoice,
   PictureBody,
   type Brand,
+  type BrandLook,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import type {
   AccountState,
   ApiFailure,
@@ -14,6 +16,7 @@ import type {
   CompanyLimit,
 } from '../../../../_api/admin-call';
 import {
+  readBrandToEdit,
   removePicture,
   saveLook,
   savePicture,
@@ -22,6 +25,7 @@ import {
   type BrandView,
   type PictureKind,
 } from '../../../../_api/brand';
+import { STANDARD_LOOK } from '../../../../_brand/palette';
 import { mayBeDone } from '../../../../_api/may-be-done';
 
 export type ChangeFailure =
@@ -38,7 +42,9 @@ export type ChangeFailure =
 
 export type BrandResult =
   /** `brand` is how the organisation looks now. */
-  { kind: 'done'; brand: BrandView } | PictureFailure;
+  { kind: 'done'; brand: BrandView } | BrandFailure;
+
+export type BrandFailure = PictureFailure | { kind: 'icon_changed' };
 
 export type PictureFailure = { kind: ChangeFailure } | CompanyLimit;
 
@@ -73,8 +79,11 @@ export function pictureFailure(answer: ApiFailure): PictureFailure {
   return { kind: mayBeDone(answer) ? 'unreachable' : WHY[answer.kind] };
 }
 
-function outcomeOf(answer: ApiResult<Brand>): BrandResult {
+function outcomeOf(answer: ApiResult<Brand>, kind?: PictureKind): BrandResult {
   if (!answer.ok) {
+    if (kind === 'icon' && answer.kind === 'conflict' && !answer.companyLimit) {
+      return { kind: 'icon_changed' };
+    }
     return pictureFailure(answer);
   }
   // Every page the browser keeps was drawn in the old look.
@@ -87,9 +96,39 @@ const isKind = (kind: unknown): kind is PictureKind =>
 
 // The inputs are read as untrusted, like any server action's.
 
-export async function changeLook(input: unknown): Promise<BrandResult> {
-  const look = BrandLook.safeParse(input);
-  return look.success ? outcomeOf(await saveLook(look.data)) : INVALID;
+export async function changeLook(input: unknown, expectedOther?: string): Promise<BrandResult> {
+  const look = BrandLookChange.safeParse(input);
+  if (!look.success) {
+    return INVALID;
+  }
+  const { mainColor, accentColor } = look.data;
+  const answer = await saveLook(look.data);
+  if (answer.ok || answer.kind !== 'invalid' || (mainColor && accentColor) || !expectedOther) {
+    return outcomeOf(answer);
+  }
+  return retryLook(look.data, expectedOther);
+}
+
+// Older APIs require both colors. Check the untouched one again before sending a pair.
+async function retryLook(
+  { mainColor, accentColor }: Partial<BrandLook>,
+  expectedOther: string,
+): Promise<BrandResult> {
+  const latest = await readBrandToEdit();
+  if (!latest.ok) {
+    return INVALID;
+  }
+  const current = latest.data.look ?? STANDARD_LOOK;
+  const other = mainColor ? current.accentColor : current.mainColor;
+  if (other !== expectedOther) {
+    return INVALID;
+  }
+  return outcomeOf(
+    await saveLook({
+      mainColor: mainColor ?? current.mainColor,
+      accentColor: accentColor ?? current.accentColor,
+    }),
+  );
 }
 
 export async function changeTheme(theme: unknown): Promise<BrandResult> {
@@ -98,13 +137,28 @@ export async function changeTheme(theme: unknown): Promise<BrandResult> {
 }
 
 /** Sets a picture; null goes back to having none. */
-export async function changePicture(kind: unknown, input: unknown): Promise<BrandResult> {
+export async function changePicture(
+  kind: unknown,
+  input: unknown,
+  version?: unknown,
+): Promise<BrandResult> {
   if (!isKind(kind)) {
     return INVALID;
   }
-  if (input === null) {
-    return outcomeOf(await removePicture(kind));
+  const body = PictureBody.nullable().safeParse(input);
+  if (kind === 'icon' && version === undefined) {
+    return { kind: 'icon_changed' };
   }
-  const body = PictureBody.safeParse(input);
-  return body.success ? outcomeOf(await savePicture(kind, body.data)) : INVALID;
+  const expected = z
+    .union([z.uuid(), z.literal('none')])
+    .optional()
+    .safeParse(version);
+  if (!body.success || !expected.success) {
+    return INVALID;
+  }
+  const answer =
+    body.data === null
+      ? await removePicture(kind, undefined, expected.data)
+      : await savePicture(kind, body.data, undefined, expected.data);
+  return outcomeOf(answer, kind);
 }
