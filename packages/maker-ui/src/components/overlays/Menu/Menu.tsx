@@ -47,6 +47,7 @@ function MoreTrigger({ label, ...props }: MenuTriggerProps & { label: string }):
 export function Menu({
   label,
   items,
+  linkComponent = 'a',
   renderTrigger,
   header,
   placement,
@@ -73,7 +74,7 @@ export function Menu({
               {header.caption ? <small>{header.caption}</small> : null}
             </MenuHeader>
           ) : null}
-          <MenuItems items={items} menu={menu} />
+          <MenuItems items={items} menu={menu} linkComponent={linkComponent} />
         </MenuPaper>
       </MenuPopper>
     </>

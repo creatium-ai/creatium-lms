@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { JSX } from 'react';
+import type { ElementType, JSX } from 'react';
 import {
   MenuGroup,
   MenuHeading,
@@ -16,23 +16,29 @@ import { CheckIcon } from '../../../icons';
 interface MenuItemsProps {
   items: readonly MenuEntry[];
   menu: MenuState;
+  linkComponent: ElementType;
 }
 
 interface MenuItemRowProps {
   entry: MenuItemEntry;
   index: number;
   menu: MenuState;
-  rowRef: (node: HTMLButtonElement | null) => void;
+  linkComponent: ElementType;
+  rowRef: (node: HTMLElement | null) => void;
 }
 
+/** A real link for an item with an `href`; a disabled one leads nowhere. */
+const hostOf = ({ href, disabled }: MenuItemEntry, linkComponent: ElementType) =>
+  href === undefined || disabled ? { type: 'button' as const } : { as: linkComponent, href };
+
 /** One `menuitem`, or `menuitemradio` for a choice; a hint is read after its label. */
-function MenuItemRow({ entry, index, menu, rowRef }: MenuItemRowProps): JSX.Element {
+function MenuItemRow({ entry, index, menu, linkComponent, rowRef }: MenuItemRowProps): JSX.Element {
   const labelId = `${menu.menuId}-${entry.id}-label`;
   const hintId = `${menu.menuId}-${entry.id}-hint`;
   return (
     <MenuRow
+      {...hostOf(entry, linkComponent)}
       ref={rowRef}
-      type="button"
       role={entry.checked === undefined ? 'menuitem' : 'menuitemradio'}
       aria-checked={entry.checked}
       tabIndex={-1}
@@ -66,8 +72,7 @@ const partsOf = (items: readonly MenuEntry[]): number[] =>
 function menuEntry(
   entry: MenuEntry,
   index: number,
-  menu: MenuState,
-  rowRef: MenuItemRowProps['rowRef'],
+  { menu, linkComponent, rowRef }: Omit<MenuItemRowProps, 'entry' | 'index'>,
 ): JSX.Element {
   if (entry.kind === 'divider') {
     return <MenuSeparator key={entry.id} role="separator" />;
@@ -86,13 +91,14 @@ function menuEntry(
       </MenuHeading>
     );
   }
-  return <MenuItemRow key={entry.id} entry={entry} index={index} menu={menu} rowRef={rowRef} />;
+  const row = { entry, index, menu, linkComponent, rowRef };
+  return <MenuItemRow key={entry.id} {...row} />;
 }
 
 /** The `role="menu"` list; moves focus to the active item whenever it changes. */
-export function MenuItems({ items, menu }: MenuItemsProps): JSX.Element {
+export function MenuItems({ items, menu, linkComponent }: MenuItemsProps): JSX.Element {
   const list = useRef<HTMLDivElement>(null);
-  const rows = useRef<(HTMLButtonElement | null)[]>([]);
+  const rows = useRef<(HTMLElement | null)[]>([]);
   const last = useRef(menu.active);
   // preventScroll as it opens: Popper may not have placed the list yet, so scrolling to it would
   // jump the page. After that, the item moved to may be out of a low window.
@@ -112,8 +118,12 @@ export function MenuItems({ items, menu }: MenuItemsProps): JSX.Element {
     >
       {partsOf(items).map((start, part, starts) => {
         const drawn = items.slice(start, starts[part + 1]).map((entry, offset) =>
-          menuEntry(entry, start + offset, menu, (node) => {
-            rows.current[start + offset] = node;
+          menuEntry(entry, start + offset, {
+            menu,
+            linkComponent,
+            rowRef: (node) => {
+              rows.current[start + offset] = node;
+            },
           }),
         );
         const first = items[start];
