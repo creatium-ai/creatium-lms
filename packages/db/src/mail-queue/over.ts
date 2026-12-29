@@ -39,7 +39,7 @@ const change = (values: SQL, which: SQL) =>
 async function holdBack(db: Database): Promise<void> {
   await db.execute(
     change(
-      sql`held = not held, give_up_at = null, tries = 0, refusals = 0, failure = null`,
+      sql`held = not held, give_up_at = null, tries = 0, refusals = 0, failure = null, last_delivery = null`,
       sql`q.state = 'waiting' and q.held = ${sendable('q')}`,
     ),
   );
@@ -49,7 +49,8 @@ const finishBatch = (db: Database, values: SQL, which: SQL) =>
   rowsOf<EndedDeliveryRow>(
     db,
     sql`${change(sql`${values}, ended_at = now()`, which)}
-      returning id::text as "id", user_id::text as "userId", kind, state, failure, claim::text`,
+      returning id::text as "id", user_id::text as "userId", kind, state, failure,
+        coalesce(claim, last_delivery)::text as claim`,
   );
 
 /** Reports each committed batch as it ends, even if a later update fails. */

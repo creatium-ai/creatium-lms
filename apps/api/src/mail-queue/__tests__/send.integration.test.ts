@@ -213,7 +213,9 @@ describe('looking at the queue', () => {
     });
     await t.db.update(mailQueue).set({ tries: 3 });
     const taken = await takeEmail(t.db, { kinds: ['news'] });
-    if (!taken) throw new Error('Expected a grouped delivery');
+    if (!taken) {
+      throw new Error('Expected a grouped delivery');
+    }
     await emailFailed(t.db, taken, { is: 'later', failure: 'BUSY' });
     const waiting = await t.db.select().from(mailQueue);
     expect(waiting).toHaveLength(2);
