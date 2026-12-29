@@ -147,6 +147,7 @@ const requests: Record<string, With | With[]> = {
     (a) => ({ role: 'manager', orgUnitId: a.unit }),
   ),
   'DELETE /admin/group-role-mappings/:id': at((a) => `/admin/group-role-mappings/${a.mapping}`),
+  'GET /assessment-skills': at(() => '/assessment-skills'),
   'GET /skills': at(() => '/skills'),
   'POST /skills': at(
     () => '/skills',

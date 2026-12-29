@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, isNull } from 'drizzle-orm';
+import { librarySkillIds, type Selection } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type ItemContentValues } from './values.js';
@@ -41,7 +42,7 @@ export interface NotOffered {
   item: number;
 }
 
-type LibraryRow = typeof libraryItems.$inferSelect;
+type LibraryRow = typeof libraryItems.$inferSelect & Selection;
 
 const isCopy = (item: SentItem | SentCopy): item is SentCopy => 'libraryItemId' in item;
 
@@ -55,6 +56,7 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   ltiToolId: row.ltiToolId,
   ltiParams: row.ltiParams,
   activity: row.activity,
+  skillIds: row.skillIds,
   openIn: row.openIn,
   mayRecord: row.mayRecord,
   pageId: row.pageId,
@@ -71,7 +73,7 @@ const copyOf = (row: LibraryRow, { title, description }: SentCopy): CopiedItem =
 
 async function offered(tx: Transaction, organisationId: string, ids: string[]) {
   const rows = await tx
-    .select()
+    .select({ ...getTableColumns(libraryItems), skillIds: librarySkillIds })
     .from(libraryItems)
     .where(
       and(

@@ -18,7 +18,7 @@ function status({ level, target }: Skill) {
   if (!target) {
     return 'Level ' + level;
   }
-  return level >= target ? 'On target' : 'Level ' + level + ', needs ' + target;
+  return 'Level ' + level + (level >= target ? ', on target' : ', needs ' + target);
 }
 
 function Standing({ skill }: { skill: Skill }) {

@@ -1,9 +1,10 @@
 'use client';
 
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
-import { TextField } from '@open-lms/maker-ui';
+import { Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { OFF } from '../../settings/outside-tools/_copy/screen';
+import { AssessmentSkills } from '../_form/AssessmentSkills';
 import { fieldId } from '../_form/useCourseForm';
 import { NoTools } from '../_tool/NoTools';
 import { TOOL_COPY } from '../_tool/tool-copy';
@@ -24,7 +25,7 @@ export interface ToolLessonFieldsProps {
 }
 
 /** Why the tool of a lesson cannot be changed now. Undefined when it can. */
-function whyFixed(isOff: boolean, isStarted: boolean): string | undefined {
+function whyFixed(isOff: boolean, isStarted = false): string | undefined {
   if (isOff) {
     return `${OFF.title}. ${OFF.body}`;
   }
@@ -42,9 +43,29 @@ const NameField = ({ values, set }: Pick<ToolLesson, 'values' | 'set'>): JSX.Ele
   />
 );
 
+function Assessment({ lesson, disabled }: { lesson: ToolLesson; disabled: boolean }) {
+  const { values, set } = lesson;
+  return (
+    <>
+      <Switch
+        label="Assessment"
+        disabled={disabled}
+        checked={values.assessment ?? false}
+        onChange={(assessment) => set({ assessment })}
+      />
+      {values.assessment && (
+        <AssessmentSkills
+          disabled={disabled}
+          skillIds={values.skillIds}
+          onChange={(skillIds) => set({ skillIds })}
+        />
+      )}
+    </>
+  );
+}
+
 /** A lesson in an outside tool: which one, what it is called, and where in the tool it starts. */
-export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
-  const { lesson, isStarted = false, into } = props;
+export function ToolLessonFields({ lesson, isStarted, into }: ToolLessonFieldsProps): JSX.Element {
   const { view, values, errors, set } = lesson;
   if (view?.kind !== 'list') {
     return <NoTools view={view} onRetry={lesson.retry} />;
@@ -73,6 +94,7 @@ export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
         {into}
       </S.Two>
       <LinkField {...{ values, set, errors, isOff }} />
+      <Assessment lesson={lesson} disabled={isOff} />
       <div>
         <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>
         <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />

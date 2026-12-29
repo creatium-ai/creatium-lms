@@ -113,7 +113,7 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.learnerSkillLevels,
-    moves: columns('organisation_id user_id skill_id level source updated_at'),
+    moves: columns('organisation_id user_id skill_id level source scored_at updated_at'),
   },
   {
     table: schema.consents,

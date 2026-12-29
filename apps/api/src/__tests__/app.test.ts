@@ -346,6 +346,7 @@ describe('the routes', () => {
       'delete /admin/group-role-mappings/:id': 'roles.manage',
       'get /org-units': { permission: 'people.read', over: 'unit' },
       'get /org-units/:id': { permission: 'people.read', over: 'unit' },
+      'get /assessment-skills': 'courses.manage',
       'get /skills': 'org.manage',
       'post /skills': 'org.manage',
       'patch /skills/:id': 'org.manage',
