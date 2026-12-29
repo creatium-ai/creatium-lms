@@ -3,6 +3,7 @@
 import { Breadcrumbs, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type JSX } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { isPackageKind } from '../../../../_api/package-kind';
 import { ShellLink, VisuallyHidden } from '../../../_ui/parts';
 import { coursePath } from '../_course/model';
@@ -93,7 +94,7 @@ function useFreshPages(isDone: boolean): void {
   const router = useRouter();
   useEffect(() => {
     if (isDone) {
-      router.refresh();
+      refreshAfterChange(router);
     }
   }, [isDone, router]);
 }

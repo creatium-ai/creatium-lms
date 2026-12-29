@@ -1,5 +1,5 @@
 import { styled } from '@mui/material/styles';
-import { SHORT_SCREEN } from '../../../theme/tokens/additive/breakpoints';
+import { SHORT_SCREEN, WINDOW_TOP } from '../../../theme/tokens/additive/breakpoints';
 import { safeSide } from './shellMedia';
 import { skin } from '../../internal/skin';
 
@@ -24,7 +24,7 @@ export const TopbarRoot = styled('header')(({ theme }) => {
     boxSizing: 'border-box',
     [PHONE]: {
       position: 'sticky',
-      top: 0,
+      top: WINDOW_TOP,
       zIndex: theme.zIndex.appBar,
       flexWrap: 'nowrap',
       gap: space.xs,

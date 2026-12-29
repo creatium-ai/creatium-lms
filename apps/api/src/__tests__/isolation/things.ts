@@ -29,6 +29,7 @@ export interface Things {
   scimGroup: string;
   mapping: string;
   jobRole: string;
+  ownField: string;
   unit: string;
   skill: string;
   course: string;
@@ -99,6 +100,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
+    ownField: (await first(schema.ownFields)).id,
     unit: (await first(schema.orgUnits)).id,
     skill: (await first(schema.skills)).id,
     course: course.id,
