@@ -4,4 +4,6 @@ import 'server-only';
 export {
   learnerPicture as adminPicture,
   learnerRoute as adminRoute,
+  learnerZip as adminZip,
 } from '../learner-api/learner-route';
+export { savedFile as adminSavedFile } from '../learner-api/saved-file';

@@ -2,9 +2,12 @@ import type { CourseCard } from '../_course/model';
 
 const NUMBER = new Intl.NumberFormat('en-GB');
 
+/** Kept on one line, so a narrow card breaks between two facts and not inside one. */
+export const together = (words: string): string => words.replaceAll(' ', '\u00a0');
+
 /** "2 learners", kept on one line. */
 export const learnersText = (count: number): string =>
-  `${NUMBER.format(count)}\u00a0${count === 1 ? 'learner' : 'learners'}`;
+  together(`${NUMBER.format(count)} ${count === 1 ? 'learner' : 'learners'}`);
 
 /**
  * Who does not see a course because it is a draft. Null when nobody misses it: those who completed

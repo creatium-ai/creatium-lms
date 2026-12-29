@@ -1,5 +1,5 @@
 import { type CourseListQuery } from '@open-lms/contracts';
-import { listCourses, type Database, type UnitScope } from '@open-lms/db';
+import { countCourses, listCourses, type Database, type UnitScope } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { describeCourses } from './course-answers.js';
 import { CourseListKey } from './course-shapes.js';
@@ -19,9 +19,12 @@ export async function coursePage(
   query: CoursePageQuery,
   learnersIn?: UnitScope,
 ) {
-  const { cursor, ...filter } = query;
+  const { cursor, limit, total: isCounted, ...asked } = query;
+  const filter = { ...asked, organisationId, learnersIn };
   const after = decodeCursor(CourseListKey, cursor);
-  const page = await listCourses(db, { ...filter, after, organisationId, learnersIn });
+  const page = await listCourses(db, { ...filter, after, limit });
   const items = await describeCourses(db, organisationId, page.items);
-  return { items, nextCursor: encodeCursor(page.next) };
+  // After the list, not beside it: a page holds one connection of the pool, never two.
+  const total = isCounted ? await countCourses(db, filter) : undefined;
+  return { items, nextCursor: encodeCursor(page.next), total };
 }

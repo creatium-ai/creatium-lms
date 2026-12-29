@@ -64,19 +64,10 @@ export class InvitePage {
     return this.results.getByRole('button', { name: 'Done', exact: true });
   }
 
-  // One person's invite, from their row or their page
+  // One person's invite, on their page
 
-  menu(name: string): Locator {
-    return this.main.getByRole('button', { name: `Invite actions for ${name}`, exact: true });
-  }
-
-  /** Every row's invite menu: none for a person who may not invite. */
-  get menus(): Locator {
-    return this.main.getByRole('button', { name: /^Invite actions for/ });
-  }
-
-  menuItem(name: 'Send invite' | 'Resend invite' | 'Cancel invite'): Locator {
-    return this.page.getByRole('menuitem', { name, exact: true });
+  cardButton(name: 'Send invite' | 'Resend invite' | 'Cancel invite'): Locator {
+    return this.card.getByRole('button', { name, exact: true });
   }
 
   get question(): Locator {

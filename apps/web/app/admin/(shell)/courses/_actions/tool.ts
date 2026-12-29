@@ -3,17 +3,19 @@ import { CourseContentInput, CourseParams } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { ApiFailure } from '../../../../_api/admin-call';
-import { fetchCourse, updateCourse } from '../../../../_api/courses';
+import { changeCourseTool, fetchCourse } from '../../../../_api/courses';
 import { coursePath } from '../_course/model';
 import { isTooLongAddress } from '../_form/course-form';
 import { failureOf, type Failure } from './outcome';
+
+type CheckFailure = Failure | { kind: 'not_checked'; requestId: string | null };
 
 export type ChangeToolResult =
   | { kind: 'saved' }
   /** The tool is no longer there, or cannot be opened. */
   | { kind: 'wrong_tool' }
   | { kind: 'wrong_link' | 'long_link' }
-  | Failure;
+  | CheckFailure;
 
 const Chosen = z.strictObject({ toolId: z.guid(), url: z.string().max(20_000) });
 
@@ -30,10 +32,14 @@ const refusedBy = (answer: ApiFailure): ChangeToolResult => {
  * Why the tool must not be sent. A page that was opened before the course got other content still
  * offers this, and saving would replace what the course opens now.
  */
-async function otherContent(id: string): Promise<Failure | null> {
+async function otherContent(id: string): Promise<CheckFailure | null> {
   const now = await fetchCourse(id);
   if (!now.ok) {
-    return failureOf(now);
+    const failure = failureOf(now);
+    if (failure.kind === 'unreachable' || failure.kind === 'failed') {
+      return { kind: 'not_checked', requestId: failure.requestId ?? null };
+    }
+    return failure;
   }
   return now.data.content?.kind === 'lti' ? null : { kind: 'conflict' };
 }
@@ -59,7 +65,10 @@ export async function changeTool(id: unknown, input: unknown): Promise<ChangeToo
   if (refused) {
     return refused;
   }
-  const answer = await updateCourse(courseId, { content: content.data });
+  const answer = await changeCourseTool(courseId, content.data);
+  if (!answer.ok && answer.kind === 'tools_off') {
+    return { kind: answer.kind, title: null };
+  }
   if (!answer.ok) {
     return refusedBy(answer);
   }

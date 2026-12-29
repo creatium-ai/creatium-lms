@@ -1,11 +1,12 @@
 'use client';
 
 import { ConfirmDialog } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { COACHES_LINE, COACHES_SWITCH, CONNECTED } from '../../_connections/connection-copy';
 import { useConnections, type Connections } from '../../_connections/use-connections';
 import type { Connector } from '../../_learning/model';
 import type { SettingsProps } from '../types';
+import { ConnectorNews } from './ConnectorNews';
 import { useLook } from './look';
 
 interface ConnectorRowProps {
@@ -16,21 +17,32 @@ interface ConnectorRowProps {
 
 function CoachSwitch({ connector, connections }: Omit<ConnectorRowProps, 'onLeave'>) {
   const { settings: styles } = useLook();
-  const { busy, share } = connections;
-  const { coachesMayUse, name } = connector;
+  const { busy, share, unsure } = connections;
+  const { id, coachesMayUse, name } = connector;
+  const isUnsure = unsure.includes(id);
+  // A press on what nobody knows could do the opposite of what the person wants.
+  const isStill = busy !== null || isUnsure;
   if (coachesMayUse === null) {
     return null;
   }
   return (
     <label className={styles.share}>
       <input
+        // A switch is on or off. What nobody knows is a checkbox that is neither.
+        ref={(box) => {
+          if (box !== null) {
+            box.indeterminate = isUnsure;
+          }
+        }}
         type="checkbox"
-        role="switch"
+        role={isUnsure ? undefined : 'switch'}
         aria-label={`${COACHES_SWITCH}: ${name}`}
         checked={coachesMayUse}
         // Not `disabled`, which would drop the keyboard focus from the switch just used.
-        aria-disabled={busy !== null}
-        onChange={() => (busy === null ? void share(connector, !coachesMayUse) : undefined)}
+        aria-disabled={isStill}
+        // The browser takes the mixed state off a box that is pressed, unless the press is undone.
+        onClick={(event) => (isUnsure ? event.preventDefault() : undefined)}
+        onChange={() => (isStill ? undefined : void share(connector, !coachesMayUse))}
       />
       {COACHES_SWITCH}
     </label>
@@ -108,22 +120,6 @@ function ConnectorRow({ connector, connections, onLeave }: ConnectorRowProps): J
   );
 }
 
-/** What the last press came to. Both stay on the page, so a screen reader hears the first one. */
-function News({ connections, news }: { connections: Connections; news: string | null }) {
-  const { settings: styles } = useLook();
-  const { failure, done, busy } = connections;
-  return (
-    <>
-      <p role="status" className={styles.note}>
-        {done ?? (failure === null && busy === null ? news : null)}
-      </p>
-      <p role="alert" className={styles.note}>
-        {failure}
-      </p>
-    </>
-  );
-}
-
 interface LeaveQuestionProps {
   /** Null while nothing is asked. */
   connector: Connector | null;
@@ -175,12 +171,26 @@ function Offered({ connections, onLeave }: OfferedProps): JSX.Element {
   );
 }
 
+/** What the address says of the last sign-in, once: a reload or a bookmark does not repeat it. */
+function useSaidOnce(name: string | undefined): string | null {
+  // Kept: the page reads itself again, and its address then says nothing of it.
+  const [said] = useState(name);
+  useEffect(() => {
+    if (said !== undefined) {
+      // Null, not the state Next keeps there: only then does the router take the new address too.
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [said]);
+  return said === undefined ? null : `${said} is connected.`;
+}
+
 type ConnectorsProps = Pick<SettingsProps, 'connectors' | 'justConnected'>;
 
 /** The person's own accounts: connect one, see how it is doing, disconnect it. */
 export function Connectors({ connectors, justConnected }: ConnectorsProps): JSX.Element {
   const { connectors: css } = useLook();
   const connections = useConnections(connectors);
+  const news = useSaidOnce(justConnected);
   const [leaving, setLeaving] = useState<Connector | null>(null);
   const leave = async (connector: Connector): Promise<void> => {
     await connections.remove(connector);
@@ -188,10 +198,7 @@ export function Connectors({ connectors, justConnected }: ConnectorsProps): JSX.
   };
   return (
     <>
-      <News
-        connections={connections}
-        news={justConnected === undefined ? null : `${justConnected} is connected.`}
-      />
+      <ConnectorNews connections={connections} news={news} />
       {connectors.length === 0 ? (
         <p className={css.none}>Your admin has not turned on any connectors yet.</p>
       ) : (

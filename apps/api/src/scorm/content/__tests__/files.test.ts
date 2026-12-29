@@ -103,6 +103,8 @@ describe('the page around the content', () => {
     const res = await get('');
     const policy = res.headers['content-security-policy'];
     expect(policy).toContain("script-src 'self'");
+    // A link in a lesson may open another site in place of the lesson.
+    expect(policy).toContain("frame-src 'self' https:");
     expect(policy).toContain(`frame-ancestors ${SETTINGS.webOrigin}`);
     expect(res.text).toContain(`data-web-origin="${SETTINGS.webOrigin}"`);
     const loaded = await request(w.content).get(scriptOf(res.text));

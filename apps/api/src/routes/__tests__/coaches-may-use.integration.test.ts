@@ -3,12 +3,13 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { COACHES_NOTICE } from '@open-lms/contracts';
 import { type PersonalProvider, type RecordKind } from '@open-lms/connectors';
-import { latestOwnRecords, schema } from '@open-lms/db';
+import { latestOwnRecords, recordConsent, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { and, eq } from 'drizzle-orm';
 import { loggedApp } from '../../__tests__/logged-app.js';
 import { startSignIn, type Caller, type SignIn } from '../../__tests__/sign-in.js';
 import { logTo } from '../../http/request-context.js';
+import { CONSENT_NOTICES } from '../../modules/context/consent-notices.js';
 import { secretBox } from '../../modules/connectors/secret-box.js';
 import { type Connectors } from '../../modules/connectors/settings.js';
 import { syncDue } from '../../modules/connectors/sync.js';
@@ -23,6 +24,7 @@ const provider = (id: string, kinds: RecordKind[]): PersonalProvider => ({
   kinds,
   signInUrl: ({ state }) => `https://${id}.example.test/?state=${state}`,
   finish: async () => 'made-up-token',
+  refusesApp: async () => false,
   open: () => ({
     check: async () => {},
     records: async function* () {
@@ -142,6 +144,47 @@ describe('connecting beside the line about coaches', () => {
     expect(await agreed()).toEqual([]);
     expect(await shown()).toMatchObject({ google_calendar: null });
     await answer('google_calendar', true).expect(404);
+  });
+});
+
+describe('a no to the source while the person is at the provider', () => {
+  it('stands when they come back: the account is connected, and coaches get nothing', async () => {
+    const path = `${MINE}/linear/sign-in`;
+    const asked = request(server.app)
+      .post(path)
+      .set(as(ada))
+      .query({ coachesNotice: COACHES_NOTICE });
+    const state = new URL((await asked.expect(200)).body.url).searchParams.get('state');
+    const no = { granted: false, noticeVersion: CONSENT_NOTICES.tickets };
+    await request(server.app).put('/me/consents/tickets').set(as(ada)).send(no).expect(200);
+
+    const back = request(server.app).post(`${MINE}/finish`).set(as(ada));
+    await back.send({ state, code: 'c' }).expect(200);
+
+    expect(await agreed()).toEqual([]);
+    expect(await shown()).toMatchObject({ linear: false });
+    expect(await usable()).toEqual([]);
+    await answer('linear', true).expect(204);
+    expect(await usable()).toEqual(['linear ticket']);
+  });
+});
+
+describe('a yes to a newer version of the line', () => {
+  it('is recorded, although the older yes still stands', async () => {
+    const older = { source: 'tickets', granted: true, noticeVersion: 'v0' } as const;
+    await recordConsent(t.db, { organisationId: org, userId: ada.userId, ...older });
+    await connect('linear');
+    expect(await history()).toEqual([
+      ['tickets', true, 'v0'],
+      ['tickets', true, COACHES_NOTICE],
+    ]);
+    expect(await agreed()).toEqual(['tickets']);
+  });
+
+  it('is recorded once for the same version', async () => {
+    await connect('linear');
+    await connect('jira');
+    expect(await history()).toEqual([['tickets', true, COACHES_NOTICE]]);
   });
 });
 

@@ -9,7 +9,6 @@ import { ProblemCard } from '../../../_list/ProblemCard';
 import { searchable } from '../../../_list/search-state';
 import { Results } from '../../../_list/styles';
 import { ActionLink, Card, VisuallyHidden } from '../../../_ui/parts';
-import { OWN_PATH } from '../_list/list-state';
 import { ListStack } from '../_list/styles';
 import type { AskItem } from './change/ItemMenu';
 import { itemsText, LIBRARY_COPY as C, showAllText } from './copy';
@@ -163,12 +162,8 @@ function AddressNotice({ view, refused }: { view: Items; refused: boolean }): JS
 }
 
 /** A type that has no items still needs the way to another type, and the archive the way out. */
-const canSearch = (view: LibraryView): boolean =>
-  searchable(view) || view.state.type !== null || view.state.archived;
-
-/** The way to what is assigned on its own, for as long as there is any. */
-const Own = ({ isShown }: { isShown: boolean }): JSX.Element | null =>
-  isShown ? <S.Own href={OWN_PATH}>{C.own}</S.Own> : null;
+const hasFilters = (view: LibraryView, hasOwn: boolean): boolean =>
+  hasOwn || searchable(view) || view.state.type !== null || view.state.archived;
 
 export interface LibraryListProps {
   view: LibraryView;
@@ -191,8 +186,9 @@ export function LibraryList(props: LibraryListProps): JSX.Element {
   useCleanAddress(items !== null && (items.recovered || refusedSearch), libraryHref(state));
   return (
     <ListStack>
-      {canSearch(view) ? <LibraryToolbar state={state} go={paging.change} /> : null}
-      <Own isShown={hasOwn} />
+      {hasFilters(view, hasOwn) ? (
+        <LibraryToolbar state={state} go={paging.change} hasOwn={hasOwn} />
+      ) : null}
       {items ? <AddressNotice view={items} refused={refusedSearch} /> : null}
       <Results
         ref={paging.results}

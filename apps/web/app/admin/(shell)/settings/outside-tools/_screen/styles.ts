@@ -27,6 +27,11 @@ export const Soft = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
+/** What is said below a field. It takes no room while there is nothing to say. */
+export const Below = styled('div')(({ theme }) => ({
+  '&:not(:empty)': { marginTop: theme.maker.space.sm },
+}));
+
 /** What a test found: how it went, then what that means. */
 export const Findings = styled('ul')(({ theme }) => ({
   display: 'grid',

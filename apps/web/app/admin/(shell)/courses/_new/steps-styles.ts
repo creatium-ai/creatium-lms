@@ -2,8 +2,20 @@
 
 import { styled } from '@mui/material/styles';
 import { SHORT_SCREEN } from '@open-lms/maker-ui';
+import { touchArea } from '../../../_ui/touch';
 
 const CIRCLE = 28;
+const DRAWN = 40;
+// Under this the longest name would reach the close button.
+const NO_ROOM = '@media (max-width: 389.95px)';
+
+const UNSEEN = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+} as const;
 
 export const Nav = styled('nav')({ minWidth: 0 });
 
@@ -25,27 +37,31 @@ export const Wide = styled('ol')(({ theme }) => ({
 
 export const StepButton = styled('button')(({ theme }) => ({
   ...theme.typography.label,
-  position: 'relative',
+  ...touchArea(DRAWN),
   display: 'flex',
   alignItems: 'center',
   gap: 10,
-  minHeight: 40,
+  minHeight: DRAWN,
   padding: '0 6px',
   border: 0,
   background: 'none',
   color: theme.maker.text.secondary,
   whiteSpace: 'nowrap',
   cursor: 'pointer',
-  borderRadius: 999,
+  borderRadius: 10,
   '& > span': {
     display: 'grid',
     placeItems: 'center',
     boxSizing: 'border-box',
     width: CIRCLE,
     height: CIRCLE,
-    borderRadius: 999,
+    borderRadius: 7,
     background: theme.maker.scale.gold['100'],
     color: theme.maker.scale.gold['800'],
+  },
+  '&[data-skipped] > span': {
+    border: `1.5px solid ${theme.maker.scale.gold['600']}`,
+    background: theme.maker.surface.overlay,
   },
   '&[aria-current]': {
     paddingRight: 16,
@@ -62,15 +78,11 @@ export const StepButton = styled('button')(({ theme }) => ({
 export const StepName = styled('b')(({ theme }) => ({
   fontWeight: 'inherit',
   [theme.breakpoints.down('md')]: {
-    '*:not([aria-current]) > &': {
-      position: 'absolute',
-      width: 1,
-      height: 1,
-      overflow: 'hidden',
-      clipPath: 'inset(50%)',
-    },
+    '*:not([aria-current]) > &': UNSEEN,
   },
 }));
+
+export const NameEnd = styled('span')({ [NO_ROOM]: UNSEEN });
 
 export const Narrow = styled('div')(({ theme }) => ({
   display: 'none',

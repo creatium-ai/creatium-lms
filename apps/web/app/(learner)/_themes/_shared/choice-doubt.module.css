@@ -1,0 +1,4 @@
+/* Out of the flow while it is empty, so it adds no gap. It stays there for a screen reader. */
+.doubt:empty {
+  position: absolute;
+}

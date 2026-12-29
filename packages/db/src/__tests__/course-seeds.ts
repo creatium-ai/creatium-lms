@@ -1,5 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { type AuditActor } from '../audit.js';
+import { timeText } from '../courses/raw.js';
 import * as schema from '../schema.js';
 import { seedPerson, type TestDb } from './test-db.js';
 
@@ -100,6 +101,11 @@ export const stored = {
     (await db.select().from(courses).where(eq(courses.id, id)))[0],
   coursesTitled: (db: TestDb, title: string) =>
     db.select().from(courses).where(eq(courses.title, title)),
+  /** Which deletion of the course it is, as the list of deleted courses says it. */
+  deletion: async (db: TestDb, id: string) => {
+    const at = timeText(sql`${courses.deletedAt}`);
+    return (await db.select({ at }).from(courses).where(eq(courses.id, id)))[0]?.at;
+  },
   enrolment: async (db: TestDb, id: string) =>
     (await db.select().from(enrolments).where(eq(enrolments.id, id)))[0],
   enrolmentsOf: (db: TestDb, userId: string) =>

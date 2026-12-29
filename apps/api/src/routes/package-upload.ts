@@ -1,5 +1,11 @@
 import { type ZodType } from 'zod';
-import { CourseParams, type ErrorCode, ItemParams, ModuleParams } from '@open-lms/contracts';
+import {
+  CourseParams,
+  type ErrorCode,
+  ItemParams,
+  ModuleParams,
+  PackageSeen,
+} from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
 import { type Api, type RouteInput } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
@@ -7,7 +13,8 @@ import { contentOff } from '../scorm/off.js';
 import { type Launchable } from '../scorm/package/import.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { type PackageRow, type PackageUpload, type Taken, takeIn } from './package-import.js';
-import { assertPlace, modulesNow, type Place } from './package-place.js';
+import { askPlace, modulesNow, type Place } from './package-place.js';
+import { seenOf } from './package-seen.js';
 
 const ERRORS: ErrorCode[] = [
   'not_found',
@@ -39,8 +46,8 @@ function receiver<L extends Launchable, R extends PackageRow, S>(
     if (!store) {
       throw contentOff(upload.label);
     }
-    await assertPlace(db(), principal.organisationId, place);
-    const target = { ...place, store, actor: actorOf(principal, requestId), log };
+    const actor = actorOf(principal, requestId);
+    const target = { ...(await askPlace(db(), actor, place)), store, actor, log };
     return takeIn(upload, db(), target, raw);
   };
 }
@@ -48,31 +55,40 @@ function receiver<L extends Launchable, R extends PackageRow, S>(
 // The database writes ids in lower case, and here they are compared as text.
 const lower = (id: string): string => id.toLowerCase();
 
-interface ItemRoute<P> {
+const inModule = ({ courseId, moduleId }: ModuleParams): Place => ({
+  courseId: lower(courseId),
+  target: { moduleId: lower(moduleId) },
+});
+const atItem = ({ courseId, itemId }: ItemParams, seen: PackageSeen): Place => ({
+  courseId: lower(courseId),
+  target: { itemId: lower(itemId) },
+  packageSeen: seenOf(seen),
+});
+
+interface ItemRoute<P, Q> {
   method: 'post' | 'put';
   path: string;
   params: ZodType<P>;
-  placeOf: (params: P) => Place;
+  query?: ZodType<Q>;
+  placeOf: (params: P, query: Q) => Place;
   errors: ErrorCode[];
 }
 
 /** One of the two ways into a course made of modules. */
-function registerItemUpload<L extends Launchable, R extends PackageRow, S, P>(
+function registerItemUpload<L extends Launchable, R extends PackageRow, S, P, Q>(
   api: Api,
   db: () => Database,
   { kind, itemShape, toShape }: PackageUpload<L, R, S>,
   receive: Receive<R>,
-  { method, path, params, placeOf, errors }: ItemRoute<P>,
+  { placeOf, path, ...route }: ItemRoute<P, Q>,
 ): void {
   api.route({
     ...uploadRoute,
-    method,
+    ...route,
     path: `${path}/${kind}-package`,
-    params,
     response: itemShape,
-    errors,
     handler: async (sent) => {
-      const place = placeOf(sent.params);
+      const place = placeOf(sent.params, sent.query);
       const { package: row, itemIds } = await receive(sent, place);
       const course = await modulesNow(db(), sent.principal.organisationId, place.courseId);
       // The only item of a course without modules has the course's own id.
@@ -99,28 +115,27 @@ export function registerPackageUpload<L extends Launchable, R extends PackageRow
     method: 'put',
     path: `/courses/:courseId/${kind}-package`,
     params: CourseParams,
+    query: PackageSeen,
     response: shape,
     errors: ERRORS,
-    handler: async (sent) => toShape((await receive(sent, sent.params)).package),
+    handler: async (sent) => {
+      const place = { ...sent.params, packageSeen: seenOf(sent.query) };
+      return toShape((await receive(sent, place)).package);
+    },
   });
   registerItemUpload(api, db, upload, receive, {
     method: 'post',
     path: '/courses/:courseId/modules/:moduleId',
     params: ModuleParams,
     errors: [...ERRORS, 'module_full', 'course_full'],
-    placeOf: ({ courseId, moduleId }) => ({
-      courseId: lower(courseId),
-      target: { moduleId: lower(moduleId) },
-    }),
+    placeOf: inModule,
   });
   registerItemUpload(api, db, upload, receive, {
     method: 'put',
     path: '/courses/:courseId/items/:itemId',
     params: ItemParams,
+    query: PackageSeen,
     errors: ERRORS,
-    placeOf: ({ courseId, itemId }) => ({
-      courseId: lower(courseId),
-      target: { itemId: lower(itemId) },
-    }),
+    placeOf: atItem,
   });
 }

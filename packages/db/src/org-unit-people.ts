@@ -1,5 +1,6 @@
-import { and, asc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
-import { containsPattern, unitVisible } from './org-units-read.js';
+import { and, asc, eq, or, sql, type SQL } from 'drizzle-orm';
+import { hasText } from './search-text.js';
+import { unitVisible } from './org-units-read.js';
 import { orgUnitAncestors, orgUnitMembers, roleAssignments, users } from './schema.js';
 import { type Database } from './sign-in.js';
 import { unitInScope, type UnitScope } from './unit-scope.js';
@@ -69,7 +70,6 @@ async function peoplePage<D>(
   { holds, held }: { holds: SQL; held: SQL<D[]> },
   { search, after, limit }: PeoplePageOptions,
 ): Promise<UnitPeoplePage<D>> {
-  const pattern = search === undefined ? undefined : containsPattern(search);
   const rows = await db
     .select({
       id: users.id,
@@ -83,9 +83,9 @@ async function peoplePage<D>(
       and(
         eq(users.organisationId, organisationId),
         holds,
-        pattern === undefined
+        search === undefined
           ? undefined
-          : or(ilike(users.displayName, pattern), ilike(users.email, pattern)),
+          : or(hasText(users.displayName, search), hasText(users.email, search)),
         after && afterPerson(organisationId, after),
       ),
     )

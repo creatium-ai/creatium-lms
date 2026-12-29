@@ -3,7 +3,14 @@ export type StopReason =
   'superseded' | 'ended' | 'not_allowed' | 'refused' | 'offline' | 'too_large';
 
 export type PlayerEvent =
-  { event: 'ready' | 'saved' | 'finished' } | { event: 'stopped'; reason: StopReason };
+  | { event: 'ready' }
+  /** `unsaved`: only the earlier part is saved, and what was too much is held back. */
+  /** `waiting`: a part is saved of what could not be sent before, and the rest is on its way. */
+  | { event: 'saved' | 'finished'; unsaved?: true; waiting?: true }
+  /** Work could not be sent and will be tried again; `saved` without `waiting` ends it. */
+  | { event: 'waiting' }
+  /** `unsaved`: work was refused, so the latest of it is not saved. */
+  | { event: 'stopped'; reason: StopReason; unsaved?: true };
 
 const REASONS: Readonly<Record<string, StopReason>> = {
   launch_superseded: 'superseded',

@@ -1,9 +1,10 @@
 'use client';
 
-import type { OrgUnit, OrgUnitList } from '@open-lms/contracts';
+import type { OrgUnit } from '@open-lms/contracts';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Answer } from '../_data/answer';
 import { askData } from '../_data/client';
+import type { UnitPage } from '../_data/unit-page';
 import {
   emptyTree,
   groupOf,
@@ -27,10 +28,10 @@ export interface TreeStore {
   reveal: (unit: OrgUnit) => Promise<void>;
 }
 
-const started = (first: Answer<OrgUnitList>): TreeState =>
+const started = (first: Answer<UnitPage>): TreeState =>
   treeReducer(emptyTree(), loadedAction(TOP, first, false));
 
-function useChanges(first: Answer<OrgUnitList>): Pick<TreeStore, 'state' | 'now' | 'dispatch'> {
+function useChanges(first: Answer<UnitPage>): Pick<TreeStore, 'state' | 'now' | 'dispatch'> {
   const [state, setState] = useState(() => started(first));
   const latest = useRef(state);
   const now = useCallback(() => latest.current, []);
@@ -48,20 +49,21 @@ async function readPage(
   now: TreeStore['now'],
   group: string,
   cursor: string | null,
-): Promise<Answer<OrgUnitList>> {
+): Promise<Answer<UnitPage>> {
   const { edits } = now();
-  const answer = await askData<OrgUnitList>({
+  const answer = await askData<UnitPage>({
     view: 'units',
+    progress: 'true',
     ...(group === TOP ? {} : { parent: group }),
     ...(cursor === null ? {} : { cursor }),
   });
   return now().edits === edits ? answer : readPage(now, group, cursor);
 }
 
-function loadedAction(group: string, answer: Answer<OrgUnitList>, more: boolean): TreeAction {
+function loadedAction(group: string, answer: Answer<UnitPage>, more: boolean): TreeAction {
   if (answer.ok) {
-    const { items, nextCursor } = answer.data;
-    return { type: 'loaded', group, units: items, next: nextCursor, more };
+    const { items, nextCursor, progress } = answer.data;
+    return { type: 'loaded', group, units: items, next: nextCursor, more, progress };
   }
   return answer.problem === 'not_found' && group !== TOP
     ? { type: 'deleted', id: group }
@@ -131,7 +133,7 @@ function useReveal({ now, dispatch }: Changes, load: TreeStore['load']): TreeSto
 }
 
 /** What the tree holds, kept while units are chosen, and the ways to load more of it. */
-export function useTreeStore(first: Answer<OrgUnitList>): TreeStore {
+export function useTreeStore(first: Answer<UnitPage>): TreeStore {
   const { state, now, dispatch } = useChanges(first);
   const load = useLoad({ now, dispatch });
   const reveal = useReveal({ now, dispatch }, load);

@@ -48,6 +48,16 @@ export class GroupsPage {
       .getByRole('tab', { name, exact: true });
   }
 
+  /** The foot of a list: which rows these are, how many go on a page, and the other pages. */
+  pages(list: 'groups' | 'members'): Locator {
+    return this.main.getByRole('navigation', { name: `Pages of ${list}` });
+  }
+
+  async chooseSize(list: 'groups' | 'members', size: string): Promise<void> {
+    await this.pages(list).getByRole('combobox', { name: 'Rows per page' }).click();
+    await this.page.getByRole('option', { name: size, exact: true }).click();
+  }
+
   // The list
 
   get search(): Locator {
@@ -100,6 +110,17 @@ export class GroupsPage {
   /** The link to one member. It covers their whole row. */
   member(name: string): Locator {
     return this.memberResults.getByRole('link', { name });
+  }
+
+  /** The menu at the end of a member's row, for who may be removed. */
+  memberMenu(name: string): Locator {
+    return this.memberResults.getByRole('button', { name: `Options for ${name}` });
+  }
+
+  /** Opens a member's menu and asks to remove them; the question follows. */
+  async askRemove(name: string): Promise<void> {
+    await this.memberMenu(name).click();
+    await this.page.getByRole('menuitem', { name: 'Remove from group' }).click();
   }
 
   /** The control that opens the people picker. */

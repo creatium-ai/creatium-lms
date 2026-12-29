@@ -44,6 +44,18 @@ export const READY = {
   readyAt: new Date(Date.now() - 60 * 60 * 1000),
 } as const;
 
+/** Captions of a ready video, with words of their own for each language. */
+export async function seedCaptions(
+  db: TestDb,
+  organisationId: string,
+  videoId: string,
+  language = 'en',
+): Promise<string> {
+  const vtt = `WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nIn ${language}\n`;
+  await db.insert(schema.videoCaptions).values({ organisationId, videoId, language, vtt });
+  return vtt;
+}
+
 /** Makes a ready file the course's video. */
 export async function seedCourseFile(db: TestDb, organisationId: string, courseId: string) {
   const video = await seedVideo(db, organisationId, courseId, READY);

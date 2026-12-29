@@ -58,6 +58,7 @@ describe('single-SCO package, 4th edition', () => {
               },
               objectiveIds: ['ladder-safety-quiz'],
               maxTimeAllowed: null,
+              completionSetByContent: false,
               hideLmsUi: [],
               children: [],
             },

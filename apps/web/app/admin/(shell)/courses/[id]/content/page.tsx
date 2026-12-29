@@ -21,10 +21,11 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     const abilities = abilitiesOf(me.permissions);
     return <CourseScreen view={view} learners={null} abilities={abilities} mark={null} />;
   }
-  const { id, title, published } = view.course;
+  const { id, title, published, inOrder } = view.course;
   const content = await loadModules(view.course);
   if (content.kind === 'whole') {
     redirect(coursePath(id));
   }
-  return <ContentScreen course={{ id, title, published }} owner={ownerOf(me)} view={content} />;
+  const course = { id, title, published, inOrder };
+  return <ContentScreen course={course} owner={ownerOf(me)} view={content} />;
 });

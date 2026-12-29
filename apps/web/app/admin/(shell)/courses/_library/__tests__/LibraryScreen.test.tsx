@@ -81,6 +81,7 @@ describe('the library', () => {
   it('has a place of its own in the menu, so no tabs', () => {
     show(rows());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Library');
+    expect(screen.getByText('Videos, pages, coaches and roleplays for your courses.')).toBeTruthy();
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 
@@ -174,13 +175,27 @@ describe('the library', () => {
 });
 
 describe('what is assigned on its own', () => {
-  it('is a quiet way from the library, only when there is any', () => {
+  const types = () =>
+    within(screen.getByRole('group', { name: 'Type' }))
+      .getAllByRole('button')
+      .map((pill) => pill.textContent);
+
+  it('is the last of the filters, only when there is any', () => {
     show(rows());
-    expect(screen.queryByRole('link', { name: 'Assigned on their own' })).toBeNull();
+    expect(types()).not.toContain('On their own');
     cleanup();
     renderInTheme(<LibraryScreen view={rows({ rows: [], total: 0 })} hasOwn />);
-    const link = screen.getByRole('link', { name: 'Assigned on their own' });
-    expect(link.getAttribute('href')).toBe(`${HOME}/own`);
+    expect(types().at(-1)).toBe('On their own');
+    expect(screen.queryByRole('link', { name: /on their own/i })).toBeNull();
+  });
+
+  it('opens its own page, with the search that is on', async () => {
+    const { rerender } = renderInTheme(<LibraryScreen view={rows()} hasOwn />);
+    await userEvent.click(button('On their own'));
+    expect(navigation.push).toHaveBeenLastCalledWith(`${HOME}/own`);
+    rerender(<LibraryScreen view={rows({ state: { ...FIRST, q: 'price' } })} hasOwn />);
+    await userEvent.click(button('On their own'));
+    expect(navigation.push).toHaveBeenLastCalledWith(`${HOME}/own?q=price`);
   });
 
   it.each([

@@ -3,7 +3,7 @@
 import { Button, Dialog, Notice, TextField } from '@open-lms/maker-ui';
 import { useEffect, useId, useRef, type JSX } from 'react';
 import * as C from '../_copy/sync';
-import { Copyable } from './Copyable';
+import { Copyable } from '../../../../../_ui/Copyable';
 import * as S from './styles';
 import type { Changes } from './useChanges';
 import { useTokenForm, type TokenForm } from './useTokenForm';

@@ -4,7 +4,7 @@ import { ADMIN_LOOK } from '..';
 
 type Rules = Record<string, unknown>;
 const theme = createMakerTheme(ADMIN_LOOK as object);
-const partOf = (part: 'topbar' | 'shellMain'): Rules =>
+const partOf = (part: 'shell' | 'topbar' | 'shellMain'): Rules =>
   (theme.maker.skin?.[part]?.(theme, {}) ?? {}) as Rules;
 
 /** The height of the logo's tile in the bar, where it stands in the middle. */
@@ -37,6 +37,8 @@ describe('the page of a phone', () => {
     // The fixed part of the room. The phone's own safe area comes on top of it.
     const [, fixed] = /^calc\((\d+)px \+ max\(14px, /.exec(String(room?.scrollMarginBottom)) ?? [];
     expect(Number(fixed)).toBeGreaterThanOrEqual(92);
-    expect(room?.scrollMarginTop).toBeGreaterThanOrEqual(56);
+    const [, window] =
+      Object.entries(partOf('shell')).find(([at]) => at.startsWith('html:has(')) ?? [];
+    expect((window as Rules).scrollPaddingTop).toMatch(/^calc\(56px \+ /);
   });
 });

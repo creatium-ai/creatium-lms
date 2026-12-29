@@ -2,6 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { Button } from '@open-lms/maker-ui';
+import { WARNING } from '../../../../_brand/warning';
 
 const line = 'color-mix(in srgb, currentColor 10%, transparent)';
 
@@ -24,7 +25,7 @@ export const Facts = styled('dl')(({ theme }) => ({
   '& > div': { display: 'flex', justifyContent: 'space-between', gap: 24, padding: '8px 0' },
   '& dt': { minWidth: 0, overflowWrap: 'anywhere', color: theme.maker.text.secondary },
   '& dd': { margin: 0, textAlign: 'right', fontWeight: theme.typography.fontWeightMedium },
-  '& dd[data-tone="bad"]': { color: theme.maker.scale.gold['700'] },
+  '& dd[data-tone="bad"]': { color: WARNING.words },
 }));
 
 export const Heading = styled('h3')(({ theme }) => ({
@@ -36,6 +37,8 @@ export const Heading = styled('h3')(({ theme }) => ({
   fontWeight: 600,
   '& + dl': { paddingTop: 0, borderTop: 0 },
 }));
+
+export const LessonTitle = styled(Heading)({ overflowWrap: 'anywhere' });
 
 export const More = styled(Button)({ '&&': { height: 44, paddingInline: 0 } });
 
@@ -55,6 +58,6 @@ export const Changes = styled('div')(({ theme }) => ({
 
 /** Brown, as everywhere in the admin where something is taken away. */
 export const RemoveButton = styled(Button)(({ theme }) => ({
-  '&&:not(:disabled)': { color: theme.maker.scale.gold['800'] },
+  '&&:not(:disabled)': { color: WARNING.strong },
   [theme.breakpoints.up('sm')]: { '&&': { paddingInline: 0 } },
 }));

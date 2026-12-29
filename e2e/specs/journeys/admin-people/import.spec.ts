@@ -10,7 +10,7 @@ import { PeopleImportPage } from '../../../pages/people-import-page';
 import { PeoplePage } from '../../../pages/people-page';
 
 const REFUSED = "Lines that can't be used";
-const NEEDS_ACCOUNT = /No emails are sent. New people also need a sign-in account/;
+const NEEDS_ACCOUNT = /No invites are sent. New people also need a sign-in account/;
 
 const FILE = [
   'name,email,team,role,phone',
@@ -41,9 +41,11 @@ test.describe('importing people from a CSV file', () => {
 
     await test.step('Import CSV is next to Invite people', async () => {
       await people.openList();
-      await people.button('Import CSV').click();
+      await people.openImport();
       await expect(file.heading('Import people')).toBeVisible();
       await expect(page).toHaveTitle('Import people · Your LMS admin');
+      const drag = file.main.getByText('Drag your file here');
+      await expect(drag).toBeVisible({ visible: !isMobile });
       await expectSound(page);
       if (isMobile) {
         await expectTouchTarget(file.button('Choose a file'), 'choose a file');
@@ -56,8 +58,8 @@ test.describe('importing people from a CSV file', () => {
       await file.button('Download an example file').click();
       const text = await readFile(await (await saved).path(), 'utf8');
       await file.choose(text, 'people-example.csv');
-      await expect(file.counts).toHaveText(['3 new', '0 already here', "0 can't be used"]);
-      await expect(file.button('Import 3 people')).toBeVisible();
+      await expect(file.counts).toHaveText(['4 new', '0 already here', "0 can't be used"]);
+      await expect(file.button('Import 4 people')).toBeVisible();
       await file.button('Choose another file').click();
     });
 
@@ -95,7 +97,7 @@ test.describe('importing people from a CSV file', () => {
         file.main.getByText('1 person was already here. 6 lines were left out.'),
       ).toBeVisible();
       await expect(
-        file.main.getByText(/No emails were sent. Invite them from People/),
+        file.main.getByText(/No invites were sent. Invite them from People/),
       ).toBeVisible();
       await expect(file.button('Download the 6 lines left out')).toBeVisible();
       await expectSound(page);
@@ -106,7 +108,6 @@ test.describe('importing people from a CSV file', () => {
       await file.button('See people').click();
       await people.search.fill('reyes, tomas');
       await expect(people.people).toHaveCount(1);
-      await expect(people.results).toContainText('Added');
       await expect(people.results).toContainText('No invite');
       await expect(people.results).toContainText('Manager');
     });
@@ -175,6 +176,7 @@ test.describe('importing people from a CSV file', () => {
     await signInAs('manager');
     await people.openList();
     await expect(people.button('Import CSV')).toHaveCount(0);
+    await expect(people.button('More ways to add people')).toHaveCount(0);
     await file.open();
     await expect(people.heading('You do not have access to this page')).toBeVisible();
     await expect(file.main.locator('input[type="file"]')).toHaveCount(0);

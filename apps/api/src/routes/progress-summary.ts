@@ -11,6 +11,7 @@ import { shortCache } from '../overview/cache.js';
 import { summaryFor, type SummaryCache } from '../overview/summary.js';
 import { noUnit } from './org-tree-answers.js';
 import { OVERVIEW_KEEP_MS } from './overview.js';
+import { progressSummaryTool, teamProgressTool } from './progress-tools.js';
 
 // Managers of some units only too; each read gets the units they hold.
 const ACCESS = overUnits('progress.read');
@@ -46,6 +47,7 @@ export function registerProgressSummaryRoutes(
     access: ACCESS,
     query: LearningSummaryQuery,
     response: LearningSummary,
+    mcp: progressSummaryTool,
     handler: async ({ scope, query }) => {
       const summary = await summaryFor(db(), cache, scope, query);
       if (!summary) {
@@ -62,6 +64,7 @@ export function registerProgressSummaryRoutes(
     access: ACCESS,
     query: UnitProgressQuery,
     response: UnitProgressList,
+    mcp: teamProgressTool,
     handler: ({ scope, query }) => unitsPage(db(), scope, query),
   });
 }

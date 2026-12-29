@@ -1,5 +1,11 @@
 import { type MailSettingsBody } from '@open-lms/contracts';
-import { findMailSettings, type Database } from '@open-lms/db';
+import {
+  findMailSettings,
+  isMailAsSeen,
+  type Database,
+  type MailSettingsRow,
+  type SeenMail,
+} from '@open-lms/db';
 import { ApiError } from '../../errors.js';
 import { checkedSmtpSettings, MailSettingsError, type SmtpSettings } from '../../mail/settings.js';
 import { INSTALL_KEY_VAR } from '../secrets/install-key.js';
@@ -17,11 +23,34 @@ export function boxOf({ box }: MailAdmin): SecretBox {
   return box;
 }
 
-async function passwordFor(db: Database, mail: MailAdmin, body: MailSettingsBody) {
+/** The message names nobody: after a lost answer it can be the person's own save. */
+export function changedMeanwhile(): ApiError {
+  const message = 'The email settings were changed since you opened them. Look at them again.';
+  return new ApiError('conflict', message, [{ path: 'savedAt', message }]);
+}
+
+export interface MailAsked {
+  body: MailSettingsBody;
+  seen: SeenMail;
+  /** Whether a newer row is what this same request made before. */
+  isSaved?: (row: MailSettingsRow) => boolean;
+}
+
+/** The settings that are saved now, once it is clear that they are those the admin saw. */
+async function settingsSeen(db: Database, { seen, isSaved }: MailAsked) {
+  const row = await findMailSettings(db);
+  if (!isMailAsSeen(row, seen) && !(row && isSaved?.(row))) {
+    throw changedMeanwhile();
+  }
+  return row;
+}
+
+async function passwordFor(db: Database, mail: MailAdmin, asked: MailAsked) {
+  const { body } = asked;
   if (body.password || mail.mailer.server) {
     return { password: body.password || undefined };
   }
-  const row = await findMailSettings(db);
+  const row = await settingsSeen(db, asked);
   if (!row?.sealedPassword) {
     return {};
   }
@@ -37,11 +66,11 @@ async function passwordFor(db: Database, mail: MailAdmin, body: MailSettingsBody
 export async function settingsFor(
   db: Database,
   mail: MailAdmin,
-  body: MailSettingsBody,
+  asked: MailAsked,
 ): Promise<{ settings: SmtpSettings; previous?: string }> {
-  const { password, previous } = await passwordFor(db, mail, body);
+  const { password, previous } = await passwordFor(db, mail, asked);
   try {
-    return { settings: checkedSmtpSettings(smtpOf(body, password)), previous };
+    return { settings: checkedSmtpSettings(smtpOf(asked.body, password)), previous };
   } catch (err) {
     if (err instanceof MailSettingsError && err.field) {
       throw invalid(err.field, err.message);

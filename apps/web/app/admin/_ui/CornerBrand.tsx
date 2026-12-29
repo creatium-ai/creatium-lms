@@ -12,11 +12,13 @@ const Corner = styled('span')(({ theme }) => ({
   gap: 8,
   top: 26,
   left: 32,
+  maxWidth: 160,
   fontSize: 17,
   fontWeight: 700,
   letterSpacing: '-0.02em',
   color: theme.maker.scale.teal['700'],
-  '& img': { display: 'block', height: 20, maxWidth: 160, objectFit: 'contain' },
+  '& img': { display: 'block', height: 20, maxWidth: '100%', objectFit: 'contain' },
+  '& > span': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   // The steps need the whole row there.
   [theme.breakpoints.down('md')]: { display: 'none' },
   [SHORT_SCREEN]: { display: 'none' },
@@ -30,7 +32,7 @@ export const CornerBrand = ({
   logo: string | null;
   brand: EntryBrand;
 }): JSX.Element => (
-  <Corner>
+  <Corner title={(logo ?? brand.picture) ? undefined : brand.name}>
     <BrandName name={brand.name} picture={logo ?? brand.picture} markSize={24} />
   </Corner>
 );

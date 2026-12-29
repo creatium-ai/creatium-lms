@@ -3,15 +3,19 @@
 import { Button, Dialog, Meter } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
+import { readableDate } from '../_course/model';
 import { DUE_COPY } from '../_due/due-copy';
 import { scoreText } from '../_scores/score-words';
 import * as S from './dialog-styles';
+import { DATES_COPY } from './dates-copy';
 import { LEARNERS_COPY as C } from './learners-copy';
+import { LessonHistory } from './LessonHistory';
 import { LessonScores } from './LessonScores';
 import type { LearnerRow } from './model';
 import type { LearnerActions } from './useLearnerActions';
 
 export interface LearnerDialogProps {
+  courseId: string;
   row: LearnerRow;
   /** Left out for someone who only reads. */
   actions?: LearnerActions;
@@ -81,6 +85,9 @@ function Facts({ row }: { row: LearnerRow }): JSX.Element {
       <Fact name={C.due} bad={overdue}>
         {due !== null && overdue ? `${due}, ${C.overdue}` : due}
       </Fact>
+      <Fact name={row.end?.ended ? DATES_COPY.ended : DATES_COPY.ends}>
+        {row.end?.at ? readableDate(row.end.at) : null}
+      </Fact>
       <Fact name={C.lastActive}>
         {lastActiveAt === null ? C.nothingYet : <LocalDate iso={lastActiveAt} />}
       </Fact>
@@ -92,8 +99,15 @@ function Facts({ row }: { row: LearnerRow }): JSX.Element {
   );
 }
 
+function changeWords({ own, end }: LearnerRow): string {
+  if (own === undefined) {
+    return DATES_COPY.changeEnd;
+  }
+  return end === undefined ? DUE_COPY.change : DATES_COPY.changeDates;
+}
+
 /** Each closes the dialog first: a question, a form or a message on the page comes next. */
-function Changes(props: Required<LearnerDialogProps>): JSX.Element {
+function Changes(props: Required<Omit<LearnerDialogProps, 'courseId'>>): JSX.Element {
   const { row, actions, onClose } = props;
   const leaveTo = (next: (row: LearnerRow) => void) => () => {
     onClose();
@@ -108,9 +122,9 @@ function Changes(props: Required<LearnerDialogProps>): JSX.Element {
   }
   return (
     <S.Changes>
-      {row.own ? (
+      {row.own || row.end ? (
         <Button variant="secondary" onClick={leaveTo(actions.changeDue)}>
-          {DUE_COPY.change}
+          {changeWords(row)}
         </Button>
       ) : null}
       <S.RemoveButton variant="tertiary" onClick={leaveTo(actions.start)}>
@@ -121,7 +135,12 @@ function Changes(props: Required<LearnerDialogProps>): JSX.Element {
 }
 
 /** One learner of the course: how they are doing, and what can be changed. */
-export function LearnerDialog({ row, actions, onClose }: LearnerDialogProps): JSX.Element {
+export function LearnerDialog({
+  courseId,
+  row,
+  actions,
+  onClose,
+}: LearnerDialogProps): JSX.Element {
   return (
     <Dialog
       open
@@ -134,6 +153,7 @@ export function LearnerDialog({ row, actions, onClose }: LearnerDialogProps): JS
       <div>
         <Facts row={row} />
         <LessonScores scores={row.scores} />
+        <LessonHistory key={row.key} courseId={courseId} row={row} />
       </div>
     </Dialog>
   );

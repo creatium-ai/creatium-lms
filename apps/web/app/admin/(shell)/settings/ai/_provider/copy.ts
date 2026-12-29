@@ -6,7 +6,8 @@ import {
   type AiProviderState,
   type SavedAiKey,
 } from '@open-lms/contracts';
-import type { AiField, AiProviderFailure } from './change';
+import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
+import type { AiField, AiProviderFailure, Stopped } from './change';
 
 export const TITLE = 'AI provider';
 export const FACT = 'AI features use your own account at one of these providers.';
@@ -62,10 +63,23 @@ export const CHECKED: Readonly<Record<AiCheckResult['result'], string>> = {
 const FAILED = 'That did not work. Reload to see what is saved now.';
 export const FAILURES: Readonly<Record<AiProviderFailure['kind'], string>> = {
   invalid: 'Check the fields marked above.',
+  key_refused:
+    'The provider refused this key, so it was not saved. Check that it is whole and still active.',
   refused: 'You were signed out, or may no longer change this.',
   stale: 'Something changed since you opened this page. Reload to see it.',
+  unreachable: UNSURE_MESSAGE,
+  too_many: 'That is a lot of checks in a short time. Wait a minute, then try again.',
   failed: FAILED,
 };
+
+const STOPPED: Readonly<Record<Stopped, string>> = {
+  save: 'Nothing was saved. You now see what is saved: press Save to use what you typed instead.',
+  check: 'Nothing was checked. You now see what is saved: check again if you still want to.',
+  remove: 'It was not removed. You now see what is saved.',
+};
+/** Who changed it is not known: a save whose answer was lost changes the key too. */
+export const movedText = (what: Stopped): string =>
+  `What is saved here was changed after you opened this page. It may have been you, if an answer was lost. ${STOPPED[what]}`;
 
 export const removeCopy = (provider: AiProviderId, isInUse: boolean) => ({
   title: `Remove the ${nameOf(provider)} key?`,

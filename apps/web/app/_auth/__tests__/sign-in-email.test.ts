@@ -214,6 +214,18 @@ describe('a sign-in that started on a company page', () => {
     },
   );
 
+  it('names the company of an invite, whose page to land on says none', async () => {
+    const form = { email: 'ada@example.test', returnTo: '/invite/abc/join' };
+    const actionFor = async (company: string) =>
+      /action="([^"]*)"/.exec(await (await send({ ...form, company })).text())?.[1];
+    expect(await actionFor('north-1')).toBe(KEYCLOAK);
+    vi.stubEnv('COMPANY_ADDRESSES', 'true');
+    expect(await actionFor('north-1')).toBe(`${KEYCLOAK}?${COMPANY}`);
+    for (const wrong of ['', 'North_1', '//evil.example', 'admin']) {
+      expect(await actionFor(wrong)).toBe(KEYCLOAK);
+    }
+  });
+
   it.each([
     ['the admin area', '/admin/people', 'true'],
     ['the home page', '/', 'true'],

@@ -34,7 +34,7 @@
   white-space: nowrap;
   background: none;
   border: 0;
-  border-radius: 99px;
+  border-radius: var(--button-large);
 }
 
 .ask:hover,
@@ -75,7 +75,7 @@
 .head b {
   flex: 1;
   overflow: hidden;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   color: var(--teal);
   text-overflow: ellipsis;
@@ -89,12 +89,12 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0 8px;
-  font-size: 13px;
+  font-size: 14px;
   white-space: nowrap;
   color: var(--teal);
   background: none;
   border: 0;
-  border-radius: 99px;
+  border-radius: var(--button-large);
 }
 
 .head a:hover,
@@ -148,8 +148,8 @@
   position: relative;
   flex: 1;
   padding: 12px;
-  font-size: 15px;
-  line-height: 20px;
+  font-size: 16px;
+  line-height: 22px;
   color: var(--ink-soft);
   text-align: center;
 }

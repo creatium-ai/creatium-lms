@@ -3,7 +3,14 @@ import { useRef } from 'react';
 import { findAudiencesAction } from '../_actions/actions';
 import type { Audience } from '../_actions/assign';
 import { describe } from './assign-copy';
-import { FIRST_PAGE, placesFor, takePage, withAnswer, type PageStart } from './audience-pages';
+import {
+  FIRST_OF_TEAMS,
+  FIRST_PAGE,
+  placesFor,
+  takePage,
+  withAnswer,
+  type PageStart,
+} from './audience-pages';
 
 const optionOf = (audience: Audience): SelectOption => ({
   value: audience.id,
@@ -11,15 +18,19 @@ const optionOf = (audience: Audience): SelectOption => ({
   description: describe(audience),
 });
 
-/** Groups and teams in one list, page by page, keeping each so the one picked can be used. */
-export function useAudiencePages(): {
+/**
+ * Groups and teams in one list, page by page, keeping each so the one picked can be used. Teams
+ * alone without `groups`.
+ */
+export function useAudiencePages({ groups = true } = {}): {
   loadPage: (request: RemotePageRequest) => Promise<RemotePage>;
   found: (id: string) => Audience | undefined;
 } {
   const seen = useRef(new Map<string, Audience>());
   const starts = useRef(new Map<string, PageStart>());
   const loadPage = async ({ query, page, pageSize }: RemotePageRequest): Promise<RemotePage> => {
-    const start = (page > 1 && starts.current.get(`${page}:${query}`)) || FIRST_PAGE;
+    const first = groups ? FIRST_PAGE : FIRST_OF_TEAMS;
+    const start = (page > 1 && starts.current.get(`${page}:${query}`)) || first;
     const asked = placesFor(start, pageSize);
     const answer = await findAudiencesAction(query, asked);
     if (answer.kind === 'failed') {

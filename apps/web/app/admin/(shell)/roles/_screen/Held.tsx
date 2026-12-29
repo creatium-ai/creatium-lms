@@ -7,8 +7,8 @@ import { NO, READ, YES, type Level } from '../_copy/matrix';
 import * as S from './styles';
 import { Tag } from './Tag';
 
-/** A tick, "Read", or a dash. `inWords` writes "No" where no column heading explains a dash. */
-export function Held({ level, inWords }: { level: Level; inWords?: boolean }): JSX.Element {
+/** A tick, "Read", or a dash. */
+export function Held({ level }: { level: Level }): JSX.Element {
   if (level === 'read') {
     return <Tag>{READ}</Tag>;
   }
@@ -20,9 +20,7 @@ export function Held({ level, inWords }: { level: Level; inWords?: boolean }): J
       </S.Mark>
     );
   }
-  return inWords ? (
-    <S.Muted>{NO}</S.Muted>
-  ) : (
+  return (
     <S.NoMark>
       <span aria-hidden="true">-</span>
       <VisuallyHidden>{NO}</VisuallyHidden>

@@ -2,8 +2,7 @@
 
 import type { Person } from '@open-lms/contracts';
 import { useState, type JSX } from 'react';
-import { TouchButton } from '../../../_ui/TouchButton';
-import { AccountSection } from './AccountSection';
+import { AccountCard, StatusSection } from './AccountSection';
 import { GroupsSection } from './GroupsSection';
 import * as L from './layout';
 import type { PersonGroupsView } from './person-groups';
@@ -11,6 +10,7 @@ import { RolesDialog } from './RolesDialog';
 import { RolesSection } from './RolesSection';
 import type { Abilities, Viewer } from './rules';
 import type { TeamRolesView } from './team-roles';
+import { TeamsSection } from './TeamsSection';
 import type { Outcome, PersonChanges } from './usePersonChanges';
 
 export interface SideCardProps {
@@ -33,23 +33,24 @@ function useRolesDialog({ outcome }: PersonChanges) {
   return { open, unseen: !open && outcome !== seen, show: () => setOpen(true), close };
 }
 
-/** What a person is here: their roles, groups and account, and the ways to change them. */
+/** What a person is here: their roles, teams, groups and account, and the ways to change them. */
 export function SideCard(props: SideCardProps): JSX.Element {
   const { person, viewer, abilities, changes, teamRoles, groups } = props;
   const { open, unseen, show, close } = useRolesDialog(changes);
   const canManage = abilities.canManageRoles;
   return (
-    <L.Side>
-      <RolesSection {...{ person, canManage, changes, unseen, teamRoles }} />
-      {groups ? <GroupsSection view={groups} /> : null}
-      <AccountSection {...{ person, abilities, changes }}>
-        {canManage ? (
-          <TouchButton variant="secondary" onClick={show}>
-            Change roles
-          </TouchButton>
-        ) : null}
-      </AccountSection>
+    <L.SideColumn>
+      <L.Side>
+        <RolesSection
+          {...{ person, changes, unseen, teamRoles }}
+          onChange={canManage ? show : null}
+        />
+        {person.teams ? <TeamsSection teams={person.teams} /> : null}
+        {groups ? <GroupsSection view={groups} /> : null}
+        <StatusSection person={person} canDownload={abilities.canDownloadData} />
+      </L.Side>
+      <AccountCard {...{ person, abilities, changes }} />
       {canManage ? <RolesDialog {...{ person, viewer, changes, open }} onClose={close} /> : null}
-    </L.Side>
+    </L.SideColumn>
   );
 }

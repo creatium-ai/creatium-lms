@@ -1,0 +1,47 @@
+'use client';
+
+import { styled } from '@mui/material/styles';
+import { Tool } from './tool-styles';
+import { glass, NARROW, ring, TARGET, TOUCH } from './write-styles';
+
+/** Beside the line where there is room, and at its start on a narrow sheet. */
+export const Plus = styled(Tool)({
+  position: 'absolute',
+  insetInlineStart: -(TARGET + 12),
+  marginTop: -TARGET / 2,
+  [NARROW]: { insetInlineStart: 0 },
+});
+
+export const Menu = styled('div')(({ theme }) => ({
+  ...glass(theme),
+  position: 'absolute',
+  insetInline: 0,
+  zIndex: 1,
+  display: 'grid',
+  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+  gap: 4,
+  padding: 8,
+  borderColor: theme.maker.scale.gold['200'],
+  borderRadius: 16,
+  // Under the bar, which stays over the page while it moves.
+  scrollMarginBlock: '140px 16px',
+}));
+
+export const Choice = styled('button')(({ theme }) => ({
+  ...theme.typography.label,
+  display: 'grid',
+  justifyItems: 'center',
+  gap: 6,
+  minWidth: 0,
+  minHeight: TOUCH,
+  padding: '14px 2px 11px',
+  border: 0,
+  borderRadius: 10,
+  background: 'transparent',
+  color: theme.maker.text.primary,
+  cursor: 'pointer',
+  '& svg': { width: 24, height: 24, color: theme.maker.scale.teal['600'] },
+  '&:hover': { background: theme.maker.surface.overlay },
+  '&[aria-selected="true"]': { background: theme.maker.scale.teal['50'] },
+  ...ring(theme),
+}));

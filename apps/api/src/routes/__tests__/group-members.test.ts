@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ErrorBody,
@@ -7,6 +8,7 @@ import {
   GroupsOfPersonPage,
   type Group,
 } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import {
   as,
@@ -18,6 +20,7 @@ import {
   seedGroup,
   type Writer,
 } from '../../__tests__/groups.js';
+import { encodeMemberCursor } from '../../groups/cursor.js';
 import { type Principal } from '../../auth/principal.js';
 
 const RULE: Writer = { source: 'rule', sourceId: 'r-1' };
@@ -287,7 +290,7 @@ describe('GET /groups/:id/members', () => {
     const page = await members('?limit=3');
     const held = Buffer.from(page.nextCursor ?? '', 'base64url').toString('utf8');
     expect(idsOf(page).at(-1)).toBe(ids.nameless);
-    expect(held).toBe(JSON.stringify([ids.nameless]));
+    expect(held).toContain(ids.nameless);
     expect(held).not.toContain('mina');
   });
 
@@ -333,18 +336,48 @@ describe('GET /groups/:id/members', () => {
     const leftGroup = await seedGroup(t, org);
     const left = await seedPerson(t.db, org, { displayName: 'Left' });
     const stays = await seedPerson(t.db, org, { displayName: 'Stays' });
-    await hold(t, { organisationId: org, groupId: leftGroup, userId: stays });
-    const cursor = Buffer.from(JSON.stringify([left])).toString('base64url');
+    for (const userId of [left, stays]) {
+      await hold(t, { organisationId: org, groupId: leftGroup, userId });
+    }
+    const path = `/groups/${leftGroup}/members?limit=1`;
+    const first = GroupMembersPage.parse((await as(t, boss).get(path)).body);
+    await as(t, boss)
+      .post(`/groups/${leftGroup}/members/remove`)
+      .send({ personIds: [left] });
 
-    const res = await as(t, boss).get(`/groups/${leftGroup}/members?cursor=${cursor}`);
+    const res = await as(t, boss).get(`${path}&cursor=${first.nextCursor}`);
 
     expect(idsOf(GroupMembersPage.parse(res.body))).toEqual([stays]);
   });
 
+  it.each(['Aaron', 'Zoe'])(
+    'refuses to go on after a person who is now called %s, as others would be left out or come twice',
+    async (displayName) => {
+      const renamedGroup = await seedGroup(t, org);
+      const people: string[] = [];
+      for (const name of ['Bea', 'Mia', 'Tom']) {
+        people.push(await seedPerson(t.db, org, { displayName: name }));
+        await hold(t, { organisationId: org, groupId: renamedGroup, userId: people.at(-1)! });
+      }
+      const path = `/groups/${renamedGroup}/members?limit=2`;
+      const first = GroupMembersPage.parse((await as(t, boss).get(path)).body);
+      await t.db.update(schema.users).set({ displayName }).where(eq(schema.users.id, people[1]));
+
+      const res = await as(t, boss).get(`${path}&cursor=${first.nextCursor}`);
+
+      expect(res.status).toBe(400);
+      expect(ErrorBody.parse(res.body).error.details).toEqual([
+        { path: 'query.cursor', message: 'This cursor no longer points into the list' },
+      ]);
+    },
+  );
+
   it('refuses a cursor of a person of another organisation like one of nobody, with 400', async () => {
-    const cursorOf = (id: string) => Buffer.from(JSON.stringify([id])).toString('base64url');
+    const cursorOf = (id: string) => encodeMemberCursor({ id, sortName: 'someone' });
     const path = `/groups/${groupId}/members?cursor=`;
-    const foreign = await as(t, boss).get(path + cursorOf(await person(orgB)));
+    // The mark is the right one, so only the organisation is in the way.
+    const theirs = await seedPerson(t.db, orgB, { displayName: 'Someone' });
+    const foreign = await as(t, boss).get(path + cursorOf(theirs));
     const nobody = await as(t, boss).get(path + cursorOf(crypto.randomUUID()));
 
     expect(foreign.status).toBe(400);

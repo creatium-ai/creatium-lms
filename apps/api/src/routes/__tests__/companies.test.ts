@@ -17,6 +17,7 @@ let t: OpenTestDb;
 let organisationId: string;
 const PHOTO = Buffer.from([0xff, 0xd8, 0xff, 7]);
 let version: string;
+let iconVersion: string;
 let photoVersion: string;
 
 beforeAll(async () => {
@@ -36,6 +37,11 @@ beforeAll(async () => {
     .values({ organisationId, bytes: LOGO, contentType: 'image/png' })
     .returning();
   version = logo.version;
+  const [icon] = await t.db
+    .insert(schema.brandIcons)
+    .values({ organisationId, bytes: LOGO, contentType: 'image/png' })
+    .returning();
+  iconVersion = icon.version;
   await t.db
     .insert(schema.learnerBackgrounds)
     .values({ organisationId, bytes: Buffer.from('private'), contentType: 'image/jpeg' });
@@ -84,11 +90,12 @@ it.each([undefined, 'false', '1', 'TRUE'])('registers no company routes for %s',
   await get(server, `${ADDRESS}/logo`, 404);
 });
 
-it('adds only three public reads and describes them in the API document', () => {
+it('adds only four public reads and describes them in the API document', () => {
   const routes = companyRoutes(app('true'));
   expect(routes).toEqual([
     { method: 'get', path: '/companies/:slug', access: 'public' },
     { method: 'get', path: '/companies/:slug/logo', access: 'public' },
+    { method: 'get', path: '/companies/:slug/icon', access: 'public' },
     { method: 'get', path: '/companies/:slug/sign-in', access: 'public' },
   ]);
   expect(buildApiDocument(routes).problems).toEqual([]);
@@ -101,10 +108,16 @@ it('shows only the name, colours and picture versions, with each picture read se
     name: 'Green Hill',
     look: LOOK,
     logo: { version },
+    icon: { version: iconVersion },
     signIn: { version: photoVersion },
   });
   const logo = await get(server, `${ADDRESS}/logo`, 200);
   expect(logo).toEqual({ version, contentType: 'image/png', data: LOGO.toString('base64') });
+  expect(await get(server, ADDRESS + '/icon', 200)).toEqual({
+    version: iconVersion,
+    contentType: 'image/png',
+    data: LOGO.toString('base64'),
+  });
   const photo = await get(server, `${ADDRESS}/sign-in`, 200);
   expect(photo).toEqual({
     version: photoVersion,
@@ -124,20 +137,21 @@ it('keeps the signed-in organisation when its learner visits another company add
     name: 'Green Hill',
     look: LOOK,
     logo: { version },
+    icon: { version: iconVersion },
     background: { version: expect.any(String) },
     signIn: { version: photoVersion },
     adminHome: { version: expect.any(String) },
     theme: null,
   });
   const other = await get(server, '/companies/blue-lake', 200);
-  expect(other).toEqual({ name: 'Blue Lake', look: null, logo: null, signIn: null });
+  expect(other).toEqual({ name: 'Blue Lake', look: null, logo: null, icon: null, signIn: null });
   expect(await get(server, '/me/brand', 200)).toEqual(mine);
 });
 
 it('keeps a second company with no branding separate', async () => {
   const server = app('true');
   const page = await get(server, '/companies/blue-lake', 200);
-  expect(page).toEqual({ name: 'Blue Lake', look: null, logo: null, signIn: null });
+  expect(page).toEqual({ name: 'Blue Lake', look: null, logo: null, icon: null, signIn: null });
   await get(server, '/companies/blue-lake/logo', 404);
   await get(server, '/companies/blue-lake/sign-in', 404);
 });
@@ -157,7 +171,7 @@ it('answers every missing, malformed or reserved address like any other missing 
     'x'.repeat(80),
   ];
   for (const slug of slugs) {
-    for (const suffix of ['', '/logo', '/sign-in']) {
+    for (const suffix of ['', '/logo', '/icon', '/sign-in']) {
       const res = await missing(`/companies/${slug}${suffix}`);
       expect(res).toEqual(reference);
     }
@@ -176,7 +190,7 @@ it('hides a closed company’s pictures as if the company were not there', async
     .insert(schema.signInPictures)
     .values({ organisationId: closed[0].id, bytes: PHOTO, contentType: 'image/jpeg' });
   const reference = await get(server, '/companies/absent/sign-in', 404);
-  for (const suffix of ['', '/logo', '/sign-in']) {
+  for (const suffix of ['', '/logo', '/icon', '/sign-in']) {
     expect(await get(server, `/companies/old-mill${suffix}`, 404)).toEqual(reference);
   }
 });
@@ -195,4 +209,12 @@ it('still answers a real company after a stranger has tried many names', async (
     await get(server, `/companies/guess-${i}`, 404);
   }
   await get(server, ADDRESS, 200);
+});
+
+it('says that a company has its own sign-in only where Google is set up', async () => {
+  await t.db.insert(schema.signInServices).values({ alias: 'sso-green-hill', organisationId });
+  expect(await get(app('true'), ADDRESS, 200)).not.toHaveProperty('ownSignIn');
+  vi.stubEnv('GOOGLE_CLIENT_ID', 'client');
+  vi.stubEnv('GOOGLE_CLIENT_SECRET', 'secret');
+  expect(await get(app('true'), ADDRESS, 200)).toHaveProperty('ownSignIn', true);
 });

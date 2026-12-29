@@ -3,6 +3,8 @@ import type { HTMLAttributes, ReactNode, Ref } from 'react';
 export interface ToggleGroupOption {
   value: string;
   label: ReactNode;
+  /** Drawn in place of the label, which then only names the option. Give every option one, or none. */
+  icon?: ReactNode;
 }
 
 export interface ToggleGroupProps extends Omit<

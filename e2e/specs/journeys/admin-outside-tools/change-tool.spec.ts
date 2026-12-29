@@ -3,6 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import { courseRequests } from '../../../helpers/courses-api';
 import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { atEverySize } from '../../../helpers/every-size';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -59,10 +60,12 @@ test('a course people are enrolled in gets another tool after a question', async
   await expect(opens).toHaveText(OLD);
   const patches = async () =>
     (await courseRequests(request, token)).filter((line) => line === `PATCH /courses/${id}`);
+  await courses.openMore();
   if (isMobile) {
-    await expectTouchTarget(courses.button(CHANGE), CHANGE);
+    await expectTouchTarget(courses.more, 'More');
+    await expectTouchTarget(courses.courseAction(CHANGE), CHANGE);
   }
-  await courses.button(CHANGE).click();
+  await courses.chooseCourseAction(CHANGE);
   await expect(tool(page)).toContainText(OLD);
   await chooseNew(page);
   await expect(link(page)).toHaveValue('');
@@ -77,16 +80,20 @@ test('a course people are enrolled in gets another tool after a question', async
 
   await save(page).click();
   await question(page).getByRole('button', { name: CHANGE }).click();
-  await expectClearOfTabs(courses.details.getByRole('status').filter({ hasText: DONE }));
+  await expectClearOfTabs(courses.messages.getByRole('status').filter({ hasText: DONE }));
   await expect(opens).toHaveText(NEW);
   expect(await patches()).toHaveLength(1);
   await expectSound(page);
 
   await page.reload();
   await courses.openTab('Details');
-  await courses.button(CHANGE).click();
+  await courses.chooseCourseAction(CHANGE);
   await expect(tool(page)).toContainText(NEW);
 });
+
+/** The page reads itself again after a save. A reload before that would cancel the request. */
+const nextRead = (page: Page) =>
+  page.waitForEvent('requestfinished', (request) => /[?&]_rsc=/.test(request.url()));
 
 test('nothing is asked for a draft without people, or for another link in the same tool', async ({
   page,
@@ -95,25 +102,53 @@ test('nothing is asked for a draft without people, or for another link in the sa
 }) => {
   const token = await signInAs('it-admin');
   const { courses } = await opened({ page, request, token });
-  await courses.button(CHANGE).click();
+  await courses.chooseCourseAction(CHANGE);
   await chooseNew(page);
+  const isRead = nextRead(page);
   await save(page).click();
   await expect(courses.main.getByText(DONE)).toBeVisible();
+  await isRead;
 
   const enrolled = await opened({ page, request, token }, [FIXTURES.plain]);
-  await enrolled.courses.button(CHANGE).click();
+  await enrolled.courses.chooseCourseAction(CHANGE);
   await link(page).fill('part two');
   await save(page).click();
   await expect(form(page)).toContainText('Enter a full web address that starts with https://.');
   await expectSound(page);
   await link(page).fill('https://quiz.example.org/part-2');
+  const isReadAgain = nextRead(page);
   await save(page).click();
   await expect(courses.main.getByText(DONE)).toBeVisible();
+  await isReadAgain;
   await page.reload();
   await courses.openTab('Details');
-  await courses.button(CHANGE).click();
+  await courses.chooseCourseAction(CHANGE);
   await expect(tool(page)).toContainText(OLD);
   await expect(link(page)).toHaveValue('https://quiz.example.org/part-2');
+});
+
+test('a copy made without an answer is not opened as the copy of what the course is by now', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const token = await signInAs('it-admin');
+  const { courses } = await opened({ page, request, token });
+  const opens = courses.details.locator('dt:text-is("Outside tool") + dd');
+  const answerAgain = await loseAnswers(page, new URL(page.url()).pathname);
+  await courses.chooseCourseAction('Copy course');
+  await expect(courses.main.getByText(/could not be reached/)).toBeVisible();
+  await answerAgain();
+
+  await courses.chooseCourseAction(CHANGE);
+  await chooseNew(page);
+  await save(page).click();
+  await expect(opens).toHaveText(NEW);
+  await courses.chooseCourseAction('Copy course');
+  await expect(courses.heading('Copy of Practice call')).toBeVisible();
+  await expect(courses.main.getByText(/This is your copy/)).toBeVisible();
+  await courses.openTab('Details');
+  await expect(opens).toHaveText(NEW);
 });
 
 test('a course that opens something else has no tool to change', async ({ page, signInAs }) => {
@@ -121,8 +156,9 @@ test('a course that opens something else has no tool to change', async ({ page, 
   await signInAs('admin');
   await courses.openCourse(COURSES.link);
   await courses.openTab('Details');
-  await expect(courses.button('Delete course')).toBeVisible();
-  await expect(courses.button(CHANGE)).toHaveCount(0);
+  await courses.openMore();
+  await expect(courses.courseAction('Delete course')).toBeVisible();
+  await expect(courses.courseAction(CHANGE)).toHaveCount(0);
 });
 
 test('the form and the question fit every size', async ({ page, signInAs, request }) => {
@@ -130,9 +166,10 @@ test('the form and the question fit every size', async ({ page, signInAs, reques
   const token = await signInAs('it-admin');
   const { courses } = await opened({ page, request, token }, [FIXTURES.plain]);
   await atEverySize(page, async () => {
-    await expect(courses.button(CHANGE)).toBeVisible();
+    await courses.openMore();
+    await expect(courses.courseAction(CHANGE)).toBeVisible();
   });
-  await courses.button(CHANGE).click();
+  await courses.chooseCourseAction(CHANGE);
   await atEverySize(page, async () => {
     await expect(link(page)).toBeInViewport({ ratio: 1 });
     await expect(save(page)).toBeInViewport({ ratio: 1 });

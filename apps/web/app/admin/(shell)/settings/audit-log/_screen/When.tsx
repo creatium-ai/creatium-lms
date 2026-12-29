@@ -11,6 +11,7 @@ const hereToday = shapeOf(TIME);
 const hereThisYear = shapeOf(DAY);
 const here = shapeOf(FULL);
 const utc = shapeOf({ ...FULL, timeZone: 'UTC' });
+const utcTime = shapeOf({ ...TIME, timeZone: 'UTC' });
 
 function shapeFor(moment: Date, now: Date): Intl.DateTimeFormat {
   if (moment.toDateString() === now.toDateString()) {
@@ -32,4 +33,12 @@ export function useWhen(at: string): string {
 /** The same, for a machine to read too. */
 export function When({ at }: { at: string }): JSX.Element {
   return <time dateTime={at}>{useWhen(at)}</time>;
+}
+
+/** Only the time, for a record that stands under its day. */
+export function ClockTime({ at }: { at: string }): JSX.Element {
+  const isClient = useIsClient();
+  const moment = new Date(at);
+  const text = isClient ? hereToday.format(moment) : `${utcTime.format(moment)} UTC`;
+  return <time dateTime={at}>{text}</time>;
 }

@@ -12,6 +12,8 @@ export const RadioList = styled('div')(({ theme }) => ({
     flexWrap: 'wrap',
     columnGap: theme.maker.space.lg,
   },
+  // The room between the rows goes into the rows, so no tap falls between two.
+  '@media (pointer: coarse)': { rowGap: 0 },
 }));
 
 export const RadioItem = styled('button')(({ theme }) => ({
@@ -25,6 +27,7 @@ export const RadioItem = styled('button')(({ theme }) => ({
   borderRadius: theme.maker.corner.controlXs,
   '&:focus-visible': focusRing(theme),
   '&[aria-disabled="true"]': { cursor: 'default', color: theme.maker.text.disabled },
+  '@media (pointer: coarse)': { minWidth: 44, minHeight: 44, paddingBlock: theme.maker.space.sm },
 }));
 
 function dotStates(theme: Theme): CSSObject {

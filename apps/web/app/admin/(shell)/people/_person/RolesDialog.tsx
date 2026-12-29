@@ -1,32 +1,31 @@
 'use client';
 
 import type { Person, Role } from '@open-lms/contracts';
-import { Button, ConfirmDialog, Dialog, Switch } from '@open-lms/maker-ui';
+import { ArrowRightIcon, Button, Dialog, Switch } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import { nameOf } from '../_copy/people';
 import { ROLE_BLOCK_COPY } from '../_copy/reasons';
-import {
-  andTheirInvite,
-  describeRole,
-  giveRoleMessage,
-  roleLabel,
-  rolesShown,
-  sourcesNote,
-} from '../_copy/roles';
+import { describeRole, roleLabel, rolesShown, sourcesNote } from '../_copy/roles';
+import { ActionLink } from '../../../_ui/parts';
+import { unitManagersHref } from '../../roles/_state/address';
 import { ActionMessage } from './ActionMessage';
 import { HeldRole, sourcesOf, unknownRoles } from './HeldRole';
+import { RoleQuestion, type RoleChange } from './RoleQuestion';
 import { roleBlocked, type RoleBlock, type Viewer } from './rules';
 import * as S from './styles';
 import type { PersonChanges } from './usePersonChanges';
 
 const DESCRIPTION = 'They apply across the whole organization. A person can have more than one.';
 
+/** Those are given for one team at a time, on a page of their own. */
+const OVER_TEAMS = 'Change roles over teams';
+
 interface RoleRowProps {
   person: Person;
   viewer: Viewer;
   role: Role;
   changes: PersonChanges;
-  onGive: (role: Role) => void;
+  onAsk: (change: RoleChange) => void;
 }
 
 /** Why the switch is off, or what else gives the role. */
@@ -47,19 +46,14 @@ function describedWith(role: Role, note: string | null): ReactNode {
   );
 }
 
-function RoleRow({ person, viewer, role, changes, onGive }: RoleRowProps): JSX.Element {
+function RoleRow({ person, viewer, role, changes, onAsk }: RoleRowProps): JSX.Element {
   const held = sourcesOf(person, role).length > 0;
   const block = roleBlocked(viewer, person, role);
   const note = noteFor(person, role, block);
   const toggle = (on: boolean): void => {
     // Still focusable while another change is on its way, so the keyboard does not lose its place.
-    if (changes.pending !== null) {
-      return;
-    }
-    if (on) {
-      onGive(role);
-    } else {
-      void changes.run({ kind: 'remove_role', role });
+    if (changes.pending === null) {
+      onAsk({ kind: on ? 'give_role' : 'remove_role', role });
     }
   };
   return (
@@ -77,37 +71,6 @@ function RoleRow({ person, viewer, role, changes, onGive }: RoleRowProps): JSX.E
   );
 }
 
-interface GiveDialogProps {
-  person: Person;
-  /** The role being asked about; kept while the dialog closes so its words do not change. */
-  role: Role | null;
-  open: boolean;
-  changes: PersonChanges;
-  onClose: () => void;
-}
-
-/** Giving a role widens what a person may do, so it is confirmed. Removing one is not. */
-function GiveDialog({ person, role, open, changes, onClose }: GiveDialogProps): JSX.Element | null {
-  if (role === null) {
-    return null;
-  }
-  const give = async (): Promise<void> => {
-    await changes.run({ kind: 'give_role', role });
-    onClose();
-  };
-  return (
-    <ConfirmDialog
-      open={open}
-      title={`Give ${nameOf({ name: person.displayName, email: person.email })} the ${roleLabel(role)} role?`}
-      message={andTheirInvite(giveRoleMessage(role), person)}
-      confirmLabel="Give role"
-      loading={changes.pending !== null}
-      onClose={onClose}
-      onConfirm={() => void give()}
-    />
-  );
-}
-
 /** Whether the last change was about this role: its answer is said on the role's own row. */
 function isAnswered({ outcome }: PersonChanges, role: Role): boolean {
   const action = outcome?.action;
@@ -120,10 +83,10 @@ interface ManagedRolesProps {
   changes: PersonChanges;
 }
 
-/** A switch for each role. Every change is made at once, with its answer under the switch. */
+/** A switch for each role. Every change is asked about, with its answer under the switch. */
 function ManagedRoles({ person, viewer, changes }: ManagedRolesProps): JSX.Element {
-  const [asked, setAsked] = useState<{ role: Role | null; open: boolean }>({
-    role: null,
+  const [asked, setAsked] = useState<{ change: RoleChange | null; open: boolean }>({
+    change: null,
     open: false,
   });
   const roles = rolesShown(
@@ -139,16 +102,16 @@ function ManagedRoles({ person, viewer, changes }: ManagedRolesProps): JSX.Eleme
             viewer={viewer}
             role={role}
             changes={changes}
-            onGive={(wanted) => setAsked({ role: wanted, open: true })}
+            onAsk={(change) => setAsked({ change, open: true })}
           />
         ))}
         {unknownRoles(person).map((role) => (
           <HeldRole key={role} person={person} role={role} />
         ))}
       </S.RoleList>
-      <GiveDialog
+      <RoleQuestion
         person={person}
-        role={asked.role}
+        change={asked.change}
         open={asked.open}
         changes={changes}
         onClose={() => setAsked((current) => ({ ...current, open: false }))}
@@ -174,6 +137,10 @@ export function RolesDialog({ open, onClose, ...roles }: RolesDialogProps): JSX.
       actions={<Button onClick={onClose}>Done</Button>}
     >
       <ManagedRoles {...roles} />
+      <ActionLink href={unitManagersHref(null)}>
+        {OVER_TEAMS}
+        <ArrowRightIcon />
+      </ActionLink>
     </Dialog>
   );
 }

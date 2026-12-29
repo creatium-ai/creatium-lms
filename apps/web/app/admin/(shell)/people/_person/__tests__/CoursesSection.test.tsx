@@ -14,6 +14,7 @@ const HALF: PersonCourseRow = {
   state: 'in_progress',
   share: 0.5,
   scores: [],
+  draft: false,
 };
 const card = () => within(screen.getByRole('region', { name: 'Courses' }));
 
@@ -33,7 +34,7 @@ describe('the courses on a person\u2019s page', () => {
     );
     expect(card().getByText('No courses yet.')).toBeTruthy();
     rerender(<CoursesSection view={{ kind: 'given', courses: [HALF], more: true }} />);
-    expect(card().getByText('Only the newest courses are shown.')).toBeTruthy();
+    expect(card().getByText(/^Only the newest courses are shown/)).toBeTruthy();
     rerender(<CoursesSection view={{ kind: 'problem' }} />);
     expect(card().getByRole('status').textContent).toMatch(/could not be loaded/);
   });
@@ -50,6 +51,79 @@ it('does not say there are none when older ones were not looked at', () => {
   renderInTheme(<CoursesSection view={{ kind: 'given', courses: [], more: true }} />);
   expect(card().queryByText('No courses yet.')).toBeNull();
   expect(card().getByText(/Older ones are not shown here/)).toBeTruthy();
+});
+
+describe('what is left to do, and what is done', () => {
+  const course = (title: string, state: PersonCourseRow['state']): PersonCourseRow => ({
+    ...HALF,
+    id: title,
+    title,
+    state,
+    share: state === 'completed' ? 1 : 0,
+  });
+  const MIXED = [
+    course('New', 'not_started'),
+    course('Finished', 'completed'),
+    course('Opened', 'in_progress'),
+    course('Older', 'not_started'),
+  ];
+  const show = (courses: PersonCourseRow[], more = false) =>
+    renderInTheme(<CoursesSection view={{ kind: 'given', courses, more }} />);
+  const tab = (name: string) => card().getByRole('tab', { name });
+  const rows = () =>
+    card()
+      .queryAllByRole('listitem')
+      .map((row) => row.textContent);
+
+  it('starts with what is left, the courses in progress first', () => {
+    show(MIXED);
+    expect(tab('To do 3').getAttribute('aria-selected')).toBe('true');
+    expect(rows()).toEqual(['OpenedIn progress0%', 'NewNot started', 'OlderNot started']);
+  });
+
+  it('shows what is done when asked', () => {
+    show(MIXED);
+    fireEvent.click(tab('Done 1'));
+    expect(rows()).toEqual(['FinishedCompleted100%']);
+  });
+
+  it('draws no bar for a course that was not started', () => {
+    show([course('New', 'not_started')]);
+    expect(card().getByRole('listitem').querySelector('i')).toBeNull();
+  });
+
+  it('starts with what is done for a person who has done it all', () => {
+    show([course('Finished', 'completed')]);
+    expect(tab('Done 1').getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(tab('To do 0'));
+    expect(card().getByText('Nothing left to do.')).toBeTruthy();
+  });
+
+  it('counts nothing where only the newest were read, and says that they are not all', () => {
+    show(MIXED, true);
+    expect(tab('To do')).toBeTruthy();
+    expect(tab('Done')).toBeTruthy();
+    expect(
+      card().getByText('Only the newest courses are shown, so neither list is complete.'),
+    ).toBeTruthy();
+  });
+
+  it('does not say that nothing is left where older courses were not read', () => {
+    show([course('Finished', 'completed')], true);
+    fireEvent.click(tab('To do'));
+    expect(card().queryByText('Nothing left to do.')).toBeNull();
+    expect(card().getByText('None of their newest courses.')).toBeTruthy();
+  });
+
+  it('says of a course that is not published that it is a draft: the counts above leave it out', () => {
+    show([{ ...course('Hidden', 'completed'), draft: true }]);
+    expect(rows()).toEqual(['HiddenCompleted, draft100%']);
+  });
+
+  it('has no switch for a person without courses', () => {
+    show([]);
+    expect(card().queryByRole('tab')).toBeNull();
+  });
 });
 
 describe('the scores of a person\u2019s courses', () => {

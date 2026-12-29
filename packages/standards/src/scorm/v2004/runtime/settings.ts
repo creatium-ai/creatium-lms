@@ -28,6 +28,7 @@ export interface ResolvedSettings {
   launchData: string | null;
   commentsFromLms: Scorm2004Comment[];
   objectiveIds: string[];
+  completionSetByContent: boolean;
   navigation: Scorm2004Navigation;
   maxSuspendDataLength: number;
 }
@@ -93,6 +94,7 @@ export function resolveSettings(settings: Scorm2004LaunchSettings): ResolvedSett
       timestamp: comment.timestamp ?? null,
     })),
     objectiveIds: objectiveIdsOf(settings),
+    completionSetByContent: settings.completionSetByContent ?? false,
     navigation: { ...settings.navigation },
     maxSuspendDataLength: suspendDataLengthOf(settings),
   };

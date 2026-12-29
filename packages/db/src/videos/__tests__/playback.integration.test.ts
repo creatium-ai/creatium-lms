@@ -1,5 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { deactivate, seedEnrolment, unnamed, VIDEO_CONTENT } from '../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import {
@@ -130,6 +131,7 @@ describe('granting playback', () => {
     ['a removed enrolment', 'not_enrolled'],
     ['a deactivated person', 'deactivated'],
     ['an unpublished course', 'not_published'],
+    ['access that has ended', 'access_ended'],
   ])('refuses %s', async (what, status) => {
     const { enrolment, request } = await watching();
     const ask = { ...request };
@@ -150,6 +152,9 @@ describe('granting playback', () => {
         .update(courses)
         .set({ published: false })
         .where(eq(courses.id, enrolment.courseId));
+    }
+    if (what === 'access that has ended') {
+      await setEnd(t.db, enrolment, ENDED);
     }
     expect(await grantPlayback(t.db, ask)).toEqual({ status });
   });
@@ -209,6 +214,7 @@ describe('what a token loads', () => {
     'course unpublished',
     'file replaced',
     'unknown token',
+    'access ended',
   ])('is nothing once %s', async (what) => {
     const { enrolment, request, grant } = await watching();
     let token = grant.token;
@@ -229,6 +235,9 @@ describe('what a token loads', () => {
         .update(courses)
         .set({ published: false })
         .where(eq(courses.id, enrolment.courseId));
+    }
+    if (what === 'access ended') {
+      await setEnd(t.db, enrolment, ENDED);
     }
     if (what === 'file replaced') {
       const next = await seedVideo(t.db, org, enrolment.courseId, READY);

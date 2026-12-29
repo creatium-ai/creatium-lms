@@ -6,23 +6,28 @@ import { loadGroupView } from '../load';
 const api = vi.hoisted(() => ({ loadGroup: vi.fn(), fetchGroupMembers: vi.fn() }));
 vi.mock('../../../../../../_api/groups', () => api);
 
-const FIRST = { q: null, after: null };
+const FIRST = { q: null, after: null, page: null, size: 50 } as const;
 
 beforeEach(() => {
   api.loadGroup.mockReset().mockResolvedValue({ ok: true, data: aGroup() });
   api.fetchGroupMembers
     .mockReset()
-    .mockResolvedValue({ ok: true, data: { items: [aMember()], nextCursor: 'c2' } });
+    .mockResolvedValue({ ok: true, data: { items: [aMember()], nextCursor: 'c2', total: 51 } });
 });
 
 describe('loading a group', () => {
   it('hands back the group and one page of its members', async () => {
-    const view = await loadGroupView(GROUP_ID, { q: 'lena', after: null });
-    expect(api.fetchGroupMembers).toHaveBeenCalledWith(GROUP_ID, 'q=lena&limit=50');
+    const view = await loadGroupView(GROUP_ID, { ...FIRST, q: 'lena' });
+    expect(api.fetchGroupMembers).toHaveBeenCalledWith(GROUP_ID, 'q=lena&limit=50&total=true');
     expect(view).toMatchObject({
       kind: 'group',
       group: { name: 'Field sales' },
-      members: { kind: 'rows', rows: [{ name: 'Lena Okafor', sources: ['manual'] }], next: 'c2' },
+      members: {
+        kind: 'rows',
+        rows: [{ name: 'Lena Okafor', sources: ['manual'] }],
+        next: 'c2',
+        total: 51,
+      },
     });
   });
 

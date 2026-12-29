@@ -131,11 +131,13 @@ NEXT_TELEMETRY_DISABLED: "1"
 {{- /* Server-side calls such as /me stay inside the cluster; the NetworkPolicy allows web to api. */}}
 API_BASE_URL: {{ printf "http://%s-api:%v" (include "open-lms.fullname" .root) .root.Values.api.service.port | quote }}
 LMS_NAME: {{ .root.Values.learner.name | quote }}
+LMS_ICON: {{ .root.Values.learner.icon | quote }}
 LMS_LOGO: {{ .root.Values.learner.logo | quote }}
 LMS_LOGO_ON_LIGHT: {{ .root.Values.learner.logoOnLight | quote }}
 LMS_FRONT_PAGE: {{ .root.Values.learner.frontPage.enabled | quote }}
 LMS_FRONT_PAGE_MARK: {{ .root.Values.learner.frontPage.mark | quote }}
 LMS_FRONT_PAGE_LINK: {{ .root.Values.learner.frontPage.link | quote }}
+LMS_HOSTED_PRICE: {{ .root.Values.learner.frontPage.hostedPrice | quote }}
 LMS_SIGN_IN_TITLE: {{ .root.Values.learner.signInTitle | quote }}
 LMS_SIGN_IN_TEXT: {{ .root.Values.learner.signInText | quote }}
 LMS_COACH_URL: {{ .root.Values.learner.coach.url | quote }}

@@ -307,6 +307,24 @@ describe('Select review hardening', () => {
     expect(new FormData(form).get('grade')).toBe('g8');
   });
 
+  // At 280 to 324 of 600 px there are 262 below and 266 above.
+  it.each([
+    [210, '262px'],
+    [264, '266px'],
+  ])('a list of %i px opens on the side that holds it, below first', async (tall, room) => {
+    const at = { top: 280, bottom: 324, left: 0, right: 200, width: 200, height: 44, x: 0, y: 280 };
+    const rect = { ...at, toJSON: () => at } as DOMRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(rect);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(tall);
+    vi.stubGlobal('innerHeight', 600);
+    renderMaker(<Select label="Grade" options={GRADES} />);
+    await userEvent.click(combo());
+    const paper = screen.getByRole('listbox').parentElement as HTMLElement;
+    expect(paper.style.maxHeight).toBe(room);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('4715454720: caps the popover to the room beside a trigger in a short viewport', async () => {
     const rect = {
       top: 280,

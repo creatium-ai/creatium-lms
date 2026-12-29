@@ -25,7 +25,7 @@ test.describe('the groups list', () => {
       await expect(groups.tab('Groups')).toHaveAttribute('aria-selected', 'true');
       await expect(groups.groups).toHaveCount(PAGE_SIZE);
       await expect(groups.groups.first()).toHaveText(/All staff/);
-      await expect(groups.main.getByText('50 groups on this page')).toBeVisible();
+      await expect(groups.pages('groups')).toContainText(/1\u201350 of \d+/);
       await expectSound(page);
     });
 
@@ -43,17 +43,31 @@ test.describe('the groups list', () => {
       await expectTouchTarget(groups.search, 'search');
       await expectTouchTarget(groups.newButton, 'new group');
       await expectTouchTarget(groups.results.getByRole('listitem').first(), 'a group');
-      await expectTouchTarget(groups.button('Next'), 'next page');
+      await expectTouchTarget(groups.button('Next page'), 'next page');
     });
 
     await test.step('Next and Previous move through the groups, and focus follows', async () => {
-      await groups.button('Next').click();
+      await groups.button('Next page').click();
       await expect(page).toHaveURL(/after=/);
       await expect(groups.results).toBeFocused();
-      await expect(groups.button('Next')).toBeDisabled();
-      await groups.button('Previous').click();
+      await expect(groups.button('Next page')).toBeDisabled();
+      await groups.button('Previous page').click();
       await expect(groups.groups.first()).toHaveText(/All staff/);
     });
+  });
+
+  test('a page holds as many groups as asked, also after a reload', async ({ page, signInAs }) => {
+    const groups = new GroupsPage(page);
+    await signInAs('it-admin');
+    await groups.openList();
+    await groups.chooseSize('groups', '25');
+    await expect(page).toHaveURL(/\?size=25$/);
+    await expect(groups.groups).toHaveCount(25);
+    await groups.button('Next page').click();
+    await expect(groups.pages('groups')).toContainText('Page 2 of');
+    await page.reload();
+    await expect(groups.pages('groups')).toContainText(/26\u201350 of \d+/);
+    await expectSound(page);
   });
 
   test('a search is in the address, and says when nothing matches', async ({ page, signInAs }) => {

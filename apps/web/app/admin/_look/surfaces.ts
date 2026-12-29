@@ -91,7 +91,7 @@ export const surfaceSkin: MakerSkin = {
     fontSize: 24,
     letterSpacing: '-0.03em',
     color: maker.scale.teal['700'],
-    [breakpoints.down('sm')]: { fontSize: 21 },
+    [breakpoints.down('sm')]: { fontSize: 22 },
   }),
   dialogFoot: ({ maker, breakpoints }) => ({
     // The way out is a button too, with a line around it.
@@ -101,7 +101,7 @@ export const surfaceSkin: MakerSkin = {
       background: maker.surface.card,
     },
     [breakpoints.down('sm')]: {
-      '&& > *': { minHeight: 46, borderRadius: 999 },
+      '&& > *': { minHeight: 48, borderRadius: 12 },
       '[data-phone="full"] && > *': { flex: '1 1 0' },
     },
   }),

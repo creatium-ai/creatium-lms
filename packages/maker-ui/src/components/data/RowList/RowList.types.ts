@@ -1,5 +1,9 @@
 import type { ElementType, HTMLAttributes, MouseEvent, ReactNode, Ref } from 'react';
 import type { LozengeTone } from '../Lozenge';
+import type { RowTickProps } from '../shared/RowTick';
+
+/** A tick beside a row, for choosing several. It is not part of the row's link or button. */
+export type RowListTick = RowTickProps;
 
 export interface RowListItem {
   /** Stable key. */
@@ -22,6 +26,7 @@ export interface RowListItem {
   href?: string;
   /** Makes the row a button (with a chevron) when there is no `href`. */
   onClick?: (event: MouseEvent<HTMLElement>) => void;
+  select?: RowListTick;
 }
 
 export interface RowListProps extends Omit<HTMLAttributes<HTMLUListElement>, 'children'> {

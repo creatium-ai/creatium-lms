@@ -17,6 +17,7 @@ import {
   type UnitRefusal,
   type UsedBy,
 } from './org-tree-change.ts';
+import { unlessMoved } from './changed-meanwhile.ts';
 import type { Tree } from './org-tree-data.ts';
 import {
   covers,
@@ -26,6 +27,7 @@ import {
   listUnits,
   type Scope,
 } from './org-tree-read.ts';
+import { withLearning } from './people-facts.ts';
 import { BROKEN_REQUEST_ID, type MockPerson } from './personas.ts';
 
 export interface Answer {
@@ -35,6 +37,8 @@ export interface Answer {
 interface Call {
   tree: Tree;
   scope: Scope;
+  /** Where the caller reads progress, or null for nowhere. */
+  progress: Scope | null;
   query: URLSearchParams;
   body: unknown;
   usedBy?: (id: string) => UsedBy;
@@ -143,7 +147,9 @@ const ROUTES: readonly Route[] = [
     pattern: ONE,
     access: 'org.manage',
     run: ({ tree, body }, id) =>
-      answerTo(updateUnit(tree, id, body as UpdateOrgUnitBody, now()), 200),
+      unlessMoved(tree.units.get(id), body, (sent) =>
+        answerTo(updateUnit(tree, id, sent as UpdateOrgUnitBody, now()), 200),
+      ),
   },
   {
     method: 'DELETE',
@@ -158,11 +164,15 @@ const ROUTES: readonly Route[] = [
     run: (call, id) =>
       inScope(call, id, () =>
         found(
-          listMembers(call.tree, id, {
-            ...pagingOf(call.query),
-            descendants: call.query.get('descendants') === 'true',
-            q: call.query.get('q') ?? undefined,
-          }),
+          withLearning(
+            listMembers(call.tree, id, {
+              ...pagingOf(call.query),
+              descendants: call.query.get('descendants') === 'true',
+              q: call.query.get('q') ?? undefined,
+            }),
+            call.tree,
+            call.progress,
+          ),
         ),
       ),
   },
@@ -199,8 +209,9 @@ export function route(tree: Tree, person: MockPerson, asked: Asked): Answer {
     return noUnit();
   }
   const scope = scopeOf(person, match.access);
+  const progress = scopeOf(person, 'progress.read');
   const [, id = ''] = match.pattern.exec(url.pathname) ?? [];
   return scope === null
     ? failure('forbidden')
-    : match.run({ tree, scope, query: url.searchParams, body, usedBy }, id);
+    : match.run({ tree, scope, progress, query: url.searchParams, body, usedBy }, id);
 }

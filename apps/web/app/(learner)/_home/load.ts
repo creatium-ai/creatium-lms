@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import type { ApiResult } from '../../_api/call';
 import { listMyCourses } from '../../_api/learning';
 import type { MyCourse } from '../../_api/my-course';
@@ -7,7 +8,8 @@ import { skillsOf } from '../_learning/totals';
 import { findCourse, homeCourseOf } from './active-course';
 import { coachFromSettings, loadCoach } from './coach';
 import { courseCards, firstOf, isAllFinished } from './course-cards';
-import type { HomeCourses, LearnerHome, Skill } from './model';
+import { earliestDue } from './due-reminders';
+import type { CourseCard, HomeCourses, LearnerHome, Skill } from './model';
 import { SAMPLE_HOME } from './sample';
 import { usesSample } from './uses-sample';
 
@@ -16,7 +18,9 @@ const MOST_PAGES = 50;
 
 interface Read {
   items: MyCourse[];
-  hasMore: boolean;
+  nextCursor: string | null;
+  /** The course they picked, kept in their account. Undefined: this API does not keep it. */
+  kept: string | null | undefined;
 }
 
 /**
@@ -26,19 +30,48 @@ interface Read {
 async function readCourses(): Promise<Read | null> {
   const items: MyCourse[] = [];
   let cursor: string | undefined;
+  let kept: Read['kept'];
   for (let page = 0; page < MOST_PAGES; page += 1) {
-    const result = cursor === undefined ? await loadCourses() : await listMyCourses(cursor);
+    const result =
+      cursor === undefined ? await loadCourses(true) : await listMyCourses(cursor, undefined, true);
     if (!result.ok) {
       return null;
     }
-    const { items: more, nextCursor } = result.data;
+    const { items: more, nextCursor, activeCourseId } = result.data;
+    if (page === 0) {
+      kept = activeCourseId;
+    }
     items.push(...more);
     if (nextCursor === null || more.some(({ available }) => available)) {
-      return { items, hasMore: nextCursor !== null };
+      return { items, nextCursor, kept };
     }
     cursor = nextCursor;
   }
   return null;
+}
+
+// One read per request, shared by Home and the independently streamed reminders.
+const homeInputs = cache(readCourses);
+
+/** Look past the picker without adding hundreds of cards to the browser payload.
+ * A failed later page must not take the visible courses off Home. */
+export async function loadOlderDue() {
+  const read = await homeInputs();
+  let cursor = read?.nextCursor ?? null;
+  const seen = new Set<string>();
+  let due: CourseCard[] = [];
+  while (cursor !== null && !seen.has(cursor) && seen.size < MOST_PAGES) {
+    seen.add(cursor);
+    const page = await listMyCourses(cursor, undefined, true);
+    if (!page.ok) {
+      break;
+    }
+    const { items, nextCursor } = page.data;
+    const cards = courseCards(items);
+    due = earliestDue([...due, ...cards]);
+    cursor = nextCursor;
+  }
+  return due;
 }
 
 interface HomeChoice {
@@ -46,22 +79,28 @@ interface HomeChoice {
   asked?: string;
   /** With nothing started, open on the course due soonest. */
   bySoonest?: boolean;
+  /** The course the person was in last, for a theme that opens on it. */
+  last?: Promise<string | undefined>;
 }
 
-/** The course that was asked for, else one that was started. */
-async function homeCourses({ asked, bySoonest }: HomeChoice): Promise<HomeCourses> {
-  const read = await readCourses();
+/** The course asked for, else the one they picked before, else the last one, else a started one. */
+async function homeCourses({ asked, bySoonest, last }: HomeChoice): Promise<HomeCourses> {
+  const read = await homeInputs();
   if (read === null) {
     return { courses: null, hasMore: false, hasFinishedAll: false, active: null };
   }
-  const { items, hasMore } = read;
-  const found = asked === undefined ? null : await findCourse(asked, items);
-  const active = found ?? firstOf(items, bySoonest);
+  const { items, nextCursor, kept } = read;
+  const hasMore = nextCursor !== null;
+  const wanted = asked ?? kept ?? (await last);
+  const found = wanted === undefined ? null : await findCourse(wanted, items);
+  const chosen = found ?? firstOf(items, bySoonest);
   return {
     courses: courseCards(items),
+    hasHistory: items.length > 0,
     hasMore,
     hasFinishedAll: !hasMore && isAllFinished(items),
-    active: active === undefined ? null : await homeCourseOf(active),
+    active: chosen === undefined ? null : await homeCourseOf(chosen),
+    keepsChoice: kept !== undefined,
   };
 }
 

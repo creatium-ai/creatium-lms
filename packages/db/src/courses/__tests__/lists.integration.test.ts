@@ -9,7 +9,7 @@ import {
 } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
 import { wholeOrganisation } from '../../unit-scope.js';
-import { type EnrolmentKey } from '../enrolment-page.js';
+import { type EnrolmentKey, type MyCoursesKey } from '../enrolment-page.js';
 import { removeEnrolment } from '../enrolments.js';
 import { launchCourse } from '../launch.js';
 import { listCourseLearners, listMyCourses } from '../lists.js';
@@ -44,8 +44,25 @@ async function enrolInto(userId: string, course = {}, enrolledAt?: string) {
   return { id, organisationId: org, userId, courseId };
 }
 
-const mine = (userId: string, more: { after?: EnrolmentKey; limit?: number } = {}) =>
+const mine = (userId: string, more: { after?: MyCoursesKey; limit?: number } = {}) =>
   listMyCourses(t.db, { organisationId: org, userId, limit: 10, ...more });
+
+async function everyPage(userId: string): Promise<string[]> {
+  const seen: string[] = [];
+  let after: MyCoursesKey | null = null;
+  do {
+    const page = await mine(userId, { limit: 2, after: after ?? undefined });
+    seen.push(...page.items.map((item) => item.enrolmentId));
+    after = page.next;
+  } while (after);
+  return seen;
+}
+
+const dueOn = (id: string, dueAt: string) =>
+  t.db
+    .update(enrolments)
+    .set({ dueAt: new Date(dueAt) })
+    .where(eq(enrolments.id, id));
 
 describe('my courses', () => {
   it('lists my enrolments newest first, each with its course and no attempt yet', async () => {
@@ -129,15 +146,36 @@ describe('my courses', () => {
       `update enrolments set created_at = '${sameInstant}' where id in ('${made[0].id}', '${made[1].id}', '${made[2].id}')`,
     );
 
-    const seen: string[] = [];
-    let after: EnrolmentKey | null = null;
-    do {
-      const page = await mine(me, { limit: 2, after: after ?? undefined });
-      seen.push(...page.items.map((item) => item.enrolmentId));
-      after = page.next;
-    } while (after);
+    const seen = await everyPage(me);
 
     expect([...seen].sort()).toEqual(made.map((e) => e.id).sort());
+  });
+});
+
+describe('my late courses', () => {
+  it('come first, also from beyond the first page, and every course is listed once', async () => {
+    const me = await seedPerson(t.db, org, { status: 'active' });
+    const made = [];
+    for (let month = 1; month <= 6; month += 1) {
+      made.push((await enrolInto(me, {}, `2026-0${month}-01T00:00:00Z`)).id);
+    }
+    const [a, b, c, d, e, f] = made;
+    await Promise.all([a, b, c].map((id) => dueOn(id, '2026-06-20T00:00:00Z')));
+    await dueOn(d, '2999-01-01T00:00:00Z');
+
+    expect(await everyPage(me)).toEqual([c, b, a, f, e, d]);
+  });
+
+  it('take their usual place once completed', async () => {
+    const me = await seedPerson(t.db, org, { status: 'active' });
+    const older = await enrolInto(me, { completionRule: 'on_open' }, '2026-01-01T00:00:00Z');
+    const newer = await enrolInto(me, {}, '2026-02-01T00:00:00Z');
+    await dueOn(older.id, '2026-01-20T00:00:00Z');
+    expect(await everyPage(me)).toEqual([older.id, newer.id]);
+
+    await launchCourse(t.db, older);
+
+    expect(await everyPage(me)).toEqual([newer.id, older.id]);
   });
 });
 

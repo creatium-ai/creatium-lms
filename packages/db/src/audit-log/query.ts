@@ -1,4 +1,4 @@
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type AuditFilter } from './types.js';
@@ -80,4 +80,25 @@ export async function pageRows(
     rows: AuditRow[];
   };
   return result.rows;
+}
+
+/** The statement for how many rows the filter matches, whichever page it is asked from. */
+export function countStatement(organisationId: string, filter: AuditFilter): SQL {
+  const { actions = [] } = filter;
+  const where = and(
+    conditions(organisationId, { ...filter, after: undefined }),
+    actions.length === 0 ? undefined : inArray(e.action, [...actions]),
+  );
+  return sql`select count(*)::int as "n" from ${e} where ${where}`;
+}
+
+export async function matchingRows(
+  tx: Transaction,
+  organisationId: string,
+  filter: AuditFilter,
+): Promise<number> {
+  const result = (await tx.execute(countStatement(organisationId, filter))) as unknown as {
+    rows: { n: number }[];
+  };
+  return result.rows[0].n;
 }

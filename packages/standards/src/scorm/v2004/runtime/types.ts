@@ -118,6 +118,11 @@ export interface Scorm2004LaunchSettings {
   commentsFromLms?: readonly Partial<Scorm2004Comment>[];
   /** The objective ids the item declares. A new attempt starts with one objective for each. */
   objectiveIds?: readonly string[];
+  /**
+   * `imsss:deliveryControls` `completionSetByContent`, default false: an attempt that ends without
+   * a completion status is then completed. See `summariseScorm2004Attempt`.
+   */
+  completionSetByContent?: boolean;
   navigation?: Scorm2004Navigation;
   /**
    * Characters of `cmi.suspend_data` to keep. Default and minimum 64000. The whole state is held

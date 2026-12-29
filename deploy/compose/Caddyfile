@@ -3,6 +3,16 @@
 # See "HTTPS on one server" in docs/deploy.md.
 {
 	{$CADDY_GLOBAL_OPTIONS}
+	# A request that fails is logged with its address. Some addresses are keys: a calendar, an
+	# invite, a video and a course package open for whoever has them.
+	# Whatever is as long as such a key goes too, wherever it stands: an address with a typing
+	# mistake opens nothing, but shows the key all the same.
+	log {
+		format filter {
+			request>uri regexp "((?:/|%2[Ff])(?:calendar|invite|s|media(?:/|%2[Ff])videos|cmi5(?:/|%2[Ff])(?:play|fetch))(?:/|%2[Ff]|%[01][0-9A-Fa-f]|%20)+)(?:[^/?#&%]|%(?:2[Dd]|5[Ff]|3[0-9]|[46][1-9A-Fa-f]|[57][0-9Aa]))+|(?:[A-Za-z0-9_-]|%(?:2[Dd]|5[Ff]|3[0-9]|[46][1-9A-Fa-f]|[57][0-9Aa])){43,}" "${1}REDACTED"
+			request>headers>Referer delete
+		}
+	}
 }
 
 (site) {
@@ -12,9 +22,9 @@
 
 {$LMS_WEB_URL} {
 	import site
-	# The parts of the API that other systems call: directories, AI assistants, learning tools and
-	# whoever checks a launch signature. The browser needs none of the rest, so it stays private.
-	@api path /scim/v2 /scim/v2/* /mcp /mcp/register /.well-known/oauth-protected-resource/mcp /.well-known/jwks.json /lti/*
+	# The parts of the API that other systems call: directories, AI assistants, learning tools,
+	# whoever checks a launch signature and the new server of an LMS that moves. The browser needs none of the rest, so it stays private.
+	@api path /scim/v2 /scim/v2/* /mcp /mcp/register /.well-known/oauth-protected-resource/mcp /.well-known/jwks.json /lti/* /move/*
 	handle @api {
 		reverse_proxy api:4000
 	}

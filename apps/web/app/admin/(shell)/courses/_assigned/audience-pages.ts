@@ -16,6 +16,8 @@ export interface PageStart {
 
 const TOP: Source = { waiting: [], at: { after: null } };
 export const FIRST_PAGE: PageStart = { groups: TOP, units: TOP };
+/** Where the groups are left out. */
+export const FIRST_OF_TEAMS: PageStart = { groups: { waiting: [], at: 'skip' }, units: TOP };
 
 const isDone = ({ waiting, at }: Source): boolean => waiting.length === 0 && at === 'skip';
 

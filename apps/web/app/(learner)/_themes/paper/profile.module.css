@@ -34,7 +34,7 @@
 }
 
 .who h2 {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 500;
   line-height: 24px;
   letter-spacing: -0.02em;
@@ -49,12 +49,11 @@
   overflow-wrap: anywhere;
 }
 
-@media (width < 900px) {
-  .edit {
-    min-height: 40px;
-    padding: 0 18px;
-    font-size: 14px;
-  }
+.edit {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+  border-radius: var(--button-medium);
 }
 
 @media (width >= 700px) {
@@ -67,35 +66,37 @@
   }
 }
 
+/* With another card beside its column it stands upright. Alone it stays one row, as wide as the page. */
 @media (width >= 900px) {
-  .card,
-  .card[data-editing] {
+  :has(+ *) > .card,
+  :has(+ *) > .card[data-editing] {
     flex-direction: column;
     gap: 18px;
     align-items: stretch;
     padding: 28px;
   }
 
-  .face {
+  :has(+ *) > .card .face {
     width: 72px;
     height: 72px;
-    font-size: 22px;
+    font-size: 24px;
   }
 
-  .who h2 {
-    font-size: 20px;
-    line-height: 28px;
+  :has(+ *) > .card .who h2 {
+    font-size: 24px;
+    line-height: 30px;
   }
 
-  .email {
-    font-size: 15px;
+  :has(+ *) > .card .email {
+    font-size: 16px;
     line-height: 22px;
   }
 
-  .edit {
+  :has(+ *) > .card .edit {
     align-self: flex-start;
     min-height: 44px;
     padding: 0 22px;
+    border-radius: var(--button-large);
     font-size: 15px;
   }
 }

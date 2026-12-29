@@ -16,6 +16,7 @@ export interface ContentCourse {
   id: string;
   title: string;
   published: boolean;
+  inOrder?: boolean;
 }
 
 export interface HeaderProps {
@@ -47,12 +48,14 @@ type NextProps = { course: ContentCourse } & Pick<
 export function SaveOrNext({ course, isDirty, isSaving, save, go }: NextProps): JSX.Element {
   // Before the page runs, a press is heard by nobody.
   const isReady = useIsClient();
+  // Two buttons, by their keys: a press on one never lands on the other that takes its place.
   return course.published ? (
-    <Button size="lg" loading={isSaving} disabled={!isDirty} onClick={() => void save()}>
+    <Button key="save" size="lg" loading={isSaving} disabled={!isDirty} onClick={() => void save()}>
       {C.save}
     </Button>
   ) : (
     <Button
+      key="next"
       size="lg"
       disabled={!isReady}
       loading={isSaving}

@@ -2,8 +2,8 @@ import { desc, eq, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { packagesOf } from '../played.js';
+import { findCmi5CourseToLaunch } from './course.js';
 import { type NewXapiDocument, saveXapiDocument } from './documents.js';
-import { type Cmi5PackageRow } from './packages.js';
 import { addXapiStatements, type NewXapiStatement } from './statements.js';
 
 const { cmi5Launches, cmi5Packages, cmi5Registrations } = schema;
@@ -31,27 +31,33 @@ export interface Cmi5Opening {
   launchData: { stateId: string; document: NewXapiDocument };
 }
 
+/** The package an attempt plays, with its course as the standards library reads it. */
+export interface PlayedCmi5Package {
+  id: string;
+  courseId: string;
+  course: unknown;
+}
+
 /** `record` is the registration's, or undefined when the attempt has none yet. */
 export type OpenCmi5<O extends Cmi5Opening> = (
-  chosen: Cmi5PackageRow,
+  chosen: PlayedCmi5Package,
   record: unknown,
 ) => Promise<O>;
 
+const NAMED = { id: cmi5Packages.id, courseId: cmi5Packages.courseId };
+
 async function begun(tx: Transaction, attemptId: string) {
   const [found] = await tx
-    .select({ record: cmi5Registrations.record, package: cmi5Packages })
+    .select({ record: cmi5Registrations.record, package: NAMED })
     .from(cmi5Registrations)
     .innerJoin(cmi5Packages, eq(cmi5Packages.id, cmi5Registrations.packageId))
     .where(eq(cmi5Registrations.attemptId, attemptId));
   return found;
 }
 
-async function newestPackage(
-  tx: Transaction,
-  { courseId, itemId }: NewCmi5Launch,
-): Promise<Cmi5PackageRow> {
+async function newestPackage(tx: Transaction, { courseId, itemId }: NewCmi5Launch) {
   const [newest] = await tx
-    .select()
+    .select(NAMED)
     .from(cmi5Packages)
     .where(packagesOf(cmi5Packages, courseId, itemId))
     .orderBy(desc(cmi5Packages.version))
@@ -71,7 +77,8 @@ export async function openCmi5Launch<O extends Cmi5Opening>(
   const { attemptId, organisationId, userId } = launch;
   const before = await begun(tx, attemptId);
   const chosen = before?.package ?? (await newestPackage(tx, launch));
-  const opening = await open(chosen, before?.record);
+  const course = await findCmi5CourseToLaunch(tx, chosen.id);
+  const opening = await open({ ...chosen, course }, before?.record);
   const { registrationId, record } = opening;
   await tx
     .insert(cmi5Registrations)

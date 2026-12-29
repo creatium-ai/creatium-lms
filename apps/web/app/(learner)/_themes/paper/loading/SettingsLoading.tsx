@@ -1,4 +1,5 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
+import lms from '../my-lms.module.css';
 import profile from '../profile.module.css';
 import styles from '../settings.module.css';
 import ui from '../ui.module.css';
@@ -20,6 +21,22 @@ function ProfileShape(): JSX.Element {
         </p>
       </div>
       <Shape className={`${ui.button} ${profile.edit}`}>Edit</Shape>
+    </div>
+  );
+}
+
+function CalendarShape(): JSX.Element {
+  return (
+    <div className={lms.panel}>
+      <div className={lms.head}>
+        <h2>
+          <Line width="190px" />
+        </h2>
+      </div>
+      <p>
+        <Line width="100%" />
+      </p>
+      <Shape className={ui.button}>Make a link</Shape>
     </div>
   );
 }
@@ -50,16 +67,28 @@ function AppsShape(): JSX.Element {
   );
 }
 
-export function SettingsLoading(): JSX.Element {
+function SettingsShape({ children }: { children?: ReactNode }): JSX.Element {
   return (
     <div className={ui.pane}>
       <h1 className={ui.title}>
         <Line width="110px" />
       </h1>
       <div className={styles.columns}>
-        <ProfileShape />
-        <AppsShape />
+        <div className={styles.own}>
+          <ProfileShape />
+          <CalendarShape />
+        </div>
+        {children}
       </div>
     </div>
   );
 }
+
+export const SettingsLoading = (): JSX.Element => (
+  <SettingsShape>
+    <AppsShape />
+  </SettingsShape>
+);
+
+/** For someone whose company has turned on no apps. */
+export const NoAppsLoading = (): JSX.Element => <SettingsShape />;

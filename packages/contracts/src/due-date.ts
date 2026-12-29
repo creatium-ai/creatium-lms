@@ -7,10 +7,16 @@ const FIRST_YEAR = 2000;
 const LAST_YEAR = 2999;
 
 // The database and the pages ordered by due date take these years, whatever the offset says.
-const DueInstant = z.iso.datetime({ offset: true }).refine((at) => {
-  const year = new Date(at).getUTCFullYear();
-  return year >= FIRST_YEAR && year <= LAST_YEAR;
-}, `The due date has to be between the years ${FIRST_YEAR} and ${LAST_YEAR}`);
+const instantOf = (what: string) =>
+  z.iso.datetime({ offset: true }).refine((at) => {
+    const year = new Date(at).getUTCFullYear();
+    return year >= FIRST_YEAR && year <= LAST_YEAR;
+  }, `${what} has to be between the years ${FIRST_YEAR} and ${LAST_YEAR}`);
+
+const DueInstant = instantOf('The due date');
+
+/** The instant a person's access to a course ends. */
+export const AccessEnd = instantOf('The day access ends');
 
 const NoDue = z.strictObject({ kind: z.literal('none') });
 const FixedDue = z.strictObject({ kind: z.literal('fixed'), at: DueInstant });
@@ -28,6 +34,12 @@ export const DueDate = z.discriminatedUnion('kind', [
   }),
 ]);
 export type DueDate = z.infer<typeof DueDate>;
+
+/**
+ * Another due date for many people. `dueWas` is the one the sender saw, so that a newer one is not
+ * undone unseen. Left out, the due date is saved over whatever is there.
+ */
+export const ChangeDueBody = z.strictObject({ due: DueDate, dueWas: DueDate.optional() });
 
 /** For one person assigned by hand: a day, or none. */
 export const OwnDueDate = z.discriminatedUnion('kind', [NoDue, FixedDue]);

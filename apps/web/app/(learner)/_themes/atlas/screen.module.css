@@ -5,8 +5,8 @@
 }
 
 .screen h1 {
-  font-size: 25px;
-  line-height: 32px;
+  font-size: 28px;
+  line-height: 34px;
 }
 
 @media (width >= 700px) {
@@ -16,7 +16,7 @@
   }
 
   .screen h1 {
-    font-size: 30px;
-    line-height: 38px;
+    font-size: 36px;
+    line-height: 42px;
   }
 }

@@ -3,8 +3,8 @@ import { type Cmi5Launch } from '@open-lms/contracts';
 import {
   type Alongside,
   type Cmi5Opening,
-  type Cmi5PackageRow,
   openCmi5Launch,
+  type PlayedCmi5Package,
 } from '@open-lms/db';
 import { cmi5 } from '@open-lms/standards';
 import { originFor } from '../scorm/content/settings.js';
@@ -18,8 +18,14 @@ import { actorOf, documentRecord, JSON_TYPE, statementRecord } from './records.j
 /** How long the content has to load and ask for its token. */
 const FETCH_SECONDS = 60 * 60;
 
+/** The one AU, and what a launch asks of it. */
+type LaunchedCourse = cmi5.Cmi5CourseOutline<
+  'location' | 'moveOn' | 'masteryScore' | 'launchMethod' | 'launchParameters' | 'entitlementKey'
+>;
+type LaunchedAu = LaunchedCourse['aus'][number];
+
 interface Launching {
-  package: Cmi5PackageRow;
+  package: PlayedCmi5Package;
   launchId: string;
   userId: string;
   webOrigin: string;
@@ -31,7 +37,7 @@ interface Launching {
 /** What is stored for a launch, and what only its answer holds. */
 type Opened = Cmi5Opening & Omit<Cmi5Launch, 'expiresAt'>;
 
-function begin({ package: chosen, userId, webOrigin, now }: Launching, course: cmi5.Cmi5Course) {
+function begin({ package: chosen, userId, webOrigin, now }: Launching, course: LaunchedCourse) {
   const { courseId, id: packageId } = chosen;
   return cmi5.startCmi5Registration(
     {
@@ -45,12 +51,12 @@ function begin({ package: chosen, userId, webOrigin, now }: Launching, course: c
 }
 
 /** The AU's own address, with `token` in it when its file is in the package. */
-const addressOf = ({ location }: cmi5.Cmi5Au, origin: string, token: string): string =>
+const addressOf = ({ location }: LaunchedAu, origin: string, token: string): string =>
   location.kind === 'package'
     ? new URL(`${origin}/cmi5/play/${token}/${location.href}`).href
     : location.url;
 
-function launchDataOf(au: cmi5.Cmi5Au, record: cmi5.Cmi5Registration, sessionId: string) {
+function launchDataOf(au: LaunchedAu, record: cmi5.Cmi5Registration, sessionId: string) {
   return cmi5.buildCmi5LaunchData({
     activityId: record.aus[0].activityId,
     actor: record.actor,
@@ -87,7 +93,7 @@ const launchUrlOf = (origin: string, auUrl: string, fetchKey: string, data: cmi5
 
 async function openingOf(launching: Launching, before: unknown): Promise<Opened> {
   const { package: chosen, launchId, origin, webOrigin, now } = launching;
-  const course = chosen.structure as cmi5.Cmi5Course;
+  const course = chosen.course as LaunchedCourse;
   const au = onlyAu(course);
   const begun = before
     ? { registration: before as cmi5.Cmi5Registration, statements: [] }

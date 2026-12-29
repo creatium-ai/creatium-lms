@@ -49,8 +49,7 @@ test.describe('the people list', () => {
         return;
       }
       await expectTouchTarget(people.search, 'search');
-      await expectTouchTarget(people.statusFilter, 'status filter');
-      await expectTouchTarget(people.roleChoice('All'), 'role filter');
+      await expectTouchTarget(people.filter, 'whom the list shows');
       await expectTouchTarget(people.inviteButton, 'invite people');
       await expectTouchTarget(people.rows.first(), 'a person');
       await expectTouchTarget(people.pageButton('Next'), 'next page');
@@ -112,8 +111,9 @@ test.describe('the people list', () => {
     });
 
     await test.step('a filter narrows it and starts at the first page', async () => {
-      await people.statusFilter.click();
-      await people.option('Added').click();
+      await people.filter.click();
+      await expectSound(people, page);
+      await people.filterChoice('Not signed in').click();
       await expect(page).toHaveURL(/q=sato&status=invited$/);
       await expect(people.people).not.toHaveCount(13);
       await expectSound(people, page);
@@ -149,7 +149,7 @@ test.describe('the people list', () => {
         people.main.getByText('No one matches that search', { exact: true }),
       ).toBeVisible();
       await expectSound(people, page);
-      await people.link('Clear search and filters').click();
+      await people.link('Show everyone').click();
       await expect(page).toHaveURL(/\/admin\/people$/);
       await expect(people.people).toHaveCount(PAGE_SIZE);
       await expect(people.search).toHaveValue('');
@@ -195,8 +195,7 @@ test.describe('the people list', () => {
     await expect
       .poll(async () => (await peopleRequests(request, token)).join(' '))
       .toContain(`q=${SLOW_SEARCH}`);
-    await people.statusFilter.click();
-    await people.option('Active').click();
+    await people.showOnly('Active');
     await expect(page).toHaveURL(new RegExp(`\\?q=${SLOW_SEARCH}&status=active$`));
     await expect(people.search).toHaveValue(SLOW_SEARCH);
     await expect(people.people.first()).toHaveText(/Tanaka/);

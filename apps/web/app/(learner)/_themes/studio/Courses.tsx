@@ -15,6 +15,7 @@ import { useActiveCourse } from '../../_courses/use-active-course';
 import { useCoursePages } from '../../_courses/use-course-pages';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { Shown, useFocusAdded } from '../_shared/added-courses';
+import { ChoiceDoubt } from '../_shared/ChoiceDoubt';
 import type { CoursesProps } from '../types';
 import { ActiveCourse } from './ActiveCourse';
 import { CourseList } from './CourseList';
@@ -102,7 +103,7 @@ function Listed(props: CoursesProps): JSX.Element {
   const root = useRef<HTMLDivElement>(null);
   useFocusAdded(root, pages);
   const grouped = groupCourses([...pages.items, next, askedCourse], paths);
-  const { row: active, pick, hold } = useActiveCourse(first, grouped, asked);
+  const { row: active, pick, hold, isUnsure } = useActiveCourse(first, grouped, asked);
   const showMore = (): void => {
     hold();
     more();
@@ -113,6 +114,7 @@ function Listed(props: CoursesProps): JSX.Element {
   };
   return (
     <div ref={root} className={styles.listed}>
+      <ChoiceDoubt isUnsure={isUnsure} className={ui.empty} />
       {active === undefined ? null : <ActiveCourse row={active} due={dueOf(active)} />}
       <section aria-labelledby="assigned">
         {paths === null ? (

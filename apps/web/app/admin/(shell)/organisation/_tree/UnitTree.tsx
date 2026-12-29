@@ -33,6 +33,7 @@ function AnyRow({ row, tabStop, run }: AnyRowProps): JSX.Element | null {
     <UnitTreeRow
       row={row}
       unit={unit}
+      standing={state.progress[row.id]}
       selected={selected === row.id}
       busy={groupOf(state, row.id).status === 'loading'}
       tabStop={tabStop}

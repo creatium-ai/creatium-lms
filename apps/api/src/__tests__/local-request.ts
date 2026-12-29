@@ -32,6 +32,7 @@ export async function localRequest(
     res.end = (chunk: unknown) => {
       resolve(chunk);
       res.emit('finish');
+      res.emit('close');
       return res;
     };
     app(req, res);

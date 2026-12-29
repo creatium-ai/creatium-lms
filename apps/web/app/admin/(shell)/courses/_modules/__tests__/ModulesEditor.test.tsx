@@ -6,10 +6,10 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
-import { FIELD_ERRORS, FORM_COPY as F } from '../../_form/form-copy';
 import { LINK_COPY } from '../../_form/link-shown';
 import type { LibraryPick } from '../../_library/pick/find-items';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
+import { ADD_LABEL, TILE, TITLE } from '../_add/add-copy';
 import { applyChange } from '../changes';
 import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../draft';
 import { EDITOR_COPY as C, LIMIT_COPY } from '../editor-copy';
@@ -33,7 +33,6 @@ const GUIDE: LibraryPick = {
   title: 'Sales guide',
   description: 'Read this first.',
   content: { kind: 'link', url: 'https://example.org/guide', completionRule: 'on_confirm' },
-  thumbnailUrl: null,
 };
 let latest: Draft = [];
 
@@ -59,10 +58,10 @@ const fromMenu = async (menu: string, entry: string) => {
   await press(menu);
   await userEvent.click(screen.getByRole('menuitem', { name: entry }));
 };
-/** The dialog for a new item, on the tab where it is typed. */
-const openNew = async (module: string) => {
+/** The dialog for a new item, at what it is. */
+const openNew = async (module: string, choice: keyof typeof TILE | 'library') => {
   await press(C.addItemTo(module));
-  await userEvent.click(screen.getByRole('tab', { name: C.fromNew }));
+  await press(new RegExp(`^${choice === 'library' ? TITLE.library : TILE[choice].name}`));
 };
 /** "The basics: Why price comes up, Data safety", for each module. */
 const outline = () =>
@@ -102,13 +101,13 @@ describe('the modules', () => {
   it('get a new one at the end, with its name ready to be typed', async () => {
     show();
     await press(C.newModule);
-    expect(outline().at(-1)).toBe('Untitled: ');
+    expect(outline().at(-1)).toBe(': ');
     await waitFor(() => expect(document.activeElement).toBe(name(3)));
     await userEvent.keyboard('Next steps');
     expect(outline().at(-1)).toBe('Next steps: ');
   });
 
-  it('let the first name typed take the place of Untitled', async () => {
+  it('take the first name typed', async () => {
     show(FIRST_DRAFT);
     await userEvent.click(name(1));
     await userEvent.keyboard('Next steps');
@@ -122,11 +121,43 @@ describe('the modules', () => {
     expect(outline().at(0)).toMatch(/^The basics again: /);
   });
 
-  it('go back to Untitled when a name is left empty', () => {
+  it.each([' ', 'Untitled'])('have no name when %j is typed, and the field says so', (typed) => {
     show();
-    fireEvent.change(name(1), { target: { value: ' ' } });
+    fireEvent.change(name(1), { target: { value: typed } });
     fireEvent.blur(name(1));
-    expect((name(1) as HTMLInputElement).value).toBe('Untitled');
+    expect((name(1) as HTMLInputElement).value).toBe('');
+    expect((name(1) as HTMLInputElement).placeholder).toBe(C.noName);
+  });
+
+  it('are not changed by a look at an empty name', () => {
+    const apply = vi.fn();
+    show(FIRST_DRAFT, { apply });
+    fireEvent.focus(name(1));
+    fireEvent.blur(name(1));
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it('are called by their place where they have no name, once', async () => {
+    const [basics, practice] = theModules().modules;
+    show(draftOf({ modules: [basics!, { ...practice!, title: 'Untitled' }] }));
+    expect((name(2) as HTMLInputElement).value).toBe('');
+    expect(button('Actions for module 2')).toBeTruthy();
+    await fromMenu(C.itemActions('Data safety'), C.elsewhere);
+    expect(screen.getByRole('combobox', { name: C.into }).textContent).toBe('Module 2');
+    await press(C.move);
+    expect(said()).toBe('Data safety is now lesson 1 of 1 in Module 2.');
+    expect(screen.getByRole('list', { name: 'Module 2' })).toBeTruthy();
+    await fromMenu('Actions for module 2', C.remove);
+    expect(screen.getByRole('alertdialog').textContent).toContain('Remove “Module 2”?');
+  });
+
+  it('say which one was moved or removed by the place it had', async () => {
+    const [basics, practice] = theModules().modules;
+    show(draftOf({ modules: [basics!, { ...practice!, title: 'Untitled' }] }));
+    await fromMenu('Actions for module 2', C.up);
+    expect(said()).toBe('Module 2 is now module 1 of 2.');
+    await fromMenu('Actions for module 1', C.remove);
+    expect(said()).toBe('Module 1 removed.');
   });
 
   it('move by their menu, which keeps the focus and says where they are', async () => {
@@ -145,130 +176,25 @@ describe('the modules', () => {
     show();
     await fromMenu(C.moduleActions(2, 'Practice'), C.remove);
     expect(outline()).toHaveLength(1);
+    const [status] = screen.getAllByRole('status');
+    if (!status) {
+      throw new Error('Missing status');
+    }
+    const editor = screen.getByRole('region', { name: C.editor });
     await fromMenu(C.moduleActions(1, 'The basics'), C.remove);
+    expect(editor.hasAttribute('inert')).toBe(true);
+    expect(status.closest('[inert]')).toBeNull();
     const question = within(screen.getByRole('alertdialog'));
     expect(question.getByText(C.removeModule(2))).toBeTruthy();
     await userEvent.click(question.getByRole('button', { name: C.remove }));
+    expect(editor.hasAttribute('inert')).toBe(false);
+    expect(status.isConnected).toBe(true);
     // There is always one to add to.
-    expect(outline()).toEqual(['Untitled: ']);
+    expect(outline()).toEqual([': ']);
   });
 });
 
 describe('the items of a module', () => {
-  it('are added one after the other, without closing the dialog', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'https://learn.example.org/one');
-    await press(C.add);
-    expect(button(C.added)).toBeTruthy();
-    const address = screen.getByRole('textbox', { name: /^Address/ });
-    expect((address as HTMLInputElement).value).toBe('');
-    expect(document.activeElement).toBe(address);
-    type(/^Address/, 'https://learn.example.org/two');
-    type(/^Title/, 'The second');
-    await press(C.added);
-    expect(outline()).toEqual(['Untitled: learn.example.org/one, The second']);
-    await press(C.done);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
-  it('go in once on a double click, and nothing is said to be missing', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'https://learn.example.org/one');
-    await userEvent.dblClick(button(C.add));
-    expect(outline()).toEqual(['Untitled: learn.example.org/one']);
-    expect(screen.queryByText(FIELD_ERRORS.url)).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: /^Address/ }));
-    // What is typed next is checked at once, also while the button still says "Added".
-    type(/^Title/, 'No address');
-    await press(C.added);
-    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
-  });
-
-  it('are asked for again once the button no longer says "Added"', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'https://learn.example.org/one');
-    await press(C.add);
-    await screen.findByRole('button', { name: C.add }, { timeout: 3000 });
-    await press(C.add);
-    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
-  });
-
-  it('take an embed code, and keep only the address in it', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    await userEvent.click(screen.getByRole('radio', { name: C.video }));
-    const code = '<iframe\nsrc="https://lessons.example.org/1?a=1&amp;b=2"\nonload="x()"></iframe>';
-    await userEvent.click(screen.getByRole('textbox', { name: /^Address/ }));
-    await userEvent.paste(code);
-    const address = screen.getByRole<HTMLInputElement>('textbox', { name: /^Address/ });
-    expect(address.value).toBe('https://lessons.example.org/1?a=1&b=2');
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('combobox', { name: 'What is it?' }).textContent).toContain('Video');
-    await press(C.add);
-    expect(latest[0]?.items[0]?.content).toEqual({
-      kind: 'link',
-      url: 'https://lessons.example.org/1?a=1&b=2',
-      completionRule: 'on_confirm',
-      activity: 'video',
-      openIn: 'frame',
-    });
-    expect(document.querySelector('[data-item]')?.textContent).toContain('Video');
-  });
-
-  it('are done when the learner says so while they show inside the course page', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'https://lessons.example.org/1');
-    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
-    await userEvent.click(screen.getByRole('switch'));
-    expect(screen.queryByRole('radio', { name: F.onOpen })).toBeNull();
-    const confirm = screen.getByRole('radio', { name: F.onConfirm });
-    expect(confirm.getAttribute('aria-checked')).toBe('true');
-    await press(C.add);
-    expect(latest[0]?.items[0]?.content).toMatchObject({
-      openIn: 'frame',
-      completionRule: 'on_confirm',
-    });
-  });
-
-  it('are done once opened again when they go back to a new tab', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'https://lessons.example.org/1');
-    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
-    await userEvent.click(screen.getByRole('switch'));
-    await userEvent.click(screen.getByRole('switch'));
-    await press(C.add);
-    expect(latest[0]?.items[0]?.content).toMatchObject({ completionRule: 'on_open' });
-  });
-
-  it('take a second embed code as what the first was asked for', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    await userEvent.click(screen.getByRole('radio', { name: C.video }));
-    type(/^Address/, '<iframe src="https://lessons.example.org/1"></iframe>');
-    await press(C.add);
-    expect(screen.getByRole('radio', { name: C.video }).getAttribute('aria-checked')).toBe('true');
-    type(/^Address/, '<iframe src="https://lessons.example.org/2"></iframe>');
-    await press(C.added);
-    expect(latest[0]?.items.map(({ content }) => content)).toMatchObject([
-      { kind: 'link', url: 'https://lessons.example.org/1', activity: 'video', openIn: 'frame' },
-      { kind: 'link', url: 'https://lessons.example.org/2', activity: 'video', openIn: 'frame' },
-    ]);
-  });
-
-  it('are not added while something is wrong with them', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'learn.example.org');
-    await press(C.add);
-    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
-    expect(outline()).toEqual(['Untitled: ']);
-  });
-
   it('are changed in the same dialog, which then closes', async () => {
     show();
     await fromMenu(C.itemActions('Why price comes up'), C.change);
@@ -343,86 +269,9 @@ describe('a module that is taken out', () => {
   });
 });
 
-describe('a link labelled Video', () => {
+describe('a link labelled Video that is there', () => {
   const file = 'https://files.example.org/talk.mp4';
   const frame = () => screen.getByRole('switch', { name: LINK_COPY.frame });
-  const label = async (name: string) => {
-    await userEvent.click(screen.getByRole('combobox', { name: LINK_COPY.activity }));
-    await userEvent.click(screen.getByRole('option', { name }));
-  };
-
-  it('is a video, not a web page, as soon as its address is there, until another is', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    const kind = () => screen.getByRole('combobox', { name: LINK_COPY.activity }).textContent;
-    type(/^Address/, 'https://www.youtube.com/watch?v=abcDEF123_-');
-    expect([kind(), frame().getAttribute('aria-checked')]).toEqual(['Video', 'true']);
-    type(/^Address/, 'https://example.org/guide');
-    expect([kind(), frame().getAttribute('aria-checked')]).toEqual(['Web page', 'false']);
-    // What the author picks stays, whatever the address.
-    await label('Assessment');
-    type(/^Address/, 'https://youtu.be/abcDEF123_-');
-    expect([kind(), frame().getAttribute('aria-checked')]).toEqual(['Assessment', 'false']);
-    await label('Web page');
-    expect([kind(), frame().getAttribute('aria-checked')]).toEqual(['Web page', 'false']);
-  });
-
-  it('opens inside the course when the address came first', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, file);
-    expect(frame().getAttribute('aria-checked')).toBe('true');
-    await press(C.add);
-    expect(latest[0]?.items[0]?.content).toEqual({
-      kind: 'link',
-      url: file,
-      activity: 'video',
-      openIn: 'frame',
-      completionRule: 'on_confirm',
-    });
-  });
-
-  it('opens inside once given a YouTube address, unless the author turns it off', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    await label('Video');
-    const url = 'https://www.youtube.com/watch?v=abcDEF123_-';
-    type(/^Address/, url);
-    expect(frame().getAttribute('aria-checked')).toBe('true');
-    await userEvent.click(frame());
-    type(/^Address/, `${url}&t=90`);
-    await press(C.add);
-    expect(latest[0]?.items[0]?.content).toEqual({
-      kind: 'link',
-      url: `${url}&t=90`,
-      activity: 'video',
-      completionRule: 'on_confirm',
-    });
-    // That choice was for the lesson just added.
-    await label('Video');
-    type(/^Address/, file);
-    expect(frame().getAttribute('aria-checked')).toBe('true');
-  });
-
-  it('needs an address that plays in a frame and goes back to a tab for another activity', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    await label('Video');
-    for (const url of [
-      '',
-      'https://',
-      'https://videos.example.org/watch/12',
-      'http://files.example.org/talk.mp4',
-      `https://${window.location.hostname}/talk.mp4`,
-    ]) {
-      type(/^Address/, url);
-      expect(frame().getAttribute('aria-checked')).toBe('false');
-    }
-    type(/^Address/, file);
-    expect(frame().getAttribute('aria-checked')).toBe('true');
-    await label('Assessment');
-    expect(frame().getAttribute('aria-checked')).toBe('false');
-  });
 
   it('keeps an existing lesson in a new tab when edited', async () => {
     const content = {
@@ -442,20 +291,19 @@ describe('a link labelled Video', () => {
 });
 
 describe('items from the library', () => {
+  const choose = async (title: string) =>
+    userEvent.click(await screen.findByRole('button', { name: `${title} Web page` }));
   const sent = () => savedOf(latest, FIRST_DRAFT)[0]?.items;
 
   it('go in as they are, say so, and leave the dialog open for the next', async () => {
     show(FIRST_DRAFT);
-    await press(C.addItemTo('Untitled'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
-    const added = button('Added Sales guide');
+    await openNew('Module 1', 'library');
+    await choose('Sales guide');
+    await press('Add lesson');
     // The second press of a double click.
-    await userEvent.click(added);
-    expect(outline()).toEqual(['Untitled: Sales guide']);
-    expect(screen.getByRole('dialog').textContent).toContain('Sales guide added to Untitled.');
-    expect(screen.queryByRole('button', { name: C.add })).toBeNull();
-    await userEvent.click(screen.getByRole('tab', { name: C.fromNew }));
-    expect(button(C.add)).toBeTruthy();
+    await press(C.added);
+    expect(outline()).toEqual([': Sales guide']);
+    expect(screen.getByRole('dialog').textContent).toContain('Sales guide added to Module 1.');
     expect(sent()).toEqual([
       { title: 'Sales guide', description: 'Read this first.', libraryItemId: 'library-1' },
     ]);
@@ -463,10 +311,30 @@ describe('items from the library', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('go in several at a time, in the order they were chosen', async () => {
+    const TIPS: LibraryPick = { ...GUIDE, id: 'library-2', title: 'Phone tips' };
+    library.findItemsAction.mockResolvedValue({ kind: 'found', items: [GUIDE, TIPS], next: null });
+    show(FIRST_DRAFT);
+    await openNew('Module 1', 'library');
+    // Nothing is chosen yet, so it goes to where that is done.
+    await press('Add lesson');
+    expect(document.activeElement?.textContent).toBe('Sales guide Web page');
+    await choose('Phone tips');
+    await choose('Sales guide');
+    // Which two, as a search can hide them.
+    expect(screen.getByRole('dialog').textContent).toContain('2 chosenPhone tips, Sales guide');
+    await press('Add 2 lessons');
+    expect(outline()).toEqual([': Phone tips, Sales guide']);
+    expect(new Set(latest[0]?.items.map(({ key }) => key)).size).toBe(2);
+    expect(screen.getByRole('dialog').textContent).toContain('2 lessons added.');
+    expect(button('Phone tips Web page, added').getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('are said to be in the module they went to, also when another is chosen after', async () => {
     show();
-    await press(C.addItemTo('Practice'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
+    await openNew('Practice', 'library');
+    await choose('Sales guide');
+    await press('Add lesson');
     await userEvent.click(screen.getByRole('combobox', { name: C.into }));
     await userEvent.click(screen.getByRole('option', { name: /The basics/ }));
     expect(screen.getByRole('dialog').textContent).toContain('Sales guide added to Practice.');
@@ -474,11 +342,11 @@ describe('items from the library', () => {
 
   it('are still copied with another title, and not with another address', async () => {
     show(FIRST_DRAFT);
-    await press(C.addItemTo('Untitled'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
+    await openNew('Module 1', 'library');
+    await choose('Sales guide');
+    await press('Add lesson');
     await press(C.done);
     await fromMenu(C.itemActions('Sales guide'), C.change);
-    expect(screen.queryByRole('tab')).toBeNull();
     type(/^Title/, 'Our guide');
     await press(C.save);
     expect(sent()).toMatchObject([{ title: 'Our guide', libraryItemId: 'library-1' }]);
@@ -494,12 +362,10 @@ describe('items from the library', () => {
 describe('packages', () => {
   it('are chosen in the same dialog, which says what is saved first', async () => {
     show(undefined, { packages: { ...packages, note: C.packageSaves } });
-    await openNew('Practice');
-    await userEvent.click(screen.getByRole('radio', { name: C.package }));
-    expect(screen.queryByRole('textbox', { name: /^Address/ })).toBeNull();
+    await openNew('Practice', 'package');
     expect(screen.getByText(new RegExp(C.packageSaves))).toBeTruthy();
     expect(button(P.choose)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: C.add })).toBeNull();
+    expect(screen.queryByRole('button', { name: ADD_LABEL.link })).toBeNull();
   });
 
   it('are replaced from the menu, which says that the name and place stay', async () => {

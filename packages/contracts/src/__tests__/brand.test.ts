@@ -53,12 +53,13 @@ describe('the learner theme', () => {
     logo: null,
     background: null,
     signIn: null,
+    icon: null,
     adminHome: null,
   };
 
   it('is one that is known, or none', () => {
     const chosen = (theme: unknown) => LearnerThemeChoice.safeParse({ theme }).success;
-    expect(['paper', 'studio', 'atlas', null].map(chosen)).toEqual([true, true, true, true]);
+    expect(['atlas', 'paper', 'studio', null].map(chosen)).toEqual([true, true, true, true]);
     expect(['neon', '', undefined].map(chosen)).toEqual([false, false, false]);
   });
 

@@ -21,24 +21,16 @@ interface InviteDialogProps {
 interface FormActionsProps {
   formId: string;
   sending: boolean;
-  /** What was typed cannot be sent; the field says why. */
-  blocked: boolean;
   onClose: () => void;
 }
 
-function FormActions({ formId, sending, blocked, onClose }: FormActionsProps): JSX.Element {
+function FormActions({ formId, sending, onClose }: FormActionsProps): JSX.Element {
   return (
     <>
       <Button variant="tertiary" disabled={sending} onClick={onClose}>
         {C.CANCEL}
       </Button>
-      <Button
-        type="submit"
-        form={formId}
-        disabled={blocked}
-        loading={sending}
-        busyLabel={C.SENDING}
-      >
+      <Button type="submit" form={formId} loading={sending} busyLabel={C.SENDING}>
         {C.SEND}
       </Button>
     </>
@@ -83,7 +75,7 @@ function InviteDialog({ open, onClose, setup }: InviteDialogProps): JSX.Element 
   const { answer, show, rows, setRows, heading, done } = useResultsStep(onClose);
   const form = useInviteForm({ field, onSent: show });
   const sent = answer !== null;
-  const wouldLose = sent ? hasLinks(rows) : form.text.trim() !== '';
+  const wouldLose = sent ? hasLinks(rows) : form.emails.text.trim() !== '';
   return (
     <Dialog
       open={open}
@@ -91,19 +83,14 @@ function InviteDialog({ open, onClose, setup }: InviteDialogProps): JSX.Element 
       title={sent ? C.RESULTS_TITLE : C.INVITE_PEOPLE}
       description={!sent && setup.mailReady ? C.INVITE_ABOUT : undefined}
       // The answers can hold a link for each person, which need the room and scroll.
-      size={sent ? 'lg' : 'md'}
+      size={sent ? 'lg' : 'form'}
       dividers={sent}
       busy={form.sending}
       actions={
         sent ? (
           <Button onClick={done}>{C.DONE}</Button>
         ) : (
-          <FormActions
-            formId={formId}
-            sending={form.sending}
-            blocked={form.check.blocked}
-            onClose={onClose}
-          />
+          <FormActions formId={formId} sending={form.sending} onClose={onClose} />
         )
       }
     >

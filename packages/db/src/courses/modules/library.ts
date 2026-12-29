@@ -1,7 +1,6 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
-import { copyPage } from '../../lesson-pages/copy.js';
 import { type ItemContentValues } from './values.js';
 
 const { libraryItems } = schema;
@@ -36,7 +35,7 @@ export interface CopiedModule extends Omit<SentModule, 'items'> {
   items: CopiedItem[];
 }
 
-/** Which item was sent with an id the library does not offer, both counted from 0. */
+/** Which item was sent with an id that is not to be had, both counted from 0. */
 export interface NotOffered {
   module: number;
   item: number;
@@ -53,20 +52,19 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   completionPercent: row.completionPercent,
   durationSeconds: row.durationSeconds,
   launchTargetId: row.launchTargetId,
+  ltiToolId: row.ltiToolId,
   activity: row.activity,
   openIn: row.openIn,
   mayRecord: row.mayRecord,
+  pageId: row.pageId,
 });
 
-// A page is copied too: writing on in the library must not change what people are reading.
-const copyOf = async (
-  tx: Transaction,
-  row: LibraryRow,
-  { title, description }: SentCopy,
-): Promise<CopiedItem> => ({
+// It still names the library's page. It gets a copy of that when the course is written, so a save
+// that is refused leaves none behind.
+const copyOf = (row: LibraryRow, { title, description }: SentCopy): CopiedItem => ({
   title: title ?? row.title,
   description: description === undefined ? row.description : description,
-  content: { ...contentOf(row), pageId: row.pageId && (await copyPage(tx, row.pageId)) },
+  content: contentOf(row),
   libraryItemId: row.id,
 });
 
@@ -107,7 +105,7 @@ export async function copiedIn(
       if (!row) {
         return { module, item };
       }
-      items.push(await copyOf(tx, row, each));
+      items.push(copyOf(row, each));
     }
     modules.push({ ...rest, items });
   }

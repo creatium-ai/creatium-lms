@@ -8,6 +8,9 @@ const ACTIVE = '2026-12-01T15:30:00.000Z';
 const THIRD = 3;
 const WATCHED_SECONDS = 610;
 
+/** The file that `COURSES.uploaded` plays. */
+export const UPLOADED_VIDEO = '66666666-6666-4666-8666-666666666601';
+
 /** Courses the journeys open by id. */
 export const COURSES = {
   link: '33333333-3333-4333-8333-333333333301',
@@ -103,7 +106,7 @@ const NAMED: Course[] = [
       kind: 'video',
       url: null,
       file: {
-        videoId: '66666666-6666-4666-8666-666666666601',
+        videoId: UPLOADED_VIDEO,
         fileName: 'warehouse-safety.mp4',
         byteSize: 48_000_000,
         contentType: 'video/mp4',
@@ -214,6 +217,7 @@ export const enrolled = (courseId: string, person: Named, enrolmentId: string): 
   enrolledAt: ADDED,
   removedAt: null,
   completedAt: null,
+  endsAt: null,
   dueAt: null,
   overdue: false,
   byHand: true,

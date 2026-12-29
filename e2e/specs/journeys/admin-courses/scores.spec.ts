@@ -87,10 +87,12 @@ test('an admin reads how people did in a test, for a course and for a person', a
   await test.step('the person’s own page has them beside each course', async () => {
     await people.openPerson(FIXTURES.plain);
     const list = people.main.getByRole('list', { name: 'Courses' });
-    await expect(list.getByRole('listitem').filter({ hasText: 'Working at height' })).toContainText(
+    await people.coursesTab('Done').click();
+    await expect(people.courses.filter({ hasText: 'Working at height' })).toContainText(
       'Score: 85%, passed',
     );
     await expect(list.getByText(/Score/)).toHaveCount(1);
+    await people.coursesTab('To do').click();
     await list
       .getByRole('button', { name: '3 scores. Scores in Everything about the product' })
       .click();

@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { InvitePage } from '../pages/invite-page';
 import { inviteByMail, signUpWithEmail } from './parts/join';
 import { codeIn } from './parts/mail';
-import { enterCode, setUpCode } from './parts/people';
+import { enterCode, giveName, setUpCode } from './parts/people';
 
 // Runs on its own, after the install has been told to email sign-in codes (real-install.yml).
 test.use({ baseURL: 'http://localhost:3000', trace: 'off', screenshot: 'off' });
@@ -49,9 +49,7 @@ test('invited people come in without a password, and before they open the invite
     await inviteByMail(page, email);
     const first = await byCode(browser, email, 2);
     // The LMS did not know their name, so it is asked for once.
-    await first.locator('input[name=firstName]').fill('Paul');
-    await first.locator('input[name=lastName]').fill('Reed');
-    await first.locator('input[name=lastName]').press('Enter');
+    await giveName(first, { first: 'Paul', last: 'Reed' });
     await expect(first).toHaveURL('/learner');
     await first.context().close();
   });

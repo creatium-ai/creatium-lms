@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { preload } from 'react-dom';
-import { loadBrand } from '../_api/brand';
+import { loadBrand, type BrandView } from '../_api/brand';
 import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
+import { companyFrame } from '../_brand/company-frame';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
 import { LmsTab } from '../_lms/LmsTab';
 import { signInPage } from '../admin/_entry/state-screen';
@@ -38,6 +39,12 @@ async function brandWithPicture() {
 const personOf = (me: Me): LearnerPerson => ({
   name: nameOf(me),
   hasAdminAccess: offersAdminArea(me),
+  canAssignCourses:
+    me.permissions.includes('courses.manage') &&
+    me.permissions.includes('people.read') &&
+    me.permissions.includes('enrolments.manage')
+      ? true
+      : undefined,
   manyLms: me.manyLms,
 });
 
@@ -52,9 +59,13 @@ async function pageInstead(state: LearnerState): Promise<ReactNode> {
 }
 
 /** What comes with every page and has no place in it. The dialog is drawn only when it is needed. */
-const Unseen = ({ logo, id }: { logo: string | null } & Pick<LearnerTheme, 'id'>) => (
+const Unseen = ({
+  logo,
+  icon,
+  id,
+}: Pick<BrandView, 'logo' | 'icon'> & Pick<LearnerTheme, 'id'>) => (
   <>
-    <OrganizationIcon logo={logo} />
+    <OrganizationIcon icon={icon} logo={logo} />
     <KeepTheme id={id} />
     <NoConnection />
   </>
@@ -62,7 +73,7 @@ const Unseen = ({ logo, id }: { logo: string | null } & Pick<LearnerTheme, 'id'>
 
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
-  const [who, account, { name, look, logo, background, theme }, coach] = await Promise.all([
+  const [who, account, { name, look, logo, icon, background, theme }, coach] = await Promise.all([
     loadLearner(),
     loadAccount(),
     brandWithPicture(),
@@ -84,7 +95,8 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
   const { me } = decision;
   const brand = brandOf(ground, name);
   // Before the frame, so that it is there before anything in the page asks the server.
-  return (
+  return companyFrame(
+    me.organisationId,
     <>
       <LmsTab id={me.organisationId} />
       <Shell
@@ -95,9 +107,9 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
         background={background}
         coach={coach}
       >
-        <Unseen logo={logo} id={id} />
+        <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
         <FrameTheme value={id}>{children}</FrameTheme>
       </Shell>
-    </>
+    </>,
   );
 }

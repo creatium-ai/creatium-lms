@@ -7,7 +7,7 @@ const PLAYLIST = 'videoseries';
 /** YouTube's own words where a video's ID goes, and as long as one. They need the rest of the address. */
 const WORDS = new Set([PLAYLIST, 'live_stream']);
 const LIST_ID = /^[\w-]+$/;
-const YOUTUBE = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com']);
+const YOUTUBE = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
 const PLAYER = 'https://www.youtube.com/embed/';
 const PLAYERS = new Set([...YOUTUBE, 'www.youtube-nocookie.com']);
 const VIDEO_PAGES = new Set([...PLAYERS, 'youtu.be', 'vimeo.com', 'www.vimeo.com']);

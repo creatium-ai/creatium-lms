@@ -46,14 +46,17 @@ FolderGrid
 FolderIcon
 FolderOpenIcon
 GearIcon
+GridIcon
 HomeIcon
 ICON_NAMES
 IconButton
 IconTile
 InboxIcon
+InfoIcon
 InlineCode
 KeyIcon
 LineChartCard
+LockIcon
 Lozenge
 MAKER_FONT_FAMILY
 MAX_BADGE
@@ -190,6 +193,7 @@ isIsoDate
 isNavSection
 lastDays
 lineChartCardExamples
+looseText
 lozengeExamples
 makerAdditiveTokens
 makerFontFaces

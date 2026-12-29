@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { atEverySize } from '../../../helpers/every-size';
-import { expectNoSharedTaps, expectTouchTarget } from '../../../helpers/targets';
+import { expectPagerOnOneLine } from '../../../helpers/pager';
+import { expectInlineTargets, expectTouchTarget } from '../../../helpers/targets';
 
 const AUDIT_PATH = '/admin/settings/audit-log';
 const CAPTION = 'Audit records';
@@ -22,12 +23,15 @@ test.describe('the audit log at every size', () => {
     await open(page);
     const main = page.getByRole('main');
     const filters = main.getByRole('button', { name: /^(Who made the change|Changes made to)/ });
-    const next = main.getByRole('button', { name: 'Next' });
+    const next = main.getByRole('button', { name: 'Next page' });
+    const pages = main.getByRole('navigation', { name: 'Pages of the audit log' });
     await atEverySize(page, async () => {
-      await expect(main.getByRole('list', { name: CAPTION })).toBeVisible();
+      await expect(main.getByRole('region', { name: CAPTION })).toBeVisible();
+      await expect(main.getByRole('heading', { level: 2 }).first()).toBeVisible();
       await expect(filters).toHaveCount(2);
       await next.scrollIntoViewIfNeeded();
       await expect(next).toBeInViewport({ ratio: 0.98 });
+      await expectPagerOnOneLine(pages);
       if (isMobile) {
         await expectTouchTarget(next, 'the way to older records');
         await expectTouchTarget(filters.first(), 'a filter');
@@ -39,22 +43,18 @@ test.describe('the audit log at every size', () => {
     test.skip(!isMobile, 'a mouse needs less room');
     await signInAs('it-admin');
     await open(page);
-    const list = page.getByRole('list', { name: CAPTION });
-    const names = list.getByRole('link');
-    await expectTouchTarget(names.first(), 'a name');
-    await expectNoSharedTaps(names);
+    const names = page.getByRole('region', { name: CAPTION }).getByRole('link');
+    await expect(names.first()).toBeVisible();
+    await expectInlineTargets(names);
   });
 
   test('what a change was made to is said once, whatever the width', async ({ page, signInAs }) => {
     test.slow();
     await signInAs('it-admin');
     await open(page);
-    const removed = page
-      .getByRole('main')
-      .getByText('Removed by directory')
-      .filter({ visible: true });
+    const stands = page.getByRole('main').getByText('deactivated').filter({ visible: true });
     await atEverySize(page, async () => {
-      await expect(removed).toHaveCount(1);
+      await expect(stands).toHaveCount(1);
     });
   });
 

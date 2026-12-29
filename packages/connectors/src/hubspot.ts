@@ -3,6 +3,7 @@ import {
   accessWith,
   finishSignIn,
   postForm,
+  refusesApp,
   revokeToken,
   signInUrl,
   type OAuthSettings,
@@ -144,6 +145,7 @@ export function hubspotProvider(): PersonalProvider {
     kinds: ['account', 'deal'],
     signInUrl: (ask) => signInUrl(SETTINGS, ask),
     finish: (app, answer, signal) => finishSignIn(SETTINGS, app, answer, signal),
+    refusesApp: (app, returnUrl, signal) => refusesApp(SETTINGS, app, returnUrl, signal),
     open: (app, token, renewed) => {
       const records = async function* (
         signal: AbortSignal,

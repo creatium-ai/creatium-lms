@@ -79,21 +79,21 @@ test('on a phone, the admin saves a video course as a draft, changes it and publ
   const courses = new CoursesPage(admin);
   await admin.setViewportSize(P.PHONE);
   await courses.startCourse('Product tour');
-  await courses.startItem();
-  await courses.dialog.getByRole('radio', { name: 'A video' }).check();
-  await courses.dialogField('Address').fill(`${C.SITE}/tour.webm`);
+  await courses.startItem('Module 1', 'Video');
+  await courses.dialogField('Link').fill(`${C.SITE}/tour.webm`);
   await courses.dialogField('Minutes').fill('0');
   await courses.dialogField('Seconds').fill('20');
+  await courses.dialogButton('Change').click();
   await courses.dialogField('Done when they have watched').fill('50');
   await picture(admin, 'add-video-phone');
-  await courses.dialogButton('Add').click();
+  await courses.dialogButton('Add video').click();
   await courses.dialogButton('Done').click();
   await C.toPreview(admin);
   await courses.button(/^Save/).click();
   await expect(courses.main.getByText(/Course saved as a draft/)).toBeVisible();
   await picture(admin, 'draft-phone');
   await courses.openTab('Details');
-  await courses.link(/^(Change|Edit details)$/).click();
+  await courses.editCourseDetails();
   await courses.field('Course name').fill(VIDEO);
   await courses.button('Save changes').click();
   await expect(courses.heading(VIDEO)).toBeVisible();
@@ -121,14 +121,14 @@ test('the learner watches the video until it counts', async () => {
   await expect(learner.getByText('Course completed')).toBeVisible({ timeout: 60_000 });
   await bothSizes(learner, 'video-finished');
   await learner.goto('/courses');
-  await learner.getByRole('button', { name: 'Done', exact: true }).click();
+  await L.showFinished(learner);
   await expect(L.courseOn(learner, VIDEO)).toBeVisible();
 });
 
 test("the learner's own pages add up what the server recorded", async () => {
   await learner.goto('/analytics');
   const figure = (label: string) => learner.locator(`dt:text-is("${label}") + dd`);
-  await expect(figure('Finished')).toHaveText('2');
+  await expect(figure('Completed')).toHaveText('2');
   await expect(figure('In progress')).toHaveText('0');
   await bothSizes(learner, 'my-analytics');
   await learner.goto('/learner');
@@ -141,9 +141,9 @@ test('the admin sees both courses as completed', async () => {
   await C.expectCompleted(admin, VIDEO, P.LEARNER);
 });
 
-for (const [title, standard, kind] of [
-  [L.SCORM, 'scorm', 'SCORM package'],
-  [L.CMI5, 'cmi5', 'cmi5 package'],
+for (const [title, standard, kind, finish] of [
+  [L.SCORM, 'scorm', 'SCORM package', L.finishBy],
+  [L.CMI5, 'cmi5', 'cmi5 package', L.finishUntouched],
 ] as const) {
   test(`the admin uploads a ${kind}, publishes it and enrols the learner`, async () => {
     await K.uploadPackage(admin, title, standard);
@@ -156,7 +156,7 @@ for (const [title, standard, kind] of [
     await L.readHalf(learner, title, standard);
     await learner.getByRole('button', { name: 'Close the course' }).click();
     await expect(learner.locator('iframe')).toHaveCount(0);
-    await L.carryOnAndFinish(learner, title);
+    await L.carryOnAndFinish(learner, title, finish);
     await bothSizes(learner, `${standard}-finished`);
     await C.expectCompleted(admin, title, P.LEARNER);
     await bothSizes(admin, `${standard}-seen-by-admin`);
@@ -341,7 +341,7 @@ test('a removed role stops working at once, also on a page that is already open'
   await creator.goto('/admin/courses');
   await expect(R.noAdminAccess(creator)).toBeVisible();
   await creator.goto('/courses');
-  await expect(creator.getByRole('heading', { level: 1, name: 'My courses' })).toBeVisible();
+  await expect(L.coursesHeading(creator)).toBeVisible();
   const all = new CoursesPage(admin);
   await all.open();
   await expect(all.course(BY_CREATOR).first()).toBeVisible();

@@ -4,6 +4,7 @@ import type { LearnerRow } from './model';
 /** The one short thing a list says of a learner. What is behind it is in their own dialog. */
 export interface Standing {
   word: string;
+  signal?: 'failed' | 'overdue' | 'done';
   tone: 'good' | 'bad' | 'plain';
 }
 
@@ -19,9 +20,9 @@ type Rule = readonly [applies: (row: LearnerRow) => boolean, standing: Standing]
 /** The first that applies is said: what needs a look comes before how far they are. */
 const RULES: readonly Rule[] = [
   [({ removed }) => removed, { word: 'Removed', tone: 'plain' }],
-  [hasFailed, { word: 'Failed', tone: 'bad' }],
-  [({ overdue }) => overdue, { word: 'Overdue', tone: 'bad' }],
-  [({ status }) => status === 'completed', { word: 'Done', tone: 'good' }],
+  [hasFailed, { word: 'Failed', signal: 'failed', tone: 'bad' }],
+  [({ overdue }) => overdue, { word: 'Overdue', signal: 'overdue', tone: 'bad' }],
+  [({ status }) => status === 'completed', { word: 'Done', signal: 'done', tone: 'good' }],
   [({ status }) => status === 'not_started', { word: 'Not started', tone: 'plain' }],
 ];
 

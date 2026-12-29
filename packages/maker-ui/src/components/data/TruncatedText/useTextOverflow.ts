@@ -8,11 +8,20 @@ export interface TextOverflow<T extends HTMLElement> {
   overflowing: boolean;
 }
 
-const isCut = (element: HTMLElement): boolean => element.scrollWidth > element.clientWidth;
+export interface TextOverflowOptions {
+  /** The element cuts after some lines, so text past its height is cut too. */
+  lines?: boolean;
+}
+
+// Rounding can leave a pixel between the two heights of text that fits.
+const isCut = (element: HTMLElement, lines: boolean): boolean =>
+  element.scrollWidth > element.clientWidth ||
+  (lines && element.scrollHeight > element.clientHeight + 1);
 
 /** Measures whether an ellipsised element is cut off, again whenever it resizes or `text` changes. */
 export function useTextOverflow<T extends HTMLElement = HTMLSpanElement>(
   text: string,
+  { lines = false }: TextOverflowOptions = {},
 ): TextOverflow<T> {
   const [element, setElement] = useState<T | null>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -21,7 +30,7 @@ export function useTextOverflow<T extends HTMLElement = HTMLSpanElement>(
     if (!element) {
       return undefined;
     }
-    const measure = () => setOverflowing(isCut(element));
+    const measure = () => setOverflowing(isCut(element, lines));
     measure();
     if (typeof ResizeObserver === 'undefined') {
       return undefined;
@@ -29,6 +38,6 @@ export function useTextOverflow<T extends HTMLElement = HTMLSpanElement>(
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [element, text]);
+  }, [element, text, lines]);
   return { ref, overflowing };
 }

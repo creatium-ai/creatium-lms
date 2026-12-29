@@ -8,29 +8,10 @@ import {
   type LtiToolInput,
 } from '@open-lms/contracts';
 import { z } from 'zod';
-import { callAdminApi, reasonOf, type ApiResult, type ApiSession } from './admin-call';
-import { callApi, type ApiCall } from './call';
+import { callAdminApi, telling, type ApiResult, type ApiSession, type Told } from './admin-call';
 
 const TOOLS = '/admin/lti/tools';
 const one = (id: string): string => `${TOOLS}/${encodeURIComponent(id)}`;
-
-type Told<T, Kind extends string> = ApiResult<T> | { ok: false; kind: Kind };
-
-/** One call whose answer has a code of its own to tell apart. */
-async function telling<T, Kind extends string>(
-  call: ApiCall<T>,
-  code: string,
-  kind: Kind,
-  session?: ApiSession,
-): Promise<Told<T, Kind>> {
-  const answer = await callApi(call, session);
-  if (answer.ok) {
-    return answer;
-  }
-  return answer.failure.code === code
-    ? { ok: false, kind }
-    : { ok: false, ...reasonOf(answer.failure, call.method) };
-}
 
 /** Every outside tool by name. `off`: this server is not set up for outside tools. */
 export const fetchLtiTools = (session?: ApiSession): Promise<Told<LtiToolList, 'off'>> =>

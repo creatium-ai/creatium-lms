@@ -4,6 +4,8 @@ export const ROUND_SIZE = 10;
 export type EnrolOutcome =
   | 'enrolled'
   | 'deactivated'
+  /** Their access ends before the due date asked for. */
+  | 'ends_before'
   /** The person or the course is gone; the API's answer does not say which in a code. */
   | 'gone'
   | 'forbidden'
@@ -14,6 +16,8 @@ export type EnrolOutcome =
 export interface Enrolled {
   userId: string;
   outcome: EnrolOutcome;
+  /** Enrolled by hand before this, and nothing changed. Missing when the server does not say. */
+  already?: true;
 }
 
 export type SendRound = (userIds: string[]) => Promise<Enrolled[]>;

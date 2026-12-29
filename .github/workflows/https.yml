@@ -1,16 +1,5 @@
 name: HTTPS on one server
 on:
-  pull_request:
-    paths:
-      - 'deploy/compose/**'
-      - 'deploy/docker/**'
-      - 'deploy/keycloak/**'
-      - 'apps/web/app/auth/**'
-      - 'apps/web/app/_auth/**'
-      - 'scripts/__tests__/https-test.sh'
-      - 'scripts/__tests__/web-sign-in-test.py'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - '.github/workflows/https.yml'
   workflow_call:
 permissions:
   contents: read
@@ -22,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Point the test names at this machine
         run: echo '127.0.0.1 learn.example.test auth.example.test content.example.net' | sudo tee -a /etc/hosts

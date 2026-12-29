@@ -46,6 +46,16 @@ export const SCORM_ITEM = {
   completionRule: 'content_reports',
 } satisfies ItemValues;
 
+/** A lesson that opens an outside tool of the organisation. */
+export const toolItem = (ltiToolId: string) =>
+  ({
+    kind: 'lti',
+    title: 'Practice in the tool',
+    contentUrl: 'https://tool.example.test/launch?activity=2',
+    completionRule: 'tool_reports',
+    ltiToolId,
+  }) satisfies ItemValues;
+
 export interface SeededModule {
   id: string;
   organisationId: string;

@@ -1,41 +1,56 @@
 import { type AuditActor, type AuditEvent, recordAudit, type Transaction } from '../audit.js';
 import { type GroupField } from '../audit-groups.js';
+import { inSmallLetters, sameId } from '../courses/sample.js';
 import { groups } from '../schema.js';
+import { movedFields } from '../moved-since.js';
 import { type Database } from '../sign-in.js';
 import { createGroup, deleteGroup, updateGroup } from './change.js';
 import { retryOnDeadlock } from './failures.js';
-import { addMembersFrom, lockAndCountMembers, removeMembersFrom } from './member-changes.js';
-import { inOrganisation } from './read.js';
+import { addMembersFrom, removeMembersFrom } from './member-changes.js';
+import { lockMembers } from './people-seen.js';
+import { findGroup, inOrganisation } from './read.js';
 import {
   type AddedMembers,
-  type GroupChanges,
   type GroupDeletion,
+  type GroupEdit,
+  type GroupEditOutcome,
   type GroupOutcome,
-  type NewGroup,
+  type NewGroupByHand,
   type RemovedMembers,
 } from './types.js';
 
 const MANUAL = 'manual';
 
-/** Makes a group and keeps a record of who did. */
+/** The same person asking again with the same key names the same group; for anybody else it is another. */
+const groupIdOf = ({ organisationId, id }: AuditActor, key: string): string =>
+  sameId('group', organisationId, id ?? '', inSmallLetters(key));
+
+/**
+ * Makes a group and keeps a record of who did. With a `key`, asking again after a lost answer gives
+ * the group made the first time, as it is by now, and records nothing.
+ */
 export const createGroupByHand = (
   db: Database,
   actor: AuditActor,
-  given: NewGroup,
+  { key, ...given }: NewGroupByHand,
 ): Promise<GroupOutcome> =>
   db.transaction(async (tx) => {
-    const outcome = await createGroup(tx, actor.organisationId, given);
-    if (outcome.ok) {
-      const targetId = outcome.group.id;
-      await recordAudit(tx, actor, { action: 'group.created', targetId, details: {} });
+    const { organisationId } = actor;
+    const id = key === undefined ? undefined : groupIdOf(actor, key);
+    const outcome = await createGroup(tx, organisationId, given, id);
+    if (!outcome.ok) {
+      const made = id && (await findGroup(tx, organisationId, id));
+      return made ? { ok: true, group: made } : outcome;
     }
+    const targetId = outcome.group.id;
+    await recordAudit(tx, actor, { action: 'group.created', targetId, details: {} });
     return outcome;
   });
 
 // Nobody can change the group, or put people in it, until the transaction ends.
 async function locked(tx: Transaction, organisationId: string, id: string) {
   const [row] = await tx
-    .select({ name: groups.name, description: groups.description })
+    .select({ name: groups.name, description: groups.description, source: groups.source })
     .from(groups)
     .where(inOrganisation(organisationId, id))
     .for('update');
@@ -47,10 +62,14 @@ export const updateGroupByHand = (
   db: Database,
   actor: AuditActor,
   id: string,
-  changes: GroupChanges,
-): Promise<GroupOutcome> =>
+  { was, ...changes }: GroupEdit,
+): Promise<GroupEditOutcome> =>
   db.transaction(async (tx) => {
     const before = await locked(tx, actor.organisationId, id);
+    const fields = before?.source === MANUAL ? movedFields(before, changes, was) : [];
+    if (fields.length > 0) {
+      return { ok: false, refused: 'changed_meanwhile', fields };
+    }
     const outcome = await updateGroup(tx, actor.organisationId, id, changes);
     if (outcome.ok) {
       const changed = (['name', 'description'] satisfies GroupField[]).filter(
@@ -67,18 +86,25 @@ export const updateGroupByHand = (
     return outcome;
   });
 
-/** Deletes a group. The record keeps its name and how many people were in it. */
+/**
+ * Deletes a group, unless other people are in it than the caller saw: `seen` is the `membersHash` of
+ * the group. Left out, nothing is compared. The record keeps its name and how many were in it.
+ */
 export const deleteGroupByHand = (
   db: Database,
   actor: AuditActor,
   id: string,
+  seen?: string,
 ): Promise<GroupDeletion> =>
   db.transaction(async (tx) => {
     const group = await locked(tx, actor.organisationId, id);
-    const members = group ? await lockAndCountMembers(tx, id) : 0;
+    const people = group && (await lockMembers(tx, id));
+    if (group?.source === MANUAL && seen !== undefined && seen !== people?.hash) {
+      return 'members_moved';
+    }
     const outcome = await deleteGroup(tx, actor.organisationId, id);
-    if (outcome === 'deleted' && group) {
-      const details = { name: group.name, members: String(members) };
+    if (outcome === 'deleted' && people) {
+      const details = { name: group.name, members: String(people.members) };
       await recordAudit(tx, actor, { action: 'group.deleted', targetId: id, details });
     }
     return outcome;

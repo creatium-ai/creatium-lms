@@ -205,6 +205,7 @@ export function settings(env) {
       // Must match the API, or people invited without a password could not get a code.
       LMS_INVITE_EMAIL_CODE: env.LMS_INVITE_EMAIL_CODE,
       LMS_LOGO: env.LMS_LOGO,
+      LMS_ICON: env.LMS_ICON,
       // Password resets use the same optional mail server as API invites.
       SMTP_HOST: env.SMTP_HOST,
       SMTP_PORT: env.SMTP_PORT,
@@ -221,14 +222,18 @@ export function settings(env) {
       ...publicUrls,
       ...words,
       LMS_LOGO: env.LMS_LOGO,
+      LMS_ICON: env.LMS_ICON,
       LMS_LOGO_ON_LIGHT: env.LMS_LOGO_ON_LIGHT,
       LMS_FRONT_PAGE: env.LMS_FRONT_PAGE,
       LMS_FRONT_PAGE_MARK: env.LMS_FRONT_PAGE_MARK,
       LMS_FRONT_PAGE_LINK: env.LMS_FRONT_PAGE_LINK,
+      LMS_HOSTED_PRICE: env.LMS_HOSTED_PRICE,
       LMS_COACH_URL: env.LMS_COACH_URL,
       LMS_COACH_NAME: env.LMS_COACH_NAME,
       LMS_COACH_IMAGE: env.LMS_COACH_IMAGE,
       LEARNER_THEME: env.LEARNER_THEME,
+      // Settings > Sign-in shows it to copy into a directory.
+      SCIM_BASE_URL: origin + '/scim/v2',
       HOSTNAME: '127.0.0.1',
       PORT: webPort,
       API_BASE_URL: 'http://127.0.0.1:' + apiPort,

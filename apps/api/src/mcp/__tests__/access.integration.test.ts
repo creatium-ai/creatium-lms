@@ -67,13 +67,24 @@ describe('an install with MCP on and a setting missing', () => {
     const web = 'Bearer ' + (await idp.token());
     await request(app).get('/me').set('Authorization', web).expect(200);
     const connection = await request(app).get('/me/mcp-connection').set('Authorization', web);
-    expect(connection.body).toEqual({ enabled: false, url: null, providers: [] });
+    expect(connection.body).toEqual({ enabled: false, url: null, providers: [], groups: [] });
     await request(app).get(metadata).expect(404);
     await request(app).post('/mcp').expect(404);
   });
 });
 
 describe('assistant sign-in boundary', () => {
+  it('does not open the file of personal data, and offers no tool for it', async () => {
+    const app = setup();
+    const token = await idp.token(assistant);
+    for (const path of ['/me/data-export', `/people/${PERSON.id}/data-export`]) {
+      await request(app).get(path).set('Authorization', `Bearer ${token}`).expect(401);
+    }
+    const tools = await rpc(app, token, 'tools/list');
+    expect(tools.status).toBe(200);
+    expect(JSON.stringify(tools.body)).not.toMatch(/export/i);
+  });
+
   it('advertises its name, the configured issuer and canonical resource even behind a proxy', async () => {
     const app = setup();
     const r = await request(app).get(metadata).set('Host', 'other.example.test').expect(200);
@@ -141,6 +152,7 @@ describe('assistant sign-in boundary', () => {
       enabled,
       url: enabled ? resource : null,
       providers: enabled ? ['claude', 'chatgpt'] : [],
+      groups: enabled ? expect.arrayContaining([expect.objectContaining({ id: 'learning' })]) : [],
     });
     if (!enabled) {
       await request(app).get(metadata).expect(404);

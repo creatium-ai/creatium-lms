@@ -1,8 +1,10 @@
 'use client';
 
 import { MAX_DESCRIPTION_LENGTH, MAX_EMBED_LENGTH, MAX_TITLE_LENGTH } from '@open-lms/contracts';
-import { Notice, RadioGroup, TextField } from '@open-lms/maker-ui';
+import { Notice, RadioGroup, Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { NoResultNote } from '../_tool/NoResultNote';
+import { noResultFrom } from '../_tool/tool-copy';
 import { CategoryField } from './CategoryField';
 import { isKeepingFile, type FieldErrors, type FormRules, type FormValues } from './course-form';
 import { FORM_COPY as C } from './form-copy';
@@ -12,6 +14,7 @@ import { PageNote } from './PageNote';
 import * as S from './styles';
 import { fieldId } from './useCourseForm';
 import { isPageForFile } from './video-page';
+import { LengthFields, PercentField } from './VideoFields';
 
 export interface FieldsProps {
   values: FormValues;
@@ -22,6 +25,8 @@ export interface FieldsProps {
   rules?: FormRules;
   /** The categories in use, to choose from. */
   categories?: readonly string[];
+  /** Tools in its lessons that never sent a result, by name. */
+  silentTools?: readonly string[];
 }
 
 const KINDS = [
@@ -35,49 +40,12 @@ const RULES = [
 /** All that is asked of a lesson inside the course page. */
 const CONFIRMED = RULES.slice(0, 1);
 
-function LengthFields({ values, errors, set, disabled }: FieldsProps): JSX.Element {
-  return (
-    <S.Length aria-describedby="course-length-hint">
-      <S.Legend>{C.length}</S.Legend>
-      <S.Pair>
-        <TextField
-          id={fieldId('length')}
-          label={C.minutes}
-          inputMode="numeric"
-          value={values.minutes}
-          error={errors.length}
-          disabled={disabled}
-          onChange={(event) => set({ minutes: event.target.value })}
-        />
-        <TextField
-          label={C.seconds}
-          inputMode="numeric"
-          value={values.seconds}
-          aria-invalid={errors.length ? true : undefined}
-          disabled={disabled}
-          onChange={(event) => set({ seconds: event.target.value })}
-        />
-      </S.Pair>
-      <S.Hint id="course-length-hint">{C.lengthHint}</S.Hint>
-    </S.Length>
-  );
-}
-
 function VideoFields(props: FieldsProps): JSX.Element {
-  const { values, errors, set, disabled, rules = {} } = props;
+  const { values, rules = {} } = props;
   return (
     <>
       {isKeepingFile(values, rules) ? null : <LengthFields {...props} />}
-      <TextField
-        id={fieldId('percent')}
-        label={C.percent}
-        hint={C.percentHint}
-        inputMode="numeric"
-        value={values.percent}
-        error={errors.percent}
-        disabled={disabled}
-        onChange={(event) => set({ percent: event.target.value })}
-      />
+      <PercentField {...props} />
     </>
   );
 }
@@ -195,12 +163,30 @@ export function DetailFields(props: FieldsProps): JSX.Element {
   );
 }
 
+/** For a course of modules alone: a single thing has no lessons to put in order. */
+function OrderField({ values, set, disabled, silentTools = [] }: FieldsProps): JSX.Element | null {
+  const isTold = values.inOrder === true && silentTools.length > 0;
+  return values.inOrder === undefined ? null : (
+    <S.Order>
+      <Switch
+        label={C.inOrder}
+        description={C.inOrderHint}
+        checked={values.inOrder}
+        disabled={disabled}
+        onChange={(inOrder) => set({ inOrder })}
+      />
+      <NoResultNote text={isTold ? noResultFrom(silentTools) : null} />
+    </S.Order>
+  );
+}
+
 /** Every field of a course, as the page that changes one shows them. */
 export function CourseFields(props: FieldsProps & { rules: FormRules }): JSX.Element {
   const { rules, ...fields } = props;
   return (
     <>
       <DetailFields {...fields} />
+      <OrderField {...fields} />
       {rules.contentFixed ? null : <ContentFields {...fields} rules={rules} />}
     </>
   );

@@ -13,6 +13,9 @@ vi.mock(
   async () => (await import('../../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../../_client/learner-api', () => ({ fetchCourses: vi.fn() }));
+vi.mock('../../../_client/lesson-search', () => ({
+  findLessons: async () => ({ ok: true, data: { items: [], nextCursor: null } }),
+}));
 
 const SHOW_MORE = 'Show more courses';
 const SECOND = 'Lifting safely';
@@ -140,13 +143,13 @@ describe('finding a course', () => {
     expect(titles()).toEqual(expected);
   });
 
-  it('searches by name, whatever the capitals', () => {
+  it('searches by name, whatever the capitals', async () => {
     show(all());
     search(' LIFT ');
     expect(titles()).toEqual([SECOND]);
     search('nothing like it');
     expect(titles()).toEqual([]);
-    expect(screen.getByText('No course has that name.')).toBeTruthy();
+    expect(await screen.findByText('No course or lesson found.')).toBeTruthy();
   });
 });
 

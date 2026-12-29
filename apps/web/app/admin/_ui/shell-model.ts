@@ -20,6 +20,12 @@ export interface ShellPerson {
   manyLms?: true;
 }
 
+/** The way to connect an assistant, in the menu of the person's picture. */
+export interface ConnectWay {
+  label: string;
+  path: string;
+}
+
 export interface ShellEntry {
   key: string;
   label: string;

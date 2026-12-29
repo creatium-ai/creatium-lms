@@ -1,5 +1,5 @@
 import type { Failure } from '../_actions/outcome';
-import { notInLibrary } from '../_copy/reasons';
+import { notInLibrary, PUBLISHED_MEANWHILE, toolRefused, toolsOff } from '../_copy/reasons';
 import { quoted } from './editor-copy';
 import type { Clashes } from './merge';
 
@@ -12,12 +12,19 @@ function namesOf(names: readonly string[]): string {
 }
 
 /** What both sides changed, by name where that is known. */
-function aboutBoth({ shown, gone }: Clashes): string {
-  const lost = gone.length > 0 ? `They removed ${namesOf(gone)}, which you had changed.` : '';
+function aboutBoth({ shown, gone, unmoved }: Clashes): string {
+  const lost =
+    gone.length > 0 ? `They removed ${namesOf(gone)}, which you had changed or moved.` : '';
   const kept =
-    shown.length > 0 ? `They also changed or removed ${namesOf(shown)}, and yours is shown.` : '';
+    shown.length > 0
+      ? `They also changed, moved or removed ${namesOf(shown)}, and yours is shown.`
+      : '';
+  const dropped =
+    unmoved.length > 0
+      ? `You moved ${namesOf(unmoved)} to a module that is full or was removed, so that move was not kept.`
+      : '';
   return (
-    [lost, kept].filter(Boolean).join(' ') ||
+    [lost, kept, dropped].filter(Boolean).join(' ') ||
     'Where you both changed the same thing, yours is shown.'
   );
 }
@@ -30,6 +37,7 @@ export const CONTENT_COPY = {
   title: 'Content',
   lead: 'In the order learners see it.',
   live: 'This course is published, so learners get what you change as soon as you save it.',
+  publishedMeanwhile: PUBLISHED_MEANWHILE,
   restored: 'What you changed and did not save is back as you left it.',
   restoredSent:
     'What you changed is back as you left it. Your last save got no answer, so it may be saved already. Save again: nothing is added twice.',
@@ -48,6 +56,11 @@ export const CONTENT_COPY = {
   back: 'Back to the course',
 } as const;
 
+const conflictText = (isLive: boolean): string =>
+  isLive
+    ? 'This was refused. A published course needs something to open, and each video in it needs its length. Put that right, then save again.'
+    : 'This was refused. Check the modules and lessons, then save again.';
+
 /** Why the modules were not saved. Nothing here asks for a reload: what was changed stays. */
 export function contentFailure(failure: Failure, isLive: boolean): string {
   switch (failure.kind) {
@@ -58,11 +71,15 @@ export function contentFailure(failure: Failure, isLive: boolean): string {
     case 'gone':
       return 'This course is no longer there. Someone may have deleted it.';
     case 'conflict':
-      return isLive
-        ? 'This was refused. A published course needs something to open, and each video in it needs its length. Put that right, then save again.'
-        : 'This was refused. Check the modules and lessons, then save again.';
+      return conflictText(isLive);
+    case 'published_meanwhile':
+      return PUBLISHED_MEANWHILE;
     case 'not_in_library':
       return `${notInLibrary(failure.title)} Nothing was saved. Take it out of the course, then save again.`;
+    case 'tool_refused':
+      return `${toolRefused(failure.title)} Nothing was saved. Change the lesson, then save again.`;
+    case 'tools_off':
+      return `${toolsOff(failure.title)} Nothing was saved. Take it out, then save again.`;
     case 'unreachable':
       return 'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.';
     default:

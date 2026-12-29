@@ -114,6 +114,7 @@ export const dialogExamples: MakerExampleSet = {
   examples: [
     { title: 'Form with busy save', render: () => <RenameDialog /> },
     { title: 'Small', render: () => <SizedDialog size="sm" /> },
+    { title: 'Form', render: () => <SizedDialog size="form" /> },
     { title: 'Large', render: () => <SizedDialog size="lg" /> },
     { title: 'Header actions and a height cap', render: () => <HeaderActionsDialog /> },
     { title: 'Dividers for a long form', render: () => <DividedDialog /> },

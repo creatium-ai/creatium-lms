@@ -327,3 +327,45 @@ describe('Table accessibility', () => {
     EXAMPLE_AUDIT_TIMEOUT_MS,
   );
 });
+
+describe('Table rows that cannot be ticked', () => {
+  const unavailable = (id: string) => (id === 'l2' ? 'Deactivated' : undefined);
+  const Picking = ({ onChange }: { onChange: (selected: string[]) => void }) => {
+    const [selected, setSelected] = useState<string[]>([]);
+    const change = (next: string[]) => {
+      setSelected(next);
+      onChange(next);
+    };
+    return (
+      <Table
+        caption="Learners"
+        columns={COLUMNS}
+        rows={ROWS}
+        getRowId={(r) => r.id}
+        getRowLabel={(r) => r.name}
+        selection={{ selected, onChange: change, unavailable }}
+      />
+    );
+  };
+
+  it('has a tick that says why and does nothing', async () => {
+    const onChange = vi.fn();
+    renderMaker(<Picking onChange={onChange} />);
+    const box = screen.getByRole('checkbox', { name: 'Select Ari Chen' });
+    expect(box).toBeDisabled();
+    expect(box).toHaveAccessibleDescription('Deactivated');
+    await userEvent.click(box);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('is left out of "select all", which still shows the page as fully ticked', async () => {
+    const onChange = vi.fn();
+    renderMaker(<Picking onChange={onChange} />);
+    const all = screen.getByRole('checkbox', { name: 'Select all rows' });
+    await userEvent.click(all);
+    expect(onChange).toHaveBeenLastCalledWith(['l1', 'l3']);
+    expect(all).toBeChecked();
+    await userEvent.click(all);
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+});

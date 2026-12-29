@@ -41,6 +41,19 @@ describe('ChartFrame', () => {
     expect(table).toHaveTextContent('120');
   });
 
+  it('lines every number up with its heading, and the days with theirs', () => {
+    const table = {
+      headers: ['Day', 'Completed', 'Enrolled'],
+      rows: [['Mon', '3', '19']],
+    };
+    renderFrame({ table });
+    const sideOf = (cell: HTMLElement): string => getComputedStyle(cell).textAlign;
+    const heads = screen.getAllByRole('columnheader').map(sideOf);
+    expect(heads).toEqual(['left', 'right', 'right']);
+    expect(sideOf(screen.getByRole('rowheader', { name: 'Mon' }))).toBe('left');
+    expect(screen.getAllByRole('cell').map(sideOf)).toEqual(['right', 'right']);
+  });
+
   it('swaps the plot for the visible table with Show data', async () => {
     const { container } = renderFrame();
     const toggle = screen.getByRole('button', { name: 'Show data' });

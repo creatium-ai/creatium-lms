@@ -44,3 +44,16 @@ it('offers no new one to someone who may not make it', () => {
   render(<MyLmsScreen look={null} brand={BRAND} back="/learner" items={ITEMS} canCreate={false} />);
   expect(screen.queryByRole('link', { name: 'New LMS' })).toBeNull();
 });
+
+it('keeps the address on a phone for two with the same name', () => {
+  const twins = [
+    { ...ITEMS[0]!, id: 'c', address: 'learn.example.org/birch' },
+    { ...ITEMS[0]!, id: 'd', address: 'learn.example.org/birch-2', name: 'pine school ' },
+    { ...ITEMS[1]!, address: 'learn.example.org/cedar' },
+  ];
+  render(<MyLmsScreen look={null} brand={BRAND} back="/admin" items={twins} canCreate />);
+  const shown = screen
+    .getAllByRole('listitem')
+    .map((row) => row.querySelector<HTMLElement>('[data-address]')?.dataset.address);
+  expect(shown).toEqual(['always', 'always', 'wide']);
+});

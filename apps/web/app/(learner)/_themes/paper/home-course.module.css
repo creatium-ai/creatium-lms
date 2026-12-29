@@ -6,7 +6,7 @@
   align-items: center;
   width: 100%;
   min-height: 148px;
-  background: var(--cream);
+  background: var(--surface);
   border: 1px solid var(--glass-edge);
   border-radius: var(--corner);
 }
@@ -38,16 +38,16 @@
 
 .name h2 {
   min-width: 0;
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 500;
   line-height: 1.15;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   color: var(--teal);
   overflow-wrap: anywhere;
 }
 
 .name h2[data-long] {
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.25;
   letter-spacing: -0.02em;
 }
@@ -72,9 +72,15 @@
 }
 
 .course .go {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 22px;
-  font-size: 14px;
+  border-radius: var(--button-large);
+  font-size: 15px;
+}
+
+.doubt {
+  margin-top: 12px;
+  color: var(--ink-soft);
 }
 
 @media (width >= 700px) {
@@ -94,11 +100,11 @@
   }
 
   .name h2 {
-    font-size: 34px;
+    font-size: 36px;
   }
 
   .name h2[data-long] {
-    font-size: 22px;
+    font-size: 24px;
   }
 
   .about > p {
@@ -123,12 +129,12 @@
 
   .course .go {
     min-width: 150px;
-    min-height: 44px;
+    min-height: 48px;
   }
 }
 
 /* Beside the cards it stands upright, with the picture on top. */
-@media (width >= 1100px) {
+@media (width >= 1080px) {
   [data-modules='off'] > .course {
     min-height: 380px;
   }
@@ -183,7 +189,7 @@
   }
 
   .name h2 {
-    font-size: 23px;
+    font-size: 24px;
   }
 
   .about > p {
@@ -209,7 +215,6 @@
 
   .course .go {
     flex: 1 1 auto;
-    min-height: 46px;
-    font-size: 15px;
+    min-height: 48px;
   }
 }

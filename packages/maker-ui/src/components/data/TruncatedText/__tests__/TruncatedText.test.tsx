@@ -25,6 +25,11 @@ function Labelled({ text }: { text: string }) {
   );
 }
 
+function stubHeights(scrollHeight: number, clientHeight: number) {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(scrollHeight);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(clientHeight);
+}
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('TruncatedText', () => {
@@ -68,6 +73,25 @@ describe('TruncatedText', () => {
     act(() => resize());
     expect(screen.getByRole('button')).toHaveAttribute('data-overflowing', 'true');
     vi.unstubAllGlobals();
+  });
+
+  it('sees text cut after some lines only when asked to look at the height', () => {
+    stubWidths(120, 120);
+    stubHeights(110, 44);
+    const seen = (options?: { lines: boolean }) => {
+      const Clamped = () => {
+        const { ref, overflowing } = useTextOverflow<HTMLHeadingElement>('Long title', options);
+        return <h2 ref={ref}>{String(overflowing)}</h2>;
+      };
+      const view = renderMaker(<Clamped />);
+      const found = screen.getByRole('heading').textContent;
+      view.unmount();
+      return found;
+    };
+    expect(seen()).toBe('false');
+    expect(seen({ lines: true })).toBe('true');
+    stubHeights(45, 44);
+    expect(seen({ lines: true })).toBe('false');
   });
 
   it('has no serious axe violations in its examples', async () => {

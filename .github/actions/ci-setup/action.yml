@@ -1,0 +1,27 @@
+name: Prepare CI workspace
+description: Restore main caches and install the locked dependency graph
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+    - shell: bash
+      run: echo "STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+    - uses: actions/cache/restore@v4
+      with:
+        path: ${{ env.STORE }}
+        key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '.nvmrc') }}
+    - uses: actions/cache/restore@v4
+      with:
+        path: .turbo/cache
+        key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+        restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.job == 'quick'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ env.STORE }}
+        key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '.nvmrc') }}

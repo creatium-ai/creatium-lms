@@ -46,6 +46,20 @@ describe('a package with several lessons', () => {
     ]);
   });
 
+  it('leaves a hidden lesson out, and says so', async () => {
+    const hidden = lesson('A').replace('<item', '<item isvisible="false"');
+    const launch = await read(hidden + lesson('B'));
+    expect(launch.groups?.[0]?.lessons.map((l) => l.title)).toEqual(['Fire safety basics', 'B']);
+    expect(launch.warnings).toContain('hidden-lesson-left-out');
+    expect((await read(lesson('B'))).warnings).not.toContain('hidden-lesson-left-out');
+  });
+
+  it('keeps hidden lessons when there are no others', async () => {
+    const xml = manifest12().replace('<item', '<item isvisible="false"');
+    const { launch } = await imported(withManifest(xml));
+    expect(launch).toMatchObject({ title: 'Fire safety basics', warnings: [] });
+  });
+
   it('says that lessons do not wait for each other', async () => {
     const rule = '<adlcp:prerequisites type="aicc_script">item1</adlcp:prerequisites>';
     expect((await read(lesson('A', rule))).warnings).toContain('prerequisites-not-enforced');

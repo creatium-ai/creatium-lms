@@ -1,7 +1,15 @@
 import { z } from 'zod';
-import { AttemptProgress, ItemCounts, LaunchResponse, LearnerCompletion } from './attempt.js';
+import {
+  AttemptProgress,
+  CompletedByHand,
+  ItemCounts,
+  LaunchResponse,
+  LearnerCompletion,
+} from './attempt.js';
+import { CompletedDay } from './completion-mark.js';
 import { CourseKind, LinkActivity, LinkOpening } from './content.js';
 import { CourseCover } from './cover.js';
+import { PageDoc } from './page.js';
 import { VideoBefore } from './video.js';
 
 export const LearnerState = z.enum(['not_started', 'in_progress', 'completed']);
@@ -20,9 +28,13 @@ export const MyItem = z.object({
   activity: LinkActivity.optional(),
   openIn: LinkOpening.optional(),
   completion: LearnerCompletion,
+  /** It has words around its package. They come with `ItemPage`, and reading them starts nothing. */
+  hasPage: z.boolean().optional(),
   /** Left out unless the item is a video. */
   video: VideoBefore.optional(),
   state: LearnerState,
+  /** Left out when it can be opened. Else the lesson before it that is to be completed first. */
+  opensAfter: z.object({ id: z.guid(), title: z.string() }).optional(),
   /** The person's own attempt at this item. Reports and "I have finished" go to its id. */
   attempt: AttemptProgress.nullable(),
 });
@@ -50,10 +62,14 @@ export const MyOutline = z.object({
   state: LearnerState,
   /** Kept from the first time every item was done, also when an item is added later. */
   completedAt: z.iso.datetime().nullable(),
+  completedByHand: CompletedByHand,
+  completedDay: CompletedDay,
   /** As in `MyCourse`. */
   dueAt: z.iso.datetime().nullable(),
   pathDueAt: z.iso.datetime().optional(),
-  /** Whether its items can be opened now. False once unpublished. */
+  endsAt: z.iso.datetime().optional(),
+  ended: z.boolean().optional(),
+  /** Whether its items can be opened now. False once unpublished, and once access ended. */
   available: z.boolean(),
   itemCounts: ItemCounts,
   /** The course as a whole: the average of its items. Nothing is reported to its id. */
@@ -71,6 +87,10 @@ export const ItemLaunchResponse = LaunchResponse.extend({
   item: z.object({ id: z.guid(), title: z.string() }),
 });
 export type ItemLaunchResponse = z.infer<typeof ItemLaunchResponse>;
+
+/** The words around the package of an item. */
+export const ItemPage = z.object({ page: PageDoc });
+export type ItemPage = z.infer<typeof ItemPage>;
 
 /** A picture in a page of one of my courses. */
 export const ItemPictureParams = z.object({

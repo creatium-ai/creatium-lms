@@ -13,9 +13,11 @@ export {
   ROLEPLAY_ITEM,
   seedItem,
   seedModule,
+  toolItem,
   VIDEO_ITEM,
 } from './__tests__/module-seeds.js';
 export { seedEveryTable } from './__tests__/every-table-seeds.js';
+export { seedPersonData, type SeededPersonData } from './__tests__/person-data-seeds.js';
 export { PAGE_ITEM, pageDoc, seedPage, seedPicture } from './__tests__/page-seeds.js';
 export { seedCmi5Package } from './__tests__/cmi5-seeds.js';
 export { seedLtiLearner, seedLtiTool, startedLaunch } from './__tests__/lti-seeds.js';
@@ -27,4 +29,5 @@ export {
   startedAgo,
 } from './__tests__/scorm-seeds.js';
 export * from './__tests__/video-seeds.js';
+export { finishCourse, seedRule, standing } from './__tests__/enrolment-rules.js';
 export { openRealPostgres, type RealPostgres } from './__tests__/real-postgres.js';

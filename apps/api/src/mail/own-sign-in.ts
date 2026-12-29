@@ -23,6 +23,11 @@ const HAPPENED: Record<OwnSignInAction, { title: string; before: string }> = {
     title: 'Two-step sign-in is off',
     before: 'Your account no longer asks for a code from an authenticator app.',
   },
+  'person.google_unlinked': {
+    title: 'Google was disconnected from your account',
+    before:
+      'Google was disconnected. You can still sign in with your email. Signing in again with “Continue with Google” reconnects your Google account.',
+  },
 };
 
 /** To the owner of the account after each change. It holds no password, code or link. */

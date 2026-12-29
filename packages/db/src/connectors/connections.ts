@@ -5,7 +5,7 @@ import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { connectorApps, connectorConnections, connectorRecords } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { appOf } from './apps.js';
-import { settleConsents, type CoachSource } from './coach-use.js';
+import { settleConsents, stillStands, type CoachSource, type CoachYes } from './coach-use.js';
 
 export interface SealedKey {
   sealedKey: string;
@@ -57,10 +57,10 @@ export async function listConnections(
     .orderBy(asc(connectorConnections.provider));
 }
 
-type NewConnection = SealedKey & { provider: string };
+type NewConnection = SealedKey & { provider: string; readyMadeClientId?: string | null };
 type OwnConnection = NewConnection & {
-  /** What the person said yes to by connecting. Left out when they were not asked. */
-  agreed?: readonly CoachSource[];
+  /** What the person said yes to by connecting, and when. Left out when they were not asked. */
+  agreed?: CoachYes;
 };
 
 // The new key may open another account at the provider, so what the old one read goes, and a
@@ -68,12 +68,14 @@ type OwnConnection = NewConnection & {
 async function putConnection(
   tx: Transaction,
   { organisationId, userId }: ConnectionOwner,
-  { provider, sealedKey, sealedWith }: NewConnection,
-  agreed = false,
+  { provider, sealedKey, sealedWith, readyMadeClientId = null }: NewConnection,
+  mayUse: boolean | null = null,
 ): Promise<{ id: string; coachesMayUse: boolean | null }> {
   const fresh = {
     sealedKey,
     sealedWith,
+    readyMadeClientId,
+    appMissingSince: null,
     problem: null,
     connectedAt: sql`now()`,
     lastSyncedAt: null,
@@ -81,12 +83,11 @@ async function putConnection(
     syncClaim: null,
   };
   const { organisationId: org, provider: name, userId: person } = connectorConnections;
-  const coachesMayUse = agreed ? true : null;
   // Connecting again never changes an answer the person already gave.
   const kept = sql`coalesce(${connectorConnections.coachesMayUse}, excluded.coaches_may_use)`;
   const [saved] = await tx
     .insert(connectorConnections)
-    .values({ organisationId, userId, provider, ...fresh, coachesMayUse })
+    .values({ organisationId, userId, provider, ...fresh, coachesMayUse: mayUse })
     .onConflictDoUpdate({ target: [org, name, person], set: { ...fresh, coachesMayUse: kept } })
     .returning({
       id: connectorConnections.id,
@@ -120,7 +121,7 @@ export function saveOwnConnection(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  { agreed = [], ...connection }: OwnConnection,
+  { agreed, ...connection }: OwnConnection,
 ): Promise<'saved' | 'not_allowed' | 'no_app'> {
   return db.transaction(async (tx) => {
     if (!(await openScene(tx, actor, policy))) {
@@ -128,23 +129,21 @@ export function saveOwnConnection(
     }
     const { organisationId, id: userId } = actor;
     // Held until this is saved, so an admin removing the app also finds this connection.
-    const app = await tx
-      .select({ id: connectorApps.id })
+    const [app] = await tx
+      .select({ clientId: connectorApps.clientId })
       .from(connectorApps)
       .where(appOf(organisationId, connection.provider))
       .for('share');
-    if (app.length === 0) {
+    // The admin may have changed to the other kind of app while this person was at the provider.
+    if (!app || (app.clientId === null) !== Boolean(connection.readyMadeClientId)) {
       return 'no_app';
     }
     const person = { organisationId, userId };
-    const { id: targetId, coachesMayUse } = await putConnection(
-      tx,
-      person,
-      connection,
-      agreed.length > 0,
-    );
-    if (coachesMayUse) {
-      await settleConsents(tx, person, agreed, true);
+    // They may have said no in the meantime, on another page.
+    const mayUse = agreed?.to.length ? await stillStands(tx, person, agreed) : null;
+    const { id: targetId, coachesMayUse } = await putConnection(tx, person, connection, mayUse);
+    if (agreed && coachesMayUse) {
+      await settleConsents(tx, person, agreed.to, true);
     }
     const details = { provider: connection.provider };
     await recordAudit(tx, actor, { action: 'connector.own_connected', targetId, details });
@@ -152,7 +151,10 @@ export function saveOwnConnection(
   });
 }
 
-export type Removal = { removed: SealedKey } | { refused: 'not_allowed' | 'not_found' };
+export interface RemovedKey extends SealedKey {
+  readyMadeClientId: string | null;
+}
+export type Removal = { removed: RemovedKey } | { refused: 'not_allowed' | 'not_found' };
 
 export interface Leaving {
   provider: string;
@@ -180,6 +182,7 @@ export function removeConnection(
         id: connectorConnections.id,
         sealedKey: connectorConnections.sealedKey,
         sealedWith: connectorConnections.sealedWith,
+        readyMadeClientId: connectorConnections.readyMadeClientId,
       });
     if (!gone) {
       return { refused: 'not_found' };
@@ -193,7 +196,8 @@ export function removeConnection(
       targetId: gone.id,
       details: { provider },
     });
-    return { removed: { sealedKey: gone.sealedKey, sealedWith: gone.sealedWith } };
+    const { id: _, ...removed } = gone;
+    return { removed };
   });
 }
 

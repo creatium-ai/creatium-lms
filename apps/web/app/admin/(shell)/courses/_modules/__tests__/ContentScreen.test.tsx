@@ -14,7 +14,9 @@ import { PACKAGE_COPY as P } from '../../_package/package-copy';
 import { sendPackage } from '../../_package/send';
 import { CONTENT_COPY as C, mergedText } from '../content-copy';
 import { ContentScreen, type ContentScreenProps } from '../ContentScreen';
+import { ADD_COPY } from '../_add/add-copy';
 import { EDITOR_COPY as E } from '../editor-copy';
+import { NO_CLASHES } from '../merge';
 
 const router = { push: vi.fn(), refresh: vi.fn() };
 vi.mock('../../_library/pick/actions', () => ({
@@ -76,7 +78,7 @@ describe('changing what a course is made of', () => {
     show();
     rename('Before you start');
     await press(C.save);
-    expect(screen.getByRole('alert').textContent).toBe(mergedText({ shown: [], gone: [] }));
+    expect(screen.getByRole('alert').textContent).toBe(mergedText(NO_CLASHES));
     expect([field(1).value, field(2).value]).toEqual(['Before you start', 'Role plays']);
     expect(router.push).not.toHaveBeenCalled();
     await press(C.save);
@@ -93,7 +95,7 @@ describe('changing what a course is made of', () => {
     rename('Before you start');
     await press(C.save);
     expect(screen.getByRole('alert').textContent).toBe(
-      mergedText({ shown: ['Before you start'], gone: [] }),
+      mergedText({ ...NO_CLASHES, shown: ['Before you start'] }),
     );
     expect(field().value).toBe('Before you start');
   });
@@ -217,8 +219,7 @@ describe('uploading a package into a module', () => {
   const said = () => screen.getByRole('dialog').textContent;
   const openPackage = async (module: string) => {
     await press(E.addItemTo(module));
-    await userEvent.click(screen.getByRole('tab', { name: E.fromNew }));
-    await userEvent.click(screen.getByRole('radio', { name: E.package }));
+    await press(/^SCORM or cmi5/);
   };
   const choosePackage = async (module: string) => {
     await openPackage(module);
@@ -246,7 +247,7 @@ describe('uploading a package into a module', () => {
   it('says nothing about learners while the course is a draft', async () => {
     show({ course: { ...COURSE, published: false } });
     await openPackage('Practice');
-    expect(said()).toContain(P.itemAdd);
+    expect(said()).toContain(ADD_COPY.startsAtOnce);
     expect(said()).not.toContain('earners');
   });
 
@@ -306,7 +307,7 @@ describe('uploading a package into a module', () => {
     arrivesIn(theModules({ revision: 6, modules: [...theModules().modules, made] }));
     show();
     await press(E.newModule);
-    await choosePackage('Untitled');
+    await choosePackage('Module 3');
     await screen.findByRole('heading', { name: P.doneTitle });
     expect(sent()[0]?.modules).toHaveLength(3);
     const place = { kind: 'module', id: moduleId(101) };
@@ -321,7 +322,7 @@ describe('uploading a package into a module', () => {
     const divided = { id: COURSE_ID, title: 'Untitled', items: [NEW] };
     arrivesIn(theModules({ revision: 6, modules: [divided] }));
     show({ view: { kind: 'modules', modules } });
-    await choosePackage('Untitled');
+    await choosePackage('Module 1');
     await screen.findByRole('heading', { name: P.doneTitle });
     expect(sent()[0]?.modules[0]).toMatchObject({ id: COURSE_ID, title: 'Untitled' });
   });

@@ -1,15 +1,9 @@
 import { styled } from '@mui/material/styles';
-import { Avatar } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { When } from '../(shell)/settings/audit-log/_screen/When';
 import type { ActivityRow } from './activity';
-import { AdminIcon } from './AdminIcon';
-import { ShellLink } from './parts';
-import { SyncPicture } from './SyncPicture';
+import { AVATAR, Named, Pictured, PlaceLink, Sentence } from './ActivityParts';
 import { timeAgo } from './time-ago';
 
-const AVATAR = 36;
-const MARK = 20;
 /** How many changes a phone shows: the rest are one tap away, in the audit log. */
 const ON_PHONE = 3;
 const NARROW = '@container page (max-width: 559.95px)';
@@ -32,75 +26,12 @@ const Item = styled('li')(({ theme }) => ({
   },
 }));
 
-const Picture = styled('span')({ position: 'relative', width: AVATAR, height: AVATAR });
-
-const Mark = styled('span')(({ theme: { maker } }) => ({
-  position: 'absolute',
-  right: -5,
-  bottom: -5,
-  display: 'grid',
-  placeItems: 'center',
-  width: MARK,
-  height: MARK,
-  borderRadius: maker.corner.pill,
-  border: `2px solid ${maker.surface.card}`,
-  boxSizing: 'border-box',
-  background: maker.scale.teal['700'],
-  color: maker.text.onAction,
-  '&[data-ends="true"]': { background: maker.scale.error['700'] },
-}));
-
-const Sentence = styled('span')(({ theme }) => ({
-  ...theme.typography.body,
-  minWidth: 0,
-  overflowWrap: 'anywhere',
-  color: theme.maker.scale.ink['700'],
-  '& b': { fontWeight: 500, color: theme.maker.text.primary },
-}));
-
-const Name = styled(ShellLink)(({ theme: { maker } }) => ({
-  fontWeight: 500,
-  color: maker.text.link,
-  textDecoration: 'none',
-  borderRadius: maker.corner.controlSm,
-  '&:hover': { color: maker.text.linkHover, textDecoration: 'underline', textUnderlineOffset: 3 },
-  '&:focus-visible': {
-    outline: `${maker.focusRing.width}px solid ${maker.border.focused}`,
-    outlineOffset: maker.focusRing.offset,
-  },
-}));
-
 const Time = styled('time')(({ theme }) => ({
   ...theme.typography.bodySm,
   minHeight: '1lh',
   whiteSpace: 'nowrap',
   color: theme.maker.text.secondary,
 }));
-
-/** Who made the change, and a mark for what it was about. The sentence says both in words. */
-function Pictured({ who, automatic, mark }: ActivityRow): JSX.Element {
-  return (
-    <Picture aria-hidden="true">
-      {automatic ? <SyncPicture name={who} /> : <Avatar name={who} />}
-      <Mark data-ends={mark.ends}>
-        <AdminIcon name={mark.icon} size={11} />
-      </Mark>
-    </Picture>
-  );
-}
-
-/** A name, with when it was made for a directory connection that has none. */
-const Named = ({ name, madeAt }: { name: string; madeAt: string | null }): JSX.Element => (
-  <b>
-    {name}
-    {madeAt ? (
-      <>
-        {' '}
-        <When at={madeAt} />
-      </>
-    ) : null}
-  </b>
-);
 
 /** One change: who did what, to whom, and how long ago. */
 export function ActivityItem({ row, now }: { row: ActivityRow; now: Date | null }): JSX.Element {
@@ -112,7 +43,7 @@ export function ActivityItem({ row, now }: { row: ActivityRow; now: Date | null 
         {row.href === null ? (
           <Named name={row.to} madeAt={row.toMadeAt} />
         ) : (
-          <Name href={row.href}>{row.to}</Name>
+          <PlaceLink href={row.href}>{row.to}</PlaceLink>
         )}
         {row.after ? ` ${row.after}` : null}
       </Sentence>

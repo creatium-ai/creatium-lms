@@ -4,16 +4,23 @@ import {
   MAX_ITEM_DESCRIPTION_LENGTH,
   MAX_MODULE_ITEMS,
 } from '@open-lms/contracts';
+import { ownName, placeName } from '../../../../_api/module-name';
 import type { FieldErrors } from '../_form/course-form';
 
 export const quoted = (name: string): string => `“${name}”`;
 
+/** A module by its place, with its name after it when it has one. */
+const withName = (place: string, title: string, between: string): string =>
+  [place, ownName(title)].filter(Boolean).join(between);
+
 export const EDITOR_COPY = {
   editor: 'Modules',
-  module: (place: number): string => `Module ${place}`,
+  module: placeName,
   moduleName: (place: number): string => `Name of module ${place}`,
-  moduleLabel: (place: number, title: string): string => `Module ${place}: ${title}`,
-  moduleActions: (place: number, title: string): string => `Actions for module ${place}, ${title}`,
+  noName: 'Module name (optional)',
+  moduleLabel: (place: number, title: string): string => withName(placeName(place), title, ': '),
+  moduleActions: (place: number, title: string): string =>
+    withName(`Actions for module ${place}`, title, ', '),
   itemActions: (title: string): string => `Actions for ${title}`,
   newModule: 'New module',
   addItem: 'Add lesson',
@@ -28,24 +35,16 @@ export const EDITOR_COPY = {
   elsewhere: 'Move to another module',
   remove: 'Remove',
   noLength: 'No length yet',
-  addTitle: 'Add a lesson',
   changeTitle: 'Change the lesson',
-  addTo: (title: string): string => `To ${quoted(title)}`,
-  from: 'Where it comes from',
-  fromLibrary: 'From library',
-  fromNew: 'New link or file',
   kind: 'How do you add it?',
   kindFixed: 'People have opened it, so it stays what it is.',
   link: 'A link or embed code',
   video: 'A video file',
-  package: 'A SCORM or cmi5 package',
   title: 'Title',
-  titleHint: 'What learners see. Without one, they see the address.',
   itemTitleHint: 'What learners see.',
   description: 'Description',
   descriptionHint: 'Optional. One or two lines.',
   into: 'Module',
-  add: 'Add',
   added: 'Added',
   save: 'Save',
   cancel: 'Cancel',

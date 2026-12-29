@@ -1,6 +1,6 @@
 // The groups API's rules, in the order the real one checks them (packages/db/src/groups and
 // apps/api/src/groups). Typed against the contracts, so a changed shape fails type-check.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type {
   Group,
   GROUP_LIMITS as ContractLimits,
@@ -27,31 +27,51 @@ export const GROUP_LIMITS = {
 
 export interface GroupsFilter {
   q?: string;
+  source?: string;
   limit: number;
   after?: Position;
+  /** The caller also asks how many rows all pages have. */
+  total?: boolean;
 }
 export interface GroupFields {
   name?: string;
   description?: string | null;
 }
 export type GroupRefusal = 'not_found' | 'name_taken' | 'not_manual' | 'in_use';
+
 export type GroupOutcome = { ok: true; group: Group } | { ok: false; refused: GroupRefusal };
 
 const refused = (reason: GroupRefusal): GroupOutcome => ({ ok: false, refused: reason });
 const groupPosition = ({ id, name }: MockGroup): Position => ({ sortName: name.toLowerCase(), id });
 
-export const toGroup = ({ members, inUse: _inUse, ...group }: MockGroup): Group => ({
+export const toGroup = ({ members, inUse: _inUse, key: _key, ...group }: MockGroup): Group => ({
   ...group,
   memberCount: members.length,
+});
+
+const membersHashOf = ({ members }: MockGroup): string =>
+  createHash('sha256')
+    .update(
+      members
+        .map(({ personId }) => personId)
+        .sort((a, b) => a.localeCompare(b))
+        .join(),
+    )
+    .digest('hex');
+
+/** One group on its own also has what stands for its people. */
+export const toOneGroup = (group: MockGroup): Group => ({
+  ...toGroup(group),
+  membersHash: membersHashOf(group),
 });
 
 /** One page of `rows` in order, and where the next one starts. */
 function pageOf<T>(
   rows: readonly T[],
-  { limit, after }: GroupsFilter,
+  { limit, after, total }: GroupsFilter,
   positionOf: (row: T) => Position,
   encode: (position: Position) => string = encodeCursor,
-): { items: T[]; nextCursor: string | null } {
+): { items: T[]; nextCursor: string | null; total?: number } {
   const rest = rows
     .filter((row) => after === undefined || order(positionOf(row), after) > 0)
     .sort((a, b) => order(positionOf(a), positionOf(b)));
@@ -60,14 +80,17 @@ function pageOf<T>(
   return {
     items,
     nextCursor: last && rest.length > limit ? encode(positionOf(last)) : null,
+    ...(total ? { total: rows.length } : {}),
   };
 }
 
 export function listGroups(groups: readonly MockGroup[], filter: GroupsFilter): GroupsPage {
   const term = filter.q?.toLowerCase() ?? '';
-  const matching = groups.filter((group) => group.name.toLowerCase().includes(term));
-  const { items, nextCursor } = pageOf(matching, filter, groupPosition);
-  return { items: items.map(toGroup), nextCursor };
+  const matching = groups.filter(
+    ({ name, source }) => name.toLowerCase().includes(term) && (filter.source ?? source) === source,
+  );
+  const { items, ...page } = pageOf(matching, filter, groupPosition);
+  return { items: items.map(toGroup), ...page };
 }
 
 /** The groups one person is in, by name. */
@@ -93,9 +116,13 @@ const nameTaken = (groups: readonly MockGroup[], name: string, except?: string):
 
 export function createGroup(
   groups: MockGroup[],
-  given: GroupFields & { name: string },
+  { key, ...given }: GroupFields & { name: string; key?: string },
   now: string,
 ): GroupOutcome {
+  const made = groups.find((group) => key !== undefined && group.key === key);
+  if (made) {
+    return { ok: true, group: toGroup(made) };
+  }
   if (nameTaken(groups, given.name)) {
     return refused('name_taken');
   }
@@ -105,6 +132,7 @@ export function createGroup(
     description: given.description ?? null,
     source: BY_HAND,
     members: [],
+    key,
     createdAt: now,
     updatedAt: now,
   };
@@ -134,7 +162,11 @@ export function updateGroup(
   return { ok: true, group: toGroup(group) };
 }
 
-export function deleteGroup(groups: MockGroup[], id: string): GroupRefusal | 'deleted' {
+export function deleteGroup(
+  groups: MockGroup[],
+  id: string,
+  seen: string | null = null,
+): GroupRefusal | 'members_moved' | 'deleted' {
   const index = groups.findIndex((candidate) => candidate.id === id);
   const group = groups[index];
   if (!group) {
@@ -142,6 +174,9 @@ export function deleteGroup(groups: MockGroup[], id: string): GroupRefusal | 'de
   }
   if (group.source !== BY_HAND) {
     return 'not_manual';
+  }
+  if (seen !== null && seen !== membersHashOf(group)) {
+    return 'members_moved';
   }
   if (group.inUse) {
     return 'in_use';
@@ -171,7 +206,7 @@ const memberPosition = (person: Pick<Person, 'id' | 'displayName' | 'email'>): P
   id: person.id,
 });
 
-// Only the id, as in the real API, so no name or email ends up in an address.
+// No name or email ends up in an address, as in the real API, which adds a mark of the name.
 const encodeMember = (id: string): string =>
   Buffer.from(JSON.stringify([id])).toString('base64url');
 

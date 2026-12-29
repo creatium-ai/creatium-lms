@@ -3,6 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { applyAll, joinGroup } from '../../__tests__/enrolment-rules.js';
 import { seedLibraryItem } from '../../__tests__/library-seeds.js';
+import { seedLtiTool } from '../../__tests__/lti-seeds.js';
+import { toolItem } from '../../__tests__/module-seeds.js';
 import {
   openTestDb,
   reasonOf,
@@ -12,7 +14,7 @@ import {
   type TestDb,
 } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
-import { cancelMoveIn, finishMoveIn, startMoveIn } from '../arrive.js';
+import { cancelMoveIn, finishMoveIn, onlyAnEmptyCompanyGoes, startMoveIn } from '../arrive.js';
 import { countMovedRows, type MovedCounts } from '../count.js';
 import { readMovedPage } from '../read.js';
 import { writeMovedPage } from '../write.js';
@@ -28,10 +30,23 @@ let old: OpenTestDb;
 let t: OpenTestDb;
 let oak: string;
 let mover: string;
+let toolId: string;
+let toolLesson: string;
 let rules: Awaited<ReturnType<typeof addRules>>;
 let copy: Copy;
 let counts: MovedCounts;
 let adminId: string;
+
+/** A lesson that opens a tool, its score column, and the same in the library. */
+async function seedToolLesson(): Promise<void> {
+  toolId = (await seedLtiTool(old.db, oak)).id;
+  const { items } = await seedInModules(old.db, oak, [toolItem(toolId)]);
+  [toolLesson] = items;
+  await old.db
+    .insert(schema.ltiLineItems)
+    .values({ organisationId: oak, toolId, itemId: toolLesson });
+  await seedLibraryItem(old.db, oak, toolItem(toolId));
+}
 
 beforeAll(async () => {
   old = await openTestDb();
@@ -42,9 +57,11 @@ beforeAll(async () => {
     status: 'active',
     externalId: 'account-on-the-old-server',
   });
-  await old.db.insert(roleAssignments).values({ organisationId: oak, userId: mover, role: ROLE });
+  const held = { organisationId: oak, userId: mover, role: ROLE, signedInAt: new Date() };
+  await old.db.insert(roleAssignments).values(held);
   await seedInModules(old.db, oak, [{ title: 'First call', ...FRAMED }]);
   await seedLibraryItem(old.db, oak, { title: 'First call', ...FRAMED });
+  await seedToolLesson();
   rules = await addRules(old.db, oak);
   copy = await copyOf(old.db, oak);
   counts = await countMovedRows(old.db, oak);
@@ -93,6 +110,25 @@ describe('writing a company into a new LMS', () => {
     expect(String(shown?.may_record)).toMatch(/^t/);
   });
 
+  it('keeps the tool of a lesson and of the library, and the score column of the lesson', async () => {
+    await arrive(t.db, adminId, copy);
+    const written = await copyOf(t.db, oak);
+    const withTool = { kind: 'lti', lti_tool_id: toolId };
+    expect(written.course_items).toContainEqual(
+      expect.objectContaining({ id: toolLesson, ...withTool }),
+    );
+    expect(written.library_items).toContainEqual(expect.objectContaining(withTool));
+    expect(written.lti_line_items).toContainEqual(
+      expect.objectContaining({ item_id: toolLesson, course_id: null }),
+    );
+  });
+
+  it('leaves behind when somebody last signed in on the old server', async () => {
+    await arrive(t.db, adminId, copy);
+    const held = await t.db.select().from(roleAssignments).where(eq(roleAssignments.userId, mover));
+    expect(held).toMatchObject([{ role: ROLE, signedInAt: null }]);
+  });
+
   it('makes the same of the rules from then on as the old LMS does', async () => {
     await arrive(t.db, adminId, copy);
     const here = await applyAll(t.db, oak);
@@ -100,6 +136,14 @@ describe('writing a company into a new LMS', () => {
     const there = await undone(old.db, (db) => applyAll(db, oak));
     expect(here).toEqual(there);
     expect(here).toMatchObject({ enrolled: 0 });
+  });
+
+  it('sends nobody an email about the courses they had', async () => {
+    await arrive(t.db, adminId, copy, () =>
+      t.db.insert(schema.courseEmailSettings).values({ organisationId: oak }),
+    );
+    expect(await t.db.select().from(enrolments)).not.toEqual([]);
+    expect(await t.db.select().from(schema.mailQueue)).toEqual([]);
   });
 
   it('enrolls people by itself again afterwards', async () => {
@@ -250,6 +294,49 @@ describe('finishing a move', () => {
     const [admin] = await t.db.select().from(users).where(eq(users.id, adminId));
     await t.db.insert(courses).values({ organisationId: admin.organisationId, title: 'Mine' });
     expect(await finish()).toEqual({ status: 'not_empty' });
+  });
+});
+
+describe('whether the files of the empty company may go before the other one opens', () => {
+  const end = (changes = {}) => ({
+    ...{ adminId, organisationId: oak, role: ROLE, counts, personId: mover },
+    ...changes,
+  });
+  const mayGo = (changes?: object) => onlyAnEmptyCompanyGoes(t.db, end(changes));
+  const ownCompany = async () => {
+    const [admin] = await t.db.select().from(users).where(eq(users.id, adminId));
+    return admin.organisationId;
+  };
+
+  it('is so when the company is about to open and nothing was added, and changes nothing', async () => {
+    await arrive(t.db, adminId, copy);
+    expect(await mayGo()).toBe(true);
+    expect(await companies()).toHaveLength(2);
+  });
+
+  it('is not so once a person or a course is in the empty one', async () => {
+    await arrive(t.db, adminId, copy);
+    const organisationId = await ownCompany();
+    const late = await seedPerson(t.db, organisationId);
+    expect(await mayGo()).toBe(false);
+    await t.db.delete(users).where(eq(users.id, late));
+    expect(await mayGo()).toBe(true);
+    await t.db.insert(courses).values({ organisationId, title: 'Mine' });
+    expect(await mayGo()).toBe(false);
+  });
+
+  it('is not so when the company would not open', async () => {
+    await arrive(t.db, adminId, copy);
+    expect(await mayGo({ personId: undefined })).toBe(false);
+    expect(await mayGo({ organisationId: await ownCompany() })).toBe(false);
+    await t.db.update(organisations).set({ closedAt: null }).where(eq(organisations.id, oak));
+    expect(await mayGo()).toBe(false);
+  });
+
+  it('is not so once the empty one is gone', async () => {
+    await arrive(t.db, adminId, copy);
+    expect(await finish({ personId: mover })).toEqual({ status: 'finished' });
+    expect(await mayGo()).toBe(false);
   });
 });
 

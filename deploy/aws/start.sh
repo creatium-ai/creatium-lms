@@ -25,7 +25,7 @@ main() {
     local reason
     reason=$(tr -d '\000-\037' <<<"$2" | sed 's/[\\"]/\\&/g')
     if printf '{"Status":"%s","UniqueId":"lms","Reason":"%s","Data":"%s"}' "$1" "$reason" "${3:-none}" |
-      curl -fsS -m 20 --retry 8 --retry-all-errors -X PUT -H 'Content-Type:' --data-binary @- "$SIGNAL_URL"; then
+      curl -fs -o /dev/null -m 20 --retry 8 --retry-all-errors -X PUT -H 'Content-Type:' --data-binary @- "$SIGNAL_URL"; then
       touch "$here/told"
     else
       echo 'The stack could not be told.'
@@ -151,6 +151,6 @@ CONF
   local web=${said#ready }
   curl -fsS -m 20 --retry 12 --retry-delay 5 --retry-all-errors -o /dev/null ${CURL_CA:+--cacert "$CURL_CA"} \
     --resolve "${web#https://}:443:127.0.0.1" "$web/admin" || fail 'The LMS runs, but its setup page does not answer.'
-  tell SUCCESS 'The LMS is ready.' "${web#https://} $SETUP_CODE"
+  tell SUCCESS 'The LMS is ready.' "${web#https://}"
 }
 main

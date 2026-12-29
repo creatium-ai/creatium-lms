@@ -116,21 +116,23 @@ export const Item = styled('li')(({ theme }) => ({
   [WIDE]: { gridTemplateColumns: 'auto minmax(0, 1fr) auto' },
 }));
 
-/** The picture of an item. */
-export const Thumb = styled('img')({
-  display: 'block',
-  width: 56,
-  aspectRatio: '16 / 10',
-  objectFit: 'cover',
-  borderRadius: 10,
-});
+/** The sign for what a lesson is. Only a course has a picture. */
+export const KindTile = styled('span')(({ theme }) => ({
+  display: 'grid',
+  placeItems: 'center',
+  width: 40,
+  height: 40,
+  borderRadius: 12,
+  color: theme.maker.scale.gold['600'],
+  background: `color-mix(in srgb, ${theme.maker.scale.gold['600']} 12%, transparent)`,
+}));
 
 export const ItemText = styled('div')({ display: 'grid', gap: 2, minWidth: 0 });
 
 export const ItemName = styled('span')(({ theme }) => ({
   ...theme.typography.body1,
   color: theme.maker.text.primary,
-  fontSize: 15.5,
+  fontSize: 16,
   fontWeight: theme.typography.fontWeightMedium,
   lineHeight: 1.3,
   overflowWrap: 'anywhere',
@@ -154,10 +156,4 @@ export const Soft = styled('span')(({ theme }) => ({
 
 /** What kind of item it is: first in the line under the name, or in a column where that has room. */
 export const TypeInLine = styled('span')({ [WIDE]: { display: 'none' } });
-export const TypeColumn = styled(Soft)(({ theme }) => ({
-  display: 'none',
-  alignItems: 'center',
-  gap: 8,
-  '& > svg': { color: theme.maker.scale.gold['600'] },
-  [WIDE]: { display: 'flex' },
-}));
+export const TypeColumn = styled(Soft)({ display: 'none', [WIDE]: { display: 'block' } });

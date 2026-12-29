@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CourseListQuery } from './courses/index.js';
+import { CourseListQuery, LearnerStatus } from './courses/index.js';
 import { ListOrgUnitsQuery, OrgUnitStep } from './org-units.js';
 import { LearningFigures, OverviewCoverage, OverviewQuery } from './overview.js';
 
@@ -53,7 +53,14 @@ export const UnitProgressList = z.object({
 export type UnitProgressList = z.infer<typeof UnitProgressList>;
 
 /** `unit`: count only the people of this unit and the units below it. */
-export const ReportCourseListQuery = CourseListQuery.omit({ mine: true }).extend({
+export const ReportCourseListQuery = CourseListQuery.omit({ mine: true, total: true }).extend({
   unit: Unit.optional(),
 });
 export type ReportCourseListQuery = z.infer<typeof ReportCourseListQuery>;
+
+/** The people of every course as one file. `unit`: only those of this unit and the units below it. */
+export const AllLearnersFileQuery = z.strictObject({
+  status: LearnerStatus.default('all'),
+  unit: Unit.optional(),
+});
+export type AllLearnersFileQuery = z.infer<typeof AllLearnersFileQuery>;

@@ -33,8 +33,7 @@ export const Toggle = styled(S.ModuleToggle)(({ theme }) => ({
     gap: 12,
     minHeight: 52,
     padding: '8px 0',
-    fontSize: 15,
-    '& > span:nth-of-type(3)': { fontSize: 12.5 },
+    fontSize: 16,
     '& > svg': { width: 18, height: 18 },
   },
 }));
@@ -49,9 +48,9 @@ export const Number = styled('span')(({ theme }) => ({
   borderRadius: '50%',
   background: paleGold(theme),
   color: theme.maker.scale.gold['800'],
-  fontSize: 15.5,
+  fontSize: 16,
   fontWeight: 600,
-  [theme.breakpoints.down('sm')]: { width: PHONE_CIRCLE, height: PHONE_CIRCLE, fontSize: 12 },
+  [theme.breakpoints.down('sm')]: { width: PHONE_CIRCLE, height: PHONE_CIRCLE, fontSize: 13 },
 }));
 
 /** What is in it. A phone has the name only. */
@@ -60,8 +59,8 @@ export const Line = styled('span')(({ theme }) => ({
   display: 'block',
   marginTop: 3,
   color: theme.maker.text.secondary,
-  fontSize: 14.5,
-  fontWeight: 400,
+  fontSize: 15,
+  fontWeight: 450,
   [theme.breakpoints.down('sm')]: { display: 'none' },
 }));
 
@@ -78,7 +77,7 @@ export const Items = styled(S.Items)(({ theme }) => ({
   '&& [data-type]': { display: 'inline' },
   [theme.breakpoints.down('sm')]: {
     '&& > li': { gridTemplateColumns: `${PHONE_CIRCLE}px minmax(0, 1fr)`, gap: 12 },
-    '&& > li > div > :first-child': { fontSize: 14 },
+    '&& > li > div > :first-child': { fontSize: 15 },
   },
 }));
 

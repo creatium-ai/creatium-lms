@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { aReportCourse } from '../../../../../../test/progress';
 import { aCourse, aVideo } from '../../../../../../test/courses';
 import { cardText } from '../../_copy/courses';
-import { canPublish, coursePath, readableDate, stateOf, toCard, toReportCard } from '../model';
+import {
+  canPublish,
+  coursePath,
+  mainStepOf,
+  briefDate,
+  readableDate,
+  stateOf,
+  toCard,
+  toReportCard,
+} from '../model';
 
 const video = aVideo().content;
 
@@ -30,6 +39,16 @@ describe('where a course stands', () => {
     expect(stateOf(aCourse({ published: false, content: null }))).toBe('no_content');
     expect(canPublish('no_content')).toBe(false);
     expect(canPublish('published')).toBe(false);
+  });
+});
+
+describe('what a draft asks for in its last step', () => {
+  it.each([
+    ['ready', 'publish'],
+    ['no_content', 'content'],
+    ['needs_length', 'draft'],
+  ] as const)('for a course that is %s: %s', (state, step) => {
+    expect(mainStepOf(state)).toBe(step);
   });
 });
 
@@ -91,6 +110,15 @@ describe('a course card', () => {
 
   it('writes dates the same way everywhere', () => {
     expect(readableDate('2026-01-09T00:00:00.000Z')).toBe('9 Jan 2026');
+  });
+
+  it.each([
+    ['2026-01-09T00:00:00.000Z', '9 Jan'],
+    ['2026-12-31T23:59:59.000Z', '31 Dec'],
+    ['2027-01-01T00:00:00.000Z', '1 Jan 2027'],
+    ['2025-12-31T23:59:59.000Z', '31 Dec 2025'],
+  ])('leaves out the year in a list when it is this one: %s', (iso, words) => {
+    expect(briefDate(iso, new Date('2026-06-15T12:00:00.000Z'))).toBe(words);
   });
 
   it('keeps an id inside its own path', () => {

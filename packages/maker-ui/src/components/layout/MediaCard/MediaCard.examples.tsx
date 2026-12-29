@@ -80,6 +80,13 @@ export const mediaCardExamples: MakerExampleSet = {
             progress={0.64}
           />
           <ArtCard
+            href="#cut"
+            tone="stone"
+            title="Handling price objections with procurement teams in regulated industries"
+            titleLines={2}
+            meta="1 learner · 0% done"
+          />
+          <ArtCard
             onClick={() => undefined}
             tone="gold"
             title="Datenschutzgrundverordnungsauffrischungskurs"

@@ -15,7 +15,7 @@ const CHOICES: readonly (readonly [Shown, string])[] = [
 const SEARCH = 'Search your courses';
 
 /** Which courses to show. On a phone the search stands above the choices. */
-export function CourseFilters({ filter, onChange }: CourseFiltersProps): JSX.Element {
+export function CourseFilters({ filter, onChange, search }: CourseFiltersProps): JSX.Element {
   return (
     <div className={styles.filters}>
       <VisuallyHidden as="h2">Your courses</VisuallyHidden>
@@ -25,6 +25,7 @@ export function CourseFilters({ filter, onChange }: CourseFiltersProps): JSX.Ele
         onShow={(shown) => onChange({ ...filter, shown })}
       />
       <input
+        ref={search}
         type="search"
         className={styles.find}
         aria-label={SEARCH}

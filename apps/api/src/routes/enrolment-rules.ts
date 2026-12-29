@@ -18,6 +18,7 @@ import {
   deleteEnrolmentRule,
   dryRunEnrolmentRule,
   listEnrolmentRules,
+  type Circle,
   type Database,
   type RuleCreateResult,
   type RuleRecord,
@@ -26,30 +27,48 @@ import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { duePassed, EnrolmentListKey, iso, noSuchCourse } from './course-shapes.js';
+import { EnrolmentListKey, iso, noSuchCourse } from './course-shapes.js';
+import { dueMoved, duePassed } from './due-errors.js';
 
 const ACCESS = 'enrolments.manage';
 const RULES = '/courses/:courseId/enrolment-rules';
 
 const toRule = (rule: RuleRecord): EnrolmentRule => ({ ...rule, createdAt: iso(rule.createdAt) });
 
+const NO_SUCH: Record<EnrolmentRuleTarget['kind'], string> = {
+  group: 'There is no such group',
+  unit: 'There is no such unit',
+  organisation: 'There is no such organization',
+  course: 'There is no such course to finish first',
+};
+
 function missing(what: 'course_not_found' | 'target_not_found', target: EnrolmentRuleTarget) {
   if (what === 'course_not_found') {
     return noSuchCourse();
   }
+  return new ApiError('not_found', NO_SUCH[target.kind]);
+}
+
+function leadsBack({ courses }: Circle): ApiError {
+  const names = courses.map(({ title }) => title).join(', ');
   return new ApiError(
-    'not_found',
-    target.kind === 'group' ? 'There is no such group' : 'There is no such unit',
+    'course_circle',
+    `This would go in a circle: ${names}`,
+    courses.map(({ id, title }) => ({ path: id, message: title })),
   );
 }
 
 const noSuchRule = () => new ApiError('not_found', 'There is no such rule on this course');
 
+const NOT_CHANGED = { not_found: noSuchRule, due_passed: duePassed, due_moved: dueMoved };
+
 function notSaved(
-  { status }: Exclude<RuleCreateResult, { rule: unknown }>,
+  result: Exclude<RuleCreateResult, { rule: unknown }>,
   target: EnrolmentRuleTarget,
 ): ApiError {
-  switch (status) {
+  switch (result.status) {
+    case 'circle':
+      return leadsBack(result);
     case 'due_passed':
       return duePassed();
     case 'differs':
@@ -58,7 +77,7 @@ function notSaved(
         'They have this course already, with another due date. Change that rule instead.',
       );
     default:
-      return missing(status, target);
+      return missing(result.status, target);
   }
 }
 
@@ -88,7 +107,7 @@ function registerList(api: Api, db: () => Database): void {
 }
 
 function registerDryRun(api: Api, db: () => Database): void {
-  /** How many people a rule would enrol now, without saving it. Nothing is written. */
+  /** How many people a rule would enrol now, and whether it is there already. Nothing is written. */
   api.route({
     method: 'post',
     path: `${RULES}/dry-run`,
@@ -96,15 +115,18 @@ function registerDryRun(api: Api, db: () => Database): void {
     params: CourseRulesParams,
     body: EnrolmentRuleDryRunBody,
     response: EnrolmentRuleDryRun,
-    errors: ['not_found'],
+    errors: ['not_found', 'course_circle'],
     handler: async ({ principal, params, body }) => {
       const { organisationId } = principal;
       const result = await dryRunEnrolmentRule(db(), { organisationId, ...params, ...body });
+      if (result.status === 'circle') {
+        throw leadsBack(result);
+      }
       if (result.status !== 'counted') {
         throw missing(result.status, body.target);
       }
-      const { people, alreadyEnrolled } = result;
-      return { people, alreadyEnrolled, wouldEnrol: people - alreadyEnrolled };
+      const { status: _, ...counts } = result;
+      return { ...counts, wouldEnrol: counts.people - counts.alreadyEnrolled };
     },
   });
 }
@@ -123,7 +145,7 @@ function registerChange(api: Api, db: () => Database): void {
       const actor = actorOf(principal, requestId);
       const result = await changeRuleDue(db(), actor, { ...params, ...body });
       if (result.status !== 'changed') {
-        throw result.status === 'not_found' ? noSuchRule() : duePassed();
+        throw NOT_CHANGED[result.status]();
       }
       return toRule(result.rule);
     },
@@ -148,7 +170,7 @@ export function registerEnrolmentRuleRoutes(api: Api, db: () => Database): void 
     response: EnrolmentRuleSaved,
     status: (saved) => (saved.created ? 201 : 200),
     statuses: [201, 200],
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'course_circle'],
     handler: async ({ principal, requestId, params, body }) => {
       const actor = actorOf(principal, requestId);
       const result = await createEnrolmentRule(db(), actor, { ...params, ...body });

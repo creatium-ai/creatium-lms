@@ -4,6 +4,7 @@ import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type ContentResult, saveContentResult } from '../content-result.js';
+import { enrolmentOfAttempt, holdAccess, stillOpen } from '../access.js';
 import { holdAttempt } from '../items/total.js';
 import { type LearningEvent, type OnLearned } from '../events.js';
 import { itemOfAttempt, playedKind } from '../played.js';
@@ -23,7 +24,7 @@ const {
 } = schema;
 
 /** Why a launch's owner may not go on, though the launch itself is a real one. */
-export type Cmi5Refusal = 'deactivated' | 'not_enrolled' | 'not_published';
+export type Cmi5Refusal = 'deactivated' | 'not_enrolled' | 'not_published' | 'access_ended';
 
 /** One launch and what it belongs to, as stored. */
 export interface Cmi5LaunchSession {
@@ -32,8 +33,8 @@ export interface Cmi5LaunchSession {
   userId: string;
   attemptId: string;
   registrationId: string;
-  /** The course structure, the registration and the grant, in the standards library's terms. */
-  structure: unknown;
+  packageId: string;
+  /** The registration and the grant, in the standards library's terms. */
   record: unknown;
   grant: unknown;
   refusal: Cmi5Refusal | undefined;
@@ -42,6 +43,7 @@ export interface Cmi5LaunchSession {
 interface Standing {
   personStatus: string;
   removedAt: Date | null;
+  open: boolean;
   published: boolean;
   kind: string | null;
 }
@@ -54,7 +56,10 @@ function refusalOf(row: Standing): Cmi5Refusal | undefined {
   if (row.removedAt !== null) {
     return 'not_enrolled';
   }
-  return row.published && row.kind === 'cmi5' ? undefined : 'not_published';
+  if (!row.published || row.kind !== 'cmi5') {
+    return 'not_published';
+  }
+  return row.open ? undefined : 'access_ended';
 }
 
 /** The attempt a request with this grant will lock. */
@@ -84,17 +89,17 @@ export async function findCmi5Session(
       userId: enrolments.userId,
       attemptId: cmi5Registrations.attemptId,
       registrationId: cmi5Registrations.id,
-      structure: cmi5Packages.structure,
+      packageId: cmi5Registrations.packageId,
       record: cmi5Registrations.record,
       grant: cmi5Launches.grant,
       personStatus: users.status,
       removedAt: enrolments.removedAt,
+      open: sql<boolean>`${stillOpen(sql`${enrolments}`)}`,
       published: courses.published,
       kind: playedKind,
     })
     .from(cmi5Launches)
     .innerJoin(cmi5Registrations, eq(cmi5Registrations.id, cmi5Launches.registrationId))
-    .innerJoin(cmi5Packages, eq(cmi5Packages.id, cmi5Registrations.packageId))
     .innerJoin(attempts, eq(attempts.id, cmi5Registrations.attemptId))
     .innerJoin(enrolments, eq(enrolments.id, attempts.enrolmentId))
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
@@ -106,8 +111,8 @@ export async function findCmi5Session(
   if (!row) {
     return undefined;
   }
-  const { personStatus, removedAt, published, kind, ...session } = row;
-  return { ...session, refusal: refusalOf({ personStatus, removedAt, published, kind }) };
+  const { personStatus, removedAt, open, published, kind, ...session } = row;
+  return { ...session, refusal: refusalOf({ personStatus, removedAt, open, published, kind }) };
 }
 
 /** What a request changes. Whatever is left out stays as it is. */
@@ -125,13 +130,14 @@ export type Cmi5Decision<T> = (
 
 // Taken before the session is read, and first by a launch too: whoever had the attempt has then
 // ended, and the session is read as that left it.
-const holdLaunched = (tx: Transaction, grantId: string): Promise<void> =>
-  holdAttempt(
-    tx,
-    sql`(select r.attempt_id from cmi5_registrations r
-      join cmi5_launches l on l.registration_id = r.id
-      where l.grant_id = ${grantId})`,
-  );
+async function holdLaunched(tx: Transaction, grantId: string): Promise<void> {
+  const attemptId = sql`(select r.attempt_id from cmi5_registrations r
+    join cmi5_launches l on l.registration_id = r.id
+    where l.grant_id = ${grantId})`;
+  await holdAttempt(tx, attemptId);
+  // The session read next then says whether the person may go on, and it stays so.
+  await holdAccess(tx, enrolmentOfAttempt(attemptId));
+}
 
 async function save(
   tx: Transaction,
@@ -174,7 +180,7 @@ export async function changeCmi5Session<T>(
     return answer;
   });
   if (events.length > 0) {
-    onLearned?.(events);
+    await onLearned?.(events);
   }
   return given;
 }
@@ -213,6 +219,7 @@ export async function findCmi5File(
         gt(cmi5Launches.expiresAt, sql`now()`),
         packageId === undefined ? undefined : eq(cmi5Packages.id, packageId),
         sql`${enrolments.removedAt} is null and ${courses.published} and ${playedKind} = 'cmi5'`,
+        stillOpen(sql`${enrolments}`),
         eq(users.status, 'active'),
       ),
     );

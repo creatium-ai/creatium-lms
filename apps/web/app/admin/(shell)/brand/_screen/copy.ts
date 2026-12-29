@@ -1,18 +1,38 @@
+import type { LearnerThemeId } from '@open-lms/contracts';
 import type { PictureKind } from '../../../../_api/brand';
 import { CLOSED_MESSAGE, COMPANY_STATES, DEACTIVATED_MESSAGE } from '../../../_ui/state-copy';
-import type { ChangeFailure, PictureFailure } from './change';
+import type { BrandFailure, ChangeFailure } from './change';
 
 export const COPY = {
   title: 'Brand',
   publish: 'Publish',
   publishing: 'Publishing…',
+  publishAgain: 'Your changes are ready to review. Select Publish to try again.',
   published: 'Published. People see it from the next page they open.',
-  current: 'How your site looks to everyone.',
-  unpublished: 'You have changes that are not published yet.',
+  leaving: {
+    title: 'Leave without publishing?',
+    message: 'What you changed here is not live yet, and it will be lost.',
+    confirmLabel: 'Leave',
+    cancelLabel: 'Stay here',
+  },
+  leavingBusy: {
+    title: 'Leave while it is being published?',
+    message: 'If you leave now, you will not see whether your changes are live.',
+    confirmLabel: 'Leave',
+    cancelLabel: 'Stay here',
+  },
+  about: 'How your site looks to everyone.',
+  state: 'What is live',
+  notLive: 'Not live yet',
+  live: 'Live now',
+  undo: 'Undo',
+  undone: 'Undone.',
   theme: 'Learner theme',
   themeHint: 'What learners see. Only this one opens.',
   logo: 'Logo',
+  website: 'Start from your website',
   yourLogo: 'Your logo',
+  icon: 'Tab icon',
   color: 'Color',
   pictures: 'Pictures',
   change: 'Change',
@@ -20,6 +40,13 @@ export const COPY = {
   unreadable: 'This file could not be used. Choose an SVG, PNG, JPG or WebP picture.',
   tooLarge: 'This picture is too large to open here. Make it smaller, then choose it again.',
 } as const;
+
+/** What each learner theme is like. */
+export const THEME_LINES: Readonly<Record<LearnerThemeId, string>> = {
+  paper: 'Light and calm. The course comes first.',
+  studio: 'Dark, like a room. The coach comes first.',
+  atlas: 'Light, like a board. The overview comes first.',
+};
 
 /** What each picture is called, beside it. */
 export const PICTURE_NAMES = {
@@ -29,10 +56,14 @@ export const PICTURE_NAMES = {
 } as const;
 
 /** Said in full to a screen reader; the word on the button comes first, for voice control. */
-export const resetNameOf = (kind: PictureKind): string =>
-  kind === 'logo'
+export function resetNameOf(kind: PictureKind): string {
+  if (kind === 'icon') {
+    return 'Reset: use the default tab icon';
+  }
+  return kind === 'logo'
     ? 'Reset: use the original logo'
     : `Reset: use the original picture for ${PICTURE_NAMES[kind]}`;
+}
 
 const FAILURES: Readonly<Record<ChangeFailure, string>> = {
   invalid: 'Something here could not be saved. Check the colors and pictures.',
@@ -50,7 +81,11 @@ export const failureOf = (kind: ChangeFailure): string => FAILURES[kind];
 const PARTLY_SAVED = `${COMPANY_STATES.company_changed.title}. Only some of your changes were saved.`;
 
 /** Why it was not saved. A company's own limit comes with its own words. */
-export function wordsFor(failure: PictureFailure, someSaved = false): string {
+export function wordsFor(failure: BrandFailure, someSaved = false): string {
+  if (failure.kind === 'icon_changed') {
+    const changed = 'The tab icon changed. Reload the page to see the current icon.';
+    return someSaved ? `Some changes were saved. ${changed}` : changed;
+  }
   if (failure.kind === 'company_limit') {
     return failure.message;
   }

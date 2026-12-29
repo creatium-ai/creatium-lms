@@ -1,10 +1,12 @@
 import type { OrgUnit, OrgUnitMember, UnitRoleHolder } from '@open-lms/contracts';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect, type JSX, type ReactNode } from 'react';
 import { navigation } from './next-navigation';
 import { fakeTreeApi, type FakeTreeApi } from './org-tree-api';
 import { renderInTheme } from './render';
 import { OrgScreen } from '../app/admin/(shell)/organisation/_tree/OrgScreen';
+import type { UnitPage } from '../app/admin/(shell)/organisation/_data/unit-page';
 import type { UnitView } from '../app/admin/(shell)/organisation/_unit/load';
 import { UnitCard } from '../app/admin/(shell)/organisation/_unit/UnitCard';
 
@@ -20,6 +22,7 @@ interface ShowOptions {
   members?: OrgUnitMember[];
   /** Who manages the chosen unit, for a viewer who may see that; left out, they may not. */
   managers?: UnitRoleHolder[];
+  progress?: UnitPage['progress'];
 }
 
 function viewOf(api: FakeTreeApi, managers?: UnitRoleHolder[]): UnitView {
@@ -49,27 +52,36 @@ function viewOf(api: FakeTreeApi, managers?: UnitRoleHolder[]): UnitView {
     : { kind: 'problem', problem: 'not_found', requestId: null };
 }
 
+/** Its cleanup runs before that of what is in it, so also before a refresh asked for on leaving. */
+function Page({ onLeave, children }: { onLeave: () => void; children: ReactNode }): JSX.Element {
+  useEffect(() => onLeave, []);
+  return <>{children}</>;
+}
+
 /** The whole section over a fake tree: choosing a unit changes the address and the page, as Next.js does. */
 export function show(units: OrgUnit[], options: ShowOptions = {}): Shown {
-  const { canManage = true, managesPeople = false, unit, members, managers } = options;
-  const api = fakeTreeApi(units, members);
+  const { canManage = true, managesPeople = false, unit, members, managers, progress } = options;
+  const api = fakeTreeApi(units, members, progress);
   navigation.search = unit ? `unit=${unit.id}` : '';
   const top = units.filter(({ parentId }) => !units.some(({ id }) => id === parentId));
   const first = {
     ok: true as const,
-    data: { items: top.slice(0, 25), nextCursor: top.length > 25 ? '25' : null },
+    data: { items: top.slice(0, 25), nextCursor: top.length > 25 ? '25' : null, progress },
   };
+  let isShown = true;
   const ui = () => (
-    <OrgScreen title="Teams" first={first} canManage={canManage}>
-      <UnitCard view={viewOf(api, managers)} seesPeople managesPeople={managesPeople} />
-    </OrgScreen>
+    <Page onLeave={() => void (isShown = false)}>
+      <OrgScreen title="Teams" first={first} canManage={canManage}>
+        <UnitCard view={viewOf(api, managers)} seesPeople managesPeople={managesPeople} />
+      </OrgScreen>
+    </Page>
   );
   const { rerender } = renderInTheme(ui());
   navigation.push.mockImplementation((href: string) => {
     navigation.search = href.split('?')[1] ?? '';
     rerender(ui());
   });
-  navigation.refresh.mockImplementation(() => rerender(ui()));
+  navigation.refresh.mockImplementation(() => (isShown ? rerender(ui()) : undefined));
   return { user: userEvent.setup(), api };
 }
 

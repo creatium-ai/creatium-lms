@@ -10,7 +10,7 @@ interface PageProps {
 
 export const generateMetadata = adminTitle('audit');
 
-export default adminPage('audit', async (_viewer, props: PageProps | undefined) => {
+export default adminPage('audit', async ({ me }, props: PageProps | undefined) => {
   const params = (await props?.searchParams) ?? {};
-  return <AuditScreen view={await loadAudit(parseAuditState(params))} />;
+  return <AuditScreen view={await loadAudit(parseAuditState(params), me.permissions)} />;
 });

@@ -12,7 +12,17 @@ export const Cards = styled('div')({
 });
 
 /** One thing about the account: its icon, its name, how it stands, and one button. */
-export const Setting = styled('li')(({ theme }) => rowLine(theme));
+export const Setting = styled('li')(({ theme }) => ({
+  ...rowLine(theme),
+  '@media (max-width: 380px)': {
+    '&:has([role="status"])': {
+      display: 'grid',
+      gridTemplateColumns: 'auto minmax(0, 1fr)',
+      gap: 10,
+      '& > button': { gridColumn: '2', justifySelf: 'start' },
+    },
+  },
+}));
 
 /** The name and how it stands: on one line, or one under the other on a phone. */
 export const Words = styled('div')(({ theme }) => ({

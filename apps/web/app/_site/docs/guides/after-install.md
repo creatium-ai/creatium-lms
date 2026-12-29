@@ -17,7 +17,7 @@ curl -fsS http://127.0.0.1:8333/lms
 
 **On Render and Railway,** open your web address and create the account there. Do it right away: until then, anyone who finds the address can.
 
-**On Google Cloud and AWS,** open the link that the install shows at the end. Nobody can create the account without it.
+**On Google Cloud,** open the link that the install shows at the end. **On AWS,** [add the private code from the server](aws.md#create-your-admin-account) to the setup link first.
 
 **On Coolify and Dokploy,** the install already made the account. [The guide](coolify-dokploy.md#sign-in-for-the-first-time) says where its password is.
 

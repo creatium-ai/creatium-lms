@@ -9,6 +9,7 @@ import { renderInTheme } from '../../../../test/render';
 import { loadMe, type MeResult } from '../../../_api/me';
 import * as analytics from '../analytics/page';
 import * as brand from '../brand/page';
+import * as connect from '../connect/page';
 import * as courses from '../courses/page';
 import AdminShellLayout from '../layout';
 import OrganisationLayout from '../organisation/layout';
@@ -52,6 +53,7 @@ const PAGES: Record<string, PageUnderTest> = {
   roles: { module: roles, title: 'Roles' },
   brand: { module: brand, title: 'Brand' },
   account: { module: account, title: 'Your account' },
+  connect: { module: connect, title: 'Claude and ChatGPT' },
   general: { module: general, title: 'Company name' },
   connectors: { module: connectors, title: 'Connectors' },
   'sign-in': { module: signIn, title: 'Sign-in' },
@@ -130,8 +132,12 @@ describe('which pages each role can open by typing the address', () => {
   it.each<[string, Role[], string[]]>([
     ['an IT admin', ['it_admin'], KEYS],
     ['an admin', ['admin'], KEYS],
-    ['an author', ['author'], ['overview', 'courses', 'account']],
-    ['a manager', ['manager'], ['overview', 'people', 'organisation', 'analytics', 'account']],
+    ['an author', ['author'], ['overview', 'courses', 'account', 'connect']],
+    [
+      'a manager',
+      ['manager'],
+      ['overview', 'people', 'organisation', 'analytics', 'account', 'connect'],
+    ],
     ['a person with no role', [], []],
   ])('%s', async (_name, roles, expected) => {
     expect(await openedBy(...roles)).toEqual(expected);

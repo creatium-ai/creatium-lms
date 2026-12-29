@@ -73,3 +73,32 @@ export async function expectDrawnAtTouchSize(target: Locator, name: string): Pro
   const box = await target.boundingBox();
   expect(Math.round(box?.height ?? 0), `${name} height`).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
 }
+
+/** The least WCAG AA asks of a target, for names inside a sentence, which cannot be 44 px each. */
+const MIN_INLINE_TARGET = 24;
+
+/**
+ * Names inside a sentence are each tall enough to hit, and no two share a spot. A name can wrap,
+ * so each of its lines counts by itself: a box around all of them covers its neighbors too.
+ */
+export async function expectInlineTargets(names: Locator): Promise<void> {
+  const { low, shared } = await names.evaluateAll((links, least) => {
+    const lines = links.flatMap((link, owner) =>
+      [...link.getClientRects()].map((box) => ({ owner, name: link.textContent, box })),
+    );
+    const meet = (a: DOMRect, b: DOMRect): boolean =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    return {
+      low: lines.filter(({ box }) => box.height < least).map(({ name }) => name),
+      shared: lines.flatMap((a, index) =>
+        lines
+          .slice(index + 1)
+          .filter((b) => a.owner !== b.owner && meet(a.box, b.box))
+          .map((b) => `${a.name} and ${b.name}`),
+      ),
+    };
+  }, MIN_INLINE_TARGET);
+  expect(low, 'names too low to hit').toEqual([]);
+  expect(shared, 'names that share a spot').toEqual([]);
+}

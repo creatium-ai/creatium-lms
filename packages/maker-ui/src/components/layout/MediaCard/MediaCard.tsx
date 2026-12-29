@@ -90,15 +90,28 @@ function Details({ label, meta, note, progress }: DetailsProps): JSX.Element | n
   );
 }
 
+/** The title, of at most so many lines when it is given a number of them. */
+function Name({ title, lines }: { title: ReactNode; lines: number | undefined }): JSX.Element {
+  if (lines === undefined) {
+    return <CardName>{title}</CardName>;
+  }
+  const tip = typeof title === 'string' ? title : undefined;
+  return (
+    <CardName data-cut="" style={{ WebkitLineClamp: lines }} title={tip}>
+      {title}
+    </CardName>
+  );
+}
+
 /** Maker card with a picture, a title, a meta line and a progress bar; a link or a button. */
 export function MediaCard(props: MediaCardProps): JSX.Element {
-  const { image, title, label, meta, note, progress, href, onClick, linkComponent, ...card } =
-    props;
+  const { image, title, titleLines, href, onClick, linkComponent, ...rest } = props;
+  const { label, meta, note, progress, ...card } = rest;
   return (
     <Card sx={dressed(CARD, 'mediaCard')} {...card}>
       <CardAction href={href} onClick={onClick} linkComponent={linkComponent}>
         <CardMedia component="img" image={image} alt="" sx={dressed(PICTURE, 'mediaPicture')} />
-        <CardName>{title}</CardName>
+        <Name title={title} lines={titleLines} />
         <Details label={label} meta={meta} note={note} progress={progress} />
       </CardAction>
     </Card>

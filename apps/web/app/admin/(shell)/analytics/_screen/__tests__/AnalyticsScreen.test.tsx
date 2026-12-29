@@ -1,7 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aReportCourse, aSummary, aTeam, TEAM_ID } from '../../../../../../test/progress';
+import { aReportCourse, aSummary, aTeam, FIGURES, TEAM_ID } from '../../../../../../test/progress';
 import { renderInTheme } from '../../../../../../test/render';
 import { AnalyticsScreen } from '../AnalyticsScreen';
 import type { AnalyticsView, CoursesView, TeamsView } from '../load';
@@ -70,23 +70,75 @@ describe('the analytics page', () => {
     });
   });
 
-  it('says what a figure counts to a screen reader, and on the card when pointed at', async () => {
+  it('pairs each label with one reading and speaks the full comparison once', () => {
     show();
-    const card = screen.getByText('Completion rate').closest('div');
-    expect(card?.textContent).toContain('60 of 122 current enrollments');
-    expect(screen.queryByRole('tooltip')).toBeNull();
-    await userEvent.hover(screen.getByText('Completion rate'));
-    expect((await screen.findByRole('tooltip')).textContent).toBe('60 of 122 current enrollments');
+    const cards = within(screen.getByRole('region', { name: 'Learning in numbers' }));
+    expect(cards.getAllByRole('term').map((node) => node.textContent)).toEqual([
+      'Completion rate',
+      'Active learners',
+      'Completed',
+      'Enrolled',
+    ]);
+    const readings = cards.getAllByRole('definition');
+    expect(readings.map((node) => node.firstElementChild?.textContent)).toEqual([
+      '49%',
+      '118',
+      '97',
+      '3,912',
+    ]);
+    expect(readings.map((node) => node.querySelector('small')?.textContent)).toEqual([
+      '60 of 122',
+      undefined,
+      '3 fewer',
+      '912 more',
+    ]);
+    expect(
+      readings.map((node) =>
+        Array.from(node.children)
+          .filter((child) => !child.hasAttribute('aria-hidden'))
+          .map((child) => child.textContent),
+      ),
+    ).toEqual([
+      ['49%', '60 of 122'],
+      ['118'],
+      ['97', '3 fewer than in the 30 days before'],
+      ['3,912', '912 more than in the 30 days before'],
+    ]);
+    expect(document.querySelector('dl [tabindex]')).toBeNull();
   });
 
-  it('says once what the figures count, so that Enrolled and the total of the rate can differ', () => {
+  it('keeps zero previous counts off the cards and available to screen readers', () => {
+    const summary = aSummary({
+      figures: { ...FIGURES, completed: 0, enrolled: 12480 },
+      previous: { completed: 0, enrolled: 0 },
+    });
+    show({ state: { ...STATE, days: '7' }, figures: { kind: 'figures', summary } });
+    const readings = screen.getAllByRole('definition');
+    expect(readings.slice(1).map((node) => node.querySelector('small'))).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(
+      readings.slice(2).map((node) => Array.from(node.children, (child) => child.textContent)),
+    ).toEqual([
+      ['0', 'None in the 7 days before'],
+      ['12,480', 'None in the 7 days before'],
+    ]);
+  });
+
+  it('folds away what is counted, so that Enrolled and the total of the rate can differ', async () => {
     show();
-    expect(screen.getByText(/^Enrolled and Completed include/).textContent).toBe(
-      'Enrolled and Completed include enrollments removed since. Completion rate leaves out removed enrollments, deactivated people and unpublished courses.',
+    const fold = screen.getByText('What is counted').closest('details');
+    expect(fold?.open).toBe(false);
+    await userEvent.click(screen.getByText('What is counted'));
+    expect(fold?.open).toBe(true);
+    expect(fold?.querySelector('p')?.textContent).toBe(
+      'Enrolled and Completed also count enrollments removed, people deactivated and courses unpublished since. More and fewer compare them with as many days before. Active learners include people deactivated since. Completion rate leaves out removed enrollments, deactivated people and unpublished courses. Days end at 10:00 UTC.',
     );
     cleanup();
     show({ figures: DOWN });
-    expect(screen.queryByText(/^Enrolled and Completed include/)).toBeNull();
+    expect(screen.queryByText('What is counted')).toBeNull();
   });
 
   it('leads to the whole list only when there is more than it shows', () => {
@@ -113,7 +165,22 @@ describe('the teams on the analytics page', () => {
     show();
     const table = within(screen.getByRole('table', { name: 'Learning activity' }));
     expect(table.getByRole('row', { name: 'Dec 21 90 3,900' })).toBeTruthy();
-    expect(screen.getByText('Days end at 10:00 UTC')).toBeTruthy();
+    const chart = screen.getByRole('region', { name: 'Learning activity' });
+    expect(within(chart).queryByText(/Days end at/)).toBeNull();
+    expect(screen.getByText(/Days end at 10:00 UTC\.$/).closest('details')).not.toBeNull();
+  });
+
+  it('uses the last daily cutoff in UTC and omits it when no days were supplied', () => {
+    const daily = [
+      ...aSummary().daily,
+      { to: '2026-12-23T06:53:00.000Z', enrolled: 0, completed: 0 },
+    ];
+    show({ figures: { kind: 'figures', summary: aSummary({ daily }) } });
+    expect(screen.getByText(/Days end at 06:53 UTC\.$/).closest('details')).not.toBeNull();
+    cleanup();
+    show({ figures: { kind: 'figures', summary: aSummary({ daily: [] }) } });
+    expect(screen.getByText(/^Enrolled and Completed also count/)).toBeTruthy();
+    expect(screen.queryByText(/Days end at/)).toBeNull();
   });
 
   it('opens a team with its own numbers, and keeps the period', () => {
@@ -124,18 +191,12 @@ describe('the teams on the analytics page', () => {
     );
   });
 
-  it('names the team chosen, and exports that team', () => {
+  it('names the team chosen', () => {
     const summary = aSummary({ unit: { id: TEAM_ID, name: 'Sales' } });
     const state = { ...STATE, team: TEAM_ID };
     show({ state, figures: { kind: 'figures', summary }, courses: rows({ state }) });
     expect(screen.getByText('How learning is going in Sales.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Team/ }).textContent).toContain('Sales');
-    const form = screen.getByRole('button', { name: 'Export' }).closest('form');
-    expect(form?.getAttribute('action')).toBe('/admin/analytics/export');
-    expect(Object.fromEntries(new FormData(form ?? undefined))).toEqual({
-      days: '30',
-      team: TEAM_ID,
-    });
   });
 
   it('offers no filter where there are no teams', () => {

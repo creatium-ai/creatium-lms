@@ -1,14 +1,12 @@
 'use client';
 
 import type { DueDate } from '@open-lms/contracts';
-import { Button, Dialog, Notice } from '@open-lms/maker-ui';
-import { useRouter } from 'next/navigation';
-import { useState, type JSX } from 'react';
+import type { JSX } from 'react';
 import type { DueResult } from '../_actions/due';
-import { Stack } from '../_assigned/styles';
-import { dueFailed, DUE_COPY as C, dueTitle } from './due-copy';
+import { DateDialog } from './DateDialog';
+import { dueTitle } from './due-copy';
 import { DueField } from './DueField';
-import { useDue } from './useDue';
+import { useChangeDue } from './useChangeDue';
 
 export interface ChangeDueProps {
   /** Who the due date is for. */
@@ -16,33 +14,10 @@ export interface ChangeDueProps {
   due: DueDate;
   note?: string;
   withDays?: boolean;
-  send: (due: DueDate) => Promise<DueResult>;
+  /** `was`: the due date that whoever sends it saw. */
+  send: (due: DueDate, was: DueDate) => Promise<DueResult>;
   onSaved: () => void;
   onClose: () => void;
-}
-
-function useChangeDue({ due: current, send, onSaved }: ChangeDueProps) {
-  const router = useRouter();
-  const due = useDue(current);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const save = async (): Promise<void> => {
-    const next = due.read();
-    if (next === null || saving) {
-      return;
-    }
-    setSaving(true);
-    setProblem(null);
-    const result = await send(next).catch(() => ({ kind: 'unreachable' }) as const);
-    setSaving(false);
-    if (result.kind === 'done') {
-      router.refresh();
-      onSaved();
-    } else {
-      setProblem(dueFailed(result));
-    }
-  };
-  return { due, saving, problem, save };
 }
 
 /** Another due date, or none, for a group, a team or one person. */
@@ -50,27 +25,15 @@ export function ChangeDue(props: ChangeDueProps): JSX.Element {
   const { name, note, withDays, onClose } = props;
   const { due, saving, problem, save } = useChangeDue(props);
   return (
-    <Dialog
-      open
+    <DateDialog
       title={dueTitle(name)}
-      description={note}
-      busy={saving}
+      note={note}
+      saving={saving}
+      problem={problem}
+      onSave={() => void save()}
       onClose={onClose}
-      actions={
-        <>
-          <Button variant="tertiary" disabled={saving} onClick={onClose}>
-            {C.cancel}
-          </Button>
-          <Button loading={saving} busyLabel={C.saving} onClick={() => void save()}>
-            {C.save}
-          </Button>
-        </>
-      }
     >
-      <Stack>
-        <DueField due={due} disabled={saving} withDays={withDays} />
-        <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
-      </Stack>
-    </Dialog>
+      <DueField due={due} disabled={saving} withDays={withDays} />
+    </DateDialog>
   );
 }

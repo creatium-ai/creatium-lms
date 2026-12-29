@@ -2,7 +2,7 @@
 import type { OrgUnit } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aListedPerson } from '../../../../../../test/people';
-import { fetchUnit } from '../../../../../_api/org-units';
+import { fetchUnit, fetchUnits } from '../../../../../_api/org-units';
 import { fetchUnitRoleHolders } from '../../../../../_api/unit-roles';
 import { fetchPeople } from '../../../../../_api/people';
 import type { RolesState } from '../address';
@@ -53,6 +53,7 @@ beforeEach(() => {
   people.mockReset();
   unit.mockReset();
   holders.mockReset();
+  vi.mocked(fetchUnits).mockClear();
 });
 
 describe('loading the roles page', () => {
@@ -119,23 +120,32 @@ describe('loading the roles page', () => {
       ok: true,
       data: { items: [holder('manager'), holder('admin')], nextCursor: null },
     });
-    const view = await loadRoles(state({ unit: UNIT_ID }));
+    const view = await loadRoles(state({ role: 'manager', unit: UNIT_ID }));
     expect(view.unit).toMatchObject({ kind: 'unit', unit: SALES, more: false });
     expect(view.unit?.kind === 'unit' && view.unit.managers).toHaveLength(1);
+  });
+
+  it('reads no unit where the managers are not shown', async () => {
+    people.mockResolvedValue(page(0));
+    expect(await loadRoles(state({ unit: UNIT_ID }))).toMatchObject({ unit: null, noUnits: false });
+    expect(unit).not.toHaveBeenCalled();
+    expect(fetchUnits).not.toHaveBeenCalled();
   });
 
   it('says a unit is missing when the API does not know it', async () => {
     people.mockResolvedValue(page(0));
     unit.mockResolvedValue({ ok: false, kind: 'not_found' });
     holders.mockResolvedValue({ ok: false, kind: 'not_found' });
-    expect((await loadRoles(state({ unit: UNIT_ID }))).unit).toEqual({ kind: 'missing' });
+    expect((await loadRoles(state({ role: 'manager', unit: UNIT_ID }))).unit).toEqual({
+      kind: 'missing',
+    });
   });
 
   it('names the problem when the unit managers cannot be read', async () => {
     people.mockResolvedValue(page(0));
     unit.mockResolvedValue({ ok: true, data: SALES });
     holders.mockResolvedValue({ ok: false, kind: 'error', requestId: 'req-1' });
-    expect((await loadRoles(state({ unit: UNIT_ID }))).unit).toEqual({
+    expect((await loadRoles(state({ role: 'manager', unit: UNIT_ID }))).unit).toEqual({
       kind: 'problem',
       problem: { kind: 'error', requestId: 'req-1' },
     });

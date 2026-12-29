@@ -76,6 +76,20 @@ describe('Pagination', () => {
     expect(next()).toBeDisabled();
   });
 
+  it('takes a range made of parts, so a list can leave a word out where it is narrow', () => {
+    const range = ({ from, to }: { from: number; to: number }) => (
+      <>
+        <b>Showing </b>
+        {from} to {to}
+      </>
+    );
+    renderMaker(
+      <Pagination page={2} pageSize={10} total={46} onPageChange={noop} labels={{ range }} />,
+    );
+    expect(screen.getByRole('navigation')).toHaveTextContent('Showing 11 to 20');
+    expect(screen.getByText('Showing').tagName).toBe('B');
+  });
+
   it('hides the range and disables both steps with no rows', () => {
     const { container } = renderMaker(
       <Pagination page={1} pageSize={10} total={0} onPageChange={noop} />,

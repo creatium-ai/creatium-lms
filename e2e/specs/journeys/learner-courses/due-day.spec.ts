@@ -1,5 +1,6 @@
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { pickTheme } from '../../../helpers/learner-theme';
 import { change } from '../../../helpers/learning';
 import { COURSE_IDS } from '../../../mock-api/courses';
 import { MODULE_COURSES } from '../../../mock-api/module-courses';
@@ -66,3 +67,26 @@ test('a course says the day of the learning path that holds it', async ({ page, 
     await expect(learner.main).not.toContainText(/Due \w+ \d+/);
   });
 });
+
+for (const timezoneId of ['Asia/Kolkata', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+  test.describe(`in ${timezoneId}`, () => {
+    test.use({ timezoneId });
+
+    test('the cards of Atlas give the day the course itself gives', async ({
+      page,
+      request,
+      signInAs,
+    }) => {
+      const learner = new LearnerPage(page);
+      await pickTheme(request, await signInAs('it-admin'), 'atlas');
+      const token = await signInAs('modules-learner');
+      const courseId = MODULE_COURSES.single;
+      await change(request, token, { action: 'set-due', courseId, dueAt: LATER });
+      for (const path of ['/learner', '/courses']) {
+        await learner.open(path);
+        const card = learner.main.getByRole('listitem').filter({ hasText: 'Your first day' });
+        await expect(card).toContainText('Jan 8, 2099');
+      }
+    });
+  });
+}

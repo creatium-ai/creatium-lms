@@ -38,6 +38,16 @@ export const stallsAfterData: Script = (socket) => {
   });
 };
 
+/** Hangs up when it has the whole message, instead of saying whether it took it. */
+export const dropsAfterData: Script = (socket) => {
+  stallsAfterData(socket);
+  socket.on('data', (chunk) => {
+    if (chunk.toString().endsWith('\r\n.\r\n')) {
+      socket.destroy();
+    }
+  });
+};
+
 /** A server on any free port of this machine that follows `script` and speaks no real SMTP. */
 export async function startScripted(script: Script): Promise<ScriptedServer> {
   const sockets = new Set<Socket>();

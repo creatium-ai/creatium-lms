@@ -20,7 +20,22 @@ export const refusal = (code: string, problems: string[] = []): Refused => ({
   problems,
 });
 
-const sender =
+// Another try with the same file cannot end differently for these.
+export const FOR_GOOD = new Set(['validation_failed', 'payload_too_large', 'file_unreadable']);
+// The import may have gone through all the same: only its answer is missing.
+export const NO_ANSWER = new Set(['unreachable', 'unexpected']);
+
+/** The file as it is now, so that what is sent later is what was looked at. */
+export async function bytesOf(file: File): Promise<Blob | null> {
+  try {
+    return new Blob([await file.arrayBuffer()]);
+  } catch {
+    return null;
+  }
+}
+
+/** Sends a file to one of the web's own routes, and reads the answer or why there is none. */
+export const sender =
   <T>(url: string, shape: z.ZodType<T>): Send<T> =>
   async (bytes, signal) => {
     const end = await putFile({ url, type: IMPORT_MEDIA_TYPE, bytes }, () => undefined, signal);
@@ -39,5 +54,16 @@ const sender =
     return { ...refusal(code, paths), limit, refused };
   };
 
-export const sendCheck = sender('/admin-api/people/import/check', ImportCheckResponse);
-export const sendImport = sender('/admin-api/people/import', ImportResponse);
+const UPDATE = 'updateExisting=true';
+/** Asks what the file would do. With `update`, also to people who are here already. */
+export const sendCheck = (bytes: Blob, signal: AbortSignal, update: boolean) =>
+  sender(`/admin-api/people/import/check${update ? `?${UPDATE}` : ''}`, ImportCheckResponse)(
+    bytes,
+    signal,
+  );
+/** Sends the file again. With the key of the changes the check showed, those are made too. */
+export const sendImport = (bytes: Blob, signal: AbortSignal, changesKey?: string) =>
+  sender(
+    `/admin-api/people/import${changesKey ? `?${UPDATE}&changes=${changesKey}` : ''}`,
+    ImportResponse,
+  )(bytes, signal);

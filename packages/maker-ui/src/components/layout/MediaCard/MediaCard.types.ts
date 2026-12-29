@@ -5,6 +5,8 @@ export interface MediaCardProps extends Omit<CardProps, 'title' | 'onClick' | 'c
   /** Picture url. Decorative: the title names the card. */
   image: string;
   title: ReactNode;
+  /** The most lines of the title. The rest is cut with an ellipsis and stays in its tip. */
+  titleLines?: number;
   /** What the thing is, such as "Video": small capitals under a line, with `meta` across from it. */
   label?: ReactNode;
   /** At the foot of the card, such as "Published": across from `label`, or alone. */

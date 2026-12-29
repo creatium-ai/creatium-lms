@@ -38,27 +38,102 @@ test('an admin reads the figures for a period and opens the learners of a course
   const courses = new CoursesPage(page);
   await signInAs('admin');
   await courses.open(REPORT_PATH);
-  await expect(figure(page, 'Enrolled')).toContainText('on the 30 days before');
-  await expect(figure(page, 'Completion rate')).toContainText('current enrollments');
+  await expect(figure(page, 'Enrolled').locator('small')).toHaveText('76 more');
+  await expect(figure(page, 'Enrolled').getByRole('definition')).toMatchAriaSnapshot(
+    '- definition: 423 76 more than in the 30 days before',
+  );
+  await expect(figure(page, 'Completed').locator('small')).toHaveText('18 more');
+  await expect(figure(page, 'Completion rate').locator('small')).toHaveText(/^\d+ of \d+$/);
+  await expect(figure(page, 'Active learners').getByRole('definition')).toHaveText('118');
   await expect(courses.cards).toHaveCount(PREVIEW_SIZE);
-  // One line of explanation, which a phone has no room for.
-  const whatCounts = courses.main.getByText(/^Enrolled and Completed include/);
-  await expect(whatCounts).toBeVisible({ visible: !isMobile });
+
+  await test.step('what is counted is said when it is asked for, on a phone too', async () => {
+    const whatCounts = courses.main.getByText(/^Enrolled and Completed also count/);
+    const fold = courses.main.getByText('What is counted', { exact: true });
+    await expect(whatCounts).toBeHidden();
+    await expect(whatCounts).toHaveText(/Days end at \d\d:\d\d UTC\.$/);
+    await expect(courses.main.getByRole('region', { name: 'Learning activity' })).not.toContainText(
+      'Days end at',
+    );
+    if (isMobile) {
+      await expectTouchTarget(fold, 'What is counted');
+    }
+    const [figures, line] = await Promise.all([
+      courses.main.locator('dl').boundingBox(),
+      fold.boundingBox(),
+    ]);
+    expect(line!.y - (figures!.y + figures!.height), 'close under them').toBeLessThanOrEqual(12);
+    await fold.click();
+    await expect(whatCounts).toBeVisible();
+    await expectSound(page);
+  });
+
+  await test.step('Enrolled is told apart by its dashes, beside its name too', async () => {
+    const chart = courses.main.getByRole('region', { name: 'Learning activity' });
+    const [completed, enrolled] = [
+      chart.locator('.recharts-line-curve').nth(0),
+      chart.locator('.recharts-line-curve').nth(1),
+    ];
+    // The dashes come once the line is drawn.
+    await expect(enrolled).toHaveAttribute('stroke-dasharray', /^6(px)?,? 4/);
+    await expect(completed).not.toHaveAttribute('stroke-dasharray', /^6(px)?,? 4/);
+  });
 
   await test.step('it fits every size', () =>
     atEverySize(page, async () => {
       await expect(figure(page, 'Active learners')).toBeVisible();
+      // Two and two, or four in a row: no card ever has a line of its own.
+      const layout = await courses.main.locator('dl > div').evaluateAll((cards) =>
+        cards.map((card) => {
+          const { top, height } = card.getBoundingClientRect();
+          const label = card.querySelector('dt')!.getBoundingClientRect();
+          const reading = card.querySelector('dd')!;
+          const value = reading.querySelector('span')!.getBoundingClientRect();
+          const note = card.querySelector('small')?.getBoundingClientRect();
+          const gap = parseFloat(getComputedStyle(reading).columnGap);
+          const room = reading.getBoundingClientRect().width - value.width - gap;
+          return {
+            top: Math.round(top),
+            height: Math.round(height),
+            labelFirst: label.bottom <= value.top,
+            fits: card.scrollWidth <= card.clientWidth && card.scrollHeight <= card.clientHeight,
+            noteFits:
+              !note ||
+              (note.width <= room
+                ? note.left >= value.right && note.top < value.bottom
+                : note.top >= value.bottom),
+          };
+        }),
+      );
+      expect(layout).toHaveLength(4);
+      expect(new Set(layout.map((card) => card.height)).size).toBe(1);
+      expect(layout.every((card) => card.labelFirst && card.fits)).toBe(true);
+      expect(layout.every((card) => card.noteFits)).toBe(true);
+      const tops = layout.map((card) => card.top);
+      expect(new Set(tops).size, tops.join(' ')).toBe(tops[0] === tops[2] ? 1 : 2);
+      expect(tops[0]).toBe(tops[1]);
+      expect(tops[2]).toBe(tops[3]);
     }));
 
   await test.step('another period changes the figures and the address', async () => {
+    await courses.main.getByRole('tab', { name: '7 days' }).click();
+    await expect(page).toHaveURL(/\?days=7$/);
+    await expect(figure(page, 'Active learners').getByRole('definition')).toHaveText('46');
+    await expect(figure(page, 'Completed').locator('small')).toHaveText('1 fewer');
+    await expect(figure(page, 'Completed').getByRole('definition')).toMatchAriaSnapshot(
+      '- definition: 85 1 fewer than in the 7 days before',
+    );
     const quarter = courses.main.getByRole('tab', { name: '90 days' });
     if (isMobile) {
       await expectTouchTarget(quarter, 'a period');
     }
     await quarter.click();
     await expect(page).toHaveURL(/\?days=90$/);
-    await expect(figure(page, 'Enrolled')).toContainText('on the 90 days before');
-    await expect(figure(page, 'Active learners, last 30 days')).toBeVisible();
+    await expect(figure(page, 'Enrolled').locator('small')).toHaveText('457 more');
+    await expect(figure(page, 'Enrolled').getByRole('definition')).toMatchAriaSnapshot(
+      '- definition: 1,095 457 more than in the 90 days before',
+    );
+    await expect(figure(page, 'Active learners').locator('small')).toHaveText('in 30 days');
   });
 
   await test.step('See all opens every course, for the same period', async () => {
@@ -133,9 +208,10 @@ test('an admin narrows the page to one team and takes its numbers along', async 
     await expect(teams).toHaveCount(0);
   });
 
-  await test.step('Export saves the same team and period as a file', async () => {
+  await test.step('Export saves the totals of the same team and period as a file', async () => {
     const saved = page.waitForEvent('download');
     await courses.button('Export').click();
+    await page.getByRole('menuitem', { name: 'Totals, last 30 days' }).click();
     const file = await saved;
     expect(file.suggestedFilename()).toMatch(/^learning-30-days-\d{4}-\d\d-\d\d\.csv$/);
     const text = await readFile(await file.path(), 'utf8');
@@ -190,11 +266,12 @@ test('a manager of one team takes only their own numbers along, and opens no oth
   await signInAs('unit-manager');
   await courses.open(REPORT_PATH);
   await expect(courses.main.getByText(/in the teams you manage/)).toBeVisible();
-  await expect(figure(page, 'Completion rate')).toContainText('enrollments');
+  await expect(figure(page, 'Completion rate').locator('small')).toHaveText('9 of 12');
   await expect(courses.main.getByRole('list', { name: 'Teams' })).toContainText('Engineering');
 
   const saved = page.waitForEvent('download');
   await courses.button('Export').click();
+  await page.getByRole('menuitem', { name: 'Totals, last 30 days' }).click();
   const text = await readFile(await (await saved).path(), 'utf8');
   expect(text).toContain('"Your teams"');
   expect(text).toContain('"Now, by course","Data privacy",8,6,75');

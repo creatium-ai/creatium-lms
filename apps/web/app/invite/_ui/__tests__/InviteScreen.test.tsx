@@ -48,6 +48,14 @@ describe('the page behind an invite link that works', () => {
     expect(hidden('email')).toBe('ana@example.com');
   });
 
+  it('says whose invite it is, so that the sign-in pages keep that look', () => {
+    show({ kind: 'open', invite: { ...OPEN.invite, company: 'northwind' } });
+    expect(hidden('company')).toBe('northwind');
+    cleanup();
+    show(OPEN);
+    expect(hidden('company')).toBeUndefined();
+  });
+
   it('lands a learner on their own page', () => {
     show({ kind: 'open', invite: { ...OPEN.invite, landing: '/' } });
     expect(hidden('returnTo')).toBe('/learner');

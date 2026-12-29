@@ -1,4 +1,5 @@
 import { firstEnabled, lastEnabled } from '../../internal/roving';
+import { looseText } from './looseText';
 import type { SelectOption } from './option.types';
 
 export type ListMove = 'next' | 'previous' | 'first' | 'last';
@@ -71,29 +72,27 @@ export function typeaheadIndex(
   query: string,
   from: number,
 ): number {
-  const needle = query.toLocaleLowerCase();
+  const needle = looseText(query);
   const count = options.length;
   // A repeated single letter cycles; a longer query keeps the current match if it still fits.
   const start = Math.max(0, query.length > 1 ? from : from + 1);
   for (let offset = 0; offset < count; offset += 1) {
     const index = (((start + offset) % count) + count) % count;
     const option = options[index];
-    if (option && !option.disabled && option.label.toLocaleLowerCase().startsWith(needle)) {
+    if (option && !option.disabled && looseText(option.label).startsWith(needle)) {
       return index;
     }
   }
   return -1;
 }
 
-/** Options whose label, description or value contain `query`, case-insensitive. */
+/** Options whose label, description or value contain `query`, whatever the case or the accents. */
 export function filterOptions(options: readonly SelectOption[], query: string): SelectOption[] {
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = looseText(query.trim());
   if (!needle) {
     return [...options];
   }
   return options.filter((o) =>
-    [o.label, o.description ?? '', o.value].some((text) =>
-      text.toLocaleLowerCase().includes(needle),
-    ),
+    [o.label, o.description ?? '', o.value].some((text) => looseText(text).includes(needle)),
   );
 }

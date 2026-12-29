@@ -57,7 +57,7 @@ test('New LMS is the usual setup with the company first, and is made once', asyn
   await press(page, 'Continue', 'Make it yours');
   await expect(steps(page)).toContainText(STEPS);
   await expectNoHorizontalOverflow(page);
-  await page.getByRole('radio', { name: 'Ink' }).check();
+  await page.getByRole('radio', { name: 'Black' }).check();
   await press(page, 'Continue', 'Start with a course');
   await expectNoHorizontalOverflow(page);
   await press(page, 'Back', 'Make it yours');
@@ -68,7 +68,7 @@ test('New LMS is the usual setup with the company first, and is made once', asyn
   await expect(page.getByLabel('Address')).not.toBeEditable();
   await page.getByLabel('Company name').fill('Pine Valley Health');
   await press(page, 'Continue', 'Make it yours');
-  await expect(page.getByRole('radio', { name: 'Ink' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Black' })).toBeChecked();
   await press(page, 'Continue', 'Start with a course');
   await press(page, 'Continue', 'Invite your team');
   await press(page, 'Skip', 'Your LMS is ready');

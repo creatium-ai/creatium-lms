@@ -204,7 +204,7 @@ Each component has a `<Name>.md` (props, states, do and don't) and a `<name>Exam
 | Pickers    | [ColorPicker](src/components/pickers/ColorPicker/ColorPicker.md)                      | shade area + hue sliders, hex field, swatch radiogroups, recent, WCAG ratio + AA lozenge                  |
 | Pickers    | [DateRangePicker](src/components/pickers/DateRangePicker/DateRangePicker.md)          | presets + month grid; ARIA grid keys; min/max/disabled; Intl; week start                                  |
 | Overlays   | [ConfirmDialog](src/components/overlays/ConfirmDialog/ConfirmDialog.md)               | alertdialog; danger tone starts on Cancel; loading confirm                                                |
-| Overlays   | [Dialog](src/components/overlays/Dialog/Dialog.md)                                    | sm/md/lg; trap, Escape, scrim, scroll lock, `busy`; full screen or a sheet on phones                      |
+| Overlays   | [Dialog](src/components/overlays/Dialog/Dialog.md)                                    | sm/md/form/lg/xl; trap, Escape, scrim, scroll lock, `busy`; full screen or a sheet on phones              |
 | Overlays   | [Drawer](src/components/overlays/Drawer/Drawer.md)                                    | right/left, width token; modal or non-modal                                                               |
 | Overlays   | [Menu](src/components/overlays/Menu/Menu.md)                                          | menu button; roving focus, typeahead, danger and disabled items                                           |
 | Overlays   | [Toast](src/components/overlays/Toast/Toast.md)                                       | `ToastProvider` + `useToast()`; polite/assertive, pause, cap                                              |

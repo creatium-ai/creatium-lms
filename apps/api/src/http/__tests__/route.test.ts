@@ -3,6 +3,7 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ApiError } from '../../errors.js';
+import { MAX_JSON_VALUES } from '../json-values.js';
 import { assignRequestId } from '../request-context.js';
 import { createApi, type Authenticate } from '../route.js';
 import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
@@ -140,7 +141,7 @@ describe('input', () => {
       params: { id: ID },
       query: { limit: 5 },
       body: { name: 'Ada' },
-      raw: expect.anything(),
+      gone: expect.any(AbortSignal),
       log: expect.any(Function),
     });
   });
@@ -351,5 +352,38 @@ describe('the list of routes', () => {
       { method: 'get', path: '/open', access: 'public' },
       { method: 'post', path: '/people', access: 'people.manage' },
     ]);
+  });
+});
+
+describe('a body with too many values', () => {
+  const Body = z.object({ list: z.array(z.string()) });
+
+  it('is refused before its shape is checked', async () => {
+    const check = vi.fn(() => true);
+    const { app } = testApp((api) =>
+      api.route({
+        method: 'post',
+        path: '/lists',
+        access: 'signed-in',
+        body: Body.refine(check),
+        response: Ok,
+        handler: ok,
+      }),
+    );
+    const list = new Array<string>(MAX_JSON_VALUES - 1).fill('');
+
+    const most = await request(app).post('/lists').send({ list });
+    expect(most.status).toBe(200);
+    expect(check).toHaveBeenCalledTimes(1);
+
+    const more = await request(app)
+      .post('/lists')
+      .send({ list: [...list, ''] });
+    expect(more.status).toBe(413);
+    expect(more.body.error).toMatchObject({
+      code: 'payload_too_large',
+      message: 'The request body has too many values',
+    });
+    expect(check).toHaveBeenCalledTimes(1);
   });
 });

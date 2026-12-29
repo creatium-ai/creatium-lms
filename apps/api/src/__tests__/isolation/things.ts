@@ -3,27 +3,34 @@ import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
-import { schema } from '@open-lms/db';
+import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_CONTENT,
+  seedCaptions,
+  seedCourse,
   seedCourseFile,
+  unnamed,
   VIDEO_CONTENT,
   type OpenTestDb,
 } from '@open-lms/db/testing';
 import { type MultipartStore } from '../../storage/multipart-store.js';
 import { type ObjectStore } from '../../storage/object-store.js';
+import { keepRealCmi5Records } from './played-package.js';
 
 type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
 export interface Things {
+  iconVersion: string;
   lead: string;
   person: string;
   group: string;
   /** One the company directory keeps, which only SCIM changes. */
   scimGroup: string;
   mapping: string;
+  jobRole: string;
   unit: string;
+  skill: string;
   course: string;
   dividedCourse: string;
   videoCourse: string;
@@ -43,16 +50,20 @@ export interface Things {
   attempt: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
+  /** The file it plays, which has captions in English. */
+  playedVideo: string;
   /** The caller's, of a coach. */
   launch: string;
   video: string;
+  /** One that was deleted, and can be brought back. */
+  deletedCourse: string;
   ltiTool: string;
   lineItem: string;
   scimToken: string;
 }
 
 /** What `seedEveryTable` leaves to be found. */
-type Found = Omit<Things, 'launch' | 'playedCourse'>;
+type Found = Omit<Things, 'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse'>;
 
 export type Db = OpenTestDb['db'];
 export type Server = Express;
@@ -81,12 +92,15 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
+    iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
+    jobRole: (await first(schema.jobRoles)).id,
     unit: (await first(schema.orgUnits)).id,
+    skill: (await first(schema.skills)).id,
     course: course.id,
     dividedCourse: module.courseId as string,
     videoCourse: video.courseId as string,
@@ -157,18 +171,27 @@ async function launchCoach(db: Db, organisationId: string, userId: string): Prom
 }
 
 /** An uploaded video the person may watch. */
-async function videoToWatch(db: Db, organisationId: string, userId: string): Promise<string> {
+async function videoToWatch(
+  db: Db,
+  organisationId: string,
+  userId: string,
+): Promise<Pick<Things, 'playedCourse' | 'playedVideo'>> {
   const values = { organisationId, title: 'Real video', ...VIDEO_CONTENT, published: false };
   const [course] = await db.insert(schema.courses).values(values).returning();
-  await seedCourseFile(db, organisationId, course.id);
+  const video = await seedCourseFile(db, organisationId, course.id);
+  await seedCaptions(db, organisationId, video.id);
   const isIt = eq(schema.courses.id, course.id);
   await db.update(schema.courses).set({ published: true }).where(isIt);
   await db.insert(schema.enrolments).values({ organisationId, userId, courseId: course.id });
-  return course.id;
+  return { playedCourse: course.id, playedVideo: video.id };
 }
 
 /** Puts the bytes of `playedCourse` in storage. */
-export async function storeVideo(db: Db, media: ObjectStore, things: Things): Promise<void> {
+export async function storeVideo(
+  db: Db,
+  media: ObjectStore,
+  things: Pick<Things, 'playedCourse'>,
+): Promise<void> {
   const isIts = eq(schema.videos.courseId, things.playedCourse);
   const bytes = Buffer.from('video');
   const [{ storageKey }] = await db
@@ -180,6 +203,17 @@ export async function storeVideo(db: Db, media: ObjectStore, things: Things): Pr
   await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
 }
 
+/** Which deletion that is, for a request that has to say so. */
+export const DELETION = '2026-03-01T10:00:00.000000Z';
+
+async function deletedCourse(db: Db, organisationId: string): Promise<string> {
+  const id = await seedCourse(db, organisationId, { published: false });
+  await deleteCourse(db, unnamed(organisationId), id);
+  const deletedAt = new Date(DELETION);
+  await db.update(schema.courses).set({ deletedAt }).where(eq(schema.courses.id, id));
+  return id;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -188,10 +222,12 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
   const things = await thingsOf(db, organisationId);
   await join(db, organisationId, things);
   const { lead } = things;
+  await keepRealCmi5Records(db, organisationId, lead);
   return {
     ...things,
-    playedCourse: await videoToWatch(db, organisationId, lead),
+    ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
+    deletedCourse: await deletedCourse(db, organisationId),
   };
 }
 
@@ -217,6 +253,7 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   await db.update(aiCoaches).set({ name: 'Theirs', pictureBytes: bytes }).where(own(aiCoaches));
   await db.update(aiProviderKeys).set({ model: 'theirs' }).where(own(aiProviderKeys));
   await db.update(brandLogos).set({ bytes }).where(own(brandLogos));
+  await db.update(schema.brandIcons).set({ bytes }).where(own(schema.brandIcons));
   await db.update(coursePictures).set({ bytes }).where(own(coursePictures));
   await db.update(learnerBackgrounds).set({ bytes }).where(own(learnerBackgrounds));
   await db.update(signInPictures).set({ bytes }).where(own(signInPictures));

@@ -3,6 +3,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { TouchButton } from '../_ui/TouchButton';
+import { PageNumbers, type PagerNumbers } from './PageNumbers';
 import type { Step } from './paging';
 import * as S from './styles';
 import type { PreviousPage } from './trail';
@@ -10,7 +11,7 @@ import type { PreviousPage } from './trail';
 export interface PagerProps {
   /** Names the pager for screen readers, as "Pages of people". */
   label: string;
-  /** How many rows this page shows, in words. The API gives no total, so none is claimed. */
+  /** How many rows this page shows, in words, for a list that does not know its page. */
   countText: string;
   onFirstPage: boolean;
   previous: PreviousPage;
@@ -22,13 +23,11 @@ export interface PagerProps {
   onPage: (step: Step, after: string | null) => void;
   /** On a phone the buttons are as tall as a finger needs. */
   touch?: boolean;
+  /** For a list with page numbers: which rows these are, and how many go on a page. */
+  numbers?: PagerNumbers;
 }
 
-/**
- * Previous and Next. The API can only say where the next page starts, so the way back is what
- * this tab remembers; a page opened from a link offers "First page" instead.
- */
-export function Pager(props: PagerProps): JSX.Element {
+function Steps(props: PagerProps): JSX.Element {
   const { label, countText, onFirstPage, previous, next, pending, paging, onPage } = props;
   const busy = (taken: Step): boolean => pending && paging === taken;
   const waiting = pending || undefined;
@@ -63,5 +62,18 @@ export function Pager(props: PagerProps): JSX.Element {
         </S.PagerButtons>
       )}
     </S.PagerRoot>
+  );
+}
+
+/**
+ * The way through a list. The API can only say where the next page starts, so the way back is
+ * what this tab remembers; a page opened from a link offers "First page" instead.
+ */
+export function Pager(props: PagerProps): JSX.Element {
+  const { numbers, label, previous, next, onPage } = props;
+  return numbers?.place ? (
+    <PageNumbers {...{ ...numbers, place: numbers.place, label, previous, next, onPage }} />
+  ) : (
+    <Steps {...props} />
   );
 }

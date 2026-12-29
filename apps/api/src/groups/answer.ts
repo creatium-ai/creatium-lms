@@ -1,12 +1,14 @@
 import { type Group, type GroupMember, type GroupOfPerson } from '@open-lms/contracts';
 import {
+  type GroupDeletion,
+  type GroupEditOutcome,
   type GroupMemberRecord,
-  type GroupOutcome,
   type GroupRecord,
   type GroupRefusal,
   type PersonGroupRecord,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { changedMeanwhile } from '../http/changed-meanwhile.js';
 
 export const NO_SUCH_GROUP = 'There is no such group';
 export const NO_SUCH_PERSON = 'There is no such person';
@@ -19,7 +21,7 @@ export function foundOr<T>(value: T | undefined, message: string): T {
   return value;
 }
 
-export function refusalOf(refused: GroupRefusal): ApiError {
+export function refusalOf(refused: GroupRefusal | Exclude<GroupDeletion, 'deleted'>): ApiError {
   switch (refused) {
     case 'not_found':
       return new ApiError('not_found', NO_SUCH_GROUP);
@@ -32,6 +34,10 @@ export function refusalOf(refused: GroupRefusal): ApiError {
         'conflict',
         'A sync or a rule keeps this group, so it cannot be changed or deleted by hand',
       );
+    case 'members_moved':
+      return new ApiError('conflict', 'Other people are in this group by now. Look at it again.', [
+        { path: 'seenMembersHash', message: 'These are not the people in it any more' },
+      ]);
     case 'in_use':
       return new ApiError(
         'conflict',
@@ -46,13 +52,16 @@ export const toGroup = (group: GroupRecord): Group => ({
   description: group.description,
   source: group.source,
   memberCount: group.memberCount,
+  membersHash: group.membersHash,
   createdAt: group.createdAt.toISOString(),
   updatedAt: group.updatedAt.toISOString(),
 });
 
-export function groupOr(outcome: GroupOutcome): Group {
+export function groupOr(outcome: GroupEditOutcome): Group {
   if (!outcome.ok) {
-    throw refusalOf(outcome.refused);
+    throw outcome.refused === 'changed_meanwhile'
+      ? changedMeanwhile('this group', outcome.fields)
+      : refusalOf(outcome.refused);
   }
   return toGroup(outcome.group);
 }

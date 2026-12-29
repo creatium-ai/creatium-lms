@@ -78,6 +78,7 @@ export const Columns = styled('dl')(({ theme }) => ({
 export const Counts = styled('ul')(({ theme }) => ({
   display: 'grid',
   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+  '&:has(> :nth-of-type(4))': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
   gap: theme.maker.space.sm,
   margin: 0,
   padding: 0,
@@ -99,7 +100,9 @@ export const Count = styled('span')(({ theme }) => ({
 }));
 
 export const Lines = styled('ol')(({ theme }) => ({
-  margin: 0,
+  // The phone card clips the focus ring if the list reaches its edges.
+  marginBlock: 0,
+  marginInline: theme.maker.space.xxs,
   padding: 0,
   listStyle: 'none',
   borderTop: `1px solid ${theme.maker.border.default}`,
@@ -112,12 +115,17 @@ export const Line = styled('li')(({ theme }) => ({
   gridTemplateColumns: '80px minmax(0, 1fr) minmax(0, 1fr)',
   gap: `${theme.maker.space.xxs}px ${theme.maker.space.md}px`,
   minWidth: 0,
+  scrollMarginBlock: theme.maker.space.xs,
+  paddingInline: theme.maker.space.xxs,
   paddingBlock: theme.maker.space.sm,
   borderBottom: `1px solid ${theme.maker.border.default}`,
   overflowWrap: 'anywhere',
   [PHONE]: { gridTemplateColumns: 'minmax(0, 1fr)' },
   '&:last-of-type': { borderBottom: 0, paddingBottom: 0 },
-  '&:focus': { outline: 'none' },
+  '&:focus-visible': {
+    outline: `${theme.maker.borderWidth.focused}px solid ${theme.maker.border.focused}`,
+    boxShadow: theme.maker.ring.focused,
+  },
 }));
 
 export const LineNumber = styled('span')(({ theme }) => ({
@@ -128,7 +136,7 @@ export const LineNumber = styled('span')(({ theme }) => ({
 export const Who = styled('span')(({ theme }) => ({
   display: 'grid',
   minWidth: 0,
-  '& > b': { fontWeight: theme.typography.fontWeightMedium, color: theme.maker.text.primary },
+  '& b': { fontWeight: theme.typography.fontWeightMedium, color: theme.maker.text.primary },
   '& > span': { color: theme.maker.text.secondary },
 }));
 
@@ -163,6 +171,7 @@ export const Buttons = styled('div')(({ theme }) => ({
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: theme.maker.space.sm,
-  '& > button': { minHeight: 44, height: 'auto' },
+  // What is imported can be too long for one line of a phone, and none of it may be cut.
+  '& > button': { minHeight: 44, height: 'auto', paddingBlock: 8, whiteSpace: 'normal' },
   [PHONE]: { '& > button': { flex: '1 1 auto', minHeight: 48 } },
 }));

@@ -2,9 +2,9 @@
 
 import type { JSX } from 'react';
 import type { Audience } from '../_actions/assign';
-import { AudiencePicker } from './AudiencePicker';
 import { CoursePicker } from './CoursePicker';
 import type { Assign } from './useAssign';
+import { WhoGets } from './WhoGets';
 
 export type GroupAudience = Extract<Audience, { kind: 'group' }>;
 
@@ -17,16 +17,7 @@ export function Subject(props: { subject: AssignSubject; assign: Assign }): JSX.
   const { subject, assign } = props;
   const { choice, saving, choose } = assign;
   if (subject.group === undefined) {
-    const { courseId } = subject;
-    return (
-      <AudiencePicker
-        picked={choice?.audience ?? null}
-        disabled={saving}
-        onPick={(audience) =>
-          choose({ courseId, audience, includeBelow: true, picked: audience.name })
-        }
-      />
-    );
+    return <WhoGets courseId={subject.courseId} assign={assign} />;
   }
   const { group } = subject;
   return (

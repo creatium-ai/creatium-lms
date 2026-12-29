@@ -19,6 +19,7 @@ import {
   tokenIn,
   type InviteWorld,
 } from '../../__tests__/invites.js';
+import { auditAbout } from '../../__tests__/people.js';
 import { loadPrincipal } from '../../auth/principal.js';
 import { type LogEntry } from '../../http/request-context.js';
 import { type SignInAccounts } from '../../invites/accounts.js';
@@ -267,6 +268,49 @@ describe('the name of a person who joins', () => {
     expect(down.status).toBe(503);
     expect(first.account.credentials).toEqual([]);
     expect((await join(first.token, { name: 'Asha', password: PASSWORD })).status).toBe(200);
+  });
+});
+
+describe('what the audit log has of a first password', () => {
+  const recorded = async (personId: string) =>
+    (await auditAbout(w.t, personId)).filter(({ action }) => action.startsWith('person.password'));
+
+  it('is that the person created it, once', async () => {
+    const first = await invited();
+    await join(first.token, { password: PASSWORD });
+    await join(first.token, { password: PASSWORD });
+
+    expect(await recorded(first.personId)).toEqual([
+      {
+        action: 'person.password_created',
+        actorType: 'person',
+        actorId: first.personId,
+        details: {},
+        requestId: null,
+      },
+    ]);
+  });
+
+  it('is nothing for who skips it', async () => {
+    const first = await invited();
+    expect((await join(first.token)).status).toBe(200);
+    expect(await recorded(first.personId)).toEqual([]);
+  });
+
+  it('is nothing when none was set: refused by the rules, or the server gave no answer', async () => {
+    const first = await invited();
+    server.rules.minLength = 100;
+    const refused = await join(first.token, { password: PASSWORD });
+    server.rules.minLength = 0;
+    server.failing = { changeStatus: 500 };
+    const down = await join(first.token, { name: 'Asha', password: PASSWORD });
+    server.failing = {};
+
+    expect([refused.status, down.status]).toEqual([400, 503]);
+    expect(await recorded(first.personId)).toEqual([]);
+
+    await join(first.token, { password: PASSWORD });
+    expect(await recorded(first.personId)).toHaveLength(1);
   });
 });
 

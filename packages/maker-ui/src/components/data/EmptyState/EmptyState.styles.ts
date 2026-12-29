@@ -29,9 +29,13 @@ export const EmptyIcon = styled('span')(
   skin('emptyIcon'),
 );
 
+/** A name of one long word breaks. Else it makes the block wider than its card, which cuts it off. */
+const LONG_WORDS = { minWidth: 0, overflowWrap: 'anywhere' } as const;
+
 export const EmptyTitle = styled('p')(
   ({ theme }) => ({
     ...theme.typography.cardTitle,
+    ...LONG_WORDS,
     margin: 0,
     color: theme.maker.text.primary,
   }),
@@ -40,6 +44,7 @@ export const EmptyTitle = styled('p')(
 
 export const EmptyBody = styled('p')(({ theme }) => ({
   ...theme.typography.bodySm,
+  ...LONG_WORDS,
   margin: 0,
   maxWidth: 420,
   color: theme.maker.text.secondary,

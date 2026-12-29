@@ -29,9 +29,11 @@ export async function addScormLessons(
   { moduleId, groups, id, ...shared }: NewScormLessons,
 ): Promise<AddScormLessonsResult> {
   const { organisationId } = actor;
-  const { courseId } = shared;
+  const { courseId, deletionSeen } = shared;
   return db.transaction(async (tx) => {
-    const placed = await placeLessons(tx, { organisationId, courseId, moduleId, groups });
+    const placed = await placeLessons(tx, {
+      ...{ organisationId, courseId, deletionSeen, moduleId, groups },
+    });
     if (placed.status !== 'placed') {
       return placed;
     }

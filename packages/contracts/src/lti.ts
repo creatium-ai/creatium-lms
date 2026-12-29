@@ -24,7 +24,8 @@ export const LtiToolKeyInput = z.discriminatedUnion('kind', [
 
 const Custom = z
   .record(
-    z.string().regex(/^[a-z0-9_]{1,64}$/, 'Use a-z, 0-9 and _'),
+    // Sent as they are: some tools ask for names like courseId, and courseid is another one.
+    z.string().regex(/^[A-Za-z0-9_]{1,64}$/, 'Use letters from A to Z, 0-9 and _'),
     z.string().max(1024).refine(manyLines, NO_CONTROL),
   )
   .refine((custom) => Object.keys(custom).length <= MAX_CUSTOM, `At most ${MAX_CUSTOM}`);
@@ -51,9 +52,16 @@ export const LtiToolInput = z.strictObject({
 export type LtiToolInput = z.infer<typeof LtiToolInput>;
 
 export const LtiToolChange = z
-  .strictObject(toolFields)
+  .strictObject({
+    ...toolFields,
+    /** What the caller saw before: with another list by now, nothing is saved (409). */
+    was: z.strictObject({ allowedFields: toolFields.allowedFields }),
+  })
   .partial()
-  .refine((change) => Object.keys(change).length > 0, 'Change at least one field');
+  .refine(
+    (change) => Object.keys(change).some((field) => field !== 'was'),
+    'Change at least one field',
+  );
 export type LtiToolChange = z.infer<typeof LtiToolChange>;
 
 export const LtiToolParams = z.object({ toolId: z.guid() });
@@ -106,9 +114,20 @@ export const LtiToolCheck = z.object({
 });
 export type LtiToolCheck = z.infer<typeof LtiToolCheck>;
 
-/** A tool as a course author picks it: only its name. */
+/**
+ * A tool as a course author picks it: only its name. `isOff`: this install opens no tools now, so
+ * the names are only for what is in a course already. An older API leaves it out.
+ */
 export const LtiToolChoices = z.object({
-  items: z.array(z.object({ id: z.guid(), name: z.string() })),
+  items: z.array(
+    z.object({
+      id: z.guid(),
+      name: z.string(),
+      /** Whether it ever sent this company a finished result. An older API leaves it out. */
+      hasResults: z.boolean().optional(),
+    }),
+  ),
+  isOff: z.boolean().optional(),
 });
 export type LtiToolChoices = z.infer<typeof LtiToolChoices>;
 

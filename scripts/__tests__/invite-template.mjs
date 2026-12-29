@@ -16,5 +16,4 @@ const { inviteHtml } = await import(`${MAIL}invite-html.ts`);
 const { inviteColours } = await import(`${MAIL}invite-message.ts`);
 
 /** The invite email's own template, in the product's default colours, around other words. */
-export const inviteLook = (words, url) =>
-  inviteHtml(words, inviteColours(undefined), { inviteUrl: url });
+export const inviteLook = (words, url) => inviteHtml(words, inviteColours(undefined), { url });

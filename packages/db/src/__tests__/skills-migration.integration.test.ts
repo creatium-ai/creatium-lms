@@ -41,9 +41,9 @@ async function seedTeamWithMember(db: TestDb) {
   await db
     .insert(schema.orgUnitMembers)
     .values({ organisationId: org, orgUnitId: team, userId: person });
-  await db
-    .insert(schema.roleAssignments)
-    .values({ organisationId: org, userId: person, role: 'manager', orgUnitId: team });
+  // As SQL: the table has fewer columns here than the schema now names.
+  await db.execute(sql`insert into role_assignments (organisation_id, user_id, role, org_unit_id)
+    values (${org}, ${person}, 'manager', ${team})`);
   return { org, person };
 }
 

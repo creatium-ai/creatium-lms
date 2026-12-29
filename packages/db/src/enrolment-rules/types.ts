@@ -3,12 +3,14 @@ import { type DueValues } from '../learning-paths/types.js';
 export type RuleTarget =
   | { kind: 'group'; groupId: string }
   | { kind: 'unit'; orgUnitId: string; includeDescendants: boolean }
-  | { kind: 'organisation' };
+  | { kind: 'organisation' }
+  | { kind: 'course'; afterCourseId: string };
 
 export type NamedRuleTarget =
   | { kind: 'group'; groupId: string; name: string }
   | { kind: 'unit'; orgUnitId: string; includeDescendants: boolean; name: string }
-  | { kind: 'organisation' };
+  | { kind: 'organisation' }
+  | { kind: 'course'; afterCourseId: string; name: string };
 
 export interface RuleRecord {
   id: string;

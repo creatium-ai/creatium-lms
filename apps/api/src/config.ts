@@ -1,4 +1,6 @@
 import { BlockList, isIPv4, isIPv6 } from 'node:net';
+import { jsonWithin } from '@open-lms/connectors/read-answer';
+import { SIGN_IN_ANSWER_BYTES } from './http/limited-fetch.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -151,11 +153,13 @@ export async function discoverIssuer(
   if (!target) {
     return undefined;
   }
-  const res = await fetchFn(target.url, { redirect: 'error', signal: AbortSignal.timeout(5000) });
+  const signal = AbortSignal.timeout(5000);
+  const res = await fetchFn(target.url, { redirect: 'error', signal });
   if (!res.ok) {
     throw new SignInConfigError(`discovery returned ${res.status}`);
   }
-  const body = (await res.json()) as { issuer?: unknown } | null;
+  const limits = { most: SIGN_IN_ANSWER_BYTES, signal };
+  const body = (await jsonWithin(res, limits)) as { issuer?: unknown } | null;
   return validateDiscoveredIssuer(body?.issuer, target.realm);
 }
 

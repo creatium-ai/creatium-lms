@@ -88,6 +88,8 @@ export interface Scorm2004ItemSettings {
    * cmi.max_time_allowed. The LMS does not enforce it.
    */
   maxTimeAllowed: string | null;
+  /** imsss:deliveryControls: only the SCO may say that it is completed. False when left out. */
+  completionSetByContent: boolean;
   /** The LMS navigation controls the item asks to have hidden while it is shown. */
   hideLmsUi: HideLmsUi[];
 }

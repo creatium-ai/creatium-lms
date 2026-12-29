@@ -10,8 +10,8 @@ const optionOf = ({ id, title, published }: CoursePick): SelectOption => ({
   description: published ? undefined : C.draft,
 });
 
-/** Courses page by page, keeping each so the one picked can be named. */
-export function useCoursePages(): {
+/** Courses page by page, keeping each so the one picked can be named. `not` is left out. */
+export function useCoursePages(not?: string): {
   loadPage: (request: RemotePageRequest) => Promise<RemotePage>;
   found: (id: string) => CoursePick | undefined;
 } {
@@ -26,8 +26,9 @@ export function useCoursePages(): {
     if (answer.next !== null) {
       starts.current.set(`${page + 1}:${query}`, answer.next);
     }
-    answer.items.forEach((course) => seen.current.set(course.id, course));
-    return { options: answer.items.map(optionOf), hasMore: answer.next !== null };
+    const items = answer.items.filter(({ id }) => id !== not);
+    items.forEach((course) => seen.current.set(course.id, course));
+    return { options: items.map(optionOf), hasMore: answer.next !== null };
   };
   return { loadPage, found: (id) => seen.current.get(id) };
 }

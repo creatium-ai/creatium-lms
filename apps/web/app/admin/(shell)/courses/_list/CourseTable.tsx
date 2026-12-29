@@ -17,6 +17,9 @@ export interface CourseTableProps {
   ref?: Ref<HTMLDivElement>;
 }
 
+/** So that every column fits on a tablet beside the menu. */
+const TABLE_MIN_WIDTH = 560;
+
 const columnsFor = (hrefOf: CourseTableProps['hrefOf']): TableColumn<CourseCard>[] => [
   {
     key: 'title',
@@ -48,7 +51,7 @@ const LIBRARY_COLUMNS: readonly TableColumn<CourseCard>[] = [
   {
     key: 'changed',
     header: 'Changed',
-    cell: ({ changed }) => (changed === null ? null : <LocalDate iso={changed} />),
+    cell: ({ changed }) => (changed === null ? null : <LocalDate iso={changed} brief />),
   },
 ];
 
@@ -65,6 +68,7 @@ export function CourseTable({ courses, busy, hrefOf, ref }: CourseTableProps): J
           rows={courses}
           getRowId={(course) => course.id}
           busy={busy}
+          minWidth={TABLE_MIN_WIDTH}
         />
       </S.WideRows>
       <S.NarrowRows aria-busy={busy || undefined}>

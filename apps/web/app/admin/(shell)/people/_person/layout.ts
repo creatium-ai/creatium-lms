@@ -34,20 +34,39 @@ export const Head = styled('div')({
   '& > span:first-of-type': { flex: 'none', width: FACE, height: FACE, fontSize: 24 },
   '& > button': { flex: 'none' },
   [PHONE]: {
+    // "Edit details" goes under the name where a word of it, or of the email, would not fit beside.
+    flexWrap: 'wrap',
     gap: 10,
     '& > button': { paddingInline: 14 },
     '& > span:first-of-type': { width: PHONE_FACE, height: PHONE_FACE, fontSize: 17 },
   },
 });
 
-export const HeadText = styled('div')({ flex: '1 1 0', minWidth: 0 });
+export const HeadText = styled('div')({
+  flex: '1 1 0',
+  minWidth: 0,
+  [PHONE]: {
+    flexBasis: 'min-content',
+    // Beside a face. A group has none, and its name takes the whole line.
+    'span ~ &': { maxWidth: `calc(100% - ${PHONE_FACE + 10}px)` },
+    // Unlike "anywhere", this counts a whole word in the width asked for.
+    '& > h1, & > p': { overflowWrap: 'break-word' },
+  },
+});
 
 export const HeadName = styled('h1')(({ theme }) => ({
   ...theme.typography.pageTitle,
   margin: 0,
   color: theme.maker.scale.teal['700'],
   overflowWrap: 'anywhere',
-  [PHONE]: { fontSize: 20, lineHeight: 1.25, letterSpacing: '-0.02em' },
+  // A long email in place of a name: half of it fits a line, also beside "Edit details".
+  '&[data-size="long"]': { [ONE_COLUMN]: { fontSize: 26 } },
+  [PHONE]: {
+    fontSize: 22,
+    lineHeight: 1.25,
+    letterSpacing: '-0.02em',
+    '&[data-size="long"]': { fontSize: 'clamp(17px, 5.9cqi, 22px)' },
+  },
 }));
 
 export const HeadLine = styled('p')(({ theme }) => ({
@@ -70,7 +89,14 @@ export const Columns = styled('div')({
 
 export const Main = styled('div')({ display: 'grid', gap: 28, minWidth: 0 });
 
-/** The facts about a person, one under the other, then what can be changed. */
+/** Beside what the page is about: a card of facts, and what is seldom done in a box of its own. */
+export const SideColumn = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gap: theme.maker.space.md,
+  minWidth: 0,
+}));
+
+/** The facts about a person, one under the other, each with the way to change it. */
 export const Side = styled(Card)(({ theme: { maker } }) => ({
   display: 'grid',
   gap: 20,
@@ -92,15 +118,28 @@ export const BlockTitle = styled('h2')(({ theme }) => ({
   color: theme.maker.scale.teal['700'],
 }));
 
+/** A block's name with what changes it, which goes under a name that leaves it no room. */
+export const BlockHead = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: theme.maker.space.xs,
+  minWidth: 0,
+}));
+
 export const SideBlock = styled(Block)({ gap: 4 });
 
 export const SideTitle = styled(BlockTitle)(({ theme }) => ({ ...theme.typography.cardTitle }));
 
-/** The two ways to change a person from their card, as wide as it is. */
+/** For what is seldom done: plainer than the card of facts. */
+export const PlainSide = styled(Side)({ background: 'none' });
+
+/** What can be done from a card, as wide as it is. */
 export const SideButtons = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.xs,
-  marginTop: 14,
+  marginTop: 10,
   minWidth: 0,
   '&:empty': { display: 'none' },
 }));

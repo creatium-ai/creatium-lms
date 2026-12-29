@@ -4,7 +4,7 @@ import type { Playable } from './use-course';
 export type CoverNote = 'closed' | 'taken_over' | 'elsewhere' | 'expired' | 'ended' | 'refused';
 
 /** Why a launch did not work, when pressing again may help or somebody else has to. */
-export type LaunchProblem = 'offline' | 'busy' | 'not_set_up';
+export type LaunchProblem = 'offline' | 'busy' | 'not_set_up' | 'tools_off';
 
 export const START_LABEL: Readonly<Record<Playable['state'], string>> = {
   not_started: 'Start the course',
@@ -16,6 +16,18 @@ export const CONTINUE_HERE = 'Continue here';
 
 export const HOW_IT_COUNTS =
   'The course keeps track of how far you are, and says when you have completed it.';
+
+/** The same of an outside tool, which says nothing until its result. */
+export const DONE_BY_TOOL = 'This course is done when the tool sends your result.';
+
+export const WAITS_FOR_TOOL =
+  'Waiting for your result from the tool. It shows here when you come back to this page.';
+
+/**
+ * The attempt moved on and is not completed: a result that is not the last one, or only that the
+ * lesson was opened on another device. So it claims neither.
+ */
+export const NOT_DONE_YET = 'This course is not done yet.';
 
 interface Note {
   tone: 'info' | 'warning';
@@ -46,12 +58,24 @@ export const COVER_NOTE: Readonly<Record<CoverNote, Note>> = {
   },
 };
 
+/** Asked before content is closed whose latest work is not saved. */
+export const CLOSE_QUESTION = {
+  title: 'Close the course now?',
+  waiting: 'Your latest work is not saved yet. If you close the course now, it may be lost.',
+  too_large:
+    'The course holds more than can be saved. If you close it now, your latest work in it is lost.',
+  close: 'Close anyway',
+  keep: 'Keep it open',
+} as const;
+
 export const LAUNCH_PROBLEM: Readonly<Record<LaunchProblem, string>> = {
   offline:
     'The course could not start, because the server did not answer. Check your connection, then try again.',
   busy: 'The course could not start. Try again.',
   not_set_up:
     'This server cannot play this kind of course yet. Tell the person who runs your courses.',
+  tools_off:
+    'This LMS cannot open a course of an outside tool at the moment. Tell the person who runs it.',
 };
 
 export const LOADING = 'The course is loading.';
@@ -59,6 +83,9 @@ export const LOADING = 'The course is loading.';
 export const STAGE_NOTE = {
   offline:
     'The connection is not working, so nothing is being saved right now. Keep this page open: saving carries on by itself once it works again.',
+  /** Of content that tells this page nothing: whether it sends its work again is not known. */
+  offline_untold:
+    'The connection is not working, so your work may not be saved right now. Stop for now, and go on once the connection works again.',
   too_large:
     'The course holds more than can be saved, so your latest work in it is not saved. Tell the person who runs your courses.',
   slow: 'The course is taking longer than usual to load. If nothing appears, close the course and open it again.',

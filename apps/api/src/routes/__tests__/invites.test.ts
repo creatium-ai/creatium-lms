@@ -229,7 +229,7 @@ describe('POST /invites', () => {
 
     const res = await invite({ emails: [email] });
 
-    expect(res.body.results).toMatchObject([{ email, outcome: 'already_member' }]);
+    expect(res.body.results).toMatchObject([{ email, outcome: 'just_invited' }]);
     expect(w.mailer.sent).toHaveLength(mails);
   });
 

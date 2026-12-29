@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
+import { UNSURE_MESSAGE } from '../../_ui/state-copy';
 import { addSampleAction, finishSetup, inviteTeamAction, saveSetup } from '../actions';
 import { setupOpenedCookie } from '../first-visit';
 import {
@@ -83,7 +84,7 @@ it('can be skipped from start to end, saving nothing but that setup is done', as
   for (const next of [CONTENT, PEOPLE, READY]) {
     press('Skip');
     await waitFor(() => expect(heading().textContent).toBe(next));
-    expect(heading()).toBe(document.activeElement);
+    await waitFor(() => expect(heading()).toBe(document.activeElement));
   }
   nothingSaved();
   expect(finishSetup).toHaveBeenCalledExactlyOnceWith(COMPANY);
@@ -93,7 +94,7 @@ it('can be skipped from start to end, saving nothing but that setup is done', as
 
 it('forgets a color that was only tried when the step is skipped', () => {
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   press('Skip');
   press('Back');
   expect(radio('Teal').checked).toBe(true);
@@ -104,7 +105,7 @@ it('wears a color from the moment it is picked, and the standard one again after
   openWizard();
   const worn = () => getComputedStyle(heading()).color;
   const standard = worn();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   expect(worn()).not.toBe(standard);
   press('Skip');
   expect(worn()).toBe(standard);
@@ -113,7 +114,7 @@ it('wears a color from the moment it is picked, and the standard one again after
 it('saves a chosen color once Continue is pressed', async () => {
   vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...PLAIN, look: INK } });
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   expect(changeLookAction).not.toHaveBeenCalled();
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
@@ -122,6 +123,7 @@ it('saves a chosen color once Continue is pressed', async () => {
 
 type Body = Awaited<ReturnType<typeof shrinkFor>>;
 const BODY = { contentType: 'image/webp', data: 'UklGRg==' } as const;
+const LATER = { contentType: 'image/webp', data: 'UklGRh==' } as const;
 
 /** A large picture, still being read until `read` is called. */
 function chooseLogo(): (body: Body) => void {
@@ -145,6 +147,34 @@ it('waits for a logo that is still being read before it saves and goes on', asyn
   read(BODY);
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
   expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('logo', BODY);
+});
+
+it.each([
+  ['chosen before Continue', false],
+  ['chosen while Continue waits for the first', true],
+])('saves the logo that was chosen last, %s', async (_when, waits) => {
+  const brand = { ...PLAIN, logo: '/brand/logo?v=2' };
+  vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand });
+  openWizard();
+  const first = chooseLogo();
+  if (waits) {
+    press('Continue');
+  }
+  const second = chooseLogo();
+  if (waits) {
+    first(BODY);
+    await waitFor(() => expect(button('Skip').disabled).toBe(true));
+  } else {
+    press('Continue');
+  }
+  expect(changePictureAction).not.toHaveBeenCalled();
+  second(LATER);
+  await waitFor(() => expect(heading().textContent).toBe(CONTENT));
+  first(BODY);
+  expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('logo', LATER);
+  press('Back');
+  expect(document.body.innerHTML).toContain(brand.logo);
+  expect(document.body.innerHTML).not.toContain(BODY.data);
 });
 
 it('stays and says so when that logo cannot be read', async () => {
@@ -180,8 +210,11 @@ it('stays on the brand and says so when the color could not be saved', async () 
   expect(heading().textContent).toBe(CONTENT);
 });
 
-it('asks for the name only on an install that has none, and leaves setup open', async () => {
-  const initial = { ...FRESH, slug: null, name: 'My organisation' };
+it.each([
+  ['a new install', 'My organization'],
+  ['one from before, still without a name', 'My organisation'],
+])('asks %s for its name, and leaves setup open', async (_which, unnamed) => {
+  const initial = { ...FRESH, slug: null, name: unnamed };
   const setup = { ...initial, name: 'Oak Hill', version: 1 };
   vi.mocked(saveSetup).mockResolvedValue({ kind: 'saved', setup });
   openWizard('', { initial });
@@ -198,7 +231,7 @@ it('asks for the name only on an install that has none, and leaves setup open', 
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
   expect(saveSetup).toHaveBeenCalledExactlyOnceWith(COMPANY, {
     name: 'Oak Hill',
-    previousName: 'My organisation',
+    previousName: unnamed,
     version: 0,
     finish: false,
   });
@@ -221,6 +254,18 @@ it('adds the sample course, and says so when it could not', async () => {
     ['Open the sample course', `/admin/courses/${COURSE}`],
     ['Open my LMS', '/admin'],
   ]);
+});
+
+it.each([
+  ['the browser gets', () => Promise.reject(new Error('private'))],
+  ['the server gets', () => Promise.resolve({ kind: 'unreachable' } as const)],
+])('says that the sample may be there when %s no answer', async (_who, answer) => {
+  vi.mocked(addSampleAction).mockImplementationOnce(answer);
+  openWizard('content');
+  press('Continue');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(UNSURE_MESSAGE));
+  press('Continue');
+  await waitFor(() => expect(heading().textContent).toBe(PEOPLE));
 });
 
 it('takes nothing but the id of a course from the address', () => {
@@ -266,6 +311,15 @@ it('stays on People when setup could not be saved, and tries again', async () =>
   openWizard('people');
   press('Skip');
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/try again/i));
+  press('Skip');
+  await waitFor(() => expect(heading().textContent).toBe(READY));
+});
+
+it('says that setup may be done when no answer came, and goes on after one more press', async () => {
+  vi.mocked(finishSetup).mockRejectedValueOnce(new Error('private'));
+  openWizard('people');
+  press('Skip');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(UNSURE_MESSAGE));
   press('Skip');
   await waitFor(() => expect(heading().textContent).toBe(READY));
 });

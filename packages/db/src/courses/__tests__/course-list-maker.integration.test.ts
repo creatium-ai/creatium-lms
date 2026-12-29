@@ -39,6 +39,11 @@ describe('the courses one person made', () => {
     expect((await idsOf({ search: 'Same name' })).sort()).toEqual([mine, theirs].sort());
   });
 
+  it('are found whatever the accents in the title', async () => {
+    const mine = await make(me, 'Café basics');
+    expect(await idsOf({ search: 'cafe', madeBy: me.id })).toEqual([mine]);
+  });
+
   it('do not become those of someone who only changed them', async () => {
     const theirs = await make(colleague, 'Changed by me');
     await updateCourse(t.db, me, theirs, { title: 'Changed by me, twice' });

@@ -1,4 +1,5 @@
-import { and, asc, eq, ilike, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { hasText } from './search-text.js';
 import { alias, type PgColumn } from 'drizzle-orm/pg-core';
 import {
   orgUnitAncestors,
@@ -140,17 +141,11 @@ const inside = (parentId: string): SQL =>
     sql`${orgUnitAncestors.depth} > 0`,
   )})`;
 
-/** `%`, `_` and `\` in what was typed are matched as themselves. */
-export const containsPattern = (text: string): string => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
-
 function placed({ parentId, search }: UnitListOptions, scope: UnitScope): SQL | undefined {
   if (search === undefined) {
     return parentId === undefined ? topOf(scope) : eq(orgUnits.parentId, parentId);
   }
-  return and(
-    ilike(orgUnits.name, containsPattern(search)),
-    parentId === undefined ? undefined : inside(parentId),
-  );
+  return and(hasText(orgUnits.name, search), parentId === undefined ? undefined : inside(parentId));
 }
 
 // The cursor's name is ordered by the same rule as the column, or a page would start elsewhere.

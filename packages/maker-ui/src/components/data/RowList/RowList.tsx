@@ -1,5 +1,6 @@
 import type { ElementType, JSX } from 'react';
 import { ChevronRightIcon } from '../../../icons';
+import { RowTick } from '../shared/RowTick';
 import {
   Chevron,
   IconTile,
@@ -7,6 +8,7 @@ import {
   ListRoot,
   Row,
   RowMain,
+  TickCell,
   RowMeter,
   Text,
   Value,
@@ -56,7 +58,12 @@ export function RowList({ items, linkComponent = 'a', ...rest }: RowListProps): 
       {items.map((item) => {
         const interactive = Boolean(item.href || item.onClick);
         return (
-          <ListItem key={item.key}>
+          <ListItem key={item.key} data-selected={item.select?.checked || undefined}>
+            {item.select ? (
+              <TickCell data-tick="">
+                <RowTick {...item.select} />
+              </TickCell>
+            ) : null}
             <Row {...rowElement(item, linkComponent)} data-interactive={interactive}>
               <RowContent item={item} interactive={interactive} />
             </Row>

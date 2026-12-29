@@ -116,8 +116,8 @@ token, enable provisioning and map only the fields below.
 
 ## Requests and filters
 
-Use `application/scim+json` and keep bodies within 1 MB. The API also accepts
-`application/json`. `GET /ServiceProviderConfig` describes capabilities. `GET /ResourceTypes`
+Use `application/scim+json` and keep bodies within 1 MB and 50,000 values. The
+API also accepts `application/json`. `GET /ServiceProviderConfig` describes capabilities. `GET /ResourceTypes`
 and `GET /Schemas` list the types and attributes. Append a type name or schema URI to read one
 definition. Both lists ignore pagination and refuse filters.
 

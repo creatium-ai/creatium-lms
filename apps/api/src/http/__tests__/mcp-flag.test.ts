@@ -1,8 +1,14 @@
-import { CourseParams } from '@open-lms/contracts';
+import {
+  CourseParams,
+  GroupParams,
+  OrgUnitParams,
+  PageParams,
+  PersonParams,
+} from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { testApp } from '../../__tests__/test-app.js';
-import { type Access, type Api } from '../route.js';
+import { overUnits, type Access, type Api } from '../route.js';
 
 const Ok = z.object({ ok: z.boolean() });
 const ok = () => ({ ok: true });
@@ -119,6 +125,55 @@ describe('the mcp flag', () => {
       ),
     ).toThrow(/path param/);
   });
+
+  const ALLOWED = [
+    ['/me/courses/:courseId', 'signed-in', CourseParams],
+    ['/courses/:courseId/content', 'courses.manage', CourseParams],
+    ['/lesson-pages/:pageId/markdown', 'courses.manage', PageParams],
+    ['/people/:id', overUnits('people.read'), PersonParams],
+    ['/groups/:id/members', 'people.read', GroupParams],
+    ['/org-units/:id/members', overUnits('people.read'), OrgUnitParams],
+    ['/progress/courses/:courseId/learners', overUnits('progress.read'), CourseParams],
+    ['/progress/people/:id/courses', overUnits('progress.read'), PersonParams],
+  ] as const;
+  const read = (path: string, access: Access, params?: z.ZodType, query?: z.ZodType) => () =>
+    testApp((api) => {
+      const input = { params, query };
+      api.route({ method: 'get', path, access, ...input, response: Ok, handler: ok, mcp: FLAG });
+    });
+
+  it.each(ALLOWED)('is allowed on %s, with its own access and ids', (path, access, params) => {
+    expect(read(path, access, params)).not.toThrow();
+    expect(read(path, access, params, z.object({ from: z.string() }))).not.toThrow();
+  });
+
+  it.each(ALLOWED)('is refused on %s with anything else', (path, access, params) => {
+    const other = access === 'signed-in' ? 'courses.manage' : 'signed-in';
+    const [name] = Object.keys(params.shape);
+    for (const declared of [
+      read(path, other, params),
+      read(path, access),
+      read(path, access, z.object({ [name]: z.string() })),
+      read(path, access, params, z.object({ [name]: z.string() })),
+      read(path, access, params, z.string()),
+      read(`${path}/more`, access, params),
+    ]) {
+      expect(declared).toThrow(/path param/);
+    }
+  });
+
+  it('is refused on the read of a person for another right, or one over the whole company', () => {
+    for (const access of [overUnits('progress.read'), 'people.read'] as const) {
+      expect(read('/people/:id', access, PersonParams)).toThrow(/path param/);
+    }
+  });
+
+  it.each(['/courses/:courseId', '/courses/:courseId/modules'])(
+    'is refused on %s, which nobody allowed, even with the ids of a course',
+    (path) => {
+      expect(read(path, 'courses.manage', CourseParams)).toThrow(/path param/);
+    },
+  );
 
   it('refuses a tool name two routes share', () => {
     const twice = declareAll({ path: '/one' }, { path: '/two' });

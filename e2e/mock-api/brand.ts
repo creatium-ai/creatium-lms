@@ -1,4 +1,4 @@
-// The organisation's theme, logo and pictures. Each test keeps its own.
+// The organization's theme, logo and pictures. Each test keeps its own.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BRAND_PICTURES, BRAND_PICTURE_KINDS, type BrandPictureKind } from '@open-lms/contracts';
@@ -17,17 +17,20 @@ type Kept = { look: object | null; theme: string | null } & Record<
 type Part = keyof Kept;
 
 const kept = new Map<string, Kept>();
-const PATH = /^\/(me|admin)\/brand(?:\/(look|logo|background|sign-in|admin-home|theme))?$/;
+const brandPath = (path: string) => (path === '/admin/brand/v2/icon' ? '/admin/brand/icon' : path);
+const PATH =
+  /^\/(me|admin)\/brand(?:\/(look|logo|icon|background|sign-in|admin-home|theme|website(?:\/pictures)?))?$/;
 const PLAIN: Kept = {
   look: null,
   theme: null,
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 
-export const isBrandPath = (path: string): boolean => PATH.test(path);
+export const isBrandPath = (path: string): boolean => PATH.test(brandPath(path));
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json', 'x-request-id': BROKEN_REQUEST_ID });
@@ -46,7 +49,7 @@ async function bodyOf(req: IncomingMessage): Promise<object> {
 }
 
 /** What comes after the `~` is one test's own organization, for everyone who signs in with it. */
-const keyOf = (token: string): string => token.replace(/^[^~]*~/, '~');
+export const keyOf = (token: string): string => token.replace(/^[^~]*~/, '~');
 
 const brandOf = (token: string): Kept => kept.get(keyOf(token)) ?? PLAIN;
 
@@ -91,6 +94,50 @@ function sendPicture(res: ServerResponse, own: object | null): void {
   }
 }
 
+const pending = new Map<string, number>();
+export const pendingReads = (token: string): number => pending.get(token) ?? 0;
+
+async function website(req: IncomingMessage, res: ServerResponse, part: string, token: string) {
+  const { address } = (await bodyOf(req)) as { address: string };
+  if (address === 'slow.example') {
+    // Count open API connections, so the test can check both ends of a cancellation.
+    pending.set(token, pendingReads(token) + 1);
+    res.once('close', () => {
+      pending.set(token, pendingReads(token) - 1);
+    });
+    return;
+  }
+  if (part === 'website') {
+    const colors = {
+      main: '#B84B21',
+      second: null,
+      accent: null,
+      page: null,
+      card: null,
+      text: null,
+    };
+    const brand = {
+      colors,
+      strongest: [colors.main],
+      headingFont: null,
+      bodyFont: null,
+      corners: null,
+    };
+    send(res, 200, { brand });
+    return;
+  }
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40"><path fill="#B84B21" d="M0 40L28 0L56 40ZM60 40L88 0L116 40Z"/></svg>';
+  const logo = { contentType: 'image/svg+xml', data: Buffer.from(svg).toString('base64') };
+  send(res, 200, { logos: [logo], photos: [] });
+}
+
+function adminBrand(req: IncomingMessage, res: ServerResponse, token: string, part: string) {
+  return part.startsWith('website')
+    ? website(req, res, part, token)
+    : change(req, res, token, partOf(part));
+}
+
 export async function answerBrand(
   req: IncomingMessage,
   res: ServerResponse,
@@ -98,14 +145,14 @@ export async function answerBrand(
 ): Promise<void> {
   const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '';
   const person = personOf(token);
-  const [, who, part] = PATH.exec(url.pathname) ?? [];
+  const [, who, part] = PATH.exec(brandPath(url.pathname)) ?? [];
   if (!person) {
     refuse(res, 401, 'unauthenticated');
   } else if (part === undefined) {
     sendBrand(res, token);
   } else if (who === 'admin') {
     const allowed = person.permissions.includes('org.manage');
-    await (allowed ? change(req, res, token, partOf(part)) : refuse(res, 403, 'forbidden'));
+    await (allowed ? adminBrand(req, res, token, part) : refuse(res, 403, 'forbidden'));
   } else {
     const kind = BRAND_PICTURE_KINDS.find((one) => BRAND_PICTURES[one] === part);
     sendPicture(res, kind ? brandOf(token)[kind] : null);

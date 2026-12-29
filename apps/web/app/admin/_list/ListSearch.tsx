@@ -23,6 +23,8 @@ export interface ListSearchProps {
   maxLength: number;
   /** The line on how the search works is kept for screen readers, and not drawn under the field. */
   spokenHint?: boolean;
+  /** `md` where it stands beside a menu of that height. Defaults to `lg`. */
+  size?: 'md' | 'lg';
 }
 
 /**
@@ -73,7 +75,7 @@ function useSearchBox({ query, onQuery }: Pick<ListSearchProps, 'query' | 'onQue
 
 /** A list's search field and its hint: searches as you type from three letters. */
 export function ListSearch(props: ListSearchProps): JSX.Element {
-  const { label, placeholder, maxLength, spokenHint = false } = props;
+  const { label, placeholder, maxLength, spokenHint = false, size = 'lg' } = props;
   const hintId = useId();
   const Hint = spokenHint ? VisuallyHidden : S.Hint;
   const { input, version, shown, search } = useSearchBox(props);
@@ -82,7 +84,7 @@ export function ListSearch(props: ListSearchProps): JSX.Element {
       <SearchField
         key={version}
         ref={input}
-        size="lg"
+        size={size}
         defaultValue={shown}
         debounceMs={SEARCH_DELAY_MS}
         maxLength={maxLength}

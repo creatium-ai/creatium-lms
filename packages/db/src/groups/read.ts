@@ -1,4 +1,5 @@
-import { and, asc, eq, ilike, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { hasText } from '../search-text.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type GroupFilter, type GroupPage, type GroupRecord } from './types.js';
@@ -53,21 +54,26 @@ export async function sourceOfGroup(
   return group?.source;
 }
 
-// What a person types is looked for as it is: % and _ are not wildcards.
-export const containing = (term: string): string => `%${term.replace(/[\\%_]/g, String.raw`\$&`)}%`;
-
 /** The comparison that starts a page after a position; the sort key is the database's own. */
 export const afterPosition = (sortName: SQL, id: SQL, after: GroupFilter['after']): SQL[] =>
   after ? [sql`(${sortName}, ${id}) > (${after.sortName}, ${after.id}::uuid)`] : [];
 
 // The organisation always comes from the caller. A position only says where in it to start.
-function matching(organisationId: string, filter: GroupFilter): SQL | undefined {
+function matching(organisationId: string, { search, source, after }: Omit<GroupFilter, 'limit'>) {
   return and(
     eq(groups.organisationId, organisationId),
-    filter.search === undefined ? undefined : ilike(groups.name, containing(filter.search)),
-    ...afterPosition(groupSortName, sql`${groups.id}`, filter.after),
+    search === undefined ? undefined : hasText(groups.name, search),
+    source === undefined ? undefined : eq(groups.source, source),
+    ...afterPosition(groupSortName, sql`${groups.id}`, after),
   );
 }
+
+/** How many groups all the pages of this search hold together. */
+export const countGroups = (
+  db: Database,
+  organisationId: string,
+  { search, source }: Pick<GroupFilter, 'search' | 'source'> = {},
+): Promise<number> => db.$count(groups, matching(organisationId, { search, source }));
 
 export async function listGroups(
   db: Database,

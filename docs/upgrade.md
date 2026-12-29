@@ -43,8 +43,10 @@ docker compose -f deploy/compose/docker-compose.yml \
 
 ## Releases
 
-Every [release](https://github.com/creatium-ai/creatium-lms/releases) has a number and ready images for
-`linux/amd64`. Get its files and upgrade to it. Read
+The [releases page](https://github.com/creatium-ai/creatium-lms/releases) lists every numbered release,
+each with ready images for `linux/amd64`. While that page is empty, use [source builds](#source-builds).
+
+Get the files of the release and upgrade to it, with its number in place of `v0.2.0`. Read
 [the manual changes](#manual-realm-changes-by-release) for every release you skip.
 
 ```bash
@@ -114,15 +116,25 @@ For recovery use the matching backup and images together.
 5. Check `curl -fsS http://localhost:4000/health` for the release, sign in and open a known
    course and file before resuming writes.
 
-To start the same registry release later, including after a manual restore, use the saved images and
-the [Compose image override](../deploy/compose/images.yml). The base Compose file alone builds
-from the checkout.
+## Restart with new settings
+
+After a change in `.env`, run these lines in Bash, from the repo root. `docker compose restart` keeps
+the old settings.
 
 ```bash
-docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/images.yml \
-  --env-file "${COMPOSE_ENV_FILE:-.env}" --env-file "${COMPOSE_ENV_FILE:-.env}.installed" \
-  up -d --no-build --wait --wait-timeout 600
+env_file=${COMPOSE_ENV_FILE:-.env}
+compose=(docker compose -f deploy/compose/docker-compose.yml --env-file "$env_file")
+if [[ -f $env_file.installed ]]; then
+  compose+=(-f deploy/compose/images.yml --env-file "$env_file.installed")
+fi
+"${compose[@]}" up -d --wait --wait-timeout 600
 ```
+
+For the API alone, end with `up -d --no-deps --wait api`.
+
+**Don't leave out the `if` part.** Once you installed ready images, `.env.installed` names them. The first
+Compose file alone would build the code in this folder instead and start that. The same lines start
+the installed version again after a manual restore.
 
 ## Manual realm changes by release
 
@@ -145,6 +157,9 @@ Check each release you skipped and apply its listed changes by hand.
   set it on `auth` as well. Otherwise `auth` stops asking for the code that `api` still wants, and admins
   cannot open the admin pages. Setting it on `auth` afterwards and redeploying puts everything back. Read
   [what you give up](deploy.md#two-step-sign-in-for-admins) with it off.
+- **Look of the learner app:** Atlas is now the default, where it was Paper. A company that never picked a
+  look on **Admin > Brand** changes to Atlas with the upgrade. To keep Paper for them, set
+  `LEARNER_THEME=paper` on the web app before you upgrade. A look that was picked stays.
 - **SAML sign-in for admins** — If schools sign in with SAML, run the
   [admin code setup](sign-in-saml.md#add-the-flow-to-an-existing-realm). Until then admins
   get 403 on admin pages when they use the school's button.
@@ -164,6 +179,9 @@ Check each release you skipped and apply its listed changes by hand.
 Before a completed backup, the script exits without changing the stack. After a completed backup,
 it stops at the first failure and prints recovery commands. A failed pull alone leaves the
 running containers and database intact. Check what failed before replacing any data.
+
+If the API says `canceling statement due to lock timeout`, something else held on to the database
+for too long. Nothing was changed. Stop other tools that use the database, then upgrade again.
 
 Keep writes paused. Run the printed commands in order in the same shell and directory,
 stopping if any command fails. If the copy failed, restart the original container as shown.

@@ -4,6 +4,7 @@ import type { Person } from '@open-lms/contracts';
 import { useId, type JSX } from 'react';
 import { LEARNER, LEARNER_ALLOWS, roleLabel } from '../_copy/roles';
 import { ActionMessage, placeOf } from './ActionMessage';
+import { TouchButton } from '../../../_ui/TouchButton';
 import { HeldRole } from './HeldRole';
 import * as L from './layout';
 import * as S from './styles';
@@ -45,8 +46,8 @@ function ReadOnlyRoles({ person }: { person: Person }): JSX.Element {
 
 export interface RolesSectionProps {
   person: Person;
-  /** The viewer has the button that opens the roles, which says what each of them allows. */
-  canManage: boolean;
+  /** Opens the roles, which says what each of them allows; null for who may not change them. */
+  onChange: (() => void) | null;
   changes: PersonChanges;
   /** The last answer has not been shown with the switches, so it is shown here. */
   unseen: boolean;
@@ -59,12 +60,12 @@ const namesOf = ({ roles }: Person): string =>
 
 /** The roles a person holds: their names for who may change them, else with what each allows. */
 export function RolesSection(props: RolesSectionProps): JSX.Element {
-  const { person, canManage, changes, unseen, teamRoles } = props;
+  const { person, onChange, changes, unseen, teamRoles } = props;
   const title = useId();
   return (
     <L.SideBlock aria-labelledby={title}>
       <L.SideTitle id={title}>Roles</L.SideTitle>
-      {canManage ? (
+      {onChange ? (
         <S.Stack>
           <S.Small>{namesOf(person)}</S.Small>
           {unseen ? <LastRoleAnswer changes={changes} /> : null}
@@ -76,6 +77,13 @@ export function RolesSection(props: RolesSectionProps): JSX.Element {
         </S.Stack>
       )}
       {teamRoles ? <TeamRoles view={teamRoles} /> : null}
+      {onChange ? (
+        <L.SideButtons>
+          <TouchButton variant="secondary" onClick={onChange}>
+            Change roles
+          </TouchButton>
+        </L.SideButtons>
+      ) : null}
     </L.SideBlock>
   );
 }

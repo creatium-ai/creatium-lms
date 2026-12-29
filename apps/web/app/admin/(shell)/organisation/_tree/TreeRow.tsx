@@ -12,6 +12,8 @@ import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { defaultPictureOf } from '../../courses/_cover/picture';
 import { insideCount, peopleNumber, ROW_COPY, rowWords } from '../_copy/org-tree';
+import type { Standing } from '../_data/unit-page';
+import { RowProgress } from './RowProgress';
 import type { GroupRow, UnitRow } from './rows';
 import { Chevron, Picture, RowBox, RowCount, RowName } from './card-styles';
 
@@ -24,14 +26,38 @@ interface RowProps {
 export interface UnitTreeRowProps extends RowProps {
   row: UnitRow;
   unit: OrgUnit;
+  /** How far the unit is; left out where that is not known. */
+  standing?: Standing;
   selected: boolean;
   busy: boolean;
   onToggle: () => void;
 }
 
+/** What a mouse or a thumb opens a unit with; empty for a unit with nothing inside. */
+function RowChevron({
+  expanded,
+  onToggle,
+}: Pick<UnitRow, 'expanded'> & Pick<UnitTreeRowProps, 'onToggle'>): JSX.Element {
+  return (
+    <Chevron
+      aria-hidden
+      onClick={(event) => {
+        if (expanded !== null) {
+          event.stopPropagation();
+          onToggle();
+        }
+      }}
+    >
+      {expanded === true ? <ChevronDownIcon /> : null}
+      {expanded === false ? <ChevronRightIcon /> : null}
+    </Chevron>
+  );
+}
+
 export function UnitTreeRow(props: UnitTreeRowProps): JSX.Element {
-  const { row, unit, selected, busy, tabStop, onChoose, onToggle } = props;
+  const { row, unit, standing, selected, busy, tabStop, onChoose, onToggle } = props;
   const words = rowWords(unit);
+  const shown = row.expanded === true ? undefined : standing;
   return (
     <RowBox
       role="treeitem"
@@ -45,18 +71,7 @@ export function UnitTreeRow(props: UnitTreeRowProps): JSX.Element {
       tabIndex={tabStop ? 0 : -1}
       onClick={onChoose}
     >
-      <Chevron
-        aria-hidden
-        onClick={(event) => {
-          if (row.expanded !== null) {
-            event.stopPropagation();
-            onToggle();
-          }
-        }}
-      >
-        {row.expanded === true ? <ChevronDownIcon /> : null}
-        {row.expanded === false ? <ChevronRightIcon /> : null}
-      </Chevron>
+      <RowChevron expanded={row.expanded} onToggle={onToggle} />
       {row.expanded === true ? null : <Picture src={defaultPictureOf(unit.name)} alt="" />}
       <RowName>{unit.name}</RowName>
       {/* The row's name is what it shows, with words around it, so asking for it by voice works. */}
@@ -66,6 +81,7 @@ export function UnitTreeRow(props: UnitTreeRowProps): JSX.Element {
         {words.people}
         {unit.childCount > 0 ? <span aria-hidden>{insideCount(unit)}</span> : null}
       </RowCount>
+      {shown ? <RowProgress standing={shown} countsInside={unit.childCount > 0} /> : null}
     </RowBox>
   );
 }

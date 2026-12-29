@@ -44,19 +44,21 @@ test('an author adds a video, gives its length and publishes it', async ({ page,
   await test.step('its content is a video, with a package offered beside it, and the dialog stays for more', async () => {
     await courses.field('Course name').fill('New product tour');
     await courses.button('Next: add content').click();
-    await expect(courses.heading('New product tour')).toBeFocused();
-    await expect(courses.main.getByText('Nothing in this module yet')).toBeVisible();
+    await expect(courses.heading('What comes first?')).toBeFocused();
     await expectSound(page);
-    await courses.startItem();
-    await expect(courses.dialog.getByRole('radio', { name: /package/ })).toBeVisible();
-    await courses.dialogButton('Add').click();
-    await expect(courses.dialogField('Address')).toBeFocused();
-    await courses.dialog.getByRole('radio', { name: 'A video' }).check();
-    await courses.dialogField('Address').fill(VIDEO);
+    await courses.askForItem();
+    await expect(courses.tile('SCORM or cmi5')).toBeVisible();
     await expectSound(page);
-    await courses.dialogButton('Add').click();
+    await courses.tile('Video').click();
+    await expect(courses.dialogField('Link')).toBeFocused();
+    await courses.dialogButton('Add video').click();
+    await expect(courses.dialogField('Link')).toBeFocused();
+    await expect(courses.dialogField('Link')).toHaveAttribute('aria-invalid', 'true');
+    await courses.dialogField('Link').fill(VIDEO);
+    await expectSound(page);
+    await courses.dialogButton('Add video').click();
     await expect(courses.dialog.getByRole('status')).toContainText('new-tour.mp4 added');
-    await expect(courses.dialogField('Address')).toHaveValue('');
+    await expect(courses.dialogField('Link')).toHaveValue('');
     await courses.dialogButton('Done').click();
     await expect(courses.dialog).toHaveCount(0);
     await expect(
@@ -105,6 +107,44 @@ test('an author adds a video, gives its length and publishes it', async ({ page,
   });
 });
 
+test('a card asks for a link of its kind, and is back once the course is empty again', async ({
+  page,
+  signInAs,
+}) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  await signInAs('author');
+  await courses.startCourse('Price talk');
+  for (const [name, asked] of [
+    ['Video', 'Add a video'],
+    ['Coach', 'Add a coach'],
+    ['Roleplay', 'Add a roleplay'],
+    ['Web page', 'Add a web page or PDF'],
+  ] as const) {
+    // Its short line, which a phone does not show, is part of what a card is called.
+    const card = courses.button(new RegExp(`^${name}`));
+    await card.press('Enter');
+    await expect(courses.dialog).toHaveAccessibleName(asked);
+    await expect(courses.dialogField('Link')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeFocused();
+  }
+
+  await courses.button(/^Coach/).click();
+  await expectSound(page);
+  await courses.dialogField('Link').fill('https://learn.example.org/coach');
+  await courses.dialogField('Name').fill('Ask the coach');
+  await courses.dialogButton('Add coach').click();
+  await courses.dialogButton('Done').click();
+  await expect(modules.item('Ask the coach')).toContainText('Coach');
+  await expect(modules.itemMenu('Ask the coach')).toBeFocused();
+
+  await modules.choose(modules.itemMenu('Ask the coach'), 'Remove');
+  await expect(courses.heading('What comes first?')).toBeFocused();
+  await courses.button('Review and publish').click();
+  await expect(courses.button('Save as draft')).toBeVisible();
+});
+
 test('a new course is published from its last step', async ({ page, signInAs }) => {
   const courses = new CoursesPage(page);
   await signInAs('admin');
@@ -129,38 +169,37 @@ async function expectApart(left: Locator, right: Locator): Promise<void> {
   expect((from?.x ?? Infinity) + (from?.width ?? 0)).toBeLessThanOrEqual(to?.x ?? 0);
 }
 
-test('Next and Back stay on a phone screen, upright and on its side', async ({
-  page,
-  signInAs,
-  isMobile,
-}) => {
-  test.skip(isMobile, 'sets its own sizes');
-  const courses = new CoursesPage(page);
-  await signInAs('author');
-  for (const [width, height] of PHONES) {
-    await test.step(`${width} x ${height}`, async () => {
-      await page.setViewportSize({ width, height });
-      await courses.startCourse('Price talk');
-      await courses.addPage('https://learn.example.org/price-talk');
-      await expectPressable(courses.button('Back'));
-      await expectPressable(courses.button('Next: review'));
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await expectPressable(courses.button('Back'));
-      await courses.button('Next: review').click();
-      await expect(courses.heading('Review and publish')).toBeFocused();
-      await expectNoHorizontalOverflow(page);
-      await expectPressable(courses.button(/^Save/));
-      await expectPressable(courses.button(/^Publish/));
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await expectPressable(courses.button(/^Publish/));
-      if (width > height) {
-        const steps = courses.main.getByRole('navigation', { name: 'Steps' });
-        await expectApart(courses.button('Back'), steps.locator('p b'));
-        await expectApart(steps.getByText('Step 3 of 3'), courses.button(/^Save/));
-      }
-    });
-  }
-});
+// A test for each size: all of them in one took most of the time a test is given.
+for (const [width, height] of PHONES) {
+  test(`Next and Back stay on a phone screen of ${width} x ${height}`, async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'sets its own sizes');
+    const courses = new CoursesPage(page);
+    await signInAs('author');
+    await page.setViewportSize({ width, height });
+    await courses.startCourse('Price talk');
+    await courses.addPage('https://learn.example.org/price-talk');
+    await expectPressable(courses.button('Back'));
+    await expectPressable(courses.button('Next: review'));
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expectPressable(courses.button('Back'));
+    await courses.button('Next: review').click();
+    await expect(courses.heading('Review and publish')).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+    await expectPressable(courses.button(/^Save/));
+    await expectPressable(courses.button(/^Publish/));
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expectPressable(courses.button(/^Publish/));
+    if (width > height) {
+      const steps = courses.main.getByRole('navigation', { name: 'Steps' });
+      await expectApart(courses.button('Back'), steps.locator('p b'));
+      await expectApart(steps.getByText('Step 3 of 3'), courses.button(/^Save/));
+    }
+  });
+}
 
 test('turning the phone keeps the open dialog and what is typed', async ({
   page,
@@ -173,10 +212,10 @@ test('turning the phone keeps the open dialog and what is typed', async ({
   await page.setViewportSize({ width: 844, height: 390 });
   await courses.startCourse('Price talk');
   await courses.startItem();
-  await courses.dialogField('Address').fill('https://learn.example.org/a');
+  await courses.dialogField('Link').fill('https://learn.example.org/a');
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(courses.dialogField('Address')).toHaveValue('https://learn.example.org/a');
-  await expectPressable(courses.dialogButton('Add'));
+  await expect(courses.dialogField('Link')).toHaveValue('https://learn.example.org/a');
+  await expectPressable(courses.dialogButton('Add web page'));
 });
 
 test('one course and the three steps fit every size', async ({ page, signInAs, isMobile }) => {

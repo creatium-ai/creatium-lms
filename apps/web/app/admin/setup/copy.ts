@@ -111,8 +111,10 @@ export const READY = {
   sample: 'Open the sample course',
   create: 'Create my course',
   another: 'Create a course',
-  notSaved: (choices: Choices) =>
-    `Your ${naming(choices)} ${choices.length === 1 ? 'is' : 'are'} not saved yet.`,
+  notSaved: (choices: Choices, unsure: boolean) => {
+    const known = choices.length === 1 ? 'is not' : 'are not';
+    return `Your ${naming(choices)} ${unsure ? 'may not be' : known} saved yet.`;
+  },
   lost: (pictures: Choices) =>
     `Your ${naming(pictures)} could not be kept in this tab. Choose again on the Brand page.`,
   again: 'Save again',

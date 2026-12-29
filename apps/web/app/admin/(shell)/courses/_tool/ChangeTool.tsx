@@ -2,9 +2,9 @@
 
 import { Button, ConfirmDialog, Dialog, Notice, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { OFF } from '../../settings/outside-tools/_copy/screen';
 import { Stack } from '../_assigned/styles';
 import { useAnswerInView } from '../_course/use-answer-in-view';
-import { EditButton } from '../_outline/details-styles';
 import { CHANGE_COPY as C } from './change-copy';
 import type { ToolChoice, ToolChoicesView } from './load';
 import { ToolField } from './ToolField';
@@ -18,6 +18,9 @@ interface ChangeToolProps {
   view: ToolChoicesView;
   changing: ChangingTool;
 }
+
+const toolsOf = (view: ToolChoicesView): readonly ToolChoice[] =>
+  view.kind === 'list' ? view.tools : [];
 
 /** Which tool, and where in it. */
 function Fields({ tools, changing }: StepProps): JSX.Element {
@@ -46,9 +49,17 @@ function Fields({ tools, changing }: StepProps): JSX.Element {
   );
 }
 
+/** Why there is no tool to choose. Null when there is. */
+function whyNone(view: ToolChoicesView): string | null {
+  if (view.kind !== 'list') {
+    return C.noList;
+  }
+  return view.isOff ? `${OFF.title}. ${OFF.body}` : null;
+}
+
 function Form({ view, changing }: ChangeToolProps): JSX.Element {
-  const { step, busy, submit } = changing;
-  const close = () => changing.setStep(null);
+  const { step, busy, close, submit } = changing;
+  const none = whyNone(view);
   return (
     <Dialog
       open={step === 'form'}
@@ -61,7 +72,7 @@ function Form({ view, changing }: ChangeToolProps): JSX.Element {
           <Button variant="tertiary" disabled={busy} onClick={close}>
             {C.cancel}
           </Button>
-          {view.kind === 'list' ? (
+          {none === null ? (
             <Button loading={busy} onClick={() => void submit()}>
               {C.save}
             </Button>
@@ -69,10 +80,10 @@ function Form({ view, changing }: ChangeToolProps): JSX.Element {
         </>
       }
     >
-      {view.kind === 'list' ? (
-        <Fields tools={view.tools} changing={changing} />
+      {none === null ? (
+        <Fields tools={toolsOf(view)} changing={changing} />
       ) : (
-        <Notice tone="warning">{C.noList}</Notice>
+        <Notice tone="warning">{none}</Notice>
       )}
     </Dialog>
   );
@@ -98,11 +109,8 @@ function Question({ tools, changing }: StepProps): JSX.Element {
 export function ChangeTool({ view, changing }: ChangeToolProps): JSX.Element {
   return (
     <>
-      <EditButton type="button" onClick={changing.open}>
-        {C.action}
-      </EditButton>
       <Form view={view} changing={changing} />
-      <Question tools={view.kind === 'list' ? view.tools : []} changing={changing} />
+      <Question tools={toolsOf(view)} changing={changing} />
     </>
   );
 }

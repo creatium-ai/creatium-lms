@@ -9,6 +9,15 @@ export const LARGE_BYTES = 48 * 1024 * 1024;
 
 export const SCORM = ['imsmanifest.xml', 'index.html', 'media/ladder.png'];
 export const CMI5 = ['cmi5.xml', 'index.html'];
+/** What the file of one person's data holds. */
+export const PERSON_DATA_FILES = [
+  'index.html',
+  'person.json',
+  'learning.json',
+  'lesson-data.json',
+  'services.json',
+  'log.json',
+];
 
 /** One record of a zip: its signature, the length of the name where the format has it, the name. */
 function record(signature: number, size: number, lengthAt: number, name: string): Buffer {
@@ -19,7 +28,7 @@ function record(signature: number, size: number, lengthAt: number, name: string)
 }
 
 /** A zip of empty files with these names, made larger by `padding` bytes that belong to none. */
-function zipOf(names: readonly string[], padding: number): Buffer {
+export function zipOf(names: readonly string[], padding: number): Buffer {
   const files = Buffer.concat([
     ...names.map((name) => record(LOCAL, 30, 26, name)),
     Buffer.alloc(padding),

@@ -1,7 +1,9 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { Pagination } from '@open-lms/maker-ui';
 import { ShellLink } from '../_ui/parts';
+import { MIN_TOUCH_TARGET } from '../_ui/touch';
 
 /**
  * How wide the page's own content is, whatever the window or the menu takes. Under `phone` a
@@ -9,6 +11,10 @@ import { ShellLink } from '../_ui/parts';
  */
 export const PHONE_CONTENT = '@container page (max-width: 559.95px)';
 export const DESKTOP_CONTENT = '@container page (min-width: 1000px)';
+/** From here a search and a menu stand beside each other at their full size. */
+export const ROOMY_CONTENT = '@container page (min-width: 720px)';
+/** The narrowest phone, where a filter gives up some of its padding. */
+export const NARROWEST_CONTENT = '@container page (max-width: 320px)';
 
 /** A list and what goes with it. The parts inside ask how wide it is. */
 export const ListStack = styled('div')(({ theme }) => ({
@@ -27,11 +33,24 @@ export const PagerRoot = styled('nav')(({ theme }) => ({
   minWidth: 0,
 }));
 
+/** On a phone its two arrows are drawn as large as a thumb needs, not only made easy to hit. */
+export const NumberedPages = styled(Pagination)({
+  [PHONE_CONTENT]: {
+    '& [data-pager-step]': {
+      width: MIN_TOUCH_TARGET,
+      height: MIN_TOUCH_TARGET,
+    },
+  },
+});
+
 export const PagerCount = styled('p')(({ theme }) => ({
   ...theme.typography.bodySm,
   margin: 0,
   color: theme.maker.text.secondary,
 }));
+
+/** Left out on a phone, where the pager has one short line. */
+export const WideWord = styled('span')({ [PHONE_CONTENT]: { display: 'none' } });
 
 export const PagerButtons = styled('div')(({ theme }) => ({
   display: 'flex',
@@ -180,4 +199,16 @@ export const SearchOnly = styled('div')({
   display: 'grid',
   maxWidth: 560,
   minWidth: 0,
+});
+
+/** The button of a filter. Two choices together can be long, and a search needs its room on a phone. */
+export const FilterButton = styled('span')({
+  display: 'flex',
+  minWidth: 0,
+  maxWidth: 176,
+  '& > button': { minWidth: 0, height: 'auto', paddingInline: '16px 12px', fontWeight: 500 },
+  '& > button svg': { flex: 'none' },
+  '& > button span': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  [NARROWEST_CONTENT]: { '& > button': { paddingInline: '14px 10px' } },
+  [ROOMY_CONTENT]: { maxWidth: 'none' },
 });

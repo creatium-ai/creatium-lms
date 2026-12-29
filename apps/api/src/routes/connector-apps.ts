@@ -1,9 +1,26 @@
 import { z } from 'zod';
-import { ConnectorAppBody, ConnectorAppList, ConnectorAppSeen } from '@open-lms/contracts';
-import { listApps, removeApp, saveApp, type Database } from '@open-lms/db';
+import { type ProviderApp } from '@open-lms/connectors';
+import {
+  ConnectorAppBody,
+  ConnectorAppList,
+  ConnectorAppSeen,
+  type ConnectorAppState,
+} from '@open-lms/contracts';
+import {
+  listApps,
+  removeApp,
+  saveApp,
+  type ConnectorApp,
+  type Database,
+  type PeopleActor,
+  type SavedApp,
+  type SeenApp,
+} from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
-import { personalProvider } from '../modules/connectors/personal.js';
+import { seenOf } from '../http/seen.js';
+import { isInUse, isNoneInUse } from '../modules/connectors/app-in-use.js';
+import { isUnknownApp, personalProvider } from '../modules/connectors/personal.js';
 import { type Connectors } from '../modules/connectors/settings.js';
 import { actorOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
@@ -16,12 +33,27 @@ const params = z.object({ provider: z.string().max(64) });
 const forbidden = () => new ApiError('forbidden', 'You are not allowed to do this');
 const changed = () => new ApiError('conflict', 'Someone changed this connector. Look at it again');
 
-function seenOf({ savedAt }: ConnectorAppSeen): Date | null | undefined {
-  if (savedAt === undefined) {
-    return undefined;
+// The path tells it apart from details that are empty or hold a space.
+const unknownApp = (name: string) =>
+  new ApiError('validation_failed', `${name} does not know this app`, [
+    { path: 'app', message: 'Check the client ID and the client secret' },
+  ]);
+
+const usedBy = (app: ConnectorApp | undefined): ConnectorAppState['uses'] => {
+  if (!app) {
+    return null;
   }
-  return savedAt === 'none' ? null : new Date(savedAt);
-}
+  return app.clientId === null ? 'ready_made' : 'own';
+};
+
+// What there is to say of a provider's app, or of none.
+const savedOf = (app: ConnectorApp | undefined) => ({
+  clientId: app?.clientId ?? null,
+  uses: usedBy(app),
+  savedAt: app?.savedAt.toISOString() ?? null,
+  people: app?.people ?? 0,
+  lastSyncedAt: app?.lastSyncedAt?.toISOString() ?? null,
+});
 
 function registerList(api: Api, db: () => Database, { personal }: Connectors): void {
   api.route({
@@ -31,22 +63,35 @@ function registerList(api: Api, db: () => Database, { personal }: Connectors): v
     response: ConnectorAppList,
     handler: async ({ principal }) => {
       const saved = await listApps(db(), principal.organisationId);
-      const { providers = [], returnUrl = '' } = personal ?? {};
-      const items = providers.map(({ id, name }) => {
-        const app = saved.find(({ provider }) => provider === id);
-        return {
-          provider: id,
-          name,
-          returnUrl,
-          clientId: app?.clientId ?? null,
-          savedAt: app?.savedAt.toISOString() ?? null,
-          people: app?.people ?? 0,
-          lastSyncedAt: app?.lastSyncedAt?.toISOString() ?? null,
-        };
-      });
+      const { providers = [], returnUrl = '', readyMade } = personal ?? {};
+      const items = providers.map(({ id, name }) => ({
+        provider: id,
+        name,
+        returnUrl,
+        readyMade: readyMade?.has(id) ?? false,
+        ...savedOf(saved.find(({ provider }) => provider === id)),
+      }));
       return { items };
     },
   });
+}
+
+/** Saves an app. When the same one is there already, this is a second send, and it is saved. */
+async function save(
+  { db, box, actor }: { db: Database; box: Connectors['box']; actor: PeopleActor },
+  app: SavedApp,
+  given: ProviderApp | null,
+  seen: SeenApp,
+): Promise<null> {
+  const result = await saveApp(db, actor, policy, app, seen);
+  if (result === 'not_allowed') {
+    throw forbidden();
+  }
+  const of = { organisationId: actor.organisationId, provider: app.provider };
+  if (result === 'changed' && !(await isInUse(db, box, of, given))) {
+    throw changed();
+  }
+  return null;
 }
 
 function registerSave(api: Api, db: () => Database, connectors: Connectors): void {
@@ -61,8 +106,12 @@ function registerSave(api: Api, db: () => Database, connectors: Connectors): voi
     status: 204,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params: { provider }, query, body }) => {
-      if (!personalProvider(connectors, provider)) {
+      const known = personalProvider(connectors, provider);
+      if (!known) {
         throw new ApiError('not_found', 'There is no such connector');
+      }
+      if (await isUnknownApp(connectors, known, body)) {
+        throw unknownApp(known.name);
       }
       const { organisationId } = principal;
       const owner = { organisationId, provider, use: 'app' } as const;
@@ -72,11 +121,34 @@ function registerSave(api: Api, db: () => Database, connectors: Connectors): voi
         ...connectors.box.seal(body.clientSecret, owner),
       };
       const actor = actorOf(principal, requestId);
-      const result = await saveApp(db(), actor, policy, app, seenOf(query));
-      if (result !== 'saved') {
-        throw result === 'changed' ? changed() : forbidden();
+      return save({ db: db(), box: connectors.box, actor }, app, body, seenOf(query));
+    },
+  });
+}
+
+/** Turns a provider on with the server's ready-made app. */
+function registerReadyMade(api: Api, db: () => Database, connectors: Connectors): void {
+  api.route({
+    method: 'put',
+    path: `${ONE}/ready-made`,
+    access: ACCESS,
+    params,
+    query: ConnectorAppSeen,
+    response: z.null(),
+    status: 204,
+    errors: ['not_found', 'conflict'],
+    handler: async ({ principal, requestId, params: { provider }, query }) => {
+      const app = connectors.personal?.readyMade?.get(provider);
+      const known = personalProvider(connectors, provider);
+      if (!app || !known) {
+        throw new ApiError('not_found', 'This server has no ready-made app for this connector');
       }
-      return null;
+      if (await isUnknownApp(connectors, known, app)) {
+        throw unknownApp(known.name);
+      }
+      const actor = actorOf(principal, requestId);
+      const choice = { provider, clientId: null };
+      return save({ db: db(), box: connectors.box, actor }, choice, null, seenOf(query));
     },
   });
 }
@@ -94,7 +166,8 @@ function registerRemove(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, params: { provider }, query }) => {
       const actor = actorOf(principal, requestId);
       const result = await removeApp(db(), actor, policy, provider, seenOf(query));
-      if (result === 'changed') {
+      // One that was seen and is gone is what was asked for.
+      if (result === 'changed' && !(await isNoneInUse(db(), { ...actor, provider }))) {
         throw changed();
       }
       if (result === 'not_allowed') {
@@ -109,8 +182,8 @@ function registerRemove(api: Api, db: () => Database): void {
 }
 
 /**
- * The company's own app at each provider. Saving one is what lets people connect their account
- * there; removing it disconnects them all.
+ * The app a company uses at each provider: its own, or the server's ready-made one. Having one is
+ * what lets people connect their account there; removing it disconnects them all.
  */
 export function registerConnectorAppRoutes(
   api: Api,
@@ -119,5 +192,6 @@ export function registerConnectorAppRoutes(
 ): void {
   registerList(api, db, connectors);
   registerSave(api, db, connectors);
+  registerReadyMade(api, db, connectors);
   registerRemove(api, db);
 }

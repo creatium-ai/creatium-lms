@@ -1,5 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import * as schema from '../schema.js';
 import { keptNames } from './kept-names.js';
 import { type AuditPartyRecord, type AuditPartyStatus } from './types.js';
@@ -12,6 +13,7 @@ const {
   courses,
   groupRoleMappings,
   groups,
+  jobRoles,
   libraryItems,
   ltiPlatformKeys,
   ltiTools,
@@ -19,6 +21,7 @@ const {
   organisations,
   orgUnits,
   scimTokens,
+  skills,
   users,
   videos,
 } = schema;
@@ -64,7 +67,7 @@ const coursesNamed: Lookup = async (tx, organisationId, ids) => {
   const rows = await tx
     .select({ id: courses.id, title: courses.title })
     .from(courses)
-    .where(and(eq(courses.organisationId, organisationId), inArray(courses.id, ids)));
+    .where(and(eq(courses.organisationId, organisationId), inArray(courses.id, ids), notDeleted));
   return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
 };
 
@@ -127,7 +130,7 @@ const platformKeys: Lookup = async (tx, _organisationId, ids) => {
 };
 
 const namesOf =
-  (table: typeof groups | typeof orgUnits): Lookup =>
+  (table: typeof groups | typeof orgUnits | typeof jobRoles | typeof skills): Lookup =>
   async (tx, organisationId, ids) => {
     const { id, name, organisationId: owner } = table;
     const rows = await tx
@@ -173,7 +176,9 @@ const LOOKUPS = new Map<string, Lookup>([
   ['scim_token', tokens],
   ['lti_tool', tools],
   ['lti_platform_key', platformKeys],
+  ['skill', namesOf(skills)],
   ['unit', namesOf(orgUnits)],
+  ['job_role', namesOf(jobRoles)],
   ['connector', providersOf(connectorConnections)],
   ['connector_app', providersOf(connectorApps)],
   ['ai_provider', providersOf(aiProviderKeys)],

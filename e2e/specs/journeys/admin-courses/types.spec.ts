@@ -22,10 +22,8 @@ test('a web page is called that in the list, the filter and the course, where it
   const courses = new CoursesPage(page);
   await signInAs('author');
   await courses.open(`${OWN_PATH}?q=price`);
-  await courses.openView();
   await courses.filter('Type').click();
   await courses.option('Web page').click();
-  await courses.dialogButton('Done').click();
   await expect(page).toHaveURL(/type=link/);
   await expect(courses.course('Handling price objections')).toContainText('Web page');
 
@@ -65,7 +63,7 @@ test('a course of a type the page does not know is listed, opened and renamed', 
   await test.step('its name can change, and what it opens is not asked for', async () => {
     await courses.openTab('Details');
     await expect(courses.details.getByText('Another type')).toBeVisible();
-    await courses.link('Edit details').click();
+    await courses.editCourseDetails();
     await expect(courses.field('Course name')).toBeVisible();
     await expect(courses.field('Address')).toHaveCount(0);
     await courses.field('Course name').fill('Podcasts at work');

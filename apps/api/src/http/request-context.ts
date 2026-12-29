@@ -51,3 +51,13 @@ export function requestLog(log: Log, res: Response): Log {
     log({ ...entry, reqId: requestIdOf(res), ...requestFields(undefined, res) });
   };
 }
+
+/** Ends when the connection does. After the answer was sent that changes nothing. */
+export function goneSignal(res: Response): AbortSignal {
+  const gone = new AbortController();
+  res.once('close', () => gone.abort());
+  if (res.destroyed) {
+    gone.abort();
+  }
+  return gone.signal;
+}

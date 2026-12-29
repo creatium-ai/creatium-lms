@@ -5,7 +5,7 @@ import {
 } from '@open-lms/contracts';
 import type { Course } from '../../../../_api/course-shape';
 import { FIELD_ERRORS, objectiveError, type Field } from './form-copy';
-import { lengthOf, WHOLE } from './length';
+import { lengthOf, secondsOf, typedLength, WHOLE } from './length';
 import { linesOf, textOf } from './objectives';
 
 export type { Field };
@@ -30,6 +30,8 @@ export interface FormValues {
   minutes: string;
   seconds: string;
   percent: string;
+  /** Left out where the course has no lessons to put in order, or the server knows of none. */
+  inOrder?: boolean;
 }
 
 export type FieldErrors = Partial<Record<Field, string>>;
@@ -106,11 +108,6 @@ function lengthRefused(values: FormValues, needsLength: boolean): FormCheck | nu
   return { ok: false, errors: { ...(rest.ok ? {} : rest.errors), length: error } };
 }
 
-const secondsOf = (values: FormValues): number | null => {
-  const length = lengthOf(values.minutes, values.seconds);
-  return length.ok ? length.seconds : null;
-};
-
 export interface FormRules {
   /** A published video must keep its length. */
   needsLength?: boolean;
@@ -141,11 +138,25 @@ export const hasChanges = (was: FormValues, now: FormValues): boolean =>
 export const isKeepingFile = (values: FormValues, { keepsFile = false }: FormRules): boolean =>
   keepsFile && values.kind === 'video' && values.url.trim() === '';
 
-const CONTENT = ['url', 'kind', 'completionRule', 'minutes', 'seconds', 'percent'] as const;
+/** What a course opens, which is saved as one thing. */
+export const CONTENT_FIELDS = [
+  'url',
+  'kind',
+  'completionRule',
+  'minutes',
+  'seconds',
+  'percent',
+] as const;
 
-/** Content nobody touched is not sent, so a package added meanwhile is not replaced by it. */
-export const rulesToSave = (rules: FormRules, was: FormValues, now: FormValues): FormRules =>
-  CONTENT.every((field) => was[field] === now[field]) ? { ...rules, contentFixed: true } : rules;
+/** Content like in all of `was` is content nobody touched. It is not sent, so a package added meanwhile is not replaced by it. */
+export const rulesToSave = (
+  rules: FormRules,
+  was: readonly FormValues[],
+  now: FormValues,
+): FormRules =>
+  was.every((one) => CONTENT_FIELDS.every((field) => one[field] === now[field]))
+    ? { ...rules, contentFixed: true }
+    : rules;
 
 interface Issue {
   code: string;
@@ -166,6 +177,7 @@ function checkBody(values: FormValues, content: unknown): FormCheck {
     description: description === '' ? null : description,
     objectives: linesOf(values.objectives),
     category: values.category.trim() || null,
+    inOrder: values.inOrder,
     content,
   });
   if (parsed.success) {
@@ -202,24 +214,24 @@ export function checkForm(values: FormValues, rules: FormRules = {}): FormCheck 
 export const errorsOfPaths = (paths: readonly string[]): FieldErrors =>
   firstPerField(paths.map((path) => path.split('.').slice(1)));
 
-/** A length as it is typed. No length yet: both left empty. */
-export const typedLength = (total: number | null): Pick<FormValues, 'minutes' | 'seconds'> =>
-  total === null
-    ? { minutes: '', seconds: '' }
-    : { minutes: String(Math.floor(total / 60)), seconds: String(total % 60) };
-
 /** Something with a name that opens something: a course, or an item of one. */
 type Named = Pick<Course, 'title' | 'description' | 'content'> &
-  Partial<Pick<Course, 'category' | 'objectives'>>;
+  Partial<Pick<Course, 'category' | 'objectives' | 'inOrder' | 'moduleCounts'>>;
+
+/** Only a course of modules has lessons to put in order, and an older server says nothing. */
+const orderOf = ({ inOrder, moduleCounts }: Named): Pick<FormValues, 'inOrder'> =>
+  moduleCounts && inOrder !== undefined ? { inOrder } : {};
 
 /** What is saved as the form shows it, to change it. One with no address starts as a link. */
-export function valuesOf({ title, description, objectives, category, content }: Named): FormValues {
+export function valuesOf(course: Named): FormValues {
+  const { title, description, objectives, category, content } = course;
   const base = {
     ...EMPTY_FORM,
     title,
     description: description ?? '',
     objectives: textOf(objectives),
     category: category ?? '',
+    ...orderOf(course),
   };
   if (content?.kind === 'link') {
     return { ...base, url: content.url, kind: 'link', completionRule: content.completionRule };

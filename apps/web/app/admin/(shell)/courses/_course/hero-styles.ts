@@ -1,11 +1,8 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { SHORT_SCREEN } from '@open-lms/maker-ui';
+import { IconButton, SHORT_SCREEN } from '@open-lms/maker-ui';
 import { ShellLink } from '../../../_ui/parts';
-
-const BUTTON = 50;
-const PHONE_BUTTON = 40;
 
 export const Hero = styled('section')(({ theme }) => ({
   position: 'relative',
@@ -63,7 +60,7 @@ export const Name = styled('h1')(({ theme }) => ({
   [SHORT_SCREEN]: { '&&': { fontSize: 28 } },
   [theme.breakpoints.down('md')]: { '&&': { fontSize: 32, lineHeight: 1.1 } },
   [theme.breakpoints.down('sm')]: {
-    '&&': { fontSize: 24, lineHeight: 1.2, letterSpacing: '-0.02em' },
+    '&&': { fontSize: 28, lineHeight: 1.2, letterSpacing: '-0.02em' },
   },
 }));
 
@@ -86,27 +83,35 @@ export const About = styled('p')(({ theme }) => ({
 export const Actions = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
-  gap: 12,
+  alignItems: 'center',
+  gap: theme.maker.space.sm,
   marginTop: 30,
-  '& > button, & > a': { height: BUTTON, paddingInline: 26, fontSize: 15.5 },
-  // "Copy link" says it. The check that it was copied stays.
-  '& > button:not([data-copied]) svg': { display: 'none' },
-  [SHORT_SCREEN]: { marginTop: 16 },
-  [theme.breakpoints.down('md')]: { marginTop: 18 },
+  '& > button, & > a': { height: theme.maker.controlHeight.input },
+  '& > button:not([aria-haspopup="menu"]), & > a': {
+    paddingInline: theme.maker.controlPaddingX.md,
+    fontSize: theme.typography.buttonMd.fontSize,
+  },
+  // Keep the copied check and the More glyph.
+  '& > button:not([aria-haspopup="menu"]):not([data-copied]) svg': { display: 'none' },
+  [SHORT_SCREEN]: { marginTop: theme.maker.space.md },
+  [theme.breakpoints.down('md')]: { marginTop: theme.maker.space.md },
   [theme.breakpoints.down('sm')]: {
-    gap: 10,
-    marginTop: 12,
-    '& > button, & > a': {
-      position: 'relative',
-      flex: '1 1 0',
-      height: PHONE_BUTTON,
-      minHeight: PHONE_BUTTON,
-      paddingInline: 12,
-      fontSize: 14,
-      // Drawn 40px tall, 44px to press.
-      '&::after': { content: '""', position: 'absolute', inset: '-2px 0' },
+    gap: theme.maker.space.xs,
+    marginTop: theme.maker.space.sm,
+    '& > button:not([aria-haspopup="menu"]), & > a': {
+      paddingInline: theme.maker.space.xs,
+      flex: '1 1 auto',
     },
   },
+}));
+
+export const More = styled(IconButton)(({ theme }) => ({
+  width: theme.maker.controlHeight.input,
+  flex: 'none',
+  background: theme.maker.surface.card,
+  borderColor: theme.maker.border.default,
+  color: theme.maker.scale.teal['700'],
+  '& [data-icon="more"]': { transform: 'rotate(90deg)' },
 }));
 
 /** What came of giving the course to a group or team. It takes no room until there is something. */
@@ -120,7 +125,7 @@ export const WayLink = styled(ShellLink)(({ theme }) => ({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: 999,
+  borderRadius: 12,
   background: theme.maker.surface.action,
   color: theme.maker.text.onAction,
   textDecoration: 'none',

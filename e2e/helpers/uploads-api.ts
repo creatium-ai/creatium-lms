@@ -17,9 +17,23 @@ export async function controlUploads(
   expect(response.ok(), 'mock API took the command').toBe(true);
 }
 
-/** Every part that reached the API whole, in order. */
-export async function partsSeen(request: APIRequestContext, token: string): Promise<PartSeen[]> {
+interface UploadsLog {
+  seen: PartSeen[];
+  held: number;
+}
+
+async function uploadsLog(request: APIRequestContext, token: string): Promise<UploadsLog> {
   const response = await request.get(`${MOCK_API_URL}/__uploads/log`, { params: { token } });
   expect(response.ok(), 'mock API answered').toBe(true);
-  return ((await response.json()) as { seen: PartSeen[] }).seen;
+  return (await response.json()) as UploadsLog;
+}
+
+/** Every part that reached the API whole, in order. */
+export async function partsSeen(request: APIRequestContext, token: string): Promise<PartSeen[]> {
+  return (await uploadsLog(request, token)).seen;
+}
+
+/** How many parts have reached the API and are held back, their senders still there. */
+export async function partsHeld(request: APIRequestContext, token: string): Promise<number> {
+  return (await uploadsLog(request, token)).held;
 }

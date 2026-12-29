@@ -384,3 +384,32 @@ describe('adding a person', () => {
     expect(await addPerson(INPUT)).toEqual({ kind: 'signed_out' });
   });
 });
+
+describe('an email that someone else changed first', () => {
+  const EDIT = {
+    kind: 'edit',
+    changes: { email: 'mine@example.org', was: { email: 'first@example.org' } },
+  } as const;
+  const theirs = aPerson({ hasSignedIn: false, email: 'theirs@example.org' });
+
+  it('is sent with what was seen, and comes back with the person as they are now', async () => {
+    fresh(['admin'], theirs);
+    vi.mocked(updatePerson).mockResolvedValue({ ...CONFLICT, paths: ['email'] });
+    expect(await changePerson(PERSON_ID, EDIT)).toEqual({
+      kind: 'refused',
+      reason: 'email_moved',
+      person: theirs,
+    });
+    expect(updatePerson).toHaveBeenCalledWith(PERSON_ID, EDIT.changes);
+  });
+
+  it('is said also when they cannot be read again', async () => {
+    vi.mocked(updatePerson).mockResolvedValue({ ...CONFLICT, paths: ['email'] });
+    vi.mocked(fetchPerson).mockResolvedValue({ ok: false, kind: 'unavailable', reason: 'network' });
+    expect(await changePerson(PERSON_ID, EDIT)).toEqual({
+      kind: 'refused',
+      reason: 'email_moved',
+      person: null,
+    });
+  });
+});

@@ -6,35 +6,6 @@ on:
     - cron: '17 3 * * *'
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    branches: [main, fix/keycloak-pin-and-data]
-    paths:
-      - 'packages/db/**'
-      # How the API starts.
-      - 'apps/api/src/index.ts'
-      - 'apps/api/src/instrument.ts'
-      - 'apps/api/src/config.ts'
-      - 'apps/api/src/migrate.ts'
-      - 'apps/api/src/first-admin.ts'
-      - 'apps/api/src/readiness.ts'
-      - 'apps/api/src/storage/**'
-      - 'apps/api/src/**/start.ts'
-      - 'apps/api/src/**/settings.ts'
-      # What the health checks ask.
-      - 'apps/api/src/routes/status.ts'
-      - 'deploy/compose/**'
-      - 'deploy/docker/**'
-      - 'deploy/keycloak/**'
-      - 'scripts/upgrade*'
-      - 'scripts/__tests__/upgrade*'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - 'scripts/__tests__/admin-otp-test.py'
-      - 'scripts/backup*'
-      - 'scripts/__tests__/backup*'
-      - 'scripts/restore.sh'
-      - '.github/workflows/upgrade.yml'
-      - '.env.example'
-      - '.dockerignore'
 permissions:
   contents: read
   actions: read
@@ -59,7 +30,7 @@ jobs:
       LMS_IMAGE_PREFIX: localhost:5000/open-lms
       COMPOSE_PROJECT_NAME: open-lms-upgrade
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # On a pull request the merge result, not the branch head: a branch cut before this job
           # existed has no scripts/upgrade.sh of its own.
@@ -88,7 +59,7 @@ jobs:
           }
           echo "Upgrading from ${from:?no earlier version found}"
           echo "ref=$from" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.from.outputs.ref }}
           path: main

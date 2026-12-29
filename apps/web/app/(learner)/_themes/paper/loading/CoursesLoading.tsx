@@ -16,11 +16,13 @@ function CardShape(): JSX.Element {
         <b>
           <Line width="60%" />
         </b>
-        <p className={styles.status}>
-          <Line width="75%" />
-        </p>
+        <div className={styles.facts}>
+          <p className={styles.status}>
+            <Line width="75%" />
+          </p>
+        </div>
+        <Shape className={styles.pick}>Make active</Shape>
       </div>
-      <Shape className={styles.pick}>Make active</Shape>
     </li>
   );
 }

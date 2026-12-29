@@ -76,9 +76,9 @@ describe('the admin menu config', () => {
     expect(unknown).toEqual([]);
   });
 
-  it('leaves only the overview and their own account open to anyone with admin access', () => {
+  it('leaves only the overview and the pages from their picture open to anyone with admin access', () => {
     const open = ENTRIES.filter((entry) => entry.permission === null).map((entry) => entry.key);
-    expect(open).toEqual(['overview', 'account']);
+    expect(open).toEqual(['overview', 'account', 'connect']);
   });
 
   it('puts every settings page on a tab, so none is left without a way to it', () => {

@@ -9,6 +9,7 @@ import { useActiveCourse } from '../../_courses/use-active-course';
 import { useCoursePages } from '../../_courses/use-course-pages';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { Shown, useFocusAdded } from '../_shared/added-courses';
+import { ChoiceDoubt } from '../_shared/ChoiceDoubt';
 import { useCoach } from '../_shared/CoachTalk';
 import type { CoursesProps } from '../types';
 import { AssignedCourses } from './AssignedCourses';
@@ -63,6 +64,7 @@ function Listed(props: CoursesProps & { parts: ListParts }): JSX.Element {
         onMakeActive={active.pick}
         moreToLoad={pages.cursor !== null}
         parts={parts}
+        note={<ChoiceDoubt isUnsure={active.isUnsure} className={styles.doubt} />}
       />
       <MoreCourses pages={pages} more={showMore} />
       <Shown pages={pages} />
@@ -71,19 +73,25 @@ function Listed(props: CoursesProps & { parts: ListParts }): JSX.Element {
 }
 
 interface CourseScreenProps extends CoursesProps {
+  Empty?: typeof NoCourses;
   title: string;
   className: string | undefined;
   parts: ListParts;
 }
 
 /** All the person's courses, or the welcome while there are none. */
-export function CourseScreen({ title, className, ...props }: CourseScreenProps): JSX.Element {
+export function CourseScreen({
+  title,
+  className,
+  Empty = NoCourses,
+  ...props
+}: CourseScreenProps): JSX.Element {
   const coach = useCoach();
   if (hasNoCourses(props.first)) {
     return (
       <>
         <VisuallyHidden as="h1">{title}</VisuallyHidden>
-        <NoCourses coach={coach} />
+        <Empty coach={coach} />
       </>
     );
   }

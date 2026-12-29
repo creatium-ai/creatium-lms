@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { readCompany } from '../_api/company';
 import { companyBrand } from '../_api/company-brand';
 import { openInvite } from '../_api/open-invite';
+import { offersGoogle } from '../_auth/google';
 import { SIGN_IN_PATH } from '../_auth/session';
 import type { EntryBrand } from '../admin/_entry/BrandName';
 import { entryBrand } from '../admin/_entry/state-screen';
@@ -18,9 +19,11 @@ export const inviteMetadata = {
   robots: { index: false, follow: false },
 };
 
-async function brandOf(company: string | undefined): Promise<EntryBrand> {
+async function companyOf(company: string | undefined) {
   const found = company === undefined ? undefined : await readCompany(company);
-  return company !== undefined && found?.ok ? companyBrand(company, found.data) : entryBrand();
+  const brand: EntryBrand =
+    company !== undefined && found?.ok ? companyBrand(company, found.data) : entryBrand();
+  return { brand, ownSignIn: found?.ok === true && found.data.ownSignIn === true };
 }
 
 /**
@@ -37,10 +40,12 @@ export async function invitePage(
   const named = opened.kind === 'open' ? opened.invite.company : address;
   // Whoever is refused is told nothing about the invite, so not whose it is either.
   const company = refused ? undefined : named;
+  const { brand, ownSignIn } = await companyOf(company);
   return (
     <InviteScreen
       opened={opened}
-      brand={await brandOf(company)}
+      google={ownSignIn ? undefined : { token, offered: offersGoogle() }}
+      brand={brand}
       signInPath={SIGN_IN_PATH}
       joinPath={sharesAccounts() ? joinPathOf(token) : undefined}
       refused={refused}

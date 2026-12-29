@@ -66,7 +66,7 @@ test('an uploaded video keeps its file when the course is changed', async ({ pag
   await signInAs('author');
   await courses.openCourse(COURSES.uploaded);
   await courses.openTab('Details');
-  await courses.link('Edit details').click();
+  await courses.editCourseDetails();
   await expect(courses.field('Course name')).toBeVisible();
   await expect(courses.field('Address')).toHaveValue('');
   await expect(courses.field('Minutes')).toHaveCount(0);
@@ -102,7 +102,7 @@ test('an uploaded video looks like any other video on its page and in the list',
   });
   await test.step('a new name leaves the file as it is', async () => {
     await courses.openTab('Details');
-    await courses.link('Edit details').click();
+    await courses.editCourseDetails();
     await courses.field('Course name').fill('A day at the front desk');
     await courses.button('Save changes').click();
     await expect(courses.heading('A day at the front desk')).toBeVisible();
@@ -112,7 +112,10 @@ test('an uploaded video looks like any other video on its page and in the list',
     await courses.publishDraft();
     await expect(courses.heading('Your course is live')).toBeVisible();
     await courses.open(OWN_PATH);
-    await expect(courses.course('A day at the front desk')).toContainText(/Video\s*Published/);
+    const card = courses.course('A day at the front desk');
+    await expect(card).toContainText('Video');
+    // A card names only what is not published.
+    await expect(card).not.toContainText('Draft');
   });
 });
 

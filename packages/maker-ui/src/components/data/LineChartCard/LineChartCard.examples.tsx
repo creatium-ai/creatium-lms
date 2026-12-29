@@ -37,6 +37,18 @@ export const lineChartCardExamples: MakerExampleSet = {
       ),
     },
     {
+      title: 'A muted series to compare with',
+      render: () => (
+        <LineChartCard
+          title="Practice beside role-play"
+          data={MINUTES_BY_WEEK}
+          xKey="week"
+          xLabel="Week"
+          series={MINUTES_SERIES.map((series, i) => ({ ...series, muted: i > 0 }))}
+        />
+      ),
+    },
+    {
       title: 'Loading',
       render: () => (
         <LineChartCard

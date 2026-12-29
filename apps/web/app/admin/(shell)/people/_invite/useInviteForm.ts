@@ -4,8 +4,8 @@ import { invitePeopleAction } from '../_actions/invite-actions';
 import { INVITE_FIELDS, type InviteField } from '../_actions/invite-fields';
 import type { SendResult, SentInvites } from '../_actions/invites';
 import * as C from '../_copy/invites';
-import { EMAIL_LIMIT, finishedPart, parseEmails, type ParsedEmails } from './parse-emails';
-import { usePause } from './usePause';
+import { EMAIL_LIMIT, parseEmails, type ParsedEmails } from './parse-emails';
+import { useAfterPress } from './useAfterPress';
 
 /** The choice for "no role": every person can learn without one. */
 export const LEARNER_VALUE = 'learner';
@@ -21,9 +21,13 @@ interface FormState {
   /** A problem that is not about one field. */
   problem: string | null;
 }
-/** How long the typing rests before the entry it stopped in is checked. */
-export const TYPING_PAUSE_MS = 700;
 const CLEAN: FormState = { errors: {}, problem: null };
+
+/** What was said about the addresses was about those before the typing went on. */
+const withoutEmailsError = ({ errors, problem }: FormState): FormState => ({
+  errors: { ...errors, emails: undefined },
+  problem,
+});
 
 type NotSent = Exclude<SendResult, { kind: 'sent' }>;
 
@@ -65,17 +69,25 @@ const bodyOf = (parsed: ParsedEmails, role: string, team: Team | null) => ({
   unitId: team?.id ?? null,
 });
 
-/** What is wrong with the addresses as they are typed; an entry that is not finished is not called wrong. */
-function useTypedCheck(text: string, parsed: ParsedEmails) {
-  const rested = usePause(text, TYPING_PAUSE_MS);
-  const wrong = useMemo(
-    () => (rested ? parsed : parseEmails(finishedPart(text))).invalid,
-    [rested, parsed, text],
-  );
-  const problem = text.trim() === '' ? null : emailsProblem(parsed);
-  const unfinished = parsed.valid.length === 0 && wrong.length === 0;
-  // Nothing here can be sent, so the button is off at once, also before the field says why.
-  return { wrong, blocked: problem !== null, blockedWhy: unfinished ? null : problem };
+/** The addresses and what is wrong with them, which is said once the field was left and until typing goes on. */
+function useEmails(onType: () => void) {
+  const afterPress = useAfterPress();
+  const [text, setText] = useState('');
+  const [wasLeft, setWasLeft] = useState(false);
+  const parsed = useMemo(() => parseEmails(text), [text]);
+  const isChecked = wasLeft && text.trim() !== '';
+  return {
+    text,
+    parsed,
+    type: (typed: string): void => {
+      setText(typed);
+      setWasLeft(false);
+      onType();
+    },
+    leave: (): void => afterPress(() => setWasLeft(true)),
+    problem: isChecked ? emailsProblem(parsed) : null,
+    wrong: isChecked ? parsed.invalid : [],
+  };
 }
 
 export interface InviteFormOptions {
@@ -87,12 +99,12 @@ export interface InviteFormOptions {
 export function useInviteForm({ field, onSent }: InviteFormOptions) {
   const router = useRouter();
   const busy = useRef(false);
-  const [text, setText] = useState('');
   const [role, setRole] = useState(LEARNER_VALUE);
   const [team, setTeam] = useState<Team | null>(null);
   const [sending, setSending] = useState(false);
   const [state, setState] = useState<FormState>(CLEAN);
-  const parsed = useMemo(() => parseEmails(text), [text]);
+  const emails = useEmails(() => setState(withoutEmailsError));
+  const { parsed } = emails;
   const invite = async (): Promise<void> => {
     busy.current = true;
     setSending(true);
@@ -120,8 +132,7 @@ export function useInviteForm({ field, onSent }: InviteFormOptions) {
       void invite();
     }
   };
-  const check = useTypedCheck(text, parsed);
-  return { text, setText, role, setRole, team, setTeam, parsed, check, sending, state, submit };
+  return { emails, role, setRole, team, setTeam, sending, state, submit };
 }
 
 export type InviteForm = ReturnType<typeof useInviteForm>;

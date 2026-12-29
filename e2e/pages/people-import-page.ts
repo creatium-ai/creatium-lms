@@ -31,6 +31,10 @@ export class PeopleImportPage {
       .setInputFiles({ name, mimeType, buffer: Buffer.from(text) });
   }
 
+  get updateToo(): Locator {
+    return this.main.getByRole('checkbox', { name: 'Also update people who are already here' });
+  }
+
   get counts(): Locator {
     return this.main.getByRole('list', { name: 'What is in the file' }).getByRole('listitem');
   }

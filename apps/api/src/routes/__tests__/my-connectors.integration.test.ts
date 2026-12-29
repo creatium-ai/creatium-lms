@@ -213,8 +213,8 @@ describe('the company app', () => {
       const res = await request(server.app).get(APPS).set(as(admin)).expect(200);
       return res.body.items[0].savedAt ?? 'none';
     };
-    const save = (savedAt: string) =>
-      request(server.app).put(one).query({ savedAt }).set(as(admin)).send(google.app);
+    const save = (savedAt: string, app = google.app) =>
+      request(server.app).put(one).query({ savedAt }).set(as(admin)).send(app);
     const remove = (savedAt: string) =>
       request(server.app).delete(one).query({ savedAt }).set(as(admin));
 
@@ -223,7 +223,8 @@ describe('the company app', () => {
     await connect(ada, 'ada');
     await remove(old).expect(409);
     await remove('none').expect(409);
-    await save('none').expect(409);
+    google.otherApp = { clientId: 'other-client', clientSecret: 'other-secret' };
+    await save('none', google.otherApp).expect(409);
     expect(await connections()).toHaveLength(1);
 
     const latest = await look();
@@ -244,6 +245,24 @@ describe('the company app', () => {
     await request(server.app).delete(`${APPS}/google_drive`).set(as(ada)).expect(403);
     await request(server.app).put(`${APPS}/other`).set(as(admin)).send(body).expect(404);
     await saveApp({ clientId: 'two words', clientSecret: 'x' }).expect(400);
+  });
+
+  it('is not saved when Google does not know it, and the one from before stays', async () => {
+    const saved = async () =>
+      (await t.db.select().from(schema.connectorApps)).filter((app) => app.organisationId === org);
+    const before = await saved();
+    expect(before).toHaveLength(1);
+    const { body } = await saveApp({ clientId: 'made-up', clientSecret: 'made-up-word' }).expect(
+      400,
+    );
+    expect(body.error.details).toEqual([expect.objectContaining({ path: 'app' })]);
+    expect(JSON.stringify([body, server.lines()])).not.toContain('made-up-word');
+    expect(await saved()).toEqual(before);
+  });
+
+  it('is saved when Google cannot be reached to ask', async () => {
+    await google.close();
+    await saveApp({ clientId: 'later', clientSecret: 'word' }).expect(204);
   });
 
   it('is not shared with another organisation', async () => {

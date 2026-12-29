@@ -1,7 +1,9 @@
-import { INVITE_LIMITS } from '@open-lms/contracts';
+import { INVITE_LIMITS, type Role } from '@open-lms/contracts';
 import type { InviteReason } from '../_actions/invite-outcome';
 import type { InviteField } from '../_actions/invite-fields';
+import type { NotMailed } from '../_invite/invited-when';
 import type { RowStatus, WayBack } from '../_invite/result-rows';
+import { describeRole } from './roles';
 
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
@@ -17,6 +19,13 @@ export const NO_MAIL = `${MAIL_NOT_SET_UP}. You'll get a link to copy for each p
 export const EMAILS_LABEL = 'Emails';
 export const EMAILS_HINT = `One per line, or separated by commas. Up to ${INVITE_LIMITS.emails}.`;
 export const ROLE_LABEL = 'Role';
+/** One short line each, to compare them by. An invite gives a role over the whole organization. */
+const ROLE_LINES: Readonly<Partial<Record<Role, string>>> = {
+  manager: 'Sees all people and their progress.',
+  author: 'Makes and publishes courses.',
+  admin: 'Runs the whole LMS and its settings.',
+};
+export const roleLine = (role: Role): string => ROLE_LINES[role] ?? describeRole(role);
 export const ONLY_LEARNERS = 'People you invite join as learners.';
 export const TEAM_LABEL = 'Team (optional)';
 export const TEAM_SEARCH = 'Search teams';
@@ -60,14 +69,22 @@ export function notValidCopy(invalid: readonly string[]): string {
   return `${lead} and will not be invited: ${named}${more}`;
 }
 
+const MAY_HAVE_ARRIVED = 'May have arrived';
 export const ROW_COPY: Readonly<Record<RowStatus, { label: string; tone: Tone }>> = {
   sent: { label: 'Invite sent', tone: 'success' },
   link: { label: 'Link to copy', tone: 'info' },
   failed: { label: 'Email failed', tone: 'error' },
+  unsure: { label: MAY_HAVE_ARRIVED, tone: 'warning' },
+  recent: { label: 'Invited a moment ago', tone: 'neutral' },
   member: { label: 'Already a member', tone: 'neutral' },
   deactivated: { label: 'Deactivated', tone: 'warning' },
   invalid: { label: 'Not a valid address', tone: 'warning' },
 };
+/** What the "May have arrived" tag alone leaves unsaid. */
+export const ASK_FIRST =
+  'The mail server did not confirm this email. Ask them before you send it again: a new invite stops the old link from working.';
+/** What the "Invited a moment ago" tag alone leaves unsaid: their role and team are as before. */
+export const JUST_INVITED = 'Nothing was changed. You can invite them again in a minute.';
 /** What the "Deactivated" tag alone leaves unsaid: the way back, for the one who is asking. */
 export const WAY_BACK: Readonly<Record<WayBack, string>> = {
   reactivate_then_invite:
@@ -93,6 +110,7 @@ export const sentCopy = (when: string): string => `Sent ${when}`;
 export const LINK_EXPIRED = 'Link expired';
 /** The same in a list row, under a status that says nothing of an invite. */
 export const invitedCopy = (when: string): string => `Invited ${when}`;
+export const INVITED = 'Invited';
 export const INVITE_EXPIRED = 'Invite expired';
 export const NO_INVITE = 'No invite';
 export const INVITE_SECTION = 'Invite';
@@ -101,29 +119,33 @@ export const SENT_LABEL = 'Sent';
 export const WORKS_UNTIL = 'Link works until';
 export const LINK_MADE = 'Link made';
 export const EMAIL_LABEL = 'Email';
-export const MAIL_ROW: Readonly<Record<'failed' | 'not_configured', string>> = {
+const NOT_CONFIRMED = 'The mail server did not confirm this email, so it may have arrived.';
+export const MAIL_ROW: Readonly<Record<NotMailed, string>> = {
   failed: 'Invite email failed',
   not_configured: 'Invite not emailed',
+  unsure: MAY_HAVE_ARRIVED,
 };
-/** An invite whose mail did not go out, in two words and in a sentence. */
-export const MAIL_LINE: Readonly<Record<'failed' | 'not_configured', string>> = {
+/** An invite whose mail did not go out or may not have, in two words and in a sentence. */
+export const MAIL_LINE: Readonly<Record<NotMailed, string>> = {
   failed: 'Email failed',
   not_configured: 'Not emailed',
+  unsure: MAY_HAVE_ARRIVED,
 };
-export const MAIL_ABOUT: Readonly<Record<'failed' | 'not_configured', string>> = {
+export const MAIL_ABOUT: Readonly<Record<NotMailed, string>> = {
   failed: 'The invite email could not be sent.',
   not_configured: `${MAIL_NOT_SET_UP}, so no invite was emailed.`,
+  unsure: NOT_CONFIRMED,
 };
-export const MAIL_HELP: Readonly<Record<'failed' | 'not_configured', string>> = {
+export const MAIL_HELP: Readonly<Record<NotMailed, string>> = {
   failed: 'Send the invite again to try the email once more.',
   not_configured: 'Send the invite again to get a new link to copy.',
+  unsure: 'Ask them first. A new invite stops the old link from working.',
 };
 export const linkMadeCopy = (when: string): string => `${LINK_MADE} ${when}`;
 export const NOT_INVITED_YET = 'This person has no invite.';
 export const ranOutCopy = (when: string): string => `Link ran out ${when}`;
 export const EXPIRED_HELP = 'Send the invite again to make a new link.';
 
-export const menuLabel = (name: string): string => `Invite actions for ${name}`;
 export const cancelTitle = (name: string): string => `Cancel the invite for ${name}?`;
 export const CANCEL_MESSAGE =
   'Their invite link stops working and their account is deactivated. To bring them back, reactivate them first, then send the invite.';
@@ -137,9 +159,10 @@ export const linkAbout = (email: string, first: boolean): string =>
   first
     ? `Pass this link on to ${email}.`
     : `Pass this link on to ${email}. The link they had before no longer works.`;
-export const LINK_BECAUSE: Readonly<Record<'not_configured' | 'failed', string>> = {
+export const LINK_BECAUSE: Readonly<Record<NotMailed, string>> = {
   not_configured: `${MAIL_NOT_SET_UP}, so nothing was sent.`,
   failed: 'The email could not be sent.',
+  unsure: NOT_CONFIRMED,
 };
 export const LINK_LABEL = 'Invite link';
 export const waitCopy = (time: string | null): string =>

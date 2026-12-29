@@ -11,12 +11,14 @@ Three steps: name it, add what is in it, then publish. You can stop at any point
 
 ## What can go in a module
 
-| Lesson                | What you give                   |
-| --------------------- | ------------------------------- |
-| Web page or PDF       | Its address                     |
-| Video                 | Its address and length          |
-| SCORM or cmi5 package | The zip your course tool made   |
-| From the library      | Pick something you saved before |
+| Lesson                                  | What you give                                    |
+| --------------------------------------- | ------------------------------------------------ |
+| Page                                    | Write it here                                    |
+| Video                                   | Its link or embed code, and the length of a file |
+| Web page or PDF                         | Its link                                         |
+| SCORM or cmi5                           | The zip your course tool made                    |
+| Coach, roleplay, assessment, simulation | Its link or embed code                           |
+| From the library                        | Pick something you saved before                  |
 
 See [Videos and packages](videos-packages.md) for file types and sizes.
 
@@ -27,7 +29,7 @@ To upload a video of your own, open **Library**, choose **Add to library**, then
 Open the course and choose one of these.
 
 - **Enroll people** adds the people you pick.
-- **Assign** gives it to a team, a group or everyone. People who join later get it too.
+- **Assign** gives it to a team, a group or everyone. People who join later get it too. It can also give the course to people who finish another course, now and later.
 
 ## Change a published course
 

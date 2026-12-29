@@ -16,7 +16,7 @@ vi.mock('next/headers', () => ({
   }),
 }));
 
-const PICTURES = { logo: null, background: null, signIn: null, adminHome: null };
+const PICTURES = { logo: null, background: null, signIn: null, icon: null, adminHome: null };
 const answer = (theme: 'paper' | 'studio' | null) =>
   vi.mocked(callApi).mockResolvedValue({ ok: true, data: { look: null, ...PICTURES, theme } });
 const noAnswer = () =>
@@ -44,7 +44,24 @@ it('follows the brand again as soon as it can be read, also when none is picked'
   answer('paper');
   expect(await shownId()).toBe('paper');
   answer(null);
+  expect(await shownId()).toBe('atlas');
+});
+
+it('gives the default to those who never picked, also where the browser kept another one', async () => {
+  render(<KeepTheme id="paper" />);
+  answer(null);
+  expect(await shownId()).toBe('atlas');
+  render(<KeepTheme id={await shownId()} />);
+  noAnswer();
+  expect(await shownId()).toBe('atlas');
+});
+
+it('lets the install say another default, and a picked theme win over both', async () => {
+  vi.stubEnv('LEARNER_THEME', 'paper');
+  answer(null);
   expect(await shownId()).toBe('paper');
+  answer('studio');
+  expect(await shownId()).toBe('studio');
 });
 
 it('gives the theme of the install on a first visit, or for a theme that is gone', async () => {

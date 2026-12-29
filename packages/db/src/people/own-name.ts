@@ -14,7 +14,12 @@ type NameOrigin = Pick<
 
 // The next sync would put the directory's name back. One that took over a person added by hand
 // can leave `source` as it was, so what it wrote counts too.
-const isFromDirectory = ({ source, sourceId, scimUserName, scimName }: NameOrigin): boolean =>
+export const isFromDirectory = ({
+  source,
+  sourceId,
+  scimUserName,
+  scimName,
+}: NameOrigin): boolean =>
   source !== 'manual' || sourceId !== null || scimUserName !== null || scimName !== null;
 
 export interface OwnName {
@@ -41,7 +46,7 @@ export async function findOwnName(
 }
 
 // Needs no role. It is only ever used with the actor as the target, and gives no say over roles.
-const OVER_ONESELF: PeoplePolicy = {
+export const OVER_ONESELF: PeoplePolicy = {
   mayAct: () => true,
   mayManage: () => true,
   mayAssign: () => false,

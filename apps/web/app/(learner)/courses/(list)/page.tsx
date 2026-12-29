@@ -1,5 +1,6 @@
 import { hasNoCourses } from '../../_courses/no-courses';
 import { ACTIVE_COURSE } from '../../_courses/active-course';
+import { askedCourse } from '../../_courses/asked-course';
 import { findCourse } from '../../_home/active-course';
 import { learnerFailure, learnerPage, learnerTitle } from '../../_guard/learner-page';
 import { loadCourses, loadDueDates } from '../../_learning/load';
@@ -15,18 +16,18 @@ export const generateMetadata = learnerTitle(MY_COURSES_TITLE);
 
 // Only the first page is read here; with the active course; the list asks for each further page when the learner does.
 export default learnerPage<Props>(async (_context, { searchParams }) => {
-  const result = await loadCourses();
+  const inAddress = (await searchParams)?.[ACTIVE_COURSE];
+  const reading = loadCourses();
+  const [result, asked] = await Promise.all([reading, askedCourse(inAddress, reading)]);
   if (!result.ok) {
     return learnerFailure(result.failure);
   }
-  const inAddress = (await searchParams)?.[ACTIVE_COURSE];
-  const asked = typeof inAddress === 'string' ? inAddress : null;
   // It can be on a later page of the list, which nobody asked for yet.
-  const askedCourse = asked === null ? null : await findCourse(asked, result.data.items);
+  const found = asked === null ? null : await findCourse(asked, result.data.items);
   const { Courses } = await currentTheme();
   return (
     <>
-      <Courses first={result.data} due={loadDueDates()} asked={asked} askedCourse={askedCourse} />
+      <Courses first={result.data} due={loadDueDates()} asked={asked} askedCourse={found} />
       <RememberEmpty screen="courses" isEmpty={hasNoCourses(result.data)} />
     </>
   );

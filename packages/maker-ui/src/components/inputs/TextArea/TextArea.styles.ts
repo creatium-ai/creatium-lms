@@ -1,6 +1,7 @@
 import { styled } from '@mui/material/styles';
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { fieldSurface, innerInput } from '../../internal/fieldStyles';
+import { skin } from '../../internal/skin';
 import type { TextAreaResize } from './TextArea.types';
 
 /** Clear space above and below the lines. It is part of the textarea's own height. */
@@ -54,25 +55,28 @@ function innerScrollbar(theme: Theme): CSSObject {
  * scrollbar ends short of the rounded corners, and a height set on the textarea still counts
  * the lines plus 12px above and below.
  */
-export const TextAreaInput = styled('textarea')(({ theme }) => ({
-  ...innerInput(theme),
-  display: 'block',
-  width: '100%',
-  height: 'auto',
-  minHeight: 120,
-  boxSizing: 'border-box',
-  borderStyle: 'solid',
-  borderColor: 'transparent',
-  borderWidth: `${BAND}px ${BAR_INSET}px ${BAND}px 0`,
-  padding: `0 ${BAR_GAP}px 0 ${theme.maker.input.spacing.paddingX}px`,
-  lineHeight: 1.6,
-  resize: 'none',
-  '&[readonly]': { cursor: 'default' },
-  ...innerScrollbar(theme),
-  // A clear border is painted in forced colours, so there it takes the colour of the page, and
-  // the thumb a colour that is kept.
-  [FORCED_COLORS]: {
-    borderColor: 'Canvas',
-    '&::-webkit-scrollbar-thumb': { backgroundColor: 'CanvasText' },
-  },
-}));
+export const TextAreaInput = styled('textarea')(
+  ({ theme }) => ({
+    ...innerInput(theme),
+    display: 'block',
+    width: '100%',
+    height: 'auto',
+    minHeight: 120,
+    boxSizing: 'border-box',
+    borderStyle: 'solid',
+    borderColor: 'transparent',
+    borderWidth: `${BAND}px ${BAR_INSET}px ${BAND}px 0`,
+    padding: `0 ${BAR_GAP}px 0 ${theme.maker.input.spacing.paddingX}px`,
+    lineHeight: 1.6,
+    resize: 'none',
+    '&[readonly]': { cursor: 'default' },
+    ...innerScrollbar(theme),
+    // A clear border is painted in forced colours, so there it takes the colour of the page, and
+    // the thumb a colour that is kept.
+    [FORCED_COLORS]: {
+      borderColor: 'Canvas',
+      '&::-webkit-scrollbar-thumb': { backgroundColor: 'CanvasText' },
+    },
+  }),
+  skin('textArea'),
+);

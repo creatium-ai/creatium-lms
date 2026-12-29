@@ -18,6 +18,8 @@ export interface TooltipProps {
   children: ReactElement<TooltipChildProps>;
   /** Preferred side; flips when there is no room. Defaults to bottom (v14). */
   placement?: TooltipPlacement;
+  /** False: the pointer does not open it, keyboard focus still does. Defaults to true. */
+  hover?: boolean;
   /** Hover delay in ms. Defaults to the Maker tooltip delay (400). Focus shows at once. */
   delay?: number;
   /** Renders the child alone. */

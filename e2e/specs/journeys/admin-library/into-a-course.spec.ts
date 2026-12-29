@@ -33,24 +33,26 @@ test('an author puts an item in the library, and from there in a course', async 
 
   await test.step('it is first in the list of a new item, and goes in the module', async () => {
     await courses.startCourse('Selling by phone');
-    await courses.button('Add lesson to Untitled').click();
+    await courses.button('Pick from library').click();
     const rows = courses.dialog.getByRole('listitem');
     await expect(rows.first()).toContainText(TITLE);
     await expect(courses.dialog.getByText('Coach', { exact: true })).toHaveCount(0);
-    const add = courses.dialogButton(`Add ${TITLE}`);
+    const item = courses.libraryItem(TITLE);
     if (isMobile) {
-      await expectTouchTarget(add, 'add');
+      await expectTouchTarget(item, 'item');
     }
     await expectSound(page);
-    await add.click();
-    await expect(courses.dialog.getByText(`${TITLE} added to Untitled.`)).toBeVisible();
-    await courses.dialogButton('Done').click();
-    await modules.expectOutline([['Untitled', TITLE]]);
+    await item.click();
+    await expect(item).toHaveAttribute('aria-pressed', 'true');
+    await courses.dialogButton('Add lesson').click();
+    await expect(courses.dialog.getByText(`${TITLE} added to Module 1.`)).toBeVisible();
+    await modules.leaveLibrary('Done').click();
+    await modules.expectOutline([['', TITLE]]);
   });
 
   await test.step('another one is found by its title', async () => {
     await modules.addFromLibrary('Our pricing page');
-    await modules.expectOutline([['Untitled', TITLE, 'Our pricing page']]);
+    await modules.expectOutline([['', TITLE, 'Our pricing page']]);
   });
 
   await test.step('the course is published with both', async () => {
@@ -63,21 +65,24 @@ test('an author puts an item in the library, and from there in a course', async 
   });
 });
 
-test('the search is still there after a look at the other tab', async ({ page, signInAs }) => {
+test('the search is still there after a look at another step', async ({ page, signInAs }) => {
   const courses = new CoursesPage(page);
   const { dialog } = courses;
   const search = dialog.getByRole('searchbox', { name: 'Search the library' });
   await signInAs('author');
   await courses.startCourse('Selling by phone');
-  await courses.button('Add lesson to Untitled').click();
+  await courses.button('Pick from library').click();
   await search.fill('Our pricing page');
   await expect(dialog.getByRole('listitem')).toHaveCount(1);
 
-  await dialog.getByRole('tab', { name: 'New link or file' }).click();
-  await expect(courses.dialogField('Address')).toBeVisible();
+  await courses.dialogButton('Back').click();
+  await expect(courses.tile('From the library')).toBeFocused();
+  await courses.tile('Coach').click();
+  await expect(courses.dialogField('Link')).toBeVisible();
   await expect(search).toBeHidden();
 
-  await dialog.getByRole('tab', { name: 'From library' }).click();
+  await courses.dialogButton('Back').click();
+  await courses.tile('From the library').click();
   await expect(search).toHaveValue('Our pricing page');
   await expect(dialog.getByRole('listitem')).toHaveCount(1);
 });
@@ -91,11 +96,12 @@ test('a library that cannot be loaded says so, and an item can still be typed', 
   const token = await signInAs('admin');
   await controlLibrary(request, token, { op: 'fail', on: true });
   await courses.startCourse('Selling by phone');
-  await courses.button('Add lesson to Untitled').click();
+  await courses.button('Pick from library').click();
   await expect(courses.dialog.getByRole('alert')).toContainText('could not be loaded');
   await expectSound(page);
-  await courses.dialog.getByRole('tab', { name: 'New link or file' }).click();
-  await expect(courses.dialogField('Address')).toBeVisible();
+  await courses.dialogButton('Back').click();
+  await courses.tile('Web page or PDF').click();
+  await expect(courses.dialogField('Link')).toBeVisible();
 });
 
 test('an item that left the library meanwhile is named, and the rest can be saved', async ({
@@ -118,7 +124,7 @@ test('an item that left the library meanwhile is named, and the rest can be save
 
   await courses.button('Back').click();
   await modules.choose(modules.itemMenu('Our pricing page'), 'Remove');
-  await courses.addPage(ADDRESS, 'Untitled', TITLE);
+  await courses.addPage(ADDRESS, 'Module 1', TITLE);
   await courses.toPreview('Selling by phone');
   await courses.button('Save as draft').click();
   await expect(courses.main.getByText(/Course saved as a draft/)).toBeVisible();

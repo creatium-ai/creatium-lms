@@ -32,8 +32,9 @@ const between = (from: number, until: number | null): string =>
  */
 export function cardGridCss(count: number, first: number, id: string): string {
   const root = `[data-cards="${id}"]`;
-  // `--card` is the least height of a card: see home.module.css.
-  const rows = `${root} [data-list]{grid-template-rows:repeat(${ROWS},minmax(var(--card),auto));gap:${CARD_GAP}px}`;
+  // `--card` is the least height of a card: see home.module.css. Both rows are as high as the
+  // highest card.
+  const rows = `${root} [data-list]{grid-template-rows:repeat(${ROWS},minmax(var(--card),1fr));gap:${CARD_GAP}px}`;
   const layouts = cardLayouts(count).map(({ key, from, until, grid }) => {
     const words = `${root} [data-words]:not([data-words="${key}"]){display:none}`;
     return `@container cards ${between(from, until)}{${rulesOf(grid, first, root)}${words}}`;

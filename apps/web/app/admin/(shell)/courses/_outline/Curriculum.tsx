@@ -2,9 +2,9 @@
 
 import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
+import { moduleName, placeName } from '../../../../_api/module-name';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { itemLabel } from '../_copy/courses';
-import { defaultPictureOf } from '../_cover/picture';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
 import { KindIcon } from './KindIcon';
 import { LessonPreview } from './LessonPreview';
@@ -42,15 +42,12 @@ function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
 
 function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element {
   const type = itemLabel(item);
+  const Sign = look === 'rows' ? R.Kind : S.KindTile;
   return (
     <S.Item>
-      {look === 'rows' ? (
-        <R.Kind>
-          <KindIcon kind={item.activity ?? item.kind} />
-        </R.Kind>
-      ) : (
-        <S.Thumb src={defaultPictureOf(item.name)} alt="" />
-      )}
+      <Sign>
+        <KindIcon kind={item.activity ?? item.kind} />
+      </Sign>
       <S.ItemText>
         <ItemName item={item} />
         {item.description ? <S.Soft>{item.description}</S.Soft> : null}
@@ -62,12 +59,7 @@ function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element
           <LessonPreview name={item.name} url={item.href} wide={item.activity === 'video'} />
         ) : null}
       </S.ItemText>
-      {look === 'rows' ? null : (
-        <S.TypeColumn>
-          <KindIcon kind={item.activity ?? item.kind} />
-          {type}
-        </S.TypeColumn>
-      )}
+      {look === 'rows' ? null : <S.TypeColumn>{type}</S.TypeColumn>}
     </S.Item>
   );
 }
@@ -90,19 +82,21 @@ function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleP
   const rows = look === 'rows';
   const Toggle = rows ? R.Toggle : S.ModuleToggle;
   const line = rows ? moduleLine(module) : null;
+  const name = moduleName(module.title, place);
+  const isPlace = name === placeName(place);
   return (
     <S.ModuleName>
       <Toggle type="button" aria-expanded={isOpen} aria-controls={controls} onClick={onToggle}>
         {rows ? (
           <>
             <R.Number aria-hidden>{place}</R.Number>
-            <VisuallyHidden>{`Module ${place}. `}</VisuallyHidden>
+            {isPlace ? null : <VisuallyHidden>{`${placeName(place)}. `}</VisuallyHidden>}
           </>
         ) : (
-          <S.ModulePlace>{`Module ${place}`}</S.ModulePlace>
+          <S.ModulePlace>{placeName(place)}</S.ModulePlace>
         )}
         <span>
-          {module.title}
+          {isPlace && !rows ? null : name}
           {line === null ? null : <R.Line>{line}</R.Line>}
         </span>
         <S.ModuleCount>{lessonsText(module.items.length)}</S.ModuleCount>
@@ -156,7 +150,7 @@ export function Curriculum(props: CurriculumProps): JSX.Element {
           <S.Soft>{COPY.empty}</S.Soft>
         </Empty>
       ) : null}
-      {modules.map((module, index) => (
+      {(problem ? [] : modules).map((module, index) => (
         <Module
           key={module.key}
           module={module}

@@ -7,42 +7,36 @@ import { DoneFields, UrlField } from '../_form/CourseFields';
 import { LINK_COPY } from '../_form/link-shown';
 import { LinkFields } from '../_form/LinkFields';
 import { fieldId } from '../_form/useCourseForm';
-import { useTakesPackages } from '../_package/PackagesStatus';
 import type { DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { hasAddress } from './item-form';
-import type { ItemForm, What } from './useItemForm';
+import type { ItemForm } from './useItemForm';
 
-const KINDS: readonly { value: What; label: string }[] = [
+const KINDS = [
   { value: 'link', label: C.link },
   { value: 'video', label: C.video },
-  { value: 'package', label: C.package },
-];
+] as const;
 
-function KindField({ form, item }: ItemFieldsProps): JSX.Element {
-  const takesPackages = useTakesPackages();
-  // An item that is there cannot become a package here: that takes an upload to its module.
-  const options = item || !takesPackages ? KINDS.filter(({ value }) => value !== 'package') : KINDS;
-  return (
-    <RadioGroup
-      label={C.kind}
-      options={options}
-      value={form.what}
-      disabled={item?.started ?? false}
-      hint={item?.started ? C.kindFixed : undefined}
-      onChange={(kind) => form.choose(KINDS.find(({ value }) => value === kind)?.value ?? 'link')}
-    />
-  );
-}
+/** An item that is there cannot become a package here: that takes an upload to its module. */
+const KindField = ({ form, item }: ItemFieldsProps): JSX.Element => (
+  <RadioGroup
+    label={C.kind}
+    options={KINDS}
+    value={form.values.kind}
+    disabled={item.started}
+    hint={item.started ? C.kindFixed : undefined}
+    onChange={(kind) => form.choose(kind === 'video' ? 'video' : 'link')}
+  />
+);
 
-function NameFields({ form, item }: ItemFieldsProps): JSX.Element {
+function NameFields({ form }: ItemFieldsProps): JSX.Element {
   const { values, errors, set } = form;
   return (
     <>
       <TextField
         id={fieldId('title')}
         label={C.title}
-        hint={item ? C.itemTitleHint : C.titleHint}
+        hint={C.itemTitleHint}
         maxLength={MAX_TITLE_LENGTH}
         value={values.title}
         error={errors.title}
@@ -64,29 +58,25 @@ function NameFields({ form, item }: ItemFieldsProps): JSX.Element {
 
 export interface ItemFieldsProps {
   form: ItemForm;
-  /** The item to change, or null for a new one. */
-  item: DraftItem | null;
+  /** The item to change. */
+  item: DraftItem;
 }
 
 /** What an item is, where it is, what it is called and when it is done. */
 export function ItemFields(props: ItemFieldsProps): JSX.Element {
   const { form, item } = props;
-  const { values, errors, set, what } = form;
+  const { values, errors, set } = form;
   const fields = { values, errors, set, disabled: false };
-  if (item && !hasAddress(item)) {
+  if (!hasAddress(item)) {
     return <NameFields {...props} />;
   }
   return (
     <>
       <KindField {...props} />
-      {what === 'package' ? null : (
-        <>
-          <UrlField {...fields} linkHint={LINK_COPY.urlHint} takesEmbed onLink={form.makeLink} />
-          {what === 'link' ? <LinkFields {...fields} /> : null}
-          <NameFields {...props} />
-          <DoneFields {...fields} isFramed={values.openIn === 'frame'} />
-        </>
-      )}
+      <UrlField {...fields} linkHint={LINK_COPY.urlHint} takesEmbed onLink={form.makeLink} />
+      {values.kind === 'link' ? <LinkFields {...fields} /> : null}
+      <NameFields {...props} />
+      <DoneFields {...fields} isFramed={values.openIn === 'frame'} />
     </>
   );
 }

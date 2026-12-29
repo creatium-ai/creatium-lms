@@ -33,12 +33,17 @@ const isId = (value: string): boolean => Id.safeParse(value).success;
 export function listMyCourses(
   cursor: string | undefined,
   context?: ApiCallContext,
+  includePathDates = false,
 ): Promise<ApiResult<MyCourseList>> {
   return callApi(
     {
       method: 'GET',
       path: '/me/courses',
-      query: { cursor, limit: String(DEFAULT_PAGE_SIZE) },
+      query: {
+        cursor,
+        limit: String(DEFAULT_PAGE_SIZE),
+        ...(includePathDates ? { pathDates: 'true' } : {}),
+      },
       shape: MyCourseList,
     },
     context,

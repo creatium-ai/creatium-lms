@@ -20,6 +20,7 @@ import {
   updatePerson,
 } from '../../../../_api/people';
 import { PEOPLE_PATH } from '../_list/list-state';
+import { isEmailMoved, plainReason, type Refusal } from './email-moved';
 import { FIELDS, type Field } from './fields';
 import { whyConflict, whyForbidden, type PersonAction, type Reason } from '../_person/rules';
 
@@ -113,24 +114,20 @@ function send(id: string, action: PersonAction): Promise<ApiResult<Person | Pers
   }
 }
 
-async function refusal(
-  id: string,
-  action: PersonAction,
-  kind: 'forbidden' | 'conflict',
-): Promise<ChangeResult> {
+async function refusal(id: string, action: PersonAction, why: Refusal): Promise<ChangeResult> {
   const [me, fresh] = await Promise.all([loadMe(), fetchPerson(id)]);
   if (NO_SESSION.has(me.kind)) {
     return SIGNED_OUT;
   }
   if (!fresh.ok) {
-    const reason = kind === 'conflict' ? 'conflict' : 'not_allowed';
     return fresh.kind === 'not_found'
       ? { kind: 'gone' }
-      : { kind: 'refused', reason, person: null };
+      : { kind: 'refused', reason: plainReason(why), person: null };
   }
   const person = fresh.data;
-  if (kind === 'conflict') {
-    return { kind: 'refused', reason: whyConflict(action, person), person };
+  if (why.kind === 'conflict') {
+    const reason = isEmailMoved(why) ? 'email_moved' : whyConflict(action, person);
+    return { kind: 'refused', reason, person };
   }
   const reason = me.kind === 'ok' ? whyForbidden(action, me.me, person) : 'not_allowed';
   return { kind: 'refused', reason, person };
@@ -177,7 +174,7 @@ async function outcomeOf(
     return answer.companyLimit;
   }
   if (answer.kind === 'forbidden' || answer.kind === 'conflict') {
-    return refusal(id, action, answer.kind);
+    return refusal(id, action, answer);
   }
   return otherFailure(answer);
 }

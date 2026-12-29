@@ -11,6 +11,7 @@ import {
 } from '@open-lms/contracts';
 import {
   addMembersByHand,
+  countGroupMembers,
   listGroupMembers,
   listGroupsOfPerson,
   removeMembersByHand,
@@ -31,6 +32,7 @@ import {
 } from '../groups/cursor.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
+import { groupMembersTool } from './people-tools.js';
 
 const READ_PEOPLE = 'people.read';
 const MANAGE_PEOPLE = 'people.manage';
@@ -44,17 +46,17 @@ function registerReading(api: Api, db: () => Database): void {
     params: GroupParams,
     query: GroupMembersQuery,
     response: GroupMembersPage,
+    mcp: groupMembersTool,
     handler: async ({ principal, params, query }) => {
-      const organisationId = principal.organisationId;
-      const page = foundOr(
-        await listGroupMembers(db(), organisationId, params.id, {
-          search: query.q,
-          limit: query.limit,
-          after: await memberPositionOf(db(), organisationId, query.cursor),
-        }),
-        NO_SUCH_GROUP,
-      );
-      return { items: page.members.map(toMember), nextCursor: encodeMemberCursor(page.next) };
+      const { organisationId } = principal;
+      const { q: search, limit } = query;
+      const after = await memberPositionOf(db(), organisationId, query.cursor);
+      const [found, total] = await Promise.all([
+        listGroupMembers(db(), organisationId, params.id, { search, limit, after }),
+        query.total ? countGroupMembers(db(), organisationId, params.id, search) : undefined,
+      ]);
+      const { members, next } = foundOr(found, NO_SUCH_GROUP);
+      return { items: members.map(toMember), nextCursor: encodeMemberCursor(next), total };
     },
   });
 

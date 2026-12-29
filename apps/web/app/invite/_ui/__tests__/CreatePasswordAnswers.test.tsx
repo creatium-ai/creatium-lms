@@ -173,7 +173,7 @@ describe('when nobody can join through this link any more', () => {
   it('says the account is ready, and offers sign-in as this person', async () => {
     const { user } = await sent({ kind: 'has_password' });
     await waitFor(() => expect(heading().textContent).toBe(C.HAS_PASSWORD));
-    expect(document.activeElement).toBe(heading());
+    await waitFor(() => expect(document.activeElement).toBe(heading()));
     expect(screen.queryByLabelText(C.PASSWORD_OPTIONAL)).toBeNull();
     await user.click(screen.getByRole('button', { name: C.SIGN_IN }));
     expect(signIn.asked).toEqual([TO_SIGN_IN]);
@@ -182,7 +182,7 @@ describe('when nobody can join through this link any more', () => {
   it('says the person has already joined, and offers sign-in', async () => {
     const { user } = await sent({ kind: 'joined' });
     await waitFor(() => expect(heading().textContent).toBe(C.JOINED));
-    expect(document.activeElement).toBe(heading());
+    await waitFor(() => expect(document.activeElement).toBe(heading()));
     await user.click(screen.getByRole('button', { name: C.SIGN_IN }));
     expect(signIn.asked).toEqual([{ ...TO_SIGN_IN, method: 'get', fields: { returnTo: '/' } }]);
   });
@@ -190,7 +190,7 @@ describe('when nobody can join through this link any more', () => {
   it('says the link is no longer valid when it stopped working meanwhile', async () => {
     await sent({ kind: 'link_gone' });
     await waitFor(() => expect(heading().textContent).toBe(C.NOT_VALID));
-    expect(document.activeElement).toBe(heading());
+    await waitFor(() => expect(document.activeElement).toBe(heading()));
     expect(screen.getByText(C.ASK_ADMIN)).toBeTruthy();
     expect(screen.getByRole('button').textContent).toBe(C.SIGN_IN);
   });

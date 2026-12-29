@@ -40,7 +40,8 @@ function given({ table }: MovedTable, names: readonly string[], rows: readonly M
 
 /**
  * Adding someone to a team, or a rule to a course, makes the database enroll people and start due
- * dates. Here both come from the old LMS as they were, so these functions sit out this one write.
+ * dates, and an enrollment can send an email. Here all of it comes from the old LMS as it was, so
+ * these functions sit out this one write.
  * Only whoever owns the table can do that, and Postgres undoes it when the write fails.
  */
 async function enrollingTriggers(tx: Transaction, table: string) {
@@ -48,7 +49,7 @@ async function enrollingTriggers(tx: Transaction, table: string) {
     tx,
     sql`select t.tgname::text as name from pg_trigger t join pg_proc p on p.oid = t.tgfoid
       where t.tgrelid = ${`public.${table}`}::regclass and not t.tgisinternal
-        and p.proname ~ '^(enrolment_rules|learning_paths)_'`,
+        and p.proname ~ '^(enrolment_rules|learning_paths|course_emails)_'`,
   );
   const turn = async (state: 'enable' | 'disable') => {
     for (const { name } of found) {

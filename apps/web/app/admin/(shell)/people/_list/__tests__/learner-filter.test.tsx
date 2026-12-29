@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NO_FACTS } from '../../../../../../test/people';
@@ -24,7 +24,6 @@ const view = (state: ListState = FIRST): ListView => ({
       email: 'ben.carter@example.org',
       status: 'invited',
       roles: [],
-      invitable: true,
       invite: null,
       ...NO_FACTS,
     },
@@ -34,8 +33,6 @@ const view = (state: ListState = FIRST): ListView => ({
 });
 const show = (state?: ListState) =>
   renderInTheme(<PeopleScreen title="People" view={view(state)} invite={null} />);
-const roleChoices = () => within(screen.getByRole('group', { name: 'Role' }));
-
 beforeEach(() => Object.values(router).forEach((mock) => mock.mockReset()));
 afterEach(cleanup);
 
@@ -54,24 +51,15 @@ describe('the address of a list of learners', () => {
 });
 
 describe('filtering to learners', () => {
-  it('is the last choice, after every role, where the choices sit side by side', () => {
-    show();
-    const labels = roleChoices()
-      .getAllByRole('button')
-      .map((option) => option.textContent);
-    expect(labels.at(-1)).toBe('Learners');
-    expect(labels).toHaveLength(5);
-  });
-
   it('asks for people who hold no role', async () => {
     show();
-    await userEvent.click(roleChoices().getByRole('button', { name: 'Learners' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show: Everyone' }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Learners' }));
     expect(router.push).toHaveBeenCalledWith('/admin/people?role=none', { scroll: false });
   });
 
-  it('is marked as chosen when the address asks for it', () => {
+  it('is what the menu says when the address asks for it', () => {
     show({ ...FIRST, role: 'none' });
-    const chosen = roleChoices().getByRole('button', { name: 'Learners' });
-    expect(chosen.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Show: Learners' })).toBeTruthy();
   });
 });

@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   Installs Open LMS on one server in your own AWS account, with HTTPS and a copy of your data every
   day. AWS charges your account for it until you delete the stack. When the stack says
-  CREATE_COMPLETE, open the Outputs tab. It has the link where you create your admin account.
+  CREATE_COMPLETE, follow the AWS guide to finish the setup link with the code on the server.
 
 # docs/deploy.md#aws says what this makes, and apps/web/app/_site/docs/guides/aws.md is the guide for
 # customers. AWS only opens a template from S3, so what they get is a copy that pin.sh prints.
@@ -52,7 +52,7 @@ Parameters:
     AllowedValues: ['No', 'Yes']
     Description: >-
       Yes lets people in your AWS account who may use Session Manager run commands on the server. The
-      LMS does not need it.
+      first admin needs it to read the setup code. Turn it off again after setup.
   Server:
     Type: String
     Default: Running
@@ -250,7 +250,7 @@ Resources:
                 mv $start.new $start && break
               tries=$((tries - 1))
               if [ $tries = 0 ]; then
-                curl -sS -m 20 -X PUT -H 'Content-Type:' --data-binary '{"Status":"FAILURE","UniqueId":"lms","Data":"none","Reason":"The server could not download the installer from GitHub."}' "$SIGNAL_URL"
+                curl -fs -o /dev/null -m 20 --retry 8 --retry-all-errors -X PUT -H 'Content-Type:' --data-binary '{"Status":"FAILURE","UniqueId":"lms","Data":"none","Reason":"The server could not download the installer from GitHub."}' "$SIGNAL_URL" || echo 'The stack could not be told.'
                 exit 1
               fi
               sleep 10
@@ -351,21 +351,18 @@ Resources:
     Properties:
       Roles: [!Ref TerminalRole]
 
-# The server sends its name and the setup code, apart by a space. AWS hands them on as {"lms":"..."},
-# so they are the fourth part between the quotes.
+# AWS returns {"lms":"hostname"}. The setup code stays on the server.
 Outputs:
   SetupLink:
     Condition: HasServer
     Description: >-
-      Open this link to create your admin account. Keep it to yourself until you have. It stops
-      working after that.
+      Copy this address and append the code from /srv/open-lms/setup-code on the server.
     Value: !Sub
-      - https://${Name}/admin#setup=${Code}
-      - Name: !Select [0, !Split [' ', !Select [3, !Split ['"', !GetAtt LmsIsReady.Data]]]]
-        Code: !Select [1, !Split [' ', !Select [3, !Split ['"', !GetAtt LmsIsReady.Data]]]]
+      - https://${Name}/admin#setup=
+      - Name: !Select [3, !Split ['"', !GetAtt LmsIsReady.Data]]
   WebAddress:
     Condition: HasServer
     Description: Your LMS. Admins sign in at this address with /admin at the end.
     Value: !Sub
       - https://${Name}
-      - Name: !Select [0, !Split [' ', !Select [3, !Split ['"', !GetAtt LmsIsReady.Data]]]]
+      - Name: !Select [3, !Split ['"', !GetAtt LmsIsReady.Data]]

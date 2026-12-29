@@ -66,6 +66,11 @@ export interface PersonalProvider {
     answer: { code: string; verifier: string; returnUrl: string },
     signal: AbortSignal,
   ): Promise<string>;
+  /**
+   * Whether the provider clearly does not know this app. False also when it did not say so. Throws
+   * when it cannot be asked.
+   */
+  refusesApp(app: ProviderApp, returnUrl: string, signal: AbortSignal): Promise<boolean>;
   /** Its records name no readers: they are for the person whose token this is, and nobody else. */
   open(app: ProviderApp, token: string, renewed?: TokenRenewed): RecordConnector;
   /**

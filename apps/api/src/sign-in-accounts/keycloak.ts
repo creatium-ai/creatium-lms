@@ -12,7 +12,7 @@ import { adminCalls } from './admin-api.js';
 import { openByCode } from './by-code.js';
 import { codeAtInvite } from './code-at-invite.js';
 import { codeIsOffered } from './code-page.js';
-import { passForExisting } from './existing.js';
+import { passForExisting, provenAccounts } from './existing.js';
 import { setFirst, waiting } from './first-password.js';
 import { type Http } from './http.js';
 import { joinByInvite } from './join.js';
@@ -110,6 +110,7 @@ export function keycloakAccounts(settings: AccountSettings, deps: KeycloakDeps):
     // Asked for an address nobody here has. The mail that follows proves whose mailbox it is.
     canSignIn: async (email) => (await waiting(call, { email, mailboxProven: true })) === 'ready',
     passFor: (email) => passForExisting(call, settings, email),
+    proven: provenAccounts(call, settings),
     byCode: {
       offered: (webOrigin) => codeIsOffered(settings, webOrigin, deps.fetch),
       open: (person) => openByCode(giver, settings, person),

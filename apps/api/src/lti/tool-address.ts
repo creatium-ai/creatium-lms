@@ -48,6 +48,7 @@ addIpv4(inside, '192.168.0.0', 16);
 // Between a provider and its customers, and the network that is only for measuring.
 addIpv4(inside, '100.64.0.0', 10);
 addIpv4(inside, '198.18.0.0', 15);
+addIpv4(inside, '192.0.0.0', 24);
 inside.addSubnet('fc00::', 7, IPV6);
 // Older ways to write an address of such a network, or to put an IPv4 address in an IPv6 one.
 inside.addSubnet('fec0::', 10, IPV6);

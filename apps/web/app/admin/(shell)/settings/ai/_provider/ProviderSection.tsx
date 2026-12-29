@@ -20,6 +20,9 @@ function textOf(answer: AiProviderAnswer, hasKey: boolean): string {
   if (answer.kind === 'checked') {
     return C.CHECKED[answer.result];
   }
+  if (answer.kind === 'moved') {
+    return C.movedText(answer.what);
+  }
   if (answer.kind !== 'saved') {
     return C.FAILURES[answer.kind];
   }

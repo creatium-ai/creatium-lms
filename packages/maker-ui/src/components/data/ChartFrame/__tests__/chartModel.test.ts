@@ -27,6 +27,11 @@ describe('colourSeries', () => {
     expect(colourSeries(own, palette).map((s) => s.color)).toEqual(['mine', 'gold']);
   });
 
+  it('gives a muted series the last colour, the grey, wherever it stands', () => {
+    const muted = [{ key: 'a', label: 'A', muted: true }, SERIES[0]!];
+    expect(colourSeries(muted, palette).map((s) => s.color)).toEqual(['lilac', 'gold']);
+  });
+
   it('wraps around a short palette', () => {
     const many = ['a', 'b', 'c', 'd'].map((key) => ({ key, label: key }));
     expect(colourSeries(many, palette).map((s) => s.color)).toEqual([

@@ -1,7 +1,8 @@
-import { and, asc, eq, exists, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, exists, or, sql, type SQL } from 'drizzle-orm';
+import { hasText } from '../search-text.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { afterPosition, containing, sourceOfGroup } from './read.js';
+import { afterPosition, sourceOfGroup } from './read.js';
 import {
   type GroupFilter,
   type GroupListPosition,
@@ -44,11 +45,25 @@ function searching(search: string | undefined): SQL | undefined {
   if (search === undefined) {
     return undefined;
   }
-  const pattern = containing(search);
-  return or(ilike(users.displayName, pattern), ilike(users.email, pattern));
+  return or(hasText(users.displayName, search), hasText(users.email, search));
 }
 
 // The organisation always comes from the caller. A position only says where in it to start.
+const isListed = (db: Database, organisationId: string, groupId: string, search?: string) =>
+  and(
+    eq(users.organisationId, organisationId),
+    isMember(db, sql`${groupId}`, sql`${users.id}`),
+    searching(search),
+  );
+
+/** How many people all the pages of this search in a group hold together. */
+export const countGroupMembers = (
+  db: Database,
+  organisationId: string,
+  groupId: string,
+  search?: string,
+): Promise<number> => db.$count(users, isListed(db, organisationId, groupId, search));
+
 function memberPage(db: Database, organisationId: string, groupId: string, filter: GroupFilter) {
   return db
     .select({
@@ -61,9 +76,7 @@ function memberPage(db: Database, organisationId: string, groupId: string, filte
     .from(users)
     .where(
       and(
-        eq(users.organisationId, organisationId),
-        isMember(db, sql`${groupId}`, sql`${users.id}`),
-        searching(filter.search),
+        isListed(db, organisationId, groupId, filter.search),
         ...afterPosition(memberSortName, sql`${users.id}`, filter.after),
       ),
     )

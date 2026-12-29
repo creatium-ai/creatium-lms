@@ -1,0 +1,206 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { schema } from '@open-lms/db';
+import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
+import { type LogEntry } from '../../http/request-context.js';
+import { fakeMailer, noMailer, type Mailer, type MailResult } from '../../mail/mailer.js';
+import { EMAILS_PER_ROUND, sendWaiting, type WriteEmail } from '../send.js';
+import { lookAtMailQueue, startMailQueue } from '../start.js';
+
+const { mailQueue, mailQueueLook, mailQueueTurn } = schema;
+const ADDRESS = 'secret-address@example.test';
+let t: OpenTestDb;
+let org: string;
+let logged: LogEntry[];
+const go = new AbortController().signal;
+
+/** The subject is the person, so a test sees whose email it was. */
+const write: WriteEmail = (_db, { userId }) =>
+  Promise.resolve({ to: ADDRESS, subject: userId, html: 'secret text', text: 'secret text' });
+
+beforeAll(async () => {
+  t = await openTestDb();
+});
+afterAll(() => t.close());
+beforeEach(async () => {
+  for (const table of [mailQueue, mailQueueLook, mailQueueTurn]) {
+    await t.db.delete(table);
+  }
+  logged = [];
+  org = await seedOrganisation(t.db);
+});
+
+/** One thing for each of so many people. */
+const queue = async (count = 1): Promise<string[]> => {
+  const people = await Promise.all(
+    Array.from({ length: count }, () => seedPerson(t.db, org, { status: 'active' })),
+  );
+  const rows = people.map((userId) => ({ organisationId: org, userId, kind: 'news', key: userId }));
+  await t.db.insert(mailQueue).values(rows);
+  return people;
+};
+const rowOf = async (userId: string) =>
+  (await t.db.select().from(mailQueue).where(eq(mailQueue.userId, userId)))[0];
+const statesOf = async () => (await t.db.select().from(mailQueue)).map(({ state }) => state).sort();
+/** All waits are over, those of the emails and the pauses. */
+const itIsTime = async () => {
+  await t.db.update(mailQueue).set({ sendAt: new Date(0) });
+  await t.db.update(mailQueueTurn).set({ pausedUntil: new Date(0) });
+};
+const queueOf = (mailer: Mailer, news: WriteEmail = write) => ({
+  db: t.db,
+  mailer,
+  writers: { news },
+  log: (entry: LogEntry) => void logged.push(entry),
+});
+const failed = (reason: string, unsure?: true): MailResult => ({
+  outcome: 'failed',
+  reason,
+  ...(unsure && { unsure }),
+});
+
+describe('a round of sending', () => {
+  it('sends what waits once, and logs no address and no text', async () => {
+    const [person] = await queue();
+    const mailer = fakeMailer();
+    await sendWaiting(queueOf(mailer), go);
+    await sendWaiting(queueOf(mailer), go);
+    expect(mailer.sent).toMatchObject([{ to: ADDRESS, subject: person }]);
+    expect(await rowOf(person)).toMatchObject({ state: 'sent' });
+    expect(logged).toEqual([{ level: 'info', msg: 'email sent', kind: 'news', personId: person }]);
+  });
+
+  it('is only so long', async () => {
+    await queue(EMAILS_PER_ROUND + 5);
+    const mailer = fakeMailer();
+    await sendWaiting(queueOf(mailer), go);
+    expect(mailer.sent).toHaveLength(EMAILS_PER_ROUND);
+    await sendWaiting(queueOf(mailer), go);
+    expect(mailer.sent).toHaveLength(EMAILS_PER_ROUND + 5);
+  });
+
+  it('ends when the mail server cannot be reached, and all of it arrives later', async () => {
+    const people = await queue(3);
+    const mailer = fakeMailer(() => failed('ECONNECTION'));
+    await sendWaiting(queueOf(mailer), go);
+    await sendWaiting(queueOf(mailer), go);
+    expect(mailer.sent).toHaveLength(1);
+    expect(await statesOf()).toEqual(['waiting', 'waiting', 'waiting']);
+    const paused = { level: 'error', msg: 'emails paused', reason: 'ECONNECTION', minutes: 1 };
+    expect(logged).toContainEqual(paused);
+    await itIsTime();
+    const back = fakeMailer();
+    await sendWaiting(queueOf(back), go);
+    expect(back.sent.map(({ subject }) => subject).sort()).toEqual([...people].sort());
+  });
+
+  it.each([
+    ['is refused', failed('EENVELOPE 550'), 'waiting'],
+    ['is asked to come later', failed('EENVELOPE 450'), 'waiting'],
+  ])('goes on with the next when one %s', async (_what, result, state) => {
+    await queue(2);
+    let first: string | undefined;
+    const mailer = fakeMailer(({ subject }) => {
+      first ??= subject;
+      return subject === first ? result : { outcome: 'sent' };
+    });
+    await sendWaiting(queueOf(mailer), go);
+    await sendWaiting(queueOf(mailer), go);
+    expect(mailer.sent).toHaveLength(2);
+    expect(await rowOf(first ?? '')).toMatchObject({ state });
+    expect(await statesOf()).toContain('sent');
+  });
+
+  it.each([
+    ['never answers', failed('DEADLINE', true), 1, 39],
+    ['refuses everybody, as after a daily limit', failed('EENVELOPE 550'), 40, 40],
+  ])(
+    'goes on later when the mail server %s, and nobody gets two',
+    async (_what, result, tried, left) => {
+      await queue(40);
+      const broken = fakeMailer(() => result);
+      await sendWaiting(queueOf(broken), go);
+      await sendWaiting(queueOf(broken), go);
+      expect(broken.sent).toHaveLength(tried);
+      expect((await statesOf()).filter((state) => state === 'waiting')).toHaveLength(left);
+      await itIsTime();
+      const works = fakeMailer();
+      await sendWaiting(queueOf(works), go);
+      await sendWaiting(queueOf(works), go);
+      const people = works.sent.map(({ subject }) => subject);
+      expect(new Set(people).size).toBe(left);
+      expect(people).toHaveLength(left);
+    },
+  );
+
+  it('forgets one with nothing to say, and tries again one that could not be written', async () => {
+    const [person] = await queue();
+    const mailer = fakeMailer();
+    const broken = () => Promise.reject(new Error('no'));
+    await sendWaiting(queueOf(mailer, broken), go);
+    expect(await rowOf(person)).toMatchObject({ state: 'waiting', failure: 'NOT_WRITTEN' });
+    await itIsTime();
+    const silent = () => Promise.resolve(undefined);
+    await sendWaiting(queueOf(mailer, silent), go);
+    expect(await rowOf(person)).toBeUndefined();
+    expect(mailer.sent).toEqual([]);
+  });
+
+  it('tries again when the mail settings went away meanwhile', async () => {
+    const [person] = await queue();
+    await sendWaiting(queueOf(noMailer), go);
+    expect(await rowOf(person)).toMatchObject({ state: 'waiting', failure: 'NO_MAIL_SERVER' });
+  });
+});
+
+describe('looking at the queue', () => {
+  it('without a mail server waits only so long for one', async () => {
+    const [person] = await queue();
+    await lookAtMailQueue(queueOf(noMailer), go);
+    expect(await rowOf(person)).toMatchObject({ state: 'waiting', tries: 0 });
+    await t.db.update(mailQueue).set({ giveUpAt: new Date(0) });
+    await t.db.update(mailQueueTurn).set({ pausedSince: new Date(0) });
+    const mailer = fakeMailer();
+    await lookAtMailQueue(queueOf(mailer), go);
+    expect(mailer.sent).toEqual([]);
+    const about = { kind: 'news', personId: person, reason: 'NO_MAIL_SERVER' };
+    expect(logged).toEqual([{ level: 'error', msg: 'email given up', ...about }]);
+  });
+
+  it('logs what a stopped server had taken', async () => {
+    const [person] = await queue();
+    await t.db
+      .update(mailQueue)
+      .set({ state: 'sending', claim: crypto.randomUUID(), sendAt: new Date(0) });
+    await lookAtMailQueue(queueOf(fakeMailer()), go);
+    const about = { kind: 'news', personId: person, reason: 'STOPPED' };
+    expect(logged).toEqual([{ level: 'warn', msg: 'email may not have arrived', ...about }]);
+  });
+
+  it('logs a failure and lives on', async () => {
+    const gone = { ...queueOf(fakeMailer()), db: {} as typeof t.db };
+    await lookAtMailQueue(gone, go);
+    expect(logged).toMatchObject([{ level: 'error', msg: 'mail queue not looked at' }]);
+  });
+
+  it('when stopped, ends the email on its way and takes no other', async () => {
+    await queue(2);
+    let answer: (result: MailResult) => void = () => undefined;
+    let asked: () => void = () => undefined;
+    const isAsked = new Promise<void>((resolve) => (asked = resolve));
+    const mailer: Mailer = {
+      configured: true,
+      send: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+          asked();
+        }),
+    };
+    const stop = startMailQueue(queueOf(mailer));
+    await isAsked;
+    const stopped = stop();
+    answer({ outcome: 'sent' });
+    await stopped;
+    expect(await statesOf()).toEqual(['sent', 'waiting']);
+  });
+});

@@ -1,4 +1,4 @@
-import type { LaunchResponse } from '@open-lms/contracts';
+import type { LaunchResponse, Playback } from '@open-lms/contracts';
 import { mediaAddress, renewPlayback } from '../_client/learner-api';
 import { resumeAt } from './resume-at';
 import type { SessionFlags } from './session-types';
@@ -24,7 +24,7 @@ export interface LoaderHooks {
   /** The player is about to load something else: count the play time up to now. */
   leaving(): void;
   /** What it loads is another file, which nothing was shown of. */
-  replaced(): void;
+  replaced(by: Playback): void;
   /** Settles once the last report is answered: it may still carry the place in the old file. */
   saved(): Promise<unknown>;
 }
@@ -141,7 +141,7 @@ export class VideoLoader {
       later,
       now: Date.now,
       playing: () => this.playing(),
-      move: (next, another) => this.move(mediaAddress(next), another),
+      move: (next, another) => this.move(next, another),
       slow: () => this.hooks.flag({ slow: true }),
       lost: () => {
         this.lostAt ??= Date.now();
@@ -159,15 +159,15 @@ export class VideoLoader {
     this.video.defaultPlaybackRate = this.video.playbackRate;
   }
 
-  private move(address: string, another: boolean): void {
+  private move(next: Playback, another: boolean): void {
     this.hooks.leaving();
     this.holdPlace();
     if (another) {
-      this.hooks.replaced();
+      this.hooks.replaced(next);
       this.restartAt = 0;
     }
     this.hooks.flag({ broken: null });
-    this.video.src = address;
+    this.video.src = mediaAddress(next);
     this.watchLoading();
   }
 

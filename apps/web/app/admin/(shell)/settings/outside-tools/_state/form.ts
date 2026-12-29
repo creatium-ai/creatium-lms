@@ -1,4 +1,6 @@
-import { LtiToolChange, LtiToolInput, type LtiField } from '@open-lms/contracts';
+import { LTI_FIELDS, LtiToolChange, LtiToolInput, type LtiField } from '@open-lms/contracts';
+import { fieldsToSend } from '../../../../_form/fields-to-send';
+import { fitsLines, linesOf as customLines, readCustom } from './custom';
 import type { OutsideTool } from './tool';
 
 export type KeyKind = LtiToolInput['key']['kind'];
@@ -13,11 +15,13 @@ export interface ToolValues {
   keyKind: KeyKind;
   keyUrl: string;
   keyText: string;
+  /** One name=value on each line. */
+  custom: string;
   allowedFields: readonly LtiField[];
 }
 
 /** The fields something can be wrong with, in the order they are on the page. */
-export const TOOL_FIELDS = [
+const PLAIN_FIELDS = [
   'name',
   'loginUrl',
   'targetLinkUri',
@@ -25,6 +29,9 @@ export const TOOL_FIELDS = [
   'keyUrl',
   'keyText',
 ] as const;
+export const TOOL_FIELDS = [...PLAIN_FIELDS, 'custom'] as const;
+/** The fields that say the same whatever is wrong with them. */
+export type PlainField = (typeof PLAIN_FIELDS)[number];
 export type ToolField = (typeof TOOL_FIELDS)[number];
 
 const EMPTY: ToolValues = {
@@ -35,8 +42,12 @@ const EMPTY: ToolValues = {
   keyKind: 'jwks_url',
   keyUrl: '',
   keyText: '',
+  custom: '',
   allowedFields: [],
 };
+
+const shownCustom = (tool: OutsideTool | null): string =>
+  tool && fitsLines(tool.custom) ? customLines(tool.custom) : '';
 
 export function valuesOf(tool: OutsideTool | null): ToolValues {
   if (tool === null) {
@@ -50,6 +61,7 @@ export function valuesOf(tool: OutsideTool | null): ToolValues {
     keyKind: tool.keyUrl === null ? 'public_key' : 'jwks_url',
     keyUrl: tool.keyUrl ?? '',
     keyText: '',
+    custom: shownCustom(tool),
     allowedFields: tool.allowedFields,
   };
 }
@@ -75,44 +87,82 @@ const keyOf = ({ keyKind, keyUrl, keyText }: ToolValues) =>
     ? { kind: keyKind, url: keyUrl.trim() }
     : { kind: keyKind, key: keyText.trim() };
 
-function bodyOf(values: ToolValues, tool: OutsideTool | null) {
+function bodyOf(values: ToolValues) {
   const launch = values.targetLinkUri.trim();
   const redirects = linesOf(values.redirectUris);
+  const custom = readCustom(values.custom);
   return {
-    name: values.name,
+    name: values.name.trim(),
     loginUrl: values.loginUrl.trim(),
     targetLinkUri: launch,
     redirectUris: redirects.length > 0 ? redirects : [launch],
-    allowedFields: [...values.allowedFields],
-    ...(keepsKey(values, tool) ? {} : { key: keyOf(values) }),
+    // In one order, so that ticking a box twice is no change.
+    allowedFields: LTI_FIELDS.filter((field) => values.allowedFields.includes(field)),
+    key: keyOf(values),
+    ...(custom.ok ? { custom: custom.custom } : {}),
   };
 }
 
-const KEY_FIELDS: Readonly<Record<string, ToolField>> = {
+/**
+ * Only what this form changed, so nobody else's change is undone, and what the box of the custom
+ * parameters cannot show is never lost. `tried` was sent and got no answer, so it may be saved.
+ */
+function changedOf(values: ToolValues, tool: OutsideTool, tried: readonly ToolValues[]) {
+  const body: Partial<ReturnType<typeof bodyOf>> = bodyOf(values);
+  const fields = fieldsToSend(body, bodyOf(valuesOf(tool)), tried.map(bodyOf)).filter(
+    (field) => !(field === 'key' && keepsKey(values, tool)),
+  );
+  return Object.fromEntries(fields.map((field) => [field, body[field]]));
+}
+
+const KEY_FIELDS: Readonly<Record<string, PlainField>> = {
   'key.url': 'keyUrl',
   'key.key': 'keyText',
 };
 
-/** The fields that paths such as `body.loginUrl`, `redirectUris.0` or `key.url` are about. */
-export function fieldsOf(paths: readonly string[]): ToolField[] {
+/**
+ * The fields that paths such as `body.loginUrl`, `redirectUris.0` or `key.url` are about. The box
+ * of the custom parameters is not among them: it can only point at a line it finds wrong itself.
+ */
+export function fieldsOf(paths: readonly string[]): PlainField[] {
   const named = paths.map((path) => {
     const plain = path.replace(/^body\./, '');
     return KEY_FIELDS[plain] ?? plain.split('.')[0];
   });
-  return TOOL_FIELDS.filter((field) => named.includes(field));
+  return PLAIN_FIELDS.filter((field) => named.includes(field));
 }
 
 export type ToolCheck =
   { ok: true; body: LtiToolInput | LtiToolChange } | { ok: false; fields: ToolField[] };
 
-/** The form by the rules the API uses. */
-export function checkTool(values: ToolValues, tool: OutsideTool | null): ToolCheck {
-  const checked = (tool ? LtiToolChange : LtiToolInput).safeParse(bodyOf(values, tool));
-  if (checked.success) {
+function wrongFields(
+  { redirectUris }: ToolValues,
+  issues: readonly { path: readonly PropertyKey[] }[],
+): PlainField[] {
+  const fields = fieldsOf(issues.map(({ path }) => path.join('.')));
+  const copied = redirectUris.trim() === '';
+  // A redirect address that was left empty is the launch address, and only that one is wrong.
+  return fields.filter((field) => !(copied && field === 'redirectUris'));
+}
+
+/** The API takes no empty change, and the form may have none. */
+const readChange = (body: object) =>
+  Object.keys(body).length === 0
+    ? { success: true as const, data: {}, error: undefined }
+    : LtiToolChange.safeParse(body);
+
+/** The form by the rules the API uses. Of a tool that is there only the changes; empty for none. */
+export function checkTool(
+  values: ToolValues,
+  tool: OutsideTool | null,
+  tried: readonly ToolValues[] = [],
+): ToolCheck {
+  const body = tool ? changedOf(values, tool, tried) : bodyOf(values);
+  const isCustomRight = readCustom(values.custom).ok;
+  const checked = tool ? readChange(body) : LtiToolInput.safeParse(body);
+  if (checked.success && isCustomRight) {
     return { ok: true, body: checked.data };
   }
-  const fields = fieldsOf(checked.error.issues.map(({ path }) => path.join('.')));
-  const copied = values.redirectUris.trim() === '';
-  // A redirect address that was left empty is the launch address, and only that one is wrong.
-  return { ok: false, fields: fields.filter((field) => !(copied && field === 'redirectUris')) };
+  const plain = wrongFields(values, checked.error?.issues ?? []);
+  return { ok: false, fields: isCustomRight ? plain : [...plain, 'custom'] };
 }

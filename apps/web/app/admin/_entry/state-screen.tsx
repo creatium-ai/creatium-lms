@@ -5,6 +5,7 @@ import { companySignUp } from '../../_api/company';
 import { firstAdminState } from '../../_api/first-admin';
 import { loadMe } from '../../_api/me';
 import { readMySignIn } from '../../_api/my-sign-in';
+import { offersGoogle } from '../../_auth/google';
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
 import { createFirstAdminAction } from '../_first-admin/create-action';
@@ -12,6 +13,7 @@ import { FirstAdmin } from '../_first-admin/FirstAdmin';
 import type { AdminState } from '../_guard/decide';
 import { PRODUCT_NAME } from '../_ui/brand';
 import { StateScreen } from '../_ui/StateCard';
+import { OrganizationIcon } from '../../_brand/TabIcon';
 import type { EntryBrand } from './BrandName';
 import { OwnCode } from './OwnCode';
 import { countMyCodeAction } from './own-code-action';
@@ -36,7 +38,11 @@ export async function firstAdminScreen(): Promise<ReactNode> {
 }
 
 /** The page a signed-out person gets in place of any other: the learner's, or the admin's. */
-export async function signInPage(learner: boolean, brand = entryBrand()): Promise<ReactNode> {
+export async function signInPage(
+  learner: boolean,
+  brand = entryBrand(),
+  { ownSignIn = false }: { ownSignIn?: boolean } = {},
+): Promise<ReactNode> {
   const first = await firstAdminScreen();
   if (first !== null) {
     return first;
@@ -44,14 +50,24 @@ export async function signInPage(learner: boolean, brand = entryBrand()): Promis
   // Not awaited: a slow sign-in server must not hold up the page.
   const ways = keptSignInWays();
   return (
-    <SignIn
-      brand={brand}
-      path={SIGN_IN_PATH}
-      learner={learner}
-      companies={companySignUp()}
-      own={signInWords()}
-      ways={ways}
-    />
+    <>
+      {brand.icon !== undefined && (
+        <OrganizationIcon
+          key={brand.icon ?? brand.picture}
+          icon={brand.icon}
+          logo={brand.picture}
+        />
+      )}
+      <SignIn
+        brand={brand}
+        path={SIGN_IN_PATH}
+        learner={learner}
+        companies={companySignUp()}
+        own={signInWords()}
+        ways={ways}
+        google={ownSignIn ? Promise.resolve(false) : offersGoogle()}
+      />
+    </>
   );
 }
 

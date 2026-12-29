@@ -9,7 +9,7 @@ export const MAIN_ID = 'learner-main';
 
 export const coursePath = (courseId: string): string => `${MY_COURSES_PATH}/${courseId}`;
 
-/** The home, open on one course. The choice is only in the address: nothing is saved. */
+/** The home, open on one course. Opening it saves nothing: only a pick does. */
 export const homeCoursePath = (courseId: string): string =>
   `${LEARNER_HOME}?${ACTIVE_COURSE}=${encodeURIComponent(courseId)}`;
 

@@ -18,12 +18,15 @@ export interface MailWords extends MailHead {
   footer: string[];
 }
 
-export interface InviteWords extends MailWords {
+export interface ButtonWords extends MailWords {
   button: string;
-  signIn: string;
-  expires: string;
   /** For a button that does nothing: a question, and the words that are the link. */
   fallback: { question: string; link: string };
+}
+
+export interface InviteWords extends ButtonWords {
+  signIn: string;
+  expires: string;
 }
 
 export interface InviteColours {
@@ -38,8 +41,9 @@ export interface InviteColours {
   accentOnDark: string;
 }
 
-export interface InviteLinks {
-  inviteUrl: string;
+export interface MailLinks {
+  /** Where the button leads. */
+  url: string;
   logoUrl?: string;
 }
 
@@ -48,8 +52,8 @@ const FONT = `font-family:${MAIL_FONT};`;
 // A name or an address can be one long word; the second rule is for programs without the first.
 const WRAP = 'overflow-wrap:anywhere;word-break:break-word;';
 const BODY_TYPE = `${FONT}font-size:18px;line-height:28px;color:${T.ink};${WRAP}`;
-const DETAIL_TYPE = `${FONT}font-size:16px;line-height:25px;color:${T.ink};${WRAP}`;
-const HELPER_TYPE = `${FONT}font-size:14px;line-height:22px;color:${T.muted};${WRAP}`;
+export const DETAIL_TYPE = `${FONT}font-size:16px;line-height:25px;color:${T.ink};${WRAP}`;
+export const HELPER_TYPE = `${FONT}font-size:14px;line-height:22px;color:${T.muted};${WRAP}`;
 const FOOTER_TYPE = `${FONT}font-size:13px;line-height:20px;color:${T.muted};${WRAP}`;
 
 // Mail programs ignore most of a style sheet; this part only repaints: under the pointer, on
@@ -91,7 +95,7 @@ const details = ({ details: lines }: MailWords): string[] =>
   });
 
 // An anchor in a one-cell table: the fill and the corners survive programs that drop padding.
-function button(label: string, colours: InviteColours, url: string): string {
+export function button(label: string, colours: InviteColours, url: string): string {
   const link = `${FONT}display:inline-block;padding:14px 22px;font-size:16px;font-weight:600;line-height:1;color:${colours.onButton};text-decoration:none;border-radius:6px`;
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 32px"><tr>
 <td bgcolor="${colours.button}" style="background:${colours.button};border-radius:6px"><a href="${escapeHtml(url)}" class="button" style="${link}">${escapeHtml(label)}</a></td>
@@ -99,12 +103,12 @@ function button(label: string, colours: InviteColours, url: string): string {
 }
 
 // The words are the link: an address is long, and says nothing to whoever reads it.
-function helper(words: InviteWords, colours: InviteColours, inviteUrl: string): string {
+function helper(hints: string[], words: ButtonWords, colours: InviteColours, url: string): string {
   const line = (html: string) => `<p class="muted" style="${HELPER_TYPE}margin:0">${html}</p>`;
-  const link = `<a href="${escapeHtml(inviteUrl)}" class="accent" style="color:${colours.accent};font-weight:600;text-decoration:underline">${escapeHtml(words.fallback.link)}</a>`;
-  return `${line(escapeHtml(words.signIn))}
-${line(escapeHtml(words.expires))}
-${line(`${escapeHtml(words.fallback.question)} ${link}`)}`;
+  const link = `<a href="${escapeHtml(url)}" class="accent" style="color:${colours.accent};font-weight:600;text-decoration:underline">${escapeHtml(words.fallback.link)}</a>`;
+  return [...hints.map(escapeHtml), `${escapeHtml(words.fallback.question)} ${link}`]
+    .map(line)
+    .join('\n');
 }
 
 export const mailFooter = (lines: string[]): string =>
@@ -124,20 +128,28 @@ ${styles(colours)}
 const preheader = (words: MailHead): string =>
   `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${escapeHtml(words.preheader)}</div>`;
 
-export function inviteHtml(words: InviteWords, colours: InviteColours, links: InviteLinks): string {
-  return layout(
+/** A mail with one button. `hints` are small lines right under it. */
+export const buttonHtml = (
+  words: ButtonWords,
+  colours: InviteColours,
+  { url, logoUrl }: MailLinks,
+  hints: string[] = [],
+): string =>
+  layout(
     words,
     colours,
-    [button(words.button, colours, links.inviteUrl), helper(words, colours, links.inviteUrl)],
-    links.logoUrl,
+    [button(words.button, colours, url), helper(hints, words, colours, url)],
+    logoUrl,
   );
-}
+
+export const inviteHtml = (words: InviteWords, colours: InviteColours, links: MailLinks): string =>
+  buttonHtml(words, colours, links, [words.signIn, words.expires]);
 
 /** The same layout for a note, without a button. */
 export const noticeHtml = (words: MailWords, colours: InviteColours): string =>
   layout(words, colours, []);
 
-function layout(
+export function layout(
   words: MailWords,
   colours: InviteColours,
   actions: string[],
