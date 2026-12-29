@@ -6,7 +6,8 @@ export const LEAD =
 export const SETUP =
   'Joining needs a company address, email delivery and local sign-in by email code. Ask the person who runs your LMS to check the setup.';
 export const DNS =
-  'To prove you control each domain, add a DNS TXT record at _lms-join followed by the domain, such as _lms-join.example.org. Use this value for each record.';
+  'To prove you control each domain, add a DNS TXT record with the value below. Its name is _lms-join, a period and the domain, such as';
+export const RECORD = '_lms-join.example.org';
 export const HINT = `Enter up to ${MAX_JOIN_DOMAINS} domains, one per line. List subdomains separately. Public email services are not allowed.`;
 export const EFFECT =
   'Changes cancel unused join codes. Turning this off keeps your domains reserved. Remove a domain to release it.';

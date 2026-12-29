@@ -76,8 +76,12 @@ function DomainFields({ form }: { form: ReturnType<typeof useDomains> }) {
         readOnly={busy}
         onChange={(event) => edit(event.target.value)}
       />
-      <Lead>{C.DNS}</Lead>
-      <Copyable label="TXT value" value={settings.proof} copy="Copy TXT value" />
+      <Lead>
+        {C.DNS} <S.Whole>{C.RECORD}</S.Whole>.
+      </Lead>
+      <S.Proof>
+        <Copyable label="TXT value" value={settings.proof} copy="Copy TXT value" />
+      </S.Proof>
       <Lead>{C.EFFECT}</Lead>
     </>
   );

@@ -152,3 +152,9 @@ export const Prose = styled('div')(({ theme }) => ({
   '& p': { margin: 0 },
   '& a': { color: theme.maker.text.link, textUnderlineOffset: 3 },
 }));
+
+/** A name to type elsewhere. A line break after its hyphen would look like a part of it. */
+export const Whole = styled('span')({ whiteSpace: 'nowrap' });
+
+/** One long value: its lines fill up instead of ending after the first hyphen. */
+export const Proof = styled('div')({ minWidth: 0, wordBreak: 'break-all' });

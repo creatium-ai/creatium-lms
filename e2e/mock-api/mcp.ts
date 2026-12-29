@@ -21,7 +21,7 @@ export interface McpControl extends Pick<McpSettings, 'serverEnabled'> {
 const servers = new Map<string, McpControl>();
 
 // People in the same organisation share changes within one test run.
-function organisationKey(token: string) {
+export function organisationKey(token: string) {
   const [name, run] = token.split('~');
   return PEOPLE[name as keyof typeof PEOPLE].organisationId + '~' + (run ?? '');
 }
