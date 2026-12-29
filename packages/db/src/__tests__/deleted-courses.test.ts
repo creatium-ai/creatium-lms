@@ -53,7 +53,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/hold.ts holdPages',
   ],
   'the destination is held and checked by holdForItems before writing an attachment': [
-    'library/attach-package.ts attachEntry',
+    'library/attach-package.ts attachEntries',
   ],
   'the package belongs to a library item, independently of any course': [
     'library/attach-package.ts entriesOf',
