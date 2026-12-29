@@ -87,6 +87,8 @@ describe.skipIf(!url)(
       const save = async (on: Database, revision: number, pictures: string[]) => {
         const page = { doc: pageDoc('Now', pictures), pictureIds: pictures };
         expect(await savePage(on, org, { id, revision }, page)).toMatchObject({ status: 'saved' });
+        // An earlier version would keep the picture too. Only the pages count here.
+        await on.delete(lessonPageVersions).where(eq(lessonPageVersions.pageId, id));
       };
       return { courseId, id, save };
     }
