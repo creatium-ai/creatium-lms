@@ -43,6 +43,8 @@ export const ownFields = pgTable(
   (t) => [
     // Target for keys that tie a row to a field of its own company and of the right kind.
     unique('own_fields_id_organisation_id_kind_unique').on(t.id, t.organisationId, t.kind),
+    // The same for a value, which also has to be about the same and just as unique.
+    unique('own_fields_value_target').on(t.id, t.organisationId, t.about, t.kind, t.isUnique),
     uniqueIndex('own_fields_org_about_lower_name').on(
       t.organisationId,
       t.about,
