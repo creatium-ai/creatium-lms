@@ -40,8 +40,8 @@ export function createPerson(
 export async function insertPerson(
   tx: Transaction,
   actor: AuditActor,
-  given: (NewPerson & { id?: string }) | ScimAttributes,
-  action: 'person.created' | 'person.joined_by_domain' = 'person.created',
+  given: NewPerson | ScimAttributes,
+  joined?: { id: string },
 ) {
   const sync =
     'userName' in given
@@ -58,7 +58,7 @@ export async function insertPerson(
   const [row] = await tx
     .insert(users)
     .values({
-      id: 'id' in given ? given.id : undefined,
+      id: joined?.id,
       organisationId: actor.organisationId,
       email: sql`lower(${given.email})`,
       displayName: given.displayName,
@@ -72,7 +72,7 @@ export async function insertPerson(
   }
   if (row) {
     await recordAudit(tx, actor, {
-      action,
+      action: joined ? 'person.joined_by_domain' : 'person.created',
       targetId: row.id,
       details: {},
     });

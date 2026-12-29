@@ -76,8 +76,7 @@ async function addLearner(tx: Transaction, newcomer: Newcomer): Promise<Outcome>
   if (!(await newcomer.provision({ organisationId, email, personId: id, mayReuseAccount }))) {
     return 'unavailable';
   }
-  const given = { id, email, displayName };
-  const row = await insertPerson(tx, nobodyIn(organisationId), given, 'person.joined_by_domain');
+  const row = await insertPerson(tx, nobodyIn(organisationId), { email, displayName }, { id });
   if (!row) {
     return knownHere(tx, newcomer);
   }

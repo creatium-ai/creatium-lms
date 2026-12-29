@@ -73,6 +73,12 @@ describe.skipIf(!url)('domain joining while another request holds the company', 
     expect(provision).toHaveBeenCalledTimes(1);
   });
 
+  it('spends both codes of one address when they arrive at once', async () => {
+    const answers = await race(await start('sam'), await start('sam'));
+    expect(answers.map((answer) => answer?.outcome).sort()).toEqual(['created', undefined]);
+    expect(await count()).toBe(1);
+  });
+
   it('gives the last seat to one of two employees', async () => {
     vi.stubEnv('COMPANY_MAX_PEOPLE', '1');
     const answers = await race(await start('sam'), await start('alex'));
