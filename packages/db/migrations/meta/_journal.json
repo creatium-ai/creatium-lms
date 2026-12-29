@@ -680,6 +680,13 @@
       "when": 1798554258729,
       "tag": "0098_lesson_files",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798558324207,
+      "tag": "0099_own_field_values",
+      "breakpoints": true
     }
   ]
 }

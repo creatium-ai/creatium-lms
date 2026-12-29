@@ -94,10 +94,16 @@ const requests: Record<string, With | With[]> = {
     () => '/people',
     () => ({ email: 'new@example.test', displayName: 'New' }),
   ),
-  'PATCH /people/:id': at(
-    (a) => `/people/${a.person}`,
-    () => ({ displayName: 'New' }),
-  ),
+  'PATCH /people/:id': [
+    at(
+      (a) => `/people/${a.person}`,
+      () => ({ displayName: 'New' }),
+    ),
+    at(
+      (a) => `/people/${a.person}`,
+      (a) => ({ ownFields: [{ id: a.ownField, value: a.ownOption }] }),
+    ),
+  ],
   'POST /people/:id/deactivate': at((a) => `/people/${a.person}/deactivate`),
   'POST /people/:id/reactivate': at((a) => `/people/${a.person}/reactivate`),
   'PUT /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
