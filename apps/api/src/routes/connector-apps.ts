@@ -39,21 +39,24 @@ const unknownApp = (name: string) =>
     { path: 'app', message: 'Check the client ID and the client secret' },
   ]);
 
-const usedBy = (app: ConnectorApp | undefined): ConnectorAppState['uses'] => {
-  if (!app) {
-    return null;
-  }
-  return app.clientId === null ? 'ready_made' : 'own';
+type Saved = Omit<ConnectorAppState, 'provider' | 'name' | 'returnUrl' | 'readyMade'>;
+
+const NONE_SAVED: Saved = {
+  clientId: null,
+  uses: null,
+  savedAt: null,
+  people: 0,
+  lastSyncedAt: null,
+  refused: false,
 };
 
-// What there is to say of a provider's app, or of none.
-const savedOf = (app: ConnectorApp | undefined) => ({
-  clientId: app?.clientId ?? null,
-  uses: usedBy(app),
-  savedAt: app?.savedAt.toISOString() ?? null,
-  people: app?.people ?? 0,
-  lastSyncedAt: app?.lastSyncedAt?.toISOString() ?? null,
-  refused: app?.refused ?? false,
+const savedOf = ({ clientId, savedAt, people, lastSyncedAt, refused }: ConnectorApp): Saved => ({
+  clientId,
+  uses: clientId === null ? 'ready_made' : 'own',
+  savedAt: savedAt.toISOString(),
+  people,
+  lastSyncedAt: lastSyncedAt?.toISOString() ?? null,
+  refused,
 });
 
 function registerList(api: Api, db: () => Database, { personal }: Connectors): void {
@@ -65,13 +68,12 @@ function registerList(api: Api, db: () => Database, { personal }: Connectors): v
     handler: async ({ principal }) => {
       const saved = await listApps(db(), principal.organisationId);
       const { providers = [], returnUrl = '', readyMade } = personal ?? {};
-      const items = providers.map(({ id, name }) => ({
-        provider: id,
-        name,
-        returnUrl,
-        readyMade: readyMade?.has(id) ?? false,
-        ...savedOf(saved.find(({ provider }) => provider === id)),
-      }));
+      const items = providers.map(({ id, name }) => {
+        const app = saved.find(({ provider }) => provider === id);
+        const isReadyMade = readyMade?.has(id) ?? false;
+        const about = app ? savedOf(app) : NONE_SAVED;
+        return { provider: id, name, returnUrl, readyMade: isReadyMade, ...about };
+      });
       return { items };
     },
   });
