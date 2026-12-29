@@ -11,6 +11,7 @@ import { applyChange } from '../../changes';
 import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../../draft';
 import { EDITOR_COPY, ITEM_ERRORS } from '../../editor-copy';
 import { LessonsInOrder } from '../../lessons-in-order';
+import { forgetOldPage, markOld } from '../../../../../../_update/old-page';
 import { ModulesEditor } from '../../ModulesEditor';
 import { ADD_COPY as C, ADD_TOOL, ROW, TITLE } from '../add-copy';
 
@@ -165,6 +166,19 @@ describe('adding a lesson in an outside tool', () => {
 });
 
 describe('where there is no tool to choose', () => {
+  it('skips the automatic focus check on an old page', async () => {
+    answers({ kind: 'none', settings: SETTINGS });
+    await openTool();
+    await screen.findByText(T.noneYet);
+    markOld();
+    try {
+      fireEvent.focus(window);
+      expect(api.lessonToolsAction).toHaveBeenCalledTimes(1);
+    } finally {
+      forgetOldPage();
+    }
+  });
+
   it('leads to Settings, in a tab of its own, for who may add one', async () => {
     answers({ kind: 'none', settings: SETTINGS });
     await openTool();

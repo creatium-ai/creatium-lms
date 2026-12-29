@@ -56,6 +56,7 @@ const OUTCOME_TEXT: Readonly<Record<EnrolOutcome, string>> = {
   gone: 'the person or the course no longer exists.',
   forbidden: 'you can no longer enroll people. Your roles may have changed.',
   signed_out: 'your session has ended. Reload the page to sign in again.',
+  not_enrolled: 'not enrolled because the LMS was updated.',
   unreachable: 'the LMS could not be reached, so this may not have been saved.',
   failed: 'something went wrong on our side.',
 };
