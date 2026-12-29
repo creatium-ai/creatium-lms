@@ -3,6 +3,7 @@
 import { PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { PageStack } from '../../../_ui/parts';
 import type { SectionMessage } from '../_course/section-parts';
 import { AddButton, Adding } from './Adding';
@@ -36,7 +37,12 @@ function useScreen(view: LibraryView) {
     }
   };
   const onStart = () => setSaid(null);
-  const adding = useAdding({ shown: view, onStart, onAdded, onChanged: router.refresh });
+  const adding = useAdding({
+    shown: view,
+    onStart,
+    onAdded,
+    onChanged: () => refreshAfterChange(router),
+  });
   // A page has no form: changing it is writing it.
   const ask: AskItem = (kind, item) => {
     setSaid(null);

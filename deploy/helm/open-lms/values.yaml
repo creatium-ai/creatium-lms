@@ -43,6 +43,14 @@ keycloakSession:
 # redirect address of the lms-web client. Empty uses the first ingress.web host. Set it when
 # TLS ends in front of the ingress. Without either, the web app has no sign-in.
 webUrl: ''
+# Staging web only. See docs/desktop-test-download.md.
+desktopTest:
+  LMS_DEPLOYMENT_TIER: ''
+  DESKTOP_TEST_ORIGIN: ''
+  DESKTOP_TEST_ENABLED: 'false'
+  DESKTOP_TEST_FILE: ''
+  DESKTOP_TEST_NAME: ''
+  DESKTOP_TEST_VERSION: ''
 # Private realm URL for the web app's token requests. Empty uses config.OIDC_ISSUER.
 webInternalIssuer: ''
 
@@ -55,6 +63,7 @@ config:
   COMPANY_MAX_PEOPLE: '' # Active and invited people.
   COMPANY_MAX_STORAGE_MB: '' # All uploaded files, in units of 1,048,576 bytes.
   VIDEO_MAX_BYTES: '' # Largest uploaded video in bytes. Empty means 20 GiB.
+  LESSON_FILE_MAX_MB: '' # Largest PDF, Word file or slide deck in MB, up to 1024. Empty means 100.
   OIDC_ISSUER: https://id.example.com/realms/lms # Must match the token issuer.
   OIDC_JWKS_URL: '' # Empty enables discovery, or specify a private certs URL.
   OIDC_AUDIENCE: lms-web # Client or audience expected in access tokens.
@@ -68,11 +77,15 @@ config:
   # COMPANY_SIGN_UP_MAX_COMPANIES: '200' # Stops new companies at this total. Empty means no cap.
   # COMPANY_SIGN_UP_MAILS_TOTAL: '100' # Most sign-up emails every 15 minutes, for each API process.
   CONNECTORS_ENABLED: 'false' # Quoted. When true, put CONNECTOR_SECRETS_KEY in the API Secret.
-  # CONNECTOR_RETURN_URL: https://lms.example.com/connections/return # Lets people connect their own accounts.
+  # CONNECTOR_RETURN_URL: https://lms.example.com/connections/return # Unset, LMS_WEB_URL with this path.
   # SCORM_CONTENT_ORIGIN: https://*.lms-content.example.net # Turns SCORM courses on. See docs/deploy.md.
   # LMS_WEB_URL: https://lms.example.com # Invite links start with it. Only it may show SCORM courses.
   # Left out, the API gets the web app's address: webUrl above, or the first ingress.web host.
   # SCORM_MAX_DATA_MB: '10' # Most data one attempt at a SCORM course may keep, 1 to 100.
+  # Signed desktop downloads are off until all three values are set. See docs/desktop-downloads.md.
+  # DESKTOP_DOWNLOADS_URL: ''
+  # DESKTOP_RELEASE: '' # Signed release.json as a quoted string.
+  # DESKTOP_PUBLIC_KEY: '' # Publisher's public verification key.
   # SCIM_BASE_URL: https://lms.example.com/scim/v2 # Where a directory syncs accounts. See docs/scim.md.
   # SMTP_HOST: smtp.example.org # With SMTP_PORT and MAIL_FROM, turns invite emails on.
   # SMTP_PORT: '587' # Quoted. 465 uses TLS from the first byte, other ports upgrade with STARTTLS.
@@ -100,15 +113,16 @@ config:
 # Pass the file with --set-file sampleCourses=sample-courses.json. See docs/deploy.md.
 sampleCourses: ''
 
-# What learners see. These reach the web pods as LMS_NAME, LMS_LOGO*, LMS_SIGN_IN_*,
+# What learners see. These reach the web pods as LMS_NAME, LMS_LOGO*, LMS_ICON, LMS_SIGN_IN_*,
 # LEARNER_THEME and LMS_COACH_*. The API gets LMS_NAME too, to name the MCP connector.
 learner:
   name: '' # Your organisation's name, in the menu, footer and browser tab. Empty shows the company's.
   logo: '' # The https address of a logo picture, shown in place of the name.
+  icon: '' # Browser tab icon. Give Keycloak the same LMS_ICON.
   logoOnLight: '' # The same logo for light pages: the admin's sign-in and setup.
   frontPage: # A page about this LMS at the bare address, for visitors. See docs/learner-themes.md.
     enabled: false # Off: the bare address leads to sign-in.
-    mark: '' # The https address of a small logo, for the browser tab. Empty shows a book.
+    mark: '' # The https address of a small logo, for the browser tab. Empty uses the installation icon.
     link: '' # The https address of your own website, for the footer.
     hostedPrice: '' # What you charge to run it, as in '$3 per learner per year'. Empty says no price.
   signInTitle: '' # The heading of the sign-in page. Empty shows the usual one.
@@ -118,6 +132,10 @@ learner:
     name: ''
     image: '' # The https address of its picture. Empty shows the first letter of the name.
   theme: '' # The look of the learner pages until an admin picks one: atlas, paper or studio. Empty is atlas. See docs/learner-themes.md.
+
+# Seconds an API or web pod may take to end. It goes on answering for the first 5, until no new
+# requests reach it, and then ends what it has begun. See docs/deploy.md#when-a-server-stops.
+terminationGracePeriodSeconds: 65
 
 # Shared scheduling rules. Each selector is scoped to its own release and app.
 # Use [] to disable spreading or DoNotSchedule for hard placement requirements.

@@ -20,6 +20,8 @@ export const Mini = styled('div')({
   [PHONE]: { '[data-side] &': { border: 0 } },
 });
 
+const PHONE_BAR = 40;
+
 export const Bar = styled('div')({
   flex: 'none',
   display: 'grid',
@@ -33,15 +35,16 @@ export const Bar = styled('div')({
     justifySelf: 'end',
     width: 32,
     height: 32,
-    background: SETUP.gold,
-    color: SETUP.goldInk,
+    background: 'var(--accent)',
+    color: 'var(--on-accent)',
     fontSize: 13,
     fontWeight: 500,
   },
   [PHONE]: {
     height: 52,
     padding: '0 16px',
-    '[data-side] &': { display: 'none' },
+    '[data-side] &': { height: PHONE_BAR, padding: '0 12px' },
+    '[data-side] &&& > :last-child': { width: 28, height: 28 },
     '[data-large] &': { gridTemplateColumns: 'minmax(0, 1fr) auto' },
   },
 });
@@ -58,6 +61,7 @@ export const Company = styled('span')({
   letterSpacing: '-0.03em',
   color: 'var(--word)',
   '& img': { display: 'block', maxHeight: 28, maxWidth: 140, objectFit: 'contain' },
+  [PHONE]: { '[data-side] & img': { maxHeight: 22, maxWidth: 110 } },
 });
 
 export const Menu = styled('span')({
@@ -136,5 +140,15 @@ export const Corner = styled('div')({
   position: 'absolute',
   top: 74,
   right: 24,
-  [PHONE]: { '[data-side] &': { top: 10, right: 10 } },
+  [PHONE]: {
+    '[data-side] &': { top: PHONE_BAR + 10, left: 10, right: 'auto' },
+    '& button': {
+      width: 44,
+      height: 44,
+      padding: 0,
+      justifyContent: 'center',
+      gap: 0,
+      fontSize: 0,
+    },
+  },
 });

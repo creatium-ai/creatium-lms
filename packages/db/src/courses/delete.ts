@@ -59,7 +59,7 @@ export const deleteCourse = (
 ): Promise<DeleteSeenResult> =>
   db.transaction(async (tx) => {
     // An enrolment asks for a share of the course, so none is written between this and the end.
-    const course = await holdForItems(tx, actor.organisationId, id);
+    const course = await holdForItems(tx, actor.organisationId, id, 'update');
     if (!course) {
       return 'not_found';
     }

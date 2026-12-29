@@ -6,7 +6,13 @@ import {
   CreatiumKeyBody,
   CreatiumSettings,
 } from '@open-lms/contracts';
-import { findCreatiumKey, removeCreatiumKey, saveCreatiumKey, type Database } from '@open-lms/db';
+import {
+  aiKeyMoved,
+  findCreatiumKey,
+  removeCreatiumKey,
+  saveCreatiumKey,
+  type Database,
+} from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
@@ -79,8 +85,16 @@ function registerKey(api: Api, db: GetDb, creatium: Creatium): void {
   });
 }
 
-async function savedKey(db: Database, box: SecretBox, organisationId: string): Promise<string> {
+async function savedKey(
+  db: Database,
+  box: SecretBox,
+  organisationId: string,
+  seenChangedAt?: string,
+): Promise<string> {
   const saved = await findCreatiumKey(db, organisationId);
+  if (aiKeyMoved(saved, seenOf({ savedAt: seenChangedAt }))) {
+    throw keyMoved();
+  }
   const key = saved && box.open(saved, creatiumOwner(organisationId));
   if (key === undefined) {
     const message = 'Give the key';
@@ -114,7 +128,8 @@ function registerCheck(api: Api, db: GetDb, creatium: Creatium): void {
     errors: ['conflict'],
     handler: async ({ principal, body, log }) => {
       const box = boxOf(creatium);
-      const key = body.key ?? (await savedKey(db(), box, principal.organisationId));
+      const key =
+        body.key ?? (await savedKey(db(), box, principal.organisationId, body.seenChangedAt));
       const { address, fetch } = creatium;
       return resultOf(readCreatium('/auth/me', { address, key, timeoutMs: CHECK_MS, fetch }), log);
     },

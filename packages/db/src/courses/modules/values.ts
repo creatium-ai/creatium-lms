@@ -1,3 +1,4 @@
+import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
 import {
   linkColumns,
@@ -13,28 +14,59 @@ export type CourseModuleRow = typeof schema.courseModules.$inferSelect;
 export type CourseItemRow = typeof schema.courseItems.$inferSelect;
 export type CourseItemKindName = CourseItemRow['kind'];
 
-/** What an item plays. An uploaded video is still for whole courses only. */
+/** What an item plays. */
 export type ItemContentValues = Omit<PlacedContent, 'kind'> &
-  LinkShown & {
+  LinkShown &
+  Selection & {
     kind: CourseItemKindName;
     /** A page has one, and a SCORM package can: what is written around it. */
     pageId?: string | null;
+    /** Only an uploaded PDF, Word file or slide deck has one, and no address. */
+    fileId?: string | null;
+    /** Only an uploaded video has one, and no address. */
+    videoId?: string | null;
   };
 
-export function itemColumns({ kind, pageId = null, ...content }: ItemContentValues) {
-  const { videoId: _file, ...columns } = placedColumns({ kind, ...content });
-  return { ...columns, ...linkColumns(content), kind, pageId };
+/** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
+export interface KeptFile {
+  kind: 'video';
+  completionPercent: number;
+}
+
+export const keepsFile = (content: ItemContentValues | KeptFile): content is KeptFile =>
+  !('contentUrl' in content);
+
+export function itemColumns({
+  kind,
+  pageId = null,
+  fileId = null,
+  videoId = null,
+  ...content
+}: ItemContentValues) {
+  const skillIds = selected({ kind, ...content });
+  return {
+    ...placedColumns({ kind, ...content }),
+    ...linkColumns(content),
+    kind,
+    pageId,
+    fileId,
+    videoId,
+    ...(skillIds.length > 0 && { skillIds }),
+  };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
-const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page'];
+const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file'];
 
 interface Playing {
   kind: CourseKindName;
   contentUrl: string | null;
 }
 
-/** Whether what a course plays can be an item as it is: every other column is one items have too. */
+/**
+ * Whether what a course without modules plays can become an item as it is. Its uploaded video
+ * cannot yet; an item gets one by an upload, or from the library.
+ */
 export function canBeItem<T extends Playing>(
   content: T,
 ): content is T & { kind: CourseItemKindName } {
@@ -47,7 +79,7 @@ export function canBeItem<T extends Playing>(
  * The kinds a learner can open as an item. A coach or roleplay opens only as a whole course yet,
  * so with one as an item nobody could finish the course.
  */
-export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page', 'lti'] as const;
+export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page', 'file', 'lti'] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
   (OPENED_ITEM_KINDS as readonly CourseKindName[]).includes(kind);
@@ -74,11 +106,11 @@ export function closedItem(
 }
 
 /** What an author sets on an item. */
-export interface ItemValues {
+export interface ItemValues extends Selection {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
-  /** Null for an uploaded package and a page. */
+  /** Null for an uploaded package, video or file, and a page. */
   contentUrl: string | null;
   completionRule: CourseItemRow['completionRule'];
   completionPercent: number | null;
@@ -88,7 +120,8 @@ export interface ItemValues {
   launchTargetId: string | null;
   /** Only a tool has one: the tool its address belongs to. */
   ltiToolId: string | null;
-  /** Only a link has one: what someone does there. */
+  ltiParams?: string | null;
+  /** What someone does at a link or an assessment tool. */
   activity: LinkActivityName | null;
   /** Only a link can open in a frame. */
   openIn: LinkOpeningName;
@@ -96,10 +129,16 @@ export interface ItemValues {
   mayRecord: boolean;
   /** What is written in a page, or around a SCORM package. */
   pageId: string | null;
+  /** Only an uploaded PDF, Word file or slide deck has one. Several items can share it. */
+  fileId: string | null;
+  /** Only an uploaded video has one: its file. */
+  videoId: string | null;
 }
 
 export interface StoredItem extends ItemValues {
   id: string;
+  /** The place it is stored at. Left out for the one item of a course that was never divided. */
+  position?: number;
 }
 
 /** A module as it is kept, with its items in order. */

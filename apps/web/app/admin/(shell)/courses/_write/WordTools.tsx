@@ -10,7 +10,7 @@ import { WRITE_COPY as C } from './write-copy';
 
 const NAMES = ['strike', 'superscript', 'subscript', 'code'] as const;
 const SIZE_NAMES = { small: C.small, large: C.large, huge: C.huge } as const;
-const MARKS = [
+export const FORMAT_MARKS = [
   'bold',
   'italic',
   'underline',
@@ -23,7 +23,7 @@ const MARKS = [
 
 /** Takes every look away, and leaves the words and where they lead to. */
 export function plain(editor: Editor): void {
-  MARKS.reduce((go, name) => go.unsetMark(name), editor.chain().focus()).run();
+  FORMAT_MARKS.reduce((go, name) => go.unsetMark(name), editor.chain().focus()).run();
 }
 
 const FONT_NAMES = { sans: 'Sans', serif: 'Serif', mono: 'Mono' } as const;

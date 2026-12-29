@@ -13,8 +13,15 @@ export type Failure =
   | { kind: 'conflict' }
   /** The page showed a draft, and learners would get what was sent at once by now. */
   | { kind: 'published_meanwhile' }
+  | { kind: 'no_such_skill' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
+  /** An uploaded file is no longer kept. Null: which lesson it is of is not known. */
+  | { kind: 'file_gone'; title: string | null }
+  /** Someone wrote on the page after the file that would replace it was uploaded. */
+  | { kind: 'page_changed'; title: string | null }
+  /** What the author chose in the tool's own window can no longer be saved. */
+  | { kind: 'choice_expired' }
   /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
   | { kind: 'tool_refused'; title: string | null }
   /** This server opens no outside tools. `title`: the lesson that would open one, when known. */
@@ -27,25 +34,32 @@ export type Failure =
   /** The course has another category by now than the form showed, and nothing was saved. */
   | { kind: 'category_moved'; category: string }
   /** Someone else changed the same fields. `now`: the course as it is, null when it was not read. */
-  | { kind: 'changed_meanwhile'; now: SeenForm | null }
-  /** No answer came, so the change may or may not have been saved. */
-  | { kind: 'unreachable' }
+  | { kind: 'changed_meanwhile'; now: SeenForm | null; detailsSaved?: true }
+  /** No clear answer. A request ID (or null) means the reply could not be read. */
+  | { kind: 'unreachable'; requestId?: string | null }
   | { kind: 'failed'; requestId: string | null };
 
-/** Every reason but those that only a save of the modules, of a tool, or of the picture, has. */
-export function failureOf(failure: ApiFailure): Exclude<
-  Failure,
-  {
-    kind:
-      | 'published_meanwhile'
-      | 'not_in_library'
-      | 'tool_refused'
-      | 'tools_off'
-      | 'no_picture'
-      | 'category_moved'
-      | 'changed_meanwhile';
-  }
-> {
+type OfOneScreen =
+  | 'published_meanwhile'
+  | 'no_such_skill'
+  | 'not_in_library'
+  | 'file_gone'
+  | 'page_changed'
+  | 'choice_expired'
+  | 'tool_refused'
+  | 'tools_off'
+  | 'no_picture'
+  | 'category_moved'
+  | 'changed_meanwhile';
+
+/** The path of the uploaded file the API no longer has, when that is why a save was refused. */
+export const goneFile = (failure: ApiFailure): string | undefined =>
+  failure.kind === 'not_found'
+    ? failure.paths?.find((path) => path.endsWith('content.fileId'))
+    : undefined;
+
+/** Every reason but those that only a save of some content, of a tool, or of the picture, has. */
+export function failureOf(failure: ApiFailure): Exclude<Failure, { kind: OfOneScreen }> {
   switch (failure.kind) {
     case 'signed_out':
     case 'account':
@@ -58,10 +72,15 @@ export function failureOf(failure: ApiFailure): Exclude<
       return { kind: 'conflict' };
     case 'unavailable':
       return { kind: 'unreachable' };
-    case 'error':
     case 'unreadable':
+      return { kind: 'unreachable', requestId: failure.requestId };
+    case 'error':
       return { kind: 'failed', requestId: failure.requestId };
     default:
       return { kind: 'failed', requestId: null };
   }
+}
+
+export function expiredChoice(answer: ApiFailure): boolean {
+  return answer.kind === 'invalid' && answer.paths.some((path) => path.endsWith('.choiceId'));
 }

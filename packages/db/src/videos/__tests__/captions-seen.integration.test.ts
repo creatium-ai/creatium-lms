@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { unnamed } from '../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
-import { READY, seedCaptions, seedVideo } from '../../__tests__/video-seeds.js';
+import { fileItem, READY, seedCaptions, seedVideo } from '../../__tests__/video-seeds.js';
 import { auditEvents, videoCaptions } from '../../schema.js';
 import { captionsSavedAt } from '../captions-seen.js';
 import { listCaptions, removeCaptions, saveCaptions } from '../captions.js';
@@ -110,6 +111,16 @@ describe('a request that comes again after its answer was lost', () => {
     expect([await remove(seen), await remove(seen)]).toEqual([true, true]);
     expect(await records()).toEqual(['video_captions.added', 'video_captions.removed']);
   });
+});
+
+it('compares those of a video that lessons play, and one save is for every lesson with it', async () => {
+  await seedInModules(t.db, org, [fileItem(videoId), fileItem(videoId)]);
+  expect(await save('first', NOTHING)).toBe('saved');
+  const seen = await now();
+  expect(await save('second', seen)).toBe('saved');
+  expect(await save('late', seen)).toBe('moved');
+  expect(await remove(seen)).toBe('moved');
+  expect(await words()).toEqual(['second']);
 });
 
 it('compares nothing for a sender who does not say what they saw', async () => {

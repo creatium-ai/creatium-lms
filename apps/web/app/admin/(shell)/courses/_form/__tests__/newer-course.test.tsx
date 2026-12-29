@@ -52,6 +52,21 @@ afterEach(cleanup);
 
 /** The page draws the form again with what the course is by now, while it is open. */
 describe('a form that stays open while its course is changed elsewhere', () => {
+  it('warns before leaving if the original category is chosen again after a move', async () => {
+    renderInTheme(formOf(OPENED));
+    await userEvent.click(chip('Safety'));
+    vi.mocked(changeCourseAction).mockResolvedValueOnce({
+      kind: 'category_moved',
+      category: 'Field sales',
+    });
+    await save();
+    await screen.findByText(/Field sales.*now/);
+    expect(isChosen('Field sales')).toBe(true);
+    await userEvent.click(chip('Sales'));
+    await userEvent.click(screen.getByRole('link', { name: 'Cancel' }));
+    expect(await screen.findByRole('alertdialog', { name: LEAVE.leaveTitle })).toBeTruthy();
+  });
+
   it('still tells the category it opened with, so an untouched one is not taken for a choice', async () => {
     const { rerender } = renderInTheme(formOf(OPENED));
     fireEvent.change(field('Course name'), { target: { value: 'Price talks' } });

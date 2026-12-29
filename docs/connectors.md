@@ -51,11 +51,14 @@ People sign in through an app at each provider. It is one of these two:
 
 The LMS project itself has no app at any provider, so sign-ins and tokens never pass through it.
 
-For a company's own app, first set `CONNECTOR_RETURN_URL` to the return page of
-the web app, such as `https://lms.example.com/connections/return`, and restart the API. Then make
-the app at the provider, and add it as an admin of the LMS, in the admin area under
-**Settings > Connections > Connectors**: choose **Connect** on the provider's card, and enter the client ID and
-the client secret. On a server with ready-made apps, choose **Use your own apps** first.
+People come back from the provider to the return page of the web app: the scheme, host and port of
+`LMS_WEB_URL`, then `/connections/return`. A path in `LMS_WEB_URL` is left out. Set
+`CONNECTOR_RETURN_URL` only when it has another address, and enter that one at the provider. One of
+the two must be set, and it must be https, except on localhost.
+
+For a company's own app, make the app at the provider, and add it as an admin of the LMS, in the
+admin area under **Settings > Connections > Connectors**: choose **Connect** on the provider's card,
+and enter the client ID and the client secret. On a server with ready-made apps, choose **Use your own apps** first.
 
 Linear and GitHub open with the form filled in, so nothing else is needed there. At the others, use
 **Copy address** and paste it as the return address. GitHub's form is for your own GitHub account:
@@ -65,11 +68,18 @@ When an app is saved, the LMS asks the service whether it knows it. Google, Line
 Salesforce say when it does not, and then nothing is saved. Jira, HubSpot and Microsoft do not say, and
 no service tells whether the return address is right. So connect your own account once to check.
 
+When a service refuses the app later, such as for a secret that expired, its card says **Not
+working** and **Check the secret** after the next read. Enter a new one with **Edit**, and people are read again within
+a minute.
+
 Learners see only the connectors that were added there, and the API refuses every other one.
 Removing one, from the menu on its card, disconnects everyone who used it and deletes their tokens
 and what was read, along with the client ID and secret. Adding it again brings none of that back, so
 people connect again. When another admin changed one since the page was opened, nothing is saved and
 the page says so.
+
+A sign-in works only with the app it was made through. So with another client ID, everyone is asked
+to connect again at once. With only a new secret, people stay connected.
 
 ### Google Drive (`google_drive`)
 

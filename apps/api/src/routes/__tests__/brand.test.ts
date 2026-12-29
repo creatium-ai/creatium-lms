@@ -1,4 +1,6 @@
+import { jpeg, png, webp } from '../../website-brand/__tests__/pictures.js';
 import { eq } from 'drizzle-orm';
+import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -13,6 +15,7 @@ import {
 import { SAMPLE_ORGANISATION_ID, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { type Principal } from '../../auth/principal.js';
+import { plainPicture } from '../../__tests__/fake-openai.js';
 import { auditAbout, seedPrincipal } from '../../__tests__/people.js';
 import { signedInAs, testApp } from '../../__tests__/test-app.js';
 import { registerBrandRoutes } from '../brand.js';
@@ -30,6 +33,7 @@ const NO_PICTURE = {
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
   theme: null,
 };
@@ -154,28 +158,39 @@ describe('the logo', () => {
 });
 
 describe.each([
+  ['icon', 'icon', 'icon'],
   ['sign-in', 'signIn', 'sign_in_picture'],
   ['admin-home', 'adminHome', 'admin_home_picture'],
 ] as const)('the %s picture', (part, field, recorded) => {
   const path = `/admin/brand/${part}`;
+  const create = field === 'icon' ? path + '?version=none' : path;
   const read = (principal: Principal) => as(principal).get(`/me/brand/${part}`);
 
   it('is set, read back with a new version, and taken away again', async () => {
     const actions = async () => (await auditAbout(t, org)).map(({ action }) => action);
     const before = await actions();
     expect((await read(admin)).status).toBe(404);
-    const first = Brand.parse((await as(admin).put(path).send(bodyOf(PNG))).body);
-    const second = Brand.parse((await as(admin).put(path).send(bodyOf(WEBP, 'image/webp'))).body);
+    const initial = bodyOf(await plainPicture(256, 256));
+    const next = bodyOf(
+      await sharp(await plainPicture(32, 32))
+        .webp()
+        .toBuffer(),
+      'image/webp',
+    );
+    const versioned = (brand: Brand) =>
+      field === 'icon' ? `${path}?version=${brand.icon!.version}` : path;
+    const first = Brand.parse((await as(admin).put(create).send(initial)).body);
+    const second = Brand.parse((await as(admin).put(versioned(first)).send(next)).body);
     expect(second[field]?.version).not.toBe(first[field]?.version);
     expect(second).toEqual({ ...NO_PICTURE, [field]: second[field] });
     expect(BrandPicture.parse((await read(learner)).body)).toEqual({
-      ...bodyOf(WEBP, 'image/webp'),
+      ...next,
       version: second[field]?.version,
     });
     expect((await as(otherAdmin).get(`/me/brand/${part}`)).status).toBe(404);
-    expect((await as(otherAdmin).delete(path)).body).toEqual(NO_PICTURE);
+    expect((await as(otherAdmin).delete(create)).body).toEqual(NO_PICTURE);
     expect((await brandOf(learner))[field]).toEqual(second[field]);
-    expect((await as(admin).delete(path)).body).toEqual(NO_PICTURE);
+    expect((await as(admin).delete(versioned(second))).body).toEqual(NO_PICTURE);
     expect((await actions()).slice(before.length)).toEqual([
       `brand.${recorded}_changed`,
       `brand.${recorded}_changed`,
@@ -198,6 +213,102 @@ describe.each([
   });
 });
 
+it.each([
+  [257, 257],
+  [64, 32],
+  [0, 0],
+])('refuses a %i by %i tab icon', async (width, height) => {
+  await as(admin)
+    .put('/admin/brand/icon')
+    .send(bodyOf(width ? await plainPicture(width, height) : png(width, height)))
+    .expect(400);
+});
+
+it('rejects stale icon writes without recording a change or restoring a reset icon', async () => {
+  const path = '/admin/brand/v2/icon';
+  const secondAdmin = await seedPrincipal(t, org, 'admin');
+  const picture = bodyOf(await plainPicture(32, 32));
+  const first = Brand.parse(
+    (await as(admin).put(path).query({ version: 'none' }).send(picture).expect(200)).body,
+  );
+  const stale = `${path}?version=${first.icon!.version}`;
+  const next = Brand.parse((await as(secondAdmin).put(stale).send(picture).expect(200)).body);
+  const recorded = await auditAbout(t, org);
+  for (const reply of [await as(admin).put(stale).send(picture), await as(admin).delete(stale)]) {
+    expect(reply.status).toBe(409);
+    expect(ErrorBody.parse(reply.body).error).toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('Reload'),
+    });
+  }
+  expect((await brandOf(learner)).icon).toEqual(next.icon);
+  expect(await auditAbout(t, org)).toEqual(recorded);
+  await as(secondAdmin).delete(path).query(next.icon!).expect(200);
+  await as(admin).put(stale).send(picture).expect(409);
+  await as(admin).delete(stale).expect(409);
+  const afterReset = await auditAbout(t, org);
+  for (const url of [path, '/admin/brand/icon']) {
+    const reply = await as(admin).put(url).send(picture).expect(409);
+    expect(ErrorBody.parse(reply.body).error.message).toContain('Reload');
+    await as(admin).delete(url).expect(409);
+  }
+  expect(await auditAbout(t, org)).toEqual(afterReset);
+  expect((await brandOf(learner)).icon).toBeNull();
+});
+
+it('explains how older callers can replace or reset an existing icon safely', async () => {
+  const company = await seedOrganisation(t.db);
+  const owner = await seedPrincipal(t, company, 'admin');
+  const path = '/admin/brand/icon';
+  const picture = bodyOf(
+    await sharp(await plainPicture(32, 32))
+      .jpeg()
+      .toBuffer(),
+    'image/jpeg',
+  );
+  const { icon } = Brand.parse(
+    (await as(owner).put(path).query({ version: 'none' }).send(picture).expect(200)).body,
+  );
+  const before = await auditAbout(t, company);
+  for (const reply of [await as(owner).put(path).send(picture), await as(owner).delete(path)]) {
+    expect(reply.status).toBe(409);
+    expect(ErrorBody.parse(reply.body).error).toMatchObject({
+      code: 'conflict',
+      message: expect.stringMatching(/requires its version.*GET \/me\/brand/),
+      details: [{ path: 'query.version' }],
+    });
+  }
+  await as(owner).put(path).query({ version: 'none' }).send(picture).expect(409);
+  await as(owner).put(path).query({ version: 'invalid' }).send(picture).expect(400);
+  await as(owner).delete(path).query({ version: '' }).expect(400);
+  expect((await brandOf(owner)).icon).toEqual(icon);
+  expect(await auditAbout(t, company)).toEqual(before);
+});
+
+it('keeps a working icon when a square replacement has no decodable pixels', async () => {
+  const owner = await seedPrincipal(t, await seedOrganisation(t.db), 'admin');
+  const path = '/admin/brand/icon';
+  const bytes = await plainPicture(32, 32);
+  const picture = bodyOf(bytes);
+  const { icon } = Brand.parse(
+    (await as(owner).put(path).query({ version: 'none' }).send(picture).expect(200)).body,
+  );
+  const truncated = bytes.subarray(0, bytes.indexOf('IDAT') + 5);
+  for (const bad of [
+    bodyOf(truncated),
+    bodyOf(png(32, 32)),
+    bodyOf(jpeg(32, 32), 'image/jpeg'),
+    bodyOf(webp(32, 32), 'image/webp'),
+  ]) {
+    const reply = await as(owner).put(path).query(icon!).send(bad).expect(400);
+    expect(ErrorBody.parse(reply.body).error).toMatchObject({
+      code: 'validation_failed',
+      details: [{ path: 'body.data' }],
+    });
+  }
+  expect((await as(owner).get('/me/brand/icon')).body).toEqual({ ...picture, ...icon });
+});
+
 describe('the colors', () => {
   const putLook = (principal: Principal, body: object) =>
     as(principal).put('/admin/brand/look').send(body);
@@ -209,9 +320,40 @@ describe('the colors', () => {
     expect((await brandOf(otherAdmin)).look).toBeNull();
   });
 
+  it('merges either color into the latest pair and defaults only the first insert', async () => {
+    const { mainColor, accentColor } = LOOK;
+    expect((await putLook(otherAdmin, { accentColor })).body.look).toEqual({
+      mainColor: '#10515A',
+      accentColor,
+    });
+    expect((await putLook(otherAdmin, { mainColor })).body.look).toEqual(LOOK);
+    await putLook(otherAdmin, { accentColor: '#ABCDEF' });
+    expect((await brandOf(otherAdmin)).look).toEqual({ mainColor, accentColor: '#ABCDEF' });
+    await putLook(otherAdmin, {}).expect(400);
+    await putLook(otherAdmin, { mainColor, extra: true }).expect(400);
+  });
+
   it('are refused from a learner, and when a color is not one', async () => {
     expect((await putLook(learner, LOOK)).status).toBe(403);
     expect((await putLook(admin, { ...LOOK, mainColor: 'red;}' })).status).toBe(400);
+  });
+});
+
+describe('desktop downloads', () => {
+  it('requires an admin, validates the choice and changes only the current LMS', async () => {
+    const path = '/admin/desktop-app';
+    expect((await brandOf(learner)).desktopApp).toBeUndefined();
+    expect((await as(learner).put(path).send({ visible: true })).status).toBe(403);
+    expect((await as(admin).put(path).send({ visible: 'false' })).status).toBe(400);
+    expect((await as(admin).put(path).send({ visible: true })).status).toBe(200);
+    expect((await brandOf(learner)).desktopApp).toBe(true);
+    expect((await brandOf(otherAdmin)).desktopApp).toBeUndefined();
+    await as(admin).put(path).send({ visible: false });
+    expect((await brandOf(learner)).desktopApp).toBeUndefined();
+    expect((await auditAbout(t, org)).at(-1)).toMatchObject({
+      action: 'brand.desktop_changed',
+      actorId: admin.id,
+    });
   });
 });
 

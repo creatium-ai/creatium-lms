@@ -24,9 +24,11 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
-import { noSuchTool, requireOpenTool } from './course-content.js';
+import { requireOpenTool } from './course-content.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
-import { found, toLibraryItem, toUploadedItem } from './library-shapes.js';
+import { toFileValues } from './file-values.js';
+import { noSuchPage, withItsParts } from './library-refusals.js';
+import { found, holdsUploads, toEntry } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
@@ -37,6 +39,9 @@ const ONE = `${LIBRARY}/:libraryItemId`;
 export function toValues(content: LibraryContentInput): LibraryContentValues {
   if (content.kind === 'page') {
     return toPageValues(content);
+  }
+  if (content.kind === 'file') {
+    return toFileValues(content);
   }
   const { kind, url: contentUrl } = content;
   if (kind === 'coach' || kind === 'roleplay') {
@@ -51,8 +56,6 @@ export function toValues(content: LibraryContentInput): LibraryContentValues {
   };
 }
 
-const noSuchPage = (): ApiError => new ApiError('not_found', 'There is no such page');
-
 /** A page of another organisation is answered like one that is not there. */
 async function requirePage(
   db: Database,
@@ -63,25 +66,6 @@ async function requirePage(
     throw noSuchPage();
   }
 }
-
-function withItsTool<Item>(item: Item | 'no_such_tool'): Item {
-  if (item === 'no_such_tool') {
-    throw noSuchTool();
-  }
-  return item;
-}
-
-/** The page can go after `requirePage` found it: the sweep takes old ones that nothing names. */
-function withItsPage<Item>(item: Item | 'no_such_page'): Item {
-  if (item === 'no_such_page') {
-    throw noSuchPage();
-  }
-  return item;
-}
-
-/** An uploaded video cannot be put away, nor go into another course. */
-const holdsUploads = ({ kind, forCourse, archived }: LibraryListQuery): boolean =>
-  !forCourse && !archived && (kind === undefined || kind === 'video');
 
 function registerList(api: Api, db: () => Database): void {
   api.route({
@@ -101,9 +85,7 @@ function registerList(api: Api, db: () => Database): void {
         after: decodeCursor(EnrolmentListKey, cursor),
       });
       return {
-        items: page.items.map((entry) =>
-          'video' in entry ? toUploadedItem(entry) : toLibraryItem(entry),
-        ),
+        items: page.items.map(toEntry),
         nextCursor: encodeCursor(page.next),
         total: page.total,
       };
@@ -142,7 +124,7 @@ function registerAdd(api: Api, db: () => Database, lti: () => LtiContext): void 
         description: description || null,
         content: toValues(content),
       });
-      return toLibraryItem(withItsTool(withItsPage(item)));
+      return found(withItsParts(item));
     },
   });
 }
@@ -181,7 +163,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
       if (item === 'changed_elsewhere') {
         throw new ApiError('conflict', 'This item was changed since it was read');
       }
-      return found(withItsTool(withItsPage(item)));
+      return found(withItsParts(item));
     },
   });
 }
@@ -211,7 +193,7 @@ function registerArchive(api: Api, db: () => Database): void {
   }
 }
 
-/** What authors can add to any course: links, videos, pages, coaches, roleplays and outside tools. */
+/** What authors can add to any course: links, videos, pages, files, coaches, roleplays and tools. */
 export function registerLibraryRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
   registerList(api, db);
   registerRead(api, db);

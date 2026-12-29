@@ -63,17 +63,24 @@ function Body({ enrolment, onToGroup }: Pick<EnrolDialogProps, 'enrolment' | 'on
   if (step.kind === 'finished') {
     return <EnrolResult results={step.results} chosen={chosen} />;
   }
-  return step.kind === 'running' ? (
-    <S.Text role="status">{runningText(step.done, step.total)}</S.Text>
-  ) : (
-    <S.Stack>
-      <S.ToGroup>
-        <Button variant="tertiary" onClick={onToGroup}>
-          {ASSIGN_COPY.fromEnrol}
-        </Button>
-      </S.ToGroup>
-      <ChoosePeople enrolment={enrolment} />
-    </S.Stack>
+  const isRunning = step.kind === 'running';
+  return (
+    <>
+      {isRunning ? <S.Text role="status">{runningText(step.done, step.total)}</S.Text> : null}
+      {isRunning && step.isRetry ? null : (
+        // Only hidden, so it is still as it was filled in when nothing could be sent.
+        <div hidden={isRunning}>
+          <S.Stack>
+            <S.ToGroup>
+              <Button variant="tertiary" onClick={onToGroup}>
+                {ASSIGN_COPY.fromEnrol}
+              </Button>
+            </S.ToGroup>
+            <ChoosePeople enrolment={enrolment} />
+          </S.Stack>
+        </div>
+      )}
+    </>
   );
 }
 

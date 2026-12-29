@@ -2,10 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { publishCourseAction } from '../_actions/actions';
 import type { PublishResult } from '../_actions/publish';
 import { publishedPath } from './model';
+import { useDeparture } from './useDeparture';
 
 export interface Publishing {
   busy: boolean;
@@ -21,6 +23,7 @@ export interface Publishing {
 export function usePublish(id: string, seen?: number): Publishing {
   const router = useRouter();
   const leaveStale = useFreshAfterLeaving();
+  const watchDeparture = useDeparture();
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Publishing['outcome']>(null);
   const sending = useRef(false);
@@ -31,16 +34,19 @@ export function usePublish(id: string, seen?: number): Publishing {
     sending.current = true;
     setBusy(true);
     setOutcome(null);
+    const hasLeft = watchDeparture();
     const sent = published ? publishCourseAction(id, true, seen) : publishCourseAction(id, false);
     const result = await sent.catch((): PublishResult => ({ kind: 'unreachable' }));
     if (published && result.kind === 'done') {
       // Busy until the next page is there: this one already offers "Unpublish" underneath.
-      router.push(publishedPath(id));
+      if (!hasLeft()) {
+        router.push(publishedPath(id));
+      }
       return;
     }
     if (result.kind === 'modules_changed') {
       // Shows the lessons as they are now, for another look.
-      router.refresh();
+      refreshAfterChange(router);
     }
     sending.current = false;
     setBusy(false);

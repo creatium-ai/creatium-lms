@@ -22,6 +22,8 @@ export type AiProviderControl =
   | { provider: AiProviderId; body: AiProviderBody };
 
 const PATTERN = /^\/admin\/ai-provider(?:\/([^/]+)(?:\/(use|check))?)?$/;
+const PICTURES_PATH = '/admin/course-picture-settings';
+const PER_DAY = 50;
 const CONTROL_PATH = '/__ai-provider/control';
 const MODELS: Record<AiProviderId, string> = {
   openai: 'gpt-6.2-sol',
@@ -30,6 +32,8 @@ const MODELS: Record<AiProviderId, string> = {
   azure_openai: '',
 };
 const states = new Map<string, AiProviderSettings>();
+/** The tokens that want a picture for each new course. */
+const wanting = new Set<string>();
 
 const empty = (provider: AiProviderId): AiProviderState => ({
   provider,
@@ -49,6 +53,22 @@ function stateFor(token: string): AiProviderSettings {
 }
 
 const ok = (body: unknown): Answer => ({ status: 200, body });
+
+/** Whether a picture can be made: with an OpenAI key, also when another provider is in use. */
+export const hasOpenAiKey = (token: string): boolean =>
+  stateFor(token).providers.some(({ provider, key }) => provider === 'openai' && key !== null);
+
+export const wantsPictures = (token: string): boolean => wanting.has(token) && hasOpenAiKey(token);
+
+async function answerPictures(req: IncomingMessage, token: string): Promise<Answer> {
+  if (req.method === 'PUT') {
+    const { forNewCourses } = (await readJson(req)) as { forNewCourses: boolean };
+    wanting[forNewCourses ? 'add' : 'delete'](token);
+  }
+  const forNewCourses = wanting.has(token);
+  return ok({ forNewCourses, available: hasOpenAiKey(token), perDay: PER_DAY });
+}
+
 const wrong = (field: string): Answer =>
   failure('validation_failed', [{ path: `body.${field}`, message: 'mock: bad field' }]);
 
@@ -140,6 +160,9 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if (!permissionsNow(caller.token).includes('platform.manage')) {
     return failure('forbidden');
   }
+  if (url.pathname === PICTURES_PATH) {
+    return answerPictures(req, caller.token);
+  }
   const settings = stateFor(caller.token);
   const [, id, action] = PATTERN.exec(url.pathname) ?? [];
   if (id === undefined) {
@@ -170,7 +193,7 @@ function control(settings: AiProviderSettings, command: AiProviderControl): void
 }
 
 export const isAiProviderPath = (pathname: string): boolean =>
-  PATTERN.test(pathname) || pathname === CONTROL_PATH;
+  PATTERN.test(pathname) || [CONTROL_PATH, PICTURES_PATH].includes(pathname);
 
 /** Answers one call about the providers, or one of a test's control requests. */
 export async function answerAiProvider(
