@@ -1,5 +1,5 @@
 import { logo, icon, pictures, site, live, key, field, read, result, content } from './website-kit';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
@@ -23,7 +23,10 @@ it.each(['manual', 'website'])('restores only the %s main color after reload', a
     read();
     await result();
   }
-  expect(JSON.parse(sessionStorage.getItem(key)!).look).toEqual({ mainColor });
+  await waitFor(() => {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+    expect(saved?.look).toEqual({ mainColor });
+  });
   reload({ brand: { ...PLAIN, look: { ...look, mainColor: '#543210' } } });
   const brand = { ...PLAIN, look: { ...look, mainColor } };
   vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand });
