@@ -25,7 +25,7 @@ LMS_LOGO_ON_LIGHT=https://example.org/logo-dark.svg
 Use an `https` address or a path on this site for the logos and icon. Set `LMS_ICON` on Keycloak too.
 The front page uses `LMS_FRONT_PAGE_MARK` first.
 
-Under **Brand → Logo**, choose **Change** beside **Tab icon** or use **Get my brand** to try your website’s icon.
+Under **Brand**, select the **Tab icon** row or use **Get my brand** to try your website’s icon.
 Choose **Publish** to make it live. **Reset** brings back the company logo or, without one, the installation icon.
 
 ## The password page

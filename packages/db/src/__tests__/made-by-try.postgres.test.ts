@@ -169,12 +169,20 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
   /** Enough tries and rounds for two inserts to meet, which one of each does not. */
   const ROUNDS = 30;
   const AT_ONCE = 8;
-  async function twiceAtOnce(send: (key: string) => Promise<unknown>): Promise<void> {
+  async function twiceAtOnce(
+    send: (key: string) => Promise<unknown>,
+    table: typeof libraryItems | typeof learningPaths | typeof ltiTools,
+  ): Promise<void> {
     for (let round = 0; round < ROUNDS; round += 1) {
+      const before = await db.$count(table);
       const key = randomUUID();
       const tries = Array.from({ length: AT_ONCE }, () => send(key));
       const answers = (await Promise.all(tries)) as { id: string }[];
+      for (const answer of answers) {
+        expect(answer.id).toMatch(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/);
+      }
       expect(new Set(answers.map(({ id }) => id)).size).toBe(1);
+      expect(await db.$count(table)).toBe(before + 1);
     }
   }
 
@@ -193,10 +201,15 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
           },
           thumbnailUrl: null,
         }),
+      libraryItems,
     ],
-    ['learning path', (key: string) => createPath(db, sender, { key, title: 'Mine' })],
-    ['tool', (key: string) => addTool(key)],
-  ])('makes one %s of many tries at the same moment', async (_name, send) => {
-    await twiceAtOnce(send);
+    [
+      'learning path',
+      (key: string) => createPath(db, sender, { key, title: 'Mine' }),
+      learningPaths,
+    ],
+    ['tool', (key: string) => addTool(key), ltiTools],
+  ])('makes one %s of many tries at the same moment', async (_name, send, table) => {
+    await twiceAtOnce(send, table);
   });
 });

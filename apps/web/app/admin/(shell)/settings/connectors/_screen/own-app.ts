@@ -60,6 +60,12 @@ export function ownAppOf({ id, returnUrl }: Source, mark: string): OwnApp | null
   return place === undefined ? null : { ...place, filled: false };
 }
 
+/** Said while another client ID is typed than the one in use, before it is saved. */
+export const otherAppText = ({ clientId }: Source, typed: string): string | undefined =>
+  clientId === null || typed.trim() === '' || typed.trim() === clientId
+    ? undefined
+    : 'With another client ID, everyone who is connected has to connect again.';
+
 const GUIDE_URL = 'https://github.com/creatium-ai/creatium-lms/blob/main/docs/connectors.md';
 
 /** The part of the guide about one provider. Its heading there is the name and the id. */

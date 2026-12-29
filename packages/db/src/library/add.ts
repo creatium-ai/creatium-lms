@@ -30,8 +30,12 @@ async function onItsOwnPage(tx: Transaction, item: LibraryItemRow, content: Libr
   if (pageId === item.pageId) {
     return item;
   }
-  await tx.update(libraryItems).set({ pageId }).where(eq(libraryItems.id, item.id));
-  return { ...item, pageId };
+  const [stored] = await tx
+    .update(libraryItems)
+    .set({ pageId })
+    .where(eq(libraryItems.id, item.id))
+    .returning();
+  return stored;
 }
 
 /**

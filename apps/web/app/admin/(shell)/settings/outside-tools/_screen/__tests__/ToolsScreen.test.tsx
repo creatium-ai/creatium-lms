@@ -111,8 +111,11 @@ describe('adding a tool', () => {
     await actor.click(dialog().getByRole('checkbox', { name: 'Role' }));
     await press('Add tool');
     expect(addToolAction).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Practice coach', allowedFields: ['roles'] }),
-      false,
+      expect.objectContaining({
+        name: 'Practice coach',
+        allowedFields: ['roles'],
+        addKey: expect.stringMatching(/^[\da-f-]{36}$/) as unknown,
+      }),
     );
     expect(await screen.findByRole('dialog', { name: 'Practice coach is added' })).toBeTruthy();
     const addresses = dialog().getByRole('group', { name: 'Our addresses for Practice coach' });
@@ -246,8 +249,10 @@ describe('the custom parameters of a tool', () => {
     await actor.type(box(), 'level=beginner{Enter}courseId=7');
     await press('Add tool');
     expect(addToolAction).toHaveBeenCalledWith(
-      expect.objectContaining({ custom: { level: 'beginner', courseId: '7' } }),
-      false,
+      expect.objectContaining({
+        custom: { level: 'beginner', courseId: '7' },
+        addKey: expect.stringMatching(/^[\da-f-]{36}$/) as unknown,
+      }),
     );
   });
 

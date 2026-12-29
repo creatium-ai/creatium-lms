@@ -280,6 +280,39 @@ describe('the writing screen', () => {
     expect(screen.getByRole('textbox', { name: C.title })).toHaveProperty('value', title);
   });
 
+  it('reports a heading-derived title without trailing whitespace at the title limit', async () => {
+    const title = 'x'.repeat(199);
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: {
+        id: ONE,
+        revision: 3,
+        doc: {
+          type: 'doc',
+          content: [
+            {
+              type: 'heading',
+              attrs: { level: 2 },
+              content: [{ type: 'text', text: `${title} beyond` }],
+            },
+          ],
+        },
+      },
+    });
+    show({ pageId: ONE });
+    await body();
+    await press(C.done);
+    await waitFor(() => expect(told.onWritten).toHaveBeenCalledWith({ title, pageId: ONE }));
+  });
+
+  it('cuts a long title between two characters', async () => {
+    show({ title: `${'a'.repeat(199)}🧗`, pageId: ONE });
+    await body();
+    await press(C.done);
+    const title = 'a'.repeat(199);
+    await waitFor(() => expect(told.onWritten).toHaveBeenCalledWith({ title, pageId: ONE }));
+  });
+
   it('moves between matches with Enter in either field', async () => {
     show({ title: 'Kept', pageId: ONE });
     const page = await body();

@@ -1,5 +1,6 @@
 import type { AttemptProgress, LaunchResponse } from '@open-lms/contracts';
-import { sendProgress, type ClientResult } from '../_client/learner-api';
+import type { ClientResult } from '../_client/learner-api';
+import type { LessonCalls } from '../_course/calls';
 import type { ReportFigures } from './report-figures';
 
 const BAD_REQUEST = 400;
@@ -9,7 +10,10 @@ const BAD_REQUEST = 400;
  * request, which happens for a moment while a site is updated. It gets the same report without
  * them, and so does every later one: all play time counts then, as it did before.
  */
-export function reportSender({ launchId, attempt }: LaunchResponse) {
+export function reportSender(
+  { launchId, attempt }: LaunchResponse,
+  { sendProgress }: Pick<LessonCalls, 'sendProgress'>,
+) {
   let knowsSeen = true;
   const post = (report: ReportFigures) => sendProgress(attempt.attemptId, { launchId, ...report });
   return async ({ seen, ...figures }: ReportFigures): Promise<ClientResult<AttemptProgress>> => {

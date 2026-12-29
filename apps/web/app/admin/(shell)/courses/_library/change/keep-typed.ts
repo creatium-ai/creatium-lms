@@ -1,16 +1,15 @@
 import {
   keepParts,
   taken,
-  type Clash,
-  type Kept as KeptParts,
+  type Clash as FormClash,
   type Part as FormPart,
 } from '../../_form/keep-parts';
 import { ACTIVITY_OPTIONS, siteOf } from '../../_form/link-shown';
 import { ITEM_COPY } from '../copy';
 import type { ItemValues } from '../item-form';
 
-export type { Clash };
-export type Kept = KeptParts<ItemValues>;
+export type Clash = FormClash | { consentReset: true };
+export type Kept = { values: ItemValues; clashes: Clash[] };
 type Part = FormPart<ItemValues>;
 
 const words = (label: string, field: 'url' | 'targetId' | 'title' | 'description'): Part => ({
@@ -65,7 +64,10 @@ export function keepTyped(was: ItemValues, typed: ItemValues, now: ItemValues): 
   if (was.kind === now.kind) {
     const kept = keepParts(was, typed, now, [...TEXT, ...CONTENT]);
     if (kept.values.mayRecord && siteOf(typed.url) !== siteOf(now.url)) {
-      kept.values.mayRecord = false;
+      return {
+        values: { ...kept.values, mayRecord: false },
+        clashes: [...kept.clashes, { consentReset: true }],
+      };
     }
     return kept;
   }

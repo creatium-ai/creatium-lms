@@ -28,8 +28,17 @@ export interface LibraryPageOptions {
   onChanged: () => void;
 }
 
+function reportSaved({ onAdded, onChanged }: LibraryPageOptions, isNew: boolean, title: string) {
+  if (isNew && title !== '') {
+    onAdded(title);
+  } else {
+    onChanged();
+  }
+}
+
 /** Writing a page of the library. The item is there from the first words on. */
-export function useLibraryPage({ shown, onAdded, onChanged }: LibraryPageOptions) {
+export function useLibraryPage(options: LibraryPageOptions) {
+  const { shown } = options;
   const [open, setOpen] = useState<OpenPage | null>(null);
   const cardMayLeave = useFocusKept({ shown, asking: open !== null, list: libraryList });
   const { meanwhile, renamed, told, reset } = useTold();
@@ -50,14 +59,12 @@ export function useLibraryPage({ shown, onAdded, onChanged }: LibraryPageOptions
   };
   const close = async (): Promise<boolean> => {
     const { current } = keeper;
-    const isKept = await current.finish();
-    if (isKept) {
-      leave();
-      const report =
-        open?.id === null && current.title !== '' ? () => onAdded(current.title) : onChanged;
-      report();
+    if (!(await current.finish())) {
+      return false;
     }
-    return isKept;
+    leave();
+    reportSaved(options, open?.id === null, current.title);
+    return true;
   };
   return {
     open,

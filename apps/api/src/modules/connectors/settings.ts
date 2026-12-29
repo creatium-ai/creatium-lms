@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { type PersonalProvider } from '@open-lms/connectors';
 import { webAddress } from '../../config.js';
 import { type Log } from '../../http/request-context.js';
+import { webOrigin } from '../../mail/web-origin.js';
 import { readyMadeFrom, type ReadyMadeApps } from './ready-made.js';
 import { INSTALL_KEY_BYTES, secretBox, type SecretBox } from './secret-box.js';
 
@@ -10,6 +11,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 const KEY_VAR = 'CONNECTOR_SECRETS_KEY';
 const PREVIOUS_KEY_VAR = 'CONNECTOR_SECRETS_PREVIOUS_KEY';
 const RETURN_VAR = 'CONNECTOR_RETURN_URL';
+const RETURN_PAGE = '/connections/return';
 const THIS_MACHINE: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
 const BASE64 = /^[A-Za-z0-9+/]{43}=$/;
 
@@ -79,16 +81,30 @@ async function boxFrom(env: Env): Promise<SecretBox> {
 }
 
 // The code that opens someone's account passes through this address, so it must be a safe one.
-function returnUrlFrom(env: Env): string | undefined {
+const isSafe = ({ protocol, hostname }: URL): boolean =>
+  protocol === 'https:' || THIS_MACHINE.has(hostname);
+
+/** The return page at the web app's own address, which is what almost every server needs. */
+function ownReturnUrl(env: Env, log: Log): string | undefined {
+  const web = webOrigin(env);
+  if (web !== undefined && isSafe(new URL(web))) {
+    return web + RETURN_PAGE;
+  }
+  const why = web === undefined ? 'LMS_WEB_URL is not set' : 'LMS_WEB_URL is not an https address';
+  log({ level: 'warn', msg: `Nobody can connect an account: ${why}. Set it, or ${RETURN_VAR}.` });
+  return undefined;
+}
+
+function returnUrlFrom(env: Env, log: Log): string | undefined {
   const value = env[RETURN_VAR]?.trim();
   if (!value) {
-    return undefined;
+    return ownReturnUrl(env, log);
   }
   const url = webAddress(RETURN_VAR, value);
   if (url.search || url.hash) {
     throw new Error(`${RETURN_VAR} must not hold a query or fragment`);
   }
-  if (url.protocol !== 'https:' && !THIS_MACHINE.has(url.hostname)) {
+  if (!isSafe(url)) {
     throw new Error(`${RETURN_VAR} must be an https address, unless it is localhost`);
   }
   return url.href;
@@ -111,7 +127,7 @@ export async function loadConnectors(env: Env, log: Log): Promise<LoadedConnecto
   }
   try {
     const box = await boxFrom(env);
-    const returnUrl = returnUrlFrom(env);
+    const returnUrl = returnUrlFrom(env, log);
     const providers = await allProviders();
     const readyMade = readyMadeFrom(env, log);
     log({ level: 'info', msg: 'connectors on', readyMade: [...readyMade.keys()] });

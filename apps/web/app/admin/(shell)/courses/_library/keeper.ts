@@ -170,7 +170,7 @@ export class Keeper {
     const renamedOnly = this.inLibrary.pageId === now.pageId && this.inLibrary.title !== now.title;
     this.inLibrary = { title: now.title, pageId: now.pageId };
     if (renamedOnly && sent.pageId !== undefined && isRenamed(sent, now)) {
-      // Check the page again and let the writer choose between the two names.
+      // The page itself has not changed, so the only new decision is which title to keep.
       await this.send();
       return;
     }

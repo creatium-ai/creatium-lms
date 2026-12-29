@@ -1,6 +1,8 @@
 import { seedCourse } from '@open-lms/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { meetAt, openRealWorld, POSTGRES_URL, type RealWorld } from '../../__tests__/at-once.js';
+import { plainPicture } from '../../__tests__/fake-openai.js';
+import { auditAbout } from '../../__tests__/people.js';
 import { type Actor } from '../../__tests__/world.js';
 
 /** Two of these do not fit into the one megabyte the company may have. */
@@ -23,6 +25,26 @@ describe.skipIf(!POSTGRES_URL)('the last storage of a company', () => {
   beforeEach(async () => {
     [one, two] = await world.twoAdmins();
     vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1');
+  });
+
+  it('accepts just one first icon when both admins saw none', async () => {
+    const path = '/admin/brand/v2/icon?version=none';
+    const icon = async (size: number) => ({
+      contentType: 'image/png',
+      data: (await plainPicture(size, size)).toString('base64'),
+    });
+    const first = await icon(32);
+    const second = await icon(64);
+    const replies = await meetAt(world.real, 'brand_icons', [
+      () => one.call('put', path, first),
+      () => two.call('put', path, second),
+    ]);
+    expect(replies.map(({ status }) => status)).toEqual([200, 409]);
+    expect(replies[1].body.error.code).toBe('conflict');
+    expect(await auditAbout(world, one.organisationId)).toEqual([
+      expect.objectContaining({ action: 'brand.icon_changed', actorId: one.id }),
+    ]);
+    expect((await two.call('get', '/me/brand/icon')).body).toMatchObject(first);
   });
 
   const uploads = {

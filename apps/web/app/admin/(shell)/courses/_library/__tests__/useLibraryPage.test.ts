@@ -19,6 +19,7 @@ vi.mock('../actions', async () => ({ keepPageAction: (await import('../add-item'
 const ID = '6f1f3f0e-0d5c-4c55-9d0c-0c3f3a0b7a01';
 const PAGE = '6f1f3f0e-0d5c-4c55-9d0c-0c3f3a0b7a02';
 const NEW_PAGE = '6f1f3f0e-0d5c-4c55-9d0c-0c3f3a0b7a03';
+const REPLACEMENT_PAGE = '6f1f3f0e-0d5c-4c55-9d0c-0c3f3a0b7a04';
 const LOST = { ok: false, kind: 'unavailable', reason: 'network' };
 const pageItem = (title: string): LibraryItem =>
   aLibraryItem({ id: ID, title, content: { kind: 'page', pageId: PAGE } });
@@ -341,6 +342,24 @@ describe('a new page that someone else changed after its first answer was lost',
     expect(shown.current.open).not.toBeNull();
   });
 
+  it('checks each version shown before Done can replace it', async () => {
+    const { shown } = await retried();
+    const replacement = { kind: 'page', pageId: REPLACEMENT_PAGE };
+    put({ title: 'Newer title', content: replacement });
+    const after = stored.updatedAt;
+
+    await close(shown);
+
+    expect(stored.title).toBe('Newer title');
+    expect(stored.content).toEqual(replacement);
+    expect(shown.current.renamed).toBeUndefined();
+    expect(shown.current.meanwhile).toMatch(/Newer title/);
+    expect(shown.current.open).not.toBeNull();
+    await close(shown);
+    expect(seen()).toBe(after);
+    expect(shown.current.open).toBeNull();
+  });
+
   it('does not send it by the Done that found the change', async () => {
     api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(async () => {
       stored = theirs();
@@ -353,6 +372,20 @@ describe('a new page that someone else changed after its first answer was lost',
 
     expect(shown.current.open).not.toBeNull();
     expect(sent()).toEqual([]);
+  });
+
+  it('asks again if a newer page brings back the title from before the warning', async () => {
+    const { shown } = await retried();
+    await write(shown, 'My new title', NEW_PAGE);
+    const replacement = { kind: 'page', pageId: REPLACEMENT_PAGE };
+    put({ title: 'Our plan', content: replacement });
+
+    await close(shown);
+
+    expect(stored.title).toBe('Our plan');
+    expect(stored.content).toEqual(replacement);
+    expect(shown.current.meanwhile).toMatch(/Our plan/);
+    expect(sent()).toHaveLength(1);
   });
 });
 
