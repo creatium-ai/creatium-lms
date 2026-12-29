@@ -182,11 +182,11 @@ it('pages oversized targets without offering a partial save or blocking title an
   renderInTheme(<JobScreen initial={initial} />);
   expect(button('Rename')?.hasAttribute('disabled')).toBe(false);
   expect(button('Add')?.hasAttribute('disabled')).toBe(false);
-  expect(screen.getByText(/up to 100 skills/i)).toBeTruthy();
+  expect(screen.getByText('With more than 100 skills, this list is read-only.')).toBeTruthy();
   expect(button('Add skill')?.hasAttribute('disabled')).toBe(true);
   await user.click(button('Show more skills')!);
   expect(jobPage).toHaveBeenCalledWith(job.id, { targetCursor: 'after-targets' });
-  expect(screen.getByText('Last skill')).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByText('Last skill').parentElement);
   expect(screen.getByText('Editing')).toBeTruthy();
   expect(button('Show more skills')).toBeNull();
   expect(button('Remove Editing')?.hasAttribute('disabled')).toBe(true);

@@ -5,6 +5,7 @@ import { personJob } from '../../organisation/_actions/jobs';
 import { loadPages, type Loaded } from '../../organisation/_job/loadPages';
 import { Action, LEVELS, Panel, Scale, SkillRow } from '../../organisation/_job/styles';
 import { useChange } from '../../organisation/_job/useChange';
+import { useNextFocus } from '../../organisation/_job/useNextFocus';
 import type { JobView } from './JobTitle';
 import * as L from './layout';
 import { Small } from './styles';
@@ -25,7 +26,7 @@ function Standing({ skill }: { skill: Skill }) {
   const label =
     (level ? 'Level ' + level : 'Not checked yet') + (target ? ', target ' + target : '');
   return (
-    <SkillRow data-standing>
+    <SkillRow data-standing data-more-row tabIndex={-1}>
       <strong>{name}</strong>
       <Scale role="img" aria-label={label}>
         {LEVELS.map((n) => (
@@ -59,20 +60,25 @@ export function usePersonSkills(id: string, initial?: JobView) {
 }
 
 export function PersonSkills({ job, busy, load, error }: ReturnType<typeof usePersonSkills>) {
+  const { list, remember } = useNextFocus(job && job !== 'error' ? job.skills.length : 0);
   if (!job || job === 'error' || (!job.title && !job.skills.length)) {
     return null;
   }
   const { skills, nextCursor } = job;
+  const more = () => {
+    remember();
+    load();
+  };
   return (
     <L.Block>
       <L.BlockTitle>Skills</L.BlockTitle>
-      <Panel data-levels>
+      <Panel data-levels ref={list}>
         {skills.map((skill) => (
           <Standing key={skill.skillId} skill={skill} />
         ))}
         {!skills.length && <Small>None yet</Small>}
         {nextCursor && (
-          <Action variant="tertiary" loading={busy} onClick={load}>
+          <Action variant="tertiary" loading={busy} onClick={more}>
             Show more skills
           </Action>
         )}

@@ -8,6 +8,7 @@ import { AddPerson } from './AddPerson';
 import { loadMembers } from './loadPages';
 import { Action, Member } from './styles';
 import { useChange } from './useChange';
+import { useNextFocus } from './useNextFocus';
 
 const Members = styled(L.SideBlock)({ gap: 0 });
 const PeopleHead = styled(L.BlockHead)({ minHeight: 44 });
@@ -21,11 +22,15 @@ function useMembers(initial: JobDetail) {
   const { people, id, nextCursor } = job;
   const load = (current?: typeof members) => run(() => loadMembers(id, current), setMembers);
   const shown = all ? people : people.slice(0, 4);
-  const more = () => (all && nextCursor ? void load(members) : expand(true));
-  return { job, shown, more, busy, error, reload: () => void load() };
+  const { list, remember } = useNextFocus(shown.length);
+  const more = () => {
+    remember();
+    return all && nextCursor ? void load(members) : expand(true);
+  };
+  return { list, job, shown, more, busy, error, reload: () => void load() };
 }
 export function JobPeople({ initial }: { initial: JobDetail }) {
-  const { job, shown, more, busy, error, reload } = useMembers(initial);
+  const { list, job, shown, more, busy, error, reload } = useMembers(initial);
   const [open, show] = useState(false);
   const { peopleCount } = job;
   const added = () => {
@@ -34,7 +39,7 @@ export function JobPeople({ initial }: { initial: JobDetail }) {
   };
   return (
     <L.Side>
-      <Members>
+      <Members ref={list}>
         <PeopleHead>
           <L.SideTitle>{peopleText(peopleCount)}</L.SideTitle>
           {job.manual && (
@@ -44,7 +49,7 @@ export function JobPeople({ initial }: { initial: JobDetail }) {
           )}
         </PeopleHead>
         {shown.map((person) => (
-          <Member key={person.id}>
+          <Member key={person.id} data-more-row tabIndex={-1}>
             <Avatar name={person.name} />
             {person.name}
           </Member>

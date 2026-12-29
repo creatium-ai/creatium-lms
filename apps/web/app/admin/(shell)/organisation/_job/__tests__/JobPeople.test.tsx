@@ -142,6 +142,14 @@ it.each([
   expect(Boolean(screen.queryByText('Show more'))).toBe(Boolean(next));
 });
 
+it('moves the focus to the first person who was not shown before', async () => {
+  const user = userEvent.setup();
+  renderInTheme(<JobPeople initial={{ ...page(0, 5, null) }} />);
+  await user.click(screen.getByText('Show more'));
+  expect(screen.queryByText('Show more')).toBeNull();
+  expect(document.activeElement?.textContent).toContain('Member 4');
+});
+
 it('shows each fresh member once if the list changes again during reload', async () => {
   const user = userEvent.setup();
   vi.mocked(jobPage)

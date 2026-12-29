@@ -1,5 +1,5 @@
 import type { PersonJob } from '@open-lms/contracts';
-import { cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { personWith } from '../../../../../../test/me';
@@ -108,6 +108,33 @@ it('starts on page one when a title changes between skill pages', async () => {
   expect(screen.getByText(skipped.name)).toBeTruthy();
 });
 
+it('compares with the title seen when the window opened, and holds the choice while it saves', async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ ok: true, data: { items: [], nextCursor: null } }),
+  );
+  const next = { id: crypto.randomUUID(), name: 'Reviewer', manual: true };
+  const fresh = {
+    ok: true,
+    data: { title: next, skills: [skill(4, 5)], nextCursor: null },
+  } as const;
+  const late = Promise.withResolvers<typeof fresh>();
+  vi.mocked(personJob).mockReset().mockReturnValueOnce(late.promise).mockResolvedValue(fresh);
+  vi.mocked(assignTitle)
+    .mockReset()
+    .mockReturnValue(new Promise(() => {}));
+  show({ title, nextCursor: 'after-skill', skills: [skill(2, 3)] });
+  await user.click(screen.getByRole('button', { name: 'Show more skills' }));
+  await user.click(screen.getByText('Change'));
+  await user.click(screen.getByRole('combobox'));
+  await user.click(await screen.findByRole('option', { name: 'None' }));
+  await act(async () => late.resolve(fresh));
+  expect(await screen.findByText(next.name)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(assignTitle).toHaveBeenCalledWith(person.id, null, title.id);
+  expect(screen.getByRole('combobox').hasAttribute('disabled')).toBe(true);
+});
+
 it('replays repeated skills once using fresh cursors and shows each skill once', async () => {
   const user = userEvent.setup();
   const old = skill(1, 2);
@@ -126,7 +153,7 @@ it('replays repeated skills once using fresh cursors and shows each skill once',
   expect(personJob).toHaveBeenLastCalledWith(person.id, 'fresh');
   expect(screen.queryByText(old.name)).toBeNull();
   expect(screen.getByText(first.name)).toBeTruthy();
-  expect(screen.getByText(last.name)).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByText(last.name).parentElement);
   expect(screen.queryByRole('alert')).toBeNull();
 });
 

@@ -18,7 +18,9 @@ interface Props {
   clearOnly: boolean;
   close: () => void;
 }
-function ChooseTitle({ id, title, clearOnly, close }: Props) {
+function ChooseTitle({ id, title: current, clearOnly, close }: Props) {
+  // What the admin saw when this opened. A later answer must not hide someone else's change.
+  const [title] = useState(current);
   const router = useRouter();
   const [value, pick] = useState(title?.id ?? 'none');
   const change = useChange();
@@ -45,7 +47,13 @@ function ChooseTitle({ id, title, clearOnly, close }: Props) {
       onSubmit={() => void save()}
       onClose={close}
     >
-      <Select label="Job title" value={value} options={options} onChange={pick} />
+      <Select
+        label="Job title"
+        value={value}
+        options={options}
+        onChange={pick}
+        disabled={change.busy}
+      />
       <ListEnd pages={pages} moreLabel="Show more job titles" />
     </ChangeDialog>
   );

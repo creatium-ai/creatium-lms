@@ -8,6 +8,7 @@ import { usePages } from '../_data/usePages';
 import { ChangeDialog } from '../_parts/ChangeDialog';
 import { ListEnd } from '../_parts/ListEnd';
 import { Action, Panel, SkillRow, Scale, Remove, LEVELS } from './styles';
+import { useNextFocus } from './useNextFocus';
 
 type Rows = JobDetail['targets'];
 interface Props {
@@ -83,7 +84,7 @@ interface TargetList extends Props {
 }
 
 function useRemoval(rows: Rows, change: Props['change']) {
-  const panel = useRef<HTMLDivElement>(null);
+  const { list: panel, remember } = useNextFocus(rows.length);
   const addButton = useRef<HTMLButtonElement>(null);
   const removed = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -94,20 +95,24 @@ function useRemoval(rows: Rows, change: Props['change']) {
     removed.current = null;
     const buttons = panel.current?.querySelectorAll<HTMLButtonElement>('[data-remove-skill]');
     (buttons?.[index] ?? buttons?.[index - 1] ?? addButton.current)?.focus();
-  }, [rows]);
+  }, [panel, rows]);
   const remove = (row: Rows[number]) => {
     removed.current = rows.indexOf(row);
     change(rows.filter((item) => item !== row));
   };
-  return { panel, addButton, remove };
+  return { panel, addButton, remove, remember };
 }
 
 export function Targets({ rows, change, busy, limited, more }: TargetList) {
   const [open, show] = useState(false);
-  const { panel, addButton, remove } = useRemoval(rows, change);
+  const { panel, addButton, remove, remember } = useRemoval(rows, change);
   const add = (skill: Skill) => {
     change([...rows, { skillId: skill.id, name: skill.name, targetLevel: 1 }]);
     show(false);
+  };
+  const showMore = () => {
+    remember();
+    void more?.();
   };
   return (
     <Panel ref={panel}>
@@ -124,13 +129,13 @@ export function Targets({ rows, change, busy, limited, more }: TargetList) {
           Add skill
         </TouchButton>
       </L.BlockHead>
-      {limited && <Small>You can change up to {JOB_TARGET_LIMIT} skills here.</Small>}
+      {limited && <Small>With more than {JOB_TARGET_LIMIT} skills, this list is read-only.</Small>}
       {!rows.length && <Small>None yet</Small>}
       {rows.map((row) => (
         <TargetRow key={row.skillId} {...{ row, rows, change, remove }} busy={limited || busy} />
       ))}
       {more && (
-        <Action variant="tertiary" loading={busy} onClick={() => void more()}>
+        <Action variant="tertiary" loading={busy} onClick={showMore}>
           Show more skills
         </Action>
       )}
@@ -144,7 +149,7 @@ interface RowProps extends Props {
 }
 function TargetRow({ row, rows, change, busy, remove }: RowProps) {
   return (
-    <SkillRow>
+    <SkillRow data-more-row tabIndex={-1}>
       <strong>{row.name}</strong>
       <Level
         row={row}
