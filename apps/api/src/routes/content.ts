@@ -13,6 +13,7 @@ import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
+import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerCompletionMark } from './completion-mark.js';
@@ -39,6 +40,14 @@ interface Uploads {
   scorm?: ScormContent;
   /** The largest video taken; see `videoLimits`. */
   videoLimits?: UploadLimits;
+}
+
+/** Learning paths: what is in them, who has them and how far those are. */
+function registerPaths(api: Api, db: () => Database): void {
+  registerLearningPathRoutes(api, db);
+  registerPathAssignmentRoutes(api, db);
+  registerMyPathRoutes(api, db);
+  registerPathReportRoutes(api, db);
 }
 
 /** Courses, enrolments, learning, progress and learning paths. */
@@ -69,6 +78,7 @@ export function registerContentRoutes(
   registerLessonPageRoutes(api, db);
   registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);
+  registerAssignFile(api, db);
   registerCompletionMark(api, db);
   registerPackagesStatusRoute(api, scorm !== undefined);
   registerScormPackageRoutes(api, db, scorm?.store);
@@ -78,8 +88,5 @@ export function registerContentRoutes(
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);
-  registerLearningPathRoutes(api, db);
-  registerPathAssignmentRoutes(api, db);
-  registerMyPathRoutes(api, db);
-  registerPathReportRoutes(api, db);
+  registerPaths(api, db);
 }
