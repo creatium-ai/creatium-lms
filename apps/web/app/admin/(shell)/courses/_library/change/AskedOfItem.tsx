@@ -3,6 +3,7 @@
 import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { archiveTitle, CHANGE_COPY as C } from './change-copy';
+import { EditAssessmentDialog } from './EditAssessmentDialog';
 import { EditItemDialog } from './EditItemDialog';
 import type { ItemChanges } from './useItemChanges';
 
@@ -27,7 +28,10 @@ export function AskedOfItem({ changes }: { changes: ItemChanges }): JSX.Element 
       />
     );
   }
-  const { content } = item;
+  const { content, assessment } = item;
+  if (assessment) {
+    return <EditAssessmentDialog item={{ ...item, assessment }} saved={saved} close={close} />;
+  }
   return content ? (
     <EditItemDialog item={{ ...item, content }} onSaved={saved} onClose={close} />
   ) : null;
