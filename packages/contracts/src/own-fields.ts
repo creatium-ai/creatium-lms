@@ -74,6 +74,9 @@ const Options = z
   .refine((options) => isEachOnce(options.flatMap(({ id }) => id ?? [])), TWICE)
   .refine((options) => isEachOnce(options.flatMap(({ key }) => key ?? [])), TWICE);
 
+/** The `path` of the 409 when the same `key` was sent with another name, kind or choice before. */
+export const OWN_FIELD_MADE_OTHERWISE = 'own_field.made_otherwise';
+
 export const NewOwnFieldBody = z
   .strictObject({
     about: About,
@@ -87,7 +90,9 @@ export const NewOwnFieldBody = z
     managersSee: z.boolean().default(false),
     /**
      * Send the same one again after a lost answer, and the answer is the field already made. When it
-     * was deleted since, nothing is made (409).
+     * was deleted since, or the field is asked for otherwise than before, nothing is made (409).
+     * All of it is compared until the field is changed for the first time, and after that only the
+     * kind: another name can then be somebody else's change, and the answer is the field as it is.
      */
     key: z.guid().optional(),
   })

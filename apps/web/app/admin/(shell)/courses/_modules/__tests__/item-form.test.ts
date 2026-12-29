@@ -38,6 +38,8 @@ describe('an item as typed', () => {
     };
     expect(named(PAGE)).toBe('learn.example.org/price-talk');
     expect(named(`${PAGE}${'price-'.repeat(60)}`)).toHaveLength(200);
+    const cut = `a.example/${'x'.repeat(189)}`;
+    expect(named(`https://${cut}🧗`)).toBe(cut);
   });
 
   it('asks only for the address when that is missing', () => {

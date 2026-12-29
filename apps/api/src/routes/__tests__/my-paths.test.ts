@@ -5,6 +5,7 @@ import {
   ItemLaunchResponse,
   MyCourse,
   MyCourseList,
+  MyLearningSummary,
   MyOutline,
   MyPathDetail,
   MyPaths,
@@ -200,5 +201,34 @@ describe('the day my paths ask a course for', () => {
     expect(MyOutline.parse(outline.body)).toMatchObject(day);
     expect(list.items[0]?.course.id).toBe(course);
     expect(list.items[0]).not.toHaveProperty('pathDueAt');
+    const home = MyCourseList.parse((await learner.call('get', '/me/courses?pathDates=true')).body);
+    expect(home.items[0]).toMatchObject(day);
+  });
+
+  it('counts an unfinished course once using the earliest of its own and path due dates', async () => {
+    const learner = await w.actor();
+    const course = await to.course('Safety briefing');
+    const soon = new Date();
+    soon.setUTCDate(soon.getUTCDate() + 2);
+    soon.setUTCHours(23, 59, 59, 0);
+    const due = { kind: 'fixed', at: soon.toISOString() };
+    const assignment = await to.give(await to.path([course]), toPerson(learner.id), due);
+    const count = async () => {
+      const summary = await learner.call('get', '/me/progress/summary');
+      expect(summary.status).toBe(200);
+      return MyLearningSummary.parse(summary.body).dueSoon;
+    };
+    const seen = await learner.call('get', `/me/courses/${course}`);
+    expect(MyCourse.parse(seen.body)).toMatchObject({ dueAt: null, pathDueAt: due.at });
+    expect(await count()).toBe(1);
+
+    const enrolment = await admin.call('put', `/courses/${course}/enrolments/${learner.id}`, {
+      due,
+    });
+    expect(enrolment.status).toBe(200);
+    expect(await count()).toBe(1);
+
+    await to.letDuePass(assignment);
+    expect(await count()).toBe(0);
   });
 });

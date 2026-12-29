@@ -62,6 +62,8 @@ export type OwnFieldRefusal =
   | 'too_many'
   /** It was made by this very request, and somebody deleted it since. */
   | 'deleted_meanwhile'
+  /** A field was made with this key already, but not one like this. */
+  | 'made_otherwise'
   | 'changed'
   | 'not_a_list'
   | 'no_such_option'

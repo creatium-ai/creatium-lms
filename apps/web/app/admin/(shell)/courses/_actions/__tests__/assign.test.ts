@@ -138,16 +138,26 @@ describe('assigning a course', () => {
 });
 
 describe('taking a course from a group or team', () => {
+  const seen = { kind: 'none' } as const;
+
+  it('distinguishes a rescheduled assignment from an unrelated conflict', async () => {
+    vi.mocked(deleteRule).mockResolvedValue({
+      ok: false,
+      kind: 'conflict',
+      paths: ['query.dueWas'],
+    });
+    expect(await unassignCourse(COURSE_ID, RULE_ID, seen)).toEqual({ kind: 'due_moved' });
+  });
   it('deletes the one rule', async () => {
     vi.mocked(deleteRule).mockResolvedValue({ ok: true, data: null });
-    expect(await unassignCourse(COURSE_ID, RULE_ID)).toEqual({ kind: 'done' });
-    expect(deleteRule).toHaveBeenCalledWith(COURSE_ID, RULE_ID);
+    expect(await unassignCourse(COURSE_ID, RULE_ID, seen)).toEqual({ kind: 'done' });
+    expect(deleteRule).toHaveBeenCalledWith(COURSE_ID, RULE_ID, seen);
   });
 
   it('sends nothing for an id that is not one, and says when it is gone', async () => {
-    expect(await unassignCourse(COURSE_ID, '../../x')).toMatchObject({ kind: 'failed' });
+    expect(await unassignCourse(COURSE_ID, '../../x', seen)).toMatchObject({ kind: 'failed' });
     expect(deleteRule).not.toHaveBeenCalled();
     vi.mocked(deleteRule).mockResolvedValue({ ok: false, kind: 'not_found' });
-    expect(await unassignCourse(COURSE_ID, RULE_ID)).toEqual({ kind: 'gone' });
+    expect(await unassignCourse(COURSE_ID, RULE_ID, seen)).toEqual({ kind: 'gone' });
   });
 });

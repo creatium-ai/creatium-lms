@@ -68,8 +68,6 @@ describe('making a field', () => {
     const key = randomUUID();
     const first = await create({ name: 'Cost center', key });
     expect(await create({ name: 'Cost center', key: key.toUpperCase() })).toEqual(first);
-    // The key stands for the first request, whatever comes with it later.
-    expect(await create({ name: 'Another', kind: 'number', key })).toEqual(first);
     expect(await names()).toEqual(['Cost center']);
     expect(first.ok && (await said(first.field.id))).toHaveLength(1);
   });
@@ -98,6 +96,39 @@ describe('making a field again after a lost answer', () => {
     const id = first.ok ? first.field.id : '';
     const changed = await change(id, { revision: 0, name: 'Cost centre' });
     expect(await create(given)).toEqual(changed);
+  });
+
+  it('refuses another field with the same key, and leaves the first as it is', async () => {
+    const given = { name: 'Site', kind: 'choice', options: ['A', 'B'], key: randomUUID() } as const;
+    const first = await create(given);
+    const others = [
+      { name: 'Office' },
+      { options: ['A', 'C'] },
+      { options: ['B', 'A'] },
+      { managersSee: true },
+      { kind: 'text', options: undefined },
+    ] as const;
+    for (const other of others) {
+      const refused = { ok: false, refused: 'made_otherwise' };
+      expect(await create({ ...given, ...other })).toEqual(refused);
+    }
+    expect(await create(given)).toEqual(first);
+    expect(await names()).toEqual(['Site']);
+    // Also once somebody has changed it: a kind never changes, so this is no retry.
+    const id = first.ok ? first.field.id : '';
+    await change(id, { revision: 0, name: 'Office' });
+    const text = await create({ ...given, kind: 'text', options: undefined });
+    expect(text).toEqual({ ok: false, refused: 'made_otherwise' });
+  });
+
+  it('answers with the field as it is, whatever the name, once it was changed', async () => {
+    const given = { name: 'Site', key: randomUUID() };
+    const first = await create(given);
+    const id = first.ok ? first.field.id : '';
+    const renamed = await change(id, { revision: 0, name: 'Office' });
+    expect(await create({ ...given, name: 'Building' })).toEqual(renamed);
+    expect(await names()).toEqual(['Office']);
+    expect(await said(id)).toHaveLength(2);
   });
 });
 

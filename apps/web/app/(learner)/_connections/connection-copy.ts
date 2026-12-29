@@ -56,7 +56,7 @@ function statusOf(item: ConnectorState): Pick<Connector, 'state' | 'detail'> {
     case 'needs_reconnecting':
       return {
         state: 'Needs you',
-        detail: `${name} no longer lets this app in. Connect again to keep it up to date.`,
+        detail: `Connect ${name} again to keep it up to date.`,
       };
     case 'failed':
       return {

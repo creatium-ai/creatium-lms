@@ -5,6 +5,7 @@ import { type OwnFieldPart } from '../audit-own-fields.js';
 import { inSmallLetters, sameId } from '../courses/sample.js';
 import { ownFields } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { isAsAsked } from './as-asked.js';
 import { changingFields, refused } from './hold.js';
 import {
   addOptions,
@@ -39,19 +40,21 @@ async function saved(tx: Transaction, organisationId: string, id: string) {
 /**
  * Makes a field, as the last one. With a `key`, asking again answers with the one already made, and
  * never makes it a second time: old changes of the first one would then be changes of the second.
+ * Asking for another field with the same key is refused, so that nobody's edit is lost unseen.
  */
 export const createOwnField = (
   db: Database,
   actor: AuditActor,
-  { key, options = [], ...given }: NewOwnField,
+  asked: NewOwnField,
   { limit, isReserved }: OwnFieldRules,
 ): Promise<OwnFieldOutcome> =>
   changingFields<OwnFieldOutcome>(db, actor.organisationId, async (tx) => {
     const { organisationId } = actor;
+    const { key, options = [], ...given } = asked;
     const id = idFor(actor, key);
     const made = await findOwnField(tx, organisationId, id);
     if (made) {
-      return { ok: true, field: made };
+      return isAsAsked(made, asked) ? { ok: true, field: made } : refused('made_otherwise');
     }
     if (key !== undefined && (await wasDeleted(tx, organisationId, id))) {
       return refused('deleted_meanwhile');

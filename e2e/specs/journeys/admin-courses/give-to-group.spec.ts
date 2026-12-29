@@ -114,7 +114,8 @@ test('a group with nobody in it can be given a course', async ({ page, signInAs 
 });
 
 test('the buttons and dialogs are whole at every size', async ({ page, signInAs }) => {
-  test.slow();
+  // 33 accessibility checks, of two to five seconds each on a busy machine.
+  test.setTimeout(240_000);
   const groups = new GroupsPage(page);
   const courses = new CoursesPage(page);
   await signInAs('admin');

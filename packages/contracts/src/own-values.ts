@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { NO_INVISIBLE_CHARACTERS } from './groups.js';
 import { oneSpelling } from './one-spelling.js';
 import { OWN_FIELD_LIMITS, PeopleHash } from './own-fields.js';
+import { hasVisibleName } from './visible-name.js';
 import { NO_HALF_CHARACTER, wholeCharacters } from './whole-characters.js';
 
 export const OWN_VALUE_LIMITS = {
@@ -10,9 +11,23 @@ export const OWN_VALUE_LIMITS = {
   digits: { before: 11, after: 4 },
 } as const;
 
+/**
+ * Why a value was not saved: the `path` of the last detail of the 409. The places of the values come
+ * before it, except when two people saved at one moment: then it is not known which value it was.
+ */
+export const OWN_VALUE_PROBLEMS = {
+  /** Somebody else has the same in a field where nobody may. It is not said who. */
+  taken: 'own_value.taken',
+  /** Somebody else changed it since the sender looked. */
+  changedSince: 'own_value.changed_since',
+  fieldGone: 'own_value.field_gone',
+  choiceGone: 'own_value.choice_gone',
+} as const;
+
 const Id = z.guid().toLowerCase();
 
-// One line in one spelling. Nothing, or only white space, takes the value away.
+// One line in one spelling. Nothing, or only white space, takes the value away. What looks like
+// nothing and is not, such as an empty braille cell, is refused as it is in a name.
 const Text = z
   .string()
   .transform(oneSpelling)
@@ -22,7 +37,11 @@ const Text = z
       .max(OWN_VALUE_LIMITS.text)
       .regex(/^[^\p{Cc}]*$/u, 'Control characters are not allowed')
       .regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed')
-      .refine(wholeCharacters, NO_HALF_CHARACTER),
+      .refine(wholeCharacters, NO_HALF_CHARACTER)
+      .refine(
+        (text) => text === '' || hasVisibleName(text),
+        'Use at least one character that can be seen',
+      ),
   )
   .transform((text) => (text === '' ? null : text));
 

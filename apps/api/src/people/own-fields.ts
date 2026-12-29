@@ -22,16 +22,15 @@ export async function ownFieldsOf(
   return ownFields ? { ownFields } : {};
 }
 
-/** Says which value of the request was refused. By its place, as every other error does. */
+/** Says which values of the request were refused, by their place, and then why. */
 export function refuseOwnFields(outcome: Outcome, { ownFields = [] }: PersonChangesBody): void {
   if (outcome.ok || !outcome.ownFields) {
     return;
   }
-  const { code, message } = refusalOf(outcome.refused);
+  const { code, message, details = [] } = refusalOf(outcome.refused);
   const places = outcome.ownFields.map((id) => ownFields.findIndex((given) => given.id === id));
-  throw new ApiError(
-    code,
-    message,
-    places.map((at) => ({ path: `body.ownFields.${at}.value`, message })),
-  );
+  throw new ApiError(code, message, [
+    ...places.map((at) => ({ path: `body.ownFields.${at}.value`, message })),
+    ...details,
+  ]);
 }
