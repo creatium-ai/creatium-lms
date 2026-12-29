@@ -157,7 +157,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ organisationId: org, title: 'Real course of modules' })
     .returning();
   const module = await seedModule(db, { organisationId: org, courseId: divided.id });
-  await seedItem(db, module);
+  const itemId = await seedItem(db, module);
   const { pageId } = await seedPage(db, org);
   await seedItem(db, module, 1, { ...PAGE_ITEM, pageId });
   await db.insert(schema.libraryItems).values({ ...LINK_ITEM, organisationId: org });
@@ -202,6 +202,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.learnerSkillLevels)
     .values({ organisationId: org, userId: lead, skillId: skill.id, level: 3, source: 'manual' });
+  await db
+    .insert(schema.assessmentSkills)
+    .values({ organisationId: org, courseItemId: itemId, skillId: skill.id });
   await recordConsent(db, {
     organisationId: org,
     userId: lead,
