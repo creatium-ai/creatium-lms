@@ -42,7 +42,7 @@ function Recolored({ src, path, steps }: RecoloredProps): JSX.Element {
 /** Nothing for the standard look, which the pictures show. */
 function stepsFor(zone: PreviewZone, look: BrandLook): JSX.Element | null {
   if (zone === 'photo') {
-    return hasCompanyLook(look) ? <CoverLightSteps mainColor={look.mainColor} /> : null;
+    return hasCompanyLook(look) ? <CoverLightSteps /> : null;
   }
   const matrix = recolorFor(zone, look);
   return matrix && <feColorMatrix values={matrix.join(' ')} />;
