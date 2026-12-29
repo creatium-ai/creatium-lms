@@ -30,6 +30,13 @@ it('accepts one resource, using plain text and the registered address by default
   expect(read([{ ...item, title: 'a'.repeat(300) }])?.title).toHaveLength(200);
   expect(read([])?.outcome).toBe('empty');
 });
+it('reads only the start of a long title', () => {
+  const title = 'Go ' + '<'.repeat(300_000) + '<b>late</b>';
+  const began = performance.now();
+  expect(read([{ ...item, title }])?.title).toBe('Go ' + '<'.repeat(197));
+  // Reading all of it took more than a minute.
+  expect(performance.now() - began).toBeLessThan(2000);
+});
 it.each([
   { a: 1 },
   { a: 'x'.repeat(1025) },

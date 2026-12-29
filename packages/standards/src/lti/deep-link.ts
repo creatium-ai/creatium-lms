@@ -66,8 +66,12 @@ export interface ExpectedChoice {
   targetLinkUri: string;
 }
 
+// Only the start is looked at: a tool may send a text of any length, and 200 characters are kept.
+const MAX_READ = 2000;
+
 function plain(value = '') {
   return value
+    .slice(0, MAX_READ)
     .replace(/<[^>]*>/g, ' ')
     .replace(/[\p{Cc}\p{Cf}\p{Cs}\s]+/gu, ' ')
     .trim()
