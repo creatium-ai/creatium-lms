@@ -62,6 +62,8 @@ function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: Fo
       window.removeEventListener('focus', onVisible);
     };
   }, [watching, refresh]);
+  const { sentTo } = useCalls();
+  const lesson = live.course.course;
   const leaveStale = useFreshAfterLeaving();
   const onSubmit = useCallback(
     (event: FormEvent) => {
@@ -72,10 +74,11 @@ function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: Fo
       locked.current = true;
       window.setTimeout(() => (locked.current = false), PRESS_LOCK_MS);
       setOpened(true);
+      sentTo?.(lesson);
       // Left before the next read, nothing here would hear that it has begun.
       leaveStale();
     },
-    [leaveStale],
+    [leaveStale, sentTo, lesson],
   );
   return { opened, onSubmit };
 }
