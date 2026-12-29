@@ -11,6 +11,7 @@ export const KEEPS_NAME: ReadonlySet<string> = new Set([
   'unit',
   'group',
   'own_field',
+  'job_role',
 ]);
 
 interface Gone {

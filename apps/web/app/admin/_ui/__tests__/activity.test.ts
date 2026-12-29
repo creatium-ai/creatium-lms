@@ -382,6 +382,7 @@ describe('an audit record as a sentence', () => {
     ['unit', 'unit.created', 'created the team or division Sales (deleted since)'],
     ['unit', 'unit.deleted', 'deleted the team or division Sales'],
     ['course', 'course.published', 'published Sales (deleted since)'],
+    ['job_role', 'job_role.deleted', 'deleted the job title Sales'],
     ['learning_path', 'learning_path.deleted', 'deleted the learning path Sales'],
     ['group', 'group.members_added', 'added people to the group Sales (deleted since)'],
   ])('names a deleted %s that kept its name (%s)', (type, action, expected) => {
