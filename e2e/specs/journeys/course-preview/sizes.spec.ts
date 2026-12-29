@@ -87,7 +87,7 @@ test('the buttons of a course stay in one row beside its picture', async ({ page
     [1280, 720],
   ] as const) {
     await page.setViewportSize({ width, height });
-    const next = main.getByRole('link', { name: 'Next: review' });
+    const next = main.getByRole('button', { name: 'Next: review' });
     await expectLevel(page, next, look, main.getByRole('button', { name: /^More: / }));
   }
 });
