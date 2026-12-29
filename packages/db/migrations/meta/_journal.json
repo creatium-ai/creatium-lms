@@ -656,15 +656,22 @@
     {
       "idx": 95,
       "version": "7",
-      "when": 1798549431560,
-      "tag": "0095_module_videos",
+      "when": 1798548790102,
+      "tag": "0095_desktop_app",
       "breakpoints": true
     },
     {
       "idx": 96,
       "version": "7",
-      "when": 1798549743950,
-      "tag": "0096_lesson_files",
+      "when": 1798550060388,
+      "tag": "0096_module_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798550106375,
+      "tag": "0097_lesson_files",
       "breakpoints": true
     }
   ]

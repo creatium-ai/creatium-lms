@@ -11,10 +11,10 @@ const ASKED_PLAINLY = [
 ];
 
 /** A plain form sends no header, so its address says which LMS its page was made for. */
-export const forLms = (address: string, id: string | null): string =>
-  id === null
-    ? address
-    : `${address}${address.includes('?') ? '&' : '?'}${LMS_PARAM}=${encodeURIComponent(id)}`;
+export function forLms(address: string, id: string | null): string {
+  const separator = address.includes('?') ? '&' : '?';
+  return id === null ? address : `${address}${separator}${LMS_PARAM}=${encodeURIComponent(id)}`;
+}
 
 /** Turns that address into the header the other calls of the page send. */
 export function markPageLms(request: NextRequest): void {

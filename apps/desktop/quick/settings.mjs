@@ -1,26 +1,22 @@
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+import { fromPage } from '../chrome/frame.mjs';
 import { app, globalShortcut } from 'electron';
-import { localWindow, reveal } from '../windows.mjs';
+
 import { DEFAULT, openShortcut, Shortcut } from './shortcut.mjs';
 
-let settings, shortcut;
+let shortcut;
 let preferred = DEFAULT;
 let issue = '';
 export const file = (name) => path.join(import.meta.dirname, name);
 
 export function local(win, name, handlers) {
   const page = win.webContents;
-  const url = pathToFileURL(file(name + '.html')).href;
+  const html = file(name + '.html');
   win.setMenuBarVisibility(false);
   for (const [channel, handler] of Object.entries(handlers)) {
     page.ipc.handle(channel, (event, ...args) => {
-      if (
-        event.sender !== page ||
-        event.senderFrame !== page.mainFrame ||
-        event.senderFrame.url !== url
-      ) {
+      if (!fromPage(event, page, html)) {
         return;
       }
       return handler(...args);
@@ -29,20 +25,8 @@ export function local(win, name, handlers) {
   return win.loadFile(file(name + '.html'));
 }
 
-export function configure() {
-  if (settings) {
-    return reveal(settings);
-  }
-  settings = localWindow('Shortcut settings', file('settings.cjs'), {
-    width: 480,
-    height: 362,
-    minWidth: 320,
-    minHeight: 300,
-  });
-  settings.once('closed', () => {
-    settings = undefined;
-  });
-  void local(settings, 'settings', {
+export function shortcutSettings() {
+  return {
     shortcut: () => ({ key: preferred, issue, mac: process.platform === 'darwin' }),
     bind: (key) => {
       if (!shortcut) {
@@ -55,10 +39,10 @@ export function configure() {
       }
       return message;
     },
-  });
+  };
 }
 
-export function bindShortcut(show) {
+export function bindShortcut(show, configure) {
   const config = openShortcut(path.join(app.getPath('userData'), 'shortcut.json'));
   shortcut = new Shortcut(globalShortcut, show, config.save);
   preferred = config.data;
