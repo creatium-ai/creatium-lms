@@ -72,7 +72,9 @@ async function launch(text, check, background = false) {
   });
   try {
     if (background) {
-      await expect.poll(() => app.evaluate(({ app }) => typeof app.testLabels)).toBe('function');
+      await expect
+        .poll(() => app.evaluate(({ app }) => typeof Reflect.get(app, 'testLabels')))
+        .toBe('function');
       await check(app, undefined);
       return;
     }

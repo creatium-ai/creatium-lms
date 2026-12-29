@@ -24,7 +24,7 @@ function learner() {
     isLoadingMainFrame: () => false,
     executeJavaScriptInIsolatedWorld: async (_, [script]) =>
       runInNewContext(script.code, {
-        document: { title: win.webContents.getTitle() },
+        document: { title: 'Courses · ' + state.name },
         location: { origin },
         localStorage: { getItem: () => state.id },
         AbortSignal: globalThis.AbortSignal,
@@ -124,9 +124,14 @@ test('choosing another saved company returns its switched window home only after
   const win = new BrowserWindow();
   source.window = win;
   const sender = win.webContents;
-  let action, menu;
-  sender.getURL = () => '';
-  sender.ipc = { handle: (_, handler) => (action = handler) };
+  /** @type {any} */
+  let action;
+  /** @type {any} */
+  let menu;
+  Object.assign(sender, {
+    getURL: () => '',
+    ipc: { handle: (_, handler) => (action = handler) },
+  });
   Menu.buildFromTemplate = (items) => ({ popup: () => (menu = items) });
   await attachBar(win, source, bg);
   action({ sender, senderFrame: sender.mainFrame }, 'switch');
