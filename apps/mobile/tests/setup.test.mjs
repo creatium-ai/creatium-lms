@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { URL } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { choose, decide, update } from '../src/home.ts';
 import { createRequire } from 'node:module';
 import { setupAddress as desktop } from '../../../packages/contracts/desktop.mjs';
-import { accept, scanAddress, setupAddress, setupChoice, setupLink } from '../src/address.ts';
+import { scanAddress, setupAddress, setupChoice, setupLink } from '../src/address.ts';
 
 const home = 'https://learn.example:8443/harbor/';
 const invite = (address) => 'yourlms://setup?site=' + encodeURIComponent(address);
@@ -108,21 +111,49 @@ test('no malformed or ambiguous invites', () => {
   }
 });
 
-test('first use opens directly, missing or repeated links keep the saved LMS, changes ask', () => {
-  assert.equal(setupChoice(undefined, home), 'open');
-  assert.equal(setupChoice(undefined, null), 'keep');
-  assert.equal(setupChoice(home, null), 'keep');
-  assert.equal(setupChoice(home, home), 'keep');
-  assert.equal(setupChoice(home, home + 'more'), 'confirm');
-  assert.equal(setupChoice(home, 'https://other.example/'), 'confirm');
+test('only the built-in origin opens directly, including on first use', () => {
+  const work = 'https://learn.example/';
+  for (const address of [scanAddress(home), setupLink(invite(home))]) {
+    assert.equal(setupChoice(undefined, address, work), 'confirm');
+    assert.equal(setupChoice(undefined, address, null), 'confirm');
+    assert.equal(setupChoice(undefined, address, home + 'more'), 'open');
+    assert.equal(setupChoice(home, address, work), 'keep');
+  }
+  assert.equal(setupChoice(home, work + 'team-1', work), 'open');
+  assert.equal(setupChoice(home, null, work), 'keep');
+  assert.equal(setupChoice(home, home + 'more', work), 'confirm');
   assert.equal(setupAddress(undefined), null);
   assert.equal(setupAddress('HTTPS://LEARN.EXAMPLE:443'), 'https://learn.example/');
 });
 
-test('Cancel keeps the saved site and only Open replaces it', async () => {
-  const next = 'https://other.example/east';
-  assert.equal(await accept(invite(next), home, async () => false), undefined);
-  assert.equal(await accept(invite(next), home, async (address) => address === next), next);
-  assert.equal(await accept(invite(next), undefined, assert.fail), next);
-  assert.equal(await accept(invite(home), home, assert.fail), undefined);
+test('Cancel keeps the current site and Open starts a trial without saving', () => {
+  const initial = { site: { address: home }, opened: true };
+  const address = 'https://other.example:8443/team-1';
+  const pending = choose(initial, address, null);
+  assert.equal(pending.pending, address);
+  assert.equal(pending.site, initial.site);
+  assert.deepEqual(decide(pending, false), initial);
+  assert.deepEqual(decide(pending, true), { site: { address }, opened: false });
+});
+
+test('only a page load ends first-use recovery, even if branding arrives first', () => {
+  const trial = choose({ site: null, opened: false }, home, home);
+  const branded = update(trial, { address: home, name: 'Team' });
+  assert.equal(branded.opened, false);
+  const loaded = update(branded, { address: home }, true);
+  assert.equal(loaded.opened, true);
+  assert.equal(loaded.site.name, 'Team');
+  assert.equal(update(loaded, { address: home }).opened, true);
+  assert.equal(update(trial, { address: 'https://other.example/' }, true), trial);
+});
+
+test('setup and recovery use the phone copy and show the full address before opening', () => {
+  const ui = readFileSync(new URL('../src/Screens.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /Scan the code from your company, or open the link they gave you[.]/);
+  assert.doesNotMatch(ui, /invite/i);
+  assert.match(ui, /Open this LMS[?]/);
+  assert.match(ui, /[{]address[}]/);
+  for (const label of ['Open', 'Cancel', 'Try again', 'Scan another code']) {
+    assert.ok(ui.includes('label="' + label + '"'));
+  }
 });

@@ -1,5 +1,6 @@
 /* global module, __dirname */
-const { withPodfile, withProjectBuildGradle } = module.require('expo/config-plugins');
+const { withAndroidManifest, withPodfile, withProjectBuildGradle } =
+  module.require('expo/config-plugins');
 const { join } = module.require('node:path');
 const { cpSync, readFileSync, writeFileSync } = module.require('node:fs');
 const { android, apple, replace } = module.require('./native.cjs');
@@ -54,6 +55,19 @@ function appleBuild(config) {
   return config;
 }
 
+// DownloadManager needs write access to shared Downloads through Android 9.
+function downloads(config) {
+  const manifest = config.modResults.manifest;
+  const name = 'android.permission.WRITE_EXTERNAL_STORAGE';
+  const permissions = manifest['uses-permission'] ?? [];
+  manifest['uses-permission'] = [
+    ...permissions.filter((entry) => entry.$['android:name'] !== name),
+    { $: { 'android:name': name, 'android:maxSdkVersion': '28' } },
+  ];
+  return config;
+}
+
 module.exports = function withWebView(config) {
+  config = withAndroidManifest(config, downloads);
   return withPodfile(withProjectBuildGradle(config, androidBuild), appleBuild);
 };

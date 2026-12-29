@@ -4,7 +4,11 @@ import type { WebView, WebViewNavigation } from 'react-native-webview';
 import { useNetworkState } from 'expo-network';
 import { navigation, back, failure, retryUrl } from './navigation';
 import { type Site, pageName } from './company';
-export type Props = { site: Site; save: (site: Site) => void };
+export type Props = {
+  site: Site;
+  save: (site: Site, opened?: boolean) => void;
+  reset?: () => void;
+};
 type Problem = { url: string; title: string };
 
 function useHistory() {
@@ -41,17 +45,20 @@ export function usePage({ site, save }: Props) {
   const current = useRef(site.address);
   const [uri, setUri] = useState(site.address);
   const [loading, setLoading] = useState(true);
+  const failed = useRef(false);
   const [problem, setProblem] = useState<Problem>();
   const [refreshing, setRefreshing] = useState(false);
   const network = useNetworkState();
   const offline = network.isConnected === false || network.isInternetReachable === false;
   function fail(url: string, code?: number) {
+    failed.current = true;
     const target = retryUrl(url, current.current, guard, site.address);
     setProblem({ url: target, title: failure(offline, code) });
     setRefreshing(false);
   }
   useLoadLimit(!problem && (loading || refreshing), offline, () => fail(current.current));
   function retry() {
+    failed.current = false;
     history.current = false;
     current.current = retryUrl(problem?.url ?? '', current.current, guard, site.address);
     setUri(current.current);
@@ -59,15 +66,13 @@ export function usePage({ site, save }: Props) {
     setLoading(true);
   }
   function loaded({ url, title }: WebViewNavigation) {
-    if (!guard.trusted(url)) {
+    if (failed.current || !guard.trusted(url)) {
       return;
     }
     setLoading(false);
     setRefreshing(false);
     const name = pageName(site, url, title);
-    if (!site.name && name) {
-      save({ ...site, name });
-    }
+    save(!site.name && name ? { address: site.address, name } : { address: site.address }, true);
   }
   const state = { view, history, guard, current, uri, setUri, loading, problem };
   return { ...state, refreshing, setRefreshing, fail, retry, loaded, offline };

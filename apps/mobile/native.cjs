@@ -9,21 +9,15 @@ function replace(source, match, value) {
   return next;
 }
 
-const downloads = `webView.setDownloadListener { url, _, _, _, _ ->
-            val uri = Uri.parse(url)
-            if (uri.scheme == "https" && uri.host != null && uri.userInfo == null) {
-                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
-                    .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, url)
-                val chooser = android.content.Intent.createChooser(send, null)
-                context.startActivity(chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-        }
-        return RNCWebViewWrapper`;
+const downloads = String.raw`val home = webView.lmsOrigin ?: return@DownloadListener
+            if (!home.startsWith("https://") || !url.startsWith("$home/") ||
+                Regex("""[\p{C}\p{Z}\\]""").containsMatchIn(url)) return@DownloadListener
+            val module = webView.reactApplicationContext.getNativeModule`;
 
 function manager(source) {
   const code = replace(
     source,
-    /webView\.setDownloadListener\(DownloadListener[\s\S]*?return RNCWebViewWrapper/,
+    'val module = webView.reactApplicationContext.getNativeModule',
     downloads,
   );
   return replace(
@@ -85,7 +79,8 @@ const forms = `@Override
             return null;
         }
         java.util.concurrent.FutureTask<Boolean> blocked = new java.util.concurrent.FutureTask<>(
-            () -> shouldOverrideUrlLoading(view, request.getUrl().toString()));
+            () -> checkNavigation(view, request.getUrl().toString(),
+                "POST".equals(request.getMethod()) ? view.getUrl() : null));
         view.post(blocked);
         try {
             if (!blocked.get(2, java.util.concurrent.TimeUnit.SECONDS)) return null;
@@ -103,9 +98,28 @@ const forms = `@Override
             return !("https".equals(scheme) || "about".equals(scheme));
         }`;
 
-function client(source) {
+function requests(source) {
   const code = replace(
     source,
+    'public boolean shouldOverrideUrlLoading(WebView view, String url) {',
+    `$&
+        return checkNavigation(view, url, null);
+    }
+
+    private boolean checkNavigation(WebView view, String url, String postFrom) {`,
+  );
+  const events = replace(
+    code,
+    'event.putDouble("lockIdentifier", lockIdentifier);',
+    '$&\n            event.putString("mainDocumentURL", postFrom);',
+  );
+  // The upstream client emits a successful load even on DNS and TLS errors.
+  return replace(events, 'emitFinishEvent(webView, failingUrl);', '');
+}
+
+function client(source) {
+  const code = replace(
+    requests(source),
     /@Override\s+public boolean shouldOverrideUrlLoading\(WebView view, WebResourceRequest request\) \{/,
     forms,
   );
@@ -147,35 +161,7 @@ function android(read, write) {
 }
 
 function apple(source) {
-  // Even without an onMessage prop, upstream installs a JS history shim.
-  let code = replace(source, /\/\/ Shim the HTML5 history API:[\s\S]*?name:HistoryShimName\];/, '');
-  code = replace(
-    code,
-    /if\(self.enableApplePay\)\{[\s\S]*?addUserScript:self.injectedObjectJsonScript\];\s*\}/,
-    '',
-  );
-  code = replace(
-    code,
-    '[request.URL isEqual:request.mainDocumentURL]',
-    'navigationAction.targetFrame.isMainFrame',
-  );
-  code = replace(
-    code,
-    '@"didFailProvisionalNavigation": @YES,',
-    `@"didFailProvisionalNavigation": @YES,
-      @"url": error.userInfo[NSURLErrorFailingURLStringErrorKey] ?: event[@"url"] ?: @"",`,
-  );
-  return replace(
-    code,
-    'if (_mediaCapturePermissionGrantType ==',
-    `NSString *home = _source[@"baseUrl"];
-  if (!home || ![webView.URL.absoluteString hasPrefix:[home stringByAppendingString:@"/"]]
-      || ![origin.protocol isEqualToString:@"https"]) {
-    decisionHandler(WKPermissionDecisionDeny);
-    return;
-  }
-  if (_mediaCapturePermissionGrantType ==`,
-  );
+  return module.require('./apple.cjs')(source, replace);
 }
 
 module.exports = { android, apple, replace };

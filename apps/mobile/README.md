@@ -4,6 +4,10 @@ The app keeps a package list of its own: run `pnpm install` here, and once in th
 
 Set `APP_NAME` (Your LMS), `APP_ICON` (./assets/icon.png) and `APP_ID` (org.openlms.yourlms) before building. Set `LMS_URL` to an HTTPS home before starting Metro or building to show **Use my work email**. Restart Metro after changes.
 
-Open `yourlms://setup?site=https%3A%2F%2Flearn.example%2Fharbor` or scan that link or the HTTPS home. A different home requires confirmation. The app remembers one LMS. Sign-in and the learner menu come from the site. Third-party cookies stay off. Browser downloads may require signing in again.
+Open `yourlms://setup?site=https%3A%2F%2Flearn.example%2Fteam-1` or scan that link or the HTTPS home. Links and scans outside the origin set by `LMS_URL` ask before opening, even the first time. The app remembers one LMS after its first page opens. Sign-in and the learner menu come from the site. Third-party cookies stay off. Android downloads lesson files from the LMS with the learner's cookies. iOS opens supported files in the page.
 
-Run `pnpm test`, `pnpm lint` and `pnpm typecheck`. Reminders, notifications and app settings come later.
+Run `pnpm test`, `pnpm lint` and `pnpm typecheck`.
+
+## What is not there yet
+
+Google sign-in and a company's own sign-in system need a server change. Reminders, notifications and app settings come later.

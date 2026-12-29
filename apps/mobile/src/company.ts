@@ -27,6 +27,11 @@ export function companyBase(address: string) {
   }
 }
 
+export function openingIcon(site: Site) {
+  const base = companyBase(site.address);
+  return base && site.icon === undefined ? base + '/icon' : site.icon;
+}
+
 function validIcon(base: string, icon: unknown) {
   const prefix = base + '/icon?v=';
   if (
@@ -57,7 +62,11 @@ export function restoreSite(json: string | null): Site | null {
       return null;
     }
     const base = companyBase(address);
-    return { address, name: cleanName(site.name), icon: base && validIcon(base, site.icon) };
+    return {
+      address,
+      name: cleanName(site.name),
+      icon: site.icon === null ? null : base && validIcon(base, site.icon),
+    };
   } catch {
     return null;
   }

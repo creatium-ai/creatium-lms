@@ -51,6 +51,7 @@ function useScan({ open, close }: Props) {
     busy.current = true;
     const address = scanAddress(data);
     if (address) {
+      close();
       open(address);
     } else {
       Alert.alert('This code does not open an LMS.', undefined, [

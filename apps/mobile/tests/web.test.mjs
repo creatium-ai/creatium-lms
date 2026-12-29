@@ -4,6 +4,7 @@ import { back, destination, failure, navigation, retryUrl } from '../src/navigat
 
 const origin = 'https://learn.example';
 const home = origin + '/harbor';
+const signIn = origin + '/auth/sign-in';
 const host = 'https://login.example';
 const start = host + '/realms/lms/protocol/openid-connect/';
 const auth =
@@ -38,7 +39,7 @@ test('lesson frames can load without opening a browser or starting hosted sign-i
   assert.equal(guard.visit('about:blank', false), 'inside');
   assert.equal(guard.visit('http://learn.example', false), 'blocked');
   assert.equal(guard.visit('file:///tmp', false), 'blocked');
-  guard.visit(origin + '/auth/sign-in', false);
+  guard.visit(signIn, false);
   assert.equal(guard.visit(auth), 'browser');
 });
 
@@ -56,7 +57,49 @@ test('only an LMS sign-in can hand off to its matching hosted provider, until re
   assert.equal(guard.visit(host), 'browser');
 });
 
-test('hosted sign-out and sign-in time out after ten minutes', () => {
+test('the LMS posts hidden sign-in fields and only the company stays in the action', () => {
+  for (const server of [host, origin, host + ':9443', origin + ':8443']) {
+    for (const query of ['', '?lms_company=team-1']) {
+      const guard = navigation(home);
+      const action = server + '/realms/lms/protocol/openid-connect/auth' + query;
+      guard.visit(signIn, true, 0);
+      assert.equal(guard.visit(action, true, 1, signIn), 'inside');
+      assert.equal(guard.visit(action, true, 2), 'inside');
+      for (const step of ['code', 'password']) {
+        const url = server + '/login-actions/authenticate?execution=' + step;
+        assert.equal(guard.visit(url, true, 600001, action), 'inside');
+        assert.equal(guard.trusted(url), true);
+      }
+      assert.equal(guard.visit('https://other.example/'), 'browser');
+      assert.equal(guard.visit(origin + '/auth/callback?code=123'), 'inside');
+      assert.equal(guard.trusted(server), server === origin);
+    }
+  }
+});
+
+test('a bare action needs the top LMS sign-in form, never a frame or a link', () => {
+  const guard = navigation(home);
+  const action = start + 'auth?lms_company=team-1';
+  guard.visit(signIn);
+  assert.equal(guard.visit(action), 'browser');
+  assert.equal(guard.visit(action, false, 1, signIn), 'inside');
+  for (const page of [home, host + '/auth/sign-in', origin + ':444/auth/sign-in']) {
+    assert.equal(guard.visit(action, true, 1, page), 'browser');
+  }
+  for (const url of [host, action + '&next=bad', action.replace('https:', 'http:')]) {
+    assert.equal(guard.visit(url, true, 1, signIn), 'browser');
+  }
+  assert.equal(guard.trusted(host), false);
+});
+
+test('a redirect must return to the exact LMS origin including its port', () => {
+  const guard = navigation(origin + ':8443/team-1');
+  guard.visit(origin + ':8443/auth/sign-in');
+  assert.equal(guard.visit(auth), 'browser');
+  assert.equal(guard.visit(auth.replace('learn.example', 'learn.example%3A8443')), 'inside');
+});
+
+test('hosted sign-out and unused sign-in attempts time out after ten minutes', () => {
   const guard = navigation(home);
   const logout =
     start + 'logout?client_id=lms-web&post_logout_redirect_uri=' + encodeURIComponent(home);
@@ -65,8 +108,10 @@ test('hosted sign-out and sign-in time out after ten minutes', () => {
     ['sign-out', logout],
   ]) {
     guard.visit(origin + '/auth/' + path, true, 1);
+    assert.equal(guard.visit(target, true, 600001), 'browser');
+    guard.visit(origin + '/auth/' + path, true, 1);
     assert.equal(guard.visit(target, true, 2), 'inside');
-    assert.equal(guard.visit(host, true, 600001), 'browser');
+    assert.equal(guard.visit(host, true, 600001), path === 'sign-in' ? 'inside' : 'browser');
   }
 });
 

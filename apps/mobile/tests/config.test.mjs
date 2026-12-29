@@ -23,6 +23,19 @@ test('default identity, offline updates policy, and permission descriptions', as
   assert.match(camera.microphonePermission, /lessons/);
 });
 
+test('only Android 9 and older can request storage for system downloads', async () => {
+  const { default: app } = await import('../app.config.ts');
+  const permission = 'android.permission.WRITE_EXTERNAL_STORAGE';
+  assert.ok(!app.android.blockedPermissions.includes(permission));
+  const { default: plugin } = await import('../withWebView.cjs');
+  const config = plugin({ name: 'Test', slug: 'test' });
+  const manifest = { 'uses-permission': [{ $: { 'android:name': permission } }] };
+  await config.mods.android.manifest({ modResults: { manifest }, modRequest: {} });
+  assert.deepEqual(manifest['uses-permission'], [
+    { $: { 'android:name': permission, 'android:maxSdkVersion': '28' } },
+  ]);
+});
+
 test('build settings replace both platform identities and the icon', async () => {
   process.env.APP_NAME = 'Harbor Learning';
   process.env.APP_ID = 'org.example.harbor';

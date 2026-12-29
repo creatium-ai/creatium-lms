@@ -16,34 +16,68 @@ export function destination(origin: string, value: string, top = true): Route {
   return url.origin === origin ? 'inside' : 'browser';
 }
 
-// Only a handoff from the LMS's auth route can start a hosted session.
-// Match the endpoints and client used by the learner web app.
-function handoff(url: URL, origin: string, logout: boolean) {
-  const path = '/protocol/openid-connect/';
-  const params = url.searchParams;
-  if (params.get('client_id') !== 'lms-web') {
+const endpoint = '/protocol/openid-connect/';
+
+function signInForm(url: URL, from: string, origin: string) {
+  const source = webUrl(from);
+  if (source?.origin !== origin || source.pathname !== '/auth/sign-in') {
     return false;
   }
-  if (logout) {
-    const target = webUrl(params.get('post_logout_redirect_uri') ?? '');
-    return url.pathname.endsWith(path + 'logout') && target?.origin === origin;
-  }
+  // The LMS puts the client and callback in hidden fields. Only the company can be in the URL.
   return (
-    url.pathname.endsWith(path + 'auth') && params.get('redirect_uri') === origin + '/auth/callback'
+    url.pathname.endsWith(endpoint + 'auth') && /^([?]lms_company=[a-z0-9-]+)?$/.test(url.search)
   );
 }
 
-export function navigation(address: string) {
-  const origin = new URL(address).origin;
+function redirect(url: URL, origin: string, logout: boolean) {
+  const params = url.searchParams;
+  const target = webUrl(params.get(logout ? 'post_logout_redirect_uri' : 'redirect_uri') ?? '');
+  return (
+    params.get('client_id') === 'lms-web' &&
+    url.pathname.endsWith(endpoint + (logout ? 'logout' : 'auth')) &&
+    target?.origin === origin
+  );
+}
+
+function session(origin: string) {
   let until = 0;
   let hosted = '';
   let logout = false;
+
   function record(path: string, now: number) {
     hosted = '';
     logout = path === '/auth/sign-out';
     until = logout || path === '/auth/sign-in' ? now + 600000 : 0;
   }
-  function visit(value: string, top?: boolean, now = Date.now()): Route {
+
+  function allows(url: URL, now: number, from?: string) {
+    if (now >= until || url.protocol !== 'https:') {
+      return false;
+    }
+    if (hosted) {
+      return hosted === url.origin;
+    }
+    const start = from ? !logout && signInForm(url, from, origin) : redirect(url, origin, logout);
+    if (start) {
+      hosted = url.origin;
+      if (!logout) {
+        until = Infinity;
+      }
+    }
+    return start;
+  }
+
+  function trusted(value: string, now = Date.now()) {
+    const url = webUrl(value);
+    return !!url && (url.origin === origin || (now < until && url.origin === hosted));
+  }
+  return { record, allows, trusted };
+}
+
+export function navigation(address: string) {
+  const origin = new URL(address).origin;
+  const { record, allows, trusted } = session(origin);
+  function visit(value: string, top?: boolean, now = Date.now(), postFrom?: string): Route {
     const route = destination(origin, value, top);
     if (top === false || route === 'blocked') {
       return route;
@@ -53,17 +87,7 @@ export function navigation(address: string) {
       record(url.pathname, now);
       return route;
     }
-    if (now >= until || url.protocol !== 'https:') {
-      return 'browser';
-    }
-    if (!hosted && handoff(url, origin, logout)) {
-      hosted = url.origin;
-    }
-    return hosted === url.origin ? 'inside' : 'browser';
-  }
-  function trusted(value: string, now = Date.now()) {
-    const url = webUrl(value);
-    return !!url && (url.origin === origin || (now < until && url.origin === hosted));
+    return allows(url, now, postFrom) ? 'inside' : 'browser';
   }
   return { visit, trusted, origin };
 }

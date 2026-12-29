@@ -70,24 +70,13 @@ export function scanAddress(value: string) {
   return setupLink(value) ?? setupAddress(value);
 }
 
-export function setupChoice(saved: string | undefined, address: string | null) {
+export function setupChoice(
+  saved: string | undefined,
+  address: string | null,
+  work: string | null,
+) {
   if (!address || saved === address) {
     return 'keep';
   }
-  return saved ? 'confirm' : 'open';
-}
-
-export async function accept(
-  raw: string | null | undefined,
-  saved: string | undefined,
-  ask: (address: string) => Promise<boolean>,
-) {
-  const address = setupLink(raw ?? null);
-  const choice = setupChoice(saved, address);
-  if (!address || choice === 'keep') {
-    return;
-  }
-  if (choice === 'open' || (await ask(address))) {
-    return address;
-  }
+  return work && new URL(work).origin === new URL(address).origin ? 'open' : 'confirm';
 }

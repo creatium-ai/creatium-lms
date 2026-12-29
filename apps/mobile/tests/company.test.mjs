@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { restoreSite, companyBase, publicLook, pageName } from '../src/company.ts';
+import { openingIcon, restoreSite, companyBase, publicLook, pageName } from '../src/company.ts';
 const origin = 'https://learn.example';
 const address = origin + '/harbor/';
 const base = '/learner-api/companies/harbor';
 const name = 'Harbor Learning';
 const icon = base + '/icon?v=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const site = { address };
+
+test('a company can show its public icon before the look response or with a cached title', () => {
+  assert.equal(openingIcon(site), origin + base + '/icon');
+  assert.equal(openingIcon({ ...site, name }), origin + base + '/icon');
+  assert.equal(openingIcon(publicLook(site, { name, icon })), origin + icon);
+  const empty = publicLook(site, { name, icon: null });
+  assert.equal(openingIcon(restoreSite(JSON.stringify(empty))), null);
+  assert.equal(openingIcon({ address: origin + '/courses' }), undefined);
+});
 
 test('company routes derive public branding from the exact home', () => {
   assert.equal(companyBase(address), origin + base);

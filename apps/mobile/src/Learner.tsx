@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { Alert, Linking, Platform, RefreshControl, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewProps } from 'react-native-webview';
+import { openingIcon } from './company';
 import { destination, failure } from './navigation';
 import { usePage, type Props } from './usePage';
 import { styles as s } from './tokens';
@@ -39,8 +40,8 @@ type Page = ReturnType<typeof usePage>;
 function links(page: Page): WebViewProps {
   const { guard } = page;
   return {
-    onShouldStartLoadWithRequest: ({ url, isTopFrame }) => {
-      const route = guard.visit(url, isTopFrame);
+    onShouldStartLoadWithRequest: ({ url, isTopFrame, mainDocumentURL }) => {
+      const route = guard.visit(url, isTopFrame, Date.now(), mainDocumentURL);
       if (route === 'browser') {
         browser(url);
       }
@@ -53,7 +54,6 @@ function links(page: Page): WebViewProps {
         browser(targetUrl);
       }
     },
-    onFileDownload: ({ nativeEvent }) => browser(nativeEvent.downloadUrl),
   };
 }
 
@@ -110,7 +110,7 @@ export function Learner(props: Props) {
   const { problem, guard } = page;
   if (problem) {
     const title = page.offline ? failure(true) : problem.title;
-    return <StatusScreen title={title} retry={page.retry} />;
+    return <StatusScreen title={title} retry={page.retry} reset={props.reset} />;
   }
   return (
     <>
@@ -133,7 +133,7 @@ export function Learner(props: Props) {
         </Refresh>
       </SafeAreaView>
       {page.loading && (
-        <StatusScreen icon={site.icon} title={site.name || new URL(site.address).host} />
+        <StatusScreen icon={openingIcon(site)} title={site.name || new URL(site.address).host} />
       )}
     </>
   );

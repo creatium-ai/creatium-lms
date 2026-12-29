@@ -1,19 +1,15 @@
 import { useState } from 'react';
-import { Image, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Modal, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from './Button';
 import team from '../assets/team.jpg';
 import book from '../assets/icon.png';
 import { crop, styles as s } from './tokens';
 import { Scanner } from './Scanner';
-import { setupAddress } from './address';
 
-declare const process: { env: { EXPO_PUBLIC_LMS_URL?: string } };
-const work = setupAddress(process.env.EXPO_PUBLIC_LMS_URL);
+type Status = { title: string; icon?: string | null; retry?: () => void; reset?: () => void };
 
-type Status = { title: string; icon?: string | null; retry?: () => void };
-
-export function StatusScreen({ title, icon, retry }: Status) {
+export function StatusScreen({ title, icon, retry, reset }: Status) {
   const [failed, setFailed] = useState<string>();
   const remote = icon && icon !== failed ? icon : undefined;
   return (
@@ -23,7 +19,6 @@ export function StatusScreen({ title, icon, retry }: Status) {
           <Image
             style={s.logo}
             source={remote ? { uri: remote } : book}
-            defaultSource={book}
             onError={() => setFailed(remote)}
           />
           <Text accessibilityRole="header" style={[s.title, s.centered]}>
@@ -33,6 +28,7 @@ export function StatusScreen({ title, icon, retry }: Status) {
         {retry && (
           <View style={s.end}>
             <Button label="Try again" onPress={retry} />
+            {reset && <Button label="Scan another code" secondary onPress={reset} />}
           </View>
         )}
       </ScrollView>
@@ -40,7 +36,34 @@ export function StatusScreen({ title, icon, retry }: Status) {
   );
 }
 
-export function FindScreen({ open }: { open: (address: string) => void }) {
+type Confirm = { address: string; answer: (open: boolean) => void };
+
+export function ConfirmScreen({ address, answer }: Confirm) {
+  return (
+    <Modal visible onRequestClose={() => answer(false)}>
+      <SafeAreaView style={s.paper}>
+        <ScrollView contentContainerStyle={s.page}>
+          <View style={s.center}>
+            <Text accessibilityRole="header" style={s.title}>
+              Open this LMS?
+            </Text>
+            <Text selectable style={[s.copy, s.centered]}>
+              {address}
+            </Text>
+          </View>
+          <View style={s.end}>
+            <Button label="Open" onPress={() => answer(true)} />
+            <Button label="Cancel" secondary onPress={() => answer(false)} />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+type Find = { work: string | null; open: (address: string) => void };
+
+export function FindScreen({ work, open }: Find) {
   const { width } = useWindowDimensions();
   const [scan, setScan] = useState(false);
   return (
@@ -57,7 +80,9 @@ export function FindScreen({ open }: { open: (address: string) => void }) {
           <Text accessibilityRole="header" style={s.title}>
             Find your LMS
           </Text>
-          <Text style={s.copy}>Scan the code in your LMS, or open the link in your invite.</Text>
+          <Text style={s.copy}>
+            Scan the code from your company, or open the link they gave you.
+          </Text>
           <View style={s.end}>
             <Button label="Scan the code" scan onPress={() => setScan(true)} />
             {work && <Button label="Use my work email" secondary onPress={() => open(work)} />}
