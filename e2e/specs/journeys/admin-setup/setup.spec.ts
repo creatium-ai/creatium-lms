@@ -6,6 +6,7 @@ import { noMockApi } from '../../../helpers/mock-api';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { HOME_HEADING } from '../../../pages/admin-shell-page';
+import { CoursesPage } from '../../../pages/courses-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -103,11 +104,7 @@ test('an unnamed install can preview a website on a phone and save it with Conti
   await expect(page.getByRole('button', { name: 'Second color, #145A67' })).toBeVisible();
 });
 
-test('who is invited in setup has the course that was picked there', async ({
-  page,
-  courses,
-  signInAs,
-}) => {
+test('who is invited in setup has the course that was picked there', async ({ page, signInAs }) => {
   await signInAs('new-admin');
   await page.goto('/admin/setup?step=content');
   await press(page, 'Continue', 'Invite your team');
@@ -119,7 +116,7 @@ test('who is invited in setup has the course that was picked there', async ({
   await expect(page.getByText('Invite sent')).toBeVisible();
   await press(page, 'Continue', 'Your LMS is ready');
   await page.getByRole('link', { name: 'Open the sample course' }).click();
-  await courses.openTab('People');
+  await new CoursesPage(page).openTab('People');
   await expect(page.getByRole('main')).toContainText('jo@example.org');
 });
 
