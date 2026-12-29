@@ -90,6 +90,7 @@ async function attachToCourse(
       contentUrl: null,
       launchTargetId: null,
       ltiToolId: null,
+      ltiParams: null,
       durationSeconds: probed.durationSeconds,
       completionRule: 'watched_share',
       // As one item it is another now, so a save of its modules from before is refused.

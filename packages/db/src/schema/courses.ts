@@ -72,6 +72,7 @@ export const courses = pgTable(
     launchTargetId: text('launch_target_id'),
     /** The tool an `lti` course launches; `content_url` is then the link it opens at the tool. */
     ltiToolId: uuid('lti_tool_id'),
+    ltiParams: text('lti_params'),
     /** An uploaded file, for a video whose source is not an address. */
     videoId: uuid('video_id'),
     /** A picture on another site, shown next to the name. The LMS never requests it itself. */

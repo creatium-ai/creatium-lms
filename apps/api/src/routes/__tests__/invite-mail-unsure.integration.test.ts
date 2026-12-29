@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -16,6 +17,7 @@ import {
   type InviteWorld,
 } from '../../__tests__/invites.js';
 import { inviteSetup } from '../../invites/setup.js';
+import { startCatcher } from '../../mail/__tests__/catcher.js';
 import {
   neverGreets,
   startScripted,
@@ -31,7 +33,7 @@ const REFUSED: MailResult = { outcome: 'failed', reason: 'EENVELOPE 550' };
 const UNSURE: MailResult = { outcome: 'failed', reason: 'ECONNECTION', unsure: true };
 
 let w: InviteWorld;
-let server: ScriptedServer | undefined;
+let server: Pick<ScriptedServer, 'port' | 'close'> | undefined;
 let smtp: SmtpMailer | undefined;
 
 beforeAll(async () => {
@@ -120,10 +122,12 @@ describe('an invite whose mail failed for sure', () => {
 });
 
 describe('a real connection', () => {
+  const mailerAt = (port: number) =>
+    smtpMailer({ host: '127.0.0.1', port, secure: false, from: 'no-reply@lms.test' }, 1000);
+
   const inviteOver = async (script: Script) => {
     server = await startScripted(script);
-    const at = { host: '127.0.0.1', port: server.port, secure: false, from: 'no-reply@lms.test' };
-    smtp = smtpMailer(at, 1000);
+    smtp = mailerAt(server.port);
     return invite({ mailer: smtp, sendTimeoutMs: 1500 });
   };
 
@@ -135,6 +139,45 @@ describe('a real connection', () => {
     const result = await inviteOver(neverGreets);
     expect(result).toMatchObject({ mail: 'failed' });
     expect(result).not.toHaveProperty('unsure');
+  });
+
+  it('records a 451 after DATA as unsent and permits one immediate manual resend', async () => {
+    let submissions = 0;
+    server = await startCatcher(0, {
+      onData(stream, _session, done) {
+        stream.once('end', () => {
+          submissions += 1;
+          done(
+            submissions === 1
+              ? Object.assign(new Error('Please try again later'), { responseCode: 451 })
+              : undefined,
+          );
+        });
+        stream.resume();
+      },
+    });
+    smtp = mailerAt(server.port);
+
+    const first = await invite({ mailer: smtp });
+    expect(first).toMatchObject({ outcome: 'invited', mail: 'failed', link: expect.any(String) });
+    expect(first).not.toHaveProperty('unsure');
+    assert(first.personId);
+    expect(submissions).toBe(1);
+    const [before] = await inviteRows(w, first.personId);
+    expect(before).toMatchObject({ sendCount: 1, lastMailOutcome: 'failed' });
+    const card = await cardOf(first.personId);
+    expect(card).toMatchObject({ mail: 'failed' });
+    expect(card).not.toHaveProperty('unsure');
+
+    const sent = await resend(first.personId, smtp);
+    expect(sent.status).toBe(200);
+    expect(InviteResendResponse.parse(sent.body)).toMatchObject({ mail: 'sent' });
+    const [after] = await inviteRows(w, first.personId);
+    expect(after).toMatchObject({ sendCount: 2, lastMailOutcome: 'sent' });
+    expect(after.tokenHash).not.toBe(before.tokenHash);
+
+    expect((await resend(first.personId, smtp)).status).toBe(429);
+    expect(submissions).toBe(2);
   });
 });
 

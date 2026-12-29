@@ -9,7 +9,9 @@ import {
 import { requestLog } from '../http/request-context.js';
 import { type LtiContext } from './context.js';
 import { UUID } from './http.js';
+import { mayOpenAt } from './opens-at.js';
 
+const LAUNCH_REFUSED = 'lti launch refused';
 const lessonOf = (itemId: string | null) => (itemId === null ? {} : { itemId });
 
 /** One line for each learner a tool was told of. Ids only, never what the tool may learn. */
@@ -31,13 +33,13 @@ export function logLaunched(ctx: LtiContext, res: Response, launch: Authenticate
 export function logOverHttp(ctx: LtiContext, res: Response, launch: StartedLaunch): void {
   const { organisationId, courseId, itemId, toolId, launchId } = launch;
   const ids = { organisationId, courseId, ...lessonOf(itemId), toolId, launchId };
-  const line = { level: 'info', msg: 'lti launch refused', reason: 'http_address' } as const;
+  const line = { level: 'info', msg: LAUNCH_REFUSED, reason: 'http_address' } as const;
   requestLog(ctx.log, res)({ ...line, ...ids });
 }
 
 /** The tool asked for its signed launch at an http address, which this install no longer allows. */
 export function logHttpRedirect(ctx: LtiContext, res: Response, { launchId }: PendingLaunch): void {
-  const line = { level: 'info', msg: 'lti launch refused', reason: 'http_redirect' } as const;
+  const line = { level: 'info', msg: LAUNCH_REFUSED, reason: 'http_redirect' } as const;
   requestLog(ctx.log, res)({ ...line, launchId });
 }
 
@@ -92,4 +94,36 @@ export function logScoreResult(
 ): void {
   const ids = { ...idsOf(req, accessOf(res)), ...(!NOBODY.has(result) && { subject }) };
   requestLog(ctx.log, res)({ level: 'info', ...RESULT_LINE[result], ...ids });
+}
+
+type Started =
+  StartedLaunch | Pick<StartedLaunch, 'organisationId' | 'toolId' | 'launchId' | 'targetLinkUri'>;
+
+/** An administrator may have disabled HTTP since the launch was prepared. */
+export function refusedAddress(
+  ctx: LtiContext,
+  res: Response,
+  launch: Started,
+  loginUrl: string,
+): boolean {
+  const allowed = mayOpenAt(() => ctx);
+  const { organisationId, toolId, launchId, targetLinkUri } = launch;
+  const refused = (reason: 'http_login' | 'http_address') =>
+    requestLog(
+      ctx.log,
+      res,
+    )({ level: 'info', msg: LAUNCH_REFUSED, reason, organisationId, toolId, launchId });
+  if (!allowed(loginUrl)) {
+    refused('http_login');
+    return true;
+  }
+  if (targetLinkUri && !allowed(targetLinkUri)) {
+    if ('courseId' in launch) {
+      logOverHttp(ctx, res, launch);
+    } else {
+      refused('http_address');
+    }
+    return true;
+  }
+  return false;
 }

@@ -17,7 +17,7 @@ import {
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
-import { MAX_IDENTIFIER } from './limits.js';
+import { MAX_COURSE_JSON, MAX_IDENTIFIER } from './limits.js';
 
 /**
  * What `course.json` in the file of a course says. The other files have numbers for names, and it
@@ -80,8 +80,11 @@ const UploadedFile = z.strictObject({
   name: UploadLessonFileQuery.shape.fileName,
 });
 
-/** An outside tool is registered in each LMS, so it stays behind. That there was one is said. */
-const Tool = z.strictObject({ kind: z.literal('tool') });
+/** A sealed choice can be restored only where its original registration is still live. */
+const Tool = z.strictObject({
+  kind: z.literal('tool'),
+  choice: z.string().max(MAX_COURSE_JSON).optional(),
+});
 
 const CourseContent = z.discriminatedUnion('kind', [
   Link,
@@ -190,13 +193,17 @@ export function lessonsOf({ title, content, modules }: CourseFile): Named[] {
 }
 
 /** What opened an outside tool, by the names an author knows it by. */
-export function toolsIn({ title, content, modules }: CourseFile) {
-  if (content && isTool(content)) {
+export function toolsIn(
+  { title, content, modules }: CourseFile,
+  restored?: ReadonlyMap<string, unknown>,
+) {
+  const omitted = (tool: Tool) => !tool.choice || !restored?.has(tool.choice);
+  if (content && isTool(content) && omitted(content)) {
     return [{ module: null, title }];
   }
   return (modules ?? []).flatMap((module) =>
     module.lessons
-      .filter((lesson) => isTool(lesson.content))
+      .filter((lesson) => isTool(lesson.content) && omitted(lesson.content))
       .map((lesson) => ({ module: module.title, title: lesson.title })),
   );
 }

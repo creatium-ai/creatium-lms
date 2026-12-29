@@ -59,6 +59,7 @@ export function toContentValues(content: CourseContentInput): CourseContentValue
       contentUrl: content.url ?? '',
       completionRule: 'tool_reports',
       ltiToolId: content.toolId,
+      ...(content.choiceId && { choiceId: content.choiceId }),
     };
   }
   return {

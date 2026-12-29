@@ -33,6 +33,7 @@ export const libraryItems = pgTable(
     completionPercent: integer('completion_percent'),
     launchTargetId: text('launch_target_id'),
     ltiToolId: uuid('lti_tool_id'),
+    ltiParams: text('lti_params'),
     ...linkShownColumns(),
     /** A picture on another site, as for a course. The LMS never requests it itself. */
     thumbnailUrl: text('thumbnail_url'),

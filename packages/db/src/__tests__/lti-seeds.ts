@@ -108,6 +108,13 @@ export async function seedEveryLtiTable(db: TestDb, organisationId: string): Pro
     .insert(schema.attempts)
     .values({ organisationId, enrolmentId })
     .returning();
+  await db.insert(schema.ltiChoices).values({
+    ...ids,
+    userId,
+    startHash: digest(secret()),
+    targetLinkUri: TOOL_VALUES.targetLinkUri,
+    expiresAt: soon,
+  });
   await db.insert(schema.ltiLaunches).values({
     ...ids,
     userId,

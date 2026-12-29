@@ -1,3 +1,4 @@
+import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import type { Failure } from '../_actions/outcome';
 import {
   fileGone,
@@ -87,18 +88,26 @@ export function contentFailure(failure: Failure, isLive: boolean): string {
     return LESSON_IN_THE_WAY[failure.kind](failure.title);
   }
   switch (failure.kind) {
+    case 'conflict':
+      return conflictText(isLive);
+    case 'published_meanwhile':
+      return PUBLISHED_MEANWHILE;
+    case 'choice_expired':
+      return CHOICE_EXPIRED;
+    case 'unreachable':
+      return 'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.';
+    default:
+      return otherFailure(failure);
+  }
+}
+function otherFailure(failure: Failure): string {
+  switch (failure.kind) {
     case 'signed_out':
       return 'Your session has ended. Sign in again in another tab, then save again here. What you changed is still here.';
     case 'forbidden':
       return 'You can no longer change this course. Your roles may have changed.';
     case 'gone':
       return 'This course is no longer there. Someone may have deleted it.';
-    case 'conflict':
-      return conflictText(isLive);
-    case 'published_meanwhile':
-      return PUBLISHED_MEANWHILE;
-    case 'unreachable':
-      return 'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.';
     default:
       return 'Something went wrong on our side, and your changes may not be saved. Save again: nothing is added twice.';
   }

@@ -1,5 +1,6 @@
 export * from './active-course.js';
 export { soonestDueAt } from './soonest-due.js';
+export * from './assign-file.js';
 export * from './attempt.js';
 export * from './captions.js';
 export * from './catalog.js';

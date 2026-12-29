@@ -140,7 +140,7 @@ const recordChange = (tx: Transaction, actor: AuditActor, id: string, counts: Mo
 /** What was sent, with what it copies from the library and the tools it opens. */
 async function completed(
   tx: Transaction,
-  organisationId: string,
+  { organisationId, id }: AuditActor,
   { modules: sent, mayOpenAt = overHttps }: SavedModules,
   held: HeldItems,
 ): Promise<CopiedModule[] | Extract<SaveModulesResult, { at: ItemAt }>> {
@@ -149,7 +149,9 @@ async function completed(
     return { status: 'not_offered', at: copied };
   }
   const at = withoutFile(copied, held);
-  return at ? { status: 'no_file', at } : withLiveTools(tx, organisationId, copied, mayOpenAt);
+  return at
+    ? { status: 'no_file', at }
+    : withLiveTools(tx, { organisationId, userId: id, held }, copied, mayOpenAt);
 }
 
 /** The plan with a page of its own for each item, or why it cannot be written. */
@@ -173,7 +175,7 @@ async function saveInto(
   }
   const modules = asItems(course, current);
   const held = new Map(modules.flatMap(({ items }) => items).map((i) => [i.id, i]));
-  const complete = await completed(tx, course.organisationId, saved, held);
+  const complete = await completed(tx, actor, saved, held);
   if (!Array.isArray(complete)) {
     return complete;
   }

@@ -1,5 +1,6 @@
 import { inArray } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
+import { holdLiveLtiTool } from '../../lti/tools.js';
 import { holdCompanyStorage } from '../../company-storage.js';
 import { courseItems, courseModules, courses, videos } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
@@ -77,6 +78,16 @@ const countsOf = ({ modules, content }: CourseFromFile) => ({
   ),
 });
 
+async function holdTools(tx: Transaction, organisationId: string, made: CourseFromFile) {
+  const lessons = made.modules?.flatMap((module) => module.items.map((item) => item.content)) ?? [];
+  const ids = new Set([made.content, ...lessons].map((item) => item?.ltiToolId));
+  for (const id of ids) {
+    if (id && !(await holdLiveLtiTool(tx, organisationId, id))) {
+      throw new FilesGone();
+    }
+  }
+}
+
 async function write(tx: Transaction, actor: AuditActor, file: CourseFromFile): Promise<CourseRow> {
   const { organisationId } = actor;
   // The order of the locks: the categories, the company, then rows.
@@ -87,6 +98,7 @@ async function write(tx: Transaction, actor: AuditActor, file: CourseFromFile): 
     throw new MadeBefore();
   }
   await requireRoom(tx, organisationId, [category]);
+  await holdTools(tx, organisationId, made);
   const places = [
     ...new Set(made.packages.map(({ storagePrefix }) => storagePrefix)),
     ...[...made.videos, ...made.lessonFiles].map(({ storageKey }) => storageKey),

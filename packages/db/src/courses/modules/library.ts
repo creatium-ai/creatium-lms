@@ -61,6 +61,7 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   durationSeconds: row.durationSeconds,
   launchTargetId: row.launchTargetId,
   ltiToolId: row.ltiToolId,
+  ltiParams: row.ltiParams,
   activity: row.activity,
   openIn: row.openIn,
   mayRecord: row.mayRecord,

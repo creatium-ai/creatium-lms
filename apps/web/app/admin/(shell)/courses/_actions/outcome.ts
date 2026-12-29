@@ -19,6 +19,8 @@ export type Failure =
   | { kind: 'file_gone'; title: string | null }
   /** Someone wrote on the page after the file that would replace it was uploaded. */
   | { kind: 'page_changed'; title: string | null }
+  /** What the author chose in the tool's own window can no longer be saved. */
+  | { kind: 'choice_expired' }
   /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
   | { kind: 'tool_refused'; title: string | null }
   /** This server opens no outside tools. `title`: the lesson that would open one, when known. */
@@ -41,6 +43,7 @@ type OfOneScreen =
   | 'not_in_library'
   | 'file_gone'
   | 'page_changed'
+  | 'choice_expired'
   | 'tool_refused'
   | 'tools_off'
   | 'no_picture'
@@ -74,4 +77,8 @@ export function failureOf(failure: ApiFailure): Exclude<Failure, { kind: OfOneSc
     default:
       return { kind: 'failed', requestId: null };
   }
+}
+
+export function expiredChoice(answer: ApiFailure): boolean {
+  return answer.kind === 'invalid' && answer.paths.some((path) => path.endsWith('.choiceId'));
 }

@@ -67,13 +67,14 @@ const isStale = (item: LibraryItemRow, seen: Date | undefined): boolean =>
 /** The changes with the tool they name held, or undefined when that tool is not there. */
 async function withTool(
   tx: Transaction,
-  organisationId: string,
+  actor: AuditActor,
+  item: LibraryItemRow,
   changes: LibraryItemChanges,
 ): Promise<LibraryItemChanges | undefined> {
   if (!changes.content) {
     return changes;
   }
-  const content = await withLiveTool(tx, organisationId, changes.content);
+  const content = await withLiveTool(tx, actor.organisationId, changes.content, actor.id, item);
   return content && { ...changes, content };
 }
 
@@ -119,7 +120,7 @@ export const updateLibraryItem = (
     if (!item) {
       return undefined;
     }
-    const changes = await withTool(tx, actor.organisationId, sent);
+    const changes = await withTool(tx, actor, item, sent);
     if (!changes) {
       return 'no_such_tool';
     }

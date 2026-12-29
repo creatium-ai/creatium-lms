@@ -39,8 +39,10 @@ it('reserves all job title operations for organization administrators', () => {
   const jobs = api.routes.filter(({ path }) => path.startsWith('/job-roles'));
   expect(jobs.map(({ method, path }) => `${method} ${path}`).sort()).toEqual([
     'get /job-roles',
+    'get /job-roles/:id',
     'patch /job-roles/:id',
     'post /job-roles',
+    'put /job-roles/:id/targets',
   ]);
   for (const { access } of jobs) {
     expect(allows(access, PERSON)).toBe(false);

@@ -642,15 +642,22 @@
     {
       "idx": 93,
       "version": "7",
-      "when": 1798530954206,
-      "tag": "0093_module_videos",
+      "when": 1798532151880,
+      "tag": "0093_lti_deep_linking",
       "breakpoints": true
     },
     {
       "idx": 94,
       "version": "7",
-      "when": 1798531142289,
-      "tag": "0094_lesson_files",
+      "when": 1798547757252,
+      "tag": "0094_module_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798548243802,
+      "tag": "0095_lesson_files",
       "breakpoints": true
     }
   ]

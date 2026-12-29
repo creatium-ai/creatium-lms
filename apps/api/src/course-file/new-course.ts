@@ -44,6 +44,10 @@ class Lessons {
     this.turns = new Map(packages.map((from) => [from.folder, { from, next: 0 }]));
   }
 
+  choice(content: { choice?: string }) {
+    return content.choice ? this.made.checked.tools?.get(content.choice) : undefined;
+  }
+
   /** `itemId`: null for what the course itself plays. */
   valuesOf(content: ComingAlong, itemId: string | null): ItemContentValues {
     switch (content.kind) {
@@ -114,7 +118,10 @@ const coverOf = (cover: CourseFile['cover']) => ({
 });
 
 function contentOf({ content }: CourseFile, lessons: Lessons): CourseFromFile['content'] {
-  return content && !isTool(content) ? lessons.valuesOf(content, null) : null;
+  if (content && isTool(content)) {
+    return lessons.choice(content) ?? null;
+  }
+  return content ? lessons.valuesOf(content, null) : null;
 }
 
 const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['modules'] =>
@@ -123,7 +130,8 @@ const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['m
     items: all.flatMap(({ content, title, description }): NewCourseItem[] => {
       const id = randomUUID();
       const about = { id, title, description: description || null };
-      return isTool(content) ? [] : [{ ...about, content: lessons.valuesOf(content, id) }];
+      const values = isTool(content) ? lessons.choice(content) : lessons.valuesOf(content, id);
+      return values ? [{ ...about, content: values }] : [];
     }),
   })) ?? null;
 

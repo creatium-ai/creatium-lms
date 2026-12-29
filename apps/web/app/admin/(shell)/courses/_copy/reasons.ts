@@ -1,3 +1,4 @@
+import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import { OFF } from '../../settings/outside-tools/_copy/screen';
 import type { Failure } from '../_actions/outcome';
 
@@ -54,6 +55,7 @@ export const PUBLISHED_MEANWHILE =
 
 /** The reasons that need nothing more to be told. */
 const ALWAYS = {
+  choice_expired: CHOICE_EXPIRED,
   signed_out: 'Your session has ended. Reload the page to sign in again.',
   forbidden:
     'You can no longer do this. Your roles may have changed. Reload to see what you can do.',

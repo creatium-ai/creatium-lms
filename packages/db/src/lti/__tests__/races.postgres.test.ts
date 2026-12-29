@@ -14,6 +14,13 @@ import { saveCourseModules } from '../../courses/modules/index.js';
 import { setLibraryItemArchived } from '../../library/index.js';
 import * as schema from '../../schema.js';
 import { rotatePlatformKey, storeFirstPlatformKey } from '../platform-keys.js';
+import {
+  openChoice,
+  startChoice,
+  authenticateChoice,
+  readChoice,
+  finishChoice,
+} from '../choices.js';
 import { removeLtiTool } from '../tools.js';
 
 const { courseItems, courses, ltiPlatformKeys } = schema;
@@ -58,6 +65,29 @@ describe.skipIf(!url)('LTI at the same moment, on real Postgres', { timeout: 120
     await admin.end();
   });
 
+  it('two returns for one picker have just one winner', async () => {
+    const organisationId = await seedOrganisation(seeds);
+    const targetLinkUri = 'https://tool.example.test/launch';
+    const { id: userId } = await seedActor(seeds, organisationId, 'it_admin');
+    const { id: toolId } = await seedLtiTool(seeds, organisationId, { deepLinkUrl: targetLinkUri });
+    const startHash = 'a'.repeat(64);
+    const { launchId: id } = await openChoice(db, {
+      organisationId,
+      userId,
+      toolId,
+      startHash,
+      targetLinkUri,
+    });
+    await startChoice(db, id, startHash, startHash);
+    await authenticateChoice(db, id, startHash, targetLinkUri, () => true);
+    const seen = await readChoice(db, id);
+    if (!seen) {
+      throw new Error('missing choice');
+    }
+    const send = () =>
+      finishChoice(db, seen, { nonce: crypto.randomUUID(), outcome: 'empty' }, () => true);
+    expect((await Promise.all([send(), send()])).filter(Boolean)).toHaveLength(1);
+  });
   it('many first uses make one platform key, and many rotations each add one', async () => {
     const made = await Promise.all(
       Array.from({ length: AT_ONCE }, () => storeFirstPlatformKey(db, newKey())),

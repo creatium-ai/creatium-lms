@@ -62,6 +62,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         durationSeconds: courseItems.durationSeconds,
         launchTargetId: courseItems.launchTargetId,
         ltiToolId: courseItems.ltiToolId,
+        ltiParams: courseItems.ltiParams,
         activity: courseItems.activity,
         openIn: courseItems.openIn,
         mayRecord: courseItems.mayRecord,
@@ -100,7 +101,7 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const { contentUrl, completionPercent, durationSeconds, launchTargetId } = course;
   const { ltiToolId, videoId } = course;
   // What only a whole course has yet.
-  const own = { ltiToolId, videoId };
+  const own = { ltiToolId, videoId, ...(course.ltiParams && { ltiParams: course.ltiParams }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
   const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null, fileId: null };
   const item = { id, title, description: null, ...shown, started };

@@ -11,6 +11,7 @@ import { type TakenHere } from '../course-file/check-videos.js';
 import { type Stores } from '../course-file/entries.js';
 import { type Asked, sendCourse } from '../course-file/export.js';
 import { importCourse } from '../course-file/import.js';
+import { type LtiSettings } from '../lti/settings.js';
 import { type Api } from '../http/route.js';
 import { type Log } from '../http/request-context.js';
 import { actorOf } from '../people/answer.js';
@@ -30,7 +31,11 @@ interface AskedBy extends Asked {
 }
 
 /** All that an author put in a course, as one file to keep or to take to another LMS. */
-function registerCourseExport(api: Api, db: () => Database, stores: Stores): void {
+function registerCourseExport(
+  api: Api,
+  db: () => Database,
+  { settings, ...stores }: CourseFileOptions,
+): void {
   api.route({
     method: 'get',
     path: '/courses/:courseId/export',
@@ -48,7 +53,11 @@ function registerCourseExport(api: Api, db: () => Database, stores: Stores): voi
       log,
     }),
     send: ({ userId, log, ...asked }, _req, res) =>
-      sendCourse({ db: db(), stores }, asked, { res, userId, log }),
+      sendCourse({ db: db(), stores, toolKey: settings?.keyEncryptionKeys.current }, asked, {
+        res,
+        userId,
+        log,
+      }),
   });
 }
 
@@ -56,7 +65,7 @@ function registerCourseExport(api: Api, db: () => Database, stores: Stores): voi
 function registerCourseImport(
   api: Api,
   db: () => Database,
-  { maxVideoBytes, maxLessonFileBytes, ...stores }: CourseFileOptions,
+  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
 ): void {
   const here = { maxVideoBytes, maxLessonFileBytes };
   api.route({
@@ -76,7 +85,7 @@ function registerCourseImport(
     ],
     handler: async ({ principal, requestId, query, raw, log }) => {
       const actor = actorOf(principal, requestId);
-      const context = { db: db(), stores, actor, log, here };
+      const context = { db: db(), stores, actor, log, here, settings };
       const { course, toolsLeftOut, isNew } = await importCourse(context, raw, query.key);
       if (isNew) {
         log({ level: 'info', msg: 'course made from a file', courseId: course.id });
@@ -86,7 +95,7 @@ function registerCourseImport(
   });
 }
 
-type CourseFileOptions = Stores & TakenHere;
+type CourseFileOptions = Stores & TakenHere & { settings?: LtiSettings };
 
 export function registerCourseFileRoutes(
   api: Api,
