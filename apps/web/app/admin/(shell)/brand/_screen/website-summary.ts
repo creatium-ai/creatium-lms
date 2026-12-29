@@ -20,6 +20,12 @@ function addedColors(added: Partial<BrandLook>, colors: BrandLook | null) {
   return main && second ? 'colors' : (main || second) && 'color';
 }
 
+/** Why nothing at all came of the address, so it is still the one to correct. */
+export function whyUnread(found: Found | undefined): string | undefined {
+  const parts = [found?.look, found?.icon, found?.colors[0], found?.logos[0], found?.photos[0]];
+  return parts.some(Boolean) ? undefined : found?.errors.join(' ') || undefined;
+}
+
 export function summary(found: Found, brand: BrandDraft): string {
   const { logo, icon } = brand.unsaved.pictures;
   const parts = [

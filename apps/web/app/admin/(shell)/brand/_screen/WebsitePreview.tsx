@@ -5,6 +5,7 @@ import { useEffect, useRef, type JSX } from 'react';
 import { COPY } from './copy';
 import type { Website } from './use-website';
 import { Form, Result, Detail } from './website-styles';
+import { whyUnread } from './website-summary';
 
 export function WebsitePreview({ site }: { site: Website }): JSX.Element {
   const editing = useRef(false);
@@ -15,7 +16,7 @@ export function WebsitePreview({ site }: { site: Website }): JSX.Element {
 
   return (
     <>
-      {site.found ? (
+      {site.found && !whyUnread(site.found) ? (
         <SearchResult site={site} change={change} />
       ) : (
         <Form
@@ -64,6 +65,7 @@ function SearchResult({ site, change }: { site: Website; change: () => void }) {
 }
 
 function Address({ site, editing }: { site: Website; editing: React.RefObject<boolean> }) {
+  const problem = site.loading ? undefined : whyUnread(site.found);
   return (
     <TextField
       aria-label="Company website"
@@ -73,6 +75,7 @@ function Address({ site, editing }: { site: Website; editing: React.RefObject<bo
       autoCapitalize="none"
       value={site.address}
       maxLength={300}
+      error={problem && <span role="alert">{problem}</span>}
       ref={(input) => {
         if (input && editing.current) {
           input.focus();
