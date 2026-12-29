@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { isPackageKind, type PackageKind } from '../courses/copy/contents.js';
-import { placePackage, type PlaceRefusal } from '../courses/modules/packages.js';
+import { placeLessons } from '../courses/modules/lessons.js';
 import { holdForItems } from '../courses/modules/publish.js';
 import { copyPackageFiles } from '../courses/package-files.js';
 import { cmi5Packages, courseItems, libraryItems, scormPackages } from '../schema.js';
@@ -15,12 +15,6 @@ interface Attach {
   moduleId: string;
   revision: number;
   wasPublished: boolean;
-}
-
-class RefusedPackage extends Error {
-  constructor(readonly status: PlaceRefusal) {
-    super('The package does not fit in the course');
-  }
 }
 
 type Entry =
@@ -88,29 +82,6 @@ async function copyEntry(
   await copyPackageFiles(tx, entry.kind, entry.row.id, id);
 }
 
-async function attachEntry(tx: Transaction, actor: AuditActor, request: Attach, entry: Entry) {
-  const placed = await placePackage(tx, {
-    organisationId: actor.organisationId,
-    actor,
-    courseId: request.courseId,
-    kind: entry.kind,
-    title: entry.row.title,
-    target: { moduleId: request.moduleId },
-  });
-  if (placed.status !== 'placed') {
-    throw new RefusedPackage(placed.status);
-  }
-  if (!placed.itemId) {
-    throw new Error('A library package must attach to a lesson');
-  }
-  await copyEntry(tx, actor, entry, request.courseId, placed.itemId);
-  await tx
-    .update(courseItems)
-    .set({ libraryItemId: request.libraryItemId })
-    .where(eq(courseItems.id, placed.itemId));
-  return placed.itemId;
-}
-
 async function attach(tx: Transaction, actor: AuditActor, request: Attach) {
   const course = await holdForItems(tx, actor.organisationId, request.courseId);
   if (!course) {
@@ -136,21 +107,35 @@ async function attach(tx: Transaction, actor: AuditActor, request: Attach) {
   if (!entries.length) {
     return { status: 'no_package' } as const;
   }
-  const itemIds: string[] = [];
-  for (const entry of entries) {
-    itemIds.push(await attachEntry(tx, actor, request, entry));
+  return attachEntries(tx, actor, request, item.kind, entries);
+}
+
+async function attachEntries(
+  tx: Transaction,
+  actor: AuditActor,
+  { courseId, moduleId, libraryItemId }: Attach,
+  kind: PackageKind,
+  entries: readonly Entry[],
+) {
+  const placed = await placeLessons(tx, {
+    organisationId: actor.organisationId,
+    courseId,
+    moduleId,
+    kind,
+    groups: [{ title: null, lessons: entries.map(({ row }) => ({ title: row.title })) }],
+  });
+  if (placed.status !== 'placed') {
+    return placed;
   }
+  const { itemIds } = placed;
+  for (const [index, entry] of entries.entries()) {
+    await copyEntry(tx, actor, entry, courseId, itemIds[index]);
+  }
+  await tx.update(courseItems).set({ libraryItemId }).where(inArray(courseItems.id, itemIds));
   return { status: 'attached', itemIds } as const;
 }
 
 /** Each manifest entry becomes one lesson; the whole set is rolled back if any entry cannot fit. */
-export async function attachLibraryPackage(db: Database, actor: AuditActor, request: Attach) {
-  try {
-    return await db.transaction((tx) => attach(tx, actor, request));
-  } catch (error) {
-    if (error instanceof RefusedPackage) {
-      return { status: error.status };
-    }
-    throw error;
-  }
+export function attachLibraryPackage(db: Database, actor: AuditActor, request: Attach) {
+  return db.transaction((tx) => attach(tx, actor, request));
 }

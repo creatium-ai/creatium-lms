@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { launchCmi5 } from '../../__tests__/cmi5-seeds.js';
 import { seedCourse, type SeededEnrolment } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM, seedModule } from '../../__tests__/module-seeds.js';
@@ -13,7 +13,9 @@ import {
 } from '../../__tests__/test-db.js';
 import { companyStorageBytes } from '../../company-storage.js';
 import { deleteCourse } from '../../courses/delete.js';
+import * as totals from '../../courses/items/total.js';
 import { publishModules } from '../../courses/modules/publish.js';
+import { findCourseModules } from '../../courses/modules/read.js';
 import {
   cmi5Packages,
   courseItems,
@@ -169,6 +171,73 @@ it('adds each launchable to each course, sharing bytes and keeping distinct pack
     .where(eq(organisations.id, organisationId));
   expect(usage.bytes).toBe(10);
 });
+
+it.each(['scorm', 'cmi5'] as const)(
+  'attaches the %s entries in manifest order with one settlement and revision',
+  async (kind) => {
+    const organisationId = await seedOrganisation(test.db);
+    const actor = { organisationId, id: null, requestId: null };
+    const { id: moduleId, courseId } = await moduleFor(organisationId);
+    await test.db
+      .insert(courseItems)
+      .values({ ...LINK_ITEM, organisationId, courseId, moduleId, position: 0 });
+    const published = await publishModules(db(), actor, courseId);
+    if (published.status !== 'updated') {
+      throw new Error(`Could not publish fixture: ${published.status}`);
+    }
+    const revision = published.course.modulesRevision;
+    const entries = ['Zulu', 'Alpha'].map((title) => ({ title, warnings: [] }));
+    const common = {
+      title: 'Package',
+      storagePrefix: `${kind}/${organisationId}/${randomUUID()}/`,
+      files,
+    };
+    const item = await storeLibraryPackage(
+      db(),
+      actor,
+      kind === 'scorm'
+        ? {
+            ...common,
+            kind,
+            entries: entries.map((entry) => ({
+              ...entry,
+              scormVersion: '1.2',
+              launchHref: 'index.html',
+              settings: {},
+            })),
+          }
+        : { ...common, kind, entries: entries.map((entry) => ({ ...entry, structure: {} })) },
+    );
+    const settle = vi.spyOn(totals, 'settleCourse');
+    try {
+      const attached = await attachLibraryPackage(db(), actor, {
+        libraryItemId: item.id,
+        courseId,
+        moduleId,
+        revision,
+        wasPublished: true,
+      });
+      if (attached.status !== 'attached' || !('itemIds' in attached)) {
+        throw new Error(`Could not attach fixture: ${attached.status}`);
+      }
+      expect(await findCourseModules(db(), organisationId, courseId)).toMatchObject({
+        revision: revision + 1,
+        modules: [
+          {
+            id: moduleId,
+            items: [
+              { title: LINK_ITEM.title },
+              ...entries.map(({ title }, index) => ({ id: attached.itemIds[index], kind, title })),
+            ],
+          },
+        ],
+      });
+      expect(settle).toHaveBeenCalledExactlyOnceWith(expect.anything(), courseId);
+    } finally {
+      settle.mockRestore();
+    }
+  },
+);
 
 it('rolls back a cmi5 attach that only has room for one of its two lessons', async () => {
   const organisationId = await seedOrganisation(test.db);

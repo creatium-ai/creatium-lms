@@ -1,19 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { launchCmi5 } from '../../__tests__/cmi5-seeds.js';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import { seedModule } from '../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
-import { seedOrganisation } from '../../__tests__/test-db.js';
+import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import { partOf, whileChanging } from '../../__tests__/while-changing.js';
+import { findCmi5File } from '../../courses/cmi5/session.js';
+import { publishModules } from '../../courses/modules/publish.js';
 import { packageLeftoversOf } from '../../courses/package-leftovers.js';
-import { cmi5Packages, libraryItems } from '../../schema.js';
+import { cmi5Packages, enrolments, libraryItems } from '../../schema.js';
 import { attachLibraryPackage } from '../attach-package.js';
 import { setLibraryItemArchived } from '../change.js';
 import { storeLibraryPackage } from '../store-package.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 let pg: RealPostgres;
+const seedDb = () => pg.db as unknown as TestDb;
 beforeAll(async () => {
   if (url) {
     pg = await openRealPostgres(url, 'library_archive');
@@ -24,15 +28,15 @@ afterAll(() => pg?.close());
 it.runIf(process.env.CI)('has PostgreSQL available in CI', () => expect(url).toBeTruthy());
 
 async function fixture() {
-  const organisationId = await seedOrganisation(pg.db);
+  const organisationId = await seedOrganisation(seedDb());
   const actor = { organisationId, id: null, requestId: null };
-  const courseId = await seedCourse(pg.db, organisationId, {
+  const courseId = await seedCourse(seedDb(), organisationId, {
     published: false,
     kind: null,
     contentUrl: null,
     completionRule: null,
   });
-  const { id: moduleId } = await seedModule(pg.db, { organisationId, courseId });
+  const { id: moduleId } = await seedModule(seedDb(), { organisationId, courseId });
   const prefix = `cmi5/${organisationId}/${randomUUID()}/${randomUUID()}/`;
   const item = await storeLibraryPackage(pg.db, actor, {
     kind: 'cmi5',
@@ -73,6 +77,25 @@ it.skipIf(!url)('keeps shared bytes when a waiting archive follows an attachment
   expect(await packageLeftoversOf(pg.db)).not.toContainEqual(
     expect.objectContaining({ storagePrefix: prefix }),
   );
+  const { courseId } = request;
+  expect(await publishModules(pg.db, actor, courseId)).toMatchObject({ status: 'updated' });
+  const organisationId = actor.organisationId;
+  const userId = await seedPerson(seedDb(), organisationId, { status: 'active' });
+  const [person] = await pg.db
+    .insert(enrolments)
+    .values({ organisationId, courseId, userId })
+    .returning();
+  const [lesson] = await pg.db
+    .select({ id: cmi5Packages.itemId })
+    .from(cmi5Packages)
+    .where(eq(cmi5Packages.courseId, courseId));
+  const launched = await launchCmi5(pg.db, person, { itemId: lesson.id });
+  expect(await findCmi5File(pg.db, launched, 'index.html')).toEqual({
+    userId,
+    storageKey: `${prefix}index.html`,
+    size: 10,
+    contentType: 'text/html',
+  });
   await pg.db.delete(cmi5Packages).where(eq(cmi5Packages.courseId, request.courseId));
   expect(await packageLeftoversOf(pg.db)).toContainEqual(
     expect.objectContaining({ storagePrefix: prefix }),
