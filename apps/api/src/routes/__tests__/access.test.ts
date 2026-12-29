@@ -115,9 +115,9 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['delete', '/video-uploads/:uploadId', 'courses.manage'],
   ['post', '/me/attempts/:attemptId/playback', 'signed-in'],
   ['get', '/me/courses/:courseId/video-preview', 'signed-in'],
+  ['get', '/me/courses/:courseId/items/:itemId/video-preview', 'signed-in'],
   ['get', '/courses/:courseId/preview/items/:itemId/video', 'courses.manage'],
   ['get', '/courses/:courseId/preview/items/:itemId/captions/:language', 'courses.manage'],
-  ['get', '/me/courses/:courseId/items/:itemId/video-preview', 'signed-in'],
   ['get', '/me/courses/:courseId/items/:itemId/file', 'signed-in'],
 ];
 
