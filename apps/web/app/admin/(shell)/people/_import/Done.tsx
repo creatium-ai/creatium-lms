@@ -4,6 +4,7 @@ import type { ImportCheckResponse, ImportResponse } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import * as C from '../_copy/import';
 import { hereTitle, INVITE_NEW, savedTitle, wordsFor } from '../_copy/import-change';
 import { PEOPLE_PATH } from '../_list/list-state';
@@ -36,7 +37,7 @@ export function Done({ check, result, found, onAnother }: DoneProps): JSX.Elemen
   useEffect(() => {
     title.current?.focus();
     // The lists kept for Back were made before these people were added or changed.
-    router.refresh();
+    refreshAfterChange(router);
   }, [router]);
   const rest = C.restCopy(result, words.known);
   return (
