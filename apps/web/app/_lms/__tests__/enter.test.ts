@@ -1,6 +1,7 @@
 import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { proxy } from '../../../proxy';
 import type { MeRequest, MeResult } from '../../_api/me';
 import { GET as startByLink, POST as signIn } from '../../auth/sign-in/route';
 import { GET as open } from '../../account/lms/open/route';
@@ -102,6 +103,31 @@ it.each([
   const response = await opening(`address=pine&${query}`);
   expect(response.headers.get('location')).toBe(to);
   expect(cookieOf(response)).toContain(PINE);
+});
+
+it('opens the linked company before admin settings', async () => {
+  vi.stubEnv('LMS_WEB_URL', 'https://learn.example.org');
+  try {
+    const link = new NextRequest(
+      'https://other.example.org/admin/settings/general/desktop?address=pine&id=other&to=//other.example.org',
+    );
+    const target = (await proxy(link)).headers.get('location');
+    expect(target).toBe('https://learn.example.org/account/lms/open?address=pine&desktop=admin');
+    api.fetchMe.mockResolvedValue(personIn(PINE, ['platform.manage']));
+    const response = await open(new NextRequest(target!));
+    expect(askedWith()).toEqual({ [COMPANY_HEADERS.open]: PINE });
+    expect(cookieOf(response)).toContain(PINE);
+    expect(response.headers.get('location')).toBe('/admin/settings/general/desktop');
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it('opens admin downloads only for a company on the account', async () => {
+  const response = await opening('address=oak&desktop=admin');
+  expect(response.headers.get('location')).toBe('/account/lms');
+  expect(cookieOf(response)).toBe('');
+  expect(api.fetchMe).not.toHaveBeenCalled();
 });
 
 it('opens no course of a company the person is not in', async () => {

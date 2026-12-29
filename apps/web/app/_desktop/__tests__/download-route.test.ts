@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { downloadAddress } from '@open-lms/contracts/desktop';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { personWith } from '../../../test/me';
 import { loadBrand, type BrandView } from '../../_api/brand';
@@ -13,7 +16,8 @@ vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../_api/my-lms', () => ({ readMyLms: vi.fn() }));
 vi.mock('../release', () => ({ release: vi.fn() }));
 
-const file = (name: string) => ({ name, bytes: 4, sha256: 'a'.repeat(64) });
+const sha256 = createHash('sha256').update('demo').digest('hex');
+const file = (name: string) => ({ name, bytes: 4, sha256 });
 const files = {
   base: 'https://mirror.example.org/files/',
   version: '1.0.0',
@@ -74,6 +78,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
@@ -186,13 +191,50 @@ it('does not leak a fetch failure', async () => {
   expect((await get()).status).toBe(502);
 });
 
-it.each(['abc', 'abcde'])(
-  'aborts on a body of the wrong size despite matching headers',
-  async (body) => {
-    mirror.mockResolvedValueOnce(new Response(body, { headers: { 'content-length': '4' } }));
-    await expect((await get()).text()).rejects.toThrow();
-  },
-);
+it('allows one hour per transfer as documented', async () => {
+  const timeout = vi.spyOn(AbortSignal, 'timeout');
+  await (await get()).text();
+  expect(timeout).toHaveBeenCalledWith(60 * 60_000);
+  const guide = readFileSync(join(__dirname, '../../../../../docs/desktop-downloads.md'), 'utf8');
+  expect(guide).toMatch(/transfer has one hour/i);
+});
+
+it.each(['mo', 'me'])('checks the last chunk %s', async (end) => {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(Buffer.from('de'));
+      controller.enqueue(Buffer.from(end));
+      controller.close();
+    },
+  });
+  mirror.mockResolvedValueOnce(new Response(body));
+  const reader = (await get()).body!.getReader();
+  expect((await reader.read()).value).toEqual(Buffer.from('de'));
+  if (end === 'mo') {
+    expect((await reader.read()).value).toEqual(Buffer.from(end));
+    expect((await reader.read()).done).toBe(true);
+  } else {
+    await expect(reader.read()).rejects.toThrow();
+  }
+});
+
+it('logs one verification error per release and file', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(release).mockReturnValue({ ...files, version: '2.0.0' });
+  for (const platform of ['windows', 'windows', 'apple']) {
+    mirror.mockResolvedValueOnce(new Response('test'));
+    await expect((await get(platform)).text()).rejects.toThrow();
+  }
+  expect(log.mock.calls).toEqual([
+    ['Desktop file verification failed', '2.0.0', 'Setup.exe'],
+    ['Desktop file verification failed', '2.0.0', 'Apple.dmg'],
+  ]);
+});
+
+it.each(['abc', 'abcde'])('checks the streamed length', async (body) => {
+  mirror.mockResolvedValueOnce(new Response(body, { headers: { 'content-length': '4' } }));
+  await expect((await get()).text()).rejects.toThrow();
+});
 
 it('streams before EOF and stops the mirror when the visitor disconnects', async () => {
   const cancel = vi.fn();

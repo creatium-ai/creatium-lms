@@ -1,11 +1,21 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MakerProvider } from '@open-lms/maker-ui';
+import { loadBrand } from '../../_api/brand';
+import { desktopPage } from '../Page';
+import { release } from '../release';
+import styles from '../desktop.module.css';
 import { sendDesktopLink } from '../send';
 import { Download, NotConfigured } from '../Download';
 import { classify, device } from '../device';
 import { changeVisibility } from '../save';
 
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
+vi.mock('../company', () => ({ desktopHome: async () => null }));
+vi.mock('../release', () => ({ release: vi.fn() }));
 vi.mock('../send', () => ({ sendDesktopLink: vi.fn() }));
 vi.mock('../save', () => ({ changeVisibility: vi.fn() }));
 vi.mock(import('../device'), async (original) => ({
@@ -43,6 +53,76 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+const brand = {
+  name: null,
+  look: null,
+  theme: null,
+  logo: null,
+  icon: null,
+  signIn: null,
+  background: null,
+  adminHome: null,
+};
+
+it('offers a retry while the learner brand is unread', async () => {
+  vi.mocked(release).mockReturnValue(files);
+  vi.mocked(loadBrand).mockResolvedValue({ ...brand, isUnread: true });
+  render(await desktopPage(false, company.id));
+  expect(screen.getByRole('alert').textContent).toContain('Refresh to try again.');
+});
+
+it.each([company.name, null])('shows a decorative lesson preview for %s', async (name) => {
+  vi.mocked(device).mockResolvedValue('windows');
+  vi.mocked(release).mockReturnValue(files);
+  vi.mocked(loadBrand).mockResolvedValue({ ...brand, name, desktopApp: true });
+  render(<MakerProvider>{await desktopPage(false, company.id)}</MakerProvider>);
+  await screen.findByRole('link', { name: 'Download for Windows' });
+  const preview = screen
+    .getByText('Today and next')
+    .closest<HTMLElement>('[aria-hidden="true"][inert]')!;
+  expect(preview).toBeTruthy();
+  expect(preview.querySelector('img, a, button, input, [tabindex]')).toBeNull();
+  const sample = within(preview);
+  for (const label of [
+    'Overdue',
+    'Today',
+    'Tomorrow',
+    'Code of conduct',
+    'Lifting safely',
+    'Fire safety basics',
+  ]) {
+    expect(sample.getByText(label)).toBeTruthy();
+  }
+  if (name) {
+    expect(sample.getByText(name)).toBeTruthy();
+  } else {
+    expect(preview.textContent).toMatch(/^Today and nextOverdue/);
+  }
+});
+
+it('groups the version and desktop links evenly', async () => {
+  vi.mocked(device).mockResolvedValue('windows');
+  open();
+  await screen.findByRole('link', { name: 'Download for Windows' });
+  const css = readFileSync(join(__dirname, '../desktop.module.css'), 'utf8');
+  const sheet = document.createElement('style');
+  sheet.textContent = css.replace(/\.([a-zA-Z]+)\b/g, (_, key) => '.' + styles[key]);
+  document.head.append(sheet);
+  try {
+    const version = screen.getByText(/^Version/);
+    const others = screen.getByText('Also for');
+    const setup = screen.getByText('Open the app');
+    expect(others.previousElementSibling).toBe(version);
+    expect(others.nextElementSibling).toBe(setup);
+    expect(getComputedStyle(others).marginTop).not.toBe('auto');
+    expect(parseFloat(getComputedStyle(others).paddingTop) || 0).toBe(0);
+    expect(getComputedStyle(setup).fontSize).toBe(getComputedStyle(others).fontSize);
+    expect(getComputedStyle(setup).textDecoration).toBe('underline');
+  } finally {
+    sheet.remove();
+  }
 });
 
 it('recognizes both chips when available and keeps tablets off desktop downloads', () => {

@@ -1,15 +1,36 @@
-import type { NextRequest } from 'next/server';
+import { CompanySlug } from '@open-lms/contracts';
+import { NextResponse, type NextRequest } from 'next/server';
+import { webAddress } from './app/_auth/settings';
 import { renewSession } from './app/_auth/renew';
 import { markPageLms } from './app/_lms/page-param';
 import { inSmallLetters } from './app/_lms/small-letters';
 import { hideFromSearch } from './app/_site/indexing';
 import { markAdminHome } from './app/admin/_guard/admin-home-request';
 
+// Resolve the company before the admin layout checks access.
+function desktopCompany(request: NextRequest) {
+  const { pathname, searchParams } = request.nextUrl;
+  if (request.method !== 'GET' || pathname !== '/admin/settings/general/desktop') {
+    return null;
+  }
+  const address = CompanySlug.safeParse(searchParams.get('address'));
+  const site = webAddress();
+  if (!address.success || !site) {
+    return null;
+  }
+  const target = new URL('/account/lms/open', site.origin);
+  target.search = new URLSearchParams({ address: address.data, desktop: 'admin' }).toString();
+  return NextResponse.redirect(target);
+}
+
 /** Keeps a signed-in person signed in while they use the app (see app/_auth/renew.ts). */
 export async function proxy(request: NextRequest) {
   markAdminHome(request);
   markPageLms(request);
-  return hideFromSearch(request, inSmallLetters(request) ?? (await renewSession(request)));
+  return hideFromSearch(
+    request,
+    desktopCompany(request) ?? inSmallLetters(request) ?? (await renewSession(request)),
+  );
 }
 
 // Not for static files, the health check, or the sign-in routes, which set the cookies themselves.

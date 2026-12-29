@@ -54,19 +54,24 @@ it.each([
   expect((await downloadTest()).status).toBe(404);
 });
 
-it('rejects unsigned and unprivileged sessions at the download route', async () => {
-  enable();
-  const request = new Request('https://staging.example.org/admin/settings/general/desktop/test');
-  vi.mocked(loadMe)
-    .mockResolvedValueOnce({ kind: 'signed_out' })
-    .mockResolvedValueOnce(signedInAs('author'));
-  for (let i = 0; i < 2; i++) {
-    const response = await GET(request);
+function request() {
+  return new Request(
+    'https://staging.example.org/admin/settings/general/desktop/test?company=' +
+      personWith().organisationId,
+  );
+}
+
+it.each([{ kind: 'signed_out' } as const, signedInAs('author')])(
+  'checks settings access for $kind',
+  async (session) => {
+    enable();
+    vi.mocked(loadMe).mockResolvedValueOnce(session);
+    const response = await GET(request());
     expect(response.status).toBe(403);
     expect(response.headers.get('Cache-Control')).toContain('no-store');
     expect(await response.text()).toBe('');
-  }
-});
+  },
+);
 
 it('prefers the signed release and hides the unsigned file', async () => {
   enable();
@@ -80,12 +85,7 @@ it('keeps the server path private and serves the administrator file as an attach
   expect(await testApp()).toEqual({ test: true, name: 'Sample', version: '0.1.0', bytes: 4 });
   vi.mocked(loadMe).mockResolvedValueOnce(signedInAs('admin'));
   vi.stubEnv('COMPANY_ADDRESSES', 'false');
-  const response = await GET(
-    new Request(
-      'https://staging.example.org/admin/settings/general/desktop/test?company=' +
-        personWith().organisationId,
-    ),
-  );
+  const response = await GET(request());
   expect(response.headers.get('Cache-Control')).toContain('no-store');
   const name = downloadName('Example School', 'https://staging.example.org/', 'exe');
   expect(response.headers.get('Content-Disposition')).toBe('attachment; filename="' + name + '"');

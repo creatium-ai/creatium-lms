@@ -1,5 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { recordAudit, type AuditActor } from './audit.js';
+import { holdOpenCompany } from './company-access.js';
 import { organisations, users } from './schema.js';
 import type { Database } from './sign-in.js';
 
@@ -46,6 +47,7 @@ export async function showDesktopApp(
 ): Promise<void> {
   const { organisationId } = actor;
   await db.transaction(async (tx) => {
+    await holdOpenCompany(tx, organisationId, 'no key update');
     await tx
       .update(organisations)
       .set({ desktopApp: visible })

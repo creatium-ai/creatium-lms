@@ -128,7 +128,9 @@ function Choices({ platform, files, company, address, link, admin, canEmail }: A
     <>
       <Files files={files} platform={platform} company={company.id} />
       {address ? (
-        <a href={'yourlms://setup?site=' + encodeURIComponent(address)}>Open the app</a>
+        <a className={s.openApp} href={'yourlms://setup?site=' + encodeURIComponent(address)}>
+          Open the app
+        </a>
       ) : null}
     </>
   );

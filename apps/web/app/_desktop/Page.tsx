@@ -1,5 +1,4 @@
 import { headers } from 'next/headers';
-import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { loadBrand } from '../_api/brand';
 import { companyAddresses } from '../_api/company';
@@ -7,6 +6,7 @@ import { desktopHome } from './company';
 import { classify, type Device } from './device';
 import { Download, NotConfigured } from './Download';
 import { canEmailLink } from './mail';
+import { Preview } from './Preview';
 import { release } from './release';
 import { testApp } from './staging';
 
@@ -40,13 +40,13 @@ export async function desktopPage(admin: boolean, id: string) {
     return admin ? <NotConfigured /> : notFound();
   }
   const brand = await loadBrand();
+  if (brand.isUnread) {
+    return <p role="alert">Couldn’t load your LMS. Refresh to try again.</p>;
+  }
   if (!admin && !brand.desktopApp) {
     return notFound();
   }
   const address = await desktopHome(id);
-  if (brand.isUnread) {
-    return <p role="alert">Couldn’t load your LMS. Refresh to try again.</p>;
-  }
   const agent = (await headers()).get('user-agent') ?? '';
   const initial = classify(agent, 0);
   const email = !('test' in files) && (await offerEmail(initial, admin));
@@ -61,13 +61,7 @@ export async function desktopPage(admin: boolean, id: string) {
       visible={!!brand.desktopApp}
       canEmail={email}
     >
-      <Image
-        src="/assets/desktop-today.png"
-        width={714}
-        height={906}
-        alt="Today and next in the desktop app"
-        unoptimized
-      />
+      <Preview name={brand.name} />
     </Download>
   );
 }
