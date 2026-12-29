@@ -470,14 +470,11 @@ const pictureSize = (naturalWidth: number, naturalHeight: number) => {
     'Image',
     class extends Image {
       override decode = async () => {};
-      override get naturalWidth() {
-        return naturalWidth;
-      }
-      override get naturalHeight() {
-        return naturalHeight;
-      }
     },
   );
+  const picture = HTMLImageElement.prototype;
+  vi.spyOn(picture, 'naturalWidth', 'get').mockReturnValue(naturalWidth);
+  vi.spyOn(picture, 'naturalHeight', 'get').mockReturnValue(naturalHeight);
 };
 
 it.each([

@@ -7,7 +7,7 @@ import type { Message } from './Outcome';
 import { shrinkFor } from './shrink';
 import { whyNot } from './why-not';
 
-export type Say = (message: Message) => void;
+export type Say = React.Dispatch<React.SetStateAction<Message>>;
 
 /** The picture in a file as it is sent, or why it cannot be. */
 async function readFile(kind: PictureKind, file: File) {
@@ -16,7 +16,7 @@ async function readFile(kind: PictureKind, file: File) {
 }
 
 /** The pictures chosen here, and taking one out once it is live. */
-function usePicked() {
+function usePicked(moveOn: (kind: PictureKind) => void) {
   const [picked, setPicked] = useState<Picked>({});
   // As it is now, also for a click made before the last picture was read.
   const now = useRef<Picked>({});
@@ -26,13 +26,17 @@ function usePicked() {
   };
   const put = (kind: PictureKind, body: PictureBody | null | undefined, iconVersion?: string) =>
     change({ ...now.current, [kind]: body, ...(kind === 'icon' && { iconVersion }) });
-  /** What was sent is live. What was chosen meanwhile is not, and stays. */
-  const published = (kind: PictureKind, sent: PictureBody | null) => {
-    if (now.current[kind] === sent) {
+  /** Forget just this version, leaving any newer choice in place. */
+  const discard = (kind: PictureKind, body = picked[kind]) => {
+    if (body !== undefined && now.current[kind] === body) {
       put(kind, undefined);
     }
   };
-  return { picked, now, change, put, published };
+  const putBack = (pictures: Picked) => {
+    BRAND_PICTURE_KINDS.forEach(moveOn);
+    change(pictures);
+  };
+  return { picked, now, change, put, discard, putBack };
 }
 
 function waitForPending(
@@ -104,29 +108,30 @@ function useReading() {
 
 /** The same with files. Reading a large one takes seconds, and more can happen meanwhile. */
 export function usePictures(say: Say) {
-  const { put, ...chosen } = usePicked();
   const { reads, isReading, moveOn, keep, fail } = useReading();
+  const { put, putBack, ...chosen } = usePicked(moveOn);
   // A canceled website lookup must not displace a manual file that is still being read.
   const prepare = async (kind: PictureKind, file: File, version?: string) => {
     const { body, problem } = await readFile(kind, file);
     const apply = () => {
       if (problem) {
         fail(kind);
-        say({ tone: 'failed', text: COPY[problem] });
+        say({ tone: 'failed', text: COPY[problem], picture: kind });
         return false;
       }
       moveOn(kind);
       put(kind, body, version);
+      say((old) => (old?.picture === kind ? null : old));
       return true;
     };
     return { problem, apply };
   };
-  const pick = (kind: PictureKind, file: File): Promise<void> => {
+  const pick = (kind: PictureKind, file: File, onPicked?: () => void): Promise<void> => {
     say(null);
     const isNewest = moveOn(kind);
     const job = prepare(kind, file).then(({ apply }) => {
-      if (isNewest()) {
-        apply();
+      if (isNewest() && apply()) {
+        onPicked?.();
       }
     });
     return keep(kind, isNewest, job);
@@ -136,12 +141,7 @@ export function usePictures(say: Say) {
     moveOn(kind);
     put(kind, null);
   };
-  /** Other pictures in place of all that was chosen. */
-  const putBack = (pictures: Picked) => {
-    BRAND_PICTURE_KINDS.forEach(moveOn);
-    chosen.change(pictures);
-  };
   const editingIcon = () => isReading('icon') || chosen.now.current.icon !== undefined;
   const actions = { pick, prepare, remove, putBack, clear: () => putBack({}) };
-  return { ...chosen, ...reads, ...actions, editingIcon };
+  return { ...chosen, ...reads, ...actions, editingIcon, isReading };
 }

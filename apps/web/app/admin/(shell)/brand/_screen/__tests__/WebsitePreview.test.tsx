@@ -191,7 +191,7 @@ describe('a website on the Brand page', () => {
     vi.mocked(suggestPictures).mockResolvedValue({ kind });
     await show();
     await start();
-    expect((await screen.findByRole('alert')).textContent).toBe(problem);
+    expect((await screen.findByText(problem)).getAttribute('role')).toBe('alert');
     const address = screen.getByLabelText<HTMLInputElement>('Company website');
     expect(address.value).toBe('sample.example');
     expect(address.getAttribute('aria-invalid')).toBe('true');
@@ -199,7 +199,7 @@ describe('a website on the Brand page', () => {
     vi.mocked(suggestBrand).mockResolvedValue(look);
     vi.mocked(suggestPictures).mockResolvedValue(logos);
     fireEvent.change(address, { target: { value: 'right.example' } });
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(problem)).toBeNull();
     await start();
     await screen.findByText(both);
     expect(screen.getByText('From right.example')).toBeTruthy();

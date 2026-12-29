@@ -1,24 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { BrandLook, WebsiteLogo } from '@open-lms/contracts';
+import type { BrandLook, WebsiteLogo, WebsitePictures } from '@open-lms/contracts';
 import { usableSecond, websiteChoice, websiteFile } from './site-choice';
 import type { BrandDraft } from './use-brand';
 import { suggestBrand, suggestPictures } from './website';
 import { withSecond } from './palettes';
 import { summary, type Found } from './website-summary';
-import { failureOf } from './copy';
-
-const problems = {
-  company_closed: failureOf('company_closed'),
-  company_changed: failureOf('company_changed'),
-  deactivated: failureOf('deactivated'),
-  invalid: 'Check the website address and try again.',
-  busy: 'Please wait a moment before trying again.',
-  refused: 'Ask an administrator for permission to read website suggestions.',
-  signed_out: 'Sign in again to look up a website.',
-  failed: 'We could not read this website. Check the address, or add your logo below.',
-};
+import { manualDraft, newTurns, startLookup, type Turns } from './website-edits';
+import { WEBSITE_PROBLEMS } from './copy';
 
 const failed = () => ({ kind: 'failed' }) as const;
 async function search(address: string, signal: AbortSignal) {
@@ -27,45 +17,83 @@ async function search(address: string, signal: AbortSignal) {
     suggestPictures({ address }, signal).catch(failed),
   ]);
   const errors = [look, pictures].flatMap((answer) =>
-    answer.kind === 'ready' ? [] : [problems[answer.kind]],
+    answer.kind === 'ready' ? [] : [WEBSITE_PROBLEMS[answer.kind]],
   );
   return {
     ...websiteChoice(look.kind === 'ready' ? look.value.brand : null),
     ...(pictures.kind === 'ready' ? pictures.value : { logos: [], photos: [] }),
+    colorsReady: look.kind === 'ready',
+    picturesReady: pictures.kind === 'ready',
     errors: [...new Set(errors)],
   };
 }
 
-type Turns = Record<'icon' | 'logo' | keyof BrandLook, number> & { main?: string };
+type WebsiteColors = ReturnType<typeof websiteChoice>;
 
-function startLookup(draft: BrandDraft, edits: Turns) {
-  if (!draft.unsaved.look) {
-    edits.mainColor = 0;
-    edits.accentColor = draft.explicitGold ? 1 : 0;
-    delete edits.main;
-  }
-  return { ...edits };
-}
-
-function applyColors(result: ReturnType<typeof websiteChoice>, draft: BrandDraft, edits: Turns) {
+function suggestedColors(result: WebsiteColors, draft: BrandDraft, edits: Turns) {
   const added: Partial<BrandLook> = {};
-  if (result.look) {
-    const { mainColor, accentColor } = result.look;
-    if (!edits.mainColor && mainColor !== draft.look.mainColor) {
-      added.mainColor = mainColor;
-    }
-    const main = added.mainColor ?? edits.main ?? draft.look.mainColor;
-    if (
-      !edits.accentColor &&
-      result.second &&
-      usableSecond(main, accentColor) &&
-      accentColor !== draft.look.accentColor
-    ) {
-      added.accentColor = withSecond(main, accentColor).accentColor;
-    }
-    draft.suggestLook(added);
+  if (!result.look) {
+    return added;
+  }
+  if (!edits.mainColor) {
+    added.mainColor = result.look.mainColor;
+  }
+  const second = result.second && result.look.accentColor;
+  const main = added.mainColor ?? edits.main ?? draft.look.mainColor;
+  if (!edits.accentColor && second && usableSecond(main, second)) {
+    added.accentColor = withSecond(main, second).accentColor;
   }
   return added;
+}
+
+function applyColors(result: WebsiteColors, draft: BrandDraft, edits: Turns) {
+  const previous = edits.colors;
+  const next = suggestedColors(result, draft, edits);
+  edits.colors = next;
+  const changes = { ...next };
+  const withdrawn: (keyof BrandLook)[] = [];
+  for (const key of ['mainColor', 'accentColor'] as const) {
+    if (!next[key] && previous?.[key]) {
+      changes[key] = draft.getLiveLook()[key];
+      withdrawn.push(key);
+    }
+  }
+  if (Object.keys(changes).length) {
+    draft.suggestLook(changes, withdrawn);
+  }
+  return next;
+}
+
+type Prepared = Awaited<ReturnType<BrandDraft['prepare']>>;
+
+function applyPictures(draft: BrandDraft, edits: Turns, logo?: Prepared, icon?: Prepared) {
+  const pictures: NonNullable<Turns['pictures']> = (edits.pictures ??= {});
+  function apply(kind: 'logo' | 'icon', picture?: Prepared) {
+    if (!picture && pictures[kind]) {
+      if (draft.isReading(kind)) {
+        return false;
+      }
+      draft.discardPicture(kind);
+    }
+    pictures[kind] = !!picture?.apply();
+    return pictures[kind];
+  }
+  return { addedLogo: apply('logo', logo), addedIcon: apply('icon', icon) };
+}
+
+function preparePictures(
+  draft: BrandDraft,
+  result: WebsitePictures,
+  edits: Turns,
+  before: ReturnType<typeof startLookup>,
+) {
+  async function suggest(kind: 'logo' | 'icon', picture: WebsiteLogo | undefined) {
+    if (!picture || before[kind] !== edits[kind] || (kind === 'logo' && draft.isReading(kind))) {
+      return;
+    }
+    return draft.prepare(kind, websiteFile(picture));
+  }
+  return Promise.all([suggest('logo', result.logos[0]), suggest('icon', result.icon)]);
 }
 
 async function lookup(
@@ -73,70 +101,65 @@ async function lookup(
   draft: BrandDraft,
   edits: Turns,
   signal: AbortSignal,
+  setup: boolean,
 ): Promise<Found | undefined> {
-  const before = startLookup(draft, edits);
-  const result = await search(address.trim(), signal);
+  const before = startLookup(draft, edits, setup);
+  const { colorsReady, picturesReady, ...result } = await search(address.trim(), signal);
   if (signal.aborted) {
     return;
   }
-  async function suggest(kind: 'logo' | 'icon', picture: WebsiteLogo | undefined) {
-    if (!picture || before[kind] !== edits[kind]) {
-      return;
-    }
-    return draft.prepare(kind, websiteFile(picture));
-  }
-  const [preparedLogo, preparedIcon] = await Promise.all([
-    suggest('logo', result.logos[0]),
-    suggest('icon', result.icon),
-  ]);
+  const [preparedLogo, preparedIcon] = await preparePictures(draft, result, edits, before);
   if (signal.aborted) {
     return;
   }
-  const logo = before.logo === edits.logo ? preparedLogo : undefined;
-  const icon = before.icon === edits.icon ? preparedIcon : undefined;
+  const current = (kind: 'logo' | 'icon', picture?: Prepared) =>
+    picture && before[kind] === edits[kind] && !draft.isReading(kind) ? picture : undefined;
+  const logo = current('logo', preparedLogo);
+  const icon = current('icon', preparedIcon);
   const invalid = [logo, icon].find((picture) => picture?.problem);
-  const previousIcon = draft.unsaved.pictures.icon;
-  const previousLogo = draft.unsaved.pictures.logo;
-  const found = { ...result, previousIcon, previousLogo };
+  const found = { ...result, ...(setup && { photos: [], colors: [] }) };
   if (invalid) {
     invalid.apply();
     return { ...found, added: {}, addedLogo: false, addedIcon: false };
   }
-  const added = applyColors(result, draft, edits);
-  return { ...found, added, addedLogo: !!logo?.apply(), addedIcon: !!icon?.apply() };
+  const added = colorsReady ? applyColors(result, draft, edits) : {};
+  const pictures = picturesReady
+    ? applyPictures(draft, edits, logo, icon)
+    : { addedLogo: false, addedIcon: false };
+  return { ...found, setup, added, ...pictures };
 }
 
 function useRunning(setLoading: (loading: boolean) => void) {
   const running = useRef<AbortController | null>(null);
+  const stop = () => {
+    running.current?.abort();
+    setLoading(false);
+  };
   useEffect(() => {
-    const stop = () => running.current?.abort();
-    const leave = () => {
-      stop();
-      setLoading(false);
-    };
-    window.addEventListener('pagehide', leave);
+    window.addEventListener('pagehide', stop);
     return () => {
-      window.removeEventListener('pagehide', leave);
-      stop();
+      window.removeEventListener('pagehide', stop);
+      running.current?.abort();
     };
   }, []);
-  return running;
+  return { running, stop };
 }
 
 export type Website = ReturnType<typeof useWebsite>['site'];
 
 /** Retire a lookup on edit or Undo. Keep independent turns for manual changes,
  * including a file chosen but still being decoded, or a color changed back. */
-export function useWebsite(draft: BrandDraft) {
+export function useWebsite(draft: BrandDraft, setupEdits?: React.RefObject<Turns>) {
+  const setup = setupEdits !== undefined;
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [found, setFound] = useState<Found>();
-  const turns = useRef<Turns>({ logo: 0, icon: 0, mainColor: 0, accentColor: 0 });
-  const running = useRunning(setLoading);
+  const localEdits = useRef(newTurns());
+  const turns = setupEdits ?? localEdits;
+  const { running, stop } = useRunning(setLoading);
   function edit(value: string) {
-    running.current?.abort();
+    stop();
     setAddress(value);
-    setLoading(false);
     setFound(undefined);
   }
   const find = async () => {
@@ -147,8 +170,8 @@ export function useWebsite(draft: BrandDraft) {
     const controller = new AbortController();
     running.current = controller;
     setLoading(true);
-    const result = await lookup(address, draft, turns.current, controller.signal);
-    if (!result) {
+    const result = await lookup(address, draft, turns.current, controller.signal, setup);
+    if (!result || controller.signal.aborted) {
       return;
     }
     running.current = null;
@@ -162,48 +185,6 @@ export function useWebsite(draft: BrandDraft) {
     (kind) =>
       setFound((old) => old && { ...old, [kind === 'logo' ? 'addedLogo' : 'addedIcon']: false }),
   );
-  return {
-    brand,
-    site: { address, edit, find, loading, found, summary: found ? summary(found, draft) : '' },
-  };
-}
-
-function manualDraft(
-  draft: BrandDraft,
-  edits: React.RefObject<Turns>,
-  clear: () => void,
-  forget: (kind: 'logo' | 'icon') => void,
-): BrandDraft {
-  function manual(kind: string) {
-    if (kind === 'logo' || kind === 'icon') {
-      edits.current[kind]++;
-      forget(kind);
-    }
-  }
-  return {
-    ...draft,
-    setLook(look, colors) {
-      if (!colors || colors.mainColor !== undefined) {
-        edits.current.mainColor++;
-        edits.current.main = look.mainColor;
-      }
-      if (!colors || colors.accentColor !== undefined) {
-        edits.current.accentColor++;
-      }
-      draft.setLook(look, colors);
-    },
-    pick(kind, file) {
-      manual(kind);
-      return draft.pick(kind, file);
-    },
-    remove(kind) {
-      manual(kind);
-      draft.remove(kind);
-    },
-    undo() {
-      clear();
-      edits.current = { logo: 0, icon: 0, mainColor: 0, accentColor: 0 };
-      draft.undo();
-    },
-  };
+  const detail = found ? summary(found, draft) : '';
+  return { brand, site: { setup, address, edit, find, stop, loading, found, summary: detail } };
 }
