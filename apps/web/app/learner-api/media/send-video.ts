@@ -1,5 +1,5 @@
 import { COMPANY_HEADERS, ERROR_CODES, VideoType } from '@open-lms/contracts';
-import { previewItemAt } from '../../_api/preview-address';
+import { previewVideoAt } from '../../_api/preview-address';
 import { toSafeReference } from '../../_api/reference';
 import { apiBaseUrl } from '../../_auth/api-address';
 
@@ -181,13 +181,17 @@ export const sendPreview = (
   return sendTo(request, path, viewer, source);
 };
 
+/** What an author's player asks for. `file` is the video it began with. */
+export interface LessonVideo {
+  courseId: string;
+  itemId: string;
+  file?: string;
+}
+
 /** The video of a lesson, for an author who looks at the course as its learners see it. */
 export const sendLesson = (
   request: VideoRequest,
-  at: { courseId: string; itemId: string },
+  at: LessonVideo,
   viewer: Viewer,
   source?: VideoSource,
-): Promise<Response> => {
-  const lesson = previewItemAt(at);
-  return sendTo(request, lesson && `${lesson}/video`, viewer, source);
-};
+): Promise<Response> => sendTo(request, previewVideoAt(at), viewer, source);

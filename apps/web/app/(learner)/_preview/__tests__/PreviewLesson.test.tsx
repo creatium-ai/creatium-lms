@@ -1,7 +1,13 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ItemLaunchResponse } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { attemptProgress, COURSE_ID, playback, uploadedLaunch } from '../../../../test/learning';
+import {
+  attemptProgress,
+  COURSE_ID,
+  playback,
+  uploadedLaunch,
+  VIDEO_ID,
+} from '../../../../test/learning';
 import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { changed, itemAnswer, ITEMS, only, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
@@ -135,21 +141,28 @@ describe('a lesson in the preview', () => {
     expect(screen.getByText('Lesson completed')).toBeTruthy();
   });
 
-  it('plays an uploaded video, and keeps what is watched to itself', async () => {
-    const at = `${PREVIEW}/items/${ITEMS.pricing}`;
-    const file = playback({ url: `${at}/video`, captions: ['en'] });
-    const source = course({
+  const uploaded = () =>
+    course({
       kind: 'video',
       durationSeconds: 720,
       linkHost: null,
       completion: { rule: 'watched_share', percent: 90 },
       video: { uploaded: true, resumeAtSeconds: 0 },
     } as Partial<MyItem>);
-    answers(source, uploadedLaunch({ playback: file }) as Partial<ItemLaunchResponse>);
-    await show(source);
+  const VIDEO = `${PREVIEW}/items/${ITEMS.pricing}/video`;
+  /** The lesson opens with this file. */
+  const opensWith = (videoId: string) => {
+    const file = playback({ url: `${VIDEO}?file=${videoId}`, videoId, captions: ['en'] });
+    answers(uploaded(), uploadedLaunch({ playback: file }) as Partial<ItemLaunchResponse>);
+  };
+  const CAPTIONS = `${ASKED}/items/${ITEMS.pricing}/captions/en`;
+
+  it('plays an uploaded video, and keeps what is watched to itself', async () => {
+    opensWith(VIDEO_ID);
+    await show(uploaded());
     await press('Play video');
     expect(addresses()).toEqual(
-      expect.arrayContaining([`/learner-api${at}/video`, `/learner-api${at}/captions/en`]),
+      expect.arrayContaining([`/learner-api${VIDEO}?file=${VIDEO_ID}`, CAPTIONS]),
     );
     await act(async () => {
       const player = document.querySelector('video');
@@ -157,6 +170,29 @@ describe('a lesson in the preview', () => {
       player?.dispatchEvent(new Event('pause'));
     });
     expect(asked().filter((call) => call.startsWith('POST'))).toHaveLength(1);
+  });
+
+  // A file that was replaced is not found any more: the browser's player says only that it broke.
+  it('opens the lesson again when its video is gone, and shows the new one', async () => {
+    const another = '6f7a8b9c-0d1e-4f2a-8b3c-5d6e7f8a9b0c';
+    opensWith(VIDEO_ID);
+    await show(uploaded());
+    await press('Play video');
+    const player = document.querySelector('video')!;
+    const before = document.querySelector('track');
+    opensWith(another);
+    await act(async () => {
+      player.dispatchEvent(new Event('playing'));
+      player.dispatchEvent(new Event('error'));
+    });
+
+    await waitFor(() =>
+      expect(player.getAttribute('src')).toBe(`/learner-api${VIDEO}?file=${another}`),
+    );
+    expect(document.querySelector('track')).not.toBe(before);
+    expect(document.querySelector('track')?.getAttribute('src')).toBe(CAPTIONS);
+    const open = `POST ${ASKED}/items/${ITEMS.pricing}/open`;
+    expect(asked().filter((call) => call.startsWith('POST'))).toEqual([open, open]);
   });
 
   it.each([

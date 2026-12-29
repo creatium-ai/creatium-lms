@@ -8,6 +8,7 @@ import {
   sendLesson,
   sendPreview,
   sendVideo,
+  type LessonVideo,
   type VideoRequest,
   type VideoSource,
   type Viewer,
@@ -91,6 +92,6 @@ export const answerPreview = (
 export const answerLesson = (
   req: WithCookies,
   res: ServerResponse,
-  at: { courseId: string; itemId: string },
+  at: LessonVideo,
   source?: VideoSource,
 ): Promise<void> => answerWith(req, res, (asked) => sendLesson(asked, at, viewerOf(req), source));

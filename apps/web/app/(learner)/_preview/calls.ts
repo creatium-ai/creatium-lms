@@ -81,8 +81,9 @@ export const previewCalls = (progress: PreviewProgress, courseId: string): Lesso
   launchPractice: async () => NOT_FOUND,
   sendLaunchResult: async () => NOT_FOUND,
   mediaAddress,
+  // The address of the video may name its file at the end.
   captionsAddress: ({ url }, language) =>
-    forLms(`${ROOT}${url.replace(/video$/, 'captions')}/${language}`, pageLms()),
+    forLms(`${ROOT}${url.replace(/video(\?.*)?$/, 'captions')}/${language}`, pageLms()),
   stillAddress: (itemId) => `${ROOT}${lessonAt(courseId, itemId)}/video`,
   coverOf: (course) => pictureOf({ ...course, thumbnailUrl: null }),
   pictureAddress: (_lesson, pictureId) => `/admin-api/lesson-pictures/${pictureId}`,
