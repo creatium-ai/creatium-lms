@@ -229,6 +229,7 @@ describe('what another program has colored', () => {
   it.each([
     ['Google Docs', '<span style="background-color:#ffff00">'],
     ['Google Docs, a soft one', '<span style="color:#ff0000;background-color:#fce5cd">'],
+    ['Google Docs, the softest one', '<span style="background-color:#d0e0e3">'],
     ['Word', "<span style='background:yellow;mso-highlight:yellow'>"],
     ['a web page', '<mark>'],
   ])('keeps a highlight of %s, in the color of the page', (_from, open) => {
@@ -246,6 +247,18 @@ describe('what another program has colored', () => {
       ]);
     },
   );
+
+  it.each([
+    ['#cfe2f3', 'main'],
+    ['#d9ead3', 'main'],
+    ['#ead1dc', 'main'],
+    ['#e5e7eb', 'gray'],
+    ['#f3f3f3', 'gray'],
+  ])('tells a soft color from a gray: a cell in %s is %s', (color, name) => {
+    const [table] = pasted(`<table><tr><td style="background-color:${color}">A</td></tr></table>`);
+    const row = table?.type === 'table' ? table.content[0] : undefined;
+    expect(row?.content[0]?.attrs?.color).toBe(name);
+  });
 
   it('keeps which cells were filled', () => {
     const [table] = pasted(

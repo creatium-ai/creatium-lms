@@ -34,7 +34,8 @@ function partsOf(color: string): readonly number[] | null {
   return parts[3] === 0 ? null : parts.slice(0, 3);
 }
 
-const COLORFUL = 40;
+/** The softest colors of Google Docs are this close to gray. The grays of most pages are closer. */
+const COLORFUL = 15;
 const PALE = 245;
 const DARK = 60;
 
