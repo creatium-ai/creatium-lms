@@ -1,11 +1,13 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { newId } from '../../../../_ui/new-id';
 import type { Failure } from '../_actions/outcome';
 import { filledIn, type Filled } from '../_form/link-shown';
 import { useLinkDefaults } from '../_form/use-link-defaults';
 import { asVideoLink, pageError } from '../_form/video-page';
 import { addItemAction } from './actions';
+import { MOST_TRIES } from './tries';
 import type { AddItemResult } from './add-item';
 import type { ChangeItemResult } from './change/change-item';
 import { ITEM_FIELDS, type ItemField, type LinkedKind } from './copy';
@@ -21,8 +23,8 @@ function focusFirst(errors: ItemErrors): void {
   }
 }
 
-function useValues(initial: ItemValues, isNew: boolean) {
-  const [filled, setFilled] = useState<Filled<ItemValues>>({ values: initial });
+function useValues(start: ItemValues, isNew: boolean) {
+  const [filled, setFilled] = useState<Filled<ItemValues>>({ values: start });
   const [errors, setErrors] = useState<ItemErrors>({});
   const link = useLinkDefaults(isNew);
   const set = (change: Partial<ItemValues>) => {
@@ -43,19 +45,23 @@ function wrongWith(values: ItemValues, saved: ItemValues): ItemErrors {
   return { ...(checked.ok ? {} : checked.errors), ...pageError(values, saved) };
 }
 
-type Sent = AddItemResult | ChangeItemResult;
+type Moved = Extract<AddItemResult, { kind: 'moved' }>;
+type Sent = Exclude<AddItemResult, Moved> | ChangeItemResult;
 
 export interface ItemFormOptions {
   initial: ItemValues;
   /** Left out for an item that is there already: it stays what it is. */
   isNew?: boolean;
+  /** What the form opens with, when that is not what is saved. */
+  start?: ItemValues;
   send: (values: ItemValues) => Promise<Sent>;
   onSaved: (title: string) => void;
 }
 
 /** The state of the form: what is typed, what is wrong, and sending it once. */
-export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormOptions) {
-  const { values, set, replace, makeLink, errors, setErrors } = useValues(initial, isNew);
+export function useItemForm(options: ItemFormOptions) {
+  const { initial, isNew = false, start = initial, send, onSaved } = options;
+  const { values, set, replace, makeLink, errors, setErrors } = useValues(start, isNew);
   const [problem, setProblem] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
@@ -97,10 +103,28 @@ export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormO
 
 export type ItemForm = ReturnType<typeof useItemForm>;
 
-export const useAddItem = (kind: LinkedKind, onAdded: (title: string) => void): ItemForm =>
-  useItemForm({
+export function useAddItem(
+  kind: LinkedKind,
+  onAdded: (title: string) => void,
+  onMoved: (latest: Moved['latest'], typed: ItemValues) => void,
+): ItemForm {
+  // Of the item that is being added: the same for every try, so it is added once.
+  const [key] = useState(newId);
+  const tries = useRef<ItemValues[]>([]);
+  return useItemForm({
     initial: { ...EMPTY_ITEM, kind },
     isNew: true,
-    send: addItemAction,
+    send: async (values) => {
+      const earlier = tries.current;
+      // Kept before it is sent: a try without an answer may have arrived all the same.
+      tries.current = [...earlier, values].slice(-MOST_TRIES);
+      const result = await addItemAction({ ...values, key }, earlier);
+      if (result.kind !== 'moved') {
+        return result;
+      }
+      onMoved(result.latest, values);
+      return { kind: 'conflict' };
+    },
     onSaved: onAdded,
   });
+}

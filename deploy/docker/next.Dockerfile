@@ -14,4 +14,5 @@ COPY --from=build /repo/apps/${APP}/.next/static ./apps/${APP}/.next/static
 COPY --from=build /repo/apps/${APP}/public ./apps/${APP}/public
 ENV APP=${APP}
 USER node
-CMD node apps/${APP}/server.js
+# `exec` makes sure that Node gets the signal to stop, and not a shell in front of it.
+CMD exec node apps/${APP}/server.js
