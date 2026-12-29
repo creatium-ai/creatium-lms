@@ -21,6 +21,7 @@ import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
 import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
+import { registerPageVersions } from './lesson-page-versions.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerLessonReport } from './lesson-report.js';
 import { registerMyPathRoutes } from './my-paths.js';
@@ -74,6 +75,7 @@ export function registerContentRoutes(
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerCoursePreviewRoutes(api, readOnly(db));
   registerLessonPageRoutes(api, db);
+  registerPageVersions(api, db);
   registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);
   registerAssignFile(api, db);

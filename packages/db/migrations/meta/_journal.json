@@ -638,6 +638,13 @@
       "when": 1798522703622,
       "tag": "0092_own_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798546348953,
+      "tag": "0093_lesson_page_versions",
+      "breakpoints": true
     }
   ]
 }

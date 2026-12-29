@@ -1,4 +1,4 @@
-import { arrayOverlaps, inArray, sql, type SQL } from 'drizzle-orm';
+import { inArray, sql, type SQL } from 'drizzle-orm';
 import { isDeleted, notDeleted } from '../courses/not-deleted.js';
 import { courseItems, courses, lessonPages, lessonPictures, libraryItems } from '../schema.js';
 
@@ -17,10 +17,13 @@ const IS_IN_LIBRARY = sql`exists (
 export const pageCanBeFound: SQL = sql`(${isInCourse(notDeleted)} or ${IS_IN_LIBRARY}
   or (${lessonPages.courseGoneAt} is null and not ${isInCourse(isDeleted)}))`;
 
+const shown = sql`(select id as page_id, organisation_id, picture_ids from lesson_pages
+  union all select page_id, organisation_id, picture_ids from lesson_page_versions) shown`;
+
 const isOnPage = (which: SQL): SQL =>
-  sql`exists (select 1 from ${lessonPages}
-    where ${lessonPages.organisationId} = ${lessonPictures.organisationId}
-      and ${lessonPictures.id} = any(${lessonPages.pictureIds}) and ${which})`;
+  sql`exists (select 1 from ${shown} join ${lessonPages} on ${lessonPages.id} = shown.page_id
+    where shown.organisation_id = ${lessonPictures.organisationId}
+      and ${lessonPictures.id} = any(shown.picture_ids) and ${which})`;
 
 /** The same for `lesson_pictures`. Copied pages show the same ones, so one such page is enough. */
 export const pictureCanBeFound: SQL = sql`(${isOnPage(pageCanBeFound)}
@@ -29,7 +32,8 @@ export const pictureCanBeFound: SQL = sql`(${isOnPage(pageCanBeFound)}
 /** The same for many at once, with one look through the pages: those only on hidden pages are out. */
 export const picturesCanBeFound = (organisationId: string, ids: readonly string[]): SQL =>
   sql`${lessonPictures.id} not in (
-    select picture from ${lessonPages}, unnest(${lessonPages.pictureIds}) picture
-    where ${lessonPages.organisationId} = ${organisationId}
-      and ${arrayOverlaps(lessonPages.pictureIds, [...ids])} and ${inArray(sql`picture`, [...ids])}
+    select picture from ${shown} join ${lessonPages} on ${lessonPages.id} = shown.page_id,
+      unnest(shown.picture_ids) picture
+    where shown.organisation_id = ${organisationId}
+      and shown.picture_ids && ${sql.param(ids)}::uuid[] and ${inArray(sql`picture`, [...ids])}
     group by picture having not bool_or(${pageCanBeFound}))`;

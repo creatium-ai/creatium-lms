@@ -71,6 +71,15 @@ There are four exceptions:
 - Reading: opening a page, or a coach reading a learner's data, leaves no record. Only the file of a
   person's data does
 
+## Earlier versions of a lesson page
+
+Authors who can manage courses can read and restore earlier versions. Saves by one author
+within 30 minutes of the first save count as one version. Restoring always starts another.
+The LMS keeps up to 50 earlier versions for up to 90 days after replacement, with their
+pictures. A deleted course hides them until it is restored. Deleting it for good removes them.
+Versions belong to the company and stay out of personal data exports. Deleting a writer's
+account removes their name from the history.
+
 ## Find a record
 
 Filter by kind of action, by who made the change, by who it was made to, and by day. The filters
