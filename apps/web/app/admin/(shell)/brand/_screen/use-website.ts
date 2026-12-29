@@ -8,18 +8,7 @@ import { suggestBrand, suggestPictures } from './website';
 import { withSecond } from './palettes';
 import { summary, type Found } from './website-summary';
 import { manualDraft, newTurns, startLookup, type Turns } from './website-edits';
-import { failureOf } from './copy';
-
-const problems = {
-  company_closed: failureOf('company_closed'),
-  company_changed: failureOf('company_changed'),
-  deactivated: failureOf('deactivated'),
-  invalid: 'Check the website address and try again.',
-  busy: 'Please wait a moment before trying again.',
-  refused: 'Ask an administrator for permission to read website suggestions.',
-  signed_out: 'Sign in again to look up a website.',
-  failed: 'We could not read this website. Check the address, or add your logo below.',
-};
+import { WEBSITE_PROBLEMS } from './copy';
 
 const failed = () => ({ kind: 'failed' }) as const;
 async function search(address: string, signal: AbortSignal) {
@@ -28,12 +17,13 @@ async function search(address: string, signal: AbortSignal) {
     suggestPictures({ address }, signal).catch(failed),
   ]);
   const errors = [look, pictures].flatMap((answer) =>
-    answer.kind === 'ready' ? [] : [problems[answer.kind]],
+    answer.kind === 'ready' ? [] : [WEBSITE_PROBLEMS[answer.kind]],
   );
   return {
     ...websiteChoice(look.kind === 'ready' ? look.value.brand : null),
     ...(pictures.kind === 'ready' ? pictures.value : { logos: [], photos: [] }),
-    failed: errors.length === 2,
+    colorsReady: look.kind === 'ready',
+    picturesReady: pictures.kind === 'ready',
     errors: [...new Set(errors)],
   };
 }
@@ -66,7 +56,7 @@ function applyColors(result: WebsiteColors, draft: BrandDraft, edits: Turns) {
     if (color && color !== draft.look[key]) {
       changes[key] = color;
     } else if (!color && previous?.[key]) {
-      changes[key] = draft.liveLook[key];
+      changes[key] = draft.getLiveLook()[key];
     }
   }
   if (Object.keys(changes).length) {
@@ -118,7 +108,7 @@ async function lookup(
   setup: boolean,
 ): Promise<Found | undefined> {
   const before = startLookup(draft, edits, setup);
-  const result = await search(address.trim(), signal);
+  const { colorsReady, picturesReady, ...result } = await search(address.trim(), signal);
   if (signal.aborted) {
     return;
   }
@@ -130,12 +120,15 @@ async function lookup(
   const icon = before.icon === edits.icon ? preparedIcon : undefined;
   const invalid = [logo, icon].find((picture) => picture?.problem);
   const found = { ...result, ...(setup && { photos: [], colors: [] }) };
-  if (invalid || result.failed) {
-    invalid?.apply();
+  if (invalid) {
+    invalid.apply();
     return { ...found, added: {}, addedLogo: false, addedIcon: false };
   }
-  const added = applyColors(result, draft, edits);
-  return { ...found, setup, added, ...applyPictures(draft, edits, logo, icon) };
+  const added = colorsReady ? applyColors(result, draft, edits) : {};
+  const pictures = picturesReady
+    ? applyPictures(draft, edits, logo, icon)
+    : { addedLogo: false, addedIcon: false };
+  return { ...found, setup, added, ...pictures };
 }
 
 function useRunning(setLoading: (loading: boolean) => void) {

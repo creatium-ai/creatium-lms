@@ -1,10 +1,58 @@
 import { logo, icon, look, key, read, result, content } from './website-kit';
-import { screen } from '@testing-library/react';
+import { act, renderHook, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
+import { useBrand } from '../../(shell)/brand/_screen/use-brand';
+import { useWebsite } from '../../(shell)/brand/_screen/use-website';
 import { suggestBrand, suggestPictures } from '../../(shell)/brand/_screen/website';
-import { openWizard, OWNER, PLAIN, press, reload } from './kit';
+import { heading, openWizard, OWNER, PLAIN, press, reload } from './kit';
+
+async function firstLookup() {
+  const { result } = renderHook(() => useWebsite(useBrand(PLAIN, 'paper')));
+  act(() => result.current.site.edit('sample.example'));
+  await act(() => result.current.site.find());
+  act(() => result.current.site.edit('other.example'));
+  return result;
+}
+
+const noPictures = { kind: 'ready' as const, value: { logos: [], photos: [] } };
+const noColors = { kind: 'ready' as const, value: { brand: null } };
+
+it('keeps colors published while the next website is being read', async () => {
+  vi.mocked(suggestPictures).mockResolvedValue(noPictures);
+  const draft = await firstLookup();
+  const answer = Promise.withResolvers<typeof noColors>();
+  vi.mocked(suggestBrand).mockReturnValueOnce(answer.promise);
+  await act(async () => {
+    const pending = draft.current.site.find();
+    expect(await draft.current.brand.publish()).toBe(true);
+    answer.resolve(noColors);
+    await pending;
+  });
+  expect(draft.current.brand.look).toEqual(look);
+  expect(draft.current.brand.changed).toBe(false);
+});
+
+it('keeps the logo and icon when only the color request answers', async () => {
+  const draft = await firstLookup();
+  vi.mocked(suggestPictures).mockRejectedValueOnce(new Error());
+  vi.mocked(suggestBrand).mockResolvedValueOnce(noColors);
+  await act(() => draft.current.site.find());
+  expect(draft.current.site.found?.errors[0]).toContain('could not read');
+  expect(draft.current.brand.unsaved.look).toBeNull();
+  expect(draft.current.brand.unsaved.pictures).toMatchObject({ logo, icon });
+});
+
+it('keeps both colors when only the picture request answers', async () => {
+  const draft = await firstLookup();
+  vi.mocked(suggestBrand).mockResolvedValueOnce({ kind: 'busy' });
+  vi.mocked(suggestPictures).mockResolvedValueOnce(noPictures);
+  await act(() => draft.current.site.find());
+  expect(draft.current.site.found?.errors[0]).toContain('Please wait');
+  expect(draft.current.brand.changes).toEqual(['look']);
+  expect(draft.current.brand.look).toEqual(look);
+});
 
 it('keeps the icon and the version it replaces across a reload', async () => {
   openWizard('', { brand: { ...PLAIN, iconVersion: 'first' } });
@@ -91,7 +139,8 @@ it('explains why the last tab icon cannot be saved again', async () => {
   press('Skip');
   press('Skip');
   press('Skip');
-  await screen.findByRole('button', { name: 'Save again' });
+  const retry = await screen.findByRole('button', { name: 'Save again' });
+  retry.focus();
   vi.mocked(changePictureAction)
     .mockResolvedValueOnce({ kind: 'done', brand: { ...PLAIN, look, logo: '/logo' } })
     .mockResolvedValueOnce({ kind: 'icon_changed' });
@@ -99,5 +148,6 @@ it('explains why the last tab icon cannot be saved again', async () => {
   const warning = await screen.findByText(/The tab icon changed/);
   expect(warning.closest('[role="status"]')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Save again' })).toBeNull();
+  expect(document.activeElement).toBe(heading());
   expect(sessionStorage.getItem(key)).toBeNull();
 });

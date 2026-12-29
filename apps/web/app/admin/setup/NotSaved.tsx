@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Notice } from '@open-lms/maker-ui';
-import { useState, type JSX, type RefObject } from 'react';
+import { useEffect, useState, type JSX, type RefObject } from 'react';
 import { Failure } from '../(shell)/brand/_screen/Outcome';
 import { COPY, READY as C } from './copy';
 import { allNotSaved } from './not-saved';
@@ -20,12 +20,15 @@ interface NotSavedProps {
 export function NotSaved({ name, brand, heading }: NotSavedProps): JSX.Element {
   const [outcome, setOutcome] = useState<'saved' | 'failed' | null>(null);
   const { lost } = brand;
+  const canRetry = name.notSaved || brand.notSaved.length > 0;
+  useEffect(() => {
+    if (outcome && !canRetry) {
+      heading.current?.focus();
+    }
+  }, [outcome, canRetry, heading]);
   const save = async () => {
     const isSaved = (!name.notSaved || (await name.save())) && (await brand.publish());
     setOutcome(isSaved ? 'saved' : 'failed');
-    if (isSaved) {
-      heading.current?.focus();
-    }
   };
   return (
     <R.NotSaved role="status">
