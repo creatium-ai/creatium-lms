@@ -8,6 +8,7 @@ import {
 } from '@open-lms/contracts';
 import type { ClipboardEvent } from 'react';
 import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
+import { withScheme } from './whole-address';
 
 /** What a form holds of a link that is a lesson, besides its address. */
 export interface LinkValues {
@@ -114,8 +115,10 @@ const chosen = ({ page, before }: Embed, { activity, openIn }: Partial<Typed>): 
 });
 
 /** The site an address is on, or null while it is not one. */
-const siteOf = (url: string): string | null =>
-  URL.canParse(url.trim()) ? new URL(url.trim()).origin : null;
+function siteOf(typed: string): string | null {
+  const url = withScheme(typed).trim();
+  return URL.canParse(url) ? new URL(url).origin : null;
+}
 
 /** The microphone and camera were allowed to one site. Another has to be allowed them again. */
 function forSameSite<T extends Typed>(was: T, { values, embed }: Filled<T>): Filled<T> {
