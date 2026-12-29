@@ -28,7 +28,10 @@ export interface PlayerWorld extends World {
 export async function openPlayerWorld(
   settings = SETTINGS,
   lti?: AppOptions['lti'],
-  options: Pick<AppOptions, 'launchKey' | 'contextInstallMode'> = {},
+  options: Pick<
+    NonNullable<Parameters<typeof openWorld>[0]>,
+    'launchKey' | 'contextInstallMode' | 'on'
+  > = {},
 ): Promise<PlayerWorld> {
   const store = memoryStore();
   const world = await openWorld({ scorm: { store, settings }, lti, ...options });

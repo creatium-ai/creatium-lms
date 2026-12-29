@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { type Cmi5Launch, LaunchResponse } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
@@ -69,6 +70,7 @@ export async function seatOn(w: PlayerWorld, xml: string): Promise<Seat> {
 
 export interface Opened extends Cmi5Launch {
   attemptId: string;
+  attempt: LaunchResponse['attempt'];
   launchId: string;
   url: URL;
   /** The value of a name cmi5 adds to the address. */
@@ -85,11 +87,34 @@ export async function openCourse({ courseId, learner, itemId }: Seat): Promise<O
   }
   const url = new URL(launch.launchUrl);
   const named = (name: string) => url.searchParams.get(name) ?? '';
-  return { ...launch, attemptId: attempt.attemptId, launchId, url, named };
+  return { ...launch, attemptId: attempt.attemptId, attempt, launchId, url, named };
 }
 
 export const askToken = (w: PlayerWorld, opened: Opened) =>
   request(w.content).post(new URL(opened.named('fetch')).pathname);
+
+/** Gives the initialized session a known duration without waiting on the test clock. */
+export async function ageSession({ db }: PlayerWorld, opened: Opened, seconds: number) {
+  const registration = eq(schema.cmi5Registrations.id, opened.named('registration'));
+  const [stored] = await db
+    .select({ record: schema.cmi5Registrations.record })
+    .from(schema.cmi5Registrations)
+    .where(registration);
+  const record = stored?.record as cmi5.Cmi5Registration | undefined;
+  const session = record?.session;
+  if (!session?.lastReceivedAt) {
+    throw new Error('No initialized cmi5 session');
+  }
+  const launchedAt = new Date(Date.parse(session.lastReceivedAt) - seconds * 1000).toISOString();
+  await db
+    .update(schema.cmi5Registrations)
+    .set({ record: { ...record, session: { ...session, launchedAt } } })
+    .where(registration);
+  await db
+    .update(schema.attempts)
+    .set({ startedAt: sql`now() - interval '1 minute'` })
+    .where(eq(schema.attempts.id, opened.attemptId));
+}
 
 type Method = 'get' | 'head' | 'put' | 'post' | 'delete' | 'patch';
 
