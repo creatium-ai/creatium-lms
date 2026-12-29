@@ -1,5 +1,5 @@
 {
-  "id": "41db313d-e68e-411e-a69b-6a203b61e00f",
+  "id": "dde4a991-afd4-439e-ad64-d10ba93f2a2c",
   "prevId": "9d7c9e25-70d7-40d1-b29e-f415bbe43873",
   "version": "7",
   "dialect": "postgresql",
@@ -6505,6 +6505,17 @@
             "organisation_id",
             "kind"
           ]
+        },
+        "own_fields_value_target": {
+          "name": "own_fields_value_target",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "organisation_id",
+            "about",
+            "kind",
+            "is_unique"
+          ]
         }
       },
       "policies": {},
@@ -6528,6 +6539,300 @@
         "own_fields_only_text_is_unique": {
           "name": "own_fields_only_text_is_unique",
           "value": "not \"own_fields\".\"is_unique\" or \"own_fields\".\"kind\" = 'text'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.person_field_values": {
+      "name": "person_field_values",
+      "schema": "",
+      "columns": {
+        "field_id": {
+          "name": "field_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "about": {
+          "name": "about",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'person'"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_unique": {
+          "name": "is_unique",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text_value": {
+          "name": "text_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "number_value": {
+          "name": "number_value",
+          "type": "numeric(15, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_value": {
+          "name": "date_value",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "option_id": {
+          "name": "option_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "person_field_values_user": {
+          "name": "person_field_values_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "person_field_values_text": {
+          "name": "person_field_values_text",
+          "columns": [
+            {
+              "expression": "field_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"text_value\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"person_field_values\".\"text_value\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "person_field_values_number": {
+          "name": "person_field_values_number",
+          "columns": [
+            {
+              "expression": "field_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number_value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"person_field_values\".\"number_value\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "person_field_values_date": {
+          "name": "person_field_values_date",
+          "columns": [
+            {
+              "expression": "field_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date_value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"person_field_values\".\"date_value\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "person_field_values_option": {
+          "name": "person_field_values_option",
+          "columns": [
+            {
+              "expression": "option_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"person_field_values\".\"option_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "person_field_values_unique_text": {
+          "name": "person_field_values_unique_text",
+          "columns": [
+            {
+              "expression": "field_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"text_value\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"person_field_values\".\"is_unique\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "person_field_values_field_organisation_fk": {
+          "name": "person_field_values_field_organisation_fk",
+          "tableFrom": "person_field_values",
+          "tableTo": "own_fields",
+          "columnsFrom": [
+            "field_id",
+            "organisation_id",
+            "about",
+            "kind",
+            "is_unique"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id",
+            "about",
+            "kind",
+            "is_unique"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "person_field_values_user_organisation_fk": {
+          "name": "person_field_values_user_organisation_fk",
+          "tableFrom": "person_field_values",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "person_field_values_option_field_fk": {
+          "name": "person_field_values_option_field_fk",
+          "tableFrom": "person_field_values",
+          "tableTo": "own_field_options",
+          "columnsFrom": [
+            "option_id",
+            "field_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "field_id",
+            "organisation_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "person_field_values_pk": {
+          "name": "person_field_values_pk",
+          "columns": [
+            "field_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "person_field_values_text_length": {
+          "name": "person_field_values_text_length",
+          "value": "char_length(\"person_field_values\".\"text_value\") between 1 and 200"
+        },
+        "person_field_values_is_a_number": {
+          "name": "person_field_values_is_a_number",
+          "value": "\"person_field_values\".\"number_value\" <> 'NaN'"
+        },
+        "person_field_values_fits_kind": {
+          "name": "person_field_values_fits_kind",
+          "value": "num_nonnulls(\"person_field_values\".\"text_value\", \"person_field_values\".\"number_value\", \"person_field_values\".\"date_value\", \"person_field_values\".\"option_id\") = 1\n      and case \"person_field_values\".\"kind\" when 'text' then \"person_field_values\".\"text_value\" is not null\n        when 'number' then \"person_field_values\".\"number_value\" is not null\n        when 'date' then \"person_field_values\".\"date_value\" is not null\n        else \"person_field_values\".\"option_id\" is not null end"
         }
       },
       "isRLSEnabled": false
@@ -12757,88 +13062,6 @@
         "ai_provider_keys_endpoint": {
           "name": "ai_provider_keys_endpoint",
           "value": "(\"ai_provider_keys\".\"provider\" = 'azure_openai') = (\"ai_provider_keys\".\"endpoint\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.creatium_keys": {
-      "name": "creatium_keys",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "sealed_key": {
-          "name": "sealed_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_with": {
-          "name": "sealed_with",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_four": {
-          "name": "last_four",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "changed_at": {
-          "name": "changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "changed_by": {
-          "name": "changed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "creatium_keys_organisation_id_organisations_id_fk": {
-          "name": "creatium_keys_organisation_id_organisations_id_fk",
-          "tableFrom": "creatium_keys",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "creatium_keys_changed_by_users_id_fk": {
-          "name": "creatium_keys_changed_by_users_id_fk",
-          "tableFrom": "creatium_keys",
-          "tableTo": "users",
-          "columnsFrom": [
-            "changed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "creatium_keys_last_four": {
-          "name": "creatium_keys_last_four",
-          "value": "length(\"creatium_keys\".\"last_four\") = 4"
         }
       },
       "isRLSEnabled": false
