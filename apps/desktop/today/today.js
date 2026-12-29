@@ -117,9 +117,9 @@ function render(rows, highlight) {
 async function refresh() {
   const version = ++sequence;
   list.replaceChildren();
-  if (node('empty')) {
-    node('empty').hidden = true;
-  }
+  dialog.close();
+  selected = undefined;
+  node('home').hidden = node('empty').hidden = true;
   statusLine.textContent = 'Loading your courses…';
   const data = await window.today.list().catch(() => undefined);
   if (sequence !== version) {
@@ -130,15 +130,18 @@ async function refresh() {
     return;
   }
   node('address').textContent = data.name;
+  if (data.away) {
+    statusLine.textContent = 'Today is for ' + data.name + '.';
+    node('home').textContent = 'Open ' + data.name;
+    node('home').hidden = false;
+    return;
+  }
   if (!data.rows) {
     statusLine.textContent = 'Sign in on your learner home, then refresh your due dates.';
     return;
   }
-  statusLine.textContent =
-    data.rows.length || node('empty') ? '' : 'Nothing due. You’re up to date.';
-  if (node('empty')) {
-    node('empty').hidden = data.rows.length > 0;
-  }
+  statusLine.textContent = '';
+  node('empty').hidden = data.rows.length > 0;
   render(data.rows, data.highlight);
 }
 
@@ -167,6 +170,7 @@ async function update(remove, when) {
   }
 }
 
+node('home').onclick = () => window.today.home();
 node('refresh').addEventListener('click', refresh);
 node('cancel').addEventListener('click', () => dialog.close());
 dialog.addEventListener('cancel', (event) => {

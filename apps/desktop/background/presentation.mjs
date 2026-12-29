@@ -56,13 +56,14 @@ export function scheduleRows(site, items, now) {
     .sort((a, b) => a.due - b.due);
 }
 
-export async function visit(monitor, event) {
+export async function visit(monitor, event, company, current) {
   if (event.signIn) {
     monitor.actions.open();
     return;
   }
-  const result = await monitor.refresh().catch(() => null);
-  if (!result) {
+  await monitor.actions.returnIfAway?.();
+  const result = current() && (await monitor.refresh().catch(() => null));
+  if (!current() || !result || result.id !== company) {
     return;
   }
   const accessible = new Set(
@@ -70,6 +71,6 @@ export async function visit(monitor, event) {
   );
   const ids = event.ids.filter((id) => accessible.has(id));
   if (ids.length) {
-    monitor.actions.open(ids.length === 1 ? '/courses/' + ids[0] : '/courses', result.id);
+    monitor.actions.open(ids.length === 1 ? '/courses/' + ids[0] : '/courses', company);
   }
 }

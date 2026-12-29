@@ -13,6 +13,15 @@ function refresh() {
   problem.textContent = '';
 }
 
+function showHome(name) {
+  form.hidden = true;
+  field('address').classList.remove('sr');
+  field('address').textContent = 'Reminders are for ' + name + '.';
+  field('home').textContent = 'Open ' + name;
+  field('home').hidden = false;
+  field('home').onclick = () => window.reminders.home();
+}
+
 async function setup() {
   const saved = await window.reminders.read();
   if (!saved) {
@@ -21,6 +30,10 @@ async function setup() {
     field('address').textContent = 'Open this app from your LMS.';
     return;
   }
+  if (saved.away) {
+    return showHome(saved.name);
+  }
+  form.hidden = false;
   field('address').textContent = saved.name;
   form.setAttribute('aria-label', saved.name);
   for (const key of options) {
@@ -50,10 +63,12 @@ form.addEventListener('submit', async (event) => {
       start: input('start').value || '21:00',
       end: input('end').value || '08:00',
     });
-    if (error) {
+    if (!error) {
+      window.close();
+    } else if (typeof error === 'string') {
       problem.textContent = error;
     } else {
-      window.close();
+      showHome(error.name);
     }
   } catch {
     problem.textContent = 'Could not save notifications. Please try again.';
@@ -62,5 +77,6 @@ form.addEventListener('submit', async (event) => {
   }
 });
 setup().catch(() => {
-  problem.textContent = 'Could not load notifications. Try again.';
+  field('address').classList.remove('sr');
+  field('address').textContent = 'Could not load notifications. Try again.';
 });

@@ -59,8 +59,10 @@ interface Window {
   };
   today?: {
     size(height: number): Promise<void>;
+    home(): Promise<void>;
     list(): Promise<{
       name: string;
+      away?: boolean;
       rows?:
         | {
             key: string;
@@ -79,8 +81,9 @@ interface Window {
     onRefresh(refresh: () => void): void;
   };
   reminders?: {
-    read(): Promise<{ name: string; options: ReminderOptions }>;
-    save(options: ReminderOptions): Promise<string | null>;
+    home(): Promise<void>;
+    read(): Promise<{ name: string; away?: boolean; options?: ReminderOptions }>;
+    save(options: ReminderOptions): Promise<string | null | { away: true; name: string }>;
   };
   calendar?: {
     link(action: string): Promise<string>;
