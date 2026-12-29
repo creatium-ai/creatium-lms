@@ -203,7 +203,10 @@ export function removeConnection(
   });
 }
 
-/** Makes a connection due now. One whose sync is still running is left to finish. */
+/**
+ * Makes a connection due now. One whose sync is still running is left to finish. One whose key is
+ * refused waits for a new sign-in: a read could only hide that behind another problem.
+ */
 export async function requestSync(
   db: Database,
   owner: ConnectionOwner,
@@ -214,10 +217,11 @@ export async function requestSync(
     isNull(connectorConnections.syncClaim),
     lte(connectorConnections.nextSyncAt, sql`now()`),
   );
+  const mayWork = sql`${connectorConnections.problem} is distinct from 'key_refused'`;
   await db
     .update(connectorConnections)
     .set({ nextSyncAt: sql`now()` })
-    .where(and(target, idle));
+    .where(and(target, idle, mayWork));
   const found = await db
     .select({ id: connectorConnections.id })
     .from(connectorConnections)
