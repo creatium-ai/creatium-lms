@@ -17,6 +17,7 @@ type Kept = { look: object | null; theme: string | null } & Record<
 type Part = keyof Kept;
 
 const kept = new Map<string, Kept>();
+const brandPath = (path: string) => (path === '/admin/brand/v2/icon' ? '/admin/brand/icon' : path);
 const PATH =
   /^\/(me|admin)\/brand(?:\/(look|logo|icon|background|sign-in|admin-home|theme|website(?:\/pictures)?))?$/;
 const PLAIN: Kept = {
@@ -29,7 +30,7 @@ const PLAIN: Kept = {
   adminHome: null,
 };
 
-export const isBrandPath = (path: string): boolean => PATH.test(path);
+export const isBrandPath = (path: string): boolean => PATH.test(brandPath(path));
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json', 'x-request-id': BROKEN_REQUEST_ID });
@@ -144,7 +145,7 @@ export async function answerBrand(
 ): Promise<void> {
   const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '';
   const person = personOf(token);
-  const [, who, part] = PATH.exec(url.pathname) ?? [];
+  const [, who, part] = PATH.exec(brandPath(url.pathname)) ?? [];
   if (!person) {
     refuse(res, 401, 'unauthenticated');
   } else if (part === undefined) {

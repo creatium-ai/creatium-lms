@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   CourseProgress,
@@ -8,10 +9,11 @@ import {
   ErrorBody,
   LaunchResponse,
   MyCourse,
+  MyCourseList,
+  MyLearningSummary,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { seedCourse, stored } from '@open-lms/db/testing';
-import { eq } from 'drizzle-orm';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const AT = '2999-01-12T23:59:59.000Z';
@@ -38,14 +40,26 @@ beforeEach(async () => {
 });
 
 const errorOf = (res: { body: unknown }) => ErrorBody.parse(res.body).error;
-const enrolment = () => `/courses/${course}/enrolments/${learner.id}`;
+const enrolment = (who = learner) => `/courses/${course}/enrolments/${who.id}`;
 const rules = () => `/courses/${course}/enrolment-rules`;
 const myCoursePath = () => `/me/courses/${course}`;
-const myCourse = async () => MyCourse.parse((await learner.call('get', myCoursePath())).body);
-const myDue = async () => (await myCourse()).dueAt;
-const inReport = async (query = '') => {
+const myCourse = async (who = learner) =>
+  MyCourse.parse((await who.call('get', myCoursePath())).body);
+const myDue = async (who = learner) => (await myCourse(who)).dueAt;
+const inReport = async (who = learner, query = '') => {
   const page = await admin.call('get', `/progress/courses/${course}/learners${query}`);
-  return CourseProgress.parse(page.body).items.find(({ userId }) => userId === learner.id);
+  return CourseProgress.parse(page.body).items.find(({ userId }) => userId === who.id);
+};
+
+const learnerDueState = async (who: Actor) => {
+  const listed = await who.call('get', '/me/courses');
+  const enrollment = MyCourseList.parse(listed.body).items.find((one) => one.course.id === course);
+  const summary = await who.call('get', '/me/progress/summary');
+  return {
+    dueAt: enrollment?.dueAt,
+    available: enrollment?.available,
+    dueSoon: MyLearningSummary.parse(summary.body).dueSoon,
+  };
 };
 
 describe('a due date for one person', () => {
@@ -63,7 +77,7 @@ describe('a due date for one person', () => {
     expect(assigned.status).toBe(200);
     const { id } = Enrolment.parse(assigned.body);
     const late = '?status=late';
-    expect(await inReport(late)).toBeUndefined();
+    expect(await inReport(learner, late)).toBeUndefined();
 
     // Backdate this fixture to represent an elapsed deadline without changing the system clock.
     await w.db
@@ -71,7 +85,7 @@ describe('a due date for one person', () => {
       .set({ dueAt: new Date(PAST.at) })
       .where(eq(schema.enrolments.id, id));
     expect(await myDue()).toBe(PAST.at);
-    expect(await inReport(late)).toMatchObject({ dueAt: PAST.at, overdue: true });
+    expect(await inReport(learner, late)).toMatchObject({ dueAt: PAST.at, overdue: true });
 
     const opened = await learner.call('post', `${myCoursePath()}/launch`);
     const { attemptId } = LaunchResponse.parse(opened.body).attempt;
@@ -83,7 +97,7 @@ describe('a due date for one person', () => {
     expect(kept.dueAt?.toISOString()).toBe(PAST.at);
     expect(kept.completedAt?.toISOString()).toBe(finished.completedAt);
     expect(await inReport()).toMatchObject({ dueAt: PAST.at, overdue: false });
-    expect(await inReport(late)).toBeUndefined();
+    expect(await inReport(learner, late)).toBeUndefined();
   });
 
   it('can be changed and taken away', async () => {
@@ -105,6 +119,31 @@ describe('a due date for one person', () => {
     }
     const days = { due: { kind: 'relative', days: 3 } };
     expect((await admin.call('patch', enrolment(), days)).status).toBe(400);
+  });
+
+  it('agrees across the learner list and admin report once a deadline has passed', async () => {
+    const who = await w.actor(['learner']);
+    const next = new Date();
+    next.setUTCDate(next.getUTCDate() + 1);
+    next.setUTCHours(23, 59, 59, 0);
+    const due = { kind: 'fixed', at: next.toISOString() };
+    const made = await admin.call('put', enrolment(who), { due });
+    expect(made.status).toBe(200);
+    const { id } = Enrolment.parse(made.body);
+    expect(await myDue(who)).toBe(due.at);
+    expect(await inReport(who)).toMatchObject({ dueAt: due.at, overdue: false });
+    expect(await learnerDueState(who)).toEqual({ dueAt: due.at, available: true, dueSoon: 1 });
+
+    // Make the stored deadline past due without changing the application or database clock.
+    const [stored] = await w.db
+      .update(schema.enrolments)
+      .set({ dueAt: new Date(PAST.at) })
+      .where(eq(schema.enrolments.id, id))
+      .returning();
+    expect(stored).toMatchObject({ dueAt: new Date(PAST.at), completedAt: null, removedAt: null });
+    expect(await myDue(who)).toBe(PAST.at);
+    expect(await inReport(who)).toMatchObject({ dueAt: PAST.at, overdue: true });
+    expect(await learnerDueState(who)).toEqual({ dueAt: PAST.at, available: true, dueSoon: 0 });
   });
 
   it('is refused for a sender who saw an older one, and says which field moved', async () => {
