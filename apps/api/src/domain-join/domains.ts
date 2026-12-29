@@ -13,7 +13,7 @@ const PUBLIC_MAIL = new Set(
   seznam.cz orange.fr free.fr laposte.net libero.it mailinator.com yopmail.com guerrillamail.com
   sharklasers.com trashmail.com tempmail.com maildrop.cc dispostable.com 10minutemail.com
   blueyonder.co.uk ntlworld.com virginmedia.com sky.com t-online.de freenet.de email.com
-  inbox.com hushmail.com mailfence.com tutanota.de tutamail.com keemail.me`.split(/\s+/),
+  inbox.com hushmail.com mailfence.com tutanota.de tutamail.com keemail.me comcast.net`.split(/\s+/),
 );
 const REGIONAL_PROVIDER = /^(yahoo|outlook|hotmail|live|gmx|aol|yandex)\.(co\.|com\.)?[a-z]{2}$/;
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
